@@ -34,6 +34,12 @@ Treat every tracked file as published.
 
 Update a pin in the same commit as the work that relies on the newer upstream.
 
+## Upstream check
+
+- It runs only when the owner asks ("check upstream").
+- Follow `docs/UPSTREAM.md`.
+- Never schedule or automate it: no scheduled task, CI workflow or hook.
+
 ## Research
 
 Every claim a decision rests on has a row in `docs/recon/SOURCES.md` (id, title and URL, kind, grade, source date, date checked, what it supports, status). Reports cite the row id next to the claim. A source that turns out wrong stays in the register, marked wrong.

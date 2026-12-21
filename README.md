@@ -20,6 +20,7 @@ Scoping is complete. Building has not started; there is nothing to install yet.
 - `docs/SCOPE.md` what is in and out, feature list, platforms
 - `docs/DESIGN.md` architecture, hook, loader, module contract, open tests
 - `docs/PLAN.md` phases P0 to P7
+- `docs/UPSTREAM.md` how to check upstream changes, on request only
 - `docs/recon/` research reports and the source register
 - `AGENTS.md` project rules
 

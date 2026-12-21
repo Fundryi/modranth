@@ -1,0 +1,164 @@
+{
+  "repo": "modrinth/code",
+  "groups": {
+    "hook-windows": {
+      "why": "Windows proxy-DLL hook: import table, DLL search, NSIS update mode, single instance, sandbox helper argument, Tauri and updater revisions",
+      "affects": "docs/DESIGN.md: The hook / Windows; docs/recon/08-start-hook.md",
+      "action": "Re-read the NSIS hooks, tauri.conf.json bundle and updater settings and the Cargo revisions; repeat T1, T2, T3 in the VM if the DLL import, NSIS or updater behaviour changed",
+      "globs": [
+        "apps/app/nsis/**",
+        "apps/app/tauri.conf.json",
+        "apps/app/tauri-release.conf.json",
+        "apps/app/Cargo.toml",
+        "apps/app/build.rs",
+        "apps/app/.cargo/config.toml",
+        "apps/app/src/main.rs",
+        "apps/app/src/updater_impl.rs",
+        "Cargo.toml",
+        "Cargo.lock",
+        "packages/modrinth-sandbox/src/helper.rs"
+      ]
+    },
+    "hook-macos": {
+      "why": "macOS load-command hook: entitlements (disable-library-validation), Info.plist versions, whole-bundle updater swap",
+      "affects": "docs/DESIGN.md: The hook / macOS; docs/recon/08-start-hook.md",
+      "action": "Check that disable-library-validation is still granted and the bundle swap is unchanged; T21 to T24 when a test Mac exists",
+      "globs": [
+        "apps/app/App.entitlements",
+        "apps/app/Info.plist",
+        "apps/app/tauri.macos.conf.json",
+        "apps/app/src/macos/**",
+        "apps/app/src/updater_impl.rs"
+      ]
+    },
+    "hook-linux": {
+      "why": "Linux LD_PRELOAD hook: desktop entry, deep-link and MIME registration, AppImage updater",
+      "affects": "docs/DESIGN.md: The hook / Linux; docs/recon/08-start-hook.md",
+      "action": "Check the desktop-file ID, MIME types and AppImage update path; T20 when a Linux VM exists",
+      "globs": [
+        "apps/app/tauri.linux.conf.json",
+        "apps/app/src/api/shortcuts/linux.rs",
+        "apps/app/src/updater_impl.rs"
+      ]
+    },
+    "ipc": {
+      "why": "IPC filter: capabilities, CSP, the front-end invoke path",
+      "affects": "docs/DESIGN.md: The IPC filter; docs/recon/09-control-points.md",
+      "action": "Read the capability and CSP diff; confirm IPC still goes through fetch (T12) and that injected styles still apply under the CSP (T14)",
+      "globs": [
+        "apps/app/capabilities/*.json",
+        "apps/app/tauri.conf.json",
+        "packages/api-client/src/platform/tauri.ts"
+      ]
+    },
+    "ads": {
+      "why": "ads module: ad webview commands, pageContext showAds and adConsentAvailable, promotion slot, sidebar width",
+      "affects": "docs/DESIGN.md: Example: ads; docs/recon/03-ads.md; docs/recon/09-control-points.md",
+      "action": "Read the diff for renamed ads commands, pageContext fields, the sidebar width query and the promotion component; update the ads anchors and bump verifiedOn",
+      "globs": [
+        "apps/app/src/api/ads.rs",
+        "apps/app/src/api/ads_occlusion_*.rs",
+        "apps/app/src/api/ads-consent/**",
+        "apps/app/capabilities/ads.json",
+        "apps/app-frontend/src/App.vue",
+        "apps/app-frontend/src/app/shell/sidebar/**",
+        "apps/app-frontend/src/helpers/ads.js",
+        "apps/app-frontend/src/helpers/user-campaigns.ts",
+        "apps/app-frontend/src/features/settings/account/privacy-settings.vue",
+        "apps/app-frontend/src/features/settings/system/troubleshooting-settings.vue",
+        "apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue",
+        "packages/ui/src/providers/page-context.ts",
+        "packages/ui/src/components/base/FloatingActionBar.vue",
+        "packages/app-lib/src/state/settings.rs"
+      ]
+    },
+    "plus-upsell": {
+      "why": "plus-upsell module: Modrinth+ links in the sidebar and account menu, badge link",
+      "affects": "docs/DESIGN.md: The other v1 modules (plus-upsell); docs/recon/07-upsell.md",
+      "action": "Check the upgrade link href and its i18n id; update the plus-upsell anchors",
+      "globs": [
+        "apps/app-frontend/src/App.vue",
+        "apps/app-frontend/src/app/shell/sidebar/promotion.vue",
+        "packages/ui/src/components/user/UserBadges.vue",
+        "packages/ui/src/layouts/shared/user-profile/layout.vue",
+        "packages/ui/src/components/base/buttons/button-menu/ButtonMenuItem.vue"
+      ]
+    },
+    "hosting-promo": {
+      "why": "hosting-promo module: Hosting nav button, empty-state sales page, server query cache, new-server button, Medal upgrade",
+      "affects": "docs/DESIGN.md: The other v1 modules (hosting-promo); docs/recon/07-upsell.md; docs/recon/09-control-points.md",
+      "action": "Check the /hosting/manage route, the servers query key and the two new-server-button i18n ids; update the hosting-promo anchors",
+      "globs": [
+        "apps/app-frontend/src/platform/adapters/hosting/**",
+        "apps/app-frontend/src/features/hosting/prefetch.ts",
+        "apps/app-frontend/src/components/ui/NavButton.vue",
+        "apps/app-frontend/src/routes.js",
+        "packages/ui/src/composables/server-queries.ts",
+        "packages/ui/src/layouts/wrapped/hosting/manage/index.vue",
+        "packages/ui/src/layouts/wrapped/hosting/manage/root.vue",
+        "packages/ui/src/components/servers/server-list-empty/**",
+        "packages/ui/src/components/servers/marketing/**",
+        "packages/ui/src/components/billing/PurchaseModal.vue",
+        "packages/ui/src/components/sharing/server-sharing-update/**"
+      ]
+    },
+    "nags": {
+      "why": "nags module: survey popup and its endpoint, Tally script, Intercom launcher, campaign banner",
+      "affects": "docs/DESIGN.md: The other v1 modules (nags); docs/recon/07-upsell.md; docs/recon/09-control-points.md",
+      "action": "Check the surveys URL, how Tally is loaded and called, and the Intercom and campaign selectors; update the nags anchors",
+      "globs": [
+        "apps/app-frontend/index.html",
+        "apps/app-frontend/src/components/ui/SurveyPopup.vue",
+        "apps/app-frontend/src/features/campaigns/**",
+        "apps/app-frontend/src/helpers/user-campaigns.ts",
+        "packages/ui/src/composables/hosting-intercom.ts"
+      ]
+    },
+    "news": {
+      "why": "news module: news feed URL and the sidebar that renders it",
+      "affects": "docs/DESIGN.md: The other v1 modules (news); docs/recon/09-control-points.md",
+      "action": "Check the feed URL and that an empty article list still renders nothing; update the news anchor",
+      "globs": [
+        "apps/app-frontend/src/features/news/**"
+      ]
+    },
+    "app-shell": {
+      "why": "What the loader captures: app creation and mount, vue-i18n install, router, page context providers, vue-query setup, entry HTML",
+      "affects": "docs/DESIGN.md: The loader / Start sequence (steps 7 to 12); docs/recon/02-app-architecture.md; docs/recon/09-control-points.md",
+      "action": "Check that main.js still installs vue-i18n before mount, that App.vue still provides pageContext from the root, and the vue, vue-i18n and vue-query versions; repeat T9 to T11 if any of these moved",
+      "globs": [
+        "apps/app-frontend/index.html",
+        "apps/app-frontend/package.json",
+        "apps/app-frontend/vite.config.ts",
+        "apps/app-frontend/src/main.js",
+        "apps/app-frontend/src/App.vue",
+        "apps/app-frontend/src/routes.js",
+        "apps/app-frontend/src/i18n.config.ts",
+        "apps/app-frontend/src/plugins/i18n.ts",
+        "packages/ui/src/providers/i18n.ts",
+        "packages/ui/src/providers/create-context.ts",
+        "packages/ui/src/providers/page-context.ts",
+        "packages/ui/package.json"
+      ]
+    },
+    "i18n-strings": {
+      "why": "English message files that hold the i18n ids our anchors and text lookups use",
+      "affects": "docs/DESIGN.md: The other v1 modules (i18n anchors)",
+      "action": "Run the anchor check; a renamed id shows as a missing i18n anchor",
+      "globs": [
+        "apps/app-frontend/src/locales/en-US/index.json",
+        "packages/ui/src/locales/en-US/index.json"
+      ]
+    },
+    "release-pipeline": {
+      "why": "How the app is built, signed and published: NSIS-only Windows, updater artefacts, signing, release config",
+      "affects": "docs/recon/05-updates-platforms.md; docs/UPSTREAM.md step 3a",
+      "action": "Check that Windows still ships an NSIS setup.exe signed the same way and that the updater manifest URL is unchanged; update docs/UPSTREAM.md step 3a if not",
+      "globs": [
+        ".github/workflows/theseus-build.yml",
+        ".github/workflows/theseus-release.yml",
+        "apps/app/tauri-release.conf.json"
+      ]
+    }
+  }
+}
