@@ -6,7 +6,7 @@ Not affiliated with or endorsed by Modrinth.
 
 ## Status
 
-The Windows hook is proven in a test VM. There is nothing to install yet.
+The Windows hook is proven in a test VM. Ad removal is proven as a prototype in the test VM. There is nothing to install yet.
 
 ## Goals
 

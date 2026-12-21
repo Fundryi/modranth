@@ -7,7 +7,7 @@ No dates and no estimates.
 
 ## P0 Windows prototype in a VM
 
-**Status:** met: the proxy DLL `pdh.dll` loads with the stock app on every start route tried (Start menu, desktop shortcut, `modrinth://` link, `.mrpack`, second start), its script runs before the app's entry module in the main webview, also after a real update, and the second start injects nothing; T1 to T18 have a recorded result in DESIGN. Open: the VM run of the ads prototype (T9 mount wrap, T10 pin, T17 shim); Smart App Control (T6, deferred); Windows 10 (no test image); the game-launch route and every signed-in check (the VM runs signed out).
+**Status:** met: the proxy DLL `pdh.dll` loads with the stock app on every start route tried (Start menu, desktop shortcut, `modrinth://` link, `.mrpack`, second start), its script runs before the app's entry module in the main webview, also after a real update, and the second start injects nothing; the ads prototype ran in the VM with both strategies; T1 to T18 have a recorded result in DESIGN. Open: Smart App Control (T6, deferred); Windows 10 (no test image); the checks that need an account (game launch, signed-in states); the "Reload" relaunch path of the updater.
 
 **Goal:** prove that a proxy DLL loads with the stock app on every start route, survives an update, and adds a script that runs at document start in the main webview only.
 
