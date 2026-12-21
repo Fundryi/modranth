@@ -2,10 +2,12 @@
 
 Eight phases, P0 to P7, in this order. Each phase starts only when the previous one is done, except where its entry condition says otherwise.
 P0 proves the Windows hook in a VM with dummy artefacts. P1 to P3 build and release Windows v1 (promotion removal). P4 adds Linux, P5 the extras ports, P6 macOS, P7 the features that need third-party hosts.
-Test numbers T1 to T24 are defined in [DESIGN.md](DESIGN.md#unverified). Scope is in [SCOPE.md](SCOPE.md).
+Test numbers T1 to T24 are defined in [DESIGN.md](DESIGN.md#tests), with their results. Scope is in [SCOPE.md](SCOPE.md).
 No dates and no estimates.
 
 ## P0 Windows prototype in a VM
+
+**Status:** met: the proxy DLL `pdh.dll` loads with the stock app on every start route tried (Start menu, desktop shortcut, `modrinth://` link, `.mrpack`, second start), its script runs before the app's entry module in the main webview, also after a real update, and the second start injects nothing; T1 to T18 have a recorded result in DESIGN. Open: the VM run of the ads prototype (T9 mount wrap, T10 pin, T17 shim); Smart App Control (T6, deferred); Windows 10 (no test image); the game-launch route and every signed-in check (the VM runs signed out).
 
 **Goal:** prove that a proxy DLL loads with the stock app on every start route, survives an update, and adds a script that runs at document start in the main webview only.
 
@@ -52,10 +54,10 @@ No dates and no estimates.
 
 ### Work items
 
-- [ ] `crates/hook-windows` prototype: export forwarding generator, load log (`proto-dll`).
-- [ ] WebView2 hook in Rust (`proto-dll-script`); C only if Rust is impractical for the proxy part.
-- [ ] `web/proto/probe.js` and its pin variant.
-- [ ] Run steps 1 to 15 and record observations in DESIGN's T table.
+- [x] `crates/hook-windows` prototype: export forwarding generator, load log (`proto-dll`).
+- [x] WebView2 hook in Rust (`proto-dll-script`).
+- [x] `web/proto/probe.js` and its pin variant `web/proto/probe-ads.js`.
+- [ ] Run steps 1 to 15 and record observations in DESIGN's T table (done except the open points in the status line).
 
 **Done when:** a dummy DLL in the install folder makes a probe script run before the app's entry module in the main webview, on all five routes, after a real update, and does nothing in helper and forwarder processes; every listed T has a recorded result.
 
@@ -65,11 +67,11 @@ No dates and no estimates.
 
 **Goal:** the real loader with its shared services and the `ads` module removes the ad completely in the VM.
 
-**Entry condition:** P0 done; T4 (or T5) passed.
+**Entry condition:** P0 done; T4 passed.
 
 **Settles:** confirms T10, T11, T12, T17 with the real code.
 
-- [ ] Rust workspace with `crates/hook-core` and `crates/hook-windows` (facts, safe start, bundle read, log, final DLL name from T1). Files: `Cargo.toml`, `crates/hook-core/src/lib.rs`, `crates/hook-windows/src/lib.rs`, `crates/hook-windows/build.rs`.
+- [ ] Release hook from the P0 prototype in `crates/hook-core` and `crates/hook-windows` (proxy `pdh.dll` as the default build name, forwarders, import-table and COM hook, safe start, log, facts): our folder `%LOCALAPPDATA%\modranth\` instead of `modranth-proto`, bundle `modranth.js` instead of `probe.js`, log `hook.log`. The test harnesses `crates/proto-host` and `crates/proto-webview` stay out of the release.
 - [ ] Web build: `web/package.json`, `web/tsconfig.json`, `web/build.ts` producing `web/dist/modranth.js`.
 - [ ] Loader core: `web/loader/src/main.ts` (start sequence steps 1 to 15), `api.ts` (types from DESIGN), `facts.ts`, `settings.ts`.
 - [ ] IPC and HTTP filter: `web/loader/src/fetch-filter.ts`, `ipc-health.ts` (console.warn watch, request seen check).
@@ -77,10 +79,10 @@ No dates and no estimates.
 - [ ] Shims and DOM: `media.ts`, `observer.ts`, `styles.ts`, `hidden.ts`.
 - [ ] Anchors and strategies: `anchors.ts` (all kinds, bundle text fetch, cache), `strategies.ts` (choice, provisional disposal, report).
 - [ ] Notice: `notice.ts` (Shadow DOM).
-- [ ] Module `ads`: `web/modules/ads/manifest.json`, `index.ts`, `pin.css`, `ipc-css.css`, including the padding reset selector read from the live DOM.
+- [ ] Module `ads`: `web/modules/ads/manifest.json`, `index.ts`, `pin.css`, `ipc-css.css`, from the prototype `web/proto/probe-ads.js` and its layout rules, with a layout anchor per leftover.
 - [ ] Anchor test: one test file for anchor matching against a fixture of bundle strings, `web/loader/test/anchors.test.ts`.
 
-**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no leftover padding, spacer or forced fade, no consent popup, sidebar 300 px, full-height download panel, and nothing that shows first and vanishes; screenshots at window widths below and above 1136 px show the sidebar and download panel laid out as if the ad never existed; the notice reports strategy `pin`. With the `pin` anchors broken on purpose (a test build with a wrong provide key) the screenshots are the same and the panel reports `ipc-css`; with an `ipc-css` layout anchor also broken, the module is off, the app shows its stock layout after one reload, and the notice says so.
+**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no leftover padding or forced fade, no consent popup, sidebar 300 px, full-height download panel, and nothing that shows first and vanishes; screenshots at window widths below and above 1136 px show the sidebar and download panel laid out as if the ad never existed; the notice reports strategy `pin`. With the `pin` anchors broken on purpose (a test build with a wrong provide key) the screenshots are the same and the panel reports `ipc-css`; with an `ipc-css` layout anchor also broken, the module is off, the app shows its stock layout after one reload, and the notice says so.
 
 **Leaves out:** other modules, settings panel, ask mode, CLI.
 

@@ -46,7 +46,7 @@ Notes:
 3. Unpack without running: `7z x <file> -o.local/upstream/<version>/setup`. The app is `Modrinth App.exe` inside.
 4. Extract the UI: `python tools/extract_assets.py ".local/upstream/<version>/setup/Modrinth App.exe" .local/upstream/<version>/assets --table .local/upstream/<version>/asset-table.json`. It fails with "Asset table not found" when Tauri changed how assets are embedded; then the bundle-text anchor check and report 06 need a new look.
 5. Re-run the check with `--bundle .local/upstream/<version>/assets`.
-6. Repeat the VM tests of `docs/DESIGN.md` "Unverified" that an update can invalidate: T1, T2 (DLL import and start routes), T3 (update with our DLL present, using the previous version as start), T4 (WebView2 hook point), T8 (origin and storage), T9 to T11 (Vue capture and pin), T12 (IPC filter), T14 (CSP), T15 to T18 (query cache, upsell links, media shim, Tally). On macOS and Linux add T20 to T24 when those builds exist.
+6. Repeat the VM tests of `docs/DESIGN.md` "Tests" that an update can invalidate: T1, T2 (DLL import and start routes), T3 (update with our DLL present, using the previous version as start), T4 (WebView2 hook point), T8 (origin and storage), T9 to T11 (Vue capture and pin), T12 (IPC filter), T14 (CSP), T15 to T18 (query cache, upsell links, media shim, Tally). On macOS and Linux add T20 to T24 when those builds exist.
 7. When every module's anchors pass and the tests hold, add the version to each module's `verifiedOn`.
 
 ### 3b. A watched file changed

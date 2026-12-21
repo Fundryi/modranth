@@ -61,7 +61,7 @@ Keeps Hosting fully usable for people who own or share a server.
 |---|---|---|---|---|
 | C1 house ad | "Get your next server on Modrinth." picture in the ad slot | on | Gone with `ads`; own CSS rule when `ads` is off | [P2][K1] |
 | C2 nav button | "Modrinth Hosting" button in the left nav, for everyone | on, only for users with no server | Root class from the `['servers']` query cache plus CSS | [P1][P12][K1][K29] |
-| C3 sales page | Empty-state sales page on `/hosting/manage` for users without a server | on | Router guard to `/` when the cache says no servers; DOM hide by i18n text as backstop | [P10][K1][K35] |
+| C3 sales page | Empty-state sales page on the route `/hosting/manage/` for users without a server | on | Router guard to `/` when the cache says no servers; DOM hide by i18n text as backstop | [P10][K1][K35] |
 | C4 "New server" button | Buy button in the Hosting list header (owners only) | opt-in (hiding it makes owners buy on the website) | DOM hide by i18n text, header only | [P10][K35] |
 | C5 purchase flow | Plan, region and payment dialogs | on (implicit) | Unreachable once C2, C3 and C4 are hidden | [P10] |
 | C6 Medal trial upgrade | "Upgrade" button and countdown on free Medal trial servers | opt-in (the trial server is suspended without an upgrade) | DOM hide | [P10][P13] |
@@ -144,7 +144,7 @@ Ports reuse the extension's logic (API calls, graph, resolver, theme maths) and 
 
 | Platform | Format | Phase | Notes | Sources |
 |---|---|---|---|---|
-| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture | [U12][U26] |
+| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture. Windows 11: proven on 25H2 x64 in a test VM. Windows 10 and arm64: untested | [U12][U26][H27] |
 | Windows | Custom install folder | P3 | Found through the uninstall key or given on the command line | [L14] |
 | Windows | Old per-machine install | out | The official installer migrates it to per-user | [U10] |
 | Linux x64 and arm64 | Official AppImage | P4 | Our hook lives outside the AppImage, so updates leave it alone | [H3][H24] |

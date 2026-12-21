@@ -303,6 +303,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | H24 | freedesktop.org Desktop Entry, Base Directory and MIME Applications specs, https://specifications.freedesktop.org/ | spec | A | unknown | 2026-12-21 | user dirs shadow system entries; `mimeapps.list` defaults Not fetched in this round. | unverified |
 | H25 | This repo, `docs/recon/05-updates-platforms.md` (rows U8, U12, U13, U19, U23) | own report | C | 2026-12-21 | 2026-12-21 | quiet install mode, platforms, no deb/rpm payload, Flatpak updates off | verified |
 | H26 | This repo, `docs/recon/04-injection-methods.md` (rows M1, M14, M17) | own report | C | 2026-12-21 | 2026-12-21 | CSP `'self'`, extensions off, devtools on | verified |
+| H27 | P0 VM run, Windows 11 25H2, app 0.24.2 and 0.25.0 | measurement | C | 2026-12-21 | 2026-12-21 | `\KnownDlls` object directory and registry key contents; `pdh.dll` proxy loads on every tried route and after a real update; script added before Tauri's init scripts; hand-off instance injects nothing; no Defender detection or prompt | verified |
 
 ## 09-control-points.md
 
@@ -356,3 +357,4 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | K57 | `tauri-apps/wry:src/webview2/mod.rs:1001`, `src/wkwebview/mod.rs:724`, `src/webkitgtk/mod.rs:355`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | frozen `window.ipc` | verified |
 | K60 | [06-installed-build.md](06-installed-build.md) sections 3 and 5 | own report | C | 2026-12-21 | 2026-12-21 | surviving names, WebView2 data folder, nonce | verified |
 | K61 | [03-ads.md](03-ads.md), [07-upsell.md](07-upsell.md) | own report | A | 2026-12-21 | 2026-12-21 | item list, `hasPlus` consumers | verified |
+| K62 | P0 VM run, Windows 11 25H2, app 0.24.2 and 0.25.0 | measurement | C | 2026-12-21 | 2026-12-21 | our script runs before Tauri's init scripts; `$te` false for flat dotted ids, `$t` resolves them; route `/hosting/manage/` with trailing slash; `chrome.webview.postMessage` own and writable; runtime checks 1 to 16; live sidebar DOM of 0.25.0 (inline paddings, fade height, no spacer) | verified |

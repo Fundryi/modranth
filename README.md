@@ -6,7 +6,7 @@ Not affiliated with or endorsed by Modrinth.
 
 ## Status
 
-Scoping is complete. Building has not started; there is nothing to install yet.
+The Windows hook is proven in a test VM. There is nothing to install yet.
 
 ## Goals
 
@@ -18,7 +18,7 @@ Scoping is complete. Building has not started; there is nothing to install yet.
 ## Documents
 
 - `docs/SCOPE.md` what is in and out, feature list, platforms
-- `docs/DESIGN.md` architecture, hook, loader, module contract, open tests
+- `docs/DESIGN.md` architecture, hook, loader, module contract, tests and results
 - `docs/PLAN.md` phases P0 to P7
 - `docs/UPSTREAM.md` how to check upstream changes, on request only
 - `docs/recon/` research reports and the source register
