@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/hook-core", "crates/hook-windows", "crates/proto-host"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+hook-core = { path = "crates/hook-core" }
+windows-sys = "0.101.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "symbols"

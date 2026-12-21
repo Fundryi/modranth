@@ -1,0 +1,153 @@
+use std::fmt;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+
+pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
+pub const SAFE_START_ENV: &str = "MODRANTH_SAFE_START";
+pub const SAFE_START_FILE: &str = "safe-start";
+pub const LOG_LIMIT: u64 = 64 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkipReason {
+    Helper,
+    Forwarder,
+    SafeStart,
+}
+
+impl fmt::Display for SkipReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SkipReason::Helper => "helper",
+            SkipReason::Forwarder => "forwarder",
+            SkipReason::SafeStart => "safe start",
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Loaded,
+    Skipped(SkipReason),
+}
+
+impl fmt::Display for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Outcome::Loaded => f.write_str("loaded"),
+            Outcome::Skipped(reason) => write!(f, "skipped: {reason}"),
+        }
+    }
+}
+
+pub fn our_folder(base: &Path, folder_name: &str) -> PathBuf {
+    base.join(folder_name)
+}
+
+pub fn is_helper(command_line: &str) -> bool {
+    command_line
+        .split_whitespace()
+        .any(|token| token.trim_matches('"') == HELPER_ARG)
+}
+
+pub fn is_forwarder(_command_line: &str) -> bool {
+    false
+}
+
+pub fn safe_start_requested(env_value: Option<&str>, marker_exists: bool) -> bool {
+    env_value.is_some_and(|v| v.trim() == "1") || marker_exists
+}
+
+pub fn decide(command_line: &str, safe_start: bool) -> Outcome {
+    if is_helper(command_line) {
+        Outcome::Skipped(SkipReason::Helper)
+    } else if is_forwarder(command_line) {
+        Outcome::Skipped(SkipReason::Forwarder)
+    } else if safe_start {
+        Outcome::Skipped(SkipReason::SafeStart)
+    } else {
+        Outcome::Loaded
+    }
+}
+
+pub struct LogLine<'a> {
+    pub unix_millis: u64,
+    pub pid: u32,
+    pub parent_pid: Option<u32>,
+    pub image: &'a str,
+    pub command_line: &'a str,
+    pub proxy: &'a str,
+    pub outcome: Outcome,
+}
+
+impl fmt::Display for LogLine<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let parent = self
+            .parent_pid
+            .map_or_else(|| "?".to_owned(), |p| p.to_string());
+        write!(
+            f,
+            "{} pid={} ppid={} proxy={} {} image={} cmd={}",
+            utc_timestamp(self.unix_millis),
+            self.pid,
+            parent,
+            self.proxy,
+            self.outcome,
+            single_line(self.image),
+            single_line(self.command_line),
+        )
+    }
+}
+
+fn single_line(s: &str) -> String {
+    s.replace(['\r', '\n'], " ")
+}
+
+pub fn utc_timestamp(unix_millis: u64) -> String {
+    let secs = unix_millis / 1000;
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let (y, m, d) = civil_from_days(days);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60,
+        unix_millis % 1000
+    )
+}
+
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (y, m, d)
+}
+
+pub fn append_bounded(path: &Path, line: &str, limit: u64) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .create(true)
+        .open(path)?;
+    file.write_all(format!("{line}\n").as_bytes())?;
+    let len = file.metadata()?.len();
+    if len <= limit {
+        return Ok(());
+    }
+    let mut tail = Vec::new();
+    file.seek(SeekFrom::Start(len - limit / 2))?;
+    file.read_to_end(&mut tail)?;
+    let start = tail.iter().position(|&b| b == b'\n').map_or(0, |i| i + 1);
+    drop(file);
+    fs::write(path, &tail[start..])
+}
