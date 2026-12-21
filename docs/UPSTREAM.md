@@ -18,7 +18,7 @@ python tools/upstream_check.py --out .local/upstream/<date>.md
 
 Options: `--bundle <dir>` adds an anchor check against an extracted app bundle; `--source <dir>` points the source anchor check at another modrinth/code tree (default `vendor/modrinth-code`); `--base <sha>` compares modrinth/code from another commit than the pin. Exit code 0 means the check ran; findings are not errors. Exit code 2 means `gh` is missing or not logged in. A section that cannot be fetched says "Section failed" and the rest still runs.
 
-What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watch.json`, anchors from `web/modules/*/manifest.json` (or `tools/anchors.json` until module manifests exist), GitHub releases and the updater manifest `https://launcher-files.modrinth.com/updates.json`, and the compare API for both upstreams.
+What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watch.json`, anchors from `web/modules/*/manifest.json` (`tools/anchors.json` is read only when no module manifest exists), GitHub releases and the updater manifest `https://launcher-files.modrinth.com/updates.json`, and the compare API for both upstreams.
 
 ## Step 2: read the report
 
@@ -26,7 +26,7 @@ What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watc
 |---|---|---|
 | App releases | Versions newer than the newest `verifiedOn`, from GitHub `v*` releases, plus the version the updater manifest serves | Users get that version within minutes of starting the app. Step 3a |
 | modrinth/code since the base | Commit count and changed files per watch group | Files our hooks or modules rest on moved. These commits reach users with the next release. Step 3b |
-| Anchors | Each anchor found or missing in the source tree and, with `--bundle`, in the shipped bundle | Missing in the bundle: that strategy is skipped on that app version. Missing only in the source: it breaks with the next release |
+| Anchors | Each anchor found or missing in the source tree and, with `--bundle`, in the shipped bundle | Missing in the bundle: that strategy is skipped on that app version, and a module with no strategy left stays off with a notice. Missing only in the source: it breaks with the next release |
 | modrinth-extras since the pin | Feature folders new, removed or changed, their commit subjects, new CHANGELOG lines, folders with no row in `docs/SCOPE.md` | Features we may port. Step 3c |
 | Tauri pins | Tauri git rev, updater fork rev, wry and related crate versions, docs versus head | The hook and the IPC filter rest on their behaviour. Step 3d |
 | Verdict | One line per watch group, anchors and pins, and a numbered "what to do next" | Start here |
@@ -40,6 +40,8 @@ Notes:
 ## Step 3: follow up per finding
 
 ### 3a. New app release
+
+No emergency: on an app version, older or newer, where a module's anchors do not match, the loader leaves that module off, the app runs stock for that feature, and the notice says which anchor failed (measured on 0.24.2 with the `ads` module, DESIGN "Tests"). A failed anchor check is a to-do for the next bundle.
 
 1. Get the official Windows installer, never install it on a real machine: download `Modrinth.App_<version>_x64-setup.exe` from the GitHub release of `modrinth/code` (tag `v<version>`), or `gh release download v<version> -R modrinth/code -p "*_x64-setup.exe" -D .local/upstream/<version>`.
 2. Check the signature before using it: `Get-AuthenticodeSignature <file>` must show `Valid`, signer `Rinth, Inc.`, issued by a DigiCert code-signing CA. Anything else: stop.

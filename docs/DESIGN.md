@@ -47,8 +47,8 @@ Common to all OSes:
 
 - It acts only in the main app process. It does nothing when the command line holds `--modrinth-sandbox-helper` (the same program started as a sandbox helper [H5]), in the second instance that only forwards its arguments to the running one, and in child processes (Java and others).
 - It adds the script to every webview it can reach and leaves the filtering to the loader, because a native document-start script fires in every webview of the process, including `signin` (external OAuth pages) and `ads-window` (modrinth.com) [A6][A7][K52].
-- It reads `modranth.js` from our folder at start. It wraps it as `(<file contents>)(<facts JSON>)`, so the facts reach the loader without a global. Facts: `{ hookVersion, appVersion, os }`.
-- Fail closed: every native step is guarded. On any error (bundle missing, hook target not found, unexpected interface) it stops and the app starts stock. Errors go to `hook.log` in our folder, kept small (last 64 KB).
+- It reads `modranth.js` from our folder at start. It wraps it as `(<file contents>)(<facts JSON>)`, so the facts reach the loader without a global. Facts: `{ hookVersion, appVersion, os }`; `hookVersion` is the workspace version (`0.1.0`); `appVersion` is `null` when the version resource cannot be read, and the loader then uses `unknown`.
+- Fail closed: every native step is guarded. On any error (bundle missing, hook target not found, unexpected interface) it stops and the app starts stock. Steps and errors go to `hook.log` in our folder, kept small (last 64 KB). The start line holds the time, process and parent id, the image path, whether arguments are present (`args=present|none`) and whether it is a helper (`helper=yes|no`), never the command line itself, so no `modrinth://` link or file path is logged [H28].
 - Safe start: when the environment variable `MODRANTH_SAFE_START` is `1`, or the file `safe-start` exists in our folder, the hook injects nothing. The CLI command `safe-start` creates or removes that file.
 - Our folder: `%LOCALAPPDATA%\modranth\` on Windows, `~/.local/share/modranth/` on Linux, `~/Library/Application Support/modranth/` on macOS. It holds `modranth.js`, `hook.log`, `install.json` (what the CLI did, for `status` and `uninstall`), the optional `safe-start` marker, and on macOS the stock backup and the dylib.
 
@@ -74,6 +74,7 @@ Common to all OSes:
   - No panic crosses the boundary: built with `panic = "abort"` and without unchecked indexing.
 - **Second instance:** the single-instance hand-off instance loads the DLL and patches the slot, creates no webview, and so injects nothing [H27]. There is no early skip: its only sign at load time is the plugin's mutex already existing, and the app's "Reload" starts the new process before the old one releases that mutex, so an early skip would leave the relaunched main instance stock.
 - **No debugging port:** the in-process route passed T4, so the remote-debugging fallback was not needed.
+- **Release and test build:** one crate, one switch. The release build uses `%LOCALAPPDATA%\modranth\`, `modranth.js`, `hook.log` and `safe-start`. The cargo feature `proto` builds the test variant with `%LOCALAPPDATA%\modranth-proto\`, `probe.js`, `log.txt`, and the full command line in the log; it is never shipped. `MODRANTH_PROXY=powrprof|bcrypt` builds the alternative names. The release build passed safe start (marker file and environment variable) and the update in the test VM [H28].
 - **What it does not do:** no network, no registry writes, no file writes outside our folder, no change to the exe or the app's other files.
 - **Survives an update:** yes. The updater runs the NSIS installer silently with `/UPDATE`; it overwrites its own files, never runs the uninstaller, and has no `RMDir` or wildcard delete, so foreign files beside the exe stay [H1][H3]. Nothing is re-applied after an update. Shortcuts survive too; the protocol and `.mrpack` keys are rewritten by each update, which does not matter because they point at the same exe [H1][L15].
 - **Privileges:** none. The install folder is per-user.
@@ -114,20 +115,26 @@ The loader is the first part of `modranth.js`. It has no framework.
 ### Start sequence
 
 1. **Frame and origin check.** Continue only when `window === window.top` and `location.origin` is the app's own: `http://tauri.localhost` on Windows, `tauri://localhost` on macOS and Linux [K52][K43]. Otherwise return at once: this is `signin`, `ads-window` or an iframe.
-2. **Facts.** Take `{ hookVersion, appVersion, os }` from the wrapper argument.
-3. **Settings.** Read every `modranth:` key once. Unknown or malformed values fall back to defaults.
-4. **Run stock once.** If `modranth:runStockOnce` is set, clear it, show the notice "Running stock for this start" and stop.
-5. **Crash-loop guard.** Read `modranth:pendingStarts`. If it is 2 or more, set `modranth:safeMode`, run no module, show the notice "Patches turned off after two starts that did not finish" with a button to turn them on again, and stop. Otherwise write `pendingStarts + 1`.
+2. **Facts.** Take `{ hookVersion, appVersion, os }` from the wrapper argument. A missing or empty value becomes `unknown`.
+3. **Settings.** Read every `modranth:` key once. Unknown or malformed values fall back to defaults. The store refuses any key without the `modranth:` prefix. Define the report object `window.__modranth` (see "Diagnostics").
+4. **Run stock once.** If `modranth:runStockOnce` is set, clear it, show the notice "Running stock for this start." and stop.
+5. **Crash-loop guard.** If `modranth:safeMode` is set or `modranth:pendingStarts` is 2 or more, set `modranth:safeMode`, run no module, show the notice "Patches turned off after two starts that did not finish." with the button "Turn patches on again", and stop. Otherwise write `pendingStarts + 1`.
 6. **Update check** (below). The result is either "run modules" or "ask" (run nothing).
-7. **Shared services.** Install, in this order: the `fetch` wrapper with its filter registry; the `console.warn` watch for the IPC fallback; the `matchMedia` wrapper; the one-shot `Object.prototype.__VUE_I18N_SYMBOL__` setter that captures the Vue app object before mount [K1][K2]. All are installed before the app's first page script runs, because our script runs before Tauri's init scripts and before any page script (measured on Windows) [K62]. At the loader's first line `__TAURI_INTERNALS__` does not exist yet; `fetch`, `matchMedia`, `console` and `localStorage` do. Tauri's objects become non-writable only after its init scripts ran.
-8. **Anchor cache.** If `modranth:anchors` holds results for this app version and this bundle version, use them to skip strategies already known to fail. Otherwise mark this start "first check": every enabled strategy registers provisionally.
-9. **`documentStart`.** For each enabled module, call the `documentStart` hook of each strategy still in the running, in strategy order.
+7. **Shared services.** Install, in this order: the `fetch` wrapper with its filter registry; the `console.warn` watch for the IPC fallback; the `matchMedia` wrapper; the one MutationObserver; the one-shot `Object.prototype.__VUE_I18N_SYMBOL__` setter that captures the Vue app object before mount [K1][K2]; the `<style>` service. All are installed before the app's first page script runs, because our script runs before Tauri's init scripts and before any page script (measured on Windows) [K62]. At the loader's first line `__TAURI_INTERNALS__` does not exist yet; `fetch`, `matchMedia`, `console` and `localStorage` do. Tauri's objects become non-writable only after its init scripts ran.
+8. **Anchor cache.** If `modranth:anchors` holds results for this app version and this bundle version, only the first strategy of each module not known to fail registers. Otherwise this start is a "first check": every strategy of every enabled module registers provisionally.
+9. **`documentStart`.** For each enabled module, add the stylesheet and call the `documentStart` hook of each strategy in the plan, in strategy order. A strategy whose hook throws is disposed and reported.
 10. **App captured.** When vue-i18n assigns `__VUE_I18N_SYMBOL__` on the app object, the setter receives the app, removes itself, writes the value back as an own property, wraps `app.mount`, and turns pending `onProvide` registrations into setters on `app._context.provides` [K1][K2].
-11. **Mounted.** After the wrapped `app.mount` returns, the loader has the root instance (`#app._vnode.component`), the router (`$router`), i18n (`$t`, `$i18n`) and the query client (`VUE_QUERY_CLIENT`) [K1][K7][K8]. If the capture in step 10 never fired, the MutationObserver waits for `#app.__vue_app__` and the loader continues from here with the post-mount paths only.
-12. **Anchor check.** For each enabled module, check each strategy's anchors in order (below). The first strategy whose anchors all pass becomes active. Provisional registrations of the other strategies are disposed where they can be (IPC and HTTP answers, styles). A module with no passing strategy is off and its registrations are all disposed. Results go to `modranth:anchors`.
+11. **Mounted.** After the wrapped `app.mount` returns, the loader has the root instance (`#app._vnode.component`), the router (`$router`), i18n (`$t`, `$i18n`) and the query client (`VUE_QUERY_CLIENT`) [K1][K7][K8]. Pending `onProvide` registrations fire from the root's provides if the setter missed them. If the capture in step 10 never fired, the MutationObserver waits for `#app.__vue_app__` and the loader continues from here with the post-mount paths only.
+12. **IPC health and anchor check.** After one macrotask:
+    1. IPC health: if the fetch wrapper has seen no IPC request yet, wait up to 2 seconds for the first one. If none came, or the `console.warn` watch fired, every strategy marked `usesIpc` fails this check (see "The IPC filter"). This runs before the choice, because a fallback strategy cannot be switched to once its provisional registrations are disposed.
+    2. Bundle text: fetched once when a strategy still to check has an `ipc`, `component` or `text` anchor not yet in the cache.
+    3. For each enabled module, check each strategy's anchors in order (below); a strategy known to fail from the cache is not checked again. The first strategy whose anchors all pass becomes active, if it registered at document start. The other strategies' registrations are disposed (IPC and HTTP answers, media replacements, styles, data marks, provide callbacks). A module with no passing strategy is off and its registrations are all disposed.
+    4. If a module registered provisionally and ended with nothing active, or a passing strategy was not registered (a cached start where the first strategy failed live), the loader writes the cache, sets `pendingStarts` to 0 and reloads once (see "Rules" in the module contract). At most one automatic reload happens per app version and bundle version; a second one is skipped and reported.
+    5. Results go to `modranth:anchors`.
 13. **`ready`.** Call `ready` of each active strategy. A throw is caught; that module is turned off for this document and reported.
-14. **IPC health.** If the fetch wrapper saw no IPC request by now, or the `console.warn` watch fired, mark IPC-based strategies inactive (see "The IPC filter").
-15. **Ready.** Write `modranth:pendingStarts = 0`, add our left-nav entry, and show the notice if anything was skipped.
+14. **Ready.** Write `modranth:pendingStarts = 0`, show the notice if there is anything to say, and write the summary line (see "Diagnostics"). A fallback warning that arrives after this point turns every active strategy marked `usesIpc` off for this document and shows "IPC filter inactive." The left-nav entry for the settings panel is added in P2.
+
+**Timing, measured (P1, Windows, 0.25.0) [K64].** With a cached anchor result the loader was ready 8 to 14 ms before the app's first paint, on starts and reloads. On a first check (after an app update) the pin was in place before first paint and the loader was ready about 0.1 s after first paint, while the bundle text was read. One first-ever start reached its final layout later than stock (about 9 s against about 5 s); another first start of a test build took 5.6 s. The first-start cost is not settled; P2 measures it again.
 
 ### Update detection
 
@@ -138,8 +145,8 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 - **Different version, auto mode** (`modranth:mode` is `auto`, the default):
   1. Store the new version in `modranth:approvedAppVersion`.
   2. Run the anchor check for every enabled module as usual (no cache exists for the new version).
-  3. Enable modules whose anchors match; report the rest in the notice ("Feature Y skipped: app version X changed it").
-- **Different version, ask mode** (`modranth:mode` is `ask`):
+  3. Enable modules whose anchors match; report the rest in the notice ("Remove ads is off: app version X changed it." plus one skip line per strategy). An older or newer app version on which the anchors do not match leaves that module stock: measured on 0.24.2, which has no wide-sidebar query, so both `ads` strategies were skipped, the page reloaded once and stayed stock with the notice [K64].
+- **Different version, ask mode** (`modranth:mode` is `ask`). In P1 the loader runs nothing, resets `pendingStarts` once the app has mounted, and shows one notice line ("Update prompt comes in a later version; set mode to auto."); the prompt below is built in P2:
   1. Run nothing for this document: no filter, shim, capture or module; only the observer that waits for the app to mount. The page is stock, so nothing can race the app's first `init_ads_window` call [K1][H9].
   2. After the app has mounted (seen by the MutationObserver on `#app`), write `modranth:pendingStarts = 0` and show the in-page prompt: "Modrinth App updated to X. Re-apply N patches?"
   3. On Yes: store X in `modranth:approvedAppVersion` and call `location.reload()`. The reloaded document runs the normal sequence with the new version approved. The app has its own reload paths (account switch, error dialog), so a reload is a supported state of the app [H9]; T19 confirms it.
@@ -147,15 +154,20 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 
 ### Crash-loop protection
 
-- `modranth:pendingStarts` goes up at step 5 and back to 0 at step 15. Every document counts as a start, reloads included.
+- `modranth:pendingStarts` goes up at step 5 and back to 0 at step 14 (and before the one automatic reload). Every document counts as a start, reloads included.
 - At 2, the next start runs no module and shows the notice. The button "Turn patches on again" clears `modranth:safeMode` and `pendingStarts` and reloads.
 - This catches a module that breaks the page before `ready`. It does not catch a broken hook: that is what safe start is for.
 
 ### The notice
 
-- One small panel in a Shadow DOM root on `document.body`, at the top right, closable, styled with the app's `--color-*` variables. No Modrinth branding.
-- It shows: modules skipped and why (missing anchor, by name), "IPC filter inactive", the crash-loop state, run-stock-once, and when the app version is newer than every module's `verifiedOn` ("This patch bundle was checked up to version X; run the installer again to get newer modules").
+- One small panel in a closed Shadow DOM root on `document.body`, at the top right, closable, styled with the app's `--color-*` variables. No Modrinth branding. It appears only when there is something to say; a normal start shows nothing. In P1 it sits 12 px from the corner and covers the window buttons of the app's frameless title bar until closed; P2 moves it under the title bar.
+- It shows: modules that are off and why (one line per skipped strategy with the anchor that failed, by name), "IPC filter inactive.", the crash-loop state, run-stock-once, lines reported by modules, and when the app version is newer than every module's `verifiedOn` ("This patch bundle was checked up to version X; run the installer again to get newer modules.").
 - It never blocks the app and is never shown in other webviews.
+
+### Diagnostics
+
+- `window.__modranth` is defined non-enumerable on the app document: `{ version, snapshot }`. `snapshot()` returns the bundle version, facts, `stopped` (null or the reason), `firstCheck`, the times `startedAt`, `mountedAt`, `mountedVia` and `readyAt`, per module `enabled`, `active`, `off`, `registered` and per strategy `pass` or the failed anchor, IPC counts (`seen`, `answered`, `passedThrough`, `fallbackWarningSeen`, `inactive`), the notice lines, reported lines, named steps with time and reason, and errors. Each module may add its own section through the strategy's `snapshot` hook (for `ads`: measured layout checks and `clean`).
+- One line per document goes to the console: `[modranth]` followed by JSON `{ bundle, app, stopped, modules }`, where each module is its active strategy, `off` or `disabled`; the document that triggers the automatic reload writes one more with `reload: true`. The app forwards the webview console to its own log file, so nothing else is logged. A document that stops early writes its line before the app has connected the console to that file, so it shows only in devtools.
 
 ## The IPC filter
 
@@ -163,22 +175,24 @@ The app talks to its Rust side through Tauri's IPC. Each `invoke` sends a `fetch
 
 **Recognising a request.** On Windows the URL is `http://ipc.localhost/<command>`; on macOS and Linux `ipc://localhost/<command>` [K51][K52]. The command is `decodeURIComponent(new URL(url).pathname.slice(1))`, for example `plugin:ads|init_ads_window`. Object payloads are JSON with `Content-Type: application/json` [K53]. The request carries a per-run secret header `Tauri-Invoke-Key`; the loader never logs request headers.
 
-**The synthetic answer.** `new Response('null', { status: 200, headers: { 'Tauri-Response': 'ok', 'Content-Type': 'application/json' } })`. Tauri treats `Tauri-Response: ok` as success and parses by content type, so `invoke` resolves with `null` (or another JSON value the filter chooses, for example `false`) [K50]. All callers of the ads commands in 0.25.0 accept `null` [K1].
+**The synthetic answer.** `new Response('null', { status: 200, headers: { 'Tauri-Response': 'ok', 'Content-Type': 'application/json' } })`. Tauri treats `Tauri-Response: ok` as success and parses by content type, so `invoke` resolves with `null` (or another JSON value the filter chooses, for example `false`) [K50]. An answer function returns `{ value }` or `undefined` (not claimed); the first registered answer for a command that returns a value wins, and the value is sent as JSON (`undefined` becomes `null`). The URL is read from a string, a `URL` or a `Request`, in both URL forms. All callers of the ads commands in 0.25.0 accept `null` [K1].
 
 **Never reject.** A rejected IPC `fetch` makes Tauri set a flag, replay that call over `window.ipc.postMessage`, and use postMessage for the rest of the document [K50]. A response without `Tauri-Response: ok` rejects the app's `invoke` promise, and the callers of `init_ads_window` have no catch, so that becomes an unhandled rejection [K1][H9]. Therefore:
 
 - The wrapper never rejects and never throws into the page.
 - A filter that throws is caught, removed from the registry for this document, reported, and the real `fetch` is called for that request.
-- Requests no filter claims go to the real `fetch` untouched. The critical-announcement request is never in any filter [K1].
+- Requests no filter claims go to the real `fetch` untouched, with the original arguments and `this`; the wrapper counts answered and passed-through IPC commands for the report. The critical-announcement request is never in any filter [K1].
 
-**HTTP rewrites.** The same wrapper answers plain page `fetch` calls by exact URL: `https://api.modrinth.com/v2/surveys` and `https://modrinth.com/news/feed/articles.json` [K1][K6]. Requests the app makes through the Rust HTTP plugin (`plugin:http|fetch`) are not rewritten by any v1 module [K11].
+**HTTP rewrites.** The same wrapper answers plain page `fetch` calls by exact URL, with `Content-Type: application/json` and no Tauri header: `https://api.modrinth.com/v2/surveys` and `https://modrinth.com/news/feed/articles.json` [K1][K6]. Requests the app makes through the Rust HTTP plugin (`plugin:http|fetch`) are not rewritten by any v1 module [K11].
 
-**The postMessage fallback.** wry defines `window.ipc` frozen and non-configurable; it cannot be replaced from the page [K57]. On Windows WebView2 the underlying `chrome.webview.postMessage` is an own, writable, configurable property of `chrome.webview` (measured, T13) [K62], so it can be shadowed there; v1 does not use that. Whether `webkit.messageHandlers.ipc.postMessage` on macOS and Linux can be shadowed is unknown (T13). Detection: Tauri calls `console.warn('IPC custom protocol failed, Tauri will now use the postMessage interface instead', ...)` before switching [K50]; the loader wraps `console.warn` (passing every call through) and watches for that text. A second check at step 14: the wrapper must have seen at least one IPC request. When either fires:
+**The postMessage fallback.** wry defines `window.ipc` frozen and non-configurable; it cannot be replaced from the page [K57]. On Windows WebView2 the underlying `chrome.webview.postMessage` is an own, writable, configurable property of `chrome.webview` (measured, T13) [K62], so it can be shadowed there; v1 does not use that. Whether `webkit.messageHandlers.ipc.postMessage` on macOS and Linux can be shadowed is unknown (T13). Detection: Tauri calls `console.warn('IPC custom protocol failed, Tauri will now use the postMessage interface instead', ...)` before switching [K50]; the loader wraps `console.warn` (passing every call through) and watches for that text. A second check in step 12: the wrapper must have seen at least one IPC request, waiting up to 2 seconds for the first. When either fires before the choice in step 12:
 
-1. Every strategy marked `usesIpc` is inactive for this document.
-2. Modules whose active strategy uses IPC switch to their next strategy that does not, if its anchors pass; otherwise they are off for this document.
-3. The notice says "IPC filter inactive".
+1. Every strategy marked `usesIpc` fails its check for this document.
+2. Modules take their next strategy that does not use IPC, if its anchors pass; otherwise they are off for this document.
+3. The notice says "IPC filter inactive."
 4. Modules that never needed IPC keep running.
+
+A fallback warning after ready turns every active strategy marked `usesIpc` off for that document, with the same notice; there is no switch to another strategy then, because the others were already disposed.
 
 ## The module contract
 
@@ -197,31 +211,33 @@ web/modules/<id>/
 - "Complete result" includes the layout. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and every element that was sized or offset around it (sidebar width, panel heights, floating bars) takes the value it has when the item does not exist. Where the app has its own layout for that state, that layout is the target: for `ads` it is what a Modrinth+ account sees. Nothing may show first and vanish after: an item is suppressed before its first paint, or the strategy is not complete. Each module's check in the VM is a screenshot of every affected page at two window widths (below and above 1136 px), compared with the stock page.
 - A strategy built on framework internals (Vue computed fields, the vue-i18n install hook, the `Object.prototype` setter) is allowed only when a strategy built on stable surfaces (IPC filter, `matchMedia`, CSS, DOM found by i18n text) exists behind it.
 - Each strategy's `documentStart` registrations must be harmless alone and compatible with the other strategies' registrations, because on a first check they all run provisionally before the anchors can be checked.
-- On the first start after an update, an IPC or HTTP answer registered provisionally may already have answered before the anchor check fails, which would leave a half-applied module (for `ads`: no ad, but its slot). The loader does not leave that on screen: it writes the result to the cache, sets `modranth:pendingStarts` to 0 and reloads the document once. The reloaded document does not register that module, so it shows the stock layout, and the notice names the skipped module.
+- On the first start after an update, an IPC or HTTP answer registered provisionally may already have answered before the anchor check fails, which would leave a half-applied module (for `ads`: no ad, but its slot). The loader does not leave that on screen: it writes the result to the cache, sets `modranth:pendingStarts` to 0 and reloads the document once. The reloaded document does not register that module, so it shows the stock layout, and the notice names the skipped module. The cache counts these reloads: at most one per app version and bundle version (measured: one reload during the splash screen, about 0.2 s) [K64].
 - An anchor is declared for every control point whose absence would leave a partial or wrong result. A pure hide rule whose target is gone has nothing left to hide and needs no anchor; this keeps dormant items (an expired campaign banner) from switching a whole module off.
 - A module may: register IPC and HTTP answers, shim one media query, pin a provided computed, wrap one page global, add CSS, add a class to `<html>`, mark DOM elements hidden by attribute, mark an element with a data attribute, add a router guard that only redirects, read the query cache, read and write its own settings.
 - A module may not: remove a DOM element Vue owns (Vue later inserts with `insertBefore` on it and throws) [K1]; write any key outside `modranth:`; call an IPC command itself; call another module; make network requests; open windows; touch another webview; fake account state.
-- A missing anchor is reported as `<module>: strategy <id> skipped, anchor <kind> <value> not found`, shown in the settings panel and the notice.
+- A missing anchor is reported as `<module>: strategy <id> skipped, anchor <kind> <value> not found`, shown in the notice, in the report object, and from P2 in the settings panel.
 
 ### Anchor kinds and how each is checked
 
 | Kind | Checked how | When |
 |---|---|---|
-| `ipc` | The command string occurs in the bundle text | Step 12, cached per app version |
-| `i18n` | The id is an own key of the en-US message object, `$i18n.getLocaleMessage('en-US')`; confirmed in P1. `$te(id, 'en-US')` is not used: it returns false for the app's flat dotted ids although `$t(id)` resolves them (measured on 0.24.2 and 0.25.0), because vue-i18n's `te` only follows the dotted path while `t` falls back to a flat key lookup, and the app stores its messages under flat keys [K62] | Step 12 |
+| `ipc` | The command string occurs in the bundle text | Step 12, cached |
+| `i18n` | The id is an own key of the en-US messages (`$i18n.getLocaleMessage('en-US')`), else the dotted path exists in them, else `$t(id)` returns a non-empty text other than the id. `$te(id, 'en-US')` is not used: it returns false for the app's flat dotted ids although `$t(id)` resolves them (measured on 0.24.2 and 0.25.0), because vue-i18n's `te` only follows the dotted path while `t` falls back to a flat key lookup, and the app stores its messages under flat keys [K62]. Passed in the VM on 0.25.0 [K64] | Step 12 |
 | `route` | `$router.getRoutes()` has the path or name; paths are compared without a trailing slash, because the router registers some with one (`/hosting/manage/`) [K62] | Step 12 |
-| `component` | `__name:"<name>"` occurs in the bundle text (the live tree is not used, because a successful module removes the component) | Step 12, cached |
-| `selector` | `document.querySelector` finds it, or the selector's class occurs in the bundle's CSS text | Step 12 |
-| `text` | The literal occurs in the bundle text | Step 12, cached |
-| `provide` | `Symbol.for('modrinth:<key>')` is provided by the root and has the listed fields | Step 10 setter or step 12 |
-| `media` | The media query was requested through the `matchMedia` wrapper | Step 12 |
+| `component` | `__name:` followed by the name in double quotes, single quotes or backticks occurs in the bundle text (0.25.0 writes ``__name:`promotion` ``); the live tree is not used, because a successful module removes the component | Step 12, cached |
+| `selector` | `document.querySelector` finds it, or every class of the selector occurs in the bundle's CSS text | Step 12 |
+| `text` | The literal occurs in the bundle's JavaScript text | Step 12, cached |
+| `provide` | The root provides a value under `Symbol.for(key)`, where `key` is the full registered-symbol string (`modrinth:pageContext`), and the value has the listed fields | Step 12, from the value the step 10 setter or the root provides hold |
+| `media` | The media query, compared without whitespace and case, was requested through the `matchMedia` wrapper | Step 12 |
 
-"Bundle text" is the entry module named in `index.html` plus every `modulepreload` asset it lists, fetched same-origin once per app version [K9][L3]. String anchors survive minification: command names, i18n ids, component names, route paths and readable classes do; hashed file names, `data-v-*` ids and mangled identifiers do not [L5][L6].
+"Bundle text" is the entry module named in `index.html` plus every `modulepreload` asset it lists, and for `selector` the linked stylesheets, read same-origin through the real `fetch` [K9][L3]. It is read only on a first check; the results of the cached kinds go into `modranth:anchors` as `{ appVersion, bundleVersion, reloads, text, modules }`, where `text` maps each anchor (`<kind> <value>`) to true or false and `modules` holds per module and strategy `{ pass, failed }`. A later start with the same app and bundle version reads no bundle text. Results that depend on the moment (IPC inactive, bundle not readable, a strategy whose `documentStart` threw) are not cached. String anchors survive minification: command names, i18n ids, component names, route paths and readable classes do; hashed file names, `data-v-*` ids and mangled identifiers do not [L5][L6].
 
 ### Types
 
+From `web/loader/src/api.ts`:
+
 ```ts
-type Anchor =
+export type Anchor =
   | { kind: 'ipc'; command: string }
   | { kind: 'i18n'; id: string }
   | { kind: 'route'; path: string }
@@ -231,7 +247,7 @@ type Anchor =
   | { kind: 'provide'; key: string; fields: string[] }
   | { kind: 'media'; query: string }
 
-interface StrategyManifest {
+export interface StrategyManifest {
   id: string
   usesIpc: boolean
   usesInternals: boolean
@@ -239,13 +255,13 @@ interface StrategyManifest {
   stylesheet?: string
 }
 
-interface ModuleOption {
+export interface ModuleOption {
   id: string
   title: string
   default: boolean
 }
 
-interface ModuleManifest {
+export interface ModuleManifest {
   id: string
   title: string
   description: string
@@ -255,31 +271,38 @@ interface ModuleManifest {
   options?: ModuleOption[]
 }
 
-interface Facts {
+export interface Facts {
   hookVersion: string
   appVersion: string
   os: 'windows' | 'macos' | 'linux'
 }
 
-interface IpcCall {
+export interface IpcCall {
   command: string
   args: unknown
 }
 
-type IpcAnswer = { value: unknown } | undefined
+export type IpcAnswer = { value: unknown } | undefined
 
-interface StartApi {
+export interface DataMark {
+  element: Element
+  value: string
+  watch?: Element[]
+}
+
+export interface StartApi {
   facts: Facts
   option(id: string): boolean
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
   answerHttp(url: string, body: unknown): void
   replaceMediaQuery(query: string, replacement: string): void
   onProvide(key: string, fn: (value: Record<string, unknown>) => void): void
-  pinComputed(target: unknown, value: unknown): boolean
+  pinComputed(target: unknown, value: unknown, label?: string): boolean
   wrapGlobal(name: string, wrap: (real: unknown) => unknown): void
+  markData(name: string, compute: () => DataMark | null): void
 }
 
-interface ReadyApi extends StartApi {
+export interface ReadyApi extends StartApi {
   rootProvide<T>(key: string): T | undefined
   t(id: string): string
   router: {
@@ -292,15 +315,41 @@ interface ReadyApi extends StartApi {
   report(message: string): void
 }
 
-interface StrategyHooks {
-  documentStart?(api: StartApi): void
-  ready?(api: ReadyApi): void
+export interface Step {
+  done: boolean
+  at: number
+  reason: string | null
 }
 
-type ModuleCode = Record<string, StrategyHooks>
+export interface LoaderStats {
+  strategy: string
+  steps: Record<string, Step>
+  ipcSeen: number
+  ipcAnswered: Record<string, number>
+  ipcPassedThrough: Record<string, number>
+  fallbackWarningSeen: boolean
+  mediaQueries: Record<string, { count: number; shimmed: boolean }>
+  mountedAt: number | null
+  mountedVia: string | null
+  errors: string[]
+}
+
+export interface StrategyHooks {
+  documentStart?(api: StartApi): void
+  ready?(api: ReadyApi): void
+  snapshot?(api: ReadyApi, stats: LoaderStats): Record<string, unknown>
+}
+
+export type ModuleCode = Record<string, StrategyHooks>
+
+export interface ModuleEntry {
+  manifest: ModuleManifest
+  code: ModuleCode
+  stylesheets: Record<string, string>
+}
 ```
 
-Loader duties behind this API: one `fetch` wrapper with a registry keyed by decoded IPC command or exact URL; one `matchMedia` wrapper; the `__VUE_I18N_SYMBOL__` capture and the `app.mount` wrap; `onProvide` as setters on `app._context.provides`, which App.vue's `provide()` assigns into, so they fire before any child renders [K1][K2]; `pinComputed`, which sets the computed's `fn`, and when it was already evaluated also clears flag 128, sets flag 16 and calls `dep.trigger()`, returning false when those fields are missing (Vue 3.5 internals) [K2]; one MutationObserver; one `<style>` element holding the active strategies' stylesheets; `markHidden` sets `data-modranth-hidden="<tag>"` and one rule hides it; the `console.warn` watch.
+Loader duties behind this API: one `fetch` wrapper with a registry keyed by decoded IPC command or exact URL; one `matchMedia` wrapper; the `__VUE_I18N_SYMBOL__` capture and the `app.mount` wrap; `onProvide` as setters on `app._context.provides`, which App.vue's `provide()` assigns into, so they fire before any child renders [K1][K2]; `pinComputed`, which sets the computed's `fn`, and when it was already evaluated also clears flag 128, sets flag 16 and calls `dep.trigger()`, returning false when those fields are missing (Vue 3.5 internals) [K2]; its optional `label` names the step in the report (`<module>:<label>`, reason "pinned before first read" or "pinned after first read, re-triggered"); one MutationObserver, which also runs `markData` callbacks once per animation frame; one `<style>` element holding the active strategies' stylesheets, re-attached if removed; `markHidden` sets `data-modranth-hidden="<tag>"` and one rule hides it; `markData(name, compute)` sets `data-modranth-<name>` on the element `compute` returns, re-evaluated on DOM changes, scroll, resize and a ResizeObserver on the elements in `watch`, and removed on disposal; the `console.warn` watch. Every registration belongs to its strategy and is disposed with it. A strategy's optional `snapshot` hook adds its section to `window.__modranth.snapshot()`.
 
 ### Example: `ads`
 
@@ -335,7 +384,21 @@ Loader duties behind this API: one `fetch` wrapper with a registry keyed by deco
         { "kind": "ipc", "command": "plugin:ads|init_ads_window" },
         { "kind": "ipc", "command": "plugin:ads|should_show_ads_consent_popup" },
         { "kind": "media", "query": "(min-width: 1136px)" },
-        { "kind": "selector", "css": ".app-sidebar .ad-parent" }
+        { "kind": "text", "value": "ad-parent" },
+        { "kind": "text", "value": "https://modrinth.plus?app" },
+        { "kind": "text", "value": "sidebar-teleport-target" },
+        { "kind": "text", "value": "sidebar-default-content" },
+        { "kind": "text", "value": "paddingBottom:`calc(1rem + ${" },
+        { "kind": "text", "value": "sidebar-scroll-fade" },
+        { "kind": "text", "value": "height:`calc(2rem + ${" },
+        { "kind": "text", "value": "app-sidebar-scrollable" },
+        { "kind": "text", "value": "data-overlayscrollbars" },
+        { "kind": "text", "value": "overflow-y-auto overscroll-contain" },
+        { "kind": "text", "value": "max(0px, calc(100dvh - 8rem - ${" },
+        { "kind": "text", "value": "?250:0}px" },
+        { "kind": "text", "value": "enable-telemetry-label" },
+        { "kind": "i18n", "id": "app.ads-consent.title" },
+        { "kind": "text", "value": "--right-bar-width" }
       ],
       "stylesheet": "ipc-css.css"
     }
@@ -346,26 +409,32 @@ Loader duties behind this API: one `fetch` wrapper with a registry keyed by deco
 `web/modules/ads/pin.css`:
 
 ```css
-.app-sidebar > .ad-parent, .app-sidebar > a[href="https://modrinth.plus?app"] { display: none !important; }
+.app-sidebar>.ad-parent,.app-sidebar>a[href="https://modrinth.plus?app"]{display:none!important}
 ```
 
 `web/modules/ads/ipc-css.css`:
 
 ```css
-.app-sidebar > .ad-parent, .app-sidebar > a[href="https://modrinth.plus?app"] { display: none !important; }
-#sidebar-teleport-target[style*="padding-bottom"] { padding-bottom: 0 !important; }
-.sidebar-default-content > section[style*="padding-bottom"] { padding-bottom: .5rem !important; }
-.app-sidebar .sidebar-scroll-fade.bottom-0[style*="height"] { height: 2rem !important; }
-.app-sidebar .sidebar-scroll-fade.bottom-0:not([data-modranth-fade="1"]) { opacity: 0 !important; }
-.overflow-y-auto.overscroll-contain[style*="max-height"][style*="250px"] { max-height: min(32rem, max(0px, calc(100dvh - 8rem))) !important; }
-div.mt-6:has(> h2):has(+ section #enable-telemetry-label) { display: none !important; }
-.app-grid-layout, .app-contents { --right-bar-width: 300px !important; }
+.app-sidebar>.ad-parent,.app-sidebar>a[href="https://modrinth.plus?app"]{display:none!important}
+#sidebar-teleport-target[style*="padding-bottom"]{padding-bottom:0!important}
+.sidebar-default-content>section[style*="padding-bottom"]{padding-bottom:.5rem!important}
+.app-sidebar .sidebar-scroll-fade.bottom-0[style*="height"]{height:2rem!important}
+.app-sidebar .sidebar-scroll-fade.bottom-0:not([data-modranth-fade="1"]){opacity:0!important}
+.overflow-y-auto.overscroll-contain[style*="max-height"][style*="250px"]{max-height:min(32rem,max(0px,calc(100dvh - 8rem)))!important}
+div.mt-6:has(>h2):has(+section #enable-telemetry-label){display:none!important}
+.app-grid-layout,.app-contents{--right-bar-width:300px!important}
 ```
 
-`web/modules/ads/index.ts`:
+`web/modules/ads/index.ts`, without the `snapshot` function and its helpers (layout checks for the report object):
 
 ```ts
-import type { ModuleCode, StartApi } from '../../loader/src/api'
+import type { LoaderStats, ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
+import manifest from './manifest.json'
+
+const SIDEBAR_QUERY = '(min-width: 1136px)'
+const NO_ADS_SIDEBAR_WIDTH = '300px'
+const PIN_FIELDS = ['showAds', 'adConsentAvailable'] as const
+const PIN_LABELS: Record<string, string> = { showAds: 'pinShowAds', adConsentAvailable: 'pinAdConsentAvailable' }
 
 const quietCommands = [
   'init_ads_window',
@@ -378,37 +447,72 @@ const quietCommands = [
   'open_link',
 ]
 
+function pageContextKey(): string {
+  for (const strategy of manifest.strategies) {
+    if (strategy.id !== 'pin') continue
+    for (const anchor of strategy.anchors) if (anchor.kind === 'provide' && 'key' in anchor && typeof anchor.key === 'string') return anchor.key
+  }
+  return 'modrinth:pageContext'
+}
+
+const PAGE_CONTEXT = pageContextKey()
+
 function answerAdCommands(api: StartApi): void {
   for (const name of quietCommands) api.answerIpc(`plugin:ads|${name}`, () => ({ value: null }))
   api.answerIpc('plugin:ads|should_show_ads_consent_popup', () => ({ value: false }))
-  api.replaceMediaQuery('(min-width: 1136px)', 'not all')
+  api.replaceMediaQuery(SIDEBAR_QUERY, 'not all')
 }
 
-const code: ModuleCode = {
-  pin: {
-    documentStart(api) {
-      answerAdCommands(api)
-      api.onProvide('modrinth:pageContext', (ctx) => {
-        api.pinComputed(ctx.showAds, false)
-        api.pinComputed(ctx.adConsentAvailable, false)
-      })
-    },
-    ready(api) {
-      const ctx = api.rootProvide<Record<string, { value: unknown }>>('modrinth:pageContext')
-      if (!ctx) return api.report('pageContext not provided')
-      for (const field of ['showAds', 'adConsentAvailable']) {
-        if (ctx[field].value !== false && !api.pinComputed(ctx[field], false)) {
-          api.report(`${field} could not be pinned`)
-        }
-      }
-    },
-  },
-  'ipc-css': {
-    documentStart(api) {
-      answerAdCommands(api)
-    },
-  },
+function sidebarViewport(): Element | null {
+  const host = document.querySelector('.app-sidebar .app-sidebar-scrollable')
+  if (!host) return null
+  return host.querySelector('[data-overlayscrollbars-viewport]') || host
 }
+
+function bottomFadeNeeded(viewport: Element): boolean {
+  const scrollHeight = viewport.scrollHeight
+  const clientHeight = viewport.clientHeight
+  return scrollHeight > clientHeight + 1 && viewport.scrollTop < scrollHeight - clientHeight - 1
+}
+
+function trackBottomFade(api: StartApi): void {
+  api.markData('fade', () => {
+    const fade = document.querySelector('.app-sidebar .sidebar-scroll-fade.bottom-0')
+    const viewport = sidebarViewport()
+    if (!fade || !viewport) return null
+    const watch = viewport.firstElementChild ? [viewport, viewport.firstElementChild] : [viewport]
+    return { element: fade, value: bottomFadeNeeded(viewport) ? '1' : '0', watch }
+  })
+}
+
+const pin: StrategyHooks = {
+  documentStart(api) {
+    answerAdCommands(api)
+    api.onProvide(PAGE_CONTEXT, (ctx) => {
+      if (!ctx || typeof ctx !== 'object') return
+      for (const field of PIN_FIELDS) api.pinComputed(ctx[field], false, PIN_LABELS[field])
+    })
+  },
+  ready(api) {
+    const ctx = api.rootProvide<Record<string, { value: unknown } | undefined>>(PAGE_CONTEXT)
+    if (!ctx) return api.report('pageContext not provided')
+    for (const field of PIN_FIELDS) {
+      const ref = ctx[field]
+      if (!ref || (ref.value !== false && !api.pinComputed(ref, false, PIN_LABELS[field]))) api.report(`${field} could not be pinned`)
+    }
+  },
+  snapshot,
+}
+
+const ipcCss: StrategyHooks = {
+  documentStart(api) {
+    answerAdCommands(api)
+    trackBottomFade(api)
+  },
+  snapshot,
+}
+
+const code: ModuleCode = { pin, 'ipc-css': ipcCss }
 
 export default code
 ```
@@ -422,12 +526,12 @@ What each strategy gives, both complete on their own. The target layout is what 
   - The download panel's scroll box: an inline `max-height` 250 px shorter than without ads, replaced by the app's own expression without that term.
   - The "manage ad consent" block in Privacy, which would be a control that does nothing; found as the block right before the section holding the stable id `enable-telemetry-label`.
 
-  One difference stays, accepted and stated: Troubleshooting's "Copy ad details" button stays enabled, where the app's no-ads state disables it; it is a settings button, not layout. Stylesheet rules with `!important` override the inline styles. Each of these selectors becomes a layout anchor of `ipc-css`. `ipc-css` is offered only when all its layout anchors pass; whenever one is missing, the module is off and the app shows its stock layout, which is preferred over an ad-free sidebar with a hole in it.
+  One difference stays, accepted and stated: Troubleshooting's "Copy ad details" button stays enabled, where the app's no-ads state disables it; it is a settings button, not layout. Stylesheet rules with `!important` override the inline styles. The layout anchors of `ipc-css` cannot be `selector` anchors: the slot is in no stylesheet and is gone once a provisional pin ran, and the download panel and the Privacy block exist only when opened. They are `text` anchors on the bundle code that creates each leftover (class names, the element id, the inline-style expressions, the OverlayScrollbars attribute), plus the `i18n` anchor of the consent block's title. Some match the way the app's build writes template strings (``paddingBottom:`calc(1rem + ${``); a different build output makes them miss, and a miss means the strategy is not offered. `ipc-css` is offered only when all its layout anchors pass; whenever one is missing, the module is off and the app shows its stock layout, which is preferred over an ad-free sidebar with a hole in it.
 
-Prototype result: both strategies (`web/proto/probe-ads.js`) ran in the real app on 0.25.0, signed out, in a Windows 11 test VM [K63]. No ad webview was created (one renderer process instead of two), no slot showed, and the sidebar was 300 px at window widths above and below 1136 px. Paddings and fade were equal to the no-ads layout. Inside the app window the two strategies differed in no pixel, at both widths. A one-second screenshot series showed nothing before the final layout. There was no console error and no fallback warning, and `pin` was in place before the first read. On the settings pages the Privacy consent block is absent under `pin` and hidden under `ipc-css`; "Copy ad details" is disabled under `pin` and enabled under `ipc-css` (the accepted difference above). Not covered by the run: the download panel (no download in progress while signed out) and signed-in states.
+Result: the prototype of both strategies (`web/proto/probe-ads.js`) ran in the real app on 0.25.0, signed out, in a Windows 11 test VM [K63]. No ad webview was created (one renderer process instead of two), no slot showed, and the sidebar was 300 px at window widths above and below 1136 px. Paddings and fade were equal to the no-ads layout. Inside the app window the two strategies differed in no pixel, at both widths. A one-second screenshot series showed nothing before the final layout. There was no console error and no fallback warning, and `pin` was in place before the first read. On the settings pages the Privacy consent block is absent under `pin` and hidden under `ipc-css`; "Copy ad details" is disabled under `pin` and enabled under `ipc-css` (the accepted difference above). The module as built (`web/modules/ads/`) gave the same DOM values and pixels with `pin` active, and with `ipc-css` active in a test build whose `pin` anchor was broken on purpose; with an `ipc-css` anchor also broken, the module was off after one reload, the app showed its stock layout and the notice named both skipped strategies [K64]. Not covered by either run: the download panel (no download in progress while signed out) and signed-in states.
 - On Linux the ad webview is never created [D1], so both strategies only do the layout part there.
 
-The provisional rule is satisfied: `answerAdCommands` is identical in both strategies, and the `onProvide` pin of `pin` is harmless when `ipc-css` wins (it only fires when `pageContext` exists with those fields, which is `pin`'s anchor).
+The provisional rule is satisfied: `answerAdCommands` is identical in both strategies; the `onProvide` pin of `pin` is harmless when `ipc-css` wins (it only fires when `pageContext` exists with those fields, which is `pin`'s anchor); the fade attribute of `ipc-css` changes nothing without its stylesheet. `pin` reads its provide key from its own manifest, so the key in the anchor and the key it pins are always the same.
 
 ### The other v1 modules in short
 
@@ -438,7 +542,7 @@ The provisional rule is satisfied: `answerAdCommands` is identical in both strat
 | `nags` | `http-global-css` | `answerHttp` `v2/surveys` with `[]`; `wrapGlobal('Tally')` returning a proxy whose `openPopup` does nothing; CSS for the fundraiser banner (no anchor, dormant); option `intercom` hides the Intercom launcher | `text https://api.modrinth.com/v2/surveys`, `text Tally` | [K1][K6][K12][K33][K36] |
 | `news` | `http` | `answerHttp` feed with `{"articles":[]}`; the sidebar renders nothing for an empty list | `text https://modrinth.com/news/feed/articles.json` | [K1][K32] |
 
-Layout notes for these modules: the house ad sits in the ad slot. With `ads` on it is gone with the slot. With `ads` off on Windows and macOS the ad covers it and `hosting-promo` does nothing there; on Linux, where no ad exists, `hosting-promo` collapses the whole slot and its leftovers (paddings, fade, download panel height) the way `ads` does instead of leaving it empty. A hidden menu or list entry must not leave a doubled divider or a gap; the rule then also covers the divider. The Hosting nav button is hidden before first paint and shown only once the cache holds a server, so it never appears and vanishes.
+Layout notes for these modules: the house ad sits in the ad slot. With `ads` on it is gone with the slot. With `ads` off on Windows and macOS the ad covers it and `hosting-promo` does nothing there; on Linux, where no ad exists, `hosting-promo` collapses the whole slot and its leftovers (paddings, fade, download panel height) the way `ads` does instead of leaving it empty. A hidden menu or list entry must not leave a doubled divider or a gap; the rule then also covers the divider. The Hosting nav button is hidden before first paint, signed out and without a server, and shown only once the cache holds a server, so it never appears and vanishes. When the avatar menu's upgrade entry is hidden, a divider it would leave doubled or dangling is hidden with it.
 
 Known gaps in the page layer: the Tally script still downloads (it is a parser-inserted tag in `index.html`), only its popup is neutralised [K9]; the ads plugin's Rust timers keep running with nothing to act on [D1].
 
@@ -523,27 +627,27 @@ Build outputs: `target/` (Rust), `web/dist/modranth.js` (the bundle), and releas
 
 ## Tests
 
-Each item: setup, action, expected result, what changes if it fails, and the result so far. Windows tests ran in a Windows 11 25H2 x64 test VM (P0), signed out, on app 0.24.2 and 0.25.0, never on a real install [H27][K62].
+Each item: setup, action, expected result, what changes if it fails, and the result so far. Windows tests ran in a Windows 11 25H2 x64 test VM (P0 prototypes, then the P1 release hook, loader and `ads` module), signed out, on app 0.24.2 and 0.25.0, never on a real install [H27][K62][H28][K64].
 
 | T | Point | Setup | Action | Expected | If it fails | Result |
 |---|---|---|---|---|---|---|
 | T1 | Which DLL to proxy, and KnownDLLs on Windows 10 | Windows 11 and Windows 10 VMs, app installed; dummy proxy builds for each candidate, forwarding all exports and logging which module loaded it | Read the `\KnownDlls` object directory on both; start the app with each candidate | At least one candidate loads from the install folder on both versions; the log lists every module that loads it; no crash | Try the next candidate; if none works, fall back to the exe-asset patch of report 08 (signature lost), which needs a new design round | PARTIAL. Windows 11: `pdh`, `powrprof`, `bcrypt` (and three more) absent from `\KnownDlls`, `psapi` and `crypt32` present; `pdh.dll`, `powrprof.dll`, `bcrypt.dll` each loaded from the install folder with all exports forwarded, no crash, on 0.24.2; `pdh.dll` chosen. Windows 10: NOT RUN (no test image) |
 | T2 | All start routes load the DLL; helper and hand-off do nothing | T1's chosen dummy DLL logging pid, parent and command line | Start by Start menu, desktop shortcut, `modrinth://` link, `.mrpack` double-click, second start while running, and launch a game instance (sandbox helper) | One log line per route with the main exe; the helper and the second instance log "skipped" | A missed route means another hook point for it; the helper doing work is a hook bug | PARTIAL. Start menu, desktop shortcut, `modrinth://` link and `.mrpack` each loaded the DLL and added the script to both webviews (0.24.2, 0.25.0); the second start loaded it, created no webview and injected nothing. Game launch NOT RUN (needs an account) |
-| T3 | DLL survives a real update; relaunch environment | Older official version installed with the dummy DLL | Let the app update with "Reload", then once without | DLL still in the folder and loaded after both; log the relaunched process's environment | If deleted: the Windows design fails and moves to a start-time re-apply; environment result only matters for env-based ideas | PARTIAL. Real self-update 0.24.2 to 0.25.0 on a normal close: DLL still in place and unchanged, loaded and injecting on 0.25.0. The "Reload" relaunch and its environment NOT RUN |
+| T3 | DLL survives a real update; relaunch environment | Older official version installed with the dummy DLL | Let the app update with "Reload", then once without | DLL still in the folder and loaded after both; log the relaunched process's environment | If deleted: the Windows design fails and moves to a start-time re-apply; environment result only matters for env-based ideas | PARTIAL. Two real self-updates 0.24.2 to 0.25.0, both on a normal close: the DLL stayed in place and unchanged and was loaded and injecting on 0.25.0; the second time, with the release hook and loader, the loader moved the approved version to 0.25.0 and `ads` ran `pin` [H27][H28][K64]. Before that update, on 0.24.2, the `ads` anchors did not match (0.24.2 has no wide-sidebar query): both strategies were skipped, the page reloaded once and stayed stock with the notice, as designed. The "Reload" restart path and its environment NOT RUN |
 | T4 | COM `AddScriptToExecuteOnDocumentCreated` from a Rust DLL | Dummy DLL with the WebView2 hook; probe script logging `performance.now()`, origin, `window === top` | Start the app, open devtools (F12) | Probe runs before the app's entry module, in `main`; also fires in `ads-window`/`signin` and exits there; runs again after `location.reload()`; no ad-related errors in the app log | - | PASS (0.24.2, 0.25.0). Script added to both webviews with no debugging port; ran in `main` before the entry module finished loading and before Tauri's init scripts; fired in `ads-window` and did nothing; ran again after reload; no errors. `signin` not opened |
 | T5 | In-process CDP fallback | Only if T4 fails. Dummy DLL setting the debug-port variable and `WEBVIEW2_WAIT_FOR_SCRIPT_DEBUGGER`, attaching from its own thread | Start, add a document-start script, reload the page, then disconnect and reload again | Script runs before the entry module on every load while connected | If the race cannot be closed or the script dies on disconnect: Windows needs the exe-asset patch; owner decision on the open port either way | NOT RUN: not needed, T4 passed |
 | T6 | Smart App Control | Fresh Windows 11 VM installed with Smart App Control on (it cannot be turned on later) | Start with the unsigned dummy DLL; then with a signed one if OW1 gives a certificate; run `modranth status` | Unsigned: app refused at start, as expected, and the CLI reports Smart App Control on; signed: app starts | If a signed DLL is also refused: Windows support excludes Smart App Control machines, stated in SCOPE | DEFERRED. The test VM reported Smart App Control On but did not enforce it (an unsigned test program ran) after two attempts. The design keeps the conservative rule: the CLI refuses to place an unsigned DLL while Smart App Control is on |
 | T7 | Antivirus and SmartScreen | Default Defender, cloud protection on | Copy the unsigned dummy DLL into the install folder, start the app, run a full scan | No detection, no prompt | - | PASS (0.25.0). Defender with current definitions, real-time, behaviour and cloud protection on: no detection on scans of the install folder and our folder, a quick scan, or app start; no SmartScreen or Defender prompt |
-| T8 | Origin and storage survive an update | T4 setup | Check `location.origin`; set `modranth:probe`; update the app; start again | `http://tauri.localhost`; the key is still there | - | PASS. Origin `http://tauri.localhost`; `modranth:probe` still set after the real update 0.24.2 to 0.25.0 |
+| T8 | Origin and storage survive an update | T4 setup | Check `location.origin`; set `modranth:probe`; update the app; start again | `http://tauri.localhost`; the key is still there | - | PASS. Origin `http://tauri.localhost`; `modranth:probe` still set after the real update 0.24.2 to 0.25.0; with the release loader the `modranth:` keys carried across a second real update, and the app's own keys stayed identical to stock [H27][K64] |
 | T9 | Vue app capture before mount | T4 probe extended with the `__VUE_I18N_SYMBOL__` setter and an `app.mount` wrap | Start the app | Setter fires once with an object that has `_context` and `mount`; `app.mount` wrap runs; `#app._vnode.component.type.__name` is `App` | - | PASS (0.24.2, 0.25.0). Setter fired once, long before the first `init_ads_window`, and wrote back an own property; root component `App`; the `app.mount` wrap ran in the ads prototype on 0.25.0 [K63] |
-| T10 | Pin before first read | T9 plus the `pageContext` setter and the IPC log | Start with a free account and with no account | `pageContext` setter fires before the first `init_ads_window` request; after the pin no `init_ads_window` request at all; no ad, slot or consent UI | - | PASS (0.25.0, signed out). `pin` was in place before the first read; no `init_ads_window` reached the app, no ad webview, no slot or consent UI [K63]. Free account NOT RUN |
-| T11 | Pin after mount | Running app, devtools | Run the pin with re-trigger from report 09 check 5 | Ad, slot, upgrade link and house ad vanish; ad webview hides; no double render or console error | - | PASS (0.24.2 and 0.25.0, signed out). Ad slot, upgrade link, house ad, bottom padding and fade vanished; no console error. The width stays 336 px on wide windows without the shim [K63] |
-| T12 | IPC filter and fallback detection | Devtools; fetch logger | Log IPC URLs; answer `plugin:app|version` with `"9.9.9"`; then force one rejection on purpose | URLs `http://ipc.localhost/plugin%3A...`; `invoke` returns `9.9.9` with no warning; the forced rejection produces the Tauri warning and the loader shows "IPC filter inactive" | - | PASS (0.24.2, 0.25.0). URLs as expected; `9.9.9` returned with no warning; the forced rejection produced Tauri's warning and the switch to postMessage. Both ads strategies answered every ads call with no fallback warning [K63] |
+| T10 | Pin before first read | T9 plus the `pageContext` setter and the IPC log | Start with a free account and with no account | `pageContext` setter fires before the first `init_ads_window` request; after the pin no `init_ads_window` request at all; no ad, slot or consent UI | - | PASS (0.25.0, signed out), with the prototype and again with the release loader on every start, reload and first check: `pin` was in place before the first read; no `init_ads_window` reached the app, no ad webview, no slot or consent UI [K63][K64]. Free account NOT RUN |
+| T11 | Pin after mount | Running app, devtools | Run the pin with re-trigger from report 09 check 5 | Ad, slot, upgrade link and house ad vanish; ad webview hides; no double render or console error | - | PASS (0.24.2 and 0.25.0, signed out). Ad slot, upgrade link, house ad, bottom padding and fade vanished; no console error. The width stays 336 px on wide windows without the shim [K63]. The release loader's post-mount path re-pins from the root provides; it was not needed in the P1 run, where every pin came before the first read [K64] |
+| T12 | IPC filter and fallback detection | Devtools; fetch logger | Log IPC URLs; answer `plugin:app|version` with `"9.9.9"`; then force one rejection on purpose | URLs `http://ipc.localhost/plugin%3A...`; `invoke` returns `9.9.9` with no warning; the forced rejection produces the Tauri warning and the loader shows "IPC filter inactive" | - | PASS (0.24.2, 0.25.0). URLs as expected; `9.9.9` returned with no warning; the forced rejection produced Tauri's warning and the switch to postMessage. Both ads strategies, prototype and release, answered every ads call with no fallback warning; the release loader's "IPC filter inactive" path ran in a simulated page only [K63][K64] |
 | T13 | Can the postMessage host object be shadowed | Devtools on each OS | Inspect the descriptors of `window.ipc` and `chrome.webview.postMessage` (Windows) or `webkit.messageHandlers.ipc.postMessage` | `window.ipc` non-writable; host object result recorded | If shadowable: the filter can also cover the fallback, and D20's "inactive" path becomes rarer; no change otherwise | PASS on Windows. `window.ipc` non-writable, non-configurable, frozen; `chrome.webview.postMessage` an own, writable, configurable property, so it can be shadowed. macOS and Linux in P6 and P4 |
 | T14 | Injected style applies under the CSP | Devtools | Append a `<style>` with a visible outline | Outline shows | - | PASS (0.24.2, 0.25.0). Outline applied; the `ipc-css` stylesheet, `:has()` rules included, applied under the shipped CSP [K63] |
 | T15 | Query cache, i18n, nav button timing | Signed in, with and without a server | Read `getQueryData(['servers'])`, `$t('app.nav.modrinth-hosting')`, `$te('servers.manage.new-server-button','en-US')`; cold start and watch the nav button | Data `{ servers: [...] }`; label in the current language; `true`; button hidden for no-server users without a visible flicker | Flicker: hide the button by default and show it when the cache has a server | PARTIAL (signed out, 0.24.2 and 0.25.0). Query client reachable, no server data signed out; `$t` resolves the ids; `$te` returns false for them, so the `i18n` anchor check uses the message object. Signed-in part and nav button timing NOT RUN |
 | T16 | Upsell links in the live DOM | Free account | Open the avatar menu; count `a[href="https://modrinth.plus?app"]` | 2 | Find the menu's real element and adjust the rule | PARTIAL (signed out, 0.24.2 and 0.25.0). 1, the sidebar link. Avatar menu NOT RUN (needs an account) |
-| T17 | `matchMedia` shim | Window wider than 1136 px | Read `--right-bar-width` without and with the shim | `336px`, then `300px`; floating action bar offset follows | - | PASS (0.25.0). Without the shim `336px` at a 1280 px window; with the shim `300px` on the CSS variable and on the floating action bar offset, above and below 1136 px [K63] |
+| T17 | `matchMedia` shim | Window wider than 1136 px | Read `--right-bar-width` without and with the shim | `336px`, then `300px`; floating action bar offset follows | - | PASS (0.25.0). Without the shim `336px` at a 1280 px window; with the shim `300px` on the CSS variable and on the floating action bar offset, above and below 1136 px, in the prototype and with the release loader [K63][K64] |
 | T18 | `window.Tally` accessor | Windows, after Tally loads | Check `typeof window.Tally.openPopup` and the descriptor of `window.Tally` | Assignment caught by the accessor | - | PASS (0.24.2). `window.Tally` is a plain writable, configurable data property and `openPopup` a function, so an accessor defined earlier catches the assignment |
 | T19 | Ask-mode reload | Ask mode set, approved version changed by hand | Start, answer Yes | Page reloads, modules run, no app error; answering No leaves the page stock | Ask mode applies from the next start instead of reloading | NOT RUN: needs ask mode (P2) |
 | T20 | Linux hook | VMs with the AppImage and the deb, a common desktop | Install our `.desktop` shadow and MIME defaults; start from the menu, a `modrinth://` link, a `.mrpack` double-click, the updater relaunch (AppImage); check `/proc/<pid>/maps`; read `location.origin` and the storage path; launch a game | Our `.so` in the app only, not in Java; the user script runs in `main`; desktop-file IDs recorded; a readable app version found or not | A route missed: document it as a limit; interposition fails: fall back to report 08's repacked AppImage launcher, which needs a new design round | not started |

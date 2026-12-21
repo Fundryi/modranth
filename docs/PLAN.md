@@ -67,22 +67,24 @@ No dates and no estimates.
 
 **Goal:** the real loader with its shared services and the `ads` module removes the ad completely in the VM.
 
+**Status:** done; accepted in the VM on 0.25.0, signed out (DESIGN "Tests"). Open: the signed-in states and the download panel with a download in progress.
+
 **Entry condition:** P0 done; T4 passed.
 
 **Settles:** confirms T10, T11, T12, T17 with the real code.
 
-- [ ] Release hook from the P0 prototype in `crates/hook-core` and `crates/hook-windows` (proxy `pdh.dll` as the default build name, forwarders, import-table and COM hook, safe start, log, facts): our folder `%LOCALAPPDATA%\modranth\` instead of `modranth-proto`, bundle `modranth.js` instead of `probe.js`, log `hook.log`. The test harnesses `crates/proto-host` and `crates/proto-webview` stay out of the release.
-- [ ] Web build: `web/package.json`, `web/tsconfig.json`, `web/build.ts` producing `web/dist/modranth.js`.
-- [ ] Loader core: `web/loader/src/main.ts` (start sequence steps 1 to 15), `api.ts` (types from DESIGN), `facts.ts`, `settings.ts`.
-- [ ] IPC and HTTP filter: `web/loader/src/fetch-filter.ts`, `ipc-health.ts` (console.warn watch, request seen check).
-- [ ] Vue access: `web/loader/src/vue-capture.ts` (i18n setter, mount wrap, onProvide), `pin.ts`.
-- [ ] Shims and DOM: `media.ts`, `observer.ts`, `styles.ts`, `hidden.ts`.
-- [ ] Anchors and strategies: `anchors.ts` (all kinds, bundle text fetch, cache), `strategies.ts` (choice, provisional disposal, report).
-- [ ] Notice: `notice.ts` (Shadow DOM).
-- [ ] Module `ads`: `web/modules/ads/manifest.json`, `index.ts`, `pin.css`, `ipc-css.css`, from the prototype `web/proto/probe-ads.js` and its layout rules, with a layout anchor per leftover.
-- [ ] Anchor test: one test file for anchor matching against a fixture of bundle strings, `web/loader/test/anchors.test.ts`.
+- [x] Release hook from the P0 prototype in `crates/hook-core` and `crates/hook-windows` (proxy `pdh.dll` as the default build name, forwarders, import-table and COM hook, safe start, log, facts): our folder `%LOCALAPPDATA%\modranth\` instead of `modranth-proto`, bundle `modranth.js` instead of `probe.js`, log `hook.log`. The test harnesses `crates/proto-host` and `crates/proto-webview` stay out of the release.
+- [x] Web build: `web/package.json`, `web/tsconfig.json`, `web/build.ts` producing `web/dist/modranth.js`.
+- [x] Loader core: `web/loader/src/main.ts` (start sequence steps 1 to 14), `api.ts` (types from DESIGN), `facts.ts`, `settings.ts`.
+- [x] IPC and HTTP filter: `web/loader/src/fetch-filter.ts`, `ipc-health.ts` (console.warn watch, request seen check).
+- [x] Vue access: `web/loader/src/vue-capture.ts` (i18n setter, mount wrap, onProvide), `pin.ts`.
+- [x] Shims and DOM: `media.ts`, `observer.ts`, `styles.ts`, `hidden.ts`.
+- [x] Anchors and strategies: `anchors.ts` (all kinds, bundle text fetch, cache), `strategies.ts` (choice, provisional disposal, report).
+- [x] Notice: `notice.ts` (Shadow DOM).
+- [x] Module `ads`: `web/modules/ads/manifest.json`, `index.ts`, `pin.css`, `ipc-css.css`, from the prototype `web/proto/probe-ads.js` and its layout rules, with a layout anchor per leftover.
+- [x] Anchor test: one test file for anchor matching against a fixture of bundle strings, `web/loader/test/anchors.test.ts`.
 
-**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no leftover padding or forced fade, no consent popup, sidebar 300 px, full-height download panel, and nothing that shows first and vanishes; screenshots at window widths below and above 1136 px show the sidebar and download panel laid out as if the ad never existed; the notice reports strategy `pin`. With the `pin` anchors broken on purpose (a test build with a wrong provide key) the screenshots are the same and the panel reports `ipc-css`; with an `ipc-css` layout anchor also broken, the module is off, the app shows its stock layout after one reload, and the notice says so.
+**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no leftover padding or forced fade, no consent popup, sidebar 300 px, full-height download panel, and nothing that shows first and vanishes; screenshots at window widths below and above 1136 px show the sidebar and download panel laid out as if the ad never existed; the report object `window.__modranth.snapshot()` names strategy `pin` and no notice appears. With the `pin` anchors broken on purpose (a test build with a wrong provide key) the screenshots are the same and the report object names `ipc-css`; with an `ipc-css` layout anchor also broken, the module is off, the app shows its stock layout after one reload, and the notice says so.
 
 **Leaves out:** other modules, settings panel, ask mode, CLI.
 
@@ -97,11 +99,15 @@ No dates and no estimates.
 - [ ] `web/modules/plus-upsell/` (manifest, index, css; option `badgeLink`).
 - [ ] `web/modules/hosting-promo/` (cache class, router guard, empty-state hide; options `newServerButton`, `medalUpgrade`).
 - [ ] `web/modules/nags/` (surveys answer, Tally accessor, banner rule; option `intercom`).
-- [ ] `web/modules/news/`.
+- [ ] `web/modules/news/` (default off).
 - [ ] Settings panel: `web/loader/src/panel.ts` and the left-nav entry.
 - [ ] Update check and ask prompt: `web/loader/src/update.ts`.
-- [ ] Crash-loop guard and run-stock-once in `main.ts`.
-- [ ] Safe start in `hook-core` (env var and marker).
+- [x] Crash-loop guard and run-stock-once in `main.ts` (built and passed in P1).
+- [x] Safe start in `hook-core` (env var and marker; built and passed in P1).
+- [ ] Notice placed under the app's title bar; it never covers the window buttons.
+- [ ] First-start timing measured again: nothing of ours delays the app's first paint, and the first check stays off that path; timings recorded in the report object.
+- [ ] `hosting-promo` nav button: hidden when signed out and when the servers cache holds no server, shown only once it holds one (hidden before first paint, revealed later, never the reverse). `plus-upsell`: a divider in the avatar menu left doubled or dangling by the hidden upgrade entry is hidden with it.
+- [ ] Items that need an account (avatar menu, a user with and without servers, Medal trial, Intercom) are built from the shipped bundle and source; they get their live check when a test account is available.
 
 **Done when:** in the VM every item of SCOPE's promotion tables behaves as its default says, each option works, the panel shows every module with its strategy; after a real app update in auto mode the modules run and in ask mode the page stays stock until Yes, then reloads with modules; a module that throws on purpose trips the crash-loop guard after two starts; safe start runs the app stock.
 

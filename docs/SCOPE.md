@@ -50,7 +50,7 @@ Defaults: **on** = active after install; **opt-in** = off until the user turns i
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
 | B1 sidebar link | "Upgrade to Modrinth+" above the ad slot | on | CSS on `a[href="https://modrinth.plus?app"]`; also gone with `ads` | [P2][K1] |
-| B2 account menu | "Upgrade to Modrinth+" entry in the avatar menu | on | Same CSS rule | [P1][K5] |
+| B2 account menu | "Upgrade to Modrinth+" entry in the avatar menu | on | Same CSS rule; a divider left doubled or dangling by the hidden entry is hidden with it | [P1][K5] |
 | B4 profile badge link | "Modrinth+ Member" badge tooltip links to the Plus page | opt-in (link only; the badge stays, it is a true fact) | Drop the badge link by CSS | [P8] |
 
 ### Module `hosting-promo`
@@ -60,7 +60,7 @@ Keeps Hosting fully usable for people who own or share a server.
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
 | C1 house ad | "Get your next server on Modrinth." picture in the ad slot | on | Gone with `ads`; own CSS rule when `ads` is off | [P2][K1] |
-| C2 nav button | "Modrinth Hosting" button in the left nav, for everyone | on, only for users with no server | Root class from the `['servers']` query cache plus CSS | [P1][P12][K1][K29] |
+| C2 nav button | "Modrinth Hosting" button in the left nav, for everyone | on: hidden when signed out or without a server; shown once the cache holds a server | Root class from the `['servers']` query cache plus CSS; hidden before first paint and revealed later, never the reverse | [P1][P12][K1][K29] |
 | C3 sales page | Empty-state sales page on the route `/hosting/manage/` for users without a server | on | Router guard to `/` when the cache says no servers; DOM hide by i18n text as backstop | [P10][K1][K35] |
 | C4 "New server" button | Buy button in the Hosting list header (owners only) | opt-in (hiding it makes owners buy on the website) | DOM hide by i18n text, header only | [P10][K35] |
 | C5 purchase flow | Plan, region and payment dialogs | on (implicit) | Unreachable once C2, C3 and C4 are hidden | [P10] |
@@ -81,7 +81,7 @@ Keeps Hosting fully usable for people who own or share a server.
 
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
-| E1 news sidebar | Four news cards and "View all news"; the feed mixes product news and marketing | opt-in (own switch; the feed also carries real product news) | Answer `https://modrinth.com/news/feed/articles.json` with `{"articles":[]}` | [P7][P21][K1][K32] |
+| E1 news sidebar | Four news cards and "View all news"; the feed mixes product news and marketing | off, opt-in (own switch; the feed also carries real product news) | Answer `https://modrinth.com/news/feed/articles.json` with `{"articles":[]}` | [P7][P21][K1][K32] |
 
 ### Never hidden
 
