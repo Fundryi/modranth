@@ -54,7 +54,7 @@ Not found in the app: "remove ads" prompts, locked-feature teasers or tooltips b
 
 **C6. Medal trial servers: "Upgrade" button and countdown.** Users with a free Medal trial server see `MedalServerListing` with an "Upgrade" button (`index.vue:183-189, 215-219`; `MedalServerListing.vue:132, 276-288`) and `MedalServerCountdown` on the server page (`root.vue:249`) [P10][P9][P13]. Condition: `server.is_medal`. Control point: hide the upgrade button and countdown. Side effect: real. When the trial ends the server is suspended and upgrading is the only way to keep it ("Your Medal server trial has ended ... Please upgrade to continue"). Recommend leaving C6 on by default.
 
-**C7. "Share servers with friends" update notification and modal.** Popup notification, then `ServerSharingUpdateModal`. For users without a server but with a past `pyro` subscription it says "Get a server ..." and links to `${siteUrl}/hosting` (`use-notification.ts:28-33`; `target.ts:53-62`; `ServerSharingUpdateModal.vue:357-368`) [P16]. Condition: only when the app updated to a `0.23.*` version (`use-notification.ts:129-133`), once, stored in `localStorage['server-sharing-update-notification-shown']` (`show-notification.ts:1-20`). Dormant on 0.25. Control point: set that localStorage key to `'true'`, or nothing. Stability: low (one-off per release). Kept in the list because the next feature launch will likely reuse the pattern (guess).
+**C7. "Share servers with friends" update notification and modal.** Popup notification, then `ServerSharingUpdateModal`. For users without a server but with a past `pyro` subscription it says "Get a server ..." and links to `${siteUrl}/hosting` (`use-notification.ts:28-33`; `target.ts:53-62`; `ServerSharingUpdateModal.vue:357-368`) [P16]. Condition: only when the app updated to a `0.23.*` version (`use-notification.ts:129-133`), once, stored in `localStorage['server-sharing-update-notification-shown']` (`show-notification.ts:1-20`). Dormant on 0.25. Control point: setting that localStorage key writes the app's own storage: not used. Display rule needed (do not render the notification and modal); nothing is needed on 0.25. Stability: low (one-off per release). Kept in the list because the next feature launch will likely reuse the pattern (guess).
 
 **C8. Hosting Intercom messenger.** Support chat bubble on `/hosting*` routes for signed-in users (`App.vue:274-286`, app id `ykeritl9`; `hosting-intercom.ts:102`) [P1][P17]. A support channel for customers, not an ad; Intercom can push its own messages (guess, Intercom product behaviour). Listed under module D.
 
@@ -66,9 +66,9 @@ Not promotional, kept: `HostingUpdateRequired` (asks to update the app before us
 
 **D2. Server survey notices.** On a Hosting server page, a notice with `level === 'survey'` opens a Tally popup by itself on load (`root.vue:943-945, 1027-1045, 1503-1506`) [P13]. Remote (Archon server data). Control point: drop `survey`-level notices from `surveyNotice` in display. **Do not** call `dismissNotice`: it writes to the server (`root.vue:947-961`). Stability: medium.
 
-**D3. Hosting Intercom messenger** (C8). Control point: keep `useHostingIntercom` disabled (`enabled` false) or hide the launcher via its CSS variables (`hosting-intercom.ts:44-50`) [P17]. Side effect: hides the only in-app support chat for server owners. Optional, default off.
+**D3. Hosting Intercom messenger** (C8). Control point: keep `useHostingIntercom` disabled (`enabled` false, `hosting-intercom.ts:26, 129-130, 261-275`) or hide the launcher via its CSS variables (`hosting-intercom.ts:44-50`) [P17]. Side effect: hides the only in-app support chat for server owners. Optional, default off.
 
-**D4. Pride fundraiser banner.** Sidebar card with progress bar and supporters, opens `https://modrinth.com/pride?from=app` (`pride-fundraiser-banner.vue:33-34, 54-105`), rendered in `sidebar/index.vue:142` [P6][P3]. Condition: feature flag `pride_fundraiser` (default `true`, `use-app-settings.ts:10`) and `Date.now() < 2026-07-01` and not dismissed and `target_usd > 0` from `campaign_internal.getPride26()` (`pride-fundraiser-banner.vue:10-30`). Dismissal: `localStorage['pride-fundraiser-2026-dismissed']`. Already expired by date. The flag is a local setting the user can switch in the Feature flags tab (`feature-flag-settings.vue:35-36`) [P20]. Control point: render the banner as nothing; or set the flag off (a real settings write, but local). Stability: low (per campaign); the pattern `features/campaigns/` is the anchor for future ones.
+**D4. Pride fundraiser banner.** Sidebar card with progress bar and supporters, opens `https://modrinth.com/pride?from=app` (`pride-fundraiser-banner.vue:33-34, 54-105`), rendered in `sidebar/index.vue:142` [P6][P3]. Condition: feature flag `pride_fundraiser` (default `true`, `use-app-settings.ts:10`) and `Date.now() < 2026-07-01` and not dismissed and `target_usd > 0` from `campaign_internal.getPride26()` (`pride-fundraiser-banner.vue:10-30`). Dismissal: `localStorage['pride-fundraiser-2026-dismissed']`. Already expired by date. The flag is a local setting the user can switch in the Feature flags tab (`feature-flag-settings.vue:35-36`) [P20]. Control point: render the banner as nothing. Setting the flag off writes the app's own storage: not used. Stability: low (per campaign); the pattern `features/campaigns/` is the anchor for future ones.
 
 **D5. Marketing toasts.** Not found. Live notifications are handled only for shared instance invites, lock notices and `server_invite` (`App.vue:1493-1525`) [P1]; all are functional.
 
@@ -80,7 +80,9 @@ Not promotional, kept: `HostingUpdateRequired` (asks to update the app before us
 
 **E3. Remote values behind other items.** Survey list (D1), campaign totals (D4), Hosting products and stock in the purchase flow (`servers-page.vue:23-26`) [P18][P10], and the ad page itself (03). The website-hosted image names of the house ad (C1) change per campaign.
 
-No remote config, remote feature-flag or announcement endpoint exists in the app: feature flags are local settings stored by `app-lib` (`settings.rs:88`) [P15][P20].
+**E4. Critical announcement.** On startup the app fetches `https://api.modrinth.com/appCriticalAnnouncement.json?version=<app version>` and, if it has a `header` and `body`, shows them as a critical admonition at the top of the page (`App.vue:817-829, 2223-2230`) [P23]. A safety notice, not marketing. Not hidden.
+
+No remote config or remote feature-flag endpoint exists in the app: feature flags are local settings stored by `app-lib` (`settings.rs:88`) [P15][P20].
 
 ## Modules
 
@@ -92,7 +94,7 @@ Proposal judged: the five modules hold. Two changes: news is its own switch (it 
 | (b) Modrinth+ upsell | B1, B2, (B4 link only, optional) | `hasPlus` covers B1, B2; B4 own point |
 | (c) Hosting promotion, servers kept | C1, C2, C3, C4 (optional), C7, C5 implicitly; C6 opt-in | C1 via `<Promotion>`; C2 needs the `['servers']` check; C3, C4 own points; C5 needs nothing |
 | (d) Surveys, Intercom, campaigns | D1, D2, D4; D3 opt-in | each own point |
-| (e) Remote announcements | E1 (own switch "news"); E2 left alone | own point |
+| (e) Remote announcements | E1 (own switch "news"); E2 and E4 left alone | own point |
 
 Shared control points: `hasPlus` hides A1, B1, B2, B3 and C1 at once. `<Promotion>` not rendered hides B1 and C1 together. Everything else needs its own point.
 
@@ -101,7 +103,7 @@ Shared control points: `hasPlus` hides A1, B1, B2, B3 and C1 at once. `<Promotio
 `hasPlus = !!credentials.user && (hasMidasBadge(user) || hasActivePride26Midas(...))` (`App.vue:343-348`) [P1]. Treating it as true changes exactly:
 
 1. `showAd` and `adConsentAvailable` false: no ad webview, no consent popup, privacy "manage ad consent" hidden, troubleshooting "copy ad details" disabled, download panel full height (`App.vue:359-362`; see 03).
-2. Sidebar width fixed at 300 px (`App.vue:349`, `sidebar-size.ts:13`).
+2. Sidebar width fixed at 300 px (`App.vue:349`, `sidebar-size.ts:13`), and with it every reader of that width: the Intercom launcher's horizontal padding, the floating action bar's right offset, and `--right-bar-width` on the app contents and the notification panel (`App.vue:280-285, 369, 2196, 2264`). These only follow the layout.
 3. Account menu entry `plus` hidden (`App.vue:1342`).
 4. Prop `has-plus` passed to `AppSidebar` (`App.vue:2253`); declared but unused inside (`sidebar/index.vue:20`) [P3].
 
@@ -111,8 +113,8 @@ It unlocks no feature: no app code gates a function on it. It is not sent to any
 
 - `dismissNotice` (D2): server write. Do not use.
 - Survey "No thanks" / opening the survey: writes only localStorage; opening Tally sends data to Tally. Do not trigger either.
-- Setting `pride_fundraiser` off (D4): writes the app's local settings database. Display-only alternative exists.
-- Setting `server-sharing-update-notification-shown` (C7): local storage write in the app webview. Acceptable but not needed on 0.25.
+- Setting `pride_fundraiser` off (D4): writes the app's own storage: not used. Display-only alternative: render the banner as nothing (D4).
+- Setting `server-sharing-update-notification-shown` (C7): writes the app's own storage: not used. Display rule needed; nothing is needed on 0.25.
 - Everything else in the table only changes what is rendered.
 
 ## Reachability and excluded website-only items
@@ -154,13 +156,14 @@ Not promotional, excluded on purpose: onboarding checklist (create instance, sig
 | "New server" header button | c (optional) | hide button | hosting/manage/index.vue:121-124 | medium | owners buy more on website |
 | Purchase flow | c | nothing (unreachable once above hidden) | hosting/manage/index.vue:7-46, 682-701 | n/a | none |
 | Medal trial upgrade + countdown | c (opt-in) | hide upgrade button, countdown | MedalServerListing.vue:132; root.vue:249 | medium | user may lose trial server |
-| "Share servers" update popup | c | localStorage key or nothing | use-notification.ts:129-133; show-notification.ts:1 | low | none (dormant on 0.25) |
+| "Share servers" update popup | c | display rule needed (the localStorage key writes the app's own storage: not used) | use-notification.ts:129-133; show-notification.ts:1 | low | none (dormant on 0.25) |
 | Survey popup (Tally) | d | not rendered, or `/v2/surveys` → `[]` | App.vue:2199; SurveyPopup.vue:141-192 | high | none |
 | Server survey notice | d | drop `level === 'survey'` in display; never call `dismissNotice` | root.vue:943-945, 1503-1506 | medium | none |
-| Hosting Intercom | d (opt-in) | `enabled` false or launcher hidden | App.vue:274-286; hosting-intercom.ts:44-50 | medium | no support chat |
-| Pride fundraiser banner | d | not rendered (or flag off) | sidebar/index.vue:142; pride-fundraiser-banner.vue:10-30 | low | none |
+| Hosting Intercom | d (opt-in) | `enabled` false or launcher hidden | App.vue:274-286; hosting-intercom.ts:44-50, 129-130 | medium | no support chat |
+| Pride fundraiser banner | d | not rendered (flag off writes the app's own storage: not used) | sidebar/index.vue:142; pride-fundraiser-banner.vue:10-30 | low | none |
 | News sidebar | e (own switch) | hide section or filter feed | sidebar/index.vue:145; news/queries.ts:14 | high | loses real news |
 | Server notices (other) | e (leave) | none | root.vue:2-19 | n/a | would hide service messages |
+| Critical announcement | e (leave) | none, not hidden | App.vue:817-829, 2223-2230 | n/a | would hide safety notices |
 
 ## Sources
 
@@ -182,9 +185,10 @@ Not promotional, excluded on purpose: onboarding checklist (create instance, sig
 | P14 | modrinth/code@1fad8eee:apps/app/tauri.conf.json:106-111 | Config | A | 2026-12-21 | 2026-12-21 | CSP allows Stripe, Intercom, Tally | verified |
 | P15 | modrinth/code@1fad8eee:packages/app-lib/src/state/settings.rs:88; packages/app-lib/src (search) | Source code | A | 2026-12-21 | 2026-12-21 | No promo in app-lib; flags local | verified |
 | P16 | modrinth/code@1fad8eee:apps/app-frontend/src/features/updates/new-update-modal/{use-notification.ts:21-150, show-notification.ts:1-20}; packages/ui/src/components/sharing/server-sharing-update/{target.ts:40-77, ServerSharingUpdateModal.vue:357-368} | Source code | A | 2026-12-21 | 2026-12-21 | Server sharing update popup | verified |
-| P17 | modrinth/code@1fad8eee:packages/ui/src/composables/hosting-intercom.ts:44-120 | Source code | A | 2026-12-21 | 2026-12-21 | Intercom launcher | verified |
+| P17 | modrinth/code@1fad8eee:packages/ui/src/composables/hosting-intercom.ts:26,44-120,129-130,261-291 | Source code | A | 2026-12-21 | 2026-12-21 | Intercom launcher, its CSS variables and `enabled` gate | verified |
 | P18 | modrinth/code@1fad8eee:apps/app-frontend/src/platform/adapters/hosting/{servers-page.vue:1-36, manage/layout.vue:11-15}; packages/ui/src/layouts/shared/browse-tab/composables/use-server-install.ts:299-307 | Source code | A | 2026-12-21 | 2026-12-21 | Hosting routes, products query, functional links | verified |
 | P19 | modrinth/code@1fad8eee:apps/app-frontend/index.html:14 | Source code | A | 2026-12-21 | 2026-12-21 | Tally script loaded globally | verified |
 | P20 | modrinth/code@1fad8eee:apps/app-frontend/src/{composables/use-app-settings.ts:3-36, features/settings/display/feature-flag-settings.vue:35-73} | Source code | A | 2026-12-21 | 2026-12-21 | Local feature flags, `pride_fundraiser` default | verified |
 | P21 | modrinth/code@1fad8eee:apps/frontend/src/public/news/article/ (folder names) | Source code | A | 2026-12-21 | 2026-12-21 | Feed contains marketing articles | verified |
 | P22 | modrinth/code@1fad8eee:apps/app-frontend/src/{features/onboarding/checklist.vue:50-92, pages/Skins.vue:296-301, pages/instance/share/index.vue:97-105} | Source code | A | 2026-12-21 | 2026-12-21 | Items judged not promotional | verified |
+| P23 | modrinth/code@1fad8eee:apps/app-frontend/src/App.vue:817-829,2223-2230 | Source code | A | 2026-12-21 | 2026-12-21 | Critical announcement fetched at startup and shown as an admonition | verified |

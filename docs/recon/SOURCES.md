@@ -63,10 +63,10 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | E49 | modrinth/code:apps/app/capabilities/plugins.json:23-63@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | HTTP plugin scope | verified |
 | E50 | modrinth/code:apps/app/capabilities/ads.json:1-9@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Ads webview capability | verified |
 | E51 | modrinth/code:apps/app-frontend/src/routes.js:9-161@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App routes | verified |
-| E52 | modrinth/code:apps/app-frontend/src/pages/project/Index.vue:3-57,658@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Teleported sidebar, sidebar components, follow | verified |
+| E52 | modrinth/code:apps/app-frontend/src/pages/project/Index.vue:3-57,656-664@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Teleported sidebar, sidebar components, Follow entry disabled ("Coming soon") | verified |
 | E53 | modrinth/code:apps/app-frontend/src/composables/use-theme.ts:4-5,104-106@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App themes, root classes | verified |
 | E54 | modrinth/code:apps/app-frontend/src/features/browse/pages/BrowsePage.vue:50-73; use-app-browse-manager.ts:4-23@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App browse and install | verified |
-| E55 | modrinth/code:apps/app-frontend/src/App.vue:1440-1444,2030; app/shell/title-bar/action-bar.vue:10@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App API client, live notifications, download bell, loader manifest | verified |
+| E55 | modrinth/code:apps/app-frontend/src/App.vue:310-315,396,1440-1444,2033; app/shell/title-bar/action-bar.vue:5-13@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App API client, live notifications, title-bar download button, loader manifest | verified |
 | E56 | modrinth/code:apps/app-frontend/src/pages/project/Version.vue:12,207-222@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App dependency list | verified |
 | E57 | modrinth/code:apps/app-frontend/src/pages/User.vue:107,216,305@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App lists collections | verified |
 | E58 | modrinth/code:apps/app-frontend/src/main.js:19,46@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Plain Vue app on `#app` | verified |
@@ -79,7 +79,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 
 | Id | Title and URL | Kind | Grade | Source date | Checked | Supports | Status |
 |---|---|---|---|---|---|---|---|
-| A1 | modrinth/code:apps/app/Cargo.toml:33-54,62-63,85-93@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Tauri features, plugin deps, cargo features | verified |
+| A1 | modrinth/code:apps/app/Cargo.toml:33-54,62-63,85-93@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Tauri features, plugin deps (`tauri-plugin-updater` unconditional for all targets), cargo features | verified |
 | A2 | modrinth/code:apps/app/tauri.conf.json:3-8,52-70,71-115@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | frontendDist, deep-link scheme, withGlobalTauri, window config, CSP, asset scope | verified |
 | A3 | modrinth/code:apps/app-frontend/vite.config.ts:90-104@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | minify, sourcemap, targets, no custom file names | verified |
 | A4 | modrinth/code:Cargo.toml:252-265,302,362-369@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | pinned Tauri and plugin versions, git patch rev | verified |
@@ -107,13 +107,15 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | A24c | modrinth/code:packages/app-lib/src (env::var_os and env! sites: state/db_backup.rs:174, logger.rs:20-36, api/pack/import/mod.rs:294-329, state/cache.rs, state/mr_auth.rs)@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | runtime env vars vs compile-time URLs | verified |
 | A25 | modrinth/code:packages/app-lib/src/event/mod.rs:26-84 and apps/app-frontend/src/providers/setup/app-events.ts:42-64@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | single postcard event channel | verified |
 | A26 | modrinth/code:apps/app/App.entitlements:5-11 and apps/app/src/macos/menu.rs:85@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | macOS entitlements, menu events | verified |
-| A27 | modrinth/code:apps/app/src/api/ads.rs:43-58,505-584@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads child webview, init script, per-OS URL | verified |
+| A27 | modrinth/code:apps/app/src/api/ads.rs:43-58,503-584,723-726@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads child webview, init script, URL on Windows and macOS, empty Linux stub | verified |
 | A28 | modrinth/code:apps/app/src/api/auth.rs:100-121@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | signin window | verified |
 | A29 | modrinth/code:apps/app/tauri-release.conf.json:23-30@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | release capabilities and updater feature | verified |
 | A30 | modrinth/code:apps/app-frontend/src/config.ts:1-22@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | build-time MODRINTH_* URLs in the frontend | verified |
 | A31 | modrinth/code:apps/app-frontend/src/**/*.vue and packages/ui/src/**/*.vue (counted scoped styles, data-* attributes, named components)@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | anchor kinds and counts | verified |
 | A32 | modrinth/code:apps/app/tauri.linux.conf.json:2@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Linux binary name | verified |
-| A33 | modrinth/code:apps/app/src/api/ads.rs:22-23,46-49,136-175 and api/mod.rs:25-28@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | per-OS ads webview handling | verified |
+| A33 | modrinth/code:apps/app/src/api/ads.rs:22-23,46-49,136-175,503-504,723-726 and api/mod.rs:25-28@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | per-OS ads webview handling; no ads webview on Linux | verified |
+| A34 | tauri-apps/tauri:crates/tauri-codegen/src/embedded_assets.rs:166-199, crates/tauri-utils/src/html.rs:147-158, crates/tauri/src/manager/mod.rs:127-157@5dc4023a | source | A | 2026-12-21 | 2026-12-21 | every JS asset hashed into `script-src`; runtime nonce for external scripts and styles. Read at a revision newer than the one the app pins. | verified |
+| A35 | This repo, `docs/recon/06-installed-build.md` (rows L5, L6, L11) | own report | C | 2026-12-21 | 2026-12-21 | `__name` values and script hash count in the 0.25.0 bundle | verified |
 
 ## 03-ads.md
 
@@ -129,7 +131,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | D8 | modrinth/code@1fad8eee:apps/app/src/api/ads_occlusion_macos.rs:18-236 | Source code | A | 2026-12-21 | 2026-12-21 | macOS occlusion | verified |
 | D9 | modrinth/code@1fad8eee:apps/app-frontend/src/helpers/ads.js:1-62 | Source code | A | 2026-12-21 | 2026-12-21 | Frontend command wrappers | verified |
 | D10 | modrinth/code@1fad8eee:apps/app-frontend/src/App.vue:223-240,254-260,343-383,529,658-701,1335-1343,1402-1417,2254 | Source code | A | 2026-12-21 | 2026-12-21 | Show conditions, holds, consent popup, watcher | verified |
-| D11 | modrinth/code@1fad8eee:apps/app-frontend/src/{providers/setup/image-viewer-editor.ts:8-18, components/ui/SurveyPopup.vue:99-131, components/ui/modal/ModalWrapper.vue:25-29, components/ui/download-manager/download-manager-panel.vue:37,111, features/settings/account/privacy-settings.vue:19,78,124, features/settings/system/troubleshooting-settings.vue:35,187-215} | Source code | A | 2026-12-21 | 2026-12-21 | Other ad callers and ad-dependent UI | verified |
+| D11 | modrinth/code@1fad8eee:apps/app-frontend/src/{providers/setup/image-viewer-editor.ts:8-18, components/ui/SurveyPopup.vue:99-131, components/ui/modal/ModalWrapper.vue:25-29, components/ui/download-manager/download-manager-panel.vue:37,111, features/settings/account/privacy-settings.vue:19,78,124, features/settings/system/troubleshooting-settings.vue:35,187-215,279-307} | Source code | A | 2026-12-21 | 2026-12-21 | Other ad callers and ad-dependent UI; Troubleshooting ad section disabled, not hidden | verified |
 | D12 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/index.vue:18-45,95,115,145,155-160 | Source code | A | 2026-12-21 | 2026-12-21 | Sidebar slot and paddings | verified |
 | D13 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/promotion.vue:1-104 | Source code | A | 2026-12-21 | 2026-12-21 | House ad, upgrade link, positioning calls | verified |
 | D14 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts:5-33 | Source code | A | 2026-12-21 | 2026-12-21 | Sidebar width and ad size | verified |
@@ -139,6 +141,8 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | D18 | modrinth/code@1fad8eee:packages/app-lib/src/event/mod.rs:93-99,133 | Source code | A | 2026-12-21 | 2026-12-21 | Main-window lookup, `AdsConsentRequired` event | verified |
 | D19 | modrinth/code@1fad8eee:apps/app-frontend/src/helpers/user-campaigns.ts:3-10 | Source code | A | 2026-12-21 | 2026-12-21 | Plus detection by badge bit | verified |
 | D20 | modrinth/code@1fad8eee:apps/frontend/src/public/promo-frame.html:1-108 | Source code | A | 2026-12-21 | 2026-12-21 | Third-party ad scripts and slot ids (older page, guess) | verified |
+| D21 | tauri-apps/tauri `crates/tauri-runtime-wry/src/lib.rs:4706-4727`, `crates/tauri/src/manager/webview.rs:534-545`@7cc68e74; modrinth/code@1fad8eee:apps/app/src (search: no `data_directory`) | Source code | A | pinned rev | 2026-12-21 | web context keyed by data directory; `main` and `ads-window` share one WebView2 profile | verified |
+| D22 | This repo, `docs/recon/08-start-hook.md` (rows H8, H9) | own report | C | 2026-12-21 | 2026-12-21 | `invoke` frozen; IPC via `fetch`, `Tauri-Response: ok`, `postMessage` fallback after a rejection | verified |
 
 ## 04-injection-methods.md
 
@@ -159,7 +163,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | M13 | tauri-apps/tauri `crates/tauri-utils/src/html.rs:131-157`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | nonce on `script[src^=http]` and `style` | verified |
 | M14 | tauri-apps/tauri `crates/tauri-runtime-wry/src/lib.rs:4497,4790-4829,4970-4972`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | devtools default true with feature, TAURI_WEBVIEW_AUTOMATION, extension options; env-var grep | verified |
 | M15 | tauri-apps/tauri `crates/tauri/src/manager/webview.rs:178-191,580-586`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | `__TAURI_INTERNALS__` always defined; data dir = app_local_data_dir | verified |
-| M16 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:283,524,600-612`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | relaunch via RunAsUser; non-recursive RMDir in update mode | verified |
+| M16 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:283,524,563-682`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | relaunch via RunAsUser; non-recursive `RMDir "$INSTDIR"` only in the Uninstall section, which update mode does not run | verified |
 | M17 | tauri-apps/wry `src/webview2/mod.rs:331-395,684`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | default browser args, extensions option, AreDevToolsEnabled | verified |
 | M18 | tauri-apps/wry `src/webkitgtk/mod.rs:461-462`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | enable-developer-extras when devtools | verified |
 | M19 | tauri-apps/wry `src/wkwebview/mod.rs:607-619`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | setInspectable(true), private developerExtrasEnabled | verified |
@@ -179,6 +183,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | M33 | Vencord Installer `patcher.go`, https://github.com/Vencord/Installer/blob/main/patcher.go | third-party source | S | unknown | 2026-12-21 | asar loader patch removed by host updates | unverified |
 | M34 | SpikeHD/Dorion `src-tauri/injection/`, https://github.com/SpikeHD/Dorion; lainsec/ventauri, https://github.com/lainsec/ventauri | third-party source | S | unknown | 2026-12-21 | Tauri shells injecting into a web app | unverified |
 | M35 | modrinth/code `Cargo.lock`@1fad8eee (entries tauri, wry, webview2-com, webkit2gtk) | source | A | 2026-12-21 | 2026-12-21 | pinned versions | verified |
+| M36 | This repo, `docs/recon/08-start-hook.md` (rows H1, H2, H3) | own report | C | 2026-12-21 | 2026-12-21 | update mode: no uninstaller run, no shortcut recreation, protocol and `.mrpack` keys rewritten, `/R /ARGS` only after Reload | verified |
 
 ## 05-updates-platforms.md
 
@@ -216,6 +221,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | U30 | First-hand: test install of 0.25.0 on a Windows PC (paths only, generic) | measurement | C | 2026-12-21 | 2026-12-21 | Program in `%LOCALAPPDATA%\Modrinth App\`, data in `%APPDATA%\ModrinthApp\`, `%LOCALAPPDATA%\ModrinthApp\` exists | verified |
 | U31 | First-hand: static copy of the installed build, frontend assets extracted from the exe (R6 workspace) | measurement | C | 2026-12-21 | 2026-12-21 | Frontend embedded in the main binary | verified |
 | U32 | modrinth/code:Cargo.lock@1fad8eee | lockfile | A | 2026-12-21 | 2026-12-21 | tauri 2.11.5, tauri-plugin-updater 2.10.1, single-instance 2.3.4, deep-link 2.4.3 | verified |
+| U33 | This repo, `docs/recon/08-start-hook.md` (rows H1, H3, H4) | own report | C | 2026-12-21 | 2026-12-21 | NSIS update mode: `/R /ARGS` only after Reload, no uninstaller run, no shortcut recreation | verified |
 
 ## 06-installed-build.md
 
@@ -237,6 +243,7 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | L14 | Registry reads (HKCU Uninstall, Classes `modrinth`, `.mrpack`, `mrpack`, Run keys, EdgeUpdate client) via `Get-ItemProperty` | measurement | C | 2026-12-21 | 2026-12-21 | Section 5 registry facts | verified |
 | L15 | Program folder listing (`Get-ChildItem -Recurse -Force`) | measurement | C | 2026-12-21 | 2026-12-21 | Only exe + uninstaller | verified |
 | L16 | App data, `ModrinthApp\EBWebView` and `Modrinth\Backups` listings, names only | measurement | C | 2026-12-21 | 2026-12-21 | Data folder locations | verified |
+| L17 | `modrinth/code:apps/app-frontend/src/helpers/ads.js:52-58` @1fad8eee, plus a search of `apps/app-frontend/src` and `packages/ui/src` | source | A | 2026-12-21 | 2026-12-21 | `record_ads_click` and `open_ads_link` wrappers have no callers | verified |
 
 ## 07-upsell.md
 
@@ -258,29 +265,30 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | P14 | modrinth/code@1fad8eee:apps/app/tauri.conf.json:106-111 | Config | A | 2026-12-21 | 2026-12-21 | CSP allows Stripe, Intercom, Tally | verified |
 | P15 | modrinth/code@1fad8eee:packages/app-lib/src/state/settings.rs:88; packages/app-lib/src (search) | Source code | A | 2026-12-21 | 2026-12-21 | No promo in app-lib; flags local | verified |
 | P16 | modrinth/code@1fad8eee:apps/app-frontend/src/features/updates/new-update-modal/{use-notification.ts:21-150, show-notification.ts:1-20}; packages/ui/src/components/sharing/server-sharing-update/{target.ts:40-77, ServerSharingUpdateModal.vue:357-368} | Source code | A | 2026-12-21 | 2026-12-21 | Server sharing update popup | verified |
-| P17 | modrinth/code@1fad8eee:packages/ui/src/composables/hosting-intercom.ts:44-120 | Source code | A | 2026-12-21 | 2026-12-21 | Intercom launcher | verified |
+| P17 | modrinth/code@1fad8eee:packages/ui/src/composables/hosting-intercom.ts:26,44-120,129-130,261-291 | Source code | A | 2026-12-21 | 2026-12-21 | Intercom launcher, its CSS variables and `enabled` gate | verified |
 | P18 | modrinth/code@1fad8eee:apps/app-frontend/src/platform/adapters/hosting/{servers-page.vue:1-36, manage/layout.vue:11-15}; packages/ui/src/layouts/shared/browse-tab/composables/use-server-install.ts:299-307 | Source code | A | 2026-12-21 | 2026-12-21 | Hosting routes, products query, functional links | verified |
 | P19 | modrinth/code@1fad8eee:apps/app-frontend/index.html:14 | Source code | A | 2026-12-21 | 2026-12-21 | Tally script loaded globally | verified |
 | P20 | modrinth/code@1fad8eee:apps/app-frontend/src/{composables/use-app-settings.ts:3-36, features/settings/display/feature-flag-settings.vue:35-73} | Source code | A | 2026-12-21 | 2026-12-21 | Local feature flags, `pride_fundraiser` default | verified |
 | P21 | modrinth/code@1fad8eee:apps/frontend/src/public/news/article/ (folder names) | Source code | A | 2026-12-21 | 2026-12-21 | Feed contains marketing articles | verified |
 | P22 | modrinth/code@1fad8eee:apps/app-frontend/src/{features/onboarding/checklist.vue:50-92, pages/Skins.vue:296-301, pages/instance/share/index.vue:97-105} | Source code | A | 2026-12-21 | 2026-12-21 | Items judged not promotional | verified |
+| P23 | modrinth/code@1fad8eee:apps/app-frontend/src/App.vue:817-829,2223-2230 | Source code | A | 2026-12-21 | 2026-12-21 | Critical announcement fetched at startup and shown as an admonition | verified |
 
 ## 08-start-hook.md
 
 | Id | Title and URL | Kind | Grade | Source date | Checked | Supports | Status |
 |---|---|---|---|---|---|---|---|
-| H1 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:319-321,477-490,638-680,686-718,745-753,776-822,935-975`@7cc68e74 | source | A | pinned rev | 2026-12-21 | update mode skips uninstall; files written; protocol/association rewritten; shortcuts skipped; `/R` RunAsUser relaunch; uninstall non-recursive | verified |
-| H2 | modrinth/code `apps/app/nsis/hooks.nsi:36-67`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | post-install only re-targets old-install Desktop shortcut | verified |
+| H1 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:187,310-321,477-491,638-741,743-754,776-822,914-977`@7cc68e74 | source | A | pinned rev | 2026-12-21 | reinstall page (not shown in silent mode) skips uninstall in update mode; Install section has no uninstall call, `RMDir` or wildcard delete; files written; protocol/association rewritten; shortcuts only re-targeted from an old binary name, otherwise skipped in update mode; `/R` RunAsUser relaunch; uninstall non-recursive | verified |
+| H2 | modrinth/code `apps/app/nsis/hooks.nsi:31-67`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | pre-install runs the old per-machine uninstaller when an all-users Start Menu shortcut exists; post-install only re-targets old-install Desktop shortcut | verified |
 | H3 | modrinth/plugins-workspace `plugins/updater/src/updater.rs:825-895,1026-1175,1275-1368`@998825c7 | source | A | pinned rev | 2026-12-21 | Windows ShellExecute + exit; AppImage in-place replace; deb/rpm via pkexec; macOS whole-bundle swap + touch | verified |
 | H4 | modrinth/plugins-workspace `plugins/updater/src/config.rs:41-58`@998825c7 | source | A | pinned rev | 2026-12-21 | quiet = `/S`, restart = `/R` | verified |
-| H5 | modrinth/code `apps/app/src/main.rs:180-215,395-445`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | install on `RunEvent::Exit`, restart only on Reload, single-instance hand-off | verified |
-| H6 | modrinth/code `apps/app/src/updater_impl.rs:67-122`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | pending update held in memory until exit | verified |
+| H5 | modrinth/code `apps/app/src/main.rs:125-133,180-215,395-445`@1fad8eee; `packages/modrinth-sandbox/src/helper.rs:24`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | sandbox helper runs the app exe with `--modrinth-sandbox-helper`; install on `RunEvent::Exit`, restart only on Reload, single-instance hand-off | verified |
+| H6 | modrinth/code `apps/app/src/updater_impl.rs:16,66-121`, `apps/app/src/main.rs:395-444`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | pending update held in memory, installed on exit | verified |
 | H7 | tauri-apps/tauri `crates/tauri/src/process.rs:74-128`@7cc68e74 | source | A | pinned rev | 2026-12-21 | restart spawns binary with inherited env | verified |
-| H8 | tauri-apps/tauri `crates/tauri/scripts/core.js:81`, `scripts/ipc-protocol.js:37`, `src/manager/webview.rs:173`@7cc68e74 | source | A | pinned rev | 2026-12-21 | invoke frozen; IPC via global fetch | verified |
-| H9 | modrinth/code `apps/app-frontend/src/App.vue:1287,1400-1418,1755-1900`, `components/ui/ErrorModal.vue:134,141`, `app/shell/sidebar/promotion.vue:60-80`, `helpers/ads.js:5-37`, `helpers/utils.js:18-28`, `providers/app-update.ts:5,81-120`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads init timing, reloads, update state | verified |
+| H8 | tauri-apps/tauri `crates/tauri/scripts/core.js:25-33,81-113`, `scripts/ipc-protocol.js:17-90`, `src/manager/webview.rs:172-178`@7cc68e74 | source | A | pinned rev | 2026-12-21 | invoke frozen; IPC via global fetch; success needs `Tauri-Response: ok`; any fetch rejection switches IPC to `postMessage` for the document | verified |
+| H9 | modrinth/code `apps/app-frontend/src/App.vue:1287,1400-1418,1755-1900`, `components/ui/ErrorModal.vue:134,141`, `app/shell/sidebar/promotion.vue:44-77`, `helpers/ads.js:5-37`, `helpers/utils.js:18-28`, `providers/app-update.ts:5,81-120`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads init timing, reloads, update state | verified |
 | H10 | modrinth/code `apps/app/build.rs:403-423`, `apps/app/src/api/utils.rs:136-146`, `apps/app/capabilities/plugins.json:113`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `open_path` granted, unscoped | verified |
 | H11 | modrinth/code `apps/app/tauri.conf.json:52-61`, `apps/app/Info.plist`, `apps/app/App.entitlements`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `.mrpack` MIME, URL schemes, TCC usage keys, DYLD entitlements | verified |
-| H12 | Import table, load config and manifest of a copy of the installed exe 0.25.0 (pefile) | measurement | C | 2026-12-18 (link) | 2026-12-21 | 35 imports, no DLL-directory APIs, DependentLoadFlags 0, Common Controls manifest | verified |
+| H12 | Import table, load config and manifest of a copy of the installed exe 0.25.0 (pefile) | measurement | C | 2026-12-18 (link) | 2026-12-21 | 35 imports (06 counts 36), no DLL-directory APIs, DependentLoadFlags 0, Common Controls manifest | verified |
 | H13 | KnownDLLs registry key on a Windows 11 25H2 (build 26200) test machine | measurement | C | 2026-12-21 | 2026-12-21 | candidate DLLs not in KnownDLLs | verified |
 | H14 | String scan of the same exe for DLL-directory API names and DLL names | measurement | C | 2026-12-18 | 2026-12-21 | no hardening strings; `version.dll` in loader region | verified |
 | H15 | Earlier install analysis of the same copy (install layout, registry keys, no self-check) | measurement | C | 2026-12-21 | 2026-12-21 | exe + uninstaller only; protocol/association point at exe | verified |
@@ -295,3 +303,56 @@ Status: unverified, verified, wrong. A wrong row stays, marked.
 | H24 | freedesktop.org Desktop Entry, Base Directory and MIME Applications specs, https://specifications.freedesktop.org/ | spec | A | unknown | 2026-12-21 | user dirs shadow system entries; `mimeapps.list` defaults Not fetched in this round. | unverified |
 | H25 | This repo, `docs/recon/05-updates-platforms.md` (rows U8, U12, U13, U19, U23) | own report | C | 2026-12-21 | 2026-12-21 | quiet install mode, platforms, no deb/rpm payload, Flatpak updates off | verified |
 | H26 | This repo, `docs/recon/04-injection-methods.md` (rows M1, M14, M17) | own report | C | 2026-12-21 | 2026-12-21 | CSP `'self'`, extensions off, devtools on | verified |
+
+## 09-control-points.md
+
+| Id | Title and URL | Kind | Grade | Source date | Checked | Supports | Status |
+|---|---|---|---|---|---|---|---|
+| K1 | 0.25.0 Windows bundle, asset `index-BGAN2ROx.js` (App, promotion, sidebar, ads helpers, survey, news, banner, menus, storage keys) | shipped build | C | 2026-12-21 | 2026-12-21 | compiled form, quoted fragments in sections 1-6 | verified |
+| K2 | 0.25.0 Windows bundle, asset `dist-CLqB9NMN.js` (Vue 3.5.47 runtime, VueUse) | shipped build | C | 2026-12-21 | 2026-12-21 | `__vue_app__`, `_vnode`, provides chain, `ComputedRefImpl`, `Dep.trigger`, `useMediaQuery` | verified |
+| K3 | 0.25.0 Windows bundle, asset `create-context-D7s-mWot.js` | shipped build | C | 2026-12-21 | 2026-12-21 | `Symbol.for(\`modrinth:${i}\`)` keys | verified |
+| K4 | 0.25.0 Windows bundle, asset `page-context-Byv8aCVC.js` | shipped build | C | 2026-12-21 | 2026-12-21 | `pageContext` key name | verified |
+| K5 | 0.25.0 Windows bundle, asset `TeleportOverflowMenu-mVcrJ7AF.js` | shipped build | C | 2026-12-21 | 2026-12-21 | menu link options render as `<a href>` | verified |
+| K6 | 0.25.0 Windows bundle, asset `creation-flow-modal-Bp6_-QKZ.js` | shipped build | C | 2026-12-21 | 2026-12-21 | ofetch calls `globalThis.fetch` at call time | verified |
+| K7 | 0.25.0 Windows bundle, asset `useQuery-CbyaYGX3.js` | shipped build | C | 2026-12-21 | 2026-12-21 | `VUE_QUERY_CLIENT` key | verified |
+| K8 | 0.25.0 Windows bundle, asset `format-date-time-C86AbDHr.js` (vue-router) | shipped build | C | 2026-12-21 | 2026-12-21 | `$router`, `$route`, `Symbol(\`\`)` keys | verified |
+| K9 | 0.25.0 Windows bundle, `index.html` | shipped build | C | 2026-12-21 | 2026-12-21 | one script nonce (Tally), no `<style>` | verified |
+| K10 | 0.25.0 Windows bundle, assets `queue-flush-CkStFZXo.js`, `layout-CTlEa6rw.js`, `content-page-umHayXPj.js`, `screenshots-page-Ci5ePRXi.js`, `Index-DqaeBrjc.js` | shipped build | C | 2026-12-21 | 2026-12-21 | storage keys | verified |
+| K11 | 0.25.0 Windows bundle, asset `dist-js-L40wtke_.js` | shipped build | C | 2026-12-21 | 2026-12-21 | API client uses plugin-http `fetch` | verified |
+| K12 | 0.25.0 Windows bundle, asset `layout-CTlEa6rw.js` | shipped build | C | 2026-12-21 | 2026-12-21 | server page reads `.Tally`, loads `embed.js` | verified |
+| K20 | `modrinth/code:apps/app-frontend/src/App.vue:132,283,343-369,529,653,818,1131,1147-1168,1335-1342,1403-1414,2003,2054,2089,2196,2199,2254,2264,2372`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads state, width consumers, credentials, nav | verified |
+| K21 | `modrinth/code:apps/app-frontend/src/app/shell/sidebar/index.vue:95,160`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `.app-sidebar`, `<Promotion v-if="showAd">` | verified |
+| K22 | `modrinth/code:apps/app-frontend/src/app/shell/sidebar/promotion.vue:83,90`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | upgrade link, `.ad-parent` | verified |
+| K23 | `modrinth/code:apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts:5-12`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | 300/336/1136, `useMediaQuery` | verified |
+| K24 | `modrinth/code:apps/app-frontend/src/helpers/ads.js:5-33`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads command wrappers | verified |
+| K25 | `modrinth/code:packages/ui/src/providers/page-context.ts:5-30`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `PageContext` fields | verified |
+| K26 | `modrinth/code:packages/ui/src/providers/create-context.ts:36-47`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | registered-symbol keys | verified |
+| K27 | `modrinth/code:apps/app-frontend/src/plugins/i18n.ts`, `src/i18n.config.ts`, `packages/ui/src/providers/i18n.ts:11`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | vue-i18n composition mode, `Symbol('i18n')` | verified |
+| K28 | `modrinth/code:apps/app-frontend/src/main.js:17-46`, `src/routes.js:1,6`, `index.html:13`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | plugin order, web history, `#app` | verified |
+| K29 | `modrinth/code:packages/ui/src/composables/server-queries.ts:5-6`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `['servers']` key | verified |
+| K30 | `modrinth/code:apps/app-frontend/src/features/hosting/prefetch.ts:17-37`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `{ servers }` shape, prefetch | verified |
+| K31 | `modrinth/code:apps/app-frontend/src/components/ui/SurveyPopup.vue:5,162,200`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `$fetch` of `/v2/surveys` | verified |
+| K32 | `modrinth/code:apps/app-frontend/src/features/news/queries.ts:14`, `news-sidebar.vue:2`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | news feed URL, empty renders nothing | verified |
+| K33 | `modrinth/code:apps/app-frontend/src/features/campaigns/pride-fundraiser-banner.vue:59`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `aria-label` anchor | verified |
+| K34 | `modrinth/code:packages/ui/src/layouts/wrapped/hosting/manage/root.vue:945,1020-1045`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | survey notice opens `Tally.openPopup` | verified |
+| K35 | `modrinth/code:packages/ui/src/layouts/wrapped/hosting/manage/index.vue:121-124`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | "New server" button | verified |
+| K36 | `modrinth/code:packages/ui/src/composables/hosting-intercom.ts:43-44`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | launcher selector | verified |
+| K37 | `modrinth/code:apps/app-frontend/src/features/settings/app-settings-modal/index.vue:91,220,337-339`, `context.ts`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | static tab array | verified |
+| K38 | `modrinth/code:apps/app-frontend/src/components/ui/NavButton.vue`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `RouterLink` with class `nav-button` | verified |
+| K39 | `modrinth/code:packages/ui/src/components/base/buttons/button-menu/ButtonMenuItem.vue:126-130`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | link options render `<a :href>` | verified |
+| K40 | `modrinth/code:apps/app-frontend/src/helpers/user-campaigns.ts:3,9-11`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Midas bit 0 | verified |
+| K41 | `modrinth/code:apps/app-frontend/src/helpers/mr_auth.ts:28-29`, `helpers/cache.js:23-24`, `packages/app-lib/src/state/mr_auth.rs:10-15`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | credentials and user commands | verified |
+| K42 | `modrinth/code:packages/api-client/src/platform/tauri.ts:61-72`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | API client over plugin-http | verified |
+| K43 | `modrinth/code:apps/app/tauri.conf.json:62,72,82,103-111`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | identifier, label, CSP | verified |
+| K44 | `modrinth/code:apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue:37,111`, `features/settings/account/privacy-settings.vue:19,124`, `features/settings/system/troubleshooting-settings.vue:35,187,287`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | `pageContext` consumers | verified |
+| K45 | `modrinth/code:packages/ui/src/components/base/FloatingActionBar.vue:88-97,327`@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | JS width consumer | verified |
+| K50 | `tauri-apps/tauri:crates/tauri/scripts/ipc-protocol.js:17-90` at the pinned rev (local copy) | source | A | pinned | 2026-12-21 | IPC fetch, headers, response handling, fallback | verified |
+| K51 | `tauri-apps/tauri:crates/tauri/scripts/core.js:13-20,81-113` at the pinned rev (local copy) | source | A | pinned | 2026-12-21 | `convertFileSrc` URL forms, `invoke` | verified |
+| K52 | `tauri-apps/tauri:crates/tauri/src/manager/webview.rs:157-224,244-252,403-416` at the pinned rev (local copy) | source | A | pinned | 2026-12-21 | script order, origin, `protocol_scheme` | verified |
+| K53 | `tauri-apps/tauri:crates/tauri/scripts/process-ipc-message-fn.js`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | body encoding (newer clone) | verified |
+| K54 | `tauri-apps/tauri:crates/tauri/src/event/mod.rs:227-243`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | event delivery path (newer clone) | verified |
+| K55 | `tauri-apps/tauri:crates/tauri/src/manager/mod.rs:82-157`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | style nonce only when token or hashes present | verified |
+| K56 | `tauri-apps/tauri:crates/tauri/src/manager/webview.rs:578-590`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | webview data dir on Windows and Linux | verified |
+| K57 | `tauri-apps/wry:src/webview2/mod.rs:1001`, `src/wkwebview/mod.rs:724`, `src/webkitgtk/mod.rs:355`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | frozen `window.ipc` | verified |
+| K60 | [06-installed-build.md](06-installed-build.md) sections 3 and 5 | own report | C | 2026-12-21 | 2026-12-21 | surviving names, WebView2 data folder, nonce | verified |
+| K61 | [03-ads.md](03-ads.md), [07-upsell.md](07-upsell.md) | own report | A | 2026-12-21 | 2026-12-21 | item list, `hasPlus` consumers | verified |

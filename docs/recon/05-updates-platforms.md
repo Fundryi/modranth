@@ -89,7 +89,7 @@ Read-only by design: AppImage contents, Flatpak (ostree), Nix store, the macOS b
 **5. Install trigger.** The update installs on `RunEvent::Exit`, i.e. on every exit while an update is pending [U6]. "Reload" in the UI sets `RestartAfterPendingUpdate=true` and closes the app [U15]. Without Reload, the update installs at the next normal exit and the app does not relaunch (`restart_after_install(false)`) [U6].
 
 **6. Per-OS install.**
-  - **Windows:** `installMode: "quiet"` [U8]. The plugin runs the NSIS installer with quiet args plus `/UPDATE` (and `/ARGS` with the current args), then exits the app with `std::process::exit(0)` [U27][U28]. The installer relaunches the app when `restart_after_install` is true [U28]. Quiet mode cannot raise admin rights, which is fine for the per-user install [U27].
+  - **Windows:** `installMode: "quiet"` [U8]. The plugin runs the NSIS installer with quiet args plus `/UPDATE`; only when `restart_after_install` is true (the user clicked Reload) it adds `/R` and `/ARGS` with the current args [U33]. Then it exits the app with `std::process::exit(0)` [U27][U28]. The installer relaunches the app when `restart_after_install` is true [U28]. Quiet mode cannot raise admin rights, which is fine for the per-user install [U27].
   - **macOS:** the `.app.tar.gz` is unpacked and replaces the whole `Modrinth App.app` bundle. Then `app.restart()` runs if requested [U6]. The bundle swap is from Tauri's documented design, not read in source here (grade S, guess).
   - **Linux AppImage:** the file at `$APPIMAGE` is replaced by the new AppImage [U28]. Guess for deb/rpm: the plugin runs `dpkg -i`/`rpm` through `pkexec`, but there is no deb/rpm payload in the manifest [U28][U19].
 
@@ -97,11 +97,11 @@ Read-only by design: AppImage contents, Flatpak (ostree), Nix store, the macOS b
 
 **NSIS hooks** [U10]:
   - `NSIS_HOOK_PREINSTALL`: if a per-machine Start menu shortcut exists, it runs the old uninstaller elevated (`runas`). On failure it aborts with "Failed to uninstall old global installation". This is a one-time migration from the old all-users install.
-  - `NSIS_HOOK_POSTINSTALL`: re-targets the desktop shortcut from the old install dir to `$INSTDIR\Modrinth App.exe`.
+  - `NSIS_HOOK_POSTINSTALL`: re-targets the desktop shortcut to `$INSTDIR\Modrinth App.exe` only if it points at the old per-machine install dir.
   - No uninstall hook exists, so uninstall is Tauri's stock NSIS uninstaller.
 
 **What survives an update:**
-  - Windows: the installer overwrites its own files in `%LOCALAPPDATA%\Modrinth App\`. Guess, not verified: NSIS does not wipe the folder, so extra files beside the exe survive an update. On uninstall, stock Tauri removes its files and only removes the folder if it is empty.
+  - Windows: the installer overwrites its own files in `%LOCALAPPDATA%\Modrinth App\`. In update mode the installer never runs the uninstaller, and its Install section has no `RMDir` and no wildcard delete, so extra files beside the exe survive an update [U33]. On uninstall, stock Tauri removes its files and only removes the folder if it is empty.
   - macOS: nothing inside the bundle survives (whole-bundle swap).
   - AppImage: the single file is replaced.
   - App data survives on every platform.
@@ -165,8 +165,8 @@ The user starts our launcher. It checks the version/hash, patches if needed, the
 - **Bypasses:**
   - The `modrinth://` and `.mrpack` registrations point at the real exe. Guess: the NSIS installer rewrites them on every update.
   - The installer's or `app.restart()`'s relaunch goes straight to the real exe.
-  - The desktop shortcut gets re-targeted by the postinstall hook [U10].
-  - Start menu shortcuts are recreated by the installer.
+  - The desktop shortcut gets re-targeted by the postinstall hook only if it points at an old per-machine install [U10].
+  - In update mode the installer does not recreate Start menu or desktop shortcuts; it only re-targets one that points at an old main binary name [U33].
 - **To cover each bypass:** re-register the scheme and association to the shim after every update. That needs the same "notice an update" trigger as (b), so the shim does not remove the need for (b).
 - **Pros:** patching always happens before start; no resident process.
 - **Cons:** fights the installer on every update; on macOS a shim app needs its own signing.
@@ -224,7 +224,7 @@ The user starts our launcher. It checks the version/hash, patches if needed, the
   - AppImage: the file is replaced.
   - So an update always returns the user to stock for that version. That is also why re-apply is needed.
 - **Signatures:**
-  - Windows: patching invalidates the DigiCert Authenticode signature [U8]. A locally written file carries no Mark-of-the-Web, so SmartScreen should not prompt (guess).
+  - Windows: patching invalidates the DigiCert Authenticode signature [U8]. A locally written file carries no Mark-of-the-Web, so SmartScreen should not prompt (unverified, needs a VM test).
   - macOS: patching breaks the notarized seal. This needs an ad hoc re-sign and may trigger Gatekeeper or App Management prompts (guess, see Open questions).
 - **Fail closed:** if (version, hash) is unknown or an anchor is missing, skip that module, leave the original in place and report it. This matches the AGENTS.md rule.
 
@@ -274,3 +274,4 @@ The user starts our launcher. It checks the version/hash, patches if needed, the
 | U30 | First-hand: test install of 0.25.0 on a Windows PC (paths only, generic) | measurement | C | 2026-12-21 | 2026-12-21 | Program in `%LOCALAPPDATA%\Modrinth App\`, data in `%APPDATA%\ModrinthApp\`, `%LOCALAPPDATA%\ModrinthApp\` exists | verified |
 | U31 | First-hand: static copy of the installed build, frontend assets extracted from the exe (R6 workspace) | measurement | C | 2026-12-21 | 2026-12-21 | Frontend embedded in the main binary | verified |
 | U32 | modrinth/code:Cargo.lock@1fad8eee | lockfile | A | 2026-12-21 | 2026-12-21 | tauri 2.11.5, tauri-plugin-updater 2.10.1, single-instance 2.3.4, deep-link 2.4.3 | verified |
+| U33 | This repo, `docs/recon/08-start-hook.md` (rows H1, H3, H4) | own report | C | 2026-12-21 | 2026-12-21 | NSIS update mode: `/R /ARGS` only after Reload, no uninstaller run, no shortcut recreation | verified |

@@ -22,7 +22,7 @@ Front R2. Scope: how the Modrinth App desktop shell and UI are built, and what a
 
 **Windows and webviews.**
 - `main`: declared in config, hidden at start (`visible: false`), `decorations: false` on Windows/Linux, overlay title bar with native decorations on macOS [A2][A14]. The frontend calls `show_window` once Vue has mounted [A6].
-- `ads-window`: a child webview added to `main` with `window.add_child(WebviewBuilder::new("ads-window", …))`. It gets an initialization script `initialization_script_for_all_frames` built from `ads-consent/*.js`, a Chrome user agent and `on_new_window → Deny`. Its URL is `about:blank` on Windows and `https://modrinth.com/wrapper/app-ads-cookie` elsewhere [A27]. This is the only place the app uses an initialization script. The pattern is the same one a patch would need for the main webview.
+- `ads-window`: a child webview added to `main` with `window.add_child(WebviewBuilder::new("ads-window", …))`. It gets an initialization script `initialization_script_for_all_frames` built from `ads-consent/*.js`, a Chrome user agent and `on_new_window → Deny`. Its URL is `about:blank` on Windows and `https://modrinth.com/wrapper/app-ads-cookie` on macOS. Linux never creates it: there `init_ads_window` is an empty stub [A27]. This is the only place the app uses an initialization script. The pattern is the same one a patch would need for the main webview.
 - `signin`: a `WebviewWindowBuilder` for an external OAuth URL, always on top [A28].
 
 **Custom URI schemes.** No `register_uri_scheme` in app code (searched `apps/app` and `packages/app-lib` for `register_uri_scheme` and `register_asynchronous_uri_scheme`). Only Tauri's built-ins are in use: the app protocol from `custom-protocol` and `asset:` from `protocol-asset` [A1][A2].
@@ -79,7 +79,7 @@ Front R2. Scope: how the Modrinth App desktop shell and UI are built, and what a
 | `frame-src` | modrinth.com, staging, `localhost:3000`, YouTube, Discord, tally, Stripe, Intercom, `'self'` | Iframes only to those. |
 | `media-src` | `'self' https://*.githubusercontent.com` | |
 
-[guess: Tauri adds hashes or nonces for its own bootstrap scripts to `script-src` at build time and serves the CSP as a response header of the app protocol. A page CSP does not apply to WebView2 `AddScriptToExecuteOnDocumentCreated` scripts, to WebKit user scripts, or to the DevTools console. The `ads-window` initialization script works under this model.] The CSP sits inside the binary's embedded config, so changing it is a binary patch.
+Tauri hashes every frontend `.js` and `.mjs` asset at build time and adds the hashes to `script-src`. External scripts (`script[src^='http']`) and `<style>` elements get a runtime nonce in `script-src` and `style-src` [A34]. 06 counts 694 script hashes in 0.25.0 [A35]. [guess: Tauri serves the CSP as a response header of the app protocol. A page CSP does not apply to WebView2 `AddScriptToExecuteOnDocumentCreated` scripts, to WebKit user scripts, or to the DevTools console. The `ads-window` initialization script works under this model.] The CSP sits inside the binary's embedded config, so changing it is a binary patch.
 
 **Capabilities** (`apps/app/capabilities/`) [A8]:
 - `core` (local, window `main`): `core:default` plus window create, maximize, minimize, show, hide, close, set-decorations, start-dragging, and `core:webview:allow-set-webview-zoom`.
@@ -119,12 +119,13 @@ So code running in `main` has the full app API (settings, instances, files, proc
 1. **Tauri command names and plugin ids** (`plugin:settings|settings_get`, `plugin:ads|init_ads_window`, `plugin:instance|…`). They are a contract between Rust `build.rs` permissions and the JS, and appear as plain string literals in the bundle [A9]. They change only when Modrinth renames an API.
 2. **i18n message ids** (`app.settings.app-version`, `app.ads-consent.title`, `app.settings.developer-mode-button.label`). They come from `defineMessages` and the locale JSON files and are kept as string keys [A16][A20]. Ids are meant to be stable for Crowdin. Text is not, and it differs per locale, so anchor on ids, never on visible text.
 3. **Route names and paths** (`Project`, `Versions`, `InstanceContent`, `/project/:id`). These are literals in `routes.js` and readable at runtime from the router [A15]. [guess: Vue 3 sets `__vue_app__` on the mount element `#app` in production too, which gives access to `$router`.]
-4. **Explicit `data-*` attributes** (`data-library-instance-card`, `data-screenshot-card`, `data-library-page-background`, `data-tab`, `data-modal-content`, `data-pyro-server-listing`) and `aria-label`s built from i18n ids. Few exist, but they are written deliberately [A31].
-5. **Tailwind utility classes and plain class names in templates** (`router-link-active`, `text-brand`). Literal, but they change with any restyle.
-6. **DOM structure, element order, component nesting.** Changes often.
-7. **Unstable, do not use:** hashed chunk file names, scoped CSS `data-v-xxxxxxxx` (31 of 195 app SFCs and 107 of 492 UI SFCs use scoped styles; [guess] plugin-vue derives the id from the file path plus source in production, so any edit to the file changes it), minified variable and function names, chunk boundaries, byte offsets [A3][A31].
+4. **Vue component names (`__name`).** `<script setup>` components get a `__name` from their file name, so the 0.25.0 production bundle holds 522 unique `__name` values, 377 of them PascalCase; a sample of 30 all match `.vue` file names in the source [A35]. They change when Modrinth renames a file.
+5. **Explicit `data-*` attributes** (`data-library-instance-card`, `data-screenshot-card`, `data-library-page-background`, `data-tab`, `data-modal-content`, `data-pyro-server-listing`) and `aria-label`s built from i18n ids. Few exist, but they are written deliberately [A31].
+6. **Tailwind utility classes and plain class names in templates** (`router-link-active`, `text-brand`). Literal, but they change with any restyle.
+7. **DOM structure, element order, component nesting.** Changes often.
+8. **Unstable, do not use:** hashed chunk file names, scoped CSS `data-v-xxxxxxxx` (31 of 195 app SFCs and 107 of 492 UI SFCs use scoped styles; [guess] plugin-vue derives the id from the file path plus source in production, so any edit to the file changes it), minified variable and function names, chunk boundaries, byte offsets [A3][A31].
 
-Component names barely help. Only 9 app SFCs and 3 UI SFCs declare a name [A31]. [guess: `<script setup>` components may carry `__name` in production.]
+Only 9 app SFCs and 3 UI SFCs declare an explicit `name` option [A31]; the `__name` values above come from the file names, not from that option [A35].
 
 Practical consequence: a patch that runs at runtime and finds its targets through command names, route names, i18n ids and `data-*` attributes survives updates much better than a byte patch of the minified bundle. A byte patch would need regex anchors on string literals and must re-locate itself in every release, and per platform, because the build targets differ [A3].
 
@@ -137,8 +138,8 @@ Practical consequence: a patch that runs at runtime and finds its targets throug
 | Binary name | `Modrinth App` | `Modrinth App` | `ModrinthApp` | [A2][A32] |
 | JS build target | `chrome105` | `safari13` | `safari13` | [A3] |
 | Deep links | `deep-link://new-url` listener and single-instance argv | stored initial payload plus `RunEvent::Opened` for files | as Windows | [A6][A24] |
-| Ads webview | starts at `about:blank`, controlled over WebView2 (`SetIsVisible`, DevTools protocol calls), occlusion check | starts at ad URL, show/hide, occlusion check | starts at ad URL, no occlusion or size-reload code | [A27][A33] |
-| Updater | release feature | release feature | optional dependency | [A1] |
+| Ads webview | starts at `about:blank`, controlled over WebView2 (`SetIsVisible`, DevTools protocol calls), occlusion check | starts at ad URL, show/hide, occlusion check | never created: `init_ads_window` is an empty stub | [A27][A33] |
+| Updater | plugin always linked; `updater` feature in release builds | as Windows | plugin always linked, the extra `optional` entry for Linux changes nothing | [A1] |
 | Entitlements | n/a | `disable-library-validation`, `allow-dyld-environment-variables`, camera, mic | n/a | [A26] |
 | WebView2 corrupt dialog | yes | no | no | [A6] |
 
@@ -147,7 +148,7 @@ Practical consequence: a patch that runs at runtime and finds its targets throug
 - Is DevTools reachable in the shipped release (F12, Ctrl+Shift+I, right-click Inspect on an image)? Settle by reading `tauri-runtime-wry` at rev `7cc68e74` for the `devtools` default, or by one manual check on the installed app with the owner's go.
 - How exactly does Tauri store embedded assets (compression, key format, where in the PE, Mach-O or ELF)? Settle by reading `tauri-codegen` at rev `7cc68e74` (`embedded_assets.rs`), then inspecting a copy of the installed exe.
 - Is `window.__TAURI_INTERNALS__` present and writable in `main`, and are there IPC origin checks a foreign initialization script would trip? Settle from Tauri `core/tauri/scripts/` at the pinned rev.
-- Does Vite 8 with plugin-vue 6.1.1 keep `__name` on components and compute scoped ids from path plus source in production? Settle from those packages' source, or by searching the shipped bundle.
+- Does plugin-vue 6.1.1 compute scoped ids from path plus source in production? Settle from that package's source, or by searching the shipped bundle.
 - Does `settings_set` reject a flag missing from the Rust enum (`show_version_environment_column`, `sandbox_install_ctas`)? Settle by reading serde's behaviour for `HashMap<enum, _>` keys, or by a dev build.
 - The 0.25.0 install was not compared against commit `1fad8eee`. The route list and flags may differ slightly in the shipped version.
 
@@ -155,7 +156,7 @@ Practical consequence: a patch that runs at runtime and finds its targets throug
 
 | Id | Title and URL or repo path@commit | Kind | Grade | Source date | Checked | Supports | Status |
 |---|---|---|---|---|---|---|---|
-| A1 | modrinth/code:apps/app/Cargo.toml:33-54,62-63,85-93@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Tauri features, plugin deps, cargo features | verified |
+| A1 | modrinth/code:apps/app/Cargo.toml:33-54,62-63,85-93@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Tauri features, plugin deps (`tauri-plugin-updater` unconditional for all targets), cargo features | verified |
 | A2 | modrinth/code:apps/app/tauri.conf.json:3-8,52-70,71-115@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | frontendDist, deep-link scheme, withGlobalTauri, window config, CSP, asset scope | verified |
 | A3 | modrinth/code:apps/app-frontend/vite.config.ts:90-104@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | minify, sourcemap, targets, no custom file names | verified |
 | A4 | modrinth/code:Cargo.toml:252-265,302,362-369@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | pinned Tauri and plugin versions, git patch rev | verified |
@@ -183,10 +184,12 @@ Practical consequence: a patch that runs at runtime and finds its targets throug
 | A24c | modrinth/code:packages/app-lib/src (env::var_os and env! sites: state/db_backup.rs:174, logger.rs:20-36, api/pack/import/mod.rs:294-329, state/cache.rs, state/mr_auth.rs)@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | runtime env vars vs compile-time URLs | verified |
 | A25 | modrinth/code:packages/app-lib/src/event/mod.rs:26-84 and apps/app-frontend/src/providers/setup/app-events.ts:42-64@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | single postcard event channel | verified |
 | A26 | modrinth/code:apps/app/App.entitlements:5-11 and apps/app/src/macos/menu.rs:85@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | macOS entitlements, menu events | verified |
-| A27 | modrinth/code:apps/app/src/api/ads.rs:43-58,505-584@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads child webview, init script, per-OS URL | verified |
+| A27 | modrinth/code:apps/app/src/api/ads.rs:43-58,503-584,723-726@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | ads child webview, init script, URL on Windows and macOS, empty Linux stub | verified |
 | A28 | modrinth/code:apps/app/src/api/auth.rs:100-121@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | signin window | verified |
 | A29 | modrinth/code:apps/app/tauri-release.conf.json:23-30@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | release capabilities and updater feature | verified |
 | A30 | modrinth/code:apps/app-frontend/src/config.ts:1-22@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | build-time MODRINTH_* URLs in the frontend | verified |
 | A31 | modrinth/code:apps/app-frontend/src/**/*.vue and packages/ui/src/**/*.vue (counted scoped styles, data-* attributes, named components)@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | anchor kinds and counts | verified |
 | A32 | modrinth/code:apps/app/tauri.linux.conf.json:2@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | Linux binary name | verified |
-| A33 | modrinth/code:apps/app/src/api/ads.rs:22-23,46-49,136-175 and api/mod.rs:25-28@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | per-OS ads webview handling | verified |
+| A33 | modrinth/code:apps/app/src/api/ads.rs:22-23,46-49,136-175,503-504,723-726 and api/mod.rs:25-28@1fad8eee | source | A | 2026-12-21 | 2026-12-21 | per-OS ads webview handling; no ads webview on Linux | verified |
+| A34 | tauri-apps/tauri:crates/tauri-codegen/src/embedded_assets.rs:166-199, crates/tauri-utils/src/html.rs:147-158, crates/tauri/src/manager/mod.rs:127-157@5dc4023a | source | A | 2026-12-21 | 2026-12-21 | every JS asset hashed into `script-src`; runtime nonce for external scripts and styles. Read at a revision newer than the one the app pins. | verified |
+| A35 | This repo, `docs/recon/06-installed-build.md` (rows L5, L6, L11) | own report | C | 2026-12-21 | 2026-12-21 | `__name` values and script hash count in the 0.25.0 bundle | verified |

@@ -34,12 +34,12 @@ The webview should be visible when `shown && (visibility_holds == 0 || consent_o
 - Arguments: `dpr`, `override_shown`, `size`. `override_shown = true` sets `shown = true` [D1, ads.rs:516-518].
 - If `ads-window` exists, it only re-syncs position and visibility. A size change schedules a reload of the ad page one second later [D1, ads.rs:520-525, 728-753].
 - Otherwise it calls `window.add_child(WebviewBuilder::new("ads-window", url), position, size)` on the main window [D1, ads.rs:558-579]. Builder settings:
-  - Initial URL: `about:blank` on Windows, `AD_LINK` = `https://modrinth.com/wrapper/app-ads-cookie` elsewhere [D1, ads.rs:43, 552-556].
+  - Initial URL: `about:blank` on Windows, `AD_LINK` = `https://modrinth.com/wrapper/app-ads-cookie` on macOS [D1, ads.rs:43, 552-556]. Linux never gets here (see the stub below).
   - `initialization_script_for_all_frames`: the eight files in `api/ads-consent/` concatenated into one IIFE [D1, ads.rs:538-550][D6].
   - `user_agent(ADS_USER_AGENT)`: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ... Chrome/128.0.0.0 Safari/537.36 ModrinthApp/<version> (Modrinth App)`. The source comment says this is for the ad provider; it also names Aditude [D1, ads.rs:56-62, 561-565]. macOS sends this Windows string too.
   - `zoom_hotkeys_enabled(false)`, `transparent(true)`, every `window.open` / new window is denied [D1, ads.rs:566-570].
 - Windows only, after creation [D1, ads.rs:583-649]:
-  - Sets the WebView2 profile's tracking prevention to `NONE` (`configure_ads_cookie_settings`, ads.rs:100-134). The profile is shared with the main webview (guess: a child webview of the same window uses the same environment and profile).
+  - Sets the WebView2 profile's tracking prevention to `NONE` (`configure_ads_cookie_settings`, ads.rs:100-134). The profile is shared with the main webview: Tauri keys each web context by the webview's data directory, neither app webview sets one, and on Windows both default to the app's local data folder, so `main` and `ads-window` use the same context and profile [D21].
   - Sends DevTools `Emulation.setUserAgentOverride` with Chrome 128 client hints plus a `Modrinth App` brand, then navigates to `AD_LINK` [D1, ads.rs:70-98, 597-636].
   - Mutes the webview (`ICoreWebView2_8::SetIsMuted(true)`).
 - A commented-out loop that polls `document.hidden` is left in the file [D1, ads.rs:660-710].
@@ -103,7 +103,7 @@ Runs in every frame of the ad page [D6]:
 - `helpers/ads.js` wraps the commands; `init_ads_window` sends `dpr` and `useSidebarSize().adSize` [D9].
 - Holds (ad hidden while something covers it): every modal through `provideModalBehavior({ onShow: take_ads_window_hold, onHide: release_ads_window_hold })` (`App.vue:379-383`), fullscreen (`App.vue:223-240`), the image viewer (`providers/setup/image-viewer-editor.ts:8-18`), the survey popup (`components/ui/SurveyPopup.vue:99-131`) [D10][D11]. The `showAdOnClose` prop on modal wrappers is marked deprecated and unused [D11].
 - Consent notification: `handleAdsConsentRequired` adds a non-dismissible popup with Manage / Reject / Accept buttons (`App.vue:658-701`), driven by the `ads_consent_required` app event and `should_show_ads_consent_popup` on mount (`App.vue:308, 529`) [D10][D18].
-- Settings: Privacy shows "manage ad consent" only if `adConsentAvailable` and calls `open_ads_consent_preferences` (`privacy-settings.vue:19, 78, 124`); Troubleshooting has "copy ad details" via `get_ads_debug_state` (`troubleshooting-settings.vue:35, 187-215`) [D11].
+- Settings: Privacy shows "manage ad consent" only if `adConsentAvailable` and calls `open_ads_consent_preferences` (`privacy-settings.vue:19, 78, 124`); Troubleshooting has "copy ad details" via `get_ads_debug_state` (`troubleshooting-settings.vue:35, 187-215`); that section is always shown, and its button is only disabled when `!adConsentAvailable` (`troubleshooting-settings.vue:287`) [D11].
 
 ### Layout slot and the house ad
 
@@ -115,7 +115,7 @@ Runs in every frame of the ad page [D6]:
   - Listens to `ads-placeholder-click` and routes to `/hosting/manage`.
 - `app/shell/sidebar/sidebar-size.ts` [D14]: sidebar width is 300 px, or 336 px when the window is at least 1136 px wide **and** the user has no Plus; ad size `large` follows. The wider sidebar exists only to fit the large ad.
 - `download-manager-panel.vue:111` subtracts 250 px from the panel's max height when `showAds` [D11].
-- Account menu entry "Upgrade to Modrinth+" (corrected in `07-upsell.md`) is shown when `!hasPlus` (`App.vue:1335-1343`) [D10].
+- Account menu entry "Upgrade to Modrinth+" (`id: 'plus'`, see `07-upsell.md`) is shown when `!hasPlus` (`App.vue:1335-1343`) [D10].
 - `packages/ui` only consumes `--right-bar-width` and the page context; no ad logic of its own [D15].
 
 ## 3. Remote side
@@ -139,9 +139,9 @@ Runs in every frame of the ad page [D6]:
 Note for every frontend option: in the installed app the frontend is bundled into the executable (Tauri embeds `frontendDist`; how it is stored and how a patch reaches it is another front's question). Names below are source names; in the shipped minified bundle they are mangled, so anchors must use the string literals listed.
 
 **1. Take the Plus path in the frontend.** Force `showAd` and `adConsentAvailable` to false, and pass `true` as `hasPlus` to `useSidebarSize` (`App.vue:343-362`, `sidebar-size.ts:13`) [D10][D14].
-- Effect: webview never created, `<Promotion>` not rendered, paddings and fade gone, sidebar 300 px, consent popup and settings entries hidden, download panel uses full height. The vendor's own tested no-ads state.
-- Do **not** force `hasPlus` itself to true globally: it also hides the "Upgrade to Modrinth+" palette entry (fine) but is a broader lie than needed; forcing the two computeds is enough. Forcing `hasPlus` is acceptable if a single toggle is wanted, since all its uses are ad/upsell UI [D10].
-- Layer: frontend JS. Stability: medium. The conditions moved between files before (guess from the shell refactor into `app/shell/`). Anchor: the watcher that calls `plugin:ads|init_ads_window` and `plugin:ads|hide_ads_window`, and the media query string `(min-width: 1136px)`.
+- Effect: webview never created, `<Promotion>` not rendered, paddings and fade gone, sidebar 300 px, consent popup and the Privacy consent entry hidden, the Troubleshooting "Copy ad details" section still shown with its button disabled, download panel uses full height. The vendor's own tested no-ads state.
+- Do **not** force `hasPlus` itself to true globally: it also hides the "Upgrade to Modrinth+" account menu entry (fine) but is a broader lie than needed; forcing the two computeds is enough. Forcing `hasPlus` is acceptable if a single toggle is wanted, since all its uses are ad/upsell UI [D10].
+- Layer: frontend JS. Stability: medium. The conditions moved between files before (guess from the shell refactor into `app/shell/`). Anchor: the watcher that calls `plugin:ads|init_ads_window` and `plugin:ads|hide_ads_window`. The media query is not a safe literal anchor: the source builds it from the constant `LARGE_SIDEBAR_MIN_WINDOW_WIDTH` in a template literal (`sidebar-size.ts:7,12`) [D14], and the 0.25.0 bundle keeps it that way (a minified constant `1136` plus `` `(min-width: ${…}px` ``), so the string `(min-width: 1136px)` does not appear.
 - Detect moved anchor: the bundle no longer contains `plugin:ads|init_ads_window`, or the `!hasPlus` pattern next to `navigator.onLine` is not found once.
 
 **2. Make the frontend command wrappers no-ops plus layout cleanup.** Replace `init_ads_window` in `helpers/ads.js` with an immediate return [D9], hide `.ad-parent` and the upgrade link, drop the paddings, and pin the sidebar at 300 px [D12][D13][D14].
@@ -149,9 +149,9 @@ Note for every frontend option: in the installed app the frontend is bundled int
 - Layer: frontend JS + CSS. Stability: high for the command string (it is also the Rust ACL name [D4]), medium for the CSS selectors (Tailwind classes, inline styles).
 - Detect: string `plugin:ads|init_ads_window` missing; `.ad-parent` missing.
 
-**3. Intercept the IPC call in the main webview.** An injected script wraps `window.__TAURI_INTERNALS__.invoke` and answers `plugin:ads|init_ads_window` with a resolved promise. Needs the same layout cleanup as 2.
-- Layer: runtime script injection into the main webview (mechanism is another front's question). Stability: high; only depends on Tauri's internal invoke name and the command name.
-- Side effect: the Tauri internals name is not a public API and can change with a Tauri major version.
+**3. Intercept the IPC call in the main webview.** `window.__TAURI_INTERNALS__.invoke` cannot be wrapped by a script that runs after Tauri's init scripts: it is defined non-writable and non-configurable [D22]. The interception point is the `fetch` layer: Tauri's IPC sends each command through the global `fetch`, so a document-start `fetch` wrapper can answer `plugin:ads|init_ads_window` with a response carrying the header `Tauri-Response: ok` and a JSON body. A rejected `fetch` makes Tauri replay the call over `window.ipc.postMessage` (the ad webview is then still created) and send all later IPC that way; a response without that header rejects the `invoke` promise [D22]. Needs the same layout cleanup as 2.
+- Layer: runtime script injection into the main webview (mechanism is another front's question). Stability: high; depends on Tauri's IPC protocol (custom-protocol `fetch`, the `Tauri-Response` header) and the command name.
+- Side effect: Tauri's IPC protocol is not a public API and can change with a Tauri version.
 
 **4. Rust binary: neutralise the ad URL or the command.** Overwrite the bytes of `https://modrinth.com/wrapper/app-ads-cookie` (43 bytes) with a same-length `about:blank#...` string, or patch `init_ads_window` to return early [D1, ads.rs:43, 505].
 - Effect of the URL patch: the webview still exists, transparent and empty, on top of the house ad; clicks on the house ad would be swallowed (guess: the injected click forwarder may not run on `about:blank`). Needs the layout cleanup too, and the webview still covers part of the sidebar.
@@ -178,7 +178,6 @@ For Linux the only useful patch is the layout part of option 1 or 2.
 
 - What does the live `https://modrinth.com/wrapper/app-ads-cookie` load, and does it report fill or block state back to Modrinth? Settles by fetching the page once (another front, with the web rules) and diffing against `promo-frame.html`.
 - How is the frontend bundle stored in the installed 0.25.0 executable, and can a script be injected at runtime instead of rewriting it? Decides whether options 1-3 are practical. Settles by the install-analysis front.
-- Does the WebView2 profile setting (tracking prevention off) also apply to the main UI webview? Settles by checking whether `add_child` reuses the window's environment in the pinned Tauri/wry version.
 - Does the injected script run on `about:blank` (relevant only for option 4)? Settles by reading wry's `initialization_script_for_all_frames` handling.
 
 ## Sources
@@ -195,7 +194,7 @@ For Linux the only useful patch is the layout part of option 1 or 2.
 | D8 | modrinth/code@1fad8eee:apps/app/src/api/ads_occlusion_macos.rs:18-236 | Source code | A | 2026-12-21 | 2026-12-21 | macOS occlusion | verified |
 | D9 | modrinth/code@1fad8eee:apps/app-frontend/src/helpers/ads.js:1-62 | Source code | A | 2026-12-21 | 2026-12-21 | Frontend command wrappers | verified |
 | D10 | modrinth/code@1fad8eee:apps/app-frontend/src/App.vue:223-240,254-260,343-383,529,658-701,1335-1343,1402-1417,2254 | Source code | A | 2026-12-21 | 2026-12-21 | Show conditions, holds, consent popup, watcher | verified |
-| D11 | modrinth/code@1fad8eee:apps/app-frontend/src/{providers/setup/image-viewer-editor.ts:8-18, components/ui/SurveyPopup.vue:99-131, components/ui/modal/ModalWrapper.vue:25-29, components/ui/download-manager/download-manager-panel.vue:37,111, features/settings/account/privacy-settings.vue:19,78,124, features/settings/system/troubleshooting-settings.vue:35,187-215} | Source code | A | 2026-12-21 | 2026-12-21 | Other ad callers and ad-dependent UI | verified |
+| D11 | modrinth/code@1fad8eee:apps/app-frontend/src/{providers/setup/image-viewer-editor.ts:8-18, components/ui/SurveyPopup.vue:99-131, components/ui/modal/ModalWrapper.vue:25-29, components/ui/download-manager/download-manager-panel.vue:37,111, features/settings/account/privacy-settings.vue:19,78,124, features/settings/system/troubleshooting-settings.vue:35,187-215,279-307} | Source code | A | 2026-12-21 | 2026-12-21 | Other ad callers and ad-dependent UI; Troubleshooting ad section disabled, not hidden | verified |
 | D12 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/index.vue:18-45,95,115,145,155-160 | Source code | A | 2026-12-21 | 2026-12-21 | Sidebar slot and paddings | verified |
 | D13 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/promotion.vue:1-104 | Source code | A | 2026-12-21 | 2026-12-21 | House ad, upgrade link, positioning calls | verified |
 | D14 | modrinth/code@1fad8eee:apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts:5-33 | Source code | A | 2026-12-21 | 2026-12-21 | Sidebar width and ad size | verified |
@@ -205,3 +204,5 @@ For Linux the only useful patch is the layout part of option 1 or 2.
 | D18 | modrinth/code@1fad8eee:packages/app-lib/src/event/mod.rs:93-99,133 | Source code | A | 2026-12-21 | 2026-12-21 | Main-window lookup, `AdsConsentRequired` event | verified |
 | D19 | modrinth/code@1fad8eee:apps/app-frontend/src/helpers/user-campaigns.ts:3-10 | Source code | A | 2026-12-21 | 2026-12-21 | Plus detection by badge bit | verified |
 | D20 | modrinth/code@1fad8eee:apps/frontend/src/public/promo-frame.html:1-108 | Source code | A | 2026-12-21 | 2026-12-21 | Third-party ad scripts and slot ids (older page, guess) | verified |
+| D21 | tauri-apps/tauri `crates/tauri-runtime-wry/src/lib.rs:4706-4727`, `crates/tauri/src/manager/webview.rs:534-545`@7cc68e74; modrinth/code@1fad8eee:apps/app/src (search: no `data_directory`) | Source code | A | pinned rev | 2026-12-21 | web context keyed by data directory; `main` and `ads-window` share one WebView2 profile | verified |
+| D22 | This repo, `docs/recon/08-start-hook.md` (rows H8, H9) | own report | C | 2026-12-21 | 2026-12-21 | `invoke` frozen; IPC via `fetch`, `Tauri-Response: ok`, `postMessage` fallback after a rejection | verified |

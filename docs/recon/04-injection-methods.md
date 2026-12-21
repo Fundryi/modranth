@@ -46,7 +46,7 @@ CSP. Tauri hashes every `.js` file and inline script at build time and adds `'sh
 
 Reach: page JS and `invoke`, same as the app.
 
-Signing. Windows: Authenticode signature becomes invalid; SmartScreen and some AV treat a modified signed binary as suspect. macOS: the code signature breaks; the app must be ad-hoc re-signed, which drops notarisation, changes the Team ID and may lose Keychain access; Gatekeeper prompts. Linux: deb/rpm `--verify` reports the change; AppImage has no enforced signature (inferred, general platform behaviour).
+Signing. Windows: Authenticode signature becomes invalid; SmartScreen and some AV may treat a modified signed binary as suspect (unverified, needs a VM test). macOS: the code signature breaks; the app must be ad-hoc re-signed, which drops notarisation, changes the Team ID and may lose Keychain access; Gatekeeper prompts. Linux: deb/rpm `--verify` reports the change; AppImage has no enforced signature (inferred, general platform behaviour).
 
 Survives update: no. Every update replaces the binary (NSIS reinstall, macOS bundle swap, AppImage swap) [M4][M16]. Effort: high. AV risk: medium to high. Failure mode: a new build moves every offset; the patcher must re-find assets each time.
 
@@ -66,7 +66,7 @@ Extensions need the host to set `AreBrowserExtensionsEnabled=true` before the en
 
 ### d. Native library loading
 
-Windows. Placing a DLL the exe loads by name (proxy of a system DLL not in KnownDLLs) next to `Modrinth App.exe` in the per-user install folder. The NSIS uninstall step in update mode deletes known files and only an empty `$INSTDIR` [M16], so an extra DLL should survive updates (inferred). From inside, the DLL can set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own process, or hook the `ICoreWebView2` vtable and call `AddScriptToExecuteOnDocumentCreated` (inferred). Which DLL names the exe imports was not checked; that needs the import table of the installed exe (another front's job). Signing: the exe stays signed, but an unsigned DLL beside a signed exe is the classic DLL side-loading pattern; AV false positives are likely. Effort: high.
+Windows. Placing a DLL the exe loads by name (proxy of a system DLL not in KnownDLLs) next to `Modrinth App.exe` in the per-user install folder. In update mode the installer runs silently and never runs the uninstaller; its Install section has no `RMDir` and no wildcard delete, and deletes only an old main binary whose name changed [M36]. So an extra DLL survives updates (verified in source). From inside, the DLL can set `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` for its own process, or hook the `ICoreWebView2` vtable and call `AddScriptToExecuteOnDocumentCreated` (inferred). Which DLL names the exe imports was not checked; that needs the import table of the installed exe (another front's job). Signing: the exe stays signed, but an unsigned DLL beside a signed exe is the classic DLL side-loading pattern; AV false positives are likely. Effort: high.
 
 macOS. The hardened runtime normally strips `DYLD_*` variables and blocks libraries from other teams. The app is signed with `com.apple.security.cs.allow-dyld-environment-variables` and `com.apple.security.cs.disable-library-validation` [M3][M28][M29], so `DYLD_INSERT_LIBRARIES` works with the stock, notarised app. Our dylib still needs at least an ad-hoc signature on Apple Silicon and must not carry quarantine (inferred). From inside it can swizzle `-[WKWebView initWithFrame:configuration:]` and add a `WKUserScript` at document start to the configuration's `userContentController` (inferred; the same mechanism wry uses for init scripts). Variables only reach the app when our launcher execs `Contents/MacOS/<binary>` directly; Dock, Finder and deep links start it without them. Survives update: yes while the dylib lives outside the bundle and Modrinth keeps those entitlements. Failure mode: if a release drops either entitlement, dyld ignores the variable and the app starts clean.
 
@@ -86,7 +86,7 @@ Building the app from `modrinth/code` with our patches gives full reach and no r
 
 ### h. Other methods seen
 
-- Launch-path redirection. Windows Image File Execution Options `Debugger` key can force every start of the exe through our launcher; needs admin and is a known malware pattern (high AV risk). Shortcut and deep-link rewrites are recreated by the installer on every update [M16] (inferred from the NSIS hooks).
+- Launch-path redirection. Windows Image File Execution Options `Debugger` key can force every start of the exe through our launcher; needs admin and is a known malware pattern (high AV risk). In update mode the installer does not recreate Start Menu or Desktop shortcuts, so a re-pointed shortcut survives; the `modrinth://` protocol key and the `.mrpack` association are rewritten on every update [M36].
 - Linux `.desktop` override in `~/.local/share/applications` with the same file name shadows the packaged entry and can add `env LD_PRELOAD=…`; user files survive package updates (inferred, XDG lookup order).
 - Precedent for Tauri: Injectra (arXiv, 2026-11) injects into installed Electron and Tauri apps with "runtime integration and pre-launch bootstrap" and reports success on 38 macOS apps [M31]; the paper's exact Tauri channel was not read. Dorion and Ventauri inject into Discord's web app from their own Tauri shells (method g style, not patchers) [M34].
 
@@ -110,7 +110,7 @@ Building the app from `modrinth/code` with our patches gives full reach and no r
 | macOS | d: our launcher execs the app binary with `DYLD_INSERT_LIBRARIES`; dylib adds a document-start `WKUserScript` | none automated; if Modrinth drops the entitlements, the patcher reports "unsupported" and the app runs stock |
 | Linux | d: `LD_PRELOAD` `.so` adding a document-start user script, started by a user `.desktop` override or wrapper | b: `WEBKIT_INSPECTOR_SERVER` client |
 
-All three keep the stock, signed app untouched, so the app's own updater keeps working and the patch needs no re-apply. What does need care after an update: the app must be started through our path again (Windows NSIS restarts the app via `RunAsUser` [M16], which likely does not carry our env var, guess; the registry policy avoids that), and modules must re-check anchors.
+All three keep the stock, signed app untouched, so the app's own updater keeps working and the patch needs no re-apply. What does need care after an update: the app must be started through our path again (Windows NSIS restarts the app via `RunAsUser` only when the user clicked Reload, which passes `/R /ARGS` [M16][M36], which likely does not carry our env var, guess; the registry policy avoids that), and modules must re-check anchors.
 
 ## One module format on all three OSes
 
@@ -150,7 +150,7 @@ All three keep the stock, signed app untouched, so the app's own updater keeps w
 | M13 | tauri-apps/tauri `crates/tauri-utils/src/html.rs:131-157`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | nonce on `script[src^=http]` and `style` | verified |
 | M14 | tauri-apps/tauri `crates/tauri-runtime-wry/src/lib.rs:4497,4790-4829,4970-4972`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | devtools default true with feature, TAURI_WEBVIEW_AUTOMATION, extension options; env-var grep | verified |
 | M15 | tauri-apps/tauri `crates/tauri/src/manager/webview.rs:178-191,580-586`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | `__TAURI_INTERNALS__` always defined; data dir = app_local_data_dir | verified |
-| M16 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:283,524,600-612`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | relaunch via RunAsUser; non-recursive RMDir in update mode | verified |
+| M16 | tauri-apps/tauri `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi:283,524,563-682`@5dc4023 | source | A | 2026-12-21 | 2026-12-21 | relaunch via RunAsUser; non-recursive `RMDir "$INSTDIR"` only in the Uninstall section, which update mode does not run | verified |
 | M17 | tauri-apps/wry `src/webview2/mod.rs:331-395,684`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | default browser args, extensions option, AreDevToolsEnabled | verified |
 | M18 | tauri-apps/wry `src/webkitgtk/mod.rs:461-462`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | enable-developer-extras when devtools | verified |
 | M19 | tauri-apps/wry `src/wkwebview/mod.rs:607-619`@53c99f5 | source | A | 2026-12-12 | 2026-12-21 | setInspectable(true), private developerExtrasEnabled | verified |
@@ -170,3 +170,4 @@ All three keep the stock, signed app untouched, so the app's own updater keeps w
 | M33 | Vencord Installer `patcher.go`, https://github.com/Vencord/Installer/blob/main/patcher.go | third-party source | S | unknown | 2026-12-21 | asar loader patch removed by host updates | unverified |
 | M34 | SpikeHD/Dorion `src-tauri/injection/`, https://github.com/SpikeHD/Dorion; lainsec/ventauri, https://github.com/lainsec/ventauri | third-party source | S | unknown | 2026-12-21 | Tauri shells injecting into a web app | unverified |
 | M35 | modrinth/code `Cargo.lock`@1fad8eee (entries tauri, wry, webview2-com, webkit2gtk) | source | A | 2026-12-21 | 2026-12-21 | pinned versions | verified |
+| M36 | This repo, `docs/recon/08-start-hook.md` (rows H1, H2, H3) | own report | C | 2026-12-21 | 2026-12-21 | update mode: no uninstaller run, no shortcut recreation, protocol and `.mrpack` keys rewritten, `/R /ARGS` only after Reload | verified |

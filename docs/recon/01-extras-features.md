@@ -134,7 +134,7 @@ Legend for app screen: "website only" means no matching route or component in `a
 
 1. **User gets:** a bell in the header with unread notifications, grouping, mark as read, accept or leave team invites, optional desktop notifications and a toolbar badge.
 2. **How it works:** `notifications_v2.getUserNotifications`, `markMultipleAsRead`, extra data from projects, versions, users, organizations, reports [E29]. Background polls every 5 minutes and is the only writer of `local:notifications` [E9][E29]. Header anchor: last `.btn-dropdown-animation` with an avatar inside `header` [E13].
-3. **App screen:** the app reacts to some live notifications and marks them read [E55], and its title-bar bell is for downloads [E55]. No notification inbox found (searched `apps/app-frontend/src` for `getUserNotifications`).
+3. **App screen:** the app reacts to some live notifications and marks them read [E55], and its title-bar button with a download icon (no bell) is for downloads [E55]. No notification inbox found (searched `apps/app-frontend/src` for `getUserNotifications`).
 4. **Verdict:** ports with changes: use the app's client and session, place the bell in the title bar, use the app's own notification system instead of `browser.notifications`, drop the badge.
 5. **Cost and risk:** M. Must not fight the app's own live-notification handling.
 
@@ -158,7 +158,7 @@ Legend for app screen: "website only" means no matching route or component in `a
 
 1. **User gets:** download, follow and add-to-collection buttons on search result cards, with saved game version and loader profiles.
 2. **How it works:** dynamic injection on `.project-card-container`, into `.grid-project-card-list__actions` or an `empty:hidden` row [E17]. Picks the matching version and downloads its files through a blob [E32]. Follow and collections through `users_v2.getFollowedProjects`, `collections.edit` [E32]. Profiles in a synced list, up to 30 [E32].
-3. **App screen:** the browse page `features/browse/pages/BrowsePage.vue` [E54]. The app already installs from there into an instance [E54]. Follow exists only in the project page menu [E52].
+3. **App screen:** the browse page `features/browse/pages/BrowsePage.vue` [E54]. The app already installs from there into an instance [E54]. A Follow entry exists only in the project page menu, and it is a disabled placeholder with a "Coming soon" tooltip [E52].
 4. **Verdict:** ports with changes: drop download (the app installs), keep follow and add-to-collection on browse cards.
 5. **Cost and risk:** M. Fragile card selectors; needs the app's DOM study.
 
@@ -367,10 +367,10 @@ No ad blocking or hiding anywhere in the extension: no `declarativeNetRequest`, 
 | E49 | modrinth/code:apps/app/capabilities/plugins.json:23-63@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | HTTP plugin scope | verified |
 | E50 | modrinth/code:apps/app/capabilities/ads.json:1-9@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Ads webview capability | verified |
 | E51 | modrinth/code:apps/app-frontend/src/routes.js:9-161@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App routes | verified |
-| E52 | modrinth/code:apps/app-frontend/src/pages/project/Index.vue:3-57,658@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Teleported sidebar, sidebar components, follow | verified |
+| E52 | modrinth/code:apps/app-frontend/src/pages/project/Index.vue:3-57,656-664@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Teleported sidebar, sidebar components, Follow entry disabled ("Coming soon") | verified |
 | E53 | modrinth/code:apps/app-frontend/src/composables/use-theme.ts:4-5,104-106@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App themes, root classes | verified |
 | E54 | modrinth/code:apps/app-frontend/src/features/browse/pages/BrowsePage.vue:50-73; use-app-browse-manager.ts:4-23@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App browse and install | verified |
-| E55 | modrinth/code:apps/app-frontend/src/App.vue:1440-1444,2030; app/shell/title-bar/action-bar.vue:10@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App API client, live notifications, download bell, loader manifest | verified |
+| E55 | modrinth/code:apps/app-frontend/src/App.vue:310-315,396,1440-1444,2033; app/shell/title-bar/action-bar.vue:5-13@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App API client, live notifications, title-bar download button, loader manifest | verified |
 | E56 | modrinth/code:apps/app-frontend/src/pages/project/Version.vue:12,207-222@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App dependency list | verified |
 | E57 | modrinth/code:apps/app-frontend/src/pages/User.vue:107,216,305@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | App lists collections | verified |
 | E58 | modrinth/code:apps/app-frontend/src/main.js:19,46@1fad8eee | Code | A | 2026-12-21 | 2026-12-21 | Plain Vue app on `#app` | verified |
