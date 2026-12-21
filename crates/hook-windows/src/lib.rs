@@ -1,13 +1,17 @@
 #![cfg(windows)]
 
 mod attach;
+mod com;
+mod hook;
+mod iat;
+mod log;
 
 include!(concat!(env!("OUT_DIR"), "/forwarders.rs"));
 
 pub const PROXY_NAME: &str = env!("MODRANTH_PROXY_NAME");
 
 extern "C" fn on_process_attach() {
-    let _ = std::panic::catch_unwind(attach::on_process_attach);
+    attach::on_process_attach();
 }
 
 #[used]

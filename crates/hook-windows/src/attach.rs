@@ -1,47 +1,91 @@
 use std::ffi::OsString;
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::OsStringExt;
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use hook_core::{
-    LOG_LIMIT, LogLine, Outcome, SAFE_START_ENV, SAFE_START_FILE, append_bounded, decide,
-    our_folder, safe_start_requested,
-};
+use hook_core::{LogLine, Outcome, SAFE_START_ENV, SAFE_START_FILE, decide, safe_start_requested};
 use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
+use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
-use windows_sys::Win32::System::Threading::{GetCurrentProcess, PROCESS_BASIC_INFORMATION};
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, OpenMutexW, PROCESS_BASIC_INFORMATION,
+};
 
-const FOLDER_NAME: &str = "modranth-proto";
-const LOG_FILE: &str = "log.txt";
+use crate::{hook, iat, log};
 
-pub fn on_process_attach() -> Option<Outcome> {
-    let folder = our_folder(
-        &PathBuf::from(std::env::var_os("LOCALAPPDATA")?),
-        FOLDER_NAME,
-    );
+const SINGLE_INSTANCE_MUTEX: &str = "ModrinthApp-sim";
+const SYNCHRONIZE: u32 = 0x0010_0000;
+
+pub fn on_process_attach() {
     let command_line = command_line();
     let safe_start = safe_start_requested(
         std::env::var(SAFE_START_ENV).ok().as_deref(),
-        folder.join(SAFE_START_FILE).exists(),
+        log::folder().is_some_and(|f| f.join(SAFE_START_FILE).exists()),
     );
     let outcome = decide(&command_line, safe_start);
+
+    let iat_result = (outcome == Outcome::Loaded).then(|| unsafe {
+        iat::hook_exe_get_proc_address(
+            hook::hook_get_proc_address as *const () as usize,
+            &hook::ORIG_GET_PROC_ADDRESS,
+        )
+    });
+
     let image = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    let line = LogLine {
-        unix_millis: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as u64),
-        pid: std::process::id(),
-        parent_pid: parent_pid(),
-        image: &image,
-        command_line: &command_line,
-        proxy: crate::PROXY_NAME,
-        outcome,
-    };
-    let _ = append_bounded(&folder.join(LOG_FILE), &line.to_string(), LOG_LIMIT);
-    Some(outcome)
+    log::line(
+        &LogLine {
+            unix_millis: log::now_millis(),
+            pid: std::process::id(),
+            parent_pid: parent_pid(),
+            image: &image,
+            command_line: &command_line,
+            proxy: crate::PROXY_NAME,
+            outcome,
+        }
+        .to_string(),
+    );
+    log::step(&format!(
+        "forwarders={} target=\\\\?\\GLOBALROOT\\SystemRoot\\System32\\{}.dll",
+        crate::FORWARDER_COUNT,
+        crate::PROXY_NAME
+    ));
+
+    log::step(&format!(
+        "single_instance_mutex name={SINGLE_INSTANCE_MUTEX} {}",
+        if single_instance_mutex_exists() {
+            "present"
+        } else {
+            "absent"
+        }
+    ));
+
+    match iat_result {
+        None => {}
+        Some(Ok(patch)) => {
+            log::step(&format!(
+                "iat_hook ok slots={} orig_gpa={:#x}",
+                patch.slots, patch.original
+            ));
+        }
+        Some(Err(reason)) => log::step(&format!("iat_hook failed reason={reason}")),
+    }
+}
+
+fn single_instance_mutex_exists() -> bool {
+    let name: Vec<u16> = SINGLE_INSTANCE_MUTEX
+        .encode_utf16()
+        .chain(Some(0))
+        .collect();
+    unsafe {
+        let handle = OpenMutexW(SYNCHRONIZE, 0, name.as_ptr());
+        if handle.is_null() {
+            false
+        } else {
+            CloseHandle(handle);
+            true
+        }
+    }
 }
 
 fn command_line() -> String {

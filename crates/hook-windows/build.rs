@@ -81,7 +81,9 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is not set"));
     let len = directives.len();
     let code = format!(
-        "#[used]\n#[unsafe(link_section = \".drectve\")]\nstatic FORWARDERS: [u8; {len}] = *b{directives:?};\n"
+        "#[used]\n#[unsafe(link_section = \".drectve\")]\nstatic FORWARDERS: [u8; {len}] = *b{directives:?};\n\
+         pub const FORWARDER_COUNT: usize = {};\n",
+        exports.len()
     );
     fs::write(out.join("forwarders.rs"), code).expect("cannot write forwarders.rs");
     println!("cargo:rustc-cdylib-link-arg=/IGNORE:4222");

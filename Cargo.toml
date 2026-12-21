@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/hook-core", "crates/hook-windows", "crates/proto-host"]
+members = ["crates/hook-core", "crates/hook-windows", "crates/proto-host", "crates/proto-webview"]
 
 [workspace.package]
 version = "0.0.0"
@@ -17,3 +17,4 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = "symbols"
+panic = "abort"

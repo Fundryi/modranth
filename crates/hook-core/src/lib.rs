@@ -130,6 +130,55 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
+pub fn facts_json(hook_version: &str, app_version: Option<&str>) -> String {
+    let app = app_version.map_or_else(|| "null".to_owned(), json_string);
+    format!(
+        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":\"windows\"}}",
+        json_string(hook_version)
+    )
+}
+
+fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+pub fn wrap_script(source: &str, facts: &str) -> Option<String> {
+    let body = source.trim_start_matches('\u{feff}').trim();
+    (!body.is_empty()).then(|| format!("({body})({facts})"))
+}
+
+const FIXED_FILE_INFO_SIGNATURE: u32 = 0xfeef_04bd;
+
+pub fn fixed_product_version(version_info: &[u8]) -> Option<String> {
+    let word = |o: usize| -> Option<u32> {
+        version_info
+            .get(o..o + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    };
+    let start = (0..version_info.len().min(128))
+        .step_by(4)
+        .find(|&o| word(o) == Some(FIXED_FILE_INFO_SIGNATURE))?;
+    let ms = word(start + 16)?;
+    let ls = word(start + 20)?;
+    let (a, b, c, d) = (ms >> 16, ms & 0xffff, ls >> 16, ls & 0xffff);
+    Some(if d == 0 {
+        format!("{a}.{b}.{c}")
+    } else {
+        format!("{a}.{b}.{c}.{d}")
+    })
+}
+
 pub fn append_bounded(path: &Path, line: &str, limit: u64) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
