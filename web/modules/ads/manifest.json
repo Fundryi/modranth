@@ -1,0 +1,48 @@
+{
+  "id": "ads",
+  "title": "Remove ads",
+  "description": "No ad webview, no ad consent prompts, normal sidebar width.",
+  "default": "on",
+  "verifiedOn": ["0.25.0"],
+  "strategies": [
+    {
+      "id": "pin",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        { "kind": "ipc", "command": "plugin:ads|init_ads_window" },
+        { "kind": "ipc", "command": "plugin:ads|should_show_ads_consent_popup" },
+        { "kind": "provide", "key": "modrinth:pageContext", "fields": ["showAds", "adConsentAvailable"] },
+        { "kind": "component", "name": "promotion" },
+        { "kind": "media", "query": "(min-width: 1136px)" }
+      ],
+      "stylesheet": "pin.css"
+    },
+    {
+      "id": "ipc-css",
+      "usesIpc": true,
+      "usesInternals": false,
+      "anchors": [
+        { "kind": "ipc", "command": "plugin:ads|init_ads_window" },
+        { "kind": "ipc", "command": "plugin:ads|should_show_ads_consent_popup" },
+        { "kind": "media", "query": "(min-width: 1136px)" },
+        { "kind": "text", "value": "ad-parent" },
+        { "kind": "text", "value": "https://modrinth.plus?app" },
+        { "kind": "text", "value": "sidebar-teleport-target" },
+        { "kind": "text", "value": "sidebar-default-content" },
+        { "kind": "text", "value": "paddingBottom:`calc(1rem + ${" },
+        { "kind": "text", "value": "sidebar-scroll-fade" },
+        { "kind": "text", "value": "height:`calc(2rem + ${" },
+        { "kind": "text", "value": "app-sidebar-scrollable" },
+        { "kind": "text", "value": "data-overlayscrollbars" },
+        { "kind": "text", "value": "overflow-y-auto overscroll-contain" },
+        { "kind": "text", "value": "max(0px, calc(100dvh - 8rem - ${" },
+        { "kind": "text", "value": "?250:0}px" },
+        { "kind": "text", "value": "enable-telemetry-label" },
+        { "kind": "i18n", "id": "app.ads-consent.title" },
+        { "kind": "text", "value": "--right-bar-width" }
+      ],
+      "stylesheet": "ipc-css.css"
+    }
+  ]
+}

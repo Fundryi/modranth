@@ -1,0 +1,18 @@
+{
+  "name": "modranth-web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "build:test": "node build.ts --test-builds",
+    "check": "tsc --noEmit",
+    "test": "node --test loader/test/"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

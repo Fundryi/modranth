@@ -1,0 +1,8 @@
+.app-sidebar>.ad-parent,.app-sidebar>a[href="https://modrinth.plus?app"]{display:none!important}
+#sidebar-teleport-target[style*="padding-bottom"]{padding-bottom:0!important}
+.sidebar-default-content>section[style*="padding-bottom"]{padding-bottom:.5rem!important}
+.app-sidebar .sidebar-scroll-fade.bottom-0[style*="height"]{height:2rem!important}
+.app-sidebar .sidebar-scroll-fade.bottom-0:not([data-modranth-fade="1"]){opacity:0!important}
+.overflow-y-auto.overscroll-contain[style*="max-height"][style*="250px"]{max-height:min(32rem,max(0px,calc(100dvh - 8rem)))!important}
+div.mt-6:has(>h2):has(+section #enable-telemetry-label){display:none!important}
+.app-grid-layout,.app-contents{--right-bar-width:300px!important}

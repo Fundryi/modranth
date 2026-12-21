@@ -1,0 +1,192 @@
+import type { DomWatch } from './observer.ts'
+
+const I18N_KEY = '__VUE_I18N_SYMBOL__'
+
+export interface VueApp {
+  _context: { provides: Record<string | symbol, unknown> }
+  mount: (...args: unknown[]) => unknown
+  config?: { globalProperties?: Record<string, unknown> }
+}
+
+export interface RootInstance {
+  provides?: Record<string | symbol, unknown>
+}
+
+interface Registration {
+  symbol: symbol
+  fn: (value: Record<string, unknown>) => void
+  fired: boolean
+}
+
+export interface VueCapture {
+  onProvide(key: string, fn: (value: Record<string, unknown>) => void): void
+  onMounted(fn: (via: string) => void): void
+  app(): VueApp | null
+  root(): RootInstance | null
+  rootProvide<T>(key: string): T | undefined
+  provided(key: string): Record<string, unknown> | undefined
+}
+
+export function provideSymbol(key: string): symbol {
+  return Symbol.for(key)
+}
+
+export function installVueCapture(win: Window, watch: DomWatch, step: (name: string, done: boolean, reason?: string) => void, errors: string[], record: { mountedAt: number | null; mountedVia: string | null }): VueCapture {
+  const registrations: Registration[] = []
+  const mountedListeners: Array<(via: string) => void> = []
+  const firedValues = new Map<symbol, Record<string, unknown>>()
+  let captured: VueApp | null = null
+  let mounted = false
+
+  const fail = (where: string, e: unknown) => errors.push(where + ': ' + (e instanceof Error ? e.message : String(e)))
+
+  const container = () => win.document.querySelector('#app') as (Element & { __vue_app__?: VueApp; _vnode?: { component?: RootInstance } }) | null
+  const appObject = (): VueApp | null => captured ?? container()?.__vue_app__ ?? null
+  const rootInstance = (): RootInstance | null => {
+    const vnode = container()?._vnode
+    return vnode && vnode.component ? vnode.component : null
+  }
+
+  const fire = (registration: Registration, value: unknown, via: string) => {
+    if (registration.fired) return
+    registration.fired = true
+    if (value && typeof value === 'object') firedValues.set(registration.symbol, value as Record<string, unknown>)
+    step('provide:' + registration.symbol.description, true, via)
+    try {
+      registration.fn(value as Record<string, unknown>)
+    } catch (e) {
+      fail('onProvide ' + String(registration.symbol.description), e)
+    }
+  }
+
+  const armSetter = (provides: Record<string | symbol, unknown>, symbol: symbol) => {
+    if (Object.prototype.hasOwnProperty.call(provides, symbol)) return
+    try {
+      Object.defineProperty(provides, symbol, {
+        configurable: true,
+        enumerable: false,
+        get() {
+          return undefined
+        },
+        set(this: Record<string | symbol, unknown>, value: unknown) {
+          delete provides[symbol]
+          Object.defineProperty(this, symbol, { value, writable: true, enumerable: true, configurable: true })
+          for (const registration of registrations) {
+            if (registration.symbol === symbol) fire(registration, value, 'provide setter')
+          }
+        },
+      })
+      step('provideSetter:' + symbol.description, true)
+    } catch (e) {
+      step('provideSetter:' + symbol.description, false, String(e))
+    }
+  }
+
+  const afterMount = (via: string) => {
+    if (mounted) return
+    mounted = true
+    record.mountedAt = win.performance.now()
+    record.mountedVia = via
+    const root = rootInstance()
+    for (const registration of registrations) {
+      if (registration.fired) continue
+      const value = root && root.provides ? root.provides[registration.symbol] : undefined
+      if (value) fire(registration, value, 'post-mount')
+      else step('postMount:' + registration.symbol.description, false, root ? 'not in root provides' : 'root component not reachable')
+    }
+    for (const fn of mountedListeners) {
+      try {
+        fn(via)
+      } catch (e) {
+        fail('mounted', e)
+      }
+    }
+  }
+
+  const onApp = (app: unknown) => {
+    const missing: string[] = []
+    const candidate = app as Partial<VueApp> | null
+    if (!candidate || typeof candidate !== 'object') missing.push('app')
+    else {
+      if (!candidate._context || !candidate._context.provides) missing.push('_context.provides')
+      if (typeof candidate.mount !== 'function') missing.push('mount')
+    }
+    if (missing.length) {
+      step('appCapture', false, 'missing ' + missing.join(','))
+      return
+    }
+    const vueApp = candidate as VueApp
+    captured = vueApp
+    step('appCapture', true)
+    const provides = vueApp._context.provides
+    for (const registration of registrations) armSetter(provides, registration.symbol)
+    const realMount = vueApp.mount
+    vueApp.mount = function (this: unknown) {
+      const result = realMount.apply(this, arguments as unknown as unknown[])
+      try {
+        afterMount('app.mount')
+      } catch (e) {
+        fail('afterMount', e)
+      }
+      return result
+    }
+    step('mountWrap', true)
+  }
+
+  try {
+    Object.defineProperty(Object.prototype, I18N_KEY, {
+      configurable: true,
+      enumerable: false,
+      get() {
+        return undefined
+      },
+      set(this: object, value: unknown) {
+        delete (Object.prototype as Record<string, unknown>)[I18N_KEY]
+        Object.defineProperty(this, I18N_KEY, { value, writable: true, enumerable: true, configurable: true })
+        try {
+          onApp(this)
+        } catch (e) {
+          fail('onApp', e)
+        }
+      },
+    })
+    step('i18nSetter', true, 'armed')
+  } catch (e) {
+    step('i18nSetter', false, String(e))
+  }
+
+  watch.onChange(() => {
+    if (!mounted && container()?.__vue_app__) afterMount('observer')
+  })
+
+  return {
+    onProvide(key, fn) {
+      const registration: Registration = { symbol: provideSymbol(key), fn, fired: false }
+      registrations.push(registration)
+      if (captured && !mounted) armSetter(captured._context.provides, registration.symbol)
+      if (mounted) {
+        const root = rootInstance()
+        const value = root && root.provides ? root.provides[registration.symbol] : undefined
+        if (value) fire(registration, value, 'post-mount')
+      }
+    },
+    onMounted(fn) {
+      if (mounted) fn(record.mountedVia ?? 'observer')
+      else mountedListeners.push(fn)
+    },
+    app: appObject,
+    root: rootInstance,
+    rootProvide<T>(key: string): T | undefined {
+      const root = rootInstance()
+      const value = root && root.provides ? root.provides[provideSymbol(key)] : undefined
+      return value as T | undefined
+    },
+    provided(key) {
+      const symbol = provideSymbol(key)
+      const root = rootInstance()
+      const value = root && root.provides ? root.provides[symbol] : undefined
+      if (value && typeof value === 'object') return value as Record<string, unknown>
+      return firedValues.get(symbol)
+    },
+  }
+}
