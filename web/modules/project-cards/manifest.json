@@ -1,0 +1,59 @@
+{
+  "id": "project-cards",
+  "title": "Project page cards",
+  "description": "Adds monetization, modpacks and tools to the project sidebar.",
+  "default": "off",
+  "verifiedOn": [],
+  "options": [
+    {
+      "id": "monetization",
+      "title": "Monetization in Details",
+      "default": true
+    },
+    {
+      "id": "modpacks",
+      "title": "Modpacks that include the project",
+      "default": true
+    },
+    {
+      "id": "tools",
+      "title": "Install commands, decompilers and embed",
+      "default": true
+    }
+  ],
+  "strategies": [
+    {
+      "id": "sidebar",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "cards.css",
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "text",
+          "value": "project-sidebar-section-legacy",
+          "chunk": "Index"
+        },
+        {
+          "kind": "text",
+          "value": "has-versions",
+          "chunk": "Index"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:pageContext",
+          "fields": [
+            "openExternalUrl"
+          ]
+        }
+      ]
+    }
+  ]
+}

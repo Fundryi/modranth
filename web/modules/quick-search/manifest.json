@@ -1,0 +1,24 @@
+{
+  "id": "quick-search",
+  "title": "Quick search",
+  "description": "Press Ctrl+K to search from anywhere.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "palette",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        { "kind": "route", "path": "/browse/:projectType" },
+        { "kind": "route", "path": "/project/:id" },
+        { "kind": "text", "value": "tag.loader." },
+        { "kind": "provide", "key": "modrinth:modalBehavior", "fields": ["noblur"] },
+        { "kind": "text", "value": "browseManagerContext", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "data-modal-root", "chunk": "NewModal" },
+        { "kind": "text", "value": "query_param:`sgv`", "chunk": "ServerPing" }
+      ],
+      "stylesheet": "quick-search.css"
+    }
+  ]
+}

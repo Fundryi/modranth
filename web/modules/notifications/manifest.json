@@ -1,0 +1,30 @@
+{
+  "id": "notifications",
+  "title": "Notifications inbox",
+  "description": "A bell in the title bar that lists your unread Modrinth notifications.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "title-bar-bell",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        { "kind": "component", "name": "action-bar" },
+        { "kind": "text", "value": "app-title-bar relative z-[2] flex" },
+        { "kind": "text", "value": "flex border-surface-5 text-sm font-medium items-center gap-2 py-1.5 px-3 rounded-xl border" },
+        { "kind": "text", "value": "v-popper__inner text-sm font-medium text-contrast" },
+        { "kind": "text", "value": "labrinth_notifications_v2" },
+        { "kind": "text", "value": "async getUserNotifications(" },
+        { "kind": "text", "value": "async markMultipleAsRead(" },
+        { "kind": "text", "value": "labrinth_reports_v3" },
+        { "kind": "route", "path": "/project/:id" },
+        { "kind": "route", "path": "/user/:user/:projectType?" },
+        { "kind": "provide", "key": "modrinth:auth", "fields": ["user", "isReady"] },
+        { "kind": "provide", "key": "modrinth:modrinthClient", "fields": ["labrinth"] },
+        { "kind": "provide", "key": "modrinth:pageContext", "fields": ["openExternalUrl"] }
+      ],
+      "stylesheet": "notifications.css"
+    }
+  ]
+}

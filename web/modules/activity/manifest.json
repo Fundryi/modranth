@@ -1,0 +1,39 @@
+{
+  "id": "activity",
+  "title": "Release activity",
+  "description": "Shows the releases of the last 90 days as a small chart in the project header.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "header",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "activity.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "page-header-metadata"
+        },
+        {
+          "kind": "component",
+          "name": "ProjectPageHeader",
+          "chunk": "Index"
+        },
+        {
+          "kind": "text",
+          "value": "relative flex flex-wrap items-start gap-4 max-md:flex-col",
+          "chunk": "page-header-badge-item"
+        }
+      ]
+    }
+  ]
+}

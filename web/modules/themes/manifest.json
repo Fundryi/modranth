@@ -1,0 +1,93 @@
+{
+  "id": "themes",
+  "title": "Themes and accent colour",
+  "description": "Colour schemes for the whole app and an accent colour of your choice. A colour scheme covers the app's own theme, which stays set.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "root-variables",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        { "kind": "text", "value": "modrinth-preferred-dark-theme" },
+        { "kind": "text", "value": "theme-color-transitioning" },
+        { "kind": "text", "value": "splash-screen" },
+        { "kind": "text", "value": "--brand-gradient-border" },
+        { "kind": "selector", "css": ".light-mode" },
+        { "kind": "selector", "css": ".dark-mode" },
+        { "kind": "selector", "css": ".oled-mode" },
+        { "kind": "selector", "css": ".retro-mode" },
+        { "kind": "selector", "css": ".modal-overlay.standard" },
+        { "kind": "selector", "css": ".tab-frame .tab-frame-active" },
+        { "kind": "text", "value": "text-[#118741]", "chunk": "TabFrame" },
+        { "kind": "text", "value": "[.light-mode_&]:block" },
+        { "kind": "text", "value": "[.light-mode_&]:hidden" },
+        { "kind": "text", "value": "[.light-mode_&]:shadow-none" },
+        { "kind": "text", "value": "top-[-31px]" },
+        { "kind": "selector", "css": ".markdown-body" },
+        { "kind": "text", "value": "motd-renderer", "chunk": "WorldItem" },
+        { "kind": "text", "value": "dark-pattern", "chunk": "duration" },
+        { "kind": "text", "value": "game-awards-nominee-card", "chunk": "Index" }
+      ]
+    }
+  ],
+  "options": [
+    {
+      "kind": "choice",
+      "id": "theme",
+      "title": "Theme",
+      "default": "none",
+      "live": true,
+      "choices": [
+        { "value": "none", "label": "App theme" },
+        { "value": "nord", "label": "Nord", "swatches": ["#2e3440", "#eceff4", "#88c0d0"] },
+        { "value": "dracula", "label": "Dracula", "swatches": ["#282a36", "#f8f8f2", "#bd93f9"] },
+        { "value": "one-dark", "label": "One Dark", "swatches": ["#282c34", "#d7dae0", "#61afef"] },
+        { "value": "kanagawa", "label": "Kanagawa", "swatches": ["#1f1f28", "#dcd7ba", "#7e9cd8"] },
+        { "value": "synthwave-84", "label": "Synthwave '84", "swatches": ["#262335", "#ffffff", "#ff7edb"] },
+        { "value": "monokai", "label": "Monokai", "swatches": ["#272822", "#f8f8f2", "#a6e22e"] },
+        { "value": "night-owl", "label": "Night Owl", "swatches": ["#0b2942", "#d6deeb", "#82aaff"] },
+        { "value": "ayu-mirage", "label": "Ayu Mirage", "swatches": ["#242936", "#f0ede4", "#ffcc66"] },
+        { "value": "github-dark", "label": "GitHub Dark", "swatches": ["#161b22", "#f0f6fc", "#4493f8"] },
+        { "value": "catppuccin-frappe", "label": "Catppuccin Frappé", "swatches": ["#303446", "#c6d0f5", "#ca9ee6"] },
+        { "value": "catppuccin-macchiato", "label": "Catppuccin Macchiato", "swatches": ["#24273a", "#cad3f5", "#c6a0f6"] },
+        { "value": "catppuccin-mocha", "label": "Catppuccin Mocha", "swatches": ["#1e1e2e", "#cdd6f4", "#cba6f7"] },
+        { "value": "rose-pine", "label": "Rosé Pine", "swatches": ["#1f1d2e", "#e0def4", "#ebbcba"] },
+        { "value": "rose-pine-moon", "label": "Rosé Pine Moon", "swatches": ["#2a273f", "#e0def4", "#ea9a97"] },
+        { "value": "tokyo-night", "label": "Tokyo Night", "swatches": ["#1a1b26", "#c0caf5", "#7aa2f7"] },
+        { "value": "tokyo-night-storm", "label": "Tokyo Night Storm", "swatches": ["#24283b", "#c0caf5", "#7aa2f7"] },
+        { "value": "gruvbox-dark", "label": "Gruvbox Dark", "swatches": ["#282828", "#fbf1c7", "#fabd2f"] },
+        { "value": "everforest-dark", "label": "Everforest Dark", "swatches": ["#2d353b", "#e6dcc4", "#a7c080"] },
+        { "value": "solarized-dark", "label": "Solarized Dark", "swatches": ["#073642", "#eee8d5", "#2aa198"] },
+        { "value": "lush-caves", "label": "Lush Caves", "swatches": ["#1c2919", "#eef6e4", "#f5b041"] },
+        { "value": "deep-dark", "label": "Deep Dark", "swatches": ["#0f161d", "#d6f1f5", "#29dfeb"] },
+        { "value": "redstone", "label": "Redstone", "swatches": ["#202020", "#f2f2f2", "#ec2b22"] },
+        { "value": "nether", "label": "Nether", "swatches": ["#271414", "#fbe9e4", "#ff7a1a"] },
+        { "value": "warped-forest", "label": "Warped Forest", "swatches": ["#152626", "#e2fbf6", "#2ed3b7"] },
+        { "value": "the-end", "label": "The End", "swatches": ["#191425", "#f6f3d8", "#b57cff"] },
+        { "value": "hackerman", "label": "Hackerman", "swatches": ["#081008", "#33ff33", "#33ff33"] },
+        { "value": "github-light", "label": "GitHub Light", "swatches": ["#ffffff", "#1f2328", "#0969da"] },
+        { "value": "catppuccin-latte", "label": "Catppuccin Latte", "swatches": ["#eff1f5", "#4c4f69", "#8839ef"] },
+        { "value": "rose-pine-dawn", "label": "Rosé Pine Dawn", "swatches": ["#faf4ed", "#464261", "#b4637a"] },
+        { "value": "tokyo-night-day", "label": "Tokyo Night Day", "swatches": ["#e1e2e7", "#3760bf", "#2e7de9"] },
+        { "value": "gruvbox-light", "label": "Gruvbox Light", "swatches": ["#fbf1c7", "#282828", "#b57614"] },
+        { "value": "everforest-light", "label": "Everforest Light", "swatches": ["#fdf6e3", "#4a555b", "#8da101"] },
+        { "value": "solarized-light", "label": "Solarized Light", "swatches": ["#fdf6e3", "#073642", "#2aa198"] },
+        { "value": "cherry-grove", "label": "Cherry Grove", "swatches": ["#fdf2f5", "#3d1f2b", "#d94f82"] },
+        { "value": "pale-garden", "label": "Pale Garden", "swatches": ["#f1f1ed", "#2a2b28", "#d4731c"] },
+        { "value": "desert", "label": "Desert", "swatches": ["#f7efd8", "#3b2f18", "#5a8f3c"] },
+        { "value": "frozen-peaks", "label": "Frozen Peaks", "swatches": ["#f0f5fa", "#1d2a3a", "#3a8fd1"] },
+        { "value": "windows-98", "label": "Windows 98", "swatches": ["#c0c0c0", "#000000", "#000080"] },
+        { "value": "hot-dog-stand", "label": "Hot Dog Stand", "swatches": ["#ffff00", "#000000", "#000000"] }
+      ]
+    },
+    {
+      "kind": "colour",
+      "id": "accent",
+      "title": "Accent colour",
+      "default": "",
+      "live": true
+    }
+  ]
+}
