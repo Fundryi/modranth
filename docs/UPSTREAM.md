@@ -18,7 +18,7 @@ python tools/upstream_check.py --out .local/upstream/<date>.md
 
 Options: `--bundle <dir>` adds an anchor check against an extracted app bundle; `--source <dir>` points the source anchor check at another modrinth/code tree (default `vendor/modrinth-code`); `--base <sha>` compares modrinth/code from another commit than the pin. Exit code 0 means the check ran; findings are not errors. Exit code 2 means `gh` is missing or not logged in. A section that cannot be fetched says "Section failed" and the rest still runs.
 
-What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watch.json`, anchors from `web/modules/*/manifest.json` (`tools/anchors.json` is read only when no module manifest exists), GitHub releases and the updater manifest `https://launcher-files.modrinth.com/updates.json`, and the compare API for both upstreams.
+What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watch.json`, anchors from `web/modules/*/manifest.json`, GitHub releases and the updater manifest `https://launcher-files.modrinth.com/updates.json`, and the compare API for both upstreams.
 
 ## Step 2: read the report
 
@@ -26,7 +26,7 @@ What it reads: the pins from `AGENTS.md`, watch groups from `tools/upstream_watc
 |---|---|---|
 | App releases | Versions newer than the newest `verifiedOn`, from GitHub `v*` releases, plus the version the updater manifest serves | Users get that version within minutes of starting the app. Step 3a |
 | modrinth/code since the base | Commit count and changed files per watch group | Files our hooks or modules rest on moved. These commits reach users with the next release. Step 3b |
-| Anchors | Each anchor found or missing in the source tree and, with `--bundle`, in the shipped bundle | Missing in the bundle: that strategy is skipped on that app version, and a module with no strategy left stays off with a notice. Missing only in the source: it breaks with the next release |
+| Anchors | Each anchor found or missing in the source tree and, with `--bundle`, in the shipped bundle | Missing in the bundle: that strategy is skipped on that app version, and a module with no strategy left stays off with a notice. Missing only in the source: it breaks with the next release. "Bundle only": not checked in the source, see the notes |
 | modrinth-extras since the pin | Feature folders new, removed or changed, their commit subjects, new CHANGELOG lines, folders with no row in `docs/SCOPE.md` | Features we may port. Step 3c |
 | Tauri pins | Tauri git rev, updater fork rev, wry and related crate versions, docs versus head | The hook and the IPC filter rest on their behaviour. Step 3d |
 | Verdict | One line per watch group, anchors and pins, and a numbered "what to do next" | Start here |
@@ -35,6 +35,7 @@ Notes:
 
 - The compare API lists at most 300 files. When the list is cut the report says so and fills the watch groups from per-path commit listings; those rows name a folder and its commit subjects instead of single files.
 - A watch glob that matches no file in the vendor clone is printed as a warning. The file moved or was removed upstream: fix `tools/upstream_watch.json` and treat it as a changed file of that group.
+- An anchor with `"bundleOnly": true` in its manifest is a string the build produces, so it exists in the shipped bundle and not in the source. The source column prints "bundle only: checked with --bundle"; only a `--bundle` run can tell whether it still matches.
 - Anchors are checked as plain strings, the same way the loader checks bundle text. `component` accepts any quote style, because the minifier writes `` __name:`x` ``. `media` also accepts the query built from a template with a numeric constant, because the app builds `(min-width: ${N}px)` at run time. `i18n`, `route` and `provide` are only checked as text here; the loader checks them for real at run time.
 
 ## Step 3: follow up per finding
@@ -103,7 +104,7 @@ Then add a row to the table below.
 
 ## Tests
 
-`python -m unittest discover -s tools` runs the small test file for pin-table, compare and anchor matching. After P1 the anchors live in the module manifests, the check reads them from there, and `tools/anchors.json` is deleted.
+`python -m unittest discover -s tools` runs the small test file for pin-table, compare and anchor matching.
 
 ## Last check
 

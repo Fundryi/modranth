@@ -2,27 +2,32 @@ import type { DataMark } from './api.ts'
 import type { DomWatch } from './observer.ts'
 import { HIDDEN_ATTRIBUTE, type StyleService } from './styles.ts'
 
-export function markHidden(watch: DomWatch, styles: StyleService, find: () => Element[], tag: string): () => void {
-  styles.hiddenRule()
+export function markAttribute(watch: DomWatch, find: () => Element[], name: string, value: string): () => void {
   const marked = new Set<Element>()
   const apply = () => {
-    for (const element of find()) {
-      if (element.getAttribute(HIDDEN_ATTRIBUTE) !== tag) element.setAttribute(HIDDEN_ATTRIBUTE, tag)
+    const found = new Set(find())
+    for (const element of marked) {
+      if (found.has(element)) continue
+      if (element.getAttribute(name) === value) element.removeAttribute(name)
+      marked.delete(element)
+    }
+    for (const element of found) {
+      if (element.getAttribute(name) !== value) element.setAttribute(name, value)
       marked.add(element)
     }
   }
+  apply()
   const stop = watch.onChange(apply)
-  try {
-    apply()
-  } catch {
-    stop()
-    throw new Error(`markHidden ${tag}: find failed`)
-  }
   return () => {
     stop()
-    for (const element of marked) if (element.getAttribute(HIDDEN_ATTRIBUTE) === tag) element.removeAttribute(HIDDEN_ATTRIBUTE)
+    for (const element of marked) if (element.getAttribute(name) === value) element.removeAttribute(name)
     marked.clear()
   }
+}
+
+export function markHidden(watch: DomWatch, styles: StyleService, find: () => Element[], tag: string): () => void {
+  styles.hiddenRule()
+  return markAttribute(watch, find, HIDDEN_ATTRIBUTE, tag)
 }
 
 export function dataAttributeName(name: string): string {

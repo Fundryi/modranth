@@ -1,6 +1,6 @@
 import type { DataMark, Facts, IpcAnswer, IpcCall, ReadyApi, StartApi, Step } from './api.ts'
 import type { FetchFilter } from './fetch-filter.ts'
-import { markData, markHidden } from './hidden.ts'
+import { markAttribute, markData, markHidden } from './hidden.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
 import { pinComputed } from './pin.ts'
@@ -37,7 +37,7 @@ export function dispose(owner: Owner): void {
   }
 }
 
-function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown): () => void {
+function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown, onError: (e: unknown) => void): () => void {
   const target = win as unknown as Record<string, unknown>
   const descriptor = Object.getOwnPropertyDescriptor(target, name)
   if (descriptor && !descriptor.configurable) throw new Error(`window.${name} is not configurable`)
@@ -52,7 +52,12 @@ function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown)
       if (!active || real === undefined || real === null) return real
       if (real !== lastReal) {
         lastReal = real
-        lastWrapped = wrap(real)
+        try {
+          lastWrapped = wrap(real)
+        } catch (e) {
+          lastWrapped = real
+          onError(e)
+        }
       }
       return lastWrapped
     },
@@ -102,10 +107,13 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       }, () => services.win.performance.now())
     },
     wrapGlobal(name: string, wrap: (real: unknown) => unknown): void {
-      add(wrapGlobal(services.win, name, wrap))
+      add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${e instanceof Error ? e.message : String(e)})`)))
     },
     markData(name: string, compute: () => DataMark | null): void {
       add(markData(services.win, services.watch, name, compute, services.errors))
+    },
+    addStyle(css: string): void {
+      add(services.styles.add(css))
     },
   }
 }
@@ -113,8 +121,10 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
 interface GlobalProperties {
   $t?: (id: string) => unknown
   $router?: {
+    replace(path: string): Promise<unknown>
     beforeEach(guard: (to: { path: string; name?: string | symbol }) => unknown): () => void
     getRoutes(): Array<{ path: string; name?: unknown }>
+    currentRoute?: { value?: { path?: string } }
   }
   $i18n?: {
     getLocaleMessage?: (locale: string) => unknown
@@ -123,7 +133,7 @@ interface GlobalProperties {
 }
 
 interface QueryClient {
-  getQueryData(key: readonly unknown[]): unknown
+  getQueryData<T>(key: readonly unknown[]): T | undefined
   getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown } }) => void): () => void }
 }
 
@@ -158,6 +168,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
   const start = createStartApi(services, owner)
   const add = (dispose: () => void) => owner.disposers.push(dispose)
   const label = `${owner.module}/${owner.strategy}`
+  const rootClasses = new Set<string>()
   return {
     ...start,
     rootProvide<T>(key: string): T | undefined {
@@ -187,10 +198,17 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
         add(stop)
         return stop
       },
+      replace(path) {
+        const router = globalProperties(services.vue).$router
+        if (!router || typeof router.replace !== 'function') throw new Error('router not reachable')
+        router.replace(path).catch((e: unknown) => services.report(`${owner.module}: redirect to ${path} failed (${e instanceof Error ? e.message : String(e)})`))
+      },
     },
-    queryData<T>(key: readonly unknown[]): T | undefined {
+    queryListLength(key: readonly unknown[], field: string): number | null {
       const client = queryClient(services.vue)
-      return client ? (client.getQueryData(key) as T | undefined) : undefined
+      if (!client) throw new Error('query client not reachable')
+      const length = client.getQueryData<Record<string, { length?: unknown } | undefined>>(key)?.[field]?.length
+      return typeof length === 'number' ? length : null
     },
     onQueryChange(key: readonly unknown[], fn: () => void): () => void {
       const client = queryClient(services.vue)
@@ -206,13 +224,27 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       add(unsubscribe)
       return unsubscribe
     },
+    onDomChange(fn: () => void): () => void {
+      const stop = services.watch.onChange(fn)
+      add(stop)
+      return stop
+    },
+    currentPath(): string {
+      return globalProperties(services.vue).$router?.currentRoute?.value?.path ?? ''
+    },
+    markAttribute(find: () => Element[], name: string, value: string): void {
+      if (!name.startsWith('data-')) throw new Error(`${name} is not a data attribute`)
+      add(markAttribute(services.watch, find, name, value))
+    },
     markHidden(find: () => Element[], tag: string): void {
       add(markHidden(services.watch, services.styles, find, tag))
     },
     setRootClass(name: string, on: boolean): void {
       const root = services.win.document.documentElement
       root.classList.toggle(name, on)
-      if (on) add(() => root.classList.remove(name))
+      if (!on || rootClasses.has(name)) return
+      rootClasses.add(name)
+      add(() => root.classList.remove(name))
     },
     report(message: string): void {
       services.report(`${owner.module}: ${message}`)

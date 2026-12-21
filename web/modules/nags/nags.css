@@ -1,0 +1,2 @@
+.sidebar-default-content>div:has(>section[aria-label="Open Pride fundraiser"]){display:none!important}
+.sidebar-default-content>.sidebar-divider:has(+div>section[aria-label="Open Pride fundraiser"]):not(:has(~section:not([style*="display: none"]))){display:none!important}

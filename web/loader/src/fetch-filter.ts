@@ -92,7 +92,10 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     }
     const handlers = http.get(url)
     const handler = handlers && handlers[0]
-    if (handler) return syntheticResponse(handler.body, false)
+    if (handler) {
+      bump(stats.httpAnswered, url)
+      return syntheticResponse(handler.body, false)
+    }
     return null
   }
 

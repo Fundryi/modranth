@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-type Flavor = 'normal' | 'break-pin' | 'break-all'
+type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'ask-stale'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
@@ -19,9 +19,17 @@ const ANCHOR_KINDS: Record<string, string[]> = {
 }
 const BROKEN_PROVIDE_KEY = 'modrinth:pageContextBroken'
 const BROKEN_LAYOUT_TEXT = 'sidebar-teleport-target-broken'
+const SEED_STALE_ASK = `try {
+  if (window === window.top && ['http://tauri.localhost', 'tauri://localhost'].includes(location.origin) && !localStorage.getItem('modranth:testSeeded')) {
+    localStorage.setItem('modranth:testSeeded', '1')
+    localStorage.setItem('modranth:mode', 'ask')
+    localStorage.setItem('modranth:approvedAppVersion', '0.0.1')
+  }
+} catch {}
+`
 
 interface RawAnchor { kind: string; [field: string]: unknown }
-interface RawStrategy { id: string; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean }
+interface RawStrategy { id: string; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean; needsAppBeforeMount?: unknown }
 interface RawManifest { id: string; strategies: RawStrategy[]; [field: string]: unknown }
 
 function validate(manifest: RawManifest, file: string): void {
@@ -38,7 +46,10 @@ function validate(manifest: RawManifest, file: string): void {
     ids.add(strategy.id)
     if (typeof strategy.usesIpc !== 'boolean' || typeof strategy.usesInternals !== 'boolean') fail(`${strategy.id}: usesIpc and usesInternals must be booleans`)
     if (strategy.stylesheet !== undefined && !existsSync(join(dirname(file), strategy.stylesheet))) fail(`${strategy.id}: stylesheet ${strategy.stylesheet} missing`)
+    if (strategy.needsAppBeforeMount !== undefined && typeof strategy.needsAppBeforeMount !== 'boolean') fail(`${strategy.id}: needsAppBeforeMount must be a boolean`)
     for (const anchor of strategy.anchors) {
+      if (anchor.os !== undefined && !['windows', 'macos', 'linux'].includes(String(anchor.os))) fail(`${strategy.id}: unknown os ${String(anchor.os)}`)
+      if (anchor.bundleOnly !== undefined && typeof anchor.bundleOnly !== 'boolean') fail(`${strategy.id}: bundleOnly must be a boolean`)
       const fields = ANCHOR_KINDS[anchor.kind]
       if (!fields) fail(`${strategy.id}: unknown anchor kind ${anchor.kind}`)
       for (const field of fields ?? []) if (anchor[field] === undefined) fail(`${strategy.id}: anchor ${anchor.kind} needs ${field}`)
@@ -47,7 +58,15 @@ function validate(manifest: RawManifest, file: string): void {
 }
 
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {
-  if (manifest.id !== 'ads' || flavor === 'normal') return
+  if (flavor === 'break-new' && manifest.id !== 'ads') {
+    for (const strategy of manifest.strategies) {
+      const anchor = strategy.anchors.find((a) => a.kind === 'text' && a.os === undefined)
+      if (!anchor) throw new Error(`break build: ${manifest.id}/${strategy.id} has no text anchor`)
+      anchor.value = `${String(anchor.value)}-broken`
+    }
+    return
+  }
+  if (manifest.id !== 'ads' || (flavor !== 'break-pin' && flavor !== 'break-all')) return
   const pin = manifest.strategies.find((s) => s.id === 'pin')
   const provide = pin?.anchors.find((a) => a.kind === 'provide')
   if (!provide) throw new Error('break build: pin provide anchor not found')
@@ -93,7 +112,7 @@ async function bundle(flavor: Flavor): Promise<string> {
   const file = result.outputFiles[0]
   if (!file) throw new Error('no output')
   const code = file.text.trim().replace(/;$/, '')
-  const source = `function (__modranthFacts) {\n${code}\n}\n`
+  const source = `function (__modranthFacts) {\n${flavor === 'ask-stale' ? SEED_STALE_ASK : ''}${code}\n}\n`
   for (const banned of ['sourceMappingURL', 'eval(', 'import(', 'new Function']) {
     if (source.includes(banned)) throw new Error(`${flavor}: output contains ${banned}`)
   }
@@ -102,7 +121,7 @@ async function bundle(flavor: Flavor): Promise<string> {
   return source
 }
 
-const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all'] : ['normal']
+const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
 mkdirSync(out, { recursive: true })
 for (const flavor of flavors) {

@@ -1,0 +1,95 @@
+import type { DomWatch } from '../observer.ts'
+import { createHost, el, icon, type Host } from './dom.ts'
+
+const TOOLTIP_CSS = `
+.tip{position:fixed;z-index:2147483200;transform:translateY(-50%);padding:.625rem .75rem;font-size:.9rem;font-weight:500;line-height:1;white-space:nowrap;pointer-events:none;
+background:var(--color-tooltip-bg,var(--m-raised));color:var(--color-tooltip-text,var(--m-strong));border:1px solid var(--m-line);border-radius:var(--m-radius-s)}
+`
+const TOOLTIP_GAP = 10
+
+export interface NavEntry {
+  present(): boolean
+  setAttention(on: boolean): void
+  attention(): boolean
+  focus(): void
+}
+
+function settingsButton(navbar: Element, label: string | null): Element | null {
+  const children = Array.from(navbar.children)
+  const named = label ? children.find((e) => e.matches('.nav-button') && e.getAttribute('aria-label') === label) : undefined
+  if (named) return named
+  const spacer = children.findIndex((e) => e.matches('.flex-1'))
+  return spacer < 0 ? null : children.slice(spacer + 1).find((e) => e.matches('button.nav-button')) ?? null
+}
+
+export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () => string | null, open: () => void): NavEntry {
+  const doc = win.document
+  let attention = false
+  let tooltip: Host | null = null
+
+  const hideTooltip = () => {
+    if (tooltip) tooltip.element.remove()
+    tooltip = null
+  }
+  const showTooltip = () => {
+    hideTooltip()
+    const box = button.getBoundingClientRect()
+    tooltip = createHost(doc, 'tooltip', TOOLTIP_CSS)
+    const tip = el(doc, 'div', { class: 'tip', text: 'modranth', attrs: { role: 'tooltip' } })
+    tip.style.left = `${box.right + TOOLTIP_GAP}px`
+    tip.style.top = `${box.top + box.height / 2}px`
+    tooltip.root.append(tip)
+    doc.body.append(tooltip.element)
+  }
+
+  const dot = el(doc, 'span')
+  dot.style.cssText = 'position:absolute;top:0;right:0;width:6px;height:6px;border-radius:50%;background:var(--color-orange,#ffa347)'
+  dot.hidden = true
+  const glyph = el(doc, 'span', {}, [
+    icon(doc, 20, [
+      ['path', { d: 'M3 6h3M10 6h11M3 12h10M17 12h4M3 18h5M12 18h9' }],
+      ['circle', { cx: '8', cy: '6', r: '2' }],
+      ['circle', { cx: '15', cy: '12', r: '2' }],
+      ['circle', { cx: '10', cy: '18', r: '2' }],
+    ]),
+    dot,
+  ])
+  glyph.style.cssText = 'position:relative;display:flex'
+  const button = el(doc, 'button', {
+    attrs: { type: 'button', 'aria-label': 'modranth', 'aria-haspopup': 'dialog', 'data-modranth-nav': '' },
+    onClick() {
+      hideTooltip()
+      open()
+    },
+  }, [glyph])
+  button.addEventListener('mouseenter', showTooltip)
+  button.addEventListener('mouseleave', hideTooltip)
+  button.addEventListener('focus', () => button.matches(':focus-visible') && showTooltip())
+  button.addEventListener('blur', hideTooltip)
+
+  const place = () => {
+    if (button.isConnected) return
+    hideTooltip()
+    const navbar = doc.querySelector('.app-grid-navbar')
+    const gear = navbar ? settingsButton(navbar, settingsLabel()) : null
+    if (!navbar || !gear) return
+    button.className = gear.className
+    for (const { name } of Array.from(gear.attributes)) if (name.startsWith('data-v-')) button.setAttribute(name, '')
+    navbar.insertBefore(button, gear)
+  }
+  watch.onChange(place)
+  place()
+
+  return {
+    present: () => button.isConnected,
+    setAttention(on) {
+      attention = on
+      dot.hidden = !on
+      button.setAttribute('aria-label', 'modranth')
+      if (on) button.setAttribute('aria-description', 'Some modules are not running')
+      else button.removeAttribute('aria-description')
+    },
+    attention: () => attention,
+    focus: () => button.focus(),
+  }
+}

@@ -15,7 +15,8 @@ EXTRAS_REPO = "creeperkatze/modrinth-extras"
 MANIFEST_URL = "https://launcher-files.modrinth.com/updates.json"
 COMPARE_FILE_CAP = 300
 SOURCE_SUBDIRS = ("apps/app-frontend", "packages", "apps/app")
-TEXT_SUFFIXES = {".js", ".mjs", ".cjs", ".ts", ".vue", ".json", ".css", ".scss", ".html", ".rs", ".toml"}
+TEXT_SUFFIXES = {".js", ".mjs", ".cjs", ".ts", ".vue", ".json", ".css", ".scss", ".html", ".rs", ".toml", ".svg"}
+BUNDLE_ONLY = "bundle only: checked with --bundle"
 SKIP_DIRS = {"node_modules", ".git", "target", "dist", ".turbo"}
 
 
@@ -131,16 +132,28 @@ def anchor_needles(anchor, tree):
     return [text(value)]
 
 
+def applies(anchor, tree):
+    return tree == "bundle" or not anchor.get("bundleOnly")
+
+
 def needle_patterns(anchors, tree):
-    return {p for a in anchors for needle in anchor_needles(a, tree) for alt in needle for p in alt if p[0] != "file"}
+    return {p for a in anchors if applies(a, tree) for needle in anchor_needles(a, tree) for alt in needle for p in alt if p[0] != "file"}
 
 
 def check_anchor(anchor, tree, found, file_names):
+    if not applies(anchor, tree):
+        return None
     missing = []
     for needle in anchor_needles(anchor, tree):
         if not any(all(p[1] in file_names if p[0] == "file" else p in found for p in alt) for alt in needle):
             missing.append(needle[0][0][1])
     return missing
+
+
+def result_cell(missing):
+    if missing is None:
+        return BUNDLE_ONLY
+    return "missing: " + ", ".join(f"`{m}`" for m in missing) if missing else "found"
 
 
 def pattern_in(pattern, text_value):
@@ -168,18 +181,18 @@ def scan_tree(dirs, needles):
 
 def load_anchors(root):
     manifests = sorted((root / "web" / "modules").glob("*/manifest.json"))
-    if manifests:
-        anchors, verified = [], []
-        for path in manifests:
-            manifest = json.loads(path.read_text(encoding="utf-8"))
-            verified += manifest.get("verifiedOn", [])
-            for strategy in manifest["strategies"]:
-                for a in strategy["anchors"]:
-                    value = next(a[k] for k in ("command", "id", "path", "name", "css", "value", "key", "query") if k in a)
-                    anchors.append({"module": manifest["id"], "strategy": strategy["id"], "kind": a["kind"], "value": value, "fields": a.get("fields", [])})
-        return anchors, verified, "web/modules/*/manifest.json"
-    data = json.loads((root / "tools" / "anchors.json").read_text(encoding="utf-8"))
-    return data["anchors"], data["verifiedOn"], "tools/anchors.json"
+    if not manifests:
+        raise ValueError("no module manifest in web/modules")
+    anchors, verified = [], []
+    for path in manifests:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        verified += manifest.get("verifiedOn", [])
+        for strategy in manifest["strategies"]:
+            for a in strategy["anchors"]:
+                value = next(a[k] for k in ("command", "id", "path", "name", "css", "value", "key", "query") if k in a)
+                anchors.append({"module": manifest["id"], "strategy": strategy["id"], "kind": a["kind"], "value": value,
+                                "fields": a.get("fields", []), "bundleOnly": a.get("bundleOnly", False)})
+    return anchors, verified
 
 
 def parse_cargo(cargo_toml, cargo_lock):
@@ -334,8 +347,8 @@ def section_app(rep, base, groups, vendor_dir):
         rep.todo.append(f"Read a watched diff: `gh api repos/{APP_REPO}/compare/{base[:12]}...{head_sha[:12]} --jq '.files[] | select(.filename==\"<path>\") | .patch'` (capped list: `gh api repos/{APP_REPO}/commits/<sha>` per commit).")
 
 
-def section_anchors(rep, anchors, label, source, bundle):
-    rep.add(f"Anchors from `{label}`. Source tree: `{source}`" + (f"; bundle: `{bundle}`." if bundle else "; no bundle given (use --bundle)."))
+def section_anchors(rep, anchors, source, bundle):
+    rep.add(f"Anchors from `web/modules/*/manifest.json`. Source tree: `{source}`" + (f"; bundle: `{bundle}`." if bundle else "; no bundle given (use --bundle)."))
     trees = [("source", [str(Path(source, s)) for s in SOURCE_SUBDIRS])]
     if bundle:
         trees.append(("bundle", [str(bundle)]))
@@ -349,11 +362,12 @@ def section_anchors(rep, anchors, label, source, bundle):
     header = "| Module | Strategy | Kind | Value | " + " | ".join(t for t, _ in trees) + " |"
     rep.add("", header, "|" + "---|" * (4 + len(trees)))
     for i, a in enumerate(anchors):
-        cells = ["found" if not results[t][i] else "missing: " + ", ".join(f"`{m}`" for m in results[t][i]) for t, _ in trees]
+        cells = [result_cell(results[t][i]) for t, _ in trees]
         rep.add(f"| {a['module']} | {a['strategy']} | {a['kind']} | `{a['value']}` | " + " | ".join(cells) + " |")
     for tree, _ in trees:
         n = sum(1 for r in results[tree] if r)
-        rep.verdict.append(f"- Anchors ({tree}): " + ("all found" if n == 0 else f"{n} missing"))
+        skipped = results[tree].count(None)
+        rep.verdict.append(f"- Anchors ({tree}): {len(anchors) - n - skipped} found, {skipped} bundle only, {n} missing")
         if n:
             rep.todo.append(f"Anchors missing in the {tree}: decide per anchor whether the value moved (update it) or the control point is gone (change the strategy); docs/UPSTREAM.md step 3b.")
 
@@ -441,7 +455,7 @@ def main(argv=None):
     pins = parse_pins((ROOT / "AGENTS.md").read_text(encoding="utf-8"))
     app_pin, extras_pin = pins[APP_REPO], pins[EXTRAS_REPO]
     groups = json.loads((ROOT / "tools" / "upstream_watch.json").read_text(encoding="utf-8"))["groups"]
-    anchors, verified, label = load_anchors(ROOT)
+    anchors, verified = load_anchors(ROOT)
     base = args.base or app_pin["commit"]
 
     rep = Report()
@@ -450,7 +464,7 @@ def main(argv=None):
             f"Compare base for modrinth/code: `{base[:10]}`" + (" (from --base)." if args.base else " (the pin)."))
     rep.section("App releases", lambda: section_releases(rep, verified))
     rep.section("modrinth/code since the base", lambda: section_app(rep, base, groups, ROOT / app_pin["path"]))
-    rep.section("Anchors", lambda: section_anchors(rep, anchors, label, args.source, args.bundle))
+    rep.section("Anchors", lambda: section_anchors(rep, anchors, args.source, args.bundle))
     rep.section("modrinth-extras since the pin", lambda: section_extras(rep, extras_pin["commit"]))
     rep.section("Tauri pins", lambda: section_tauri(rep, base))
     rep.add("", "## Verdict", "", *rep.verdict, "", "What to do next:", "")

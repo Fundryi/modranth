@@ -8,13 +8,23 @@ import { installMediaShim } from './media.ts'
 import { modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
-import { KEY, openStore, readSettings, type AnchorCache, type Store } from './settings.ts'
-import { cacheResults, decide, evaluateStrategies, registrationPlan, skipLine, type StrategyCheck } from './strategies.ts'
+import { KEY, moduleKey, openStore, optionKey, readSettings, type AnchorCache, type Store } from './settings.ts'
+import { SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
+import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
+import { coverCards } from './ui/card.ts'
+import { installNavEntry, type NavEntry } from './ui/nav.ts'
+import { createPanel } from './ui/panel.ts'
+import { readUpdate, showUpdatePrompt } from './update.ts'
 import { installVueCapture } from './vue-capture.ts'
 
 const BUNDLE_VERSION = MODRANTH_BUNDLE_VERSION
 const IPC_WAIT_MS = 2000
+const IPC_TEXT = 'Skipped: requests of the app cannot be filtered right now.'
+const ERROR_TEXT = 'Skipped: this module stopped after an error.'
+const PAINT_WAIT_MS = 1000
+const IDLE_WAIT_MS = 1000
+const LAYOUT_WAIT_MS = 15000
 
 interface ModuleState {
   entry: ModuleEntry
@@ -25,6 +35,7 @@ interface ModuleState {
   checks: StrategyCheck[] | null
   active: string | null
   off: string | null
+  offText: string
 }
 
 function message(e: unknown): string {
@@ -48,6 +59,16 @@ async function waitUntil(win: Window, test: () => boolean, ms: number): Promise<
   while (!test() && win.performance.now() < until) await delay(win, 50)
 }
 
+function firstPaintAt(win: Window): number | null {
+  return win.performance.getEntriesByName?.('first-contentful-paint')[0]?.startTime ?? null
+}
+
+async function afterFirstPaint(win: Window): Promise<void> {
+  await waitUntil(win, () => firstPaintAt(win) !== null, PAINT_WAIT_MS)
+  if (typeof win.requestIdleCallback !== 'function') return
+  await new Promise<void>((resolve) => win.requestIdleCallback(() => resolve(), { timeout: IDLE_WAIT_MS }))
+}
+
 export function start(rawFacts: unknown): void {
   const win = window
   if (!isAppDocument(win)) return
@@ -64,12 +85,15 @@ function run(win: Window, rawFacts: unknown): void {
   const facts = readFacts(rawFacts, win)
   const store: Store = openStore(win)
   const settings = readSettings(store, modules.map((m) => m.manifest))
+  const wanted = { mode: settings.mode, modules: { ...settings.modules }, options: { ...settings.options } }
+  const update = readUpdate(settings, facts.appVersion)
   const stats: LoaderStats = {
     strategy: '',
     steps: {},
     ipcSeen: 0,
     ipcAnswered: {},
     ipcPassedThrough: {},
+    httpAnswered: {},
     fallbackWarningSeen: false,
     mediaQueries: {},
     mountedAt: null,
@@ -79,23 +103,16 @@ function run(win: Window, rawFacts: unknown): void {
   const step = (name: string, done: boolean, reason?: string) => {
     stats.steps[name] = { done, at: now(), reason: reason ?? null }
   }
+  const life = {
+    stopped: null as StopReason | null,
+    firstCheck: false,
+    readyAt: null as number | null,
+    ipcInactive: false,
+  }
   const reportLines: string[] = []
   const report = (line: string) => {
     reportLines.push(line)
-  }
-  const notice = createNotice(win)
-  let noticeShown: NoticeContent = { lines: [] }
-  const showNotice = (content: NoticeContent) => {
-    noticeShown = content
-    notice.show(content)
-  }
-  const life = {
-    stopped: null as string | null,
-    firstCheck: false,
-    versionChanged: false,
-    readyAt: null as number | null,
-    reloading: false,
-    ipcInactive: false,
+    if (life.readyAt !== null) refreshUi()
   }
   const states: ModuleState[] = modules.map((entry) => ({
     entry,
@@ -106,8 +123,99 @@ function run(win: Window, rawFacts: unknown): void {
     checks: null,
     active: null,
     off: null,
+    offText: SKIPPED_TEXT,
   }))
   let services: Services | null = null
+  let nav: NavEntry | null = null
+
+  const reload = () => win.location.reload()
+
+  const runModulesAgain = () => {
+    store.remove(KEY.safeMode)
+    store.set(KEY.pendingStarts, '0')
+    store.remove(KEY.noticeDismissed)
+    if (life.stopped === 'ask mode') store.set(KEY.approvedAppVersion, facts.appVersion)
+    reload()
+  }
+
+  const ownReports = (id: string) => reportLines.filter((line) => line.startsWith(`${id}:`) || line.startsWith(`${id}/`))
+
+  const runState = (state: ModuleState): RunState => {
+    if (!state.enabled) return { kind: 'off' }
+    if (life.stopped) return { kind: 'stopped' }
+    const id = state.entry.manifest.id
+    if (state.active) return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id }
+    if (!state.off) return { kind: 'checking' }
+    const failed = (state.checks ?? []).filter((c) => !c.pass).map((c) => skipLine(id, c))
+    const details = [...(failed.length > 0 ? failed : [`${id}: ${state.off}`]), ...ownReports(id)]
+    return { kind: 'skipped', text: state.offText, details }
+  }
+
+  const dirty = () => states.some((s) => {
+    const id = s.entry.manifest.id
+    if (wanted.modules[id] !== s.enabled) return true
+    return s.enabled && (s.entry.manifest.options ?? []).some((o) => wanted.options[`${id}:${o.id}`] !== settings.options[`${id}:${o.id}`])
+  })
+
+  const primaryLabel = (): string | null => {
+    if (life.stopped === 'ask mode') return 'Re-apply modules'
+    if (life.stopped) return 'Turn modules on again'
+    return dirty() ? 'Reload to apply' : null
+  }
+
+  const panel = createPanel(win, {
+    model: () => ({
+      versions: `bundle ${BUNDLE_VERSION} · hook ${facts.hookVersion}`,
+      status: statusLine(facts.appVersion, life.stopped, states.map(runState)),
+      readable: store.readable,
+      modules: states.map((s) => {
+        const { id, title, description, options } = s.entry.manifest
+        return {
+          id,
+          title,
+          description,
+          on: wanted.modules[id] ?? false,
+          run: life.stopped && wanted.modules[id] ? { kind: 'stopped' } : runState(s),
+          options: (options ?? []).map((o) => ({ id: o.id, title: o.title, on: wanted.options[`${id}:${o.id}`] ?? false })),
+        }
+      }),
+      mode: wanted.mode,
+      primary: primaryLabel(),
+    }),
+    setModule(id, on) {
+      wanted.modules[id] = on
+      store.set(moduleKey(id), on ? 'on' : 'off')
+    },
+    setOption(module, option, on) {
+      wanted.options[`${module}:${option}`] = on
+      store.set(optionKey(module, option), on ? 'on' : 'off')
+    },
+    setMode(mode) {
+      wanted.mode = mode
+      store.set(KEY.mode, mode)
+    },
+    runStockOnce() {
+      store.set(KEY.runStockOnce, '1')
+      reload()
+    },
+    primary() {
+      if (life.stopped) runModulesAgain()
+      else reload()
+    },
+    opened() {
+      coverCards(true)
+    },
+    closed() {
+      coverCards(false)
+      nav?.focus()
+    },
+  })
+  const notice = createNotice(win, store, facts.appVersion, BUNDLE_VERSION, () => panel.open())
+
+  const refreshUi = () => {
+    nav?.setAttention(life.ipcInactive || states.some((s) => runState(s).kind === 'skipped'))
+    panel.refresh()
+  }
 
   const summary = () => ({
     bundle: BUNDLE_VERSION,
@@ -125,7 +233,19 @@ function run(win: Window, rawFacts: unknown): void {
       startedAt,
       mountedAt: stats.mountedAt,
       mountedVia: stats.mountedVia,
+      firstPaintAt: firstPaintAt(win),
       readyAt: life.readyAt,
+      preMountSetterArmed: stats.steps.i18nSetter?.done ?? false,
+      settings: { mode: settings.mode, approvedAppVersion: settings.approvedAppVersion, readable: store.readable, modules: settings.modules, options: settings.options },
+      update,
+      ui: {
+        navEntry: nav?.present() ?? false,
+        attention: nav?.attention() ?? false,
+        panelOpen: panel.isOpen(),
+        notice: notice.shown(),
+        noticeDismissed: notice.dismissed(),
+        promptShown: update.promptShown,
+      },
       modules: Object.fromEntries(states.map((s) => [s.entry.manifest.id, {
         enabled: s.enabled,
         active: s.active,
@@ -140,7 +260,8 @@ function run(win: Window, rawFacts: unknown): void {
         fallbackWarningSeen: stats.fallbackWarningSeen,
         inactive: life.ipcInactive,
       },
-      notice: noticeShown.lines,
+      httpAnswered: stats.httpAnswered,
+      notice: notice.shown(),
       report: reportLines,
       steps: stats.steps,
       errors: stats.errors,
@@ -167,57 +288,88 @@ function run(win: Window, rawFacts: unknown): void {
     stats.errors.push('report object not defined')
   }
 
-  const stop = (reason: string, content: NoticeContent) => {
-    life.stopped = reason
-    step('stopped', true, reason)
-    showNotice(content)
+  const watch = installObserver(win, stats.errors)
+
+  const whenLayoutReady = (fn: () => void) => {
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      stop()
+      win.clearTimeout(timer)
+      try {
+        fn()
+      } catch (e) {
+        stats.errors.push('ui: ' + message(e))
+      }
+    }
+    const look = () => {
+      if (win.document.querySelector('.app-title-bar')) finish()
+    }
+    const stop = watch.onChange(look)
+    const timer = win.setTimeout(finish, LAYOUT_WAIT_MS)
+    look()
+  }
+  const showNotice = (content: NoticeContent) => whenLayoutReady(() => notice.show(content))
+
+  const stopReason = (): StopReason | null => {
+    if (settings.runStockOnce) return 'run stock once'
+    if (settings.safeMode || settings.pendingStarts >= 2) return 'crash-loop guard'
+    return update.kind === 'changed, asking' ? 'ask mode' : null
+  }
+
+  life.stopped = stopReason()
+  const cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
+  const plans = new Map(states.filter((s) => s.enabled && !life.stopped).map((s) => [s, registrationPlan(s.entry.manifest, cache?.modules[s.entry.manifest.id])]))
+  const captureBeforeMount = [...plans].some(([s, plan]) => needsAppBeforeMount(s.entry.manifest, plan))
+
+  const startUi = () => {
+    try {
+      nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => panel.open())
+      step('navEntry', nav.present())
+      refreshUi()
+    } catch (e) {
+      stats.errors.push('ui: ' + message(e))
+    }
+  }
+
+  const stopRun = (content: NoticeContent | null, afterMount?: () => void) => {
+    step('stopped', true, life.stopped ?? '')
+    vue = installVueCapture(win, watch, step, stats.errors, stats, false)
+    vue.onMounted(() => {
+      startUi()
+      if (content) showNotice(content)
+      if (afterMount) afterMount()
+    })
     info(win, summary())
   }
 
-  if (settings.runStockOnce) {
+  let vue: ReturnType<typeof installVueCapture>
+
+  if (life.stopped === 'run stock once') {
     store.remove(KEY.runStockOnce)
-    stop('run stock once', { lines: ['Running stock for this start.'] })
+    stopRun({ lines: ['Running without modranth for this start.'], alwaysShow: true })
     return
   }
 
-  if (settings.safeMode || settings.pendingStarts >= 2) {
+  if (life.stopped === 'crash-loop guard') {
     store.set(KEY.safeMode, '1')
-    stop('crash-loop guard', {
-      lines: ['Patches turned off after two starts that did not finish.'],
-      action: {
-        label: 'Turn patches on again',
-        run() {
-          store.remove(KEY.safeMode)
-          store.set(KEY.pendingStarts, '0')
-          win.location.reload()
-        },
-      },
+    stopRun({
+      lines: ['Modules are off because the app did not finish starting twice.'],
+      action: { label: 'Turn modules on again', run: runModulesAgain },
     })
     return
   }
   store.set(KEY.pendingStarts, String(settings.pendingStarts + 1))
 
-  const approved = settings.approvedAppVersion
-  if (approved === null) {
-    store.set(KEY.approvedAppVersion, facts.appVersion)
-  } else if (approved !== facts.appVersion) {
-    if (settings.mode === 'ask') {
-      const watch = installObserver(win, stats.errors)
-      let cleared = false
-      const clear = () => {
-        if (cleared) return
-        const app = win.document.querySelector('#app') as (Element & { __vue_app__?: unknown }) | null
-        if (!app || !app.__vue_app__) return
-        cleared = true
-        store.set(KEY.pendingStarts, '0')
-      }
-      watch.onChange(clear)
-      stop('ask mode', { lines: ['Update prompt comes in a later version; set mode to auto.'] })
-      return
-    }
-    store.set(KEY.approvedAppVersion, facts.appVersion)
-    life.versionChanged = true
+  if (life.stopped === 'ask mode') {
+    stopRun(null, () => {
+      store.set(KEY.pendingStarts, '0')
+      whenLayoutReady(() => showUpdatePrompt(win, update, states.filter((s) => s.enabled).length, runModulesAgain))
+    })
+    return
   }
+  if (settings.approvedAppVersion !== facts.appVersion) store.set(KEY.approvedAppVersion, facts.appVersion)
 
   const filter = installFetchFilter(win, stats, report)
   step('fetchFilter', !!filter, filter ? undefined : 'window.fetch missing')
@@ -225,19 +377,15 @@ function run(win: Window, rawFacts: unknown): void {
   step('warnWatch', !!health, health ? undefined : 'console.warn missing')
   const media = installMediaShim(win, stats)
   step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
-  const watch = installObserver(win, stats.errors)
-  const vue = installVueCapture(win, watch, step, stats.errors, stats)
+  vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
   const styles = installStyles(win, watch)
   const svc: Services = { win, facts, options: settings.options, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
   services = svc
-
-  const cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
   life.firstCheck = cache === null
 
-  for (const state of states) {
-    if (!state.enabled) continue
+  for (const [state, plan] of plans) {
     const manifest = state.entry.manifest
-    for (const id of registrationPlan(manifest, cache?.modules[manifest.id])) {
+    for (const id of plan) {
       const strategy = manifest.strategies.find((s) => s.id === id)
       const hooks = state.entry.code[id]
       if (!strategy || !hooks) {
@@ -265,28 +413,25 @@ function run(win: Window, rawFacts: unknown): void {
 
   const ipcHealthy = () => !!filter && stats.ipcSeen > 0 && !stats.fallbackWarningSeen
 
-  const turnOff = (state: ModuleState, why: string) => {
+  const turnOff = (state: ModuleState, why: string, text: string) => {
     for (const owner of state.owners.values()) dispose(owner)
     state.owners.clear()
     state.active = null
     state.off = why
+    state.offText = text
   }
 
   const noticeLines = (): string[] => {
     const lines: string[] = []
-    if (life.ipcInactive) lines.push('IPC filter inactive.')
+    if (life.ipcInactive) lines.push('Requests of the app cannot be filtered right now.')
     for (const state of states) {
-      if (!state.enabled || state.active) continue
-      const manifest = state.entry.manifest
-      lines.push(life.versionChanged ? `${manifest.title} is off: app version ${facts.appVersion} changed it.` : `${manifest.title} is off.`)
-      for (const c of state.checks ?? []) if (!c.pass) lines.push(skipLine(manifest.id, c))
-      if (!state.checks && state.off) lines.push(`${manifest.id}: ${state.off}`)
+      if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
+      else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
     }
-    lines.push(...reportLines)
     const verified = modules.flatMap((m) => m.manifest.verifiedOn)
     if (verified.length > 0 && facts.appVersion !== 'unknown') {
       const newest = verified.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b))
-      if (compareVersions(facts.appVersion, newest) > 0) lines.push(`This patch bundle was checked up to version ${newest}; run the installer again to get newer modules.`)
+      if (compareVersions(facts.appVersion, newest) > 0) lines.push(`These modules were checked up to version ${newest}. Run the installer again to get newer ones.`)
     }
     return lines
   }
@@ -297,24 +442,27 @@ function run(win: Window, rawFacts: unknown): void {
       if (life.readyAt === null) return
       for (const state of states) {
         const strategy = state.active ? state.entry.manifest.strategies.find((s) => s.id === state.active) : undefined
-        if (strategy && strategy.usesIpc) turnOff(state, 'IPC filter inactive')
+        if (strategy && strategy.usesIpc) turnOff(state, 'IPC filter inactive', IPC_TEXT)
       }
       showNotice({ lines: noticeLines() })
+      refreshUi()
     })
   }
 
   const checkAll = async () => {
     await delay(win, 0)
-    if (!ipcHealthy()) await waitUntil(win, () => stats.ipcSeen > 0 || stats.fallbackWarningSeen, IPC_WAIT_MS)
-    const healthy = ipcHealthy()
-    if (!healthy) life.ipcInactive = true
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
     const live = states.filter((s) => s.enabled)
     const needBundle = live.some((s) => s.entry.manifest.strategies.some((strategy) =>
       cache?.modules[s.entry.manifest.id]?.[strategy.id]?.pass !== false
-      && strategy.anchors.some((a) => isCachedKind(a) && !(describeAnchor(a) in text))))
+      && strategy.anchors.some((a) => (!a.os || a.os === facts.os) && isCachedKind(a) && !(describeAnchor(a) in text))))
+    if (needBundle) await afterFirstPaint(win)
+    if (!ipcHealthy()) await waitUntil(win, () => stats.ipcSeen > 0 || stats.fallbackWarningSeen, IPC_WAIT_MS)
+    const healthy = ipcHealthy()
+    if (!healthy) life.ipcInactive = true
     let bundle: BundleText | null = null
     if (needBundle && filter) {
+      step('bundleTextStart', true)
       bundle = await fetchBundleText(win.document, win.location.origin, filter.realFetch, win)
       step('bundleText', !!bundle, bundle ? `${bundle.js.length} js chars, ${bundle.css.length} css chars` : 'not readable')
     }
@@ -347,11 +495,11 @@ function run(win: Window, rawFacts: unknown): void {
       return outcome
     }
 
-    let reload = false
+    const wantReload: string[] = []
     const cachedModules: AnchorCache['modules'] = { ...(cache?.modules ?? {}) }
     for (const state of live) {
       const id = state.entry.manifest.id
-      const checks = evaluateStrategies(state.entry.manifest, cache?.modules[id], check, healthy, state.broken)
+      const checks = evaluateStrategies(state.entry.manifest, cache?.modules[id], check, healthy, state.broken, facts.os)
       state.checks = checks
       const decision = decide(checks, new Set(state.registered))
       for (const [sid, owner] of state.owners) {
@@ -360,26 +508,26 @@ function run(win: Window, rawFacts: unknown): void {
         state.owners.delete(sid)
       }
       state.active = decision.active
-      if (!decision.active) state.off = checks.some((c) => c.pass) ? 'passing strategy was not registered at document start' : 'no strategy passed'
+      if (!decision.active) {
+        state.off = checks.some((c) => c.pass) ? 'passing strategy was not registered at document start' : 'no strategy passed'
+        state.offText = !healthy && state.entry.manifest.strategies.some((s) => s.usesIpc) ? IPC_TEXT : state.broken.size > 0 ? ERROR_TEXT : SKIPPED_TEXT
+      }
       cachedModules[id] = { ...(cachedModules[id] ?? {}), ...cacheResults(checks) }
-      if (decision.reload || (!decision.active && checks.some((c) => c.pass))) reload = true
+      if (decision.reload || (!decision.active && checks.some((c) => c.pass))) wantReload.push(id)
     }
     step('anchorCheck', true)
 
-    const reloads = cache ? cache.reloads : 0
-    const next: AnchorCache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, reloads, text, modules: cachedModules }
-    if (reload && reloads < 1) {
-      next.reloads = reloads + 1
-      store.set(KEY.anchors, JSON.stringify(next))
+    const reloaded = cache ? cache.reloaded : []
+    const next: AnchorCache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, reloaded: [...new Set([...reloaded, ...wantReload])], text, modules: cachedModules }
+    store.set(KEY.anchors, JSON.stringify(next))
+    if (wantReload.some((id) => !reloaded.includes(id))) {
       store.set(KEY.pendingStarts, '0')
-      life.reloading = true
-      step('reload', true, 'provisional registrations without a passing strategy')
+      step('reload', true, `registrations without a passing strategy: ${wantReload.join(', ')}`)
       info(win, { ...summary(), reload: true })
-      win.location.reload()
+      reload()
       return
     }
-    if (reload) report('reload skipped: this bundle already reloaded once for this app version')
-    store.set(KEY.anchors, JSON.stringify(next))
+    for (const id of wantReload) report(`${id}: reload skipped, already reloaded once for this app version`)
 
     for (const state of live) {
       if (!state.active) continue
@@ -390,7 +538,7 @@ function run(win: Window, rawFacts: unknown): void {
         hooks.ready(createReadyApi(svc, owner))
       } catch (e) {
         report(`${state.entry.manifest.id}: ready failed (${message(e)})`)
-        turnOff(state, 'ready failed: ' + message(e))
+        turnOff(state, 'ready failed: ' + message(e), ERROR_TEXT)
       }
     }
 
@@ -398,10 +546,12 @@ function run(win: Window, rawFacts: unknown): void {
     life.readyAt = now()
     step('ready', true)
     showNotice({ lines: noticeLines() })
+    refreshUi()
     info(win, summary())
   }
 
   vue.onMounted(() => {
+    win.setTimeout(startUi, 0)
     checkAll().catch((e) => {
       stats.errors.push('anchorCheck: ' + message(e))
     })

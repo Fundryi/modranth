@@ -1,0 +1,38 @@
+{
+  "id": "plus-upsell",
+  "title": "Hide Modrinth+ upgrade prompts",
+  "description": "No upgrade link in the sidebar and the account menu.",
+  "default": "on",
+  "verifiedOn": [
+    "0.25.0"
+  ],
+  "options": [
+    {
+      "id": "badgeLink",
+      "title": "Also remove the link from the Modrinth+ badge on profiles",
+      "default": false
+    }
+  ],
+  "strategies": [
+    {
+      "id": "links",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "https://modrinth.plus?app"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.nav.upgrade-to-modrinth-plus"
+        },
+        {
+          "kind": "text",
+          "value": "data-button-menu-submenu-item"
+        }
+      ],
+      "stylesheet": "links.css"
+    }
+  ]
+}

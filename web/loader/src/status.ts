@@ -1,0 +1,35 @@
+import { moduleCount } from './update.ts'
+
+export const SKIPPED_TEXT = 'Skipped: this app version changed something this module needs.'
+
+export type RunState =
+  | { kind: 'active'; fallback: boolean }
+  | { kind: 'skipped'; text: string; details: string[] }
+  | { kind: 'off' }
+  | { kind: 'checking' }
+  | { kind: 'stopped' }
+
+export type StopReason = 'run stock once' | 'crash-loop guard' | 'ask mode' | 'loader error'
+
+export interface StatusLine {
+  text: string
+  warn: boolean
+}
+
+const STOPPED_TEXT: Record<StopReason, string> = {
+  'run stock once': 'running without modranth for this start',
+  'crash-loop guard': 'modules are off after two starts that did not finish',
+  'ask mode': 'modules are off until you re-apply them',
+  'loader error': 'modules are off after an error',
+}
+
+export function statusLine(appVersion: string, stopped: StopReason | null, runs: RunState[]): StatusLine {
+  const app = `Modrinth App ${appVersion}`
+  if (stopped) return { text: `${app} · ${STOPPED_TEXT[stopped]}`, warn: true }
+  if (runs.some((r) => r.kind === 'checking')) return { text: `${app} · checking modules`, warn: false }
+  const skipped = runs.filter((r) => r.kind === 'skipped').length
+  if (skipped > 0) return { text: `${app} · ${moduleCount(skipped)} skipped`, warn: true }
+  const active = runs.filter((r) => r.kind === 'active').length
+  if (active === 0) return { text: `${app} · all modules are turned off`, warn: false }
+  return { text: `${app} · ${active === runs.length ? 'all modules' : moduleCount(active)} running`, warn: false }
+}

@@ -7,8 +7,11 @@ export const KEY = {
   safeMode: 'modranth:safeMode',
   runStockOnce: 'modranth:runStockOnce',
   anchors: 'modranth:anchors',
-  seenVersion: 'modranth:seenVersion',
+  noticeDismissed: 'modranth:noticeDismissed',
 } as const
+
+export const moduleKey = (module: string) => `modranth:module:${module}`
+export const optionKey = (module: string, option: string) => `modranth:module:${module}:${option}`
 
 export interface StrategyResult {
   pass: boolean
@@ -18,7 +21,7 @@ export interface StrategyResult {
 export interface AnchorCache {
   appVersion: string
   bundleVersion: string
-  reloads: number
+  reloaded: string[]
   text: Record<string, boolean>
   modules: Record<string, Record<string, StrategyResult>>
 }
@@ -30,12 +33,13 @@ export interface Settings {
   safeMode: boolean
   runStockOnce: boolean
   anchors: AnchorCache | null
-  seenVersion: string | null
+  noticeDismissed: string | null
   modules: Record<string, boolean>
   options: Record<string, boolean>
 }
 
 export interface Store {
+  readable: boolean
   get(key: string): string | null
   set(key: string, value: string): void
   remove(key: string): void
@@ -50,6 +54,7 @@ export function openStore(win: Window): Store {
   }
   const own = (key: string) => key.startsWith('modranth:')
   return {
+    readable: storage !== null,
     get(key) {
       if (!storage || !own(key)) return null
       try {
@@ -106,8 +111,8 @@ export function parseAnchorCache(raw: string | null): AnchorCache | null {
       }
       modules[id] = out
     }
-    const reloads = typeof value.reloads === 'number' && Number.isInteger(value.reloads) && value.reloads >= 0 ? value.reloads : 0
-    return { appVersion: value.appVersion, bundleVersion: value.bundleVersion, reloads, text, modules }
+    const reloaded = Array.isArray(value.reloaded) ? value.reloaded.filter((id): id is string => typeof id === 'string') : []
+    return { appVersion: value.appVersion, bundleVersion: value.bundleVersion, reloaded, text, modules }
   } catch {
     return null
   }
@@ -118,13 +123,12 @@ export function readSettings(store: Store, manifests: ModuleManifest[]): Setting
   const pending = store.get(KEY.pendingStarts)
   const pendingNumber = pending !== null && /^\d{1,6}$/.test(pending) ? Number(pending) : 0
   const approved = store.get(KEY.approvedAppVersion)
-  const seen = store.get(KEY.seenVersion)
   const modules: Record<string, boolean> = {}
   const options: Record<string, boolean> = {}
   for (const manifest of manifests) {
-    modules[manifest.id] = onOff(store.get(`modranth:module:${manifest.id}`), manifest.default === 'on')
+    modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), manifest.default === 'on')
     for (const option of manifest.options ?? []) {
-      options[`${manifest.id}:${option.id}`] = onOff(store.get(`modranth:module:${manifest.id}:${option.id}`), option.default)
+      options[`${manifest.id}:${option.id}`] = onOff(store.get(optionKey(manifest.id, option.id)), option.default)
     }
   }
   return {
@@ -134,7 +138,7 @@ export function readSettings(store: Store, manifests: ModuleManifest[]): Setting
     safeMode: store.get(KEY.safeMode) === '1',
     runStockOnce: store.get(KEY.runStockOnce) === '1',
     anchors: parseAnchorCache(store.get(KEY.anchors)),
-    seenVersion: seen && seen.length > 0 ? seen : null,
+    noticeDismissed: store.get(KEY.noticeDismissed),
     modules,
     options,
   }

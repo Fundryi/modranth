@@ -1,4 +1,5 @@
 import type { LoaderStats, ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
+import { bottomFadeNeeded, sidebarViewport, trackBottomFade } from '../shared/sidebar-fade.ts'
 import manifest from './manifest.json'
 
 const SIDEBAR_QUERY = '(min-width: 1136px)'
@@ -31,28 +32,6 @@ function answerAdCommands(api: StartApi): void {
   for (const name of quietCommands) api.answerIpc(`plugin:ads|${name}`, () => ({ value: null }))
   api.answerIpc('plugin:ads|should_show_ads_consent_popup', () => ({ value: false }))
   api.replaceMediaQuery(SIDEBAR_QUERY, 'not all')
-}
-
-function sidebarViewport(): Element | null {
-  const host = document.querySelector('.app-sidebar .app-sidebar-scrollable')
-  if (!host) return null
-  return host.querySelector('[data-overlayscrollbars-viewport]') || host
-}
-
-function bottomFadeNeeded(viewport: Element): boolean {
-  const scrollHeight = viewport.scrollHeight
-  const clientHeight = viewport.clientHeight
-  return scrollHeight > clientHeight + 1 && viewport.scrollTop < scrollHeight - clientHeight - 1
-}
-
-function trackBottomFade(api: StartApi): void {
-  api.markData('fade', () => {
-    const fade = document.querySelector('.app-sidebar .sidebar-scroll-fade.bottom-0')
-    const viewport = sidebarViewport()
-    if (!fade || !viewport) return null
-    const watch = viewport.firstElementChild ? [viewport, viewport.firstElementChild] : [viewport]
-    return { element: fade, value: bottomFadeNeeded(viewport) ? '1' : '0', watch }
-  })
 }
 
 type Check = { actual: unknown; expected: unknown; ok: boolean | null; [extra: string]: unknown }
@@ -211,7 +190,7 @@ const pin: StrategyHooks = {
 const ipcCss: StrategyHooks = {
   documentStart(api) {
     answerAdCommands(api)
-    trackBottomFade(api)
+    trackBottomFade(api, 'fade')
   },
   snapshot,
 }

@@ -1,0 +1,34 @@
+{
+  "id": "nags",
+  "title": "Hide surveys and campaign banners",
+  "description": "No survey popups and no fundraiser cards. Announcements and server notices stay.",
+  "default": "on",
+  "verifiedOn": [
+    "0.25.0"
+  ],
+  "options": [
+    {
+      "id": "intercom",
+      "title": "Also hide the support chat bubble on Hosting pages",
+      "default": false
+    }
+  ],
+  "strategies": [
+    {
+      "id": "quiet",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "https://api.modrinth.com/v2/surveys"
+        },
+        {
+          "kind": "text",
+          "value": "Tally.openPopup"
+        }
+      ],
+      "stylesheet": "nags.css"
+    }
+  ]
+}

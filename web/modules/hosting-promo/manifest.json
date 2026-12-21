@@ -1,0 +1,100 @@
+{
+  "id": "hosting-promo",
+  "title": "Hide Hosting promotion",
+  "description": "Hides the Hosting button when you have no server. When you are signed in, this takes effect after the app has loaded your server list.",
+  "default": "on",
+  "verifiedOn": [
+    "0.25.0"
+  ],
+  "options": [
+    {
+      "id": "newServerButton",
+      "title": "Also hide the New server button in your server list",
+      "default": false
+    },
+    {
+      "id": "medalUpgrade",
+      "title": "Also hide the upgrade button and countdown on Medal trial servers",
+      "default": false
+    }
+  ],
+  "strategies": [
+    {
+      "id": "owned-servers",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "to:`/hosting/manage`",
+          "bundleOnly": true
+        },
+        {
+          "kind": "text",
+          "value": "app-grid-navbar"
+        },
+        {
+          "kind": "route",
+          "path": "/hosting/manage"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:auth",
+          "fields": [
+            "user",
+            "isReady"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "list:()=>[`servers`]",
+          "bundleOnly": true
+        },
+        {
+          "kind": "text",
+          "value": "lucide-log-in"
+        },
+        {
+          "kind": "text",
+          "value": "ad-parent"
+        },
+        {
+          "kind": "i18n",
+          "id": "servers.list-empty.new-server-button"
+        },
+        {
+          "kind": "i18n",
+          "id": "servers.manage.new-server-button"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-default-content"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "paddingBottom:`calc(1rem + ${",
+          "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "height:`calc(2rem + ${",
+          "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-scroll-fade"
+        }
+      ],
+      "stylesheet": "hosting.css"
+    }
+  ]
+}

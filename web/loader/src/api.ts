@@ -1,4 +1,6 @@
-export type Anchor =
+export type Os = 'windows' | 'macos' | 'linux'
+
+export type Anchor = { os?: Os; bundleOnly?: boolean } & (
   | { kind: 'ipc'; command: string }
   | { kind: 'i18n'; id: string }
   | { kind: 'route'; path: string }
@@ -7,11 +9,13 @@ export type Anchor =
   | { kind: 'text'; value: string }
   | { kind: 'provide'; key: string; fields: string[] }
   | { kind: 'media'; query: string }
+)
 
 export interface StrategyManifest {
   id: string
   usesIpc: boolean
   usesInternals: boolean
+  needsAppBeforeMount?: boolean
   anchors: Anchor[]
   stylesheet?: string
 }
@@ -35,7 +39,7 @@ export interface ModuleManifest {
 export interface Facts {
   hookVersion: string
   appVersion: string
-  os: 'windows' | 'macos' | 'linux'
+  os: Os
 }
 
 export interface IpcCall {
@@ -61,6 +65,7 @@ export interface StartApi {
   pinComputed(target: unknown, value: unknown, label?: string): boolean
   wrapGlobal(name: string, wrap: (real: unknown) => unknown): void
   markData(name: string, compute: () => DataMark | null): void
+  addStyle(css: string): void
 }
 
 export interface ReadyApi extends StartApi {
@@ -68,10 +73,14 @@ export interface ReadyApi extends StartApi {
   t(id: string): string
   router: {
     beforeEach(guard: (to: { path: string; name?: string | symbol }) => string | void): () => void
+    replace(path: string): void
   }
-  queryData<T>(key: readonly unknown[]): T | undefined
+  queryListLength(key: readonly unknown[], field: string): number | null
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
+  onDomChange(fn: () => void): () => void
+  currentPath(): string
   markHidden(find: () => Element[], tag: string): void
+  markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void
 }
@@ -88,6 +97,7 @@ export interface LoaderStats {
   ipcSeen: number
   ipcAnswered: Record<string, number>
   ipcPassedThrough: Record<string, number>
+  httpAnswered: Record<string, number>
   fallbackWarningSeen: boolean
   mediaQueries: Record<string, { count: number; shimmed: boolean }>
   mountedAt: number | null

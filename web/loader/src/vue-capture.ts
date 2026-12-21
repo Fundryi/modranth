@@ -31,7 +31,7 @@ export function provideSymbol(key: string): symbol {
   return Symbol.for(key)
 }
 
-export function installVueCapture(win: Window, watch: DomWatch, step: (name: string, done: boolean, reason?: string) => void, errors: string[], record: { mountedAt: number | null; mountedVia: string | null }): VueCapture {
+export function installVueCapture(win: Window, watch: DomWatch, step: (name: string, done: boolean, reason?: string) => void, errors: string[], record: { mountedAt: number | null; mountedVia: string | null }, captureBeforeMount: boolean): VueCapture {
   const registrations: Registration[] = []
   const mountedListeners: Array<(via: string) => void> = []
   const firedValues = new Map<symbol, Record<string, unknown>>()
@@ -133,7 +133,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
     step('mountWrap', true)
   }
 
-  try {
+  const armI18nSetter = () => {
     Object.defineProperty(Object.prototype, I18N_KEY, {
       configurable: true,
       enumerable: false,
@@ -150,9 +150,16 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
         }
       },
     })
-    step('i18nSetter', true, 'armed')
-  } catch (e) {
-    step('i18nSetter', false, String(e))
+  }
+  if (captureBeforeMount) {
+    try {
+      armI18nSetter()
+      step('i18nSetter', true, 'armed')
+    } catch (e) {
+      step('i18nSetter', false, String(e))
+    }
+  } else {
+    step('i18nSetter', false, 'not needed')
   }
 
   watch.onChange(() => {

@@ -1,0 +1,35 @@
+{
+  "id": "news",
+  "title": "Hide news",
+  "description": "No news cards in the sidebar. The feed also carries real product news.",
+  "default": "off",
+  "verifiedOn": [
+    "0.25.0"
+  ],
+  "strategies": [
+    {
+      "id": "empty-feed",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "https://modrinth.com/news/feed/articles.json"
+        },
+        {
+          "kind": "component",
+          "name": "news-sidebar"
+        },
+        {
+          "kind": "text",
+          "value": "sidebar-default-content"
+        },
+        {
+          "kind": "text",
+          "value": "sidebar-divider"
+        }
+      ],
+      "stylesheet": "news.css"
+    }
+  ]
+}

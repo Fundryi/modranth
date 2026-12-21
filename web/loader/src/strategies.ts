@@ -1,4 +1,4 @@
-import type { Anchor, ModuleManifest } from './api.ts'
+import type { Anchor, ModuleManifest, Os } from './api.ts'
 import { describeAnchor, type AnchorOutcome } from './anchors.ts'
 import type { StrategyResult } from './settings.ts'
 
@@ -20,6 +20,10 @@ export function registrationPlan(manifest: ModuleManifest, cached: Record<string
   return ids.filter((id) => cached[id]?.pass !== false).slice(0, 1)
 }
 
+export function needsAppBeforeMount(manifest: ModuleManifest, plan: string[]): boolean {
+  return manifest.strategies.some((s) => s.needsAppBeforeMount === true && plan.includes(s.id))
+}
+
 export function failureText(anchor: Anchor, reason: string): string {
   return reason === 'not found' ? `anchor ${describeAnchor(anchor)} not found` : `anchor ${describeAnchor(anchor)}: ${reason}`
 }
@@ -30,6 +34,7 @@ export function evaluateStrategies(
   check: (anchor: Anchor) => AnchorOutcome,
   ipcHealthy: boolean,
   broken: Map<string, string>,
+  os: Os,
 ): StrategyCheck[] {
   return manifest.strategies.map((strategy): StrategyCheck => {
     const known = cached?.[strategy.id]
@@ -38,6 +43,7 @@ export function evaluateStrategies(
     if (why) return { id: strategy.id, pass: false, failed: why, transient: true }
     if (strategy.usesIpc && !ipcHealthy) return { id: strategy.id, pass: false, failed: 'IPC filter inactive', transient: true }
     for (const anchor of strategy.anchors) {
+      if (anchor.os && anchor.os !== os) continue
       const outcome = check(anchor)
       if (!outcome.pass) {
         return { id: strategy.id, pass: false, failed: failureText(anchor, outcome.reason), transient: outcome.reason === 'bundle text not readable' }

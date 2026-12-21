@@ -89,6 +89,13 @@ class Anchors(unittest.TestCase):
         self.assertEqual(scan({"src/promotion.vue": "<template/>"}, anchors, "source"), [[], ["https://e.example/a"]])
         self.assertEqual(scan({"src/other.js": "__name:\"promo\""}, anchors[:1], "bundle"), [['__name:"promotion"']])
 
+    def test_bundle_only_is_skipped_in_source_and_checked_in_bundle(self):
+        anchors = [{"kind": "text", "value": "a:`b`", "bundleOnly": True}]
+        self.assertEqual(scan({"src/a.ts": "x"}, anchors, "source"), [None])
+        self.assertEqual(uc.result_cell(None), "bundle only: checked with --bundle")
+        self.assertEqual(scan({"assets/a.js": "x"}, anchors, "bundle"), [["a:`b`"]])
+        self.assertEqual(scan({"assets/a.js": "{a:`b`}"}, anchors, "bundle"), [[]])
+
 
 if __name__ == "__main__":
     unittest.main()
