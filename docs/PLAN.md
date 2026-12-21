@@ -80,7 +80,7 @@ No dates and no estimates.
 - [ ] Module `ads`: `web/modules/ads/manifest.json`, `index.ts`, `pin.css`, `ipc-css.css`, including the padding reset selector read from the live DOM.
 - [ ] Anchor test: one test file for anchor matching against a fixture of bundle strings, `web/loader/test/anchors.test.ts`.
 
-**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no consent popup, sidebar 300 px; the notice reports strategy `pin`; with the `pin` anchors broken on purpose (a test build with a wrong provide key) the result is the same except the download panel height and the panel reports `ipc-css`.
+**Done when:** in the VM on the current app version, signed in (free) and signed out: no ad webview, no slot, no leftover padding, spacer or forced fade, no consent popup, sidebar 300 px, full-height download panel, and nothing that shows first and vanishes; screenshots at window widths below and above 1136 px show the sidebar and download panel laid out as if the ad never existed; the notice reports strategy `pin`. With the `pin` anchors broken on purpose (a test build with a wrong provide key) the screenshots are the same and the panel reports `ipc-css`; with an `ipc-css` layout anchor also broken, the module is off, the app shows its stock layout after one reload, and the notice says so.
 
 **Leaves out:** other modules, settings panel, ask mode, CLI.
 

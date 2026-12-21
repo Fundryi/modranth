@@ -26,10 +26,11 @@ This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md)
 7. The patcher never reads or writes the app's user data: profiles, worlds, accounts, `app.db`, files in the app data folder, and the app's own `localStorage` keys and feature flags.
 8. Our own settings and state live in the webview's `localStorage` under the prefix `modranth:`; that is our data stored beside the app's, not the app's data.
 9. Promotion modules change local display only: no faked account state, no call that writes to Modrinth's servers (`dismissNotice`, survey dismissal and similar).
-10. The critical announcement channel (`appCriticalAnnouncement.json`) is never hidden, by default or by option [P23].
-11. Telemetry is never added and never ported from the extension [E10].
-12. Platforms: every OS the app ships for, in the order of [PLAN.md](PLAN.md).
-13. The repository is public: no personal data, no upstream source or binaries, no Modrinth branding assets.
+10. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and nothing that shows first and vanishes. A module that cannot reach that on the running app version stays off and the app shows its stock layout.
+11. The critical announcement channel (`appCriticalAnnouncement.json`) is never hidden, by default or by option [P23].
+12. Telemetry is never added and never ported from the extension [E10].
+13. Platforms: every OS the app ships for, in the order of [PLAN.md](PLAN.md).
+14. The repository is public: no personal data, no upstream source or binaries, no Modrinth branding assets.
 
 ## Promotion removal
 

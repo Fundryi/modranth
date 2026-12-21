@@ -3,6 +3,8 @@ vendor/
 .wt/
 
 target/
+bin/
+release/
 node_modules/
 dist/
 build/
