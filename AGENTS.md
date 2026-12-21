@@ -43,5 +43,8 @@ Every claim a decision rests on has a row in `docs/recon/SOURCES.md` (id, title 
 - No code comments, except one line where removing it would let someone break something critical that no name or test can express.
 - A patch must fail closed: when its anchor in the app is missing or changed, it skips itself and reports that, and the app keeps running unpatched for that feature.
 - Every patch is independent: its own on/off switch, its own anchors, no shared state with another patch.
+- No resident process: no service, scheduled task, login item, file watcher or tray helper. Our code runs inside the app's own process, or as a short-lived process when the user starts the app or when an update is installed.
+- After the app updates itself, the next start detects that the copy is unpatched or changed and re-applies, automatically or after asking, as the user set it. This holds for every start route: shortcut, `modrinth://` link, `.mrpack` file, the updater's relaunch.
+- Modifying the app's own program files is allowed. The user can always return to the stock app.
 - The patcher never modifies user data of the Modrinth App (profiles, worlds, accounts, database).
 - Prefer a real run over test code. Add a test only for anchor matching and for parsing of formats owned by upstream.
