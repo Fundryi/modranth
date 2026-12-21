@@ -79,7 +79,10 @@
       "globs": [
         "apps/app-frontend/src/App.vue",
         "apps/app-frontend/src/app/shell/sidebar/promotion.vue",
+        "packages/ui/src/components/user/UserBadge.vue",
         "packages/ui/src/components/user/UserBadges.vue",
+        "packages/ui/src/components/base/buttons/TeleportOverflowMenu.vue",
+        "packages/ui/src/components/base/buttons/button-menu/button-menu.ts",
         "packages/ui/src/layouts/shared/user-profile/layout.vue",
         "packages/ui/src/components/base/buttons/button-menu/ButtonMenuItem.vue"
       ]

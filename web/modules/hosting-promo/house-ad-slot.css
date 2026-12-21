@@ -4,3 +4,4 @@
 .sidebar-default-content>section:is([style*="(0px + 1rem)"],[style*="(1rem + 0px)"]){padding-bottom:.5rem!important}
 .app-sidebar .sidebar-scroll-fade.bottom-0:is([style*="(0px + 2rem)"],[style*="(2rem + 0px)"]){height:2rem!important}
 .app-sidebar .sidebar-scroll-fade.bottom-0:not([data-modranth-slotfade="1"]){opacity:0!important}
+.overflow-y-auto.overscroll-contain[style*="max-height"][style*="250px"]{max-height:min(32rem,max(0px,calc(100dvh - 8rem)))!important}

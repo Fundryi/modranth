@@ -1,0 +1,1 @@
+html:not(.modranth-hosting-decided) .app-grid-navbar:not(:has(svg.lucide-log-in)) a.nav-button[href="/hosting/manage"]{display:flex!important}

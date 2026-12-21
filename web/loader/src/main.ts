@@ -142,7 +142,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   const runState = (state: ModuleState): RunState => {
     if (!state.enabled) return { kind: 'off' }
-    if (life.stopped) return { kind: 'stopped' }
+    if (life.stopped) return { kind: 'stopped', reason: life.stopped }
     const id = state.entry.manifest.id
     if (state.active) return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id }
     if (!state.off) return { kind: 'checking' }
@@ -175,7 +175,7 @@ function run(win: Window, rawFacts: unknown): void {
           title,
           description,
           on: wanted.modules[id] ?? false,
-          run: life.stopped && wanted.modules[id] ? { kind: 'stopped' } : runState(s),
+          run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((o) => ({ id: o.id, title: o.title, on: wanted.options[`${id}:${o.id}`] ?? false })),
         }
       }),
@@ -379,7 +379,7 @@ function run(win: Window, rawFacts: unknown): void {
   step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
   vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
   const styles = installStyles(win, watch)
-  const svc: Services = { win, facts, options: settings.options, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
+  const svc: Services = { win, facts, options: settings.options, store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
   services = svc
   life.firstCheck = cache === null
 

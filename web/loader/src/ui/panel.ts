@@ -1,4 +1,4 @@
-import type { RunState, StatusLine } from '../status.ts'
+import { idleText, type RunState, type StatusLine } from '../status.ts'
 import { closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
 
 const CSS = `
@@ -90,7 +90,6 @@ export interface Panel {
   isOpen(): boolean
 }
 
-const IDLE_TEXT = 'on, not running on this app version'
 const EDGE_TOLERANCE = 1
 
 export function createPanel(win: Window, actions: PanelActions): Panel {
@@ -110,8 +109,8 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
     const nameId = `name-${module.id}`
     const aboutId = `about-${module.id}`
     const idleId = `idle-${module.id}`
-    const idleText = el(doc, 'span', { attrs: { id: idleId } })
-    idleText.hidden = true
+    const idleNote = el(doc, 'span', { attrs: { id: idleId } })
+    idleNote.hidden = true
     const toggle = el(doc, 'button', { class: 'switch', attrs: { type: 'button', role: 'switch', 'aria-labelledby': nameId, 'aria-describedby': `${idleId} ${aboutId}` } })
     const metaText = el(doc, 'span')
     const details = el(doc, 'button', { class: 'details', text: 'Details', attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': `details-${module.id}` } })
@@ -139,9 +138,9 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       on = next.on
       toggle.setAttribute('aria-checked', String(on))
       const run = next.run
-      const idle = on && (run.kind === 'skipped' || run.kind === 'stopped')
-      toggle.classList.toggle('idle', idle)
-      idleText.textContent = idle ? IDLE_TEXT : ''
+      const idle = on ? idleText(run) : null
+      toggle.classList.toggle('idle', idle !== null)
+      idleNote.textContent = idle ?? ''
       const text = run.kind === 'active' ? (run.fallback ? 'Active (fallback)' : 'Active') : run.kind === 'skipped' ? run.text : run.kind === 'checking' ? 'Checking' : run.kind === 'stopped' ? 'Not running' : 'Off'
       metaText.textContent = text
       metaText.className = run.kind === 'skipped' ? 'warn' : ''
@@ -162,7 +161,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
           el(doc, 'p', { class: 'quiet', text: module.description, attrs: { id: aboutId } }),
         ]),
         toggle,
-        idleText,
+        idleNote,
       ]),
       meta,
       raw,

@@ -1,7 +1,7 @@
 {
   "id": "hosting-promo",
   "title": "Hide Hosting promotion",
-  "description": "Hides the Hosting button when you have no server. When you are signed in, this takes effect after the app has loaded your server list.",
+  "description": "Hides the Hosting button unless your account has a server; if your server list cannot be loaded, the button is shown.",
   "default": "on",
   "verifiedOn": [
     "0.25.0"
@@ -92,6 +92,17 @@
           "os": "linux",
           "kind": "text",
           "value": "sidebar-scroll-fade"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "overflow-y-auto overscroll-contain"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "?250:0}px",
+          "bundleOnly": true
         }
       ],
       "stylesheet": "hosting.css"

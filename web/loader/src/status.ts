@@ -7,7 +7,7 @@ export type RunState =
   | { kind: 'skipped'; text: string; details: string[] }
   | { kind: 'off' }
   | { kind: 'checking' }
-  | { kind: 'stopped' }
+  | { kind: 'stopped'; reason: StopReason }
 
 export type StopReason = 'run stock once' | 'crash-loop guard' | 'ask mode' | 'loader error'
 
@@ -21,6 +21,19 @@ const STOPPED_TEXT: Record<StopReason, string> = {
   'crash-loop guard': 'modules are off after two starts that did not finish',
   'ask mode': 'modules are off until you re-apply them',
   'loader error': 'modules are off after an error',
+}
+
+const IDLE_TEXT: Record<StopReason, string> = {
+  'run stock once': 'on, paused until the next start',
+  'crash-loop guard': 'on, paused: patches are turned off',
+  'ask mode': 'on, waiting for your answer',
+  'loader error': 'on, not running',
+}
+
+export function idleText(run: RunState): string | null {
+  if (run.kind === 'stopped') return IDLE_TEXT[run.reason]
+  if (run.kind !== 'skipped') return null
+  return run.text === SKIPPED_TEXT ? 'on, not running on this app version' : 'on, not running'
 }
 
 export function statusLine(appVersion: string, stopped: StopReason | null, runs: RunState[]): StatusLine {

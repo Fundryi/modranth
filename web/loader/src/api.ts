@@ -58,6 +58,7 @@ export interface DataMark {
 export interface StartApi {
   facts: Facts
   option(id: string): boolean
+  remembered(name: string): boolean
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
   answerHttp(url: string, body: unknown): void
   replaceMediaQuery(query: string, replacement: string): void
@@ -76,9 +77,12 @@ export interface ReadyApi extends StartApi {
     replace(path: string): void
   }
   queryListLength(key: readonly unknown[], field: string): number | null
+  queryFailed(key: readonly unknown[]): boolean
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
   onDomChange(fn: () => void): () => void
   currentPath(): string
+  remember(name: string, on: boolean): void
+  after(ms: number, fn: () => void): () => void
   markHidden(find: () => Element[], tag: string): void
   markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
