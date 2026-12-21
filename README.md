@@ -6,7 +6,7 @@ Not affiliated with or endorsed by Modrinth.
 
 ## Status
 
-Scoping. Nothing to install yet.
+Scoping is complete. Building has not started; there is nothing to install yet.
 
 ## Goals
 
@@ -17,9 +17,12 @@ Scoping. Nothing to install yet.
 
 ## Documents
 
+- `docs/SCOPE.md` what is in and out, feature list, platforms
+- `docs/DESIGN.md` architecture, hook, loader, module contract, open tests
+- `docs/PLAN.md` phases P0 to P7
 - `docs/recon/` research reports and the source register
 - `AGENTS.md` project rules
 
 ## License
 
-Set before the first release.
+AGPL-3.0-or-later.
