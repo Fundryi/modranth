@@ -1,0 +1,47 @@
+# modranth
+
+Modular patcher for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). It adds optional features to the app a user already has, and re-applies them after the app updates itself. Targets every platform the Modrinth App ships for: Windows, macOS, Linux.
+
+Status: scoping. No patcher code exists yet. Plan and findings live in `docs/`.
+
+## Layout
+
+| Path | Content | In Git |
+|---|---|---|
+| `docs/recon/` | Research reports and the source register `SOURCES.md` | Yes |
+| `docs/` | Scope, design and plan documents | Yes |
+| `vendor/` | Local clones of upstream repos, read-only reference | Never |
+| `.local/` | Machine-specific notes, state, analysis of a local install, scratch | Never |
+
+## This repo will be public
+
+Treat every tracked file as published.
+
+- No real names, private emails, hostnames, IPs, usernames, account names, tokens or machine-specific paths in tracked files. Write install locations as platform variables (`%LOCALAPPDATA%`, `~/Library`, `~/.local/share`).
+- Anything measured on a real machine (paths, logs, dumps, window state, databases) stays in `.local/`. Before a finding moves into `docs/`, rewrite it with generic paths and invented values.
+- Commit our own work only. Never commit upstream source, upstream binaries, extracted app assets or third-party packages. Reference them by repo and commit in the pin table below.
+- Never commit Modrinth branding assets (logos, icons, wordmark).
+- Before every commit, read `git status` and `git diff --cached` for the points above.
+- Commit author is the GitHub noreply address. No AI attribution in commits, code or docs.
+- Never open issues, pull requests or comments on upstream repos.
+
+## Upstream pins
+
+| Upstream | Local path | Commit | Date |
+|---|---|---|---|
+| `modrinth/code` | `vendor/modrinth-code` | `1fad8eee0be88505f431da6b37ae1d5e187e521b` | 2026-12-21 |
+| `creeperkatze/modrinth-extras` | `vendor/modrinth-extras` | `1d4b0994f447d6869043612e96382e6cb8eaca08` | 2026-12-19 |
+
+Update a pin in the same commit as the work that relies on the newer upstream.
+
+## Research
+
+Every claim a decision rests on has a row in `docs/recon/SOURCES.md` (id, title and URL, kind, grade, source date, date checked, what it supports, status). Reports cite the row id next to the claim. A source that turns out wrong stays in the register, marked wrong.
+
+## Code
+
+- No code comments, except one line where removing it would let someone break something critical that no name or test can express.
+- A patch must fail closed: when its anchor in the app is missing or changed, it skips itself and reports that, and the app keeps running unpatched for that feature.
+- Every patch is independent: its own on/off switch, its own anchors, no shared state with another patch.
+- The patcher never modifies user data of the Modrinth App (profiles, worlds, accounts, database).
+- Prefer a real run over test code. Add a test only for anchor matching and for parsing of formats owned by upstream.
