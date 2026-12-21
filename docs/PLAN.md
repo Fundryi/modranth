@@ -109,8 +109,8 @@ No dates and no estimates.
 - [x] Notice placed under the app's title bar; it never covers the window buttons.
 - [x] First check moved off the first-paint path: the bundle text is read only after the app's first paint; timings are in the report object.
 - [ ] First-start timing measured again in the VM against stock.
-- [x] `hosting-promo` nav button: hidden when signed out; signed in it stays until the app itself has loaded the server list, then hidden for that document when the list is empty; in doubt it shows. `plus-upsell`: a divider in the avatar menu left doubled or dangling by the hidden upgrade entry is hidden with it.
-- [ ] Live check of the items that need an account (avatar menu, a user with and without servers, the time the Hosting button shows before the list is loaded, server list options, server survey, Medal trial, Intercom). They are built from the shipped bundle and source and wait for a test account.
+- [x] `hosting-promo` nav button: hidden before first paint, shown once the app's own server list holds a server, or in doubt (list request failed, no list after 10 seconds, a server page opened); one remembered value shows it to owners from the first paint. `plus-upsell`: a divider in the avatar menu left doubled or dangling by the hidden upgrade entry is hidden with it.
+- [ ] Live check of the items that need an account (avatar menu, a user with and without servers, when the Hosting button appears for an owner on the first and on later starts, server list options, server survey, Medal trial, Intercom). They are built from the shipped bundle and source and wait for a test account.
 
 **Done when:** in the VM every item of SCOPE's promotion tables behaves as its default says, each option works, the panel shows every module with its strategy; after a real app update in auto mode the modules run and in ask mode the page stays stock until "Re-apply", then reloads with modules; a module that throws on purpose trips the crash-loop guard after two starts; safe start runs the app stock.
 
@@ -120,16 +120,22 @@ No dates and no estimates.
 
 **Goal:** a user can install, check, and remove modranth on Windows with one command each.
 
+**Status:** built; run against a stand-in app folder only; VM acceptance pending. No release is made.
+
 **Entry condition:** P2 done; OW1 answered.
 
 **Settles:** T6 and T7 again with the release build.
 
-- [ ] `crates/cli/`: `install`, `status`, `uninstall`, `uninstall --forget-settings`, `safe-start on|off`; install discovery; running-app check by image path; Smart App Control check; `install.json`.
+- [x] `crates/cli/`: `install`, `status`, `uninstall`, `uninstall --forget-settings`, `safe-start on|off`; install discovery; running-app check by image path; Smart App Control check; `install.json`.
 - [ ] arm64 build of the DLL and the CLI.
 - [ ] Signing step if OW1 gave a certificate.
-- [ ] Release packaging into `release/` (untracked): CLI, DLLs, `modranth.js`, licence, `NOTICE`.
-- [ ] User docs: `README.md` install, update, safe start, removal, the Smart App Control limit.
+- [x] Version marker in the hook DLL, so the CLI recognises it without `install.json`.
+- [x] Release packaging into `release/` (untracked), x64: `scripts/package-windows.ps1` (CLI, DLL, `modranth.js`, README, licence, third-party notices; `NOTICE` once the file exists).
+- [x] User docs in the release folder: `crates/cli/release-readme-windows.txt` (install, update, safe start, removal, the Smart App Control limit).
+- [ ] The same in `README.md`, when there is something to download.
+- [ ] VM acceptance of the release folder with the real app: every command, a real app update, both removal ways, a foreign `pdh.dll`, the refusals.
 - [ ] Clean VM run from download to uninstall; then the first run on a real install after the owner's go (OW2).
+- [ ] The release itself: archive and upload.
 
 **Done when:** on a clean VM, `install` then a start shows the patched app; `status` reports correctly; an app update keeps it working; `uninstall` leaves the install folder exactly as the official installer left it.
 
