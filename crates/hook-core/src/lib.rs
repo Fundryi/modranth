@@ -70,12 +70,46 @@ pub fn decide(command_line: &str, safe_start: bool) -> Outcome {
     }
 }
 
+pub enum CommandLog<'a> {
+    Full(&'a str),
+    Summary(&'a str),
+}
+
+impl fmt::Display for CommandLog<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CommandLog::Full(line) => write!(f, "cmd={}", single_line(line)),
+            CommandLog::Summary(line) => write!(
+                f,
+                "args={} helper={}",
+                if has_arguments(line) {
+                    "present"
+                } else {
+                    "none"
+                },
+                if is_helper(line) { "yes" } else { "no" }
+            ),
+        }
+    }
+}
+
+pub fn has_arguments(command_line: &str) -> bool {
+    let line = command_line.trim_start();
+    let rest = match line.strip_prefix('"') {
+        Some(quoted) => quoted.split_once('"').map_or("", |(_, rest)| rest),
+        None => line
+            .split_once(char::is_whitespace)
+            .map_or("", |(_, rest)| rest),
+    };
+    !rest.trim().is_empty()
+}
+
 pub struct LogLine<'a> {
     pub unix_millis: u64,
     pub pid: u32,
     pub parent_pid: Option<u32>,
     pub image: &'a str,
-    pub command_line: &'a str,
+    pub command: CommandLog<'a>,
     pub proxy: &'a str,
     pub outcome: Outcome,
 }
@@ -87,14 +121,14 @@ impl fmt::Display for LogLine<'_> {
             .map_or_else(|| "?".to_owned(), |p| p.to_string());
         write!(
             f,
-            "{} pid={} ppid={} proxy={} {} image={} cmd={}",
+            "{} pid={} ppid={} proxy={} {} image={} {}",
             utc_timestamp(self.unix_millis),
             self.pid,
             parent,
             self.proxy,
             self.outcome,
             single_line(self.image),
-            single_line(self.command_line),
+            self.command,
         )
     }
 }
@@ -198,5 +232,5 @@ pub fn append_bounded(path: &Path, line: &str, limit: u64) -> io::Result<()> {
     file.read_to_end(&mut tail)?;
     let start = tail.iter().position(|&b| b == b'\n').map_or(0, |i| i + 1);
     drop(file);
-    fs::write(path, &tail[start..])
+    fs::write(path, tail.get(start..).unwrap_or_default())
 }

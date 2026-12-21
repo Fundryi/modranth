@@ -27,7 +27,7 @@ fn main() {
     }
 
     let proxy = env::var("MODRANTH_PROXY")
-        .unwrap_or_else(|_| "bcrypt".to_owned())
+        .unwrap_or_else(|_| "pdh".to_owned())
         .trim_end_matches(".dll")
         .to_ascii_lowercase();
     if proxy.is_empty() || !proxy.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {

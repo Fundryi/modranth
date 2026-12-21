@@ -821,11 +821,11 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hook-core"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "hook-windows"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hook-core",
  "windows-sys 0.101.0",
@@ -1583,17 +1583,19 @@ dependencies = [
 
 [[package]]
 name = "proto-host"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "windows-sys 0.101.0",
 ]
 
 [[package]]
 name = "proto-webview"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "hook-core",
  "tao",
+ "webview2-com",
+ "windows",
  "windows-sys 0.101.0",
  "wry",
 ]

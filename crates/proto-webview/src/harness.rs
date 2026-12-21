@@ -81,7 +81,7 @@ const PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><script>
 })();
 </script></head><body>proto</body></html>"#;
 
-enum UserEvent {
+pub enum UserEvent {
     Report(String),
 }
 
@@ -230,6 +230,7 @@ pub fn run() {
     let mut windows: Vec<Window> = Vec::new();
     let mut webviews: Vec<WebView> = Vec::new();
     let mut reports = 0usize;
+    let legacy = std::env::args().any(|a| a == crate::legacy::SWITCH);
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -271,6 +272,20 @@ pub fn run() {
                                 println!("error: webview second: {e}");
                                 finish(4);
                             }
+                        }
+                        windows.push(window);
+                    }
+                    3 if legacy => {
+                        let Some(window) = hidden_window(target, "proto legacy") else {
+                            println!("error: window");
+                            finish(4);
+                        };
+                        let started = webviews
+                            .first()
+                            .is_some_and(|main| crate::legacy::start(main, &window, proxy.clone()));
+                        if !started {
+                            println!("error: legacy controller");
+                            finish(4);
                         }
                         windows.push(window);
                     }

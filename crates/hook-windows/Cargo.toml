@@ -8,6 +8,9 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+proto = []
+
 [dependencies]
 hook-core.workspace = true
 

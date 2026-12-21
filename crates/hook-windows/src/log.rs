@@ -3,13 +3,26 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use hook_core::{LOG_LIMIT, append_bounded, utc_timestamp};
 
-pub const FOLDER_NAME: &str = "modranth-proto";
-const LOG_FILE: &str = "log.txt";
+#[cfg(not(feature = "proto"))]
+mod names {
+    pub const FOLDER: &str = "modranth";
+    pub const LOG: &str = "hook.log";
+    pub const BUNDLE: &str = "modranth.js";
+}
+
+#[cfg(feature = "proto")]
+mod names {
+    pub const FOLDER: &str = "modranth-proto";
+    pub const LOG: &str = "log.txt";
+    pub const BUNDLE: &str = "probe.js";
+}
+
+pub use names::BUNDLE as BUNDLE_FILE;
 
 pub fn folder() -> Option<PathBuf> {
     Some(hook_core::our_folder(
         &PathBuf::from(std::env::var_os("LOCALAPPDATA")?),
-        FOLDER_NAME,
+        names::FOLDER,
     ))
 }
 
@@ -21,7 +34,7 @@ pub fn now_millis() -> u64 {
 
 pub fn line(text: &str) {
     if let Some(folder) = folder() {
-        let _ = append_bounded(&folder.join(LOG_FILE), text, LOG_LIMIT);
+        let _ = append_bounded(&folder.join(names::LOG), text, LOG_LIMIT);
     }
 }
 

@@ -20,7 +20,6 @@ static SCRIPT: OnceLock<Option<Vec<u16>>> = OnceLock::new();
 
 const CREATE_ENV_EXPORT: &[u8] = b"CreateWebViewEnvironmentWithOptionsInternal\0";
 const RUNTIME_DLL: &str = "embeddedbrowserwebview.dll";
-const PROBE_FILE: &str = "probe.js";
 const RT_VERSION: usize = 16;
 
 type GetProcAddressFn = unsafe extern "system" fn(*mut c_void, *const u8) -> usize;
@@ -139,28 +138,30 @@ unsafe extern "system" fn env_completed_invoke(
     env: *mut c_void,
 ) -> HRESULT {
     unsafe {
-        if hr >= 0 && !env.is_null() {
+        let env10 = (hr >= 0 && !env.is_null())
+            .then(|| com::query_interface(env, &com::IID_ENVIRONMENT10))
+            .flatten();
+        if let Some(env10) = env10 {
             let slot3 = com::patch_slot(
                 env,
                 com::SLOT_ENV_CREATE_CONTROLLER,
                 hook_create_controller as *const () as usize,
                 &ORIG_CREATE_CONTROLLER,
             );
-            let (env10, slot21) = match com::query_interface(env, &com::IID_ENVIRONMENT10) {
-                Some(env10) => {
-                    let patched = com::patch_slot(
-                        env10,
-                        com::SLOT_ENV10_CREATE_CONTROLLER_WITH_OPTIONS,
-                        hook_create_controller_with_options as *const () as usize,
-                        &ORIG_CREATE_CONTROLLER_WITH_OPTIONS,
-                    );
-                    com::release(env10);
-                    (env10 as usize, patched.to_string())
-                }
-                None => (0, "skipped(no Environment10)".to_owned()),
-            };
+            let slot21 = com::patch_slot(
+                env10,
+                com::SLOT_ENV10_CREATE_CONTROLLER_WITH_OPTIONS,
+                hook_create_controller_with_options as *const () as usize,
+                &ORIG_CREATE_CONTROLLER_WITH_OPTIONS,
+            );
+            com::release(env10);
             log::step(&format!(
-                "env_ready hr={:#010x} env={env:p} patch_slot3={slot3} env10={env10:#x} patch_slot21={slot21}",
+                "env_ready hr={:#010x} env={env:p} patch_slot3={slot3} env10={env10:p} patch_slot21={slot21}",
+                hr as u32
+            ));
+        } else if hr >= 0 && !env.is_null() {
+            log::step(&format!(
+                "env_ready hr={:#010x} env={env:p} skipped: no Environment10",
                 hr as u32
             ));
         } else {
@@ -359,7 +360,7 @@ fn script() -> Option<&'static [u16]> {
 }
 
 fn load_script() -> Option<Vec<u16>> {
-    let path = log::folder()?.join(PROBE_FILE);
+    let path = log::folder()?.join(log::BUNDLE_FILE);
     let source = std::fs::read(&path).ok()?;
     let app_version = app_version();
     let facts = hook_core::facts_json(env!("CARGO_PKG_VERSION"), app_version.as_deref());

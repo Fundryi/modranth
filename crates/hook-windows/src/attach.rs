@@ -2,7 +2,9 @@ use std::ffi::OsString;
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::OsStringExt;
 
-use hook_core::{LogLine, Outcome, SAFE_START_ENV, SAFE_START_FILE, decide, safe_start_requested};
+use hook_core::{
+    CommandLog, LogLine, Outcome, SAFE_START_ENV, SAFE_START_FILE, decide, safe_start_requested,
+};
 use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
@@ -39,7 +41,10 @@ pub fn on_process_attach() {
             pid: std::process::id(),
             parent_pid: parent_pid(),
             image: &image,
-            command_line: &command_line,
+            #[cfg(feature = "proto")]
+            command: CommandLog::Full(&command_line),
+            #[cfg(not(feature = "proto"))]
+            command: CommandLog::Summary(&command_line),
             proxy: crate::PROXY_NAME,
             outcome,
         }
