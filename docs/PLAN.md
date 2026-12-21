@@ -92,24 +92,27 @@ No dates and no estimates.
 
 **Goal:** all v1 modules, the settings panel and update handling work in the VM.
 
+**Status:** built; the VM acceptance run is in progress, signed out. Items that need an account are not seen live yet.
+
 **Entry condition:** P1 done.
 
 **Settles:** T15, T16, T18, T19.
 
-- [ ] `web/modules/plus-upsell/` (manifest, index, css; option `badgeLink`).
-- [ ] `web/modules/hosting-promo/` (cache class, router guard, empty-state hide; options `newServerButton`, `medalUpgrade`).
-- [ ] `web/modules/nags/` (surveys answer, Tally accessor, banner rule; option `intercom`).
-- [ ] `web/modules/news/` (default off).
-- [ ] Settings panel: `web/loader/src/panel.ts` and the left-nav entry.
-- [ ] Update check and ask prompt: `web/loader/src/update.ts`.
+- [x] `web/modules/plus-upsell/` (manifest, index, css; option `badgeLink`).
+- [x] `web/modules/hosting-promo/` (root class from account state and server count, router guard, empty-state hide; options `newServerButton`, `medalUpgrade`).
+- [x] `web/modules/nags/` (surveys answer, Tally accessor, banner rule; option `intercom`).
+- [x] `web/modules/news/` (default off).
+- [x] Settings panel and left-nav entry: `web/loader/src/ui/panel.ts`, `ui/nav.ts`, `status.ts`.
+- [x] Update check and ask prompt: `web/loader/src/update.ts`.
 - [x] Crash-loop guard and run-stock-once in `main.ts` (built and passed in P1).
 - [x] Safe start in `hook-core` (env var and marker; built and passed in P1).
-- [ ] Notice placed under the app's title bar; it never covers the window buttons.
-- [ ] First-start timing measured again: nothing of ours delays the app's first paint, and the first check stays off that path; timings recorded in the report object.
-- [ ] `hosting-promo` nav button: hidden when signed out and when the servers cache holds no server, shown only once it holds one (hidden before first paint, revealed later, never the reverse). `plus-upsell`: a divider in the avatar menu left doubled or dangling by the hidden upgrade entry is hidden with it.
-- [ ] Items that need an account (avatar menu, a user with and without servers, Medal trial, Intercom) are built from the shipped bundle and source; they get their live check when a test account is available.
+- [x] Notice placed under the app's title bar; it never covers the window buttons.
+- [x] First check moved off the first-paint path: the bundle text is read only after the app's first paint; timings are in the report object.
+- [ ] First-start timing measured again in the VM against stock.
+- [x] `hosting-promo` nav button: hidden when signed out; signed in it stays until the app itself has loaded the server list, then hidden for that document when the list is empty; in doubt it shows. `plus-upsell`: a divider in the avatar menu left doubled or dangling by the hidden upgrade entry is hidden with it.
+- [ ] Live check of the items that need an account (avatar menu, a user with and without servers, the time the Hosting button shows before the list is loaded, server list options, server survey, Medal trial, Intercom). They are built from the shipped bundle and source and wait for a test account.
 
-**Done when:** in the VM every item of SCOPE's promotion tables behaves as its default says, each option works, the panel shows every module with its strategy; after a real app update in auto mode the modules run and in ask mode the page stays stock until Yes, then reloads with modules; a module that throws on purpose trips the crash-loop guard after two starts; safe start runs the app stock.
+**Done when:** in the VM every item of SCOPE's promotion tables behaves as its default says, each option works, the panel shows every module with its strategy; after a real app update in auto mode the modules run and in ask mode the page stays stock until "Re-apply", then reloads with modules; a module that throws on purpose trips the crash-loop guard after two starts; safe start runs the app stock.
 
 **Leaves out:** installer, release, other OSes.
 
@@ -202,7 +205,7 @@ No dates and no estimates.
 | COM hook point not reachable from the static WebView2 loader | P0 | T4 | In-process CDP (T5) with owner decision on the port, or the exe-asset patch |
 | Smart App Control or antivirus blocks the unsigned DLL | P0, P3 | T6, T7, user reports | Signing (OW1); the CLI refuses on Smart App Control machines |
 | Vue or vue-i18n internals change in an app update | any update | `pin` strategy reports skipped | `ipc-css` strategy keeps `ads` complete |
-| Tauri changes its IPC protocol, or the app switches to the postMessage path | any update | "IPC filter inactive" notice, IPC anchors fail | Modules without IPC keep running; `ads` needs a new strategy |
+| Tauri changes its IPC protocol, or the app switches to the postMessage path | any update | Notice "Requests of the app cannot be filtered right now.", IPC anchors fail | Modules without IPC keep running; `ads` needs a new strategy |
 | Anchors renamed in a minor release (about every two to four weeks) | any update | Skipped modules in the notice | User runs the installer again for a newer bundle |
 | macOS re-patch refused or races the relaunch | P6 | T21, T23 | Wrapper app design of report 08 |
 | Linux desktops that ignore `mimeapps.list` | P4 | T20 | Documented limit, alias option |

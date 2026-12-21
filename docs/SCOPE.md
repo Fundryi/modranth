@@ -25,8 +25,8 @@ This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md)
 6. The hook fails closed too: on any native error it does nothing more and the app starts stock.
 7. The patcher never reads or writes the app's user data: profiles, worlds, accounts, `app.db`, files in the app data folder, and the app's own `localStorage` keys and feature flags.
 8. Our own settings and state live in the webview's `localStorage` under the prefix `modranth:`; that is our data stored beside the app's, not the app's data.
-9. Promotion modules change local display only: no faked account state, no call that writes to Modrinth's servers (`dismissNotice`, survey dismissal and similar).
-10. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and nothing that shows first and vanishes. A module that cannot reach that on the running app version stays off and the app shows its stock layout.
+9. Promotion modules change local display only: no faked account state, no call that writes to Modrinth's servers (`dismissNotice`, survey dismissal and similar). Modules make no network requests. In particular no module requests the user's server list, because that response carries SFTP credentials for every server [K65]; modules read only whether the app's own loaded list is present and how many entries it has.
+10. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and nothing that shows first and vanishes. A module that cannot reach that on the running app version stays off and the app shows its stock layout. One accepted exception: for a signed-in user without a server the Hosting nav button (C2) stays until the app has loaded the empty server list.
 11. The critical announcement channel (`appCriticalAnnouncement.json`) is never hidden, by default or by option [P23].
 12. Telemetry is never added and never ported from the extension [E10].
 13. Platforms: every OS the app ships for, in the order of [PLAN.md](PLAN.md).
@@ -34,7 +34,7 @@ This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md)
 
 ## Promotion removal
 
-Defaults: **on** = active after install; **opt-in** = off until the user turns it on; **never hidden** = no switch exists. Item ids (A1, B1, ...) follow report 07.
+Defaults: **on** = active after install; **opt-in** = off until the user turns it on; **option** = a checkbox under its module, off until the user turns it on; **never hidden** = no switch exists. Item ids (A1, B1, ...) follow report 07.
 
 ### Module `ads`
 
@@ -50,8 +50,8 @@ Defaults: **on** = active after install; **opt-in** = off until the user turns i
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
 | B1 sidebar link | "Upgrade to Modrinth+" above the ad slot | on | CSS on `a[href="https://modrinth.plus?app"]`; also gone with `ads` | [P2][K1] |
-| B2 account menu | "Upgrade to Modrinth+" entry in the avatar menu | on | Same CSS rule; a divider left doubled or dangling by the hidden entry is hidden with it | [P1][K5] |
-| B4 profile badge link | "Modrinth+ Member" badge tooltip links to the Plus page | opt-in (link only; the badge stays, it is a true fact) | Drop the badge link by CSS | [P8] |
+| B2 account menu | "Upgrade to Modrinth+" entry in the avatar menu | on | Same CSS rule; a divider left doubled or dangling by the hidden entry is hidden with it; keyboard navigation of the menu skips the hidden entry | [P1][K5][K66] |
+| B4 profile badge link | "Modrinth+ Member" badge tooltip links to the Plus page | option `badgeLink` (the badge stays, it is a true fact) | The link is made inert by CSS, not removed; its line in the tooltip is hidden by i18n text | [P8] |
 
 ### Module `hosting-promo`
 
@@ -59,29 +59,29 @@ Keeps Hosting fully usable for people who own or share a server.
 
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
-| C1 house ad | "Get your next server on Modrinth." picture in the ad slot | on | Gone with `ads`; own CSS rule when `ads` is off | [P2][K1] |
-| C2 nav button | "Modrinth Hosting" button in the left nav, for everyone | on: hidden when signed out or without a server; shown once the cache holds a server | Root class from the `['servers']` query cache plus CSS; hidden before first paint and revealed later, never the reverse | [P1][P12][K1][K29] |
-| C3 sales page | Empty-state sales page on the route `/hosting/manage/` for users without a server | on | Router guard to `/` when the cache says no servers; DOM hide by i18n text as backstop | [P10][K1][K35] |
-| C4 "New server" button | Buy button in the Hosting list header (owners only) | opt-in (hiding it makes owners buy on the website) | DOM hide by i18n text, header only | [P10][K35] |
-| C5 purchase flow | Plan, region and payment dialogs | on (implicit) | Unreachable once C2, C3 and C4 are hidden | [P10] |
-| C6 Medal trial upgrade | "Upgrade" button and countdown on free Medal trial servers | opt-in (the trial server is suspended without an upgrade) | DOM hide | [P10][P13] |
-| C7 "Share servers" popup | One-off update popup with a "Get a server" link (dormant on 0.25.0) | on | No rule in v1; a display rule is added when a release reuses the pattern; never the app's `localStorage` key | [P16] |
+| C1 house ad | "Get your next server on Modrinth." picture in the ad slot | on | Gone with `ads`. With `ads` off: Windows and macOS hide only the picture, because the native ad covers the slot; Linux, which has no native ad, collapses the slot with its paddings and fade | [P2][D1][K1] |
+| C2 nav button | "Modrinth Hosting" button in the left nav, for everyone | on: hidden when signed out; signed in it stays until the app itself has loaded the server list, then it is hidden for that document when the list is empty; in doubt it shows; nothing is remembered across starts | Root class plus CSS, from the app's account state and the length of its `['servers']` query | [P1][P12][K1][K29][K67] |
+| C3 sales page | Empty-state sales page on the route `/hosting/manage/` for users without a server | on, by the same rule as C2: signed out, or once the app has loaded an empty list | Router guard and redirect to `/`; DOM hide by i18n text as backstop | [P10][K1][K35] |
+| C4 "New server" button | Buy button in the Hosting list header (owners only) | option `newServerButton` (hiding it makes owners buy on the website) | DOM hide by i18n text, header only | [P10][K35] |
+| C5 purchase flow | Plan, region and payment dialogs | no rule of its own | Not reachable from the list page once C2 and C3 apply. A signed-in user can reach it until the app has loaded an empty list; server owners keep it through C4 | [P10] |
+| C6 Medal trial upgrade | "Upgrade" button and countdown on free Medal trial servers | option `medalUpgrade` (the trial server is suspended without an upgrade) | CSS on the Medal listing and countdown | [P10][P13] |
+| C7 "Share servers" popup | One-off update popup with a "Get a server" link (dormant on 0.25.0) | no rule in v1 | A display rule is added when a release reuses the pattern; never the app's `localStorage` key | [P16] |
 
 ### Module `nags`
 
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
 | D1 survey popup | Tally survey card at the bottom right (Windows only) | on | Answer `https://api.modrinth.com/v2/surveys` with `[]` | [P5][K1][K6] |
-| D2 server survey | A Tally popup that opens by itself on a Hosting server page | on | `window.Tally` accessor whose `openPopup` does nothing | [P13][K1][K12] |
-| D3 Intercom | Support chat bubble on Hosting pages | opt-in (it is the only in-app support chat) | CSS on the launcher selectors the app itself uses | [P17][K36] |
-| D4 campaign banner | Fundraiser card in the sidebar (expired by date in 0.25.0) | on | CSS `:has` on the banner's `aria-label` | [P6][K33] |
+| D2 server survey | A Tally popup that opens by itself on a Hosting server page | on | `window.Tally` accessor whose `openPopup` does nothing and calls no callback, so no dismissal is sent | [P13][K1][K12] |
+| D3 Intercom | Support chat bubble on Hosting pages | option `intercom` (it is the only in-app support chat) | CSS on the launcher selectors the app itself uses | [P17][K36] |
+| D4 campaign banner | Fundraiser card in the sidebar (expired by date in 0.25.0) | on | CSS `:has` on the banner's `aria-label`, its divider included | [P6][K33] |
 | D5 marketing toasts | None found | - | - | [P1] |
 
 ### Module `news`
 
 | Item | What the user sees today | Default | Control point | Sources |
 |---|---|---|---|---|
-| E1 news sidebar | Four news cards and "View all news"; the feed mixes product news and marketing | off, opt-in (own switch; the feed also carries real product news) | Answer `https://modrinth.com/news/feed/articles.json` with `{"articles":[]}` | [P7][P21][K1][K32] |
+| E1 news sidebar | Four news cards and "View all news"; the feed mixes product news and marketing | off, opt-in (own switch; the feed also carries real product news) | Answer `https://modrinth.com/news/feed/articles.json` with `{"articles":[]}`; a divider left dangling is hidden | [P7][P21][K1][K32] |
 
 ### Never hidden
 

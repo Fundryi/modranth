@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/hook-core", "crates/hook-windows", "crates/proto-host", "crates/proto-webview"]
+members = ["crates/cli", "crates/hook-core", "crates/hook-windows", "crates/proto-host", "crates/proto-webview"]
 
 [workspace.package]
 version = "0.1.0"
