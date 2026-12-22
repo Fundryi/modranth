@@ -363,7 +363,11 @@ fn load_script() -> Option<Vec<u16>> {
     let path = log::folder()?.join(log::BUNDLE_FILE);
     let source = std::fs::read(&path).ok()?;
     let app_version = app_version();
-    let facts = hook_core::facts_json(env!("CARGO_PKG_VERSION"), app_version.as_deref());
+    let facts = hook_core::facts_json(
+        env!("CARGO_PKG_VERSION"),
+        app_version.as_deref(),
+        "windows",
+    );
     let wrapped = hook_core::wrap_script(&String::from_utf8_lossy(&source), &facts)?;
     log::step(&format!(
         "script_loaded bytes={} app_version={}",
