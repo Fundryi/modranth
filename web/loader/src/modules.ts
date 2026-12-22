@@ -39,6 +39,18 @@ import activityCss from '../../modules/activity/activity.css'
 import linksCode from '../../modules/version-links/index.ts'
 import linksManifest from '../../modules/version-links/manifest.json'
 import linksCss from '../../modules/version-links/links.css'
+import actionsCode from '../../modules/quick-actions/index.ts'
+import actionsManifest from '../../modules/quick-actions/manifest.json'
+import actionsCss from '../../modules/quick-actions/quick-actions.css'
+import layoutCode from '../../modules/sidebar-layout/index.ts'
+import layoutManifest from '../../modules/sidebar-layout/manifest.json'
+import layoutCss from '../../modules/sidebar-layout/sidebar-layout.css'
+import translationCode from '../../modules/translation/index.ts'
+import translationManifest from '../../modules/translation/manifest.json'
+import translationCss from '../../modules/translation/translation.css'
+import snowCode from '../../modules/snow/index.ts'
+import snowManifest from '../../modules/snow/manifest.json'
+import snowCss from '../../modules/snow/snow.css'
 
 export const modules: ModuleEntry[] = [
   { manifest: adsManifest as ModuleManifest, code: adsCode, stylesheets: { 'pin.css': adsPinCss, 'ipc-css.css': adsIpcCss } },
@@ -54,4 +66,8 @@ export const modules: ModuleEntry[] = [
   { manifest: cardsManifest as ModuleManifest, code: cardsCode, stylesheets: { 'cards.css': cardsCss }, extra: true },
   { manifest: activityManifest as ModuleManifest, code: activityCode, stylesheets: { 'activity.css': activityCss }, extra: true },
   { manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss }, extra: true },
+  { manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss }, extra: true },
+  { manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss }, extra: true },
+  { manifest: translationManifest as ModuleManifest, code: translationCode, stylesheets: { 'translation.css': translationCss }, extra: true },
+  { manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: { 'snow.css': snowCss }, extra: true },
 ]

@@ -187,7 +187,11 @@ function ready(api: ReadyApi): void {
       view = createMenu(element, opener, place.title, { follow: toggleFollow, toggle: toggleCollection, openCollections: () => api.openExternal(COLLECTIONS_PAGE), leave: close })
       const onPointer = (event: Event) => {
         const target = event.target as Node
-        if (!element.contains(target) && !opener.contains(target)) close()
+        if (element.contains(target) || opener.contains(target)) return
+        close()
+        api.after(0, () => {
+          if (document.activeElement === document.body && opener.isConnected) opener.focus({ preventScroll: true })
+        })
       }
       const onKey = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return
