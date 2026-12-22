@@ -44,12 +44,16 @@ const versionPage: StrategyHooks = {
       key: () => shown.version,
       place() {
         if (!links) return null
-        const heading = [...document.querySelectorAll('h2')].find((h) => h.textContent?.trim() === links?.versionNumber.trim())
-        if (!heading) return null
         const back = document.querySelector(BACK_LINK)
-        if (back?.parentElement?.contains(heading)) return { parent: back.parentElement, before: back.nextSibling }
-        if (!missingReported) app.report('link to all versions not found on the version page')
-        missingReported = true
+        const heading = [...document.querySelectorAll('h2')].find((h) => h.textContent?.trim() === links?.versionNumber.trim())
+        if (heading && back?.parentElement?.contains(heading)) return { parent: back.parentElement, before: back.nextSibling }
+        const besideBack = [...(back?.parentElement?.children ?? [])].some((e) => e !== back && !e.hasAttribute('data-modranth-island'))
+        const loaded = heading || besideBack || [...document.querySelectorAll('h3')].some((h) => h.textContent?.trim() === app.t('version.section.compatibility'))
+        if (loaded && !missingReported) {
+          missingReported = true
+          report.lastError = heading ? 'link to all versions not found on the version page' : 'heading with the version number not found on the version page'
+          app.report(report.lastError)
+        }
         return null
       },
       render(element, onUnmount) {
@@ -86,6 +90,7 @@ const versionPage: StrategyHooks = {
       if (version === shown.version && project === shown.project) return
       shown = { project, version }
       links = null
+      missingReported = false
       island.refresh()
       if (version) void load(shown)
     }
