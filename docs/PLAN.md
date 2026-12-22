@@ -63,7 +63,7 @@ Accepted with the real app in a test VM:
 
 Open:
 
-- [x] `uninstall` after the app folder was moved, renamed or uninstalled (DESIGN, "Back to stock"): tested against a fake install; the VM run follows with the final package.
+- [x] `uninstall` after the app folder was moved or renamed, or the app was removed (DESIGN, "Back to stock"); update from an older modranth [K76].
 - [ ] The refusals for Smart App Control and a wrong architecture on a real system (T6).
 - [ ] arm64 build of the DLL and the CLI.
 - [ ] Signing, if OW1 gives a certificate.
@@ -100,7 +100,7 @@ Open:
 - [x] Anchors checked against 0.25.0 and 0.25.1.
 - [x] Windows: each module alone and all together; switched off, no trace is left.
 - [x] All twelve on: no measurable difference in start time [K75].
-- [ ] Each module with an anchor broken on purpose, in the real app.
+- [x] Each module with its anchors broken on purpose, at the start and later on a page: off or named in the notice, the page as stock [K76]. The later case of `notifications` and `quick-actions` needs an account.
 - [ ] Dragging the window by its title bar while `snow` runs.
 - [ ] `notifications` and `quick-actions` with an account.
 - [ ] A real translation, on a machine where the web view offers one.

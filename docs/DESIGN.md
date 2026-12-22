@@ -476,7 +476,7 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 
 On Linux nothing of ours is ever in the app's place. When the app file is gone, `uninstall` removes everything as usual and says that nothing is left in the app. On both systems `uninstall --app` accepts another place than the one in `install.json` once that one is gone.
 
-Tested against a fake install, not yet in a VM.
+Tested with the real app [K76].
 
 **Our settings on uninstall.** The `modranth:` keys live in the app's webview storage, which the CLI does not touch. They are inert once the hook is gone: the app never reads them. Only a script inside the app can reach them, so removing them takes two commands with one app start between them:
 
