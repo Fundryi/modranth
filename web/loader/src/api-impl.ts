@@ -64,7 +64,28 @@ export function dispose(owner: Owner): void {
   }
 }
 
+const SESSION_COMMAND = /^plugin:(http\|fetch|mr-auth\|)/
+const CLIENT_ERRORS = ['ModrinthApiError', 'ModrinthServerError']
+const CODE_ERRORS = ['TypeError', 'SyntaxError', 'ReferenceError', 'RangeError']
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function clientError(e: unknown): Error {
+  const { name, statusCode, originalError } = (e ?? {}) as { name?: unknown; statusCode?: unknown; originalError?: { name?: unknown } }
+  if (typeof statusCode === 'number') return new RequestError(statusCode, message(e))
+  const fromNetwork = CLIENT_ERRORS.includes(String(name)) && !CODE_ERRORS.includes(String(originalError?.name))
+  return fromNetwork ? new RequestError(0, message(e)) : new Error(message(e))
+}
+
+function removable(owner: Owner, stop: () => void): () => void {
+  const once = () => {
+    const index = owner.disposers.indexOf(once)
+    if (index >= 0) owner.disposers.splice(index, 1)
+    stop()
+  }
+  owner.disposers.push(once)
+  return once
+}
 
 function withoutCredentials(key: string): string {
   if (key === CLIENT_KEY) throw new Error('the client of the app is only reachable through callClient')
@@ -128,6 +149,7 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       return services.store.get(optionKey(owner.module, name)) === '1'
     },
     answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void {
+      if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not answered by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.answerIpc(command, answer, label))
     },
@@ -155,15 +177,14 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       }, () => services.win.performance.now())
     },
     wrapGlobal(name: string, wrap: (real: unknown) => unknown): void {
+      if (name === 'fetch') throw new Error('window.fetch can carry the session of the app and is not wrapped by modules')
       add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${e instanceof Error ? e.message : String(e)})`)))
     },
     markData(name: string, compute: () => DataMark | null): void {
       add(markData(services.win, services.watch, name, compute, services.errors))
     },
     addStyle(css: string): () => void {
-      const remove = services.styles.add(css)
-      add(remove)
-      return remove
+      return removable(owner, services.styles.add(css))
     },
   }
 }
@@ -257,9 +278,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     try {
       return await request()
     } catch (e) {
-      const status = (e as { statusCode?: unknown } | null)?.statusCode
-      if (status === 429) services.rateLimit.pause()
-      throw new RequestError(typeof status === 'number' ? status : 0, message(e))
+      const error = clientError(e)
+      if (error instanceof RequestError && error.status === 429) services.rateLimit.pause()
+      throw error
     }
   }
   return {
@@ -336,7 +357,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     loadFailed(what: string, e: unknown): void {
       if (isOutage(e) || failedLoads.has(what)) return
       failedLoads.add(what)
-      report(`${what} not loaded (${message(e)})`)
+      report(`${what} not loaded (${e instanceof TypeError ? 'the answer has an unexpected form' : message(e)})`)
     },
     unavailable: (reason: string) => services.unavailable(owner.module, reason),
     islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island {
@@ -449,9 +470,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       else services.store.remove(key)
     },
     after(ms: number, fn: () => void): () => void {
-      const timer = services.win.setTimeout(fn, ms)
-      const stop = () => services.win.clearTimeout(timer)
-      add(stop)
+      const stop = removable(owner, () => services.win.clearTimeout(timer))
+      const timer = services.win.setTimeout(() => {
+        stop()
+        fn()
+      }, ms)
       return stop
     },
     markAttribute(find: () => Element[], name: string, value: string): void {

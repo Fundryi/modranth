@@ -44,7 +44,10 @@ export function createPublicApi(limit: RateLimit): PublicApi {
     })
     if (response.status === 429) limit.pause(['X-Ratelimit-Reset', 'Retry-After'].map((name) => Number(response.headers.get(name))).find((seconds) => seconds > 0))
     if (!response.ok) throw refused(response.status, path)
-    return response.json()
+    return response.json().catch((e: unknown) => {
+      if (e instanceof SyntaxError) throw e
+      throw new RequestError(0, e instanceof Error ? e.message : String(e))
+    })
   }
 
   const get = <T>(path: string): Promise<T> => {

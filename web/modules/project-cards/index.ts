@@ -156,8 +156,8 @@ const sidebar: StrategyHooks = {
     let view = emptyView('', '')
 
     const details = () => document.querySelector(DETAILS)
-    const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing =>
-      parent ? { parent, before } : { missing: 'details section not found in the project sidebar' }
+    const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing | null =>
+      parent ? { parent, before } : document.querySelector(PAGE_TITLE) ? { missing: 'details section not found in the project sidebar' } : null
     const key = () => `${view.project?.id} ${document.querySelector(DETAILS)?.className}`
 
     const islands = [

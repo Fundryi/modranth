@@ -3,6 +3,7 @@ import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
 
 export const MISSING_AFTER_MS = 10000
+const SLEPT_MS = 2000
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -87,7 +88,9 @@ export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, p
     if (!entry) return
     win.clearTimeout(entry.timer)
     if (!pageLoad.settled()) return
+    const startedAt = Date.now()
     entry.timer = win.setTimeout(() => {
+      if (Date.now() - startedAt > MISSING_AFTER_MS + SLEPT_MS) return startTimer()
       update(false)
       if (missing === entry) reportOnce(entry.text)
     }, MISSING_AFTER_MS)

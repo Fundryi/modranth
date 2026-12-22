@@ -45,22 +45,38 @@ function usable(manager: BrowseManager | undefined): manager is BrowseManager {
   return typeof manager?.projectType?.value === 'string' && Array.isArray(view?.filters?.value) && Array.isArray(view.filterTypes?.value) && typeof view.query?.value === 'string'
 }
 
+function openAgain(app: ReadyApi, target: string): void {
+  const page = document.querySelector('.router-view')?.firstElementChild
+  const stop = app.onRoute(({ path }) => {
+    stop()
+    if (path !== '/') return
+    let frames = 0
+    const back = () => {
+      if (app.route().path !== '/') return
+      if (page?.isConnected !== false && ++frames < FRAMES) requestAnimationFrame(back)
+      else app.router.replace(target)
+    }
+    requestAnimationFrame(back)
+  })
+  app.router.replace('/')
+}
+
 export function openBrowse(app: ReadyApi, type: TypeId, query: Record<string, string[]>): void {
   const path = `/browse/${type}`
   const route = app.route()
+  const context = Object.fromEntries(CONTEXT_PARAMS.flatMap((name) => (route.query[name] === undefined ? [] : [[name, [route.query[name]].flat()]])))
+  const params = new URLSearchParams()
+  for (const [name, values] of Object.entries({ ...context, ...query })) for (const value of values) params.append(name, value)
   const manager = route.path.startsWith('/browse/') ? app.componentProvide<BrowseManager>(MANAGER) : undefined
   if (!usable(manager)) {
-    if (route.path.startsWith('/browse/')) app.report('state of the open browse page not reachable')
-    app.push({ path, query })
-    return
+    if (!route.path.startsWith('/browse/')) return app.push({ path, query })
+    app.report('state of the open browse page not reachable')
+    return openAgain(app, `${path}?${params}`)
   }
   if (manager.projectType.value === type) {
     applyTo(manager, query)
     return
   }
-  const params = new URLSearchParams()
-  for (const name of CONTEXT_PARAMS) for (const value of [route.query[name] ?? []].flat()) params.append(name, value)
-  for (const [name, values] of Object.entries(query)) for (const value of values) params.append(name, value)
   app.router.replace(`${path}?${params}`)
   let frames = 0
   const settle = () => {

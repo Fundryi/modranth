@@ -1,40 +1,54 @@
 import type { FetchFilter } from './fetch-filter.ts'
 
-const PAGE_COMMAND = /^plugin:cache\|get_(project|project_v3|project_many|version_many|team|organization)$/
+const PAGE_COMMAND = /^plugin:(cache\|get_(project|project_v3|project_many|project_versions|version|version_many|team|organization)|tags\|tags_get_(loaders|game_versions))$/
 
 export interface PageLoad {
   settled(): boolean
   onChange(fn: () => void): () => void
+  routeChanged(): void
 }
 
-export function watchPageLoad(filter: FetchFilter | null, path: () => string): PageLoad {
+export function watchPageLoad(doc: Document, filter: FetchFilter | null, path: () => string): PageLoad {
   const listeners = new Set<() => void>()
-  const failed = new Map<string, string>()
-  let running = 0
+  const failed = new Set<string>()
   const page = () => path().split('/', 3).join('/')
+  let running = 0
+  let current = page()
   const changed = () => {
     for (const fn of [...listeners]) fn()
+  }
+  const routeChanged = () => {
+    if (page() === current) return
+    current = page()
+    failed.clear()
+    changed()
   }
 
   filter?.onIpc((command, response) => {
     if (!PAGE_COMMAND.test(command)) return
-    const startedOn = page()
+    routeChanged()
+    const startedOn = current
     running++
     changed()
     const finish = (ok: boolean) => {
       running--
-      if (ok) failed.delete(command)
-      else failed.set(command, startedOn)
+      routeChanged()
+      if (startedOn === current) {
+        if (ok) failed.delete(command)
+        else failed.add(command)
+      }
       changed()
     }
     response.then((r) => finish(r.headers.get('Tauri-Response') === 'ok'), () => finish(false))
   })
+  doc.addEventListener('visibilitychange', changed)
 
   return {
-    settled: () => running === 0 && ![...failed.values()].includes(page()),
+    settled: () => running === 0 && failed.size === 0 && !doc.hidden,
     onChange(fn) {
       listeners.add(fn)
       return () => listeners.delete(fn)
     },
+    routeChanged,
   }
 }
