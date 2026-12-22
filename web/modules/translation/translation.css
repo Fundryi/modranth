@@ -1,0 +1,8 @@
+.modranth-translation-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:1rem;padding-bottom:1rem;border-bottom:1px solid var(--surface-5);color:var(--color-secondary);font-size:.875rem;line-height:1.25rem}
+.modranth-translation-bar>svg{flex:none}
+.modranth-translation-message{margin:0}
+.modranth-translation-progress{font-variant-numeric:tabular-nums}
+.modranth-translation-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-left:auto}
+.modranth-translation-button{box-shadow:0 0 0 1px var(--surface-5)}
+.modranth-translation-button:hover,.modranth-translation-button:focus-visible{background-color:var(--surface-4)}
+.modranth-translation-slot[data-translated]~.markdown-body{display:none}

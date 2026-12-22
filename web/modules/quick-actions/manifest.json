@@ -1,0 +1,33 @@
+{
+  "id": "quick-actions",
+  "title": "Follow and save from the browse page",
+  "description": "A button on every project card of the browse page to follow the project or add it to your collections.",
+  "default": "off",
+  "verifiedOn": [],
+  "clientRequests": ["POST /project/{id}/follow", "DELETE /project/{id}/follow"],
+  "strategies": [
+    {
+      "id": "browse-cards",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "quick-actions.css",
+      "anchors": [
+        { "kind": "text", "value": "labrinth_collections" },
+        { "kind": "text", "value": "labrinth_users_v2" },
+        { "kind": "text", "value": "async getCollections(" },
+        { "kind": "text", "value": "async getFollowedProjects(" },
+        { "kind": "text", "value": "async request(" },
+        { "kind": "text", "value": "fixed isolate z-[9999] rounded-[14px] bg-surface-3 shadow-lg ring-1 ring-surface-5" },
+        { "kind": "route", "path": "/browse/:projectType" },
+        { "kind": "component", "name": "card-actions", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "search mt-2 [overflow-anchor:none]", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "grid-project-card-list__actions", "chunk": "ProjectCardList" },
+        { "kind": "text", "value": "w-full project-card-container", "chunk": "ProjectCardList" },
+        { "kind": "component", "name": "ProjectCardTitle", "chunk": "ProjectCardList" },
+        { "kind": "provide", "key": "modrinth:auth", "fields": ["user", "isReady"] },
+        { "kind": "provide", "key": "modrinth:modrinthClient", "fields": ["labrinth", "request"] },
+        { "kind": "provide", "key": "modrinth:pageContext", "fields": ["openExternalUrl"] }
+      ]
+    }
+  ]
+}

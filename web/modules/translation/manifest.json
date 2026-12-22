@@ -1,0 +1,35 @@
+{
+  "id": "translation",
+  "title": "Translate descriptions",
+  "description": "Offers to translate a project description on this device when it is in another language than the app.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "description-bar",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "translation.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "text",
+          "value": "app-viewport flex-grow router-view"
+        },
+        {
+          "kind": "component",
+          "name": "ProjectPageDescription",
+          "chunk": "Description"
+        },
+        {
+          "kind": "text",
+          "value": "markdown-body",
+          "chunk": "MarkdownBody"
+        }
+      ]
+    }
+  ]
+}
