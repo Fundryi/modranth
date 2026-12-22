@@ -147,7 +147,6 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         return Ok(());
     }
 
-    fs::create_dir_all(home).at("create", home)?;
     let record = Record {
         modranth_version: VERSION.to_owned(),
         installed_at: now(),
@@ -161,25 +160,39 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         },
         links: links.record(),
     };
-    let hook_temp = place_hook
-        .then(|| write_temp(&hook_path, &new_hook))
-        .transpose()?;
-    let written = write_atomic(&bundle_path, &new_bundle)
-        .and_then(|()| record.write(home))
-        .and_then(|()| match &hook_temp {
-            Some(temp) => commit_temp(temp, &hook_path),
-            None => Ok(()),
-        });
-    if let Err(failure) = written {
-        if let Some(temp) = &hook_temp {
-            let _ = fs::remove_file(temp);
+    let place = || {
+        fs::create_dir_all(home).at("create", home)?;
+        let hook_temp = place_hook
+            .then(|| write_temp(&hook_path, &new_hook))
+            .transpose()?;
+        let written = write_atomic(&bundle_path, &new_bundle)
+            .and_then(|()| record.write(home))
+            .and_then(|()| match &hook_temp {
+                Some(temp) => commit_temp(temp, &hook_path),
+                None => Ok(()),
+            });
+        if written.is_err() {
+            if let Some(temp) = &hook_temp {
+                let _ = fs::remove_file(temp);
+            }
+            if let Some(old) = &old_record {
+                let _ = old.write(home);
+            }
         }
-        if let Some(old) = &old_record {
-            let _ = old.write(home);
+        written?;
+        links.apply()
+    };
+    if let Err(mut failure) = place() {
+        let first_install = old_record.is_none() && hook_text == "place" && bundle_text == "place";
+        if first_install
+            && links.roll_back(home, &[&hook_path, &bundle_path, &home.join(record::FILE)])
+        {
+            failure
+                .message
+                .push_str("\nThe files placed by this install were removed again.");
         }
         return Err(failure);
     }
-    links.apply()?;
 
     println!("Done:");
     print_steps();
@@ -284,7 +297,9 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     refuse_if_running(app.as_deref())?;
     let mut remove = Vec::new();
     let mut foreign = Vec::new();
-    if let Some(app) = &app {
+    if !platform::HOME_FILES.contains(&HOOK_FILE)
+        && let Some(app) = &app
+    {
         let hook_path = platform::hook_path(app, home);
         remove.push(temp_path(&hook_path));
         match hook_state(&hook_path, record.as_ref())? {
@@ -294,18 +309,23 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
         }
     }
     let settings_kept = forget_script_never_ran(home);
+    for name in platform::HOME_FILES {
+        let path = home.join(name);
+        remove.extend([temp_path(&path), path]);
+    }
+    let record_path = home.join(record::FILE);
     remove.extend([
         home.join(BUNDLE_FILE),
         temp_path(&home.join(BUNDLE_FILE)),
         home.join(LOG_FILE),
         home.join(SAFE_START_FILE),
-        temp_path(&home.join(record::FILE)),
-        home.join(record::FILE),
+        temp_path(&record_path),
+        record_path.clone(),
     ]);
-    remove.extend(platform::HOME_FILES.iter().map(|name| home.join(name)));
     remove.retain(|path| path.exists());
 
-    let unlinked = platform::unlink(record.as_ref().map(|r| &r.links), options.dry_run)?;
+    let links = record.as_ref().map(|r| &r.links);
+    let unlinked = platform::unlink(links, options.dry_run)?;
     foreign.extend(unlinked.foreign);
     if options.dry_run {
         println!("Dry run, nothing is changed. It would delete:");
@@ -320,6 +340,11 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     }
     for path in &remove {
         if !options.dry_run {
+            if *path == record_path {
+                for line in platform::clean_up(links, false) {
+                    println!("  {line}");
+                }
+            }
             remove_if_present(path)?;
         }
         println!("  {}", path.display());
@@ -335,6 +360,9 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
                 home.display()
             );
         }
+    }
+    for line in platform::clean_up(links, options.dry_run) {
+        println!("  {line}");
     }
     if settings_kept {
         println!(
@@ -447,6 +475,9 @@ fn find_app(options: &Options, record: Option<&Record>) -> Result<App, Failure> 
                 or_unknown(identity.product.as_deref())
             ),
         ));
+    }
+    if !options.allow_unknown_app {
+        platform::check_place(&path)?;
     }
     Ok(App {
         path,

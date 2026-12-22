@@ -13,14 +13,16 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 target_dir=$(realpath -m "${1:-$root/target/package-linux}")
 target=x86_64-unknown-linux-gnu
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
-remap="--remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$root=modranth"
 cd "$root"
 
 build() {
-    RUSTFLAGS="$1 $remap" cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$2"
+    local package=$1 flags
+    shift
+    printf -v flags '%s\x1f' "$@" "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth"
+    CARGO_ENCODED_RUSTFLAGS=${flags%$'\x1f'} cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$package"
 }
 
-build '-C target-feature=+crt-static' modranth-cli
+build modranth-cli -Ctarget-feature=+crt-static
 built=$target_dir/$target/release
 packages=(-p modranth-cli)
 
@@ -28,7 +30,7 @@ if [ -n "${MODRANTH_HOOK:-}" ]; then
     hook=$MODRANTH_HOOK
     echo "hook: given file, not built here"
 else
-    build '' hook-linux
+    build hook-linux
     hook=$built/libmodranth.so
     packages+=(-p hook-linux)
 fi

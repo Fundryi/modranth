@@ -76,12 +76,20 @@ WHAT IS PLACED WHERE
       the installation, and for an AppImage a copy of its icon
   ~/.local/share/applications/Modrinth App.desktop
       the menu entry that starts the app with the library
+  ~/.local/share/applications/modranth-mrpack.desktop
+      the same for .mrpack files, not shown in the menu
   ~/.config/mimeapps.list
-      up to two lines that open modrinth:// links and .mrpack files with that
-      menu entry, only where no other program is set
+      up to two lines that open modrinth:// links and .mrpack files with
+      these entries, only where no other program is set
 
 "uninstall" removes all of it and keeps your own changes to these files. No
 file of the Modrinth App is changed, and nothing runs in the background.
+
+
+LIMITS
+
+The menu entry replaces an LD_PRELOAD of your session (MangoHud, for example)
+for the Modrinth App.
 
 
 LICENCE

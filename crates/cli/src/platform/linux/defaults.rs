@@ -1,4 +1,4 @@
-use super::entry::ID;
+use super::entry::handler_for;
 
 const SECTION: &str = "[Default Applications]";
 
@@ -72,8 +72,8 @@ pub fn remove(text: &str, kinds: &[String], drop_empty_section: bool) -> String 
     lines.concat()
 }
 
-fn our_line(kind: &str) -> String {
-    format!("{kind}={ID};")
+pub fn our_line(kind: &str) -> String {
+    format!("{kind}={};", handler_for(kind))
 }
 
 fn section(text: &str) -> impl Iterator<Item = &str> {
@@ -101,7 +101,10 @@ mod tests {
             "[Added Associations]\nc/d=x.desktop\n\n[Default Applications]\n",
         ] {
             let changed = add(original, &kinds);
-            assert_eq!(handler(&changed, "a/b").as_deref(), Some(ID));
+            assert_eq!(
+                handler(&changed, "a/b").as_deref(),
+                Some(handler_for("a/b"))
+            );
             let restored = remove(&changed, &kinds, !has_section(original));
             assert_eq!(restored, original);
         }

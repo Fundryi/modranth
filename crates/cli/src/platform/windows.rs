@@ -34,6 +34,7 @@ const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
 pub const APP_KEY: &str = "folder";
+pub const APP_ARG: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
@@ -67,6 +68,18 @@ impl Links {
     pub fn apply(&self) -> Result<(), Failure> {
         Ok(())
     }
+
+    pub fn roll_back(&self, _home: &Path, _files: &[&Path]) -> bool {
+        false
+    }
+}
+
+pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
+    Vec::new()
+}
+
+pub fn check_place(_app: &Path) -> Result<(), Failure> {
+    Ok(())
 }
 
 pub fn unlink(_record: Option<&Value>, _dry_run: bool) -> Result<Unlinked, Failure> {
@@ -85,11 +98,11 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
     [
         registered_location(),
         local_app_data().map(|d| d.join("Modrinth App")),
+        recorded.map(Path::to_path_buf),
     ]
     .into_iter()
     .flatten()
     .find(|dir| dir.join(APP_EXE).is_file())
-    .or_else(|| recorded.map(Path::to_path_buf))
     .ok_or_else(|| {
         Failure::new(
             Code::AppNotFound,

@@ -115,7 +115,14 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
                 let folder = args
                     .next()
                     .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))
-                    .ok_or_else(|| usage(format!("{text} needs a folder.")))?;
+                    .ok_or_else(|| {
+                        let kind = if text == "--app" {
+                            platform::APP_ARG
+                        } else {
+                            "folder"
+                        };
+                        usage(format!("{text} needs a {kind}."))
+                    })?;
                 let folder =
                     std::path::absolute(&folder).map_err(|e| usage(format!("{text}: {e}")))?;
                 match text.as_str() {

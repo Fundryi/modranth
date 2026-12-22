@@ -14,18 +14,19 @@ use sha2::{Digest, Sha256};
 use super::AppIdentity;
 use crate::failure::{Code, Failure, IoContext};
 
-pub use links::{Links, status_lines, unlink};
+pub use links::{Links, clean_up, status_lines, unlink};
 
 pub const HOOK_FILE: &str = "libmodranth.so";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
+pub const APP_ARG: &str = "file";
 pub const APP_HELP: &str = "\
   --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
 pub const START_ONCE: &str = "start the Modrinth App once from the menu";
-pub const HOME_FILES: &[&str] = &[links::ICON_FILE];
+pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
 const APP_BINARY: &str = "ModrinthApp";
 const PACKAGED_APP: &str = "/usr/bin/ModrinthApp";
@@ -157,34 +158,39 @@ pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
     }
     if mode.permissions().mode() & 0o111 == 0 {
         return not_found(format!(
-            "{} is not allowed to run as a program. Make it executable and run this again:\n  chmod +x \"{}\"",
+            "{} is not allowed to run as a program. Make it executable and run this again:\n  chmod +x '{}'",
             app.display(),
-            app.display()
+            app.to_string_lossy().replace('\'', r"'\''")
         ));
     }
     Ok(app)
 }
 
 pub fn app_identity(app: &Path) -> AppIdentity {
-    let image = is_image(app);
-    let binary = if image {
+    let binary = if is_image(app) {
         extract(app, BINARY_IN_IMAGE)
     } else {
         fs::read(app).ok()
     }
     .unwrap_or_default();
     AppIdentity {
-        product: position(&binary, PRODUCT_MARKER).map(|_| {
-            if image || app == Path::new(PACKAGED_APP) {
-                PRODUCT_NAME.to_owned()
-            } else {
-                format!(
-                    "{PRODUCT_NAME}, but the hook works only in an AppImage or in {PACKAGED_APP}"
-                )
-            }
-        }),
+        product: position(&binary, PRODUCT_MARKER).map(|_| PRODUCT_NAME.to_owned()),
         version: app_version(&binary),
     }
+}
+
+pub fn check_place(app: &Path) -> Result<(), Failure> {
+    if is_image(app) || app == Path::new(PACKAGED_APP) {
+        return Ok(());
+    }
+    Err(Failure::new(
+        Code::NotModrinthApp,
+        format!(
+            "{} is the Modrinth App, but modranth works only with its AppImage or with {PACKAGED_APP}.\n\
+             Install the official AppImage or deb package and run this again.",
+            app.display()
+        ),
+    ))
 }
 
 fn app_version(binary: &[u8]) -> Option<String> {

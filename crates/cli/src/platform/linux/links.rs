@@ -4,8 +4,8 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-use super::entry::{self, ID, LINK_TYPE, Launch, PACK_TYPE};
-use super::{config_home, data_home, defaults, extract, is_image, sha256};
+use super::entry::{self, ID, LINK_TYPE, Launch, PACK_ID, PACK_TYPE};
+use super::{config_home, data_home, defaults, extract, is_image};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
 use crate::platform::Unlinked;
@@ -16,7 +16,8 @@ const KINDS: [(&str, &str); 2] = [("links", LINK_TYPE), ("packs", PACK_TYPE)];
 
 struct Places {
     applications: PathBuf,
-    entry: PathBuf,
+    menu: PathBuf,
+    pack: PathBuf,
     cache: PathBuf,
     defaults: PathBuf,
 }
@@ -26,7 +27,8 @@ impl Places {
         let missing = || Failure::new(Code::Io, "Cannot find your home folder: HOME is not set.");
         let applications = data_home().ok_or_else(missing)?.join("applications");
         Ok(Self {
-            entry: applications.join(ID),
+            menu: applications.join(ID),
+            pack: applications.join(PACK_ID),
             cache: applications.join("mimeinfo.cache"),
             applications,
             defaults: config_home().ok_or_else(missing)?.join("mimeapps.list"),
@@ -51,11 +53,59 @@ fn entry_state(path: &Path) -> Result<EntryState, Failure> {
     })
 }
 
+struct Entry {
+    path: PathBuf,
+    text: String,
+    note: &'static str,
+    write: bool,
+    first: bool,
+}
+
+impl Entry {
+    fn plan(path: &Path, text: String, launch: &Launch) -> Result<Self, Failure> {
+        let state = entry_state(path)?;
+        let first = matches!(state, EntryState::Absent);
+        let (write, note) = match state {
+            EntryState::Absent => (true, "place"),
+            EntryState::Foreign => {
+                return Err(Failure::new(
+                    Code::ForeignFile,
+                    format!(
+                        "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
+                         Move it to another folder and run this again to let modranth place its own menu entry.",
+                        path.display()
+                    ),
+                ));
+            }
+            EntryState::Ours(data) if data == text.as_bytes() => (false, "keep (up to date)"),
+            EntryState::Ours(data) if entry::is_untouched(&data) => (true, "replace"),
+            EntryState::Ours(data) if launch.is_used_by(&String::from_utf8_lossy(&data)) => {
+                (false, "keep (with your own changes)")
+            }
+            EntryState::Ours(_) => {
+                return Err(Failure::new(
+                    Code::ForeignFile,
+                    format!(
+                        "{} was changed by hand and starts something else than this app with this hook.\n\
+                         It is left alone, nothing was changed. Move it to another folder and run this again.",
+                        path.display()
+                    ),
+                ));
+            }
+        };
+        Ok(Self {
+            path: path.to_path_buf(),
+            text,
+            note,
+            write,
+            first,
+        })
+    }
+}
+
 pub struct Links {
     places: Places,
-    entry_text: String,
-    write_entry: bool,
-    entry_note: &'static str,
+    entries: [Entry; 2],
     icon: Option<(PathBuf, Vec<u8>)>,
     add_defaults: Vec<String>,
     notes: Vec<(&'static str, String)>,
@@ -75,64 +125,78 @@ impl Links {
             .then(|| extract(app, ICON_IN_IMAGE))
             .flatten()
             .map(|data| (home.join(ICON_FILE), data));
-        let entry_text = launch.entry(&match &icon {
+        let menu_text = launch.menu_entry(&match &icon {
             Some((path, _)) => path.to_string_lossy(),
             None => "ModrinthApp".into(),
-        });
-        let entry_sha = sha256(entry_text.as_bytes()).at("hash", &places.entry)?;
-        let (write_entry, entry_note) = match entry_state(&places.entry)? {
-            EntryState::Absent => (true, "place"),
-            EntryState::Foreign => {
-                return Err(Failure::new(
-                    Code::ForeignFile,
-                    format!(
-                        "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and run this again to let modranth place its own menu entry.",
-                        places.entry.display()
-                    ),
-                ));
-            }
-            EntryState::Ours(data) if data == entry_text.as_bytes() => (false, "keep (up to date)"),
-            EntryState::Ours(data) if unchanged(&data, old)? => (true, "replace"),
-            EntryState::Ours(data) if launch.is_used_by(&String::from_utf8_lossy(&data)) => {
-                (false, "keep (with your own changes)")
-            }
-            EntryState::Ours(_) => {
-                return Err(Failure::new(
-                    Code::ForeignFile,
-                    format!(
-                        "{} was changed by hand and starts something else than this app with this hook.\n\
-                         It is left alone, nothing was changed. Move it to another folder and run this again.",
-                        places.entry.display()
-                    ),
-                ));
-            }
-        };
+        })?;
+        let entries = [
+            Entry::plan(&places.menu, menu_text, &launch)?,
+            Entry::plan(&places.pack, launch.pack_entry()?, &launch)?,
+        ];
 
-        let text = read_text(&places.defaults)?;
         let mut notes = Vec::new();
         let mut add_defaults = Vec::new();
+        let text = read_text(&places.defaults)?;
         let mut ours: Vec<String> = strings(old, "defaults")
             .filter(|kind| defaults::has_our_line(&text, kind))
             .collect();
-        for (label, kind) in KINDS {
-            match effective_handler(&text, kind) {
-                Some(id) if id == ID && defaults::handler(&text, kind).is_some() => {
-                    notes.push((label, "keep (up to date)".to_owned()));
-                }
-                Some(id) if id != ID => notes.push((
-                    label,
-                    format!(
-                        "keep {}, as set on this system. To open them with modranth:\n           xdg-mime default \"{ID}\" {kind}",
-                        if id.is_empty() { "no program" } else { &id }
-                    ),
-                )),
-                _ => {
-                    notes.push((label, format!("add a line to {}", places.defaults.display())));
+        if is_dangling(&places.defaults) {
+            notes.push((
+                "defaults",
+                format!(
+                    "not set, {} is a link to a missing file and is left alone",
+                    places.defaults.display()
+                ),
+            ));
+        } else {
+            for (label, kind) in KINDS {
+                let own = defaults::handler(&text, kind);
+                let other = match (current_handler(kind), &own) {
+                    (Handler::Found(id), _) if !is_our_id(&id) => Some(id),
+                    (_, Some(id)) if !is_our_id(id) => Some(id.clone()),
+                    (_, Some(_)) => {
+                        notes.push((label, "keep (up to date)".to_owned()));
+                        continue;
+                    }
+                    (Handler::Unknown, None) => {
+                        notes.push((
+                            label,
+                            format!(
+                                "not set, xdg-mime cannot tell which program opens them. To open them with\n           \
+                                 modranth, add this line below [Default Applications] in\n           {}:\n           {}",
+                                places.defaults.display(),
+                                defaults::our_line(kind)
+                            ),
+                        ));
+                        continue;
+                    }
+                    _ => None,
+                };
+                if let Some(id) = other {
+                    notes.push((
+                        label,
+                        format!(
+                            "keep {}, as set on this system. To open them with modranth:\n           xdg-mime default \"{}\" {kind}",
+                            if id.is_empty() { "no program" } else { &id },
+                            entry::handler_for(kind)
+                        ),
+                    ));
+                } else {
+                    notes.push((
+                        label,
+                        format!("add a line to {}", places.defaults.display()),
+                    ));
                     add_defaults.push(kind.to_owned());
                     ours.push(kind.to_owned());
                 }
             }
+        }
+        if std::env::var_os("LD_PRELOAD").is_some_and(|v| !v.is_empty()) {
+            notes.push((
+                "note",
+                "LD_PRELOAD is set here. The menu entry replaces it for the Modrinth App."
+                    .to_owned(),
+            ));
         }
 
         let mut created: Vec<String> = strings(old, "created").collect();
@@ -142,7 +206,7 @@ impl Links {
                 created.push(path);
             }
         };
-        if write_entry {
+        if entries.iter().any(|entry| entry.write) {
             if !places.cache.exists() {
                 create(&places.cache);
             }
@@ -162,17 +226,13 @@ impl Links {
         let added_section = old.is_some_and(|v| v["addedSection"] == true)
             || (!add_defaults.is_empty() && !defaults::has_section(&text));
         let record = json!({
-            "entry": places.entry.to_string_lossy(),
-            "entrySha256": entry_sha,
             "defaults": ours,
             "addedSection": added_section,
             "created": created,
         });
         Ok(Self {
             places,
-            entry_text,
-            write_entry,
-            entry_note,
+            entries,
             icon,
             add_defaults,
             notes,
@@ -181,13 +241,9 @@ impl Links {
     }
 
     pub fn lines(&self) -> Vec<String> {
-        let entry = format!(
-            "{:<9}{}: {}",
-            "menu",
-            self.entry_note,
-            self.places.entry.display()
-        );
-        std::iter::once(entry)
+        let entries = ["menu", "opener"].into_iter().zip(&self.entries);
+        entries
+            .map(|(label, e)| format!("{label:<9}{}: {}", e.note, e.path.display()))
             .chain(
                 self.notes
                     .iter()
@@ -204,10 +260,12 @@ impl Links {
         if let Some((path, data)) = &self.icon {
             write_atomic(path, data)?;
         }
-        if self.write_entry {
-            let folder = &self.places.applications;
+        let folder = &self.places.applications;
+        for entry in self.entries.iter().filter(|entry| entry.write) {
             fs::create_dir_all(folder).at("create", folder)?;
-            write_atomic(&self.places.entry, self.entry_text.as_bytes())?;
+            write_atomic(&entry.path, entry.text.as_bytes())?;
+        }
+        if self.entries.iter().any(|entry| entry.write) {
             refresh(folder);
         }
         if !self.add_defaults.is_empty() {
@@ -219,42 +277,54 @@ impl Links {
         }
         Ok(())
     }
+
+    pub fn roll_back(&self, home: &Path, files: &[&Path]) -> bool {
+        if !self.entries.iter().all(|entry| entry.first) {
+            return false;
+        }
+        let icon = self.icon.iter().map(|(path, _)| path.as_path());
+        for path in files.iter().copied().chain(icon) {
+            let _ = fs::remove_file(path);
+        }
+        let _ = fs::remove_dir(home);
+        let unlinked = unlink(Some(&self.record), false).is_ok();
+        clean_up(Some(&self.record), false);
+        unlinked && files.iter().all(|path| !path.exists())
+    }
 }
 
 pub fn unlink(record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
     let places = Places::find()?;
     let mut done = Unlinked::default();
-    match entry_state(&places.entry)? {
-        EntryState::Absent => {}
-        EntryState::Foreign => done.foreign = Some(places.entry.clone()),
-        EntryState::Ours(data) => {
-            let line = places.entry.display().to_string();
-            if unchanged(&data, record)? {
-                if !dry_run {
-                    fs::remove_file(&places.entry).at("delete", &places.entry)?;
+    let mut stale_cache = places.cache.exists()
+        && strings(record, "created").any(|path| Path::new(&path) == places.cache);
+    for path in [&places.menu, &places.pack] {
+        match entry_state(path)? {
+            EntryState::Absent => {}
+            EntryState::Foreign => done.foreign.push(path.clone()),
+            EntryState::Ours(data) => {
+                let line = path.display().to_string();
+                if entry::is_untouched(&data) {
+                    if !dry_run {
+                        fs::remove_file(path).at("delete", path)?;
+                    }
+                    done.lines.push(line);
+                } else {
+                    let copy = free_name(path);
+                    if !dry_run {
+                        fs::rename(path, &copy).at("rename", path)?;
+                    }
+                    done.lines.push(format!(
+                        "{line}\n    (it had your own changes, copy: {})",
+                        copy.display()
+                    ));
                 }
-                done.lines.push(line);
-            } else {
-                let copy = free_name(&places.entry);
-                if !dry_run {
-                    fs::rename(&places.entry, &copy).at("rename", &places.entry)?;
-                }
-                done.lines.push(format!(
-                    "{line}\n    (it had your own changes, copy: {})",
-                    copy.display()
-                ));
-            }
-            if !dry_run {
-                refresh(&places.applications);
+                stale_cache = true;
             }
         }
     }
-    let temp = temp_path(&places.entry);
-    if temp.exists() {
-        if !dry_run {
-            fs::remove_file(&temp).at("delete", &temp)?;
-        }
-        done.lines.push(temp.display().to_string());
+    if stale_cache && !dry_run {
+        refresh(&places.applications);
     }
 
     let text = read_text(&places.defaults)?;
@@ -277,40 +347,69 @@ pub fn unlink(record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure
         }
     }
 
-    for path in strings(record, "created").map(PathBuf::from) {
-        if dry_run {
-            if path.exists() {
-                done.lines.push(format!("{} (when empty)", path.display()));
+    for path in [&places.menu, &places.pack, &resolved(&places.defaults)] {
+        let temp = temp_path(path);
+        if temp.exists() {
+            if !dry_run {
+                fs::remove_file(&temp).at("delete", &temp)?;
             }
-        } else if delete_if_empty(&path) {
-            done.lines.push(path.display().to_string());
+            done.lines.push(temp.display().to_string());
         }
     }
     Ok(done)
+}
+
+pub fn clean_up(record: Option<&Value>, dry_run: bool) -> Vec<String> {
+    strings(record, "created")
+        .map(PathBuf::from)
+        .filter_map(|path| {
+            if dry_run {
+                path.exists()
+                    .then(|| format!("{} (when empty)", path.display()))
+            } else {
+                delete_if_empty(&path).then(|| path.display().to_string())
+            }
+        })
+        .collect()
 }
 
 pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, String)> {
     let Ok(places) = Places::find() else {
         return Vec::new();
     };
-    let launch = app.and_then(|app| Launch::new(&home.join(super::HOOK_FILE), app).ok());
-    let menu = match entry_state(&places.entry) {
-        Ok(EntryState::Ours(data)) => match &launch {
-            Some(l) if l.is_used_by(&String::from_utf8_lossy(&data)) => Ok(()),
-            _ => Err(
-                "without modranth, the menu entry starts another file; run \"modranth install\"",
-            ),
-        },
-        Ok(EntryState::Absent) => Err("without modranth, there is no modranth menu entry"),
-        Ok(EntryState::Foreign) => Err("without modranth, the menu entry is not from modranth"),
-        Err(_) => Err("unknown, the menu entry cannot be read"),
+    let launch = app.map(|app| Launch::new(&home.join(super::HOOK_FILE), app));
+    let start = |path: &Path| match (entry_state(path), &launch) {
+        (Err(_), _) => Err("unknown, the menu entry cannot be read"),
+        (Ok(EntryState::Absent), _) => Err("without modranth, there is no modranth menu entry"),
+        (Ok(EntryState::Foreign), _) => {
+            Err("without modranth, the menu entry is not from modranth")
+        }
+        (_, None) => Err("unknown, the app file was not found; name it with --app <file>"),
+        (_, Some(Err(_))) => Err("unknown, a path cannot be used; \"modranth install\" says which"),
+        (Ok(EntryState::Ours(data)), Some(Ok(launch)))
+            if launch.is_used_by(&String::from_utf8_lossy(&data)) =>
+        {
+            Ok(())
+        }
+        _ => Err("without modranth, the menu entry starts another file; run \"modranth install\""),
     };
-    let text = read_text(&places.defaults).unwrap_or_default();
-    let route = |kind: &str| match (effective_handler(&text, kind), menu) {
-        (Some(id), Ok(())) if id == ID => "with modranth".to_owned(),
-        (Some(id), Err(_)) if id == ID => "without modranth".to_owned(),
-        (Some(id), _) if !id.is_empty() => format!("opened by {id}"),
-        _ => "no program is set to open them".to_owned(),
+    let menu = start(&places.menu);
+    let route = |kind: &str| match current_handler(kind) {
+        Handler::Unknown => "unknown, xdg-mime cannot tell which program opens them".to_owned(),
+        Handler::NoneSet => "no program is set to open them".to_owned(),
+        Handler::Found(id) if is_our_id(&id) => {
+            let result = if id == PACK_ID {
+                start(&places.pack)
+            } else {
+                menu
+            };
+            match result {
+                Ok(()) => "with modranth",
+                Err(why) => why.split(',').next().unwrap_or(why),
+            }
+            .to_owned()
+        }
+        Handler::Found(id) => format!("opened by {id}"),
     };
     let packs = if pack_type_known() {
         route(PACK_TYPE)
@@ -335,11 +434,6 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     lines
 }
 
-fn unchanged(data: &[u8], record: Option<&Value>) -> Result<bool, Failure> {
-    let sha = sha256(data).at("hash", Path::new(ID))?;
-    Ok(record.is_some_and(|v| v["entrySha256"] == sha.as_str()))
-}
-
 fn strings<'a>(record: Option<&'a Value>, key: &str) -> impl Iterator<Item = String> + use<'a> {
     record
         .and_then(|v| v[key].as_array())
@@ -357,7 +451,7 @@ fn write_defaults(path: &Path, text: &str) -> Result<(), Failure> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).at("create", folder)?;
     }
-    let target = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let target = resolved(path);
     let temp = write_temp(&target, text.as_bytes())?;
     if let Ok(old) = fs::metadata(&target) {
         fs::set_permissions(&temp, old.permissions()).at("write", &temp)?;
@@ -365,17 +459,41 @@ fn write_defaults(path: &Path, text: &str) -> Result<(), Failure> {
     commit_temp(&temp, &target)
 }
 
-fn effective_handler(text: &str, kind: &str) -> Option<String> {
-    defaults::handler(text, kind).or_else(|| {
-        let output = Command::new("xdg-mime")
-            .args(["query", "default", kind])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()?;
-        let id = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-        (!id.is_empty()).then_some(id)
-    })
+enum Handler {
+    Found(String),
+    NoneSet,
+    Unknown,
+}
+
+fn current_handler(kind: &str) -> Handler {
+    let output = Command::new("xdg-mime")
+        .args(["query", "default", kind])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+    match output {
+        Ok(output) if output.status.success() => {
+            let id = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+            if id.is_empty() {
+                Handler::NoneSet
+            } else {
+                Handler::Found(id)
+            }
+        }
+        _ => Handler::Unknown,
+    }
+}
+
+fn is_our_id(id: &str) -> bool {
+    id == ID || id == PACK_ID
+}
+
+fn is_dangling(path: &Path) -> bool {
+    path.ancestors().any(|p| p.is_symlink() && !p.exists())
+}
+
+fn resolved(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
 fn pack_type_known() -> bool {
@@ -407,6 +525,9 @@ fn missing_folders(folder: &Path) -> impl Iterator<Item = &Path> {
 }
 
 fn delete_if_empty(path: &Path) -> bool {
+    if path.is_symlink() {
+        return false;
+    }
     if path.is_dir() {
         return fs::remove_dir(path).is_ok();
     }
@@ -421,6 +542,6 @@ fn free_name(path: &Path) -> PathBuf {
             name.push(format!(".changed-{n}"));
             PathBuf::from(name)
         })
-        .find(|copy| !copy.exists())
+        .find(|copy| copy.symlink_metadata().is_err())
         .unwrap_or_else(|| temp_path(path))
 }
