@@ -193,7 +193,15 @@ pub fn install(options: &Options) -> Result<(), Failure> {
     if let Err(mut failure) = place() {
         let first_install = old_record.is_none() && hook_text == "place" && bundle_text == "place";
         if first_install
-            && links.roll_back(home, &[&hook_path, &bundle_path, &home.join(record::FILE)])
+            && links.roll_back(
+                home,
+                &[
+                    &hook_path,
+                    &temp_path(&hook_path),
+                    &bundle_path,
+                    &home.join(record::FILE),
+                ],
+            )
         {
             failure
                 .message

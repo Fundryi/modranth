@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/cli", "crates/hook-core", "crates/hook-linux", "crates/hook-windows", "crates/proto-host", "crates/proto-webview"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false

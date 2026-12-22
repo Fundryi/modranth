@@ -19,6 +19,10 @@ function Add-Notice([System.Text.StringBuilder]$notices, [string]$name, [string]
     }
 }
 
+if ($env:MODRANTH_TEST_UNINSTALL_KEY) {
+    throw 'MODRANTH_TEST_UNINSTALL_KEY is set. It builds a test version that looks for the app in another registry key. Remove the variable and run this again.'
+}
+
 $oldFlags = $env:RUSTFLAGS
 $oldProxy = $env:MODRANTH_PROXY
 Push-Location $root

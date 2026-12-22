@@ -1,5 +1,5 @@
 use std::ffi::{OsStr, OsString, c_void};
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Read};
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -72,8 +72,13 @@ impl Links {
         Ok(())
     }
 
-    pub fn roll_back(&self, _home: &Path, _files: &[&Path]) -> bool {
-        false
+    pub fn roll_back(&self, home: &Path, files: &[&Path]) -> bool {
+        let removed = files
+            .iter()
+            .filter(|path| fs::remove_file(path).is_ok())
+            .count();
+        let _ = fs::remove_dir(home);
+        removed > 0 && files.iter().all(|path| !path.exists())
     }
 }
 

@@ -49,10 +49,10 @@ pub fn describe(log: &str) -> Option<String> {
     }
     runs.retain(|run| {
         !run.start.contains(" skipped: helper ")
-            && !run
-                .steps
-                .iter()
-                .any(|step| step.contains(" single_instance_mutex ") && step.ends_with(" present"))
+            && (run.loaded()
+                || !run.steps.iter().any(|step| {
+                    step.contains(" single_instance_mutex ") && step.ends_with(" present")
+                }))
     });
     let last = runs.last()?;
     let when = last.when();
