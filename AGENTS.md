@@ -1,51 +1,27 @@
 # modranth
 
-Modular patcher for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). It adds optional features to the app a user already has, and re-applies them after the app updates itself. Targets every platform the Modrinth App ships for: Windows, macOS, Linux.
-
-Status: Windows and Linux builds work, macOS is planned, no public release yet. Read `docs/SCOPE.md`, `docs/DESIGN.md` and `docs/PLAN.md` before any work; the findings behind them are in `docs/recon/`.
+Optional patches for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. Windows and Linux work, macOS is planned.
 
 ## Layout
 
-| Path | Content | In Git |
-|---|---|---|
-| `docs/recon/` | Research reports and the source register `SOURCES.md` | Yes |
-| `docs/` | Scope, design and plan documents | Yes |
-| `crates/` | Rust: installer CLI and the hook per platform | Yes |
-| `web/` | The script loaded into the app: loader and modules | Yes |
-| `scripts/`, `tools/` | Packaging, upstream check, asset extraction | Yes |
-| `vendor/` | Local clones of upstream repos, read-only reference | Never |
-| `.local/` | Machine-specific notes, state, analysis of a local install, scratch | Never |
+| Path | Content |
+|---|---|
+| `crates/` | Rust: the installer and the hook per platform |
+| `web/` | The script loaded into the app: loader and modules |
+| `scripts/` | Packaging and the one-line install |
+| `docs/DESIGN.md` | How it works |
 
-## This repo will be public
+## What belongs in this repository
+
+Only what someone needs to use, build or change modranth: source, build scripts, README, design, licence texts. Research, plans, test records, prototypes, maintenance tools and notes stay local in `.local/`, which is never committed.
 
 Treat every tracked file as published.
 
-- No real names, private emails, hostnames, IPs, usernames, account names, tokens or machine-specific paths in tracked files. Write install locations as platform variables (`%LOCALAPPDATA%`, `~/Library`, `~/.local/share`).
-- Anything measured on a real machine (paths, logs, dumps, window state, databases) stays in `.local/`. Before a finding moves into `docs/`, rewrite it with generic paths and invented values.
-- Commit our own work only. Never commit upstream source, upstream binaries, extracted app assets or third-party packages. Reference them by repo and commit in the pin table below.
-- Never commit Modrinth branding assets (logos, icons, wordmark).
+- No real names, private emails, hostnames, IPs, usernames, account names, tokens or machine-specific paths. Write install locations as platform variables (`%LOCALAPPDATA%`, `~/.local/share`).
+- Never commit upstream source or binaries, extracted app assets, third-party packages, or Modrinth logos, icons and wordmarks.
 - Before every commit, read `git status` and `git diff --cached` for the points above.
-- Commit author is the GitHub noreply address. No AI attribution in commits, code or docs.
-- Never open issues, pull requests or comments on upstream repos.
-
-## Upstream pins
-
-| Upstream | Local path | Commit | Date |
-|---|---|---|---|
-| `modrinth/code` | `vendor/modrinth-code` | `1fad8eee0be88505f431da6b37ae1d5e187e521b` | 2026-12-21 |
-| `creeperkatze/modrinth-extras` | `vendor/modrinth-extras` | `1d4b0994f447d6869043612e96382e6cb8eaca08` | 2026-12-19 |
-
-Update a pin in the same commit as the work that relies on the newer upstream.
-
-## Upstream check
-
-- It runs only when the owner asks ("check upstream").
-- Follow `docs/UPSTREAM.md`.
-- Never schedule or automate it: no scheduled task, CI workflow or hook.
-
-## Research
-
-Every claim a decision rests on has a row in `docs/recon/SOURCES.md` (id, title and URL, kind, grade, source date, date checked, what it supports, status). Reports cite the row id next to the claim. A source that turns out wrong stays in the register, marked wrong.
+- Commit author is the GitHub noreply address.
+- Never open issues, pull requests or comments on upstream repositories.
 
 ## Code
 
