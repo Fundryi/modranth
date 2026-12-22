@@ -1,5 +1,6 @@
 import type { IslandMissing, IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
+import { pageTitles, projectTitle } from '../shared/project-title.ts'
 import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, onCdn, type Links, type Modpack, type Project } from './data.ts'
 import { strings } from './strings.ts'
 
@@ -15,7 +16,6 @@ interface View {
 
 const SIDEBAR = '#sidebar-teleport-target'
 const DETAILS = `${SIDEBAR}>[has-versions]`
-const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const TOOLS_ISLAND = 'project-cards-tools'
 const VISIBLE_MODPACKS = 5
 const COPIED_MS = 1500
@@ -146,8 +146,7 @@ function monetizationText(project: Project | null): string | null {
 }
 
 function pageShows(project: Project | null): project is Project {
-  const title = document.querySelector(PAGE_TITLE)
-  return !!project && (!title || title.textContent?.trim() === project.name.trim())
+  return !!project && (!pageTitles().length || !!projectTitle(project.name))
 }
 
 const sidebar: StrategyHooks = {
@@ -157,7 +156,7 @@ const sidebar: StrategyHooks = {
 
     const details = () => document.querySelector(DETAILS)
     const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing | null =>
-      parent ? { parent, before } : document.querySelector(PAGE_TITLE) ? { missing: 'details section not found in the project sidebar' } : null
+      parent ? { parent, before } : pageTitles().length ? { missing: 'details section not found in the project sidebar' } : null
     const key = () => `${view.project?.id} ${document.querySelector(DETAILS)?.className}`
 
     const islands = [

@@ -1,4 +1,5 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import { projectTitle } from '../shared/project-title.ts'
 import { type Activity, fetchActivity, linePath, TOO_MANY } from './releases.ts'
 import { strings } from './strings.ts'
 
@@ -9,7 +10,6 @@ interface View {
 }
 
 const DAYS = 90
-const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const HEADER_ROW = '.relative.flex.flex-wrap.items-start'
 const SVG = 'http://www.w3.org/2000/svg'
 const CHART_HEIGHT = 36
@@ -19,8 +19,6 @@ const MAX_WIDTH = 176
 const TOOLTIP = 'modranth-activity-tooltip'
 
 const report = { lastError: null as string | null, releases: null as number | null, shown: false }
-
-const headerRow = () => document.querySelector(PAGE_TITLE)?.closest(HEADER_ROW) ?? null
 
 function drawChart(activity: Activity): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg')
@@ -59,10 +57,10 @@ const header: StrategyHooks = {
       id: 'activity',
       key: () => `${view.route} ${rowNumber}`,
       place() {
-        if (!view.activity?.total) return null
-        const title = document.querySelector(PAGE_TITLE)
-        if (!title || title.textContent?.trim() !== view.title) return { missing: 'title of the project not found on its page' }
-        const next = headerRow()
+        if (!view.activity?.total || view.title === null) return null
+        const title = projectTitle(view.title)
+        if (!title) return { missing: 'title of the project not found on its page' }
+        const next = title.closest(HEADER_ROW)
         if (!next?.children[1]) return { missing: 'project header has no action area' }
         if (next !== row) {
           row = next
