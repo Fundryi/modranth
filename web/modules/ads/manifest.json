@@ -3,7 +3,7 @@
   "title": "Remove ads",
   "description": "No ad webview, no ad consent prompts, normal sidebar width.",
   "default": "on",
-  "verifiedOn": ["0.25.0"],
+  "verifiedOn": ["0.25.0", "0.25.1"],
   "strategies": [
     {
       "id": "pin",

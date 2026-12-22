@@ -1,0 +1,32 @@
+import type { DependencyType } from './data.ts'
+
+export const typeLabels: Record<DependencyType, string> = {
+  required: 'Required',
+  optional: 'Optional',
+  incompatible: 'Incompatible',
+  embedded: 'Embedded',
+}
+
+export const strings = {
+  title: 'Dependencies',
+  explore: 'Explore',
+  showAll: (count: number) => `Show all ${count}`,
+  showLess: 'Show less',
+  unknownProject: 'Unknown project',
+  dialogTitle: 'Dependency graph',
+  close: 'Close',
+  loading: 'Loading dependencies',
+  failed: 'The dependency graph could not be loaded.',
+  retry: 'Try again',
+  graphLabel: 'Dependency graph. The list next to it holds the same projects.',
+  listLabel: 'Projects in the graph',
+  count: (count: number) => (count === 1 ? '1 dependency' : `${count} dependencies`),
+  cut: (nodes: number, depth: number) => `Not the whole tree: the graph stops at ${nodes} dependencies or ${depth} levels.`,
+  thisProject: 'This project',
+  typeAndLevel: (type: string, level: number) => `${type}, level ${level}`,
+  open: 'Open project',
+  openNamed: (name: string) => `Open project ${name}`,
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  fit: 'Fit to view',
+}

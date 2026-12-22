@@ -1,0 +1,111 @@
+.modranth-notifications-quiet {
+  color: var(--color-base);
+}
+.modranth-notifications-base {
+  box-shadow: inset 0 0 0 1px var(--surface-5), 0 1px 1px #0000001f;
+}
+.modranth-notifications-entry .modranth-notifications-quiet:not(:disabled):is(:hover, :focus-visible) {
+  background-color: var(--surface-5);
+}
+.modranth-notifications-count {
+  position: absolute;
+  top: 0;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  color: var(--color-accent-contrast);
+  font-size: 10px;
+  line-height: 1;
+}
+.modranth-notifications-popover {
+  position: fixed;
+  transform-origin: top;
+  animation: modranth-notifications-in 0.125s ease-out;
+}
+@keyframes modranth-notifications-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9, 0.3);
+  }
+}
+.modranth-notifications-panel {
+  width: 25rem;
+  outline: none;
+}
+.modranth-notifications-header {
+  min-height: 28px;
+}
+.modranth-notifications-list {
+  max-height: min(24rem, calc(100vh - 24rem));
+  border-radius: 12px;
+}
+.modranth-notifications-list > * {
+  flex-shrink: 0;
+}
+.modranth-notifications-arrow {
+  top: -5px;
+  transform: rotate(225deg);
+}
+.modranth-notifications-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.modranth-notifications-open:hover .modranth-notifications-title {
+  text-decoration: underline;
+}
+.modranth-notifications-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: calc(16 / 96 * 40px);
+  outline: 1px solid var(--color-avatar-outline);
+  outline-offset: -1px;
+  background-color: var(--color-button-bg);
+  object-fit: contain;
+}
+.modranth-notifications-image.rounded-full {
+  border-radius: 50%;
+}
+.modranth-notifications-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 3px;
+  border-radius: 50%;
+  background-color: var(--surface-4);
+  line-height: 0;
+}
+.modranth-notifications-plain {
+  color: var(--color-contrast);
+}
+.modranth-notifications-invite {
+  color: var(--color-blue);
+}
+.modranth-notifications-staff {
+  color: var(--color-orange);
+}
+.modranth-notifications-footer {
+  padding-left: 52px;
+}
+.modranth-notifications-answerable > time {
+  width: 100%;
+}
+.modranth-notifications-answerable > time + button {
+  margin-left: -6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modranth-notifications-popover {
+    animation: none;
+  }
+}

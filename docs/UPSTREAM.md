@@ -36,13 +36,14 @@ Notes:
 - The compare API lists at most 300 files. When the list is cut the report says so and fills the watch groups from per-path commit listings; those rows name a folder and its commit subjects instead of single files.
 - A watch glob that matches no file in the vendor clone is printed as a warning. The file moved or was removed upstream: fix `tools/upstream_watch.json` and treat it as a changed file of that group.
 - An anchor with `"bundleOnly": true` in its manifest is a string the build produces, so it exists in the shipped bundle and not in the source. The source column prints "bundle only: checked with --bundle"; only a `--bundle` run can tell whether it still matches.
+- An anchor with `"chunk": "<name>"` is searched only in the lazily loaded file `<name>-<hash>.js` of the bundle; one without it only in the files `index.html` lists, the same as the loader does.
 - Anchors are checked as plain strings, the same way the loader checks bundle text. `component` accepts any quote style, because the minifier writes `` __name:`x` ``. `media` also accepts the query built from a template with a numeric constant, because the app builds `(min-width: ${N}px)` at run time. `i18n`, `route` and `provide` are only checked as text here; the loader checks them for real at run time.
 
 ## Step 3: follow up per finding
 
 ### 3a. New app release
 
-No emergency: on an app version, older or newer, where a module's anchors do not match, the loader leaves that module off, the app runs stock for that feature, the notice names the module, and the settings panel lists the failed anchor under "Details" (measured on 0.24.2 with the `ads` module, DESIGN "Tests"). A failed anchor check is a to-do for the next bundle.
+No emergency: on an app version, older or newer, where a module's anchors do not match, the loader leaves that module off, the app runs stock for that feature, the notice names the module, and the settings panel lists the failed anchor under "Details". When all anchors match, a newer version shows no notice. A failed anchor check is a to-do for the next bundle.
 
 1. Get the official Windows installer, never install it on a real machine: download `Modrinth.App_<version>_x64-setup.exe` from the GitHub release of `modrinth/code` (tag `v<version>`), or `gh release download v<version> -R modrinth/code -p "*_x64-setup.exe" -D .local/upstream/<version>`.
 2. Check the signature before using it: `Get-AuthenticodeSignature <file>` must show `Valid`, signer `Rinth, Inc.`, issued by a DigiCert code-signing CA. Anything else: stop.
@@ -62,7 +63,7 @@ No emergency: on an app version, older or newer, where a module's anchors do not
 ### 3c. modrinth-extras added or changed a feature
 
 1. Add or update the row in `docs/SCOPE.md` (extension feature table) with a verdict: phase, cost, third-party host, source id.
-2. Port work goes into `web/modules/<id>/` under phase P5 (P7 when it needs a third-party host), with a `NOTICE` entry for every derived file (DESIGN, "Licence and reuse").
+2. Port work goes into `web/modules/<id>/` (phase P7 when it needs a third-party host), with a `NOTICE` entry for every derived file (DESIGN, "Licence and reuse").
 
 ### 3d. Tauri or updater pin moved
 

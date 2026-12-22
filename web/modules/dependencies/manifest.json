@@ -1,0 +1,37 @@
+{
+  "id": "dependencies",
+  "title": "Dependencies",
+  "description": "Lists what a project depends on in its sidebar, with an interactive graph of the whole tree.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "sidebar-card",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:modalBehavior",
+          "fields": [
+            "noblur"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "project-sidebar-section-legacy",
+          "chunk": "Index"
+        }
+      ],
+      "stylesheet": "dependencies.css"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Design
 
-Two layers. A native hook per OS gets loaded with the app and adds one document-start script to the main webview. That script is the loader, plus every module, built into one JavaScript file that is identical on all OSes.
+Two layers. Windows is built and tested, Linux is built and in testing, macOS is a design. A native hook per OS gets loaded with the app and adds one document-start script to the main webview. That script is the loader, plus every module, built into one JavaScript file that is identical on all OSes.
 The hook knows nothing about features. The loader owns the shared services; modules only declare anchors and use the loader's API.
 Points that rest on a run are listed in "Tests" with the test that settles each (T1 to T24) and its result so far. Points waiting on the owner are in the last section.
 Source ids like `[H1]` point to rows in [recon/SOURCES.md](recon/SOURCES.md).
@@ -18,14 +18,14 @@ Source ids like `[H1]` point to rows in [recon/SOURCES.md](recon/SOURCES.md).
    |     - adds it as a document-start script, wrapped with the facts object
    |
    +-- webview "main" (origin tauri.localhost / tauri://localhost)
-   |     our script -> Tauri init scripts -> app bundle
+   |     our script and Tauri's init scripts -> app bundle
    |     loader
    |       - origin and frame check, facts, settings (localStorage "modranth:*")
    |       - update check: auto or ask
    |       - shared services: fetch filter, matchMedia shim, Vue capture,
    |         one MutationObserver, one <style>, notice, settings panel
    |       - anchor check, strategy choice, report
-   |     modules: ads, plus-upsell, hosting-promo, nags, news, extras ports
+   |     modules: five that hide, twelve that add
    |
    +-- webviews "ads-window", "signin": our script fires here too, exits at once
 ```
@@ -85,13 +85,21 @@ Common to all OSes:
 
 ### Linux
 
-- **Form:** a shared library `libmodranth.so` in our folder, loaded through `LD_PRELOAD`.
-- **How it gets loaded:** a user `.desktop` file in `~/.local/share/applications/` with the same desktop-file ID as the app's entry, so it shadows the system or AppImage entry [H24]. Its `Exec` line is `env LD_PRELOAD=<our .so> <app> %u`, so no launcher process is needed. User MIME defaults in `~/.config/mimeapps.list` point `x-scheme-handler/modrinth` and `application/x-modrinth-modpack+zip` at that entry [H24][H11]. The updater's relaunch inherits `LD_PRELOAD` [H7].
-- **What it does:** it interposes the WebKitGTK webview setup and adds a document-start `WebKitUserScript` through `webkit_user_content_manager_add_script` (inferred, T20). It checks `/proc/self/exe` and does nothing in child processes such as Java. How it reads the app version in-process is not settled (T20); if no version string is readable, it passes a fingerprint (size and mtime of the executable), which makes every rebuild count as an update.
-- **Survives an update:** yes. The AppImage updater replaces the file at `$APPIMAGE` and keeps the path; deb and rpm upgrades replace system files. Our files are all user-level and untouched [H3][H24].
-- **Privileges:** none. No signing model applies.
-- **Limits (documented):** starting the binary from a terminal, double-clicking the AppImage file itself, or a desktop that ignores `mimeapps.list` runs the app stock. The CLI offers an optional shell alias or a symlink in `~/.local/bin` that goes through the same `env LD_PRELOAD` line.
-- **Removal:** delete our `.desktop` file and restore the two MIME lines to what they were before install (the CLI records the previous values in `install.json`).
+Built for x64, in testing. The hook itself works with the deb and the AppImage in a test VM [H31].
+
+- **Form:** a shared library, `libmodranth.so`, in our folder beside `modranth.js`, loaded through `LD_PRELOAD`. It needs glibc 2.34 or newer. arm64 is not built.
+- **How it gets loaded:** by two user menu entries in `~/.local/share/applications/`, whose `Exec` line is `/usr/bin/env LD_PRELOAD=<library> <app> %u` (or `%f`), so no launcher process is needed:
+  - `Modrinth App.desktop`, the visible entry, for menu starts and `modrinth://` links. It has the name of the app's own entry and shadows it [H24].
+  - `modranth-mrpack.desktop`, hidden, only for `.mrpack` files, so the app always gets a plain path.
+- **When it is active:** only when the running program is `/usr/bin/ModrinthApp`, or `usr/bin/ModrinthApp` inside the mounted AppImage, and it was not started as a sandbox helper. In every other process it does nothing and logs nothing.
+- **What it does:** it stands in front of WebKitGTK's `webkit_web_view_load_uri` and `webkit_web_view_load_request`. Before the first load of exactly `tauri://localhost` it adds our script to that view as a user script for the top frame at document start, then calls the original. Other views, such as the sign-in window, are left alone. Here our script runs after Tauri's init scripts and still before the page's first script; the IPC filter works because Tauri looks up `fetch` at call time.
+- **App version:** read from the program's memory; when it is not found, the loader gets `unknown`.
+- **Preload in child processes:**
+  - **deb:** the hook takes itself out of `LD_PRELOAD` at start, so child processes are clean.
+  - **AppImage:** it stays, because the app restarts itself after its own update and would come back stock without it. The app's helper that checks a Java install (JavaInfo), WebKit's processes and a browser opened from the app therefore inherit it, inactive. The game does not: the app starts it with a filtered environment (from source, not run).
+- **Survives an update:** the AppImage updater replaces the file and keeps its path [H3]; the app's restart after the update is patched [H31]. The deb's own update button fails in the stock app too; package upgrades leave our user-level files alone.
+- **Limits:** a start from a terminal or a double-click on the AppImage runs the app stock. When the deb app restarts itself after a change of its data folder, it is stock until the next normal start (from source). The entries replace an `LD_PRELOAD` of the session, for example MangoHud's. The rpm is assumed to use the deb's path; not tested.
+- **Removal:** `uninstall` (see "Installer CLI"). The app's own files are never changed.
 
 ### macOS
 
@@ -106,7 +114,7 @@ Common to all OSes:
   5. If any step fails, leave the new stock bundle as it is and write the failure to `hook.log`.
 - **Never** export `DYLD_INSERT_LIBRARIES`: it would reach Java and the sandbox helper for the rest of the session.
 - **Stated limits:** the session that "Reload" starts may run stock, because it can start before step 4 (T23); the next start is patched. When the re-patch did not run (crash, force quit, an update that needed the admin prompt, a manual dmg update), the app is stock and the user runs our installer again. These are documented as the macOS limit, not hidden.
-- **Signing cost:** notarisation and the Team ID are gone after the ad-hoc re-sign. Gatekeeper only checks quarantined apps and our edit adds no quarantine (inferred). Camera and microphone grants keyed to the old signature may need re-approval after each re-patch (T22). macOS App Management may refuse or prompt when a non-vendor process replaces the bundle (T21). The owner accepts or rejects this trade-off (OW3).
+- **Signing cost:** notarisation and the Team ID are gone after the ad-hoc re-sign. Gatekeeper only checks quarantined apps and our edit adds no quarantine (inferred). Camera and microphone grants keyed to the old signature may need re-approval after each re-patch (T22). macOS App Management may refuse or prompt when a non-vendor process replaces the bundle (T21). The owner accepts or rejects this trade-off (OW3a).
 - **Removal:** restore the stock binary and `_CodeSignature/` from our backup (same version), delete our folder. Reinstalling from the official dmg, or the next official update, also returns to stock.
 
 ## The loader
@@ -121,22 +129,22 @@ The loader is the first part of `modranth.js`. It has no framework.
 4. **Run stock once.** If `modranth:runStockOnce` is set, clear it, show the notice "Running without modranth for this start." and stop.
 5. **Crash-loop guard.** If `modranth:safeMode` is set or `modranth:pendingStarts` is 2 or more, set `modranth:safeMode`, run no module, show the notice "Modules are off because the app did not finish starting twice." with the button "Turn modules on again", and stop. Otherwise write `pendingStarts + 1`.
 6. **Update check** (below). The result is either "run modules" or "ask" (run nothing).
-7. **Shared services.** Install, in this order: the `fetch` wrapper with its filter registry; the `console.warn` watch for the IPC fallback; the `matchMedia` wrapper; the Vue capture; the `<style>` service. The capture arms the one-shot `Object.prototype.__VUE_I18N_SYMBOL__` setter, which gets the Vue app object before mount [K1][K2], only when the registration plan of an enabled module (step 8) holds a strategy marked `needsAppBeforeMount`; today that is `ads`/`pin` alone. Otherwise the loader takes the app after mount (step 11). All are installed before the app's first page script runs, because our script runs before Tauri's init scripts and before any page script (measured on Windows) [K62]. At the loader's first line `__TAURI_INTERNALS__` does not exist yet; `fetch`, `matchMedia`, `console` and `localStorage` do. Tauri's objects become non-writable only after its init scripts ran.
+7. **Shared services.** Install, in this order: the `fetch` wrapper with its filter registry; the `console.warn` watch for the IPC fallback; the `matchMedia` wrapper; the Vue capture; the `<style>` service. The capture arms the one-shot `Object.prototype.__VUE_I18N_SYMBOL__` setter, which gets the Vue app object before mount [K1][K2], only when the registration plan of an enabled module (step 8) holds a strategy marked `needsAppBeforeMount`; today that is `ads`/`pin` alone. Otherwise the loader takes the app after mount (step 11). All are installed before the app's first page script runs, because our script runs before any page script: on Windows also before Tauri's init scripts [K62], on Linux after them [H31]. On Windows `__TAURI_INTERNALS__` does not exist yet at the loader's first line; `fetch`, `matchMedia`, `console` and `localStorage` do. Tauri's objects become non-writable only after its init scripts ran.
 8. **Anchor cache.** If `modranth:anchors` holds results for this app version and this bundle version, only the first strategy of each module not known to fail registers. Otherwise this start is a "first check": every strategy of every enabled module registers provisionally.
 9. **`documentStart`.** For each enabled module, add the stylesheet and call the `documentStart` hook of each strategy in the plan, in strategy order. A strategy whose hook throws is disposed and reported.
 10. **App captured** (only when the setter is armed). When vue-i18n assigns `__VUE_I18N_SYMBOL__` on the app object, the setter receives the app, removes itself, writes the value back as an own property, wraps `app.mount`, and turns pending `onProvide` registrations into setters on `app._context.provides` [K1][K2].
 11. **Mounted.** After the wrapped `app.mount` returns, the loader has the root instance (`#app._vnode.component`), the router (`$router`), i18n (`$t`, `$i18n`) and the query client (`VUE_QUERY_CLIENT`) [K1][K7][K8]. Pending `onProvide` registrations fire from the root's provides if the setter missed them. If the setter was not armed or never fired, the MutationObserver waits for `#app.__vue_app__` and the loader continues from here with the post-mount paths only. The left-nav entry is added now, before the modules are checked.
 12. **IPC health and anchor check.** After one macrotask:
-    1. Bundle text needed? Only when a strategy not known to fail has an `ipc`, `component` or `text` anchor for this OS that is not in the cache. Then wait for the app's first contentful paint (at most 1 second) and for an idle slot (at most 1 second), so that a first check does not compete with the app's first paint. A cached start skips this wait and reads no bundle text.
+    1. Bundle text needed? Only when a strategy not known to fail has an `ipc`, `component`, `text` or `selector` anchor for this OS that is not in the cache. Then wait for the app's first contentful paint (at most 1 second) and for an idle slot (at most 1 second), so that a first check does not compete with the app's first paint. A cached start skips this wait and reads no bundle text.
     2. IPC health: if the fetch wrapper has seen no IPC request yet, wait up to 2 seconds for the first one. If none came, or the `console.warn` watch fired, every strategy marked `usesIpc` fails this check (see "The IPC filter"). This runs before the choice, because a fallback strategy cannot be switched to once its provisional registrations are disposed.
-    3. Fetch the bundle text once, if needed.
+    3. Fetch the bundle text once, if needed, with the lazy files that the unread anchors name.
     4. For each enabled module, check each strategy's anchors in order (below); a strategy known to fail from the cache is not checked again. The first strategy whose anchors all pass becomes active, if it registered at document start. The other strategies' registrations are disposed (IPC and HTTP answers, media replacements, styles, data marks, provide callbacks). A module with no passing strategy is off and its registrations are all disposed.
     5. Results go to `modranth:anchors`.
     6. If a module registered provisionally and ended with nothing active, or a passing strategy was not registered (a cached start where the first strategy failed live), the loader sets `pendingStarts` to 0 and reloads (see "Rules" in the module contract). Each module can cause one automatic reload per app version and bundle version; a second one for the same module is skipped and reported.
 13. **`ready`.** Call `ready` of each active strategy. A throw is caught; that module is turned off for this document and reported.
 14. **Ready.** Write `modranth:pendingStarts = 0`, show the notice if there is anything to say, and write the summary line (see "Diagnostics"). A fallback warning that arrives after this point turns every active strategy marked `usesIpc` off for this document and shows the notice again.
 
-**Timing, measured (P1, Windows, 0.25.0) [K64].** With a cached anchor result the loader was ready 8 to 14 ms before the app's first paint, on starts and reloads. On a first check (after an app update) the pin was in place before first paint and the loader was ready about 0.1 s after first paint, while the bundle text was read. One first-ever start reached its final layout later than stock (about 9 s against about 5 s); another first start of a test build took 5.6 s. The first-start cost is not settled. Since that run the bundle text is read only after first paint; the P2 run measures it again.
+**Timing.** With a cached result the loader is ready before the app's first paint. On a first check the ad pin is in place before first paint, the bundle text is read after it, and the loader is ready 0.1 to 0.2 s after it [K64][K69]. A normal start takes as long as in the stock app: median 2.11 s against 2.06 s. The very first start after an install is not settled: 4.0 to 10.9 s against 3.2 to 6.1 s in three runs each, and the hook itself accounts for at most 0.4 s of it [K72].
 
 ### Update detection
 
@@ -147,7 +155,7 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 - **Different version, auto mode** (`modranth:mode` is `auto`, the default):
   1. Store the new version in `modranth:approvedAppVersion`.
   2. Run the anchor check for every enabled module as usual (no cache exists for the new version).
-  3. Enable modules whose anchors match; report the rest in the notice ("<module title> is off for this app version."); the failed anchors are in the settings panel under "Details". An older or newer app version on which the anchors do not match leaves that module stock: measured on 0.24.2, which has no wide-sidebar query, so both `ads` strategies were skipped, the page reloaded once and stayed stock with the notice [K64].
+  3. Enable modules whose anchors match; a module whose anchors do not match stays off and the notice names it. On 0.24.2, which has no wide-sidebar query, that is `ads` on Windows; the other default modules run there [K64][H30].
 - **Different version, ask mode** (`modranth:mode` is `ask`):
   1. Run nothing for this document: no filter, shim, early capture or module; only the observer that waits for the app to mount. The page is stock, so nothing can race the app's first `init_ads_window` call [K1][H9].
   2. After the app has mounted, write `modranth:pendingStarts = 0`, add the left-nav entry, and show the prompt as a card at the notice's place: "Modrinth App updated to X. Re-apply N modules?" with "Re-apply" and "Not now", and the line "You can switch to automatic in modranth settings." N is the number of modules switched on.
@@ -162,19 +170,20 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 
 ### The notice
 
-- One small card in a closed Shadow DOM root on `document.body`, on the right, 12 px under the bottom edge of the app's title bar (`.app-title-bar`), so it never covers the window buttons. It waits for the title bar for at most 15 seconds; without one it sits 56 px from the top. It is styled with the app's CSS variables, each with a fallback value. No Modrinth branding. It appears only when there is something to say; a normal start shows nothing.
-- It speaks in plain sentences: "<module title> is off for this app version.", "<module title> reported a problem.", "Requests of the app cannot be filtered right now." (IPC filter inactive), the two stop notices of steps 4 and 5, and, when the app version is newer than every `verifiedOn`, "These modules were checked up to version X. Run the installer again to get newer ones." At most three lines show; longer lists end in "and N more". A link "Open settings" opens the panel, where the failed anchors are listed.
-- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and exact text; a new app version, a new bundle or a different message shows again. The run-without-modranth notice is always shown and never remembered.
-- It never blocks the app, is hidden while the settings panel is open, and is never shown in other webviews.
+- **When it appears:** only when something needs the user: a module that is switched on is off or reported a problem, requests of the app cannot be filtered, or the run was stopped (steps 4 and 5). A normal start shows nothing. A module that is "not available here" shows nothing. An app version newer than every `verifiedOn` never opens the card by itself; when the card is open for another reason it adds the line "The Modrinth App is newer than this modranth version. Look for a newer modranth."
+- **What it says:** "<module title> is off for this app version.", "<module title> reported a problem.", "Requests of the app cannot be filtered right now.", or the stop notice. At most three lines, then "and N more". "Open settings" opens the panel, which has the details.
+- **Where:** a small card in a closed Shadow DOM root on `document.body`, on the right, 12 px under the app's title bar (`.app-title-bar`), so it never covers the window buttons. It waits for the title bar for at most 15 seconds; without one it sits 56 px from the top. It uses the app's CSS variables, each with a fallback.
+- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and exact text. The run-without-modranth notice always shows.
+- It is hidden while the settings panel is open and never shown in other webviews.
 
 ### The settings panel
 
-- **Left-nav entry.** One button inserted in the left nav (`.app-grid-navbar`) directly above the app's settings button, with that button's classes and the tooltip "modranth". Inserting is safe because Vue never removes foreign siblings [K1][K20]; the observer puts the button back if it disappears. An orange dot appears on it when a module that is switched on was skipped or stopped after an error, or when the IPC filter is inactive. The app's settings tabs are a static array in a closure and are not extended [K37].
+- **Left-nav entry.** One button inserted in the left nav (`.app-grid-navbar`) directly above the app's settings button, with that button's classes and the tooltip "modranth". Inserting is safe because Vue never removes foreign siblings [K1][K20]; the observer puts the button back if it disappears. An orange dot appears on it when a module that is switched on was skipped or stopped after an error, or when the IPC filter is inactive; never for "not available here". The app's settings tabs are a static array in a closure and are not extended [K37].
 - **Panel.** A dialog in its own closed Shadow DOM root, below the title bar. Escape, the close button or a click beside it closes it; Tab stays inside. From top to bottom:
-  1. Header with the bundle and hook versions, and one status line: "Modrinth App X" and "all modules running", "N modules running", "N modules skipped", "checking modules", "all modules are turned off", or the reason the run stopped.
-  2. "Modules": title, description, switch, state, and the options as checkboxes, disabled while the module is off. The state is "Active", "Active (fallback)" when it is not the first strategy, "Checking", "Off", "Not running" (run stopped), or "Skipped: ..." with "Details" that lists the raw skip lines.
+  1. Header with the bundle and hook versions, and one status line, for example "Modrinth App X · all modules running" or the reason the run stopped. On an app version newer than every `verifiedOn` it adds "Checked up to app version X. This is Y", and "everything that is switched on is working" when that is so.
+  2. Two groups: "Hide from the app" (the promotion modules and `news`) and "Add to the app" (the twelve feature modules). Each module has title, description, switch, state and options, disabled while the module is off. An option is a checkbox, a choice list or a colour; a module can bring its own option view (`themes` does). States: "Active", "Active (fallback)" when it is not the first strategy, "Active, reported a problem", "Not available here: <reason>", "Checking", "Off", "Not running" (run stopped), "Skipped: ...". "Details" lists the raw skip and problem lines and the account requests the module may make.
   3. "After the app updates": "Re-apply automatically" or "Ask first".
-  4. Footer: "Run without modranth once", and one main button when it applies: "Reload to apply" after a change, "Turn modules on again" or "Re-apply modules" when the run was stopped.
+  4. Footer: "Run without modranth once" (not while the run is stopped by it or by the crash-loop guard), and one main button when it applies: "Reload to apply" after a change, "Turn modules on again" or "Re-apply modules" when the run was stopped.
 - **Switch states.** On and running is green. On but skipped or stopped keeps the "on" position in a neutral colour with an orange outline, and a screen reader also hears why. Off is off. Active, checking and off add no text; the others are:
 
   | State of a switched-on module | Text |
@@ -182,10 +191,10 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
   | Skipped, an anchor is missing on this app version | "on, not running on this app version" |
   | Skipped for another reason (stopped after an error, requests cannot be filtered) | "on, not running" |
   | Run without modranth once | "on, paused until the next start" |
-  | Crash-loop guard | "on, paused: patches are turned off" |
+  | Crash-loop guard | "on, paused: modules are turned off" |
   | Ask mode, not answered yet | "on, waiting for your answer" |
 
-- Changes are saved at once and take effect after a reload, which the panel offers and never does by itself. When `localStorage` cannot be used, the panel says that the defaults are shown.
+- Changes are saved at once and take effect after a reload, which the panel offers and never does by itself. Options marked `live` in the manifest (theme, accent colour) apply at once. When `localStorage` cannot be used, the panel says that the defaults are shown.
 
 ### Diagnostics
 
@@ -194,7 +203,7 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 
 ## The IPC filter
 
-The app talks to its Rust side through Tauri's IPC. Each `invoke` sends a `fetch` to the IPC scheme, looking up the global `fetch` at call time [K50]. Tauri's init scripts run after our script and define `invoke`, `postMessage` and `ipc` on `__TAURI_INTERNALS__` non-writable, so `fetch` is the only place to filter [K50][H8][K62].
+The app talks to its Rust side through Tauri's IPC. Each `invoke` sends a `fetch` to the IPC scheme, looking up the global `fetch` at call time [K50]. Tauri's init scripts define `invoke`, `postMessage` and `ipc` on `__TAURI_INTERNALS__` non-writable, so `fetch` is the only place to filter [K50][H8][K62].
 
 **Recognising a request.** On Windows the URL is `http://ipc.localhost/<command>`; on macOS and Linux `ipc://localhost/<command>` [K51][K52]. The command is `decodeURIComponent(new URL(url).pathname.slice(1))`, for example `plugin:ads|init_ads_window`. Object payloads are JSON with `Content-Type: application/json` [K53]. The request carries a per-run secret header `Tauri-Invoke-Key`; the loader never logs request headers.
 
@@ -223,7 +232,7 @@ A fallback warning after ready turns every active strategy marked `usesIpc` off 
 
 ```text
 web/modules/<id>/
-  manifest.json        id, title, description, default, verifiedOn, strategies with anchors
+  manifest.json        id, title, description, default, verifiedOn, options, account calls, strategies with anchors
   index.ts             default export: the strategy hooks, keyed by strategy id
   *.css                stylesheets: one per strategy named in the manifest, others added by code for an option or an OS
 web/modules/shared/    helper functions used by several modules
@@ -235,312 +244,70 @@ web/modules/shared/    helper functions used by several modules
 
 - A module declares one or more strategies, in order of preference. Each strategy has its own anchors and must give the complete result on its own. The loader runs the first strategy whose anchors all match and reports which one is active. The module is off only when no strategy matches. No module is ever half applied.
 - "Complete result" includes the layout. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and every element that was sized or offset around it (sidebar width, panel heights, floating bars) takes the value it has when the item does not exist. Where the app has its own layout for that state, that layout is the target: for `ads` it is what a Modrinth+ account sees. Nothing may show first and vanish after: an item is suppressed before its first paint, or the strategy is not complete. Each module's check in the VM is a screenshot of every affected page at two window widths (below and above 1136 px), compared with the stock page.
-- A strategy built on framework internals (Vue computed fields, the vue-i18n install hook, the `Object.prototype` setter) is allowed only when a strategy built on stable surfaces (IPC filter, `matchMedia`, CSS, DOM found by i18n text) exists behind it. `hosting-promo` changes no internals; it only reads the provided account state and, for one query, the length of its list and whether it failed. It has one strategy, and a missing anchor switches it off.
+- A strategy built on framework internals (Vue computed fields, the vue-i18n install hook, the `Object.prototype` setter) is allowed only when a strategy built on stable surfaces (IPC filter, `matchMedia`, CSS, DOM found by i18n text) exists behind it. Reading what the app provides changes nothing and needs no second strategy: `hosting-promo` and most feature modules have one strategy, and a missing anchor switches them off. `hosting-promo`, for example, reads only the account state and, for one query, the length of its list and whether it failed.
 - A strategy that must act on the Vue app before it mounts sets `needsAppBeforeMount`. The `Object.prototype` setter is armed only then. The flag is narrower than `usesInternals`, which also covers strategies that read app objects after mount.
-- Options are declared in the manifest (`id`, `title`, `default`), stored as `modranth:module:<id>:<option>`, shown in the panel, and read with `api.option(id)`. All v1 options are off by default.
+- Options are declared in the manifest (`id`, `title`, `default`, kind `toggle`, `choice` or `colour`), stored as `modranth:module:<id>:<option>`, shown in the panel, and read with `api.option(id)` or `api.value(id)`.
 - Each strategy's `documentStart` registrations must be harmless alone and compatible with the other strategies' registrations, because on a first check they all run provisionally before the anchors can be checked.
 - On the first start after an update, an IPC or HTTP answer registered provisionally may already have answered before the anchor check fails, which would leave a half-applied module (for `ads`: no ad, but its slot). The loader does not leave that on screen: it writes the result to the cache, sets `modranth:pendingStarts` to 0 and reloads the document. The reloaded document does not register that module, so it shows the stock layout, and the notice names the skipped module. The cache lists the modules that caused a reload: at most one per module, app version and bundle version, so one module cannot use up the reload of another (measured for `ads`: one reload during the splash screen, about 0.2 s) [K64].
 - An anchor is declared for every control point whose absence would leave a partial or wrong result. A pure hide rule whose target is gone has nothing left to hide and needs no anchor; this keeps dormant items (an expired campaign banner) from switching a whole module off.
-- A module may: register IPC and HTTP answers, shim one media query, pin a provided computed, wrap one page global, add CSS, add a class to `<html>`, mark DOM elements hidden by attribute, mark elements with a data attribute, add a router guard that only redirects or redirect once itself, read the length of a list in the query cache and whether that query failed, set a timer that ends with the strategy, remember yes-or-no values under its own settings prefix, read and write its own settings.
-- A module may not: remove a DOM element Vue owns (Vue later inserts with `insertBefore` on it and throws) [K1]; write any key outside `modranth:`; call an IPC command itself; call another module; make network requests; open windows; touch another webview; fake account state.
-- No module requests the user's server list: that response carries the SFTP user name and password of every server [K65]. The app's own cached copy holds the same fields, so the API gives no access to query data. `queryListLength(key, field)` returns only whether the list is present and how many entries it has, and `queryFailed(key)` only whether the app's own request failed.
-- A missing anchor is reported as `<module>: strategy <id> skipped, anchor <kind> <value> not found`, shown in the report object and in the settings panel under "Details"; the notice only names the module.
+- A module may not: remove a DOM element Vue owns (Vue later inserts with `insertBefore` on it and throws) [K1]; write any key outside `modranth:`; send an IPC command itself; call another module; touch another webview; fake account state. Everything else goes through the API below.
+
+### What a module may reach
+
+| Reach | Rule |
+|---|---|
+| The app's session | Never. The API refuses the app's client and auth objects. `user()` gives only id, name and avatar |
+| Requests with the user's login | `callClient` runs a named method of the app's own client, `requestClient` one request without a body. Both throw unless the module's manifest lists the exact call (`clientCalls`, `clientRequests`). The app's client adds the login itself. The panel shows the list |
+| Public data | `publicApi`, one reader for all modules: `GET` on `https://api.modrinth.com/v2` and `/v3`, without login. Answers are shared for 5 minutes, so two modules asking for the same thing send one request |
+| Modrinth asks to wait (429) | One pause for all modules and both ways above: as long as the answer says, else 60 seconds, at most 5 minutes. During it calls fail without being sent |
+| Other hosts | No requests. Links open in the system browser through the app, `https` only |
+| The user's server list | Never requested: the answer carries the SFTP user name and password of every server [K65]. The app's cached copy holds the same fields, so a module only learns how many entries it has and whether the app's request failed |
+| Storage | Own keys below `modranth:module:<id>:` |
+
+Only two modules act on the account. `notifications` reads the inbox and marks entries as read. `quick-actions` reads and edits collections and follows projects. Both write only on a click.
+
+**Clean-up.** Everything a module registers through the API belongs to it and is removed in reverse order when its strategy ends: elements, styles, listeners, shortcuts, timers, answers, attributes. A strategy ends when another one is chosen, when `ready` throws, or when the IPC filter fails. A module the user switches off is not registered at all after the reload, so the page is stock for that feature. Its stored values stay for the next time.
+
+**Elements in the page.** `island` keeps one element of ours at a place the module names, `islands` one at each of many places. They are put back when Vue drops them and removed when the place is gone. A place that stays missing on a loaded page for 10 seconds is reported once.
+
+**Not available here.** When the machine lacks something a module needs, such as the translator of the web view, the module calls `unavailable(reason)`. The panel shows the reason; there is no notice and no dot, because nothing is broken.
+
+### Reporting a missing anchor
+
+It is reported as `<module>: strategy <id> skipped, anchor <kind> <value> not found`, shown in the report object and in the settings panel under "Details"; the notice only names the module.
 
 ### Anchor kinds and how each is checked
 
-Two optional fields apply to every kind. `os` limits an anchor to one OS; on the others it is skipped, so a module can have layout anchors for Linux only. `bundleOnly: true` marks a string that only the app's build produces, for example ``to:`/hosting/manage` ``. The loader ignores that mark and checks the anchor as usual; the upstream check then looks for it only in an extracted bundle, not in the source.
+Three optional fields: `os` limits an anchor to one OS. `chunk` names a file the app loads later, by its name before the hash (`Index`, `Version`); the anchor is searched only there. `bundleOnly: true` marks a string that only the app's build produces, for example ``to:`/hosting/manage` ``; the loader ignores the mark, and the upstream check looks for it only in an extracted bundle.
 
 | Kind | Checked how | When |
 |---|---|---|
 | `ipc` | The command string occurs in the bundle text | Step 12, cached |
-| `i18n` | The id is an own key of the en-US messages (`$i18n.getLocaleMessage('en-US')`), else the dotted path exists in them, else `$t(id)` returns a non-empty text other than the id. `$te(id, 'en-US')` is not used: it returns false for the app's flat dotted ids although `$t(id)` resolves them (measured on 0.24.2 and 0.25.0), because vue-i18n's `te` only follows the dotted path while `t` falls back to a flat key lookup, and the app stores its messages under flat keys [K62]. Passed in the VM on 0.25.0 [K64] | Step 12 |
+| `i18n` | The id is an own key of the en-US messages (`$i18n.getLocaleMessage('en-US')`), else the dotted path exists in them, else `$t(id)` returns a non-empty text other than the id. `$te(id, 'en-US')` is not used: it returns false for the app's flat dotted ids although `$t(id)` resolves them (measured on 0.24.2 and 0.25.0), because vue-i18n's `te` only follows the dotted path while `t` falls back to a flat key lookup, and the app stores its messages under flat keys [K62]. | Step 12 |
 | `route` | `$router.getRoutes()` has the path or name; paths are compared without a trailing slash, because the router registers some with one (`/hosting/manage/`) [K62] | Step 12 |
 | `component` | `__name:` followed by the name in double quotes, single quotes or backticks occurs in the bundle text (0.25.0 writes ``__name:`promotion` ``); the live tree is not used, because a successful module removes the component | Step 12, cached |
-| `selector` | `document.querySelector` finds it, or every class of the selector occurs in the bundle's CSS text | Step 12 |
+| `selector` | `document.querySelector` finds it, or every class of the selector occurs in the bundle's CSS text | Step 12, cached |
 | `text` | The literal occurs in the bundle's JavaScript text | Step 12, cached |
 | `provide` | The root provides a value under `Symbol.for(key)`, where `key` is the full registered-symbol string (`modrinth:pageContext`), and the value has the listed fields | Step 12, from the value the step 10 setter or the root provides hold |
 | `media` | The media query, compared without whitespace and case, was requested through the `matchMedia` wrapper | Step 12 |
 
 "Bundle text" is the entry module named in `index.html` plus every `modulepreload` asset it lists, and for `selector` the linked stylesheets, read same-origin through the real `fetch` [K9][L3]. It is read only on a first check; the results of the cached kinds go into `modranth:anchors` as `{ appVersion, bundleVersion, reloaded, text, modules }`, where `reloaded` lists the modules that already caused their reload, `text` maps each anchor (`<kind> <value>`) to true or false and `modules` holds per module and strategy `{ pass, failed }`. A later start with the same app and bundle version reads no bundle text. Results that depend on the moment (IPC inactive, bundle not readable, a strategy whose `documentStart` threw) are not cached. String anchors survive minification: command names, i18n ids, component names, route paths and readable classes do; hashed file names, `data-v-*` ids and mangled identifiers do not [L5][L6].
 
-### Types
+### The API
 
-From `web/loader/src/api.ts`:
+The types are in `web/loader/src/api.ts`; that file is the reference. At `documentStart` a module can register IPC and HTTP answers, replace one media query, pin a provided computed value, wrap a page global and add CSS. At `ready` it also gets the router, the app's texts, `island`, `shortcut`, `tooltip`, attributes and classes, timers, stored values, and the calls in the table above.
 
-```ts
-export type Os = 'windows' | 'macos' | 'linux'
+How the less obvious parts work:
 
-export type Anchor = { os?: Os; bundleOnly?: boolean } & (
-  | { kind: 'ipc'; command: string }
-  | { kind: 'i18n'; id: string }
-  | { kind: 'route'; path: string }
-  | { kind: 'component'; name: string }
-  | { kind: 'selector'; css: string }
-  | { kind: 'text'; value: string }
-  | { kind: 'provide'; key: string; fields: string[] }
-  | { kind: 'media'; query: string }
-)
-
-export interface StrategyManifest {
-  id: string
-  usesIpc: boolean
-  usesInternals: boolean
-  needsAppBeforeMount?: boolean
-  anchors: Anchor[]
-  stylesheet?: string
-}
-
-export interface ModuleOption {
-  id: string
-  title: string
-  default: boolean
-}
-
-export interface ModuleManifest {
-  id: string
-  title: string
-  description: string
-  default: 'on' | 'off'
-  verifiedOn: string[]
-  strategies: StrategyManifest[]
-  options?: ModuleOption[]
-}
-
-export interface Facts {
-  hookVersion: string
-  appVersion: string
-  os: Os
-}
-
-export interface IpcCall {
-  command: string
-  args: unknown
-}
-
-export type IpcAnswer = { value: unknown } | undefined
-
-export interface DataMark {
-  element: Element
-  value: string
-  watch?: Element[]
-}
-
-export interface StartApi {
-  facts: Facts
-  option(id: string): boolean
-  remembered(name: string): boolean
-  answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
-  answerHttp(url: string, body: unknown): void
-  replaceMediaQuery(query: string, replacement: string): void
-  onProvide(key: string, fn: (value: Record<string, unknown>) => void): void
-  pinComputed(target: unknown, value: unknown, label?: string): boolean
-  wrapGlobal(name: string, wrap: (real: unknown) => unknown): void
-  markData(name: string, compute: () => DataMark | null): void
-  addStyle(css: string): void
-}
-
-export interface ReadyApi extends StartApi {
-  rootProvide<T>(key: string): T | undefined
-  t(id: string): string
-  router: {
-    beforeEach(guard: (to: { path: string; name?: string | symbol }) => string | void): () => void
-    replace(path: string): void
-  }
-  queryListLength(key: readonly unknown[], field: string): number | null
-  queryFailed(key: readonly unknown[]): boolean
-  onQueryChange(key: readonly unknown[], fn: () => void): () => void
-  onDomChange(fn: () => void): () => void
-  currentPath(): string
-  remember(name: string, on: boolean): void
-  after(ms: number, fn: () => void): () => void
-  markHidden(find: () => Element[], tag: string): void
-  markAttribute(find: () => Element[], name: string, value: string): void
-  setRootClass(name: string, on: boolean): void
-  report(message: string): void
-}
-
-export interface Step {
-  done: boolean
-  at: number
-  reason: string | null
-}
-
-export interface LoaderStats {
-  strategy: string
-  steps: Record<string, Step>
-  ipcSeen: number
-  ipcAnswered: Record<string, number>
-  ipcPassedThrough: Record<string, number>
-  httpAnswered: Record<string, number>
-  fallbackWarningSeen: boolean
-  mediaQueries: Record<string, { count: number; shimmed: boolean }>
-  mountedAt: number | null
-  mountedVia: string | null
-  errors: string[]
-}
-
-export interface StrategyHooks {
-  documentStart?(api: StartApi): void
-  ready?(api: ReadyApi): void
-  snapshot?(api: ReadyApi, stats: LoaderStats): Record<string, unknown>
-}
-
-export type ModuleCode = Record<string, StrategyHooks>
-
-export interface ModuleEntry {
-  manifest: ModuleManifest
-  code: ModuleCode
-  stylesheets: Record<string, string>
-}
-```
-
-Loader duties behind this API: one `fetch` wrapper with a registry keyed by decoded IPC command or exact URL; one `matchMedia` wrapper; the `__VUE_I18N_SYMBOL__` capture and the `app.mount` wrap; `onProvide` as setters on `app._context.provides`, which App.vue's `provide()` assigns into, so they fire before any child renders [K1][K2]; `pinComputed`, which sets the computed's `fn`, and when it was already evaluated also clears flag 128, sets flag 16 and calls `dep.trigger()`, returning false when those fields are missing (Vue 3.5 internals) [K2]; its optional `label` names the step in the report (`<module>:<label>`, reason "pinned before first read" or "pinned after first read, re-triggered"); one MutationObserver, which also runs `markData` callbacks once per animation frame; one `<style>` element holding the active strategies' stylesheets, re-attached if removed; `markAttribute` sets a `data-*` attribute on the elements `find` returns and takes it off again when they no longer match; `markHidden` does that with `data-modranth-hidden="<tag>"`, and one rule hides it; `markData(name, compute)` sets `data-modranth-<name>` on the element `compute` returns, re-evaluated on DOM changes, scroll, resize and a ResizeObserver on the elements in `watch`, and removed on disposal; the `console.warn` watch; `remember(name, on)` stores `1` or removes the key `modranth:module:<id>:<name>`, and `remembered(name)` reads it, already at document start; `after(ms, fn)` is a timer that is cleared on disposal. Every registration belongs to its strategy and is disposed with it. A strategy's optional `snapshot` hook adds its section to `window.__modranth.snapshot()`.
+- `onProvide` puts setters on `app._context.provides`, which App.vue's `provide()` assigns into, so they fire before any child renders [K1][K2].
+- `pinComputed` sets the computed's `fn`; when it was already evaluated it also clears flag 128, sets flag 16 and calls `dep.trigger()`. It returns false when those fields are missing (Vue 3.5 internals) [K2].
+- One MutationObserver serves every module. One `<style>` element holds the active stylesheets and is put back if removed.
+- `shortcut` ignores keys typed into text fields unless asked otherwise. The second module asking for the same keys is refused.
+- The app's dialogs hide the native ad window with an app command. Modules may not send commands, so with `ads` off the ad can cover part of the `quick-search` palette and the `dependencies` graph.
 
 ### Example: `ads`
 
-`web/modules/ads/manifest.json`:
-
-```json
-{
-  "id": "ads",
-  "title": "Remove ads",
-  "description": "No ad webview, no ad consent prompts, normal sidebar width.",
-  "default": "on",
-  "verifiedOn": ["0.25.0"],
-  "strategies": [
-    {
-      "id": "pin",
-      "usesIpc": true,
-      "usesInternals": true,
-      "needsAppBeforeMount": true,
-      "anchors": [
-        { "kind": "ipc", "command": "plugin:ads|init_ads_window" },
-        { "kind": "ipc", "command": "plugin:ads|should_show_ads_consent_popup" },
-        { "kind": "provide", "key": "modrinth:pageContext", "fields": ["showAds", "adConsentAvailable"] },
-        { "kind": "component", "name": "promotion" },
-        { "kind": "media", "query": "(min-width: 1136px)" }
-      ],
-      "stylesheet": "pin.css"
-    },
-    {
-      "id": "ipc-css",
-      "usesIpc": true,
-      "usesInternals": false,
-      "anchors": [
-        { "kind": "ipc", "command": "plugin:ads|init_ads_window" },
-        { "kind": "ipc", "command": "plugin:ads|should_show_ads_consent_popup" },
-        { "kind": "media", "query": "(min-width: 1136px)" },
-        { "kind": "text", "value": "ad-parent" },
-        { "kind": "text", "value": "https://modrinth.plus?app" },
-        { "kind": "text", "value": "sidebar-teleport-target" },
-        { "kind": "text", "value": "sidebar-default-content" },
-        { "kind": "text", "value": "paddingBottom:`calc(1rem + ${", "bundleOnly": true },
-        { "kind": "text", "value": "sidebar-scroll-fade" },
-        { "kind": "text", "value": "height:`calc(2rem + ${", "bundleOnly": true },
-        { "kind": "text", "value": "app-sidebar-scrollable" },
-        { "kind": "text", "value": "data-overlayscrollbars" },
-        { "kind": "text", "value": "overflow-y-auto overscroll-contain" },
-        { "kind": "text", "value": "max(0px, calc(100dvh - 8rem - ${" },
-        { "kind": "text", "value": "?250:0}px", "bundleOnly": true },
-        { "kind": "text", "value": "enable-telemetry-label" },
-        { "kind": "i18n", "id": "app.ads-consent.title" },
-        { "kind": "text", "value": "--right-bar-width" }
-      ],
-      "stylesheet": "ipc-css.css"
-    }
-  ]
-}
-```
-
-`web/modules/ads/pin.css`:
-
-```css
-.app-sidebar>.ad-parent,.app-sidebar>a[href="https://modrinth.plus?app"]{display:none!important}
-```
-
-`web/modules/ads/ipc-css.css`:
-
-```css
-.app-sidebar>.ad-parent,.app-sidebar>a[href="https://modrinth.plus?app"]{display:none!important}
-#sidebar-teleport-target[style*="padding-bottom"]{padding-bottom:0!important}
-.sidebar-default-content>section[style*="padding-bottom"]{padding-bottom:.5rem!important}
-.app-sidebar .sidebar-scroll-fade.bottom-0[style*="height"]{height:2rem!important}
-.app-sidebar .sidebar-scroll-fade.bottom-0:not([data-modranth-fade="1"]){opacity:0!important}
-.overflow-y-auto.overscroll-contain[style*="max-height"][style*="250px"]{max-height:min(32rem,max(0px,calc(100dvh - 8rem)))!important}
-div.mt-6:has(>h2):has(+section #enable-telemetry-label){display:none!important}
-.app-grid-layout,.app-contents{--right-bar-width:300px!important}
-```
-
-`web/modules/ads/index.ts`, without the `snapshot` function and its helpers (layout checks for the report object):
-
-```ts
-import type { LoaderStats, ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
-import { bottomFadeNeeded, sidebarViewport, trackBottomFade } from '../shared/sidebar-fade.ts'
-import manifest from './manifest.json'
-
-const SIDEBAR_QUERY = '(min-width: 1136px)'
-const NO_ADS_SIDEBAR_WIDTH = '300px'
-const PIN_FIELDS = ['showAds', 'adConsentAvailable'] as const
-const PIN_LABELS: Record<string, string> = { showAds: 'pinShowAds', adConsentAvailable: 'pinAdConsentAvailable' }
-
-const quietCommands = [
-  'init_ads_window',
-  'hide_ads_window',
-  'update_ads_window_hold',
-  'open_ads_consent_preferences',
-  'perform_ads_consent_action',
-  'get_ads_debug_state',
-  'record_ads_click',
-  'open_link',
-]
-
-function pageContextKey(): string {
-  for (const strategy of manifest.strategies) {
-    if (strategy.id !== 'pin') continue
-    for (const anchor of strategy.anchors) if (anchor.kind === 'provide' && 'key' in anchor && typeof anchor.key === 'string') return anchor.key
-  }
-  return 'modrinth:pageContext'
-}
-
-const PAGE_CONTEXT = pageContextKey()
-
-function answerAdCommands(api: StartApi): void {
-  for (const name of quietCommands) api.answerIpc(`plugin:ads|${name}`, () => ({ value: null }))
-  api.answerIpc('plugin:ads|should_show_ads_consent_popup', () => ({ value: false }))
-  api.replaceMediaQuery(SIDEBAR_QUERY, 'not all')
-}
-
-const pin: StrategyHooks = {
-  documentStart(api) {
-    answerAdCommands(api)
-    api.onProvide(PAGE_CONTEXT, (ctx) => {
-      if (!ctx || typeof ctx !== 'object') return
-      for (const field of PIN_FIELDS) api.pinComputed(ctx[field], false, PIN_LABELS[field])
-    })
-  },
-  ready(api) {
-    const ctx = api.rootProvide<Record<string, { value: unknown } | undefined>>(PAGE_CONTEXT)
-    if (!ctx) return api.report('pageContext not provided')
-    for (const field of PIN_FIELDS) {
-      const ref = ctx[field]
-      if (!ref || (ref.value !== false && !api.pinComputed(ref, false, PIN_LABELS[field]))) api.report(`${field} could not be pinned`)
-    }
-  },
-  snapshot,
-}
-
-const ipcCss: StrategyHooks = {
-  documentStart(api) {
-    answerAdCommands(api)
-    trackBottomFade(api, 'fade')
-  },
-  snapshot,
-}
-
-const code: ModuleCode = { pin, 'ipc-css': ipcCss }
-
-export default code
-```
+Code: `web/modules/ads/`. The module with the most control points, and the only one with two strategies.
 
 What each strategy gives, both complete on their own. The target layout is what a Modrinth+ account sees, with the sidebar at 300 px. Pinning `showAds` alone leaves the sidebar at 336 px on wide windows, because the width follows the Plus check, not `showAds`; so the `matchMedia` shim is part of both strategies [K63].
 
@@ -553,7 +320,7 @@ What each strategy gives, both complete on their own. The target layout is what 
 
   One difference stays, accepted and stated: Troubleshooting's "Copy ad details" button stays enabled, where the app's no-ads state disables it; it is a settings button, not layout. Stylesheet rules with `!important` override the inline styles. The layout anchors of `ipc-css` cannot be `selector` anchors: the slot is in no stylesheet and is gone once a provisional pin ran, and the download panel and the Privacy block exist only when opened. They are `text` anchors on the bundle code that creates each leftover (class names, the element id, the inline-style expressions, the OverlayScrollbars attribute), plus the `i18n` anchor of the consent block's title. Some match the way the app's build writes template strings (``paddingBottom:`calc(1rem + ${``); a different build output makes them miss, and a miss means the strategy is not offered. `ipc-css` is offered only when all its layout anchors pass; whenever one is missing, the module is off and the app shows its stock layout, which is preferred over an ad-free sidebar with a hole in it.
 
-Result: the prototype of both strategies (`web/proto/probe-ads.js`) ran in the real app on 0.25.0, signed out, in a Windows 11 test VM [K63]. No ad webview was created (one renderer process instead of two), no slot showed, and the sidebar was 300 px at window widths above and below 1136 px. Paddings and fade were equal to the no-ads layout. Inside the app window the two strategies differed in no pixel, at both widths. A one-second screenshot series showed nothing before the final layout. There was no console error and no fallback warning, and `pin` was in place before the first read. On the settings pages the Privacy consent block is absent under `pin` and hidden under `ipc-css`; "Copy ad details" is disabled under `pin` and enabled under `ipc-css` (the accepted difference above). The module as built (`web/modules/ads/`) gave the same DOM values and pixels with `pin` active, and with `ipc-css` active in a test build whose `pin` anchor was broken on purpose; with an `ipc-css` anchor also broken, the module was off after one reload, the app showed its stock layout and the notice named both skipped strategies [K64]. Not covered by either run: the download panel (no download in progress while signed out) and signed-in states.
+Result: with either strategy no ad webview is created, no slot shows, and the sidebar is 300 px at window widths above and below 1136 px. Inside the app window the two differ in no pixel. Nothing shows first and vanishes, and `pin` is in place before the first read [K63][K64]. With anchors of both strategies broken on purpose the module is off after one reload and the app shows its stock layout [K64]. Not covered: the download panel with a download in progress, and signed-in states.
 - On Linux the ad webview is never created [D1], so both strategies only do the layout part there.
 
 The provisional rule is satisfied: `answerAdCommands` is identical in both strategies; the `onProvide` pin of `pin` is harmless when `ipc-css` wins (it only fires when `pageContext` exists with those fields, which is `pin`'s anchor); the fade attribute of `ipc-css` changes nothing without its stylesheet. `pin` reads its provide key from its own manifest, so the key in the anchor and the key it pins are always the same.
@@ -603,21 +370,28 @@ One yes-or-no value is remembered: `modranth:module:hosting-promo:hadServers`, s
 
 Known gaps in the page layer: the Tally script still downloads (it is a parser-inserted tag in `index.html`), only its popup is neutralised [K9]; the ads plugin's Rust timers keep running with nothing to act on [D1].
 
+### The feature modules
+
+Twelve modules, all off by default, ported from `modrinth-extras`: `themes`, `gallery-background`, `dependencies`, `quick-search`, `notifications`, `project-cards`, `activity`, `version-links`, `quick-actions`, `sidebar-layout`, `translation`, `snow`. What each does and where it differs from the extension is in [SCOPE.md](SCOPE.md). Each has one strategy; anchors, options and account calls are in its `manifest.json`. `sidebar-layout` orders and hides the cards of `dependencies` and `project-cards` by CSS alone; it does not call or move them.
+
+They have run against the shipped UI with a mocked backend. The run in the real app is in progress.
+
 ## Settings
 
-Storage is the main webview's `localStorage`. On Windows that is under `%LOCALAPPDATA%\ModrinthApp\EBWebView\`, outside the program folder the updater replaces, so it survives updates (T8) [L16][K56]. macOS and Linux paths are inferred (T20, T24).
+Storage is the main webview's `localStorage`. On Windows that is under `%LOCALAPPDATA%\ModrinthApp\EBWebView\`, outside the program folder the updater replaces, so it survives updates (T8) [L16][K56]. On Linux it is in the app's own web view data; our keys and their removal are tested with the deb [H31]. The macOS path is inferred (T24).
 
 | Key | Meaning |
 |---|---|
 | `modranth:mode` | `auto` (default) or `ask` after an app update |
 | `modranth:approvedAppVersion` | App version the modules were last allowed to run on |
 | `modranth:module:<id>` | `on` or `off`; absent means the manifest default |
-| `modranth:module:<id>:<option>` | `on` or `off` for a module option; absent means the option default |
+| `modranth:module:<id>:<option>` | `on` or `off`, or the chosen value, for a module option; absent means the option default |
 | `modranth:module:hosting-promo:hadServers` | `1` when the last server list the app loaded held a server; absent otherwise. Written by the module, not a switch, not tied to an account |
 | `modranth:pendingStarts` | Starts that did not reach "ready" in a row |
 | `modranth:safeMode` | `1` when set by the crash-loop guard; no module runs while set |
 | `modranth:runStockOnce` | `1`: the next document runs no module, then the key is cleared |
 | `modranth:anchors` | JSON: app version, bundle version, modules that caused their reload, anchor results, results per module and strategy |
+| `modranth:module:<id>:<name>` | Other values a feature module keeps, for example recent searches or the card order |
 | `modranth:noticeDismissed` | JSON: app version, bundle version, texts of the notices closed on them |
 
 The app's own keys are listed in report 09; none starts with `modranth:`. The app uses `modrinth:` in `sessionStorage`, one letter away, so reviews read the prefix carefully [K10].
@@ -628,7 +402,7 @@ The user changes these in the settings panel (see "The settings panel").
 
 ## Installer CLI
 
-One short-lived program per OS, `modranth`, built from `crates/cli`. It never runs in the background. Windows is built and has run against a stand-in app folder only; the run against the real app in a VM is pending [H29]. Linux and macOS are design, not built: the crate does not compile there.
+One short-lived program per OS, `modranth`, built from `crates/cli`. It never runs in the background. Windows: tested with the real app in a test VM, except the refusals for Smart App Control and a wrong architecture [H29][H30]. Linux: built, in testing [H31]. macOS: not built.
 
 **Commands.**
 
@@ -642,7 +416,7 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 
 | Option | Meaning |
 |---|---|
-| `--app <dir>` | Install folder of the app; no search |
+| `--app <path>` | The app, no search: its install folder on Windows, the AppImage or program file on Linux |
 | `--from <dir>` | Folder with the files to install (default: the folder of the program) |
 | `--dry-run` | Print what would be done and change nothing; with `status`, only look up the app |
 | `--help`, `--version` | Print and exit |
@@ -655,39 +429,47 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 |---|---|
 | 0 | Done |
 | 1 | File or system error |
-| 2 | Wrong usage |
-| 3 | App not found |
+| 2 | Wrong usage, or run as root (Linux; `status` still works) |
+| 3 | App not found, or several found (Linux; they are listed) |
 | 4 | Not the Modrinth App |
 | 5 | The app is running |
 | 6 | Smart App Control would block the hook |
-| 7 | A file with the hook's name is not from modranth |
+| 7 | A file with the name of our hook, or of our menu entries on Linux, is not from modranth |
 | 8 | Wrong processor architecture |
 | 9 | Files to install missing or damaged |
 | 10 | modranth is not installed (`uninstall --forget-settings`; a plain `uninstall` with nothing to remove ends with 0) |
-| 11 | modranth is installed in another app folder |
+| 11 | modranth is installed for another app |
+| 12 | A path cannot be used in a menu entry (Linux): a home path with a space, colon, `$` or similar, which `LD_PRELOAD` cannot hold, or an app path with `=` |
 
 **Install discovery.** One install in v1. A path given with `--app` wins.
 
 | OS | Order |
 |---|---|
 | Windows | `InstallLocation` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App`, then `%LOCALAPPDATA%\Modrinth App\`; the first that holds `Modrinth App.exe` [L15]. `status` then tries the folder in `install.json`. `uninstall` uses the folder in `install.json` first, so it still finds the hook after the app itself was uninstalled |
-| Linux (not built) | The AppImage path in the app's existing desktop entry, then the deb/rpm binary on `PATH` (`ModrinthApp`) [U9] |
+| Linux | The file in `install.json` while it exists; else `ModrinthApp` on `PATH` plus AppImages with "modrinth" in the name in `~/Applications`, `~/AppImages`, `~/Downloads`, `~/Desktop`, `~/.local/bin`, `~/bin` and `~`. A `ModrinthApp` outside `/usr/bin` that is not an AppImage is refused (exit 4), because the hook is inactive there |
 | macOS (not built) | `/Applications/Modrinth App.app`, then `~/Applications/Modrinth App.app` |
 
 **Which DLL is ours.** `pdh.dll` in the app folder is ours when it holds the version marker, or when its SHA-256 equals the one in `install.json`. Any other `pdh.dll` is foreign and is never overwritten or deleted.
 
 **What `install` refuses**, before it changes anything:
 
-- The app runs (exit 5). A process counts when its program file lies inside the app folder; when that path cannot be read, by the name `Modrinth App.exe`. The CLI never ends a process. `uninstall` and `--forget-settings` refuse the same way.
+- The app runs (exit 5). A process counts when its program file lies inside the app folder; when that path cannot be read, by the name `Modrinth App.exe`. On Linux every process of the user named `ModrinthApp` counts. The CLI never ends a process. `uninstall` and `--forget-settings` refuse the same way.
 - Smart App Control is on, in evaluation mode, or in a state that cannot be read (exit 6), because the app would not start with the unsigned DLL [H21]. Off, or not present on this Windows version, is allowed. The check does not look at whether our DLL is signed, so a signed release (OW1) needs a change here.
 - A foreign `pdh.dll` is in the app folder (exit 7). `uninstall` then still removes our other files, keeps that DLL, says so and ends with 7.
 - The files are missing, damaged or lie in the app's own folder (exit 9), are for another architecture than the app (exit 8), or modranth is still installed for another app folder (exit 11).
 
 **Placing files (Windows).** `modranth.js` goes to `%LOCALAPPDATA%\modranth\`, `pdh.dll` into the app folder. Each file is written beside its target as `<name>.modranth-new` and renamed; the DLL is renamed last, after the bundle and `install.json`. Updating is `install` again with the files of a newer release: the bundle is always replaced; the hook is replaced when it differs, kept when it is the same or states a higher version. No auto-update in v1.
 
-**`install.json`:** `modranthVersion`, `installedAt` (UTC), `app` (`folder`, `version`), `hook` and `bundle` (each `path`, `sha256`, `version`). It stays on the machine and is deleted by `uninstall`.
+**`install.json`:** `modranthVersion`, `installedAt` (UTC), `app` (`folder` or, on Linux, `file`; `version`), `hook` and `bundle` (each `path`, `sha256`, `version`), and on Linux `links`, the entries and default lines it added. It stays on the machine and is deleted by `uninstall`.
 
-**Back to stock.** The exe and the app's other files are never changed, so deleting `pdh.dll` is enough, by `uninstall` or by hand. One gap: when the app folder was moved or renamed after `install`, `uninstall` no longer finds the folder named in `install.json`; it removes our folder, leaves the DLL in the moved folder and still says the app is stock. That DLL injects nothing without the bundle, and a second `uninstall --app <dir>` removes it.
+**Linux: entries and handlers.** Everything is placed for the user only: the library, the bundle and, for an AppImage, a copy of the app's icon in `~/.local/share/modranth/`, and the two menu entries (see "The hook / Linux").
+
+- For `modrinth://` links and `.mrpack` files the installer adds a line to `~/.config/mimeapps.list` only where no other program handles the type. Another program is kept and named, with the command that changes it. When the state cannot be read, or the file cannot be written, it changes nothing there and prints the line to add by hand.
+- A menu entry of the same name that is not ours stays untouched (exit 7). An entry of ours that the user edited is kept while it still starts this app with our library; `uninstall` then leaves a copy of it.
+- `install.json` is written before the entries, so it always names at least what is there. `uninstall` removes only lines that are still exactly ours, and files and folders we created.
+- After the AppImage was moved or renamed, `status` says so and `install --app <file>` repairs the entries.
+
+**Back to stock (Windows).** The exe and the app's other files are never changed, so deleting `pdh.dll` is enough, by `uninstall` or by hand. One gap: when the app folder was moved or renamed after `install`, `uninstall` no longer finds the folder named in `install.json`; it removes our folder, leaves the DLL in the moved folder and still says the app is stock. That DLL injects nothing without the bundle, and a second `uninstall --app <dir>` removes it.
 
 **Our settings on uninstall.** The `modranth:` keys live in the app's webview storage, which the CLI does not touch. They are inert once the hook is gone: the app never reads them. Only a script inside the app can reach them, so removing them takes two commands with one app start between them:
 
@@ -697,22 +479,21 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 
 `install` instead of step 3 puts the modules back.
 
-**Release folder (Windows).** `scripts/package-windows.ps1` builds the hook, the CLI and the bundle and writes `release/modranth-<version>-windows-x64/`. It stops when a file holds a path of the build machine. It makes no archive and signs nothing.
+**Release folder.** `scripts/package-windows.ps1` and `scripts/package-linux.sh` build the hook, the CLI and the bundle and write `release/modranth-<version>-<os>-x64/`. They stop when a file holds a path of the build machine. They make no archive and sign nothing. On Linux the CLI is linked statically, and the files are named `modranth` and `libmodranth.so`.
 
 ```text
 modranth.exe                  the CLI
 pdh.dll                       the hook
 modranth.js                   loader and modules
-README.txt                    from crates/cli/release-readme-windows.txt
+README.txt                    from crates/cli/release-readme-<os>.txt
 LICENSE.txt
-NOTICE.txt                    only once the repository has a NOTICE file
+NOTICE.txt                    files derived from modrinth-extras
 THIRD-PARTY-NOTICES.txt       licences of the Rust crates in the two programs
 RUST-LIBRARY-NOTICES.html     licences of the Rust standard library
 ```
 
-**Linux and macOS (design, not built).**
+**macOS (design, not built).**
 
-- Linux `install`: copy `libmodranth.so` and `modranth.js` to `~/.local/share/modranth/`, write the shadow `.desktop` file, record and then set the two MIME defaults, run `update-desktop-database` on the user folder if present, optionally add the alias or symlink. `uninstall`: remove our `.desktop` file, restore the recorded MIME defaults, remove the alias, delete our folder.
 - macOS `install`: copy the dylib and bundle to our folder, back up the stock binary and `_CodeSignature/`, write the patched binary by temp file and atomic rename, ad-hoc re-sign with the entitlements kept. `uninstall`: restore the backup, verify the restored signature with `codesign --verify`, delete our folder.
 
 ## Repository layout
@@ -724,8 +505,8 @@ crates/
   hook-core/                  shared hook logic: our folder, facts, safe start, bundle read, log
   hook-windows/               cdylib: proxy DLL, export forwarding, WebView2 hook
   cli/                        bin: modranth install, status, uninstall, safe-start; release README
-  proto-host/, proto-webview/ test harnesses for the hook, never shipped
-  hook-linux/                 planned (P4): LD_PRELOAD library, WebKitGTK user script
+  hook-linux/                 cdylib: LD_PRELOAD library, WebKitGTK user script; its test harness
+  proto-host/, proto-webview/ test harnesses for the Windows hook, never shipped
   hook-macos/                 planned (P6): dylib, WKUserScript, exit re-patch
 web/
   package.json, tsconfig.json
@@ -735,46 +516,47 @@ web/
   modules/<id>/               one folder per module
   modules/shared/             stateless helper functions for modules
   proto/                      probe scripts of the prototype runs, never shipped
-scripts/                      package-windows.ps1: builds the release folder
+scripts/                      package-windows.ps1, package-linux.sh: build the release folder
 tools/                        upstream check with its watch list and test, asset extraction
 docs/                         scope, design, plan, upstream check, recon
-release/                      untracked: modranth-<version>-windows-x64/
+NOTICE                        files derived from modrinth-extras
+release/                      untracked: modranth-<version>-<os>-x64/
 ```
 
 Build outputs: `target/` (Rust), `web/dist/modranth.js` (the bundle), and one release folder per version, OS and architecture under `release/`. None of these is tracked. Tracked: our source, docs, manifests, build scripts, lockfiles. Never tracked: upstream source, app binaries, extracted app assets, `vendor/`, machine-specific notes and measurements. The TypeScript build uses a single bundler step with no framework in the loader. Rust is chosen for hook and CLI; T4 showed it is practical for the COM hook.
 
 ## Licence and reuse
 
-- The whole repository is AGPL-3.0-or-later, because P5 reuses `modrinth-extras` code, which is AGPL-3.0 [E1]. The app UI we patch is GPL-3.0, and GPL-3.0 and AGPL-3.0 section 13 allow combining them [E59]. Owner can object (OW3).
+- The whole repository is AGPL-3.0-or-later, because the feature modules reuse `modrinth-extras` code, which is AGPL-3.0 [E1]. The app UI we patch is GPL-3.0, and GPL-3.0 and AGPL-3.0 section 13 allow combining them [E59]. Owner can object (OW3b).
 - Reused extension code: the upstream files carry no per-file notices. A `NOTICE` file lists each of our files derived from it, with the upstream path, the upstream commit, and the date of our change. No attribution goes into code comments.
 - No Modrinth logos, icons or wordmark in our UI, docs or releases [E60]. Our UI names the app in plain text only.
 
 ## Tests
 
-Each item: setup, action, expected result, what changes if it fails, and the result so far. Windows tests ran in a Windows 11 25H2 x64 test VM (P0 prototypes, then the P1 release hook, loader and `ads` module), signed out, on app 0.24.2 and 0.25.0, never on a real install [H27][K62][H28][K64].
+Each item: setup, action, expected result, what changes if it fails, and the result so far. All runs were in Windows 11 25H2 and Linux test VMs, signed out, never on a real install [H27][H28][H30][H31][K62][K64][K69].
 
 | T | Point | Setup | Action | Expected | If it fails | Result |
 |---|---|---|---|---|---|---|
 | T1 | Which DLL to proxy, and KnownDLLs on Windows 10 | Windows 11 and Windows 10 VMs, app installed; dummy proxy builds for each candidate, forwarding all exports and logging which module loaded it | Read the `\KnownDlls` object directory on both; start the app with each candidate | At least one candidate loads from the install folder on both versions; the log lists every module that loads it; no crash | Try the next candidate; if none works, fall back to the exe-asset patch of report 08 (signature lost), which needs a new design round | PARTIAL. Windows 11: `pdh`, `powrprof`, `bcrypt` (and three more) absent from `\KnownDlls`, `psapi` and `crypt32` present; `pdh.dll`, `powrprof.dll`, `bcrypt.dll` each loaded from the install folder with all exports forwarded, no crash, on 0.24.2; `pdh.dll` chosen. Windows 10: NOT RUN (no test image) |
 | T2 | All start routes load the DLL; helper and hand-off do nothing | T1's chosen dummy DLL logging pid, parent and command line | Start by Start menu, desktop shortcut, `modrinth://` link, `.mrpack` double-click, second start while running, and launch a game instance (sandbox helper) | One log line per route with the main exe; the helper and the second instance log "skipped" | A missed route means another hook point for it; the helper doing work is a hook bug | PARTIAL. Start menu, desktop shortcut, `modrinth://` link and `.mrpack` each loaded the DLL and added the script to both webviews (0.24.2, 0.25.0); the second start loaded it, created no webview and injected nothing. Game launch NOT RUN (needs an account) |
-| T3 | DLL survives a real update; relaunch environment | Older official version installed with the dummy DLL | Let the app update with "Reload", then once without | DLL still in the folder and loaded after both; log the relaunched process's environment | If deleted: the Windows design fails and moves to a start-time re-apply; environment result only matters for env-based ideas | PARTIAL. Two real self-updates 0.24.2 to 0.25.0, both on a normal close: the DLL stayed in place and unchanged and was loaded and injecting on 0.25.0; the second time, with the release hook and loader, the loader moved the approved version to 0.25.0 and `ads` ran `pin` [H27][H28][K64]. Before that update, on 0.24.2, the `ads` anchors did not match (0.24.2 has no wide-sidebar query): both strategies were skipped, the page reloaded once and stayed stock with the notice, as designed. The "Reload" restart path and its environment NOT RUN |
+| T3 | DLL survives a real update; relaunch environment | Older official version installed with the dummy DLL | Let the app update with "Reload", then once without | DLL still in the folder and loaded after both; log the relaunched process's environment | If deleted: the Windows design fails and moves to a start-time re-apply; environment result only matters for env-based ideas | PARTIAL. Self-updates 0.24.2 to 0.25.0, 0.24.2 to 0.25.1 and 0.25.0 to 0.25.1, each on a normal close: the DLL stays in place unchanged, is loaded at the next start, and the modules run without a new `install` [H27][H28][H30][K64]. The "Reload" restart path on Windows NOT RUN |
 | T4 | COM `AddScriptToExecuteOnDocumentCreated` from a Rust DLL | Dummy DLL with the WebView2 hook; probe script logging `performance.now()`, origin, `window === top` | Start the app, open devtools (F12) | Probe runs before the app's entry module, in `main`; also fires in `ads-window`/`signin` and exits there; runs again after `location.reload()`; no ad-related errors in the app log | - | PASS (0.24.2, 0.25.0). Script added to both webviews with no debugging port; ran in `main` before the entry module finished loading and before Tauri's init scripts; fired in `ads-window` and did nothing; ran again after reload; no errors. `signin` not opened |
 | T5 | In-process CDP fallback | Only if T4 fails. Dummy DLL setting the debug-port variable and `WEBVIEW2_WAIT_FOR_SCRIPT_DEBUGGER`, attaching from its own thread | Start, add a document-start script, reload the page, then disconnect and reload again | Script runs before the entry module on every load while connected | If the race cannot be closed or the script dies on disconnect: Windows needs the exe-asset patch; owner decision on the open port either way | NOT RUN: not needed, T4 passed |
 | T6 | Smart App Control | Fresh Windows 11 VM installed with Smart App Control on (it cannot be turned on later) | Start with the unsigned dummy DLL; then with a signed one if OW1 gives a certificate; run `modranth status` | Unsigned: app refused at start, as expected, and the CLI reports Smart App Control on; signed: app starts | If a signed DLL is also refused: Windows support excludes Smart App Control machines, stated in SCOPE | DEFERRED. The test VM reported Smart App Control On but did not enforce it (an unsigned test program ran) after two attempts. The design keeps the conservative rule: the CLI refuses to place an unsigned DLL while Smart App Control is on |
 | T7 | Antivirus and SmartScreen | Default Defender, cloud protection on | Copy the unsigned dummy DLL into the install folder, start the app, run a full scan | No detection, no prompt | - | PASS (0.25.0). Defender with current definitions, real-time, behaviour and cloud protection on: no detection on scans of the install folder and our folder, a quick scan, or app start; no SmartScreen or Defender prompt |
-| T8 | Origin and storage survive an update | T4 setup | Check `location.origin`; set `modranth:probe`; update the app; start again | `http://tauri.localhost`; the key is still there | - | PASS. Origin `http://tauri.localhost`; `modranth:probe` still set after the real update 0.24.2 to 0.25.0; with the release loader the `modranth:` keys carried across a second real update, and the app's own keys stayed identical to stock [H27][K64] |
+| T8 | Origin and storage survive an update | T4 setup | Check `location.origin`; set `modranth:probe`; update the app; start again | `http://tauri.localhost`; the key is still there | - | PASS. Origin `http://tauri.localhost`; the `modranth:` keys stay over real updates, and the app's own keys are the same as in the stock app after every setting of ours was changed [H27][K64][K69] |
 | T9 | Vue app capture before mount | T4 probe extended with the `__VUE_I18N_SYMBOL__` setter and an `app.mount` wrap | Start the app | Setter fires once with an object that has `_context` and `mount`; `app.mount` wrap runs; `#app._vnode.component.type.__name` is `App` | - | PASS (0.24.2, 0.25.0). Setter fired once, long before the first `init_ads_window`, and wrote back an own property; root component `App`; the `app.mount` wrap ran in the ads prototype on 0.25.0 [K63] |
-| T10 | Pin before first read | T9 plus the `pageContext` setter and the IPC log | Start with a free account and with no account | `pageContext` setter fires before the first `init_ads_window` request; after the pin no `init_ads_window` request at all; no ad, slot or consent UI | - | PASS (0.25.0, signed out), with the prototype and again with the release loader on every start, reload and first check: `pin` was in place before the first read; no `init_ads_window` reached the app, no ad webview, no slot or consent UI [K63][K64]. Free account NOT RUN |
+| T10 | Pin before first read | T9 plus the `pageContext` setter and the IPC log | Start with a free account and with no account | `pageContext` setter fires before the first `init_ads_window` request; after the pin no `init_ads_window` request at all; no ad, slot or consent UI | - | PASS (0.25.0 and 0.25.1, signed out): `pin` is in place before the first read on starts, reloads and first checks; no `init_ads_window` reaches the app, no ad webview, no slot or consent UI [K63][K64][K69]. Free account NOT RUN |
 | T11 | Pin after mount | Running app, devtools | Run the pin with re-trigger from report 09 check 5 | Ad, slot, upgrade link and house ad vanish; ad webview hides; no double render or console error | - | PASS (0.24.2 and 0.25.0, signed out). Ad slot, upgrade link, house ad, bottom padding and fade vanished; no console error. The width stays 336 px on wide windows without the shim [K63]. The release loader's post-mount path re-pins from the root provides; it was not needed in the P1 run, where every pin came before the first read [K64] |
-| T12 | IPC filter and fallback detection | Devtools; fetch logger | Log IPC URLs; answer `plugin:app|version` with `"9.9.9"`; then force one rejection on purpose | URLs `http://ipc.localhost/plugin%3A...`; `invoke` returns `9.9.9` with no warning; the forced rejection produces the Tauri warning and the loader shows "Requests of the app cannot be filtered right now." | - | PASS (0.24.2, 0.25.0). URLs as expected; `9.9.9` returned with no warning; the forced rejection produced Tauri's warning and the switch to postMessage. Both ads strategies, prototype and release, answered every ads call with no fallback warning; the release loader's "IPC filter inactive" path ran in a simulated page only [K63][K64] |
-| T13 | Can the postMessage host object be shadowed | Devtools on each OS | Inspect the descriptors of `window.ipc` and `chrome.webview.postMessage` (Windows) or `webkit.messageHandlers.ipc.postMessage` | `window.ipc` non-writable; host object result recorded | If shadowable: the filter can also cover the fallback, and D20's "inactive" path becomes rarer; no change otherwise | PASS on Windows. `window.ipc` non-writable, non-configurable, frozen; `chrome.webview.postMessage` an own, writable, configurable property, so it can be shadowed. macOS and Linux in P6 and P4 |
+| T12 | IPC filter and fallback detection | Devtools; fetch logger | Log IPC URLs; answer `plugin:app|version` with `"9.9.9"`; then force one rejection on purpose | URLs `http://ipc.localhost/plugin%3A...`; `invoke` returns `9.9.9` with no warning; the forced rejection produces the Tauri warning and the loader shows "Requests of the app cannot be filtered right now." | - | PASS (0.24.2, 0.25.0). URLs as expected; `9.9.9` returned with no warning; the forced rejection produces Tauri's warning and the switch to postMessage. No fallback warning in any run with modules. The loader's own handling of that switch ran in a simulated page only [K63][K64] |
+| T13 | Can the postMessage host object be shadowed | Devtools on each OS | Inspect the descriptors of `window.ipc` and `chrome.webview.postMessage` (Windows) or `webkit.messageHandlers.ipc.postMessage` | `window.ipc` non-writable; host object result recorded | If shadowable: the filter can also cover the fallback, and D20's "inactive" path becomes rarer; no change otherwise | PASS on Windows. `window.ipc` non-writable, non-configurable, frozen; `chrome.webview.postMessage` an own, writable, configurable property, so it can be shadowed. macOS and Linux NOT RUN |
 | T14 | Injected style applies under the CSP | Devtools | Append a `<style>` with a visible outline | Outline shows | - | PASS (0.24.2, 0.25.0). Outline applied; the `ipc-css` stylesheet, `:has()` rules included, applied under the shipped CSP [K63] |
-| T15 | Query cache, i18n, nav button timing | Signed in, with and without a server | Read `getQueryData(['servers'])`, `$t('app.nav.modrinth-hosting')`, `$te('servers.manage.new-server-button','en-US')`; cold start and watch the nav button | Data `{ servers: [...] }`; label in the current language; `true`; button hidden signed out from the first frame; signed in without a server it never shows; with a server it appears when the app has loaded the list, time recorded, and from the first paint on the next start | Owner sees it late or not at all: check the list request, the 10-second limit and the remembered value | PARTIAL (signed out, 0.24.2 and 0.25.0). Query client reachable, no server data signed out; `$t` resolves the ids; `$te` returns false for them, so the `i18n` anchor check uses the message object. Signed-in part and nav button timing NOT RUN |
+| T15 | Query cache, i18n, nav button timing | Signed in, with and without a server | Read `getQueryData(['servers'])`, `$t('app.nav.modrinth-hosting')`, `$te('servers.manage.new-server-button','en-US')`; cold start and watch the nav button | Data `{ servers: [...] }`; label in the current language; `true`; button hidden signed out from the first frame; signed in without a server it never shows; with a server it appears when the app has loaded the list, time recorded, and from the first paint on the next start | Owner sees it late or not at all: check the list request, the 10-second limit and the remembered value | PARTIAL (signed out, 0.24.2 and 0.25.0). Query client reachable, no server data signed out; `$t` resolves the ids; `$te` returns false for them, so the `i18n` anchor check uses the message object. Signed out the Hosting button is never seen, and the list page goes to `/` [K69]. Signed-in part NOT RUN |
 | T16 | Upsell links in the live DOM | Free account | Open the avatar menu; count `a[href="https://modrinth.plus?app"]` | 2 | Find the menu's real element and adjust the rule | PARTIAL (signed out, 0.24.2 and 0.25.0). 1, the sidebar link. Avatar menu NOT RUN (needs an account) |
 | T17 | `matchMedia` shim | Window wider than 1136 px | Read `--right-bar-width` without and with the shim | `336px`, then `300px`; floating action bar offset follows | - | PASS (0.25.0). Without the shim `336px` at a 1280 px window; with the shim `300px` on the CSS variable and on the floating action bar offset, above and below 1136 px, in the prototype and with the release loader [K63][K64] |
 | T18 | `window.Tally` accessor | Windows, after Tally loads | Check `typeof window.Tally.openPopup` and the descriptor of `window.Tally` | Assignment caught by the accessor | - | PASS (0.24.2). `window.Tally` is a plain writable, configurable data property and `openPopup` a function, so an accessor defined earlier catches the assignment |
-| T19 | Ask-mode reload | Ask mode set, approved version changed by hand | Start, answer "Re-apply" | Page reloads, modules run, no app error; "Not now" leaves the page stock | Ask mode applies from the next start instead of reloading | NOT RUN: ask mode is built, the P2 run covers it |
-| T20 | Linux hook | VMs with the AppImage and the deb, a common desktop | Install our `.desktop` shadow and MIME defaults; start from the menu, a `modrinth://` link, a `.mrpack` double-click, the updater relaunch (AppImage); check `/proc/<pid>/maps`; read `location.origin` and the storage path; launch a game | Our `.so` in the app only, not in Java; the user script runs in `main`; desktop-file IDs recorded; a readable app version found or not | A route missed: document it as a limit; interposition fails: fall back to report 08's repacked AppImage launcher, which needs a new design round | not started |
+| T19 | Ask-mode reload | Ask mode set, approved version changed by hand | Start, answer "Re-apply" | Page reloads, modules run, no app error; "Not now" leaves the page stock | Ask mode applies from the next start instead of reloading | PASS (0.25.1). Before the answer the page is fully stock; "Not now" keeps it so and the prompt returns at the next start; "Re-apply" reloads once, all default modules run, and later starts do not ask [K69] |
+| T20 | Linux hook | VMs with the AppImage and the deb, a common desktop | Install; start from the menu, a `modrinth://` link, a `.mrpack` double-click, the updater relaunch (AppImage); check `/proc/<pid>/maps`; launch a game | The script runs in the main view only. deb: our library in the app only. AppImage: inactive in helpers and WebKit's processes, patched after the app's own restart. Never in the game | A route missed: document it as a limit | IN TESTING (0.24.2, 0.25.0 and 0.25.1). Passed: menu start with both packages, the AppImage self-update with its restart, safe start, a missing bundle, a Java install check with the inherited library, uninstall back to stock [H31]. Open: links and `.mrpack` files through the installed entries, a foreign menu entry, a running game (needs an account), rpm |
 | T21 | macOS App Management | macOS 14 or later, patched app | Let the app self-update | Update completes without refusal or prompt | Re-patch at exit is not possible; macOS falls back to the wrapper app of report 08 | not started |
 | T22 | macOS TCC grants | Patched app with microphone granted | Re-patch after an update | Grant holds, or the prompt is recorded | Document the re-prompt as a known cost | not started |
 | T23 | macOS exit re-patch | Patched app, older version | Update with "Reload" and without; start from the Dock afterwards; run `uninstall` and `codesign --verify` | Next Dock start loads the dylib; the Reload session's state recorded; restored app verifies with Modrinth's signature | If the rename races or the restore fails verification: back up the whole bundle instead of binary plus `_CodeSignature/` | not started |
@@ -785,6 +567,7 @@ Each item: setup, action, expected result, what changes if it fails, and the res
 | Id | Issue | Answer yes | Answer no | Recommendation |
 |---|---|---|---|---|
 | OW1 | A code-signing certificate for the Windows DLL costs money every year | Signed DLL: works under Smart App Control, lower antivirus risk | Unsigned DLL: the CLI refuses on Smart App Control machines; antivirus flags possible | T7 measured Defender with current definitions: no detection on scan or start with the unsigned DLL in place, no SmartScreen prompt. Ship unsigned first and state the Smart App Control limit |
-| OW2 | P0 was approved and ran in VMs. Open: the go for the first run on a real install | The real-install run of P3 can happen | Every run stays in VMs | Give the go after P2 passes in the VM |
+| OW2 | The go for the first run on a real install | The real-install run of P3 can happen | Every run stays in VMs | The installer and the default modules pass in the VM. Give the go; a normal start is not slower [K72] |
 | OW3a | macOS: accept loss of notarisation and possible camera/microphone re-prompts after each update | P6 builds the load-command design | P6 builds the wrapper app instead: real app untouched, but Dock, Finder and Spotlight starts of the real app run stock | Accept, but decide after T21 and T22 on a test Mac |
+| OW4 | "Instance from a collection" needs an app command, which no module may send | The loader gets one function that sends that command after a click, and the rules change | `collection-download` is not ported | Decide after the feature modules are released |
 | OW3b | Licence AGPL-3.0-or-later for the whole repository | Extras code can be reused as planned | P5 features are rewritten without extension code, at higher cost | AGPL-3.0-or-later |

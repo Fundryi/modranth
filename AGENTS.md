@@ -2,7 +2,7 @@
 
 Modular patcher for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). It adds optional features to the app a user already has, and re-applies them after the app updates itself. Targets every platform the Modrinth App ships for: Windows, macOS, Linux.
 
-Status: scoping. No patcher code exists yet. Read `docs/SCOPE.md`, `docs/DESIGN.md` and `docs/PLAN.md` before any work; the findings behind them are in `docs/recon/`.
+Status: the Windows build works, Linux is in testing, macOS is planned. Read `docs/SCOPE.md`, `docs/DESIGN.md` and `docs/PLAN.md` before any work; the findings behind them are in `docs/recon/`.
 
 ## Layout
 
@@ -10,6 +10,9 @@ Status: scoping. No patcher code exists yet. Read `docs/SCOPE.md`, `docs/DESIGN.
 |---|---|---|
 | `docs/recon/` | Research reports and the source register `SOURCES.md` | Yes |
 | `docs/` | Scope, design and plan documents | Yes |
+| `crates/` | Rust: installer CLI and the hook per platform | Yes |
+| `web/` | The script loaded into the app: loader and modules | Yes |
+| `scripts/`, `tools/` | Packaging, upstream check, asset extraction | Yes |
 | `vendor/` | Local clones of upstream repos, read-only reference | Never |
 | `.local/` | Machine-specific notes, state, analysis of a local install, scratch | Never |
 

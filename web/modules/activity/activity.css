@@ -1,0 +1,5 @@
+.modranth-activity-chart{position:absolute;right:0;bottom:0;height:2.25rem;color:var(--color-brand);border-radius:var(--radius-sm)}
+.modranth-activity-chart[hidden]{display:none}
+.modranth-activity-chart svg{display:block;width:100%;height:100%;overflow:visible}
+.modranth-activity-area{fill:currentColor;opacity:.12}
+.modranth-activity-line{fill:none;stroke:currentColor;stroke-width:1.5px;stroke-linejoin:round;vector-effect:non-scaling-stroke;opacity:.7}

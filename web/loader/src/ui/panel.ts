@@ -1,3 +1,5 @@
+import type { ModuleOption, OptionsView } from '../api.ts'
+import { optionText, type OptionValue } from '../settings.ts'
 import { idleText, type RunState, type StatusLine } from '../status.ts'
 import { closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
 
@@ -36,6 +38,11 @@ pre{margin:6px 0 0;padding:8px 10px;border-radius:var(--m-radius-s);background:v
 .option{display:flex;align-items:flex-start;gap:8px;width:fit-content;cursor:pointer}
 .option.off{opacity:.5;cursor:default}
 input{appearance:none;position:relative;flex:none;width:16px;height:16px;margin:2px 0 0;border-radius:4px;background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-quiet);cursor:inherit}
+.option select,.option input[type="color"]{height:28px;margin:0;border:0;border-radius:var(--m-radius-s);background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-line);color:var(--m-strong);font:inherit;cursor:inherit}
+.option select{padding:0 8px}
+.option input[type="color"]{width:40px;padding:4px}
+.option.field{align-items:center}
+.view{margin-top:12px}
 input:checked{background:var(--m-brand);box-shadow:none}
 input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid var(--m-on-brand);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .segments{display:inline-flex;gap:2px;margin:10px 0 8px;padding:3px;border-radius:var(--m-radius-m);background:var(--m-page)}
@@ -43,6 +50,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;hei
 .segments button:hover{color:var(--m-strong)}
 .segments button[aria-checked="true"]{background:var(--m-control);color:var(--m-strong);font-weight:600}
 footer{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;padding:12px 20px 12px 8px;border-top:1px solid var(--m-line)}
+footer .primary{margin-left:auto}
 @media (prefers-reduced-motion:reduce){.switch,.switch::after,.edge{transition:none}}
 `
 
@@ -60,22 +68,32 @@ export interface PanelModule {
   description: string
   on: boolean
   run: RunState
-  options: Array<{ id: string; title: string; on: boolean }>
+  options: PanelOption[]
+  extra: boolean
+  view: OptionsView | null
+  clientCalls: string[]
+}
+
+interface PanelOption {
+  spec: ModuleOption
+  value: OptionValue
 }
 
 export interface PanelModel {
   versions: string
   status: StatusLine
+  checked: string | null
   readable: boolean
   modules: PanelModule[]
   mode: Mode
   primary: string | null
+  canRunStock: boolean
 }
 
 export interface PanelActions {
   model(): PanelModel
   setModule(id: string, on: boolean): void
-  setOption(module: string, option: string, on: boolean): void
+  setOption(module: string, option: string, value: OptionValue): void
   setMode(mode: Mode): void
   runStockOnce(): void
   primary(): void
@@ -105,6 +123,38 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
     actions.closed()
   }
 
+  const optionRow = (spec: ModuleOption, set: (value: OptionValue) => void) => {
+    const title = el(doc, 'span', { text: spec.title })
+    if (spec.kind === 'choice') {
+      const select = el(doc, 'select', {}, spec.choices.map((c) => el(doc, 'option', { text: c.label, attrs: { value: c.value } })))
+      select.addEventListener('change', () => set(select.value))
+      const update = (value: OptionValue, on: boolean) => {
+        select.value = String(value)
+        select.disabled = !on
+      }
+      return { id: spec.id, update, row: el(doc, 'label', { class: 'option field' }, [title, select]) }
+    }
+    if (spec.kind === 'colour') {
+      const picker = el(doc, 'input', { attrs: { type: 'color', 'aria-label': spec.title } })
+      const clear = el(doc, 'button', { class: 'details', text: 'Clear', attrs: { type: 'button', 'aria-label': `Clear ${spec.title}` }, onClick: () => set('') })
+      picker.addEventListener('input', () => set(picker.value))
+      const update = (value: OptionValue, on: boolean) => {
+        picker.value = String(value) || '#000000'
+        picker.disabled = !on
+        clear.disabled = !on
+        clear.hidden = value === ''
+      }
+      return { id: spec.id, update, row: el(doc, 'div', { class: 'option field' }, [title, picker, clear]) }
+    }
+    const box = el(doc, 'input', { attrs: { type: 'checkbox' } })
+    box.addEventListener('change', () => set(box.checked))
+    const update = (value: OptionValue, on: boolean) => {
+      box.checked = value === true
+      box.disabled = !on
+    }
+    return { id: spec.id, update, row: el(doc, 'label', { class: 'option' }, [box, title]) }
+  }
+
   const moduleRow = (module: PanelModule) => {
     const nameId = `name-${module.id}`
     const aboutId = `about-${module.id}`
@@ -121,14 +171,14 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       details.setAttribute('aria-expanded', String(!raw.hidden))
     })
     const meta = el(doc, 'p', { class: 'meta' }, [metaText, ' ', details])
-    const options = module.options.map((option) => {
-      const box = el(doc, 'input', { attrs: { type: 'checkbox' } })
-      box.addEventListener('change', () => {
-        actions.setOption(module.id, option.id, box.checked)
-        refresh()
-      })
-      return { id: option.id, box, row: el(doc, 'label', { class: 'option' }, [box, el(doc, 'span', { text: option.title })]) }
-    })
+    const set = (option: string, value: OptionValue) => {
+      actions.setOption(module.id, option, value)
+      refresh()
+    }
+    const options = module.view ? [] : module.options.map(({ spec }) => optionRow(spec, (value) => set(spec.id, value)))
+    const texts = (list: PanelOption[]) => Object.fromEntries(list.map((o) => [o.spec.id, optionText(o.value)]))
+    const view = module.view?.render(doc, texts(module.options), set)
+    view?.element.classList.add('view')
     let on = module.on
     toggle.addEventListener('click', () => {
       actions.setModule(module.id, !on)
@@ -141,17 +191,25 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       const idle = on ? idleText(run) : null
       toggle.classList.toggle('idle', idle !== null)
       idleNote.textContent = idle ?? ''
-      const text = run.kind === 'active' ? (run.fallback ? 'Active (fallback)' : 'Active') : run.kind === 'skipped' ? run.text : run.kind === 'checking' ? 'Checking' : run.kind === 'stopped' ? 'Not running' : 'Off'
+      const problem = run.kind === 'active' && run.details.length > 0
+      const text = problem ? 'Active, reported a problem' : run.kind === 'active' ? (run.fallback ? 'Active (fallback)' : 'Active') : run.kind === 'skipped' ? run.text : run.kind === 'unavailable' ? `Not available here: ${run.reason}` : run.kind === 'checking' ? 'Checking' : run.kind === 'stopped' ? 'Not running' : 'Off'
       metaText.textContent = text
-      metaText.className = run.kind === 'skipped' ? 'warn' : ''
-      const lines = run.kind === 'skipped' ? run.details : []
+      metaText.className = run.kind === 'skipped' || problem ? 'warn' : ''
+      const lines = [
+        ...(run.kind === 'skipped' || run.kind === 'active' ? run.details : []),
+        ...(next.clientCalls.length > 0 ? [`Requests with your Modrinth login: ${next.clientCalls.join(', ')}`] : []),
+      ]
       details.hidden = lines.length === 0
       if (lines.length === 0) raw.hidden = true
       raw.textContent = lines.join('\n')
       for (const option of options) {
-        option.box.checked = next.options.find((o) => o.id === option.id)?.on ?? false
-        option.box.disabled = !on
+        const value = next.options.find((o) => o.spec.id === option.id)?.value
+        if (value !== undefined) option.update(value, on)
         option.row.classList.toggle('off', !on)
+      }
+      if (view) {
+        view.element.hidden = !on
+        view.update(texts(next.options))
       }
     }
     const row = el(doc, 'div', { class: 'module' }, [
@@ -166,8 +224,9 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       meta,
       raw,
       ...(options.length > 0 ? [el(doc, 'div', { class: 'options' }, options.map((o) => o.row))] : []),
+      ...(view ? [view.element] : []),
     ])
-    return { id: module.id, row, update }
+    return { id: module.id, extra: module.extra, row, update }
   }
 
   const refresh = () => {
@@ -177,9 +236,14 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
   const open = () => {
     if (current || !doc.body) return
     const first = actions.model()
-    const host = createHost(doc, 'panel', CSS)
+    const host = createHost(doc, 'panel', [CSS, ...first.modules.flatMap((m) => m.view?.css ?? [])].join('\n'))
     const status = el(doc, 'p', { class: 'status', attrs: { role: 'status' } })
+    const checked = el(doc, 'p', { class: 'quiet checked' })
     const rows = first.modules.map(moduleRow)
+    const group = (title: string, extra: boolean) => {
+      const own = rows.filter((r) => r.extra === extra).map((r) => r.row)
+      return own.length > 0 ? [el(doc, 'h3', { text: title }), ...own] : []
+    }
     const modeText = el(doc, 'p', { class: 'quiet' })
     const modes = (['auto', 'ask'] as const).map((mode) => ({
       mode,
@@ -203,8 +267,9 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
     const primary = el(doc, 'button', { class: 'btn primary', attrs: { type: 'button' }, onClick: () => actions.primary() })
     const body = el(doc, 'div', { class: 'body' }, [
       ...(first.readable ? [] : [el(doc, 'p', { class: 'warn', text: 'Settings cannot be read or saved right now. These are the defaults.' })]),
-      el(doc, 'h3', { text: 'Modules' }),
-      ...rows.map((r) => r.row),
+      ...(first.checked === null ? [] : [checked]),
+      ...group('Hide from the app', false),
+      ...group('Add to the app', true),
       el(doc, 'h3', { text: 'After the app updates', attrs: { id: 'after-update' } }),
       segments,
       modeText,
@@ -227,20 +292,23 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       status,
       el(doc, 'div', { class: 'scroll' }, [body, topEdge, bottomEdge]),
       el(doc, 'footer', {}, [
-        el(doc, 'button', { class: 'btn quiet', text: 'Run without modranth once', attrs: { type: 'button' }, onClick: () => actions.runStockOnce() }),
+        ...(first.canRunStock ? [el(doc, 'button', { class: 'btn quiet', text: 'Run without modranth once', attrs: { type: 'button' }, onClick: () => actions.runStockOnce() })] : []),
         primary,
       ]),
     ])
     const shade = el(doc, 'div', { class: 'shade fade' }, [dialog])
     shade.style.top = `${titleBarBottom(doc) ?? 0}px`
     shade.addEventListener('mousedown', (event) => {
-      if (event.target === shade) close()
+      if (event.target !== shade) return
+      event.preventDefault()
+      close()
     })
 
     const update = () => {
       const model = actions.model()
       status.textContent = model.status.text
       status.classList.toggle('warn', model.status.warn)
+      checked.textContent = model.checked
       for (const row of rows) {
         const next = model.modules.find((m) => m.id === row.id)
         if (next) row.update(next)
@@ -262,7 +330,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
         return
       }
       if (event.key !== 'Tab') return
-      const stops = Array.from(dialog.querySelectorAll<HTMLElement>('button,input')).filter((e) => e.tabIndex >= 0 && !e.matches(':disabled') && e.getClientRects().length > 0)
+      const stops = Array.from(dialog.querySelectorAll<HTMLElement>('button,input,select')).filter((e) => e.tabIndex >= 0 && !e.matches(':disabled') && e.getClientRects().length > 0)
       const at = stops.indexOf(host.root.activeElement as HTMLElement)
       const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : null) : at === stops.length - 1 ? 0 : null
       if (next === null) return

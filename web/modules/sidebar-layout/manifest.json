@@ -1,0 +1,39 @@
+{
+  "id": "sidebar-layout",
+  "title": "Arrange project sidebar cards",
+  "description": "Reorders and hides the cards that other modules add to the project sidebar.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "sidebar",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "sidebar-layout.css",
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "kind": "text",
+          "value": "background-teleport-target"
+        },
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "text",
+          "value": "project-sidebar-section-legacy",
+          "chunk": "Index"
+        },
+        {
+          "kind": "text",
+          "value": "m-0 min-w-0 max-w-full text-2xl font-semibold",
+          "chunk": "page-header-badge-item"
+        }
+      ]
+    }
+  ]
+}

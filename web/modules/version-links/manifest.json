@@ -1,0 +1,51 @@
+{
+  "id": "version-links",
+  "title": "Compare and decompile versions",
+  "description": "Adds links on a version page to read the jar's code on modsrc.dev or compare it with the previous version.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "version-page",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "links.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.project.version.all-versions"
+        },
+        {
+          "kind": "text",
+          "value": "app.project.version.all-versions",
+          "chunk": "Version"
+        },
+        {
+          "kind": "component",
+          "name": "BackToParentLink",
+          "chunk": "Version"
+        },
+        {
+          "kind": "component",
+          "name": "VersionPage",
+          "chunk": "Version"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:pageContext",
+          "fields": [
+            "openExternalUrl"
+          ]
+        }
+      ]
+    }
+  ]
+}

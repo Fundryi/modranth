@@ -1,0 +1,77 @@
+import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import { renderPalette } from './palette.ts'
+import type { Tags } from './tags.ts'
+import { loadTags } from './tags.ts'
+
+const APP_MODAL = '[data-modal-root],[aria-modal="true"]'
+const OWN_KEYS = '.ace_editor,.cm-editor,.xterm'
+
+const facts = { opened: 0, results: null as number | null, lastError: null as string | null }
+
+const palette: StrategyHooks = {
+  ready(api) {
+    let tags: Promise<Tags> | null = null
+    let open = false
+    let openedAt = ''
+    let opener: Element | null = null
+    let input: HTMLInputElement | null = null
+
+    const island = api.island({
+      id: 'quick-search',
+      place: () => (open ? { parent: document.body } : null),
+      render(element, onUnmount) {
+        input = renderPalette(element, onUnmount, {
+          app: api,
+          loadTags: () =>
+            (tags ??= loadTags(api.publicApi).catch((e: unknown) => {
+              tags = null
+              throw e
+            })),
+          blur: api.rootProvide<{ noblur?: { value?: boolean } }>('modrinth:modalBehavior')?.noblur?.value === false,
+          close,
+          onResults(count, error) {
+            facts.results = count
+            facts.lastError = error
+          },
+        })
+      },
+    })
+
+    function close() {
+      if (!open) return
+      open = false
+      input = null
+      island.refresh()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+      opener = null
+    }
+
+    function show() {
+      opener = document.activeElement
+      openedAt = api.route().path
+      open = true
+      island.refresh()
+      if (input) facts.opened++
+      else open = false
+      input?.focus()
+    }
+
+    api.shortcut({
+      key: 'k',
+      ctrlOrMeta: true,
+      whileTyping: true,
+      when: (event) => open || (!document.querySelector(APP_MODAL) && !(event.target instanceof Element && event.target.closest(OWN_KEYS))),
+      run: () => (open ? close() : show()),
+    })
+    api.onRoute((route) => {
+      if (route.path !== openedAt) close()
+    })
+  },
+  snapshot() {
+    return { ...facts, open: !!document.querySelector('.modranth-quick-search') }
+  },
+}
+
+const code: ModuleCode = { palette }
+
+export default code

@@ -96,6 +96,22 @@ class Anchors(unittest.TestCase):
         self.assertEqual(scan({"assets/a.js": "x"}, anchors, "bundle"), [["a:`b`"]])
         self.assertEqual(scan({"assets/a.js": "{a:`b`}"}, anchors, "bundle"), [[]])
 
+    def test_chunk_limits_the_search_to_that_lazy_file(self):
+        bundle = {
+            "index.html": '<script type="module" src="/assets/index-AAAAAAAA.js"></script>',
+            "assets/index-AAAAAAAA.js": "eager",
+            "assets/Page-B-c2cfDy.js": "lazy __name:`Header`",
+            "assets/Pages-DqaeBrjc.js": "other",
+        }
+        anchors = [
+            {"kind": "text", "value": "eager"},
+            {"kind": "text", "value": "lazy"},
+            {"kind": "text", "value": "lazy", "chunk": "Page"},
+            {"kind": "component", "value": "Header", "chunk": "Page"},
+            {"kind": "text", "value": "other", "chunk": "Page"},
+        ]
+        self.assertEqual(scan(bundle, anchors, "bundle"), [[], ["lazy"], [], [], ["other"]])
+
 
 if __name__ == "__main__":
     unittest.main()
