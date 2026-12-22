@@ -1,5 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
-import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, translate, type Owner, type Services } from './api-impl.ts'
+import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
@@ -8,7 +8,9 @@ import { installMediaShim } from './media.ts'
 import { modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
-import { KEY, moduleKey, openStore, optionKey, readSettings, type AnchorCache, type Store } from './settings.ts'
+import { createPublicApi } from './public-api.ts'
+import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, type AnchorCache, type Store } from './settings.ts'
+import { createShortcuts } from './shortcuts.ts'
 import { SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
@@ -144,7 +146,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (!state.enabled) return { kind: 'off' }
     if (life.stopped) return { kind: 'stopped', reason: life.stopped }
     const id = state.entry.manifest.id
-    if (state.active) return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id }
+    if (state.active) return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id, details: ownReports(id) }
     if (!state.off) return { kind: 'checking' }
     const failed = (state.checks ?? []).filter((c) => !c.pass).map((c) => skipLine(id, c))
     const details = [...(failed.length > 0 ? failed : [`${id}: ${state.off}`]), ...ownReports(id)]
@@ -169,14 +171,16 @@ function run(win: Window, rawFacts: unknown): void {
       status: statusLine(facts.appVersion, life.stopped, states.map(runState)),
       readable: store.readable,
       modules: states.map((s) => {
-        const { id, title, description, options } = s.entry.manifest
+        const { id, title, description, options, clientCalls } = s.entry.manifest
         return {
           id,
           title,
           description,
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
-          options: (options ?? []).map((o) => ({ id: o.id, title: o.title, on: wanted.options[`${id}:${o.id}`] ?? false })),
+          options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
+          view: s.entry.optionsView ?? null,
+          clientCalls: clientCalls ?? [],
         }
       }),
       mode: wanted.mode,
@@ -186,9 +190,13 @@ function run(win: Window, rawFacts: unknown): void {
       wanted.modules[id] = on
       store.set(moduleKey(id), on ? 'on' : 'off')
     },
-    setOption(module, option, on) {
-      wanted.options[`${module}:${option}`] = on
-      store.set(optionKey(module, option), on ? 'on' : 'off')
+    setOption(module, option, value) {
+      const key = `${module}:${option}`
+      wanted.options[key] = value
+      store.set(optionKey(module, option), optionText(value))
+      const spec = modules.find((m) => m.manifest.id === module)?.manifest.options?.find((o) => o.id === option)
+      if (spec?.live) settings.options[key] = value
+      win.dispatchEvent(new CustomEvent(OPTION_EVENT, { detail: { module, option } }))
     },
     setMode(mode) {
       wanted.mode = mode
@@ -272,7 +280,7 @@ function run(win: Window, rawFacts: unknown): void {
         const hooks = (state.active ? code[state.active] : undefined) ?? Object.values(code).find((h) => typeof h.snapshot === 'function')
         if (!hooks || typeof hooks.snapshot !== 'function') continue
         try {
-          const owner: Owner = { module: state.entry.manifest.id, strategy: 'snapshot', disposers: [] }
+          const owner: Owner = { module: state.entry.manifest.id, manifest: state.entry.manifest, strategy: 'snapshot', disposers: [] }
           out[state.entry.manifest.id] = hooks.snapshot(createReadyApi(services, owner), { ...stats, strategy: state.enabled ? state.active ?? 'off' : 'disabled' })
         } catch (e) {
           out[state.entry.manifest.id] = { error: message(e), clean: false }
@@ -379,7 +387,7 @@ function run(win: Window, rawFacts: unknown): void {
   step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
   vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
   const styles = installStyles(win, watch)
-  const svc: Services = { win, facts, options: settings.options, store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(), store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
   services = svc
   life.firstCheck = cache === null
 
@@ -392,7 +400,7 @@ function run(win: Window, rawFacts: unknown): void {
         state.broken.set(id, 'strategy code missing')
         continue
       }
-      const owner: Owner = { module: manifest.id, strategy: id, disposers: [] }
+      const owner: Owner = { module: manifest.id, manifest, strategy: id, disposers: [] }
       try {
         if (strategy.stylesheet) {
           const css = state.entry.stylesheets[strategy.stylesheet]
@@ -453,9 +461,12 @@ function run(win: Window, rawFacts: unknown): void {
     await delay(win, 0)
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
     const live = states.filter((s) => s.enabled)
-    const needBundle = live.some((s) => s.entry.manifest.strategies.some((strategy) =>
-      cache?.modules[s.entry.manifest.id]?.[strategy.id]?.pass !== false
-      && strategy.anchors.some((a) => (!a.os || a.os === facts.os) && isCachedKind(a) && !(describeAnchor(a) in text))))
+    const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>
+      cache?.modules[s.entry.manifest.id]?.[strategy.id]?.pass === false
+        ? []
+        : strategy.anchors.filter((a) => (!a.os || a.os === facts.os) && isCachedKind(a) && !(describeAnchor(a) in text))))
+    const needBundle = unread.length > 0
+    const chunks = [...new Set(unread.flatMap((a) => a.chunk ?? []))]
     if (needBundle) await afterFirstPaint(win)
     if (!ipcHealthy()) await waitUntil(win, () => stats.ipcSeen > 0 || stats.fallbackWarningSeen, IPC_WAIT_MS)
     const healthy = ipcHealthy()
@@ -463,7 +474,7 @@ function run(win: Window, rawFacts: unknown): void {
     let bundle: BundleText | null = null
     if (needBundle && filter) {
       step('bundleTextStart', true)
-      bundle = await fetchBundleText(win.document, win.location.origin, filter.realFetch, win)
+      bundle = await fetchBundleText(win.document, win.location.origin, filter.realFetch, win, chunks)
       step('bundleText', !!bundle, bundle ? `${bundle.js.length} js chars, ${bundle.css.length} css chars` : 'not readable')
     }
     const env: AnchorEnv = {
@@ -491,7 +502,7 @@ function run(win: Window, rawFacts: unknown): void {
       const key = describeAnchor(anchor)
       if (key in text) return text[key] ? { pass: true } : { pass: false, reason: 'not found' }
       const outcome = checkAnchor(anchor, env)
-      if (bundle) text[key] = outcome.pass
+      if (outcome.pass || outcome.reason === 'not found') text[key] = outcome.pass
       return outcome
     }
 

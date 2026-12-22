@@ -1,6 +1,6 @@
 export type Os = 'windows' | 'macos' | 'linux'
 
-export type Anchor = { os?: Os; bundleOnly?: boolean } & (
+export type Anchor = { os?: Os; bundleOnly?: boolean; chunk?: string } & (
   | { kind: 'ipc'; command: string }
   | { kind: 'i18n'; id: string }
   | { kind: 'route'; path: string }
@@ -20,11 +20,29 @@ export interface StrategyManifest {
   stylesheet?: string
 }
 
-export interface ModuleOption {
+interface OptionBase {
   id: string
   title: string
+  live?: boolean
+}
+
+export interface ToggleOption extends OptionBase {
+  kind?: 'toggle'
   default: boolean
 }
+
+export interface ChoiceOption extends OptionBase {
+  kind: 'choice'
+  default: string
+  choices: Array<{ value: string; label: string; swatches?: string[] }>
+}
+
+export interface ColourOption extends OptionBase {
+  kind: 'colour'
+  default: string
+}
+
+export type ModuleOption = ToggleOption | ChoiceOption | ColourOption
 
 export interface ModuleManifest {
   id: string
@@ -34,6 +52,62 @@ export interface ModuleManifest {
   verifiedOn: string[]
   strategies: StrategyManifest[]
   options?: ModuleOption[]
+  clientCalls?: string[]
+}
+
+export interface IslandPlace {
+  parent: Element
+  before?: Node | null
+}
+
+export interface IslandMissing {
+  missing: string
+}
+
+export interface IslandSpec {
+  id: string
+  tag?: keyof HTMLElementTagNameMap
+  place(): IslandPlace | IslandMissing | null
+  key?(): string
+  render(element: HTMLElement, onUnmount: (fn: () => void) => void): void
+}
+
+export interface Island {
+  refresh(): void
+  remove(): void
+}
+
+export interface AppRoute {
+  path: string
+  fullPath: string
+  name: string | null
+  params: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string | string[]>>
+}
+
+export interface RouteTarget {
+  path: string
+  query?: Record<string, string | string[]>
+}
+
+export interface Shortcut {
+  key: string
+  ctrlOrMeta?: boolean
+  shift?: boolean
+  whileTyping?: boolean
+  when?(event: KeyboardEvent): boolean
+  run(event: KeyboardEvent): void
+}
+
+export interface AppUser {
+  id: string
+  username: string
+  avatarUrl: string | null
+}
+
+export interface PublicApi {
+  get<T>(path: string): Promise<T>
+  getMany<T>(path: string, ids: readonly string[], chunk?: number): Promise<T[]>
 }
 
 export interface Facts {
@@ -58,6 +132,7 @@ export interface DataMark {
 export interface StartApi {
   facts: Facts
   option(id: string): boolean
+  value(option: string): string
   remembered(name: string): boolean
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
   answerHttp(url: string, body: unknown): void
@@ -66,7 +141,7 @@ export interface StartApi {
   pinComputed(target: unknown, value: unknown, label?: string): boolean
   wrapGlobal(name: string, wrap: (real: unknown) => unknown): void
   markData(name: string, compute: () => DataMark | null): void
-  addStyle(css: string): void
+  addStyle(css: string): () => void
 }
 
 export interface ReadyApi extends StartApi {
@@ -87,6 +162,22 @@ export interface ReadyApi extends StartApi {
   markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void
+  island(spec: IslandSpec): Island
+  route(): AppRoute
+  onRoute(fn: (route: AppRoute) => void): () => void
+  push(target: RouteTarget): void
+  openExternal(url: string): void
+  shortcut(shortcut: Shortcut): () => void
+  user(): AppUser | null | undefined
+  onUser(fn: (user: AppUser | null | undefined) => void): () => void
+  callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T>
+  componentProvide<T>(key: string): T | undefined
+  tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void): void
+  publicApi: PublicApi
+  onOption(option: string, fn: () => void): () => void
+  stored<T>(key: string): T | null
+  store(key: string, value: unknown): void
+  onDispose(fn: () => void): void
 }
 
 export interface Step {
@@ -121,4 +212,10 @@ export interface ModuleEntry {
   manifest: ModuleManifest
   code: ModuleCode
   stylesheets: Record<string, string>
+  optionsView?: OptionsView
+}
+
+export interface OptionsView {
+  css: string
+  render(doc: Document, initial: Record<string, string>, onChange: (option: string, value: string) => void): { element: HTMLElement; update(values: Record<string, string>): void }
 }

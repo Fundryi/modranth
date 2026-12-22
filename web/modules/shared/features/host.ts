@@ -77,7 +77,7 @@ function createIsland(api: ReadyApi, spec: IslandSpec): Island {
   const update = (force: boolean) => {
     if (removed) return
     const place = spec.place()
-    if (!place) {
+    if (!place || 'missing' in place) {
       if (element) unmount()
       failedKey = null
       return

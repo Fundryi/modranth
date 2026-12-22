@@ -1,15 +1,21 @@
-import type { DataMark, Facts, IpcAnswer, IpcCall, ReadyApi, StartApi, Step } from './api.ts'
+import type { AppRoute, AppUser, DataMark, Facts, IpcAnswer, IpcCall, Island, IslandSpec, ModuleManifest, ModuleOption, PublicApi, ReadyApi, RouteTarget, Shortcut, StartApi, Step } from './api.ts'
 import type { FetchFilter } from './fetch-filter.ts'
 import { markAttribute, markData, markHidden } from './hidden.ts'
+import { createIsland } from './island.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
 import { pinComputed } from './pin.ts'
-import { optionKey, type Store } from './settings.ts'
+import { optionKey, optionText, readOption, type OptionValue, type Store } from './settings.ts'
+import type { AddShortcut } from './shortcuts.ts'
 import type { StyleService } from './styles.ts'
 import type { VueCapture } from './vue-capture.ts'
 
+export const OPTION_EVENT = 'modranth:option'
+const CLIENT_KEY = 'modrinth:modrinthClient'
+
 export interface Owner {
   module: string
+  manifest: ModuleManifest
   strategy: string
   disposers: Array<() => void>
 }
@@ -17,7 +23,9 @@ export interface Owner {
 export interface Services {
   win: Window
   facts: Facts
-  options: Record<string, boolean>
+  options: Record<string, OptionValue>
+  shortcuts: AddShortcut
+  publicApi: PublicApi
   store: Store
   filter: FetchFilter | null
   media: MediaShim | null
@@ -37,6 +45,19 @@ export function dispose(owner: Owner): void {
       continue
     }
   }
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function withoutClient(key: string): string {
+  if (key === CLIENT_KEY) throw new Error('the client of the app is only reachable through callClient')
+  return key
+}
+
+function declaredOption(owner: Owner, id: string): ModuleOption {
+  const option = owner.manifest.options?.find((o) => o.id === id)
+  if (!option) throw new Error(`unknown option ${id}`)
+  return option
 }
 
 function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown, onError: (e: unknown) => void): () => void {
@@ -79,7 +100,11 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
   return {
     facts: services.facts,
     option(id: string): boolean {
-      return services.options[`${owner.module}:${id}`] ?? false
+      return services.options[`${owner.module}:${id}`] === true
+    },
+    value(id: string): string {
+      const option = declaredOption(owner, id)
+      return optionText(option.live ? readOption(services.store, owner.module, option) : services.options[`${owner.module}:${id}`] ?? option.default)
     },
     remembered(name: string): boolean {
       return services.store.get(optionKey(owner.module, name)) === '1'
@@ -101,7 +126,7 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       add(() => {
         live = false
       })
-      services.vue.onProvide(key, (value) => {
+      services.vue.onProvide(withoutClient(key), (value) => {
         if (live) fn(value)
       })
     },
@@ -117,8 +142,10 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
     markData(name: string, compute: () => DataMark | null): void {
       add(markData(services.win, services.watch, name, compute, services.errors))
     },
-    addStyle(css: string): void {
-      add(services.styles.add(css))
+    addStyle(css: string): () => void {
+      const remove = services.styles.add(css)
+      add(remove)
+      return remove
     },
   }
 }
@@ -128,8 +155,10 @@ interface GlobalProperties {
   $router?: {
     replace(path: string): Promise<unknown>
     beforeEach(guard: (to: { path: string; name?: string | symbol }) => unknown): () => void
+    afterEach(fn: () => void): () => void
+    push(target: RouteTarget): Promise<unknown>
     getRoutes(): Array<{ path: string; name?: unknown }>
-    currentRoute?: { value?: { path?: string } }
+    currentRoute?: { value?: { path?: string; fullPath?: string; name?: unknown; params?: Record<string, unknown>; query?: Record<string, unknown> } }
   }
   $i18n?: {
     getLocaleMessage?: (locale: string) => unknown
@@ -170,16 +199,145 @@ function queryClient(vue: VueCapture): QueryClient | null {
   return client && typeof (client as QueryClient).getQueryData === 'function' ? (client as QueryClient) : null
 }
 
+interface TooltipDirective {
+  mounted?(element: HTMLElement, binding: { value: string; modifiers: Record<string, boolean> }): void
+  beforeUnmount?(element: HTMLElement): void
+}
+
+interface Auth {
+  isReady?: { value?: unknown }
+  user?: { value?: { id?: unknown; username?: unknown; avatar_url?: unknown } | null }
+}
+
+function readRoute(vue: VueCapture): AppRoute {
+  const raw = globalProperties(vue).$router?.currentRoute?.value ?? {}
+  const params: Record<string, string> = {}
+  for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
+  const query: Record<string, string | string[]> = {}
+  for (const [name, value] of Object.entries(raw.query ?? {})) if (value !== undefined && value !== null) query[name] = Array.isArray(value) ? value.map(String) : String(value)
+  return { path: raw.path ?? '', fullPath: raw.fullPath ?? raw.path ?? '', name: typeof raw.name === 'string' ? raw.name : null, params, query }
+}
+
+function readUser(vue: VueCapture): AppUser | null | undefined {
+  const auth = vue.rootProvide<Auth>('modrinth:auth')
+  if (!auth || auth.isReady?.value === false) return undefined
+  const raw = auth.user?.value
+  if (!raw || typeof raw.id !== 'string') return null
+  return { id: raw.id, username: String(raw.username ?? ''), avatarUrl: typeof raw.avatar_url === 'string' ? raw.avatar_url : null }
+}
+
 export function createReadyApi(services: Services, owner: Owner): ReadyApi {
   const start = createStartApi(services, owner)
   const add = (dispose: () => void) => owner.disposers.push(dispose)
   const label = `${owner.module}/${owner.strategy}`
   const rootClasses = new Set<string>()
+  const report = (text: string) => services.report(`${owner.module}: ${text}`)
   return {
     ...start,
     rootProvide<T>(key: string): T | undefined {
-      return services.vue.rootProvide<T>(key)
+      return services.vue.rootProvide<T>(withoutClient(key))
     },
+    componentProvide<T>(key: string): T | undefined {
+      return services.vue.componentProvide<T>(withoutClient(key))
+    },
+    island(spec: IslandSpec): Island {
+      const island = createIsland(services.win, services.watch, () => readRoute(services.vue).path, report, spec)
+      add(island.remove)
+      return island
+    },
+    route: () => readRoute(services.vue),
+    onRoute(fn: (route: AppRoute) => void): () => void {
+      const router = globalProperties(services.vue).$router
+      if (!router || typeof router.afterEach !== 'function') throw new Error('router not reachable')
+      const stop = router.afterEach(() => {
+        try {
+          fn(readRoute(services.vue))
+        } catch (e) {
+          report(`route listener threw (${message(e)})`)
+        }
+      })
+      add(stop)
+      return stop
+    },
+    push(target: RouteTarget): void {
+      const router = globalProperties(services.vue).$router
+      if (!router || typeof router.push !== 'function') throw new Error('router not reachable')
+      router.push(target).catch((e: unknown) => report(`navigation to ${target.path} failed (${message(e)})`))
+    },
+    openExternal(url: string): void {
+      if (new URL(url).protocol !== 'https:') throw new Error('only https links are opened')
+      const context = services.vue.rootProvide<{ openExternalUrl?: (url: string) => void }>('modrinth:pageContext')
+      if (typeof context?.openExternalUrl !== 'function') throw new Error('openExternalUrl not reachable')
+      context.openExternalUrl(url)
+    },
+    shortcut(shortcut: Shortcut): () => void {
+      const stop = services.shortcuts(shortcut, (e) => report(`shortcut failed (${message(e)})`))
+      add(stop)
+      return stop
+    },
+    user: () => readUser(services.vue),
+    onUser(fn: (user: AppUser | null | undefined) => void): () => void {
+      let last = JSON.stringify(readUser(services.vue))
+      const stop = services.watch.onChange(() => {
+        const next = readUser(services.vue)
+        const text = JSON.stringify(next)
+        if (text === last) return
+        last = text
+        fn(next)
+      })
+      add(stop)
+      return stop
+    },
+    async callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T> {
+      const name = `${module}.${method}`
+      if (!owner.manifest.clientCalls?.includes(name)) throw new Error(`${name} is not listed in the manifest`)
+      const target = services.vue.rootProvide<{ labrinth?: Record<string, Record<string, unknown> | undefined> }>(CLIENT_KEY)?.labrinth?.[module]
+      const fn = target?.[method]
+      if (typeof fn !== 'function') throw new Error(`client has no ${name}`)
+      try {
+        return (await fn.apply(target, args)) as T
+      } catch (e) {
+        throw new Error(message(e))
+      }
+    },
+    tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void): void {
+      const directive = services.vue.app()?.directive?.('tooltip') as TooltipDirective | undefined
+      if (!directive?.mounted || !directive.beforeUnmount) return
+      directive.mounted(element, { value: text, modifiers: { bottom: true } })
+      onUnmount(() => directive.beforeUnmount?.(element))
+    },
+    publicApi: services.publicApi,
+    onOption(option: string, fn: () => void): () => void {
+      declaredOption(owner, option)
+      const onChange = (event: Event) => {
+        const detail = (event as CustomEvent<{ module?: string; option?: string } | null>).detail
+        if (detail?.module !== owner.module || detail.option !== option) return
+        try {
+          fn()
+        } catch (e) {
+          report(`option ${option} not applied (${message(e)})`)
+        }
+      }
+      services.win.addEventListener(OPTION_EVENT, onChange)
+      const stop = () => services.win.removeEventListener(OPTION_EVENT, onChange)
+      add(stop)
+      return stop
+    },
+    stored<T>(key: string): T | null {
+      const text = services.store.get(optionKey(owner.module, key))
+      if (text === null) return null
+      try {
+        return JSON.parse(text) as T
+      } catch {
+        return null
+      }
+    },
+    store(key: string, value: unknown): void {
+      const name = optionKey(owner.module, key)
+      if (value === null || value === undefined) services.store.remove(name)
+      else services.store.set(name, JSON.stringify(value))
+    },
+    onDispose: add,
     t(id: string): string {
       return translate(services.vue, id) ?? id
     },
@@ -266,8 +424,6 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       rootClasses.add(name)
       add(() => root.classList.remove(name))
     },
-    report(message: string): void {
-      services.report(`${owner.module}: ${message}`)
-    },
+    report,
   }
 }

@@ -3,7 +3,7 @@ import { moduleCount } from './update.ts'
 export const SKIPPED_TEXT = 'Skipped: this app version changed something this module needs.'
 
 export type RunState =
-  | { kind: 'active'; fallback: boolean }
+  | { kind: 'active'; fallback: boolean; details: string[] }
   | { kind: 'skipped'; text: string; details: string[] }
   | { kind: 'off' }
   | { kind: 'checking' }

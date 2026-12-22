@@ -16,7 +16,7 @@
         { "kind": "provide", "key": "modrinth:modalBehavior", "fields": ["noblur"] },
         { "kind": "text", "value": "browseManagerContext", "chunk": "BrowsePage" },
         { "kind": "text", "value": "data-modal-root", "chunk": "NewModal" },
-        { "kind": "text", "value": "query_param:`sgv`", "chunk": "ServerPing" }
+        { "kind": "text", "value": "query_param:`sgv`", "chunk": "ServerPing", "bundleOnly": true }
       ],
       "stylesheet": "quick-search.css"
     }

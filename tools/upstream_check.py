@@ -17,6 +17,8 @@ COMPARE_FILE_CAP = 300
 SOURCE_SUBDIRS = ("apps/app-frontend", "packages", "apps/app")
 TEXT_SUFFIXES = {".js", ".mjs", ".cjs", ".ts", ".vue", ".json", ".css", ".scss", ".html", ".rs", ".toml", ".svg"}
 BUNDLE_ONLY = "bundle only: checked with --bundle"
+CHUNK_KINDS = {"ipc", "component", "text"}
+EAGER = "files listed in index.html"
 SKIP_DIRS = {"node_modules", ".git", "target", "dist", ".turbo"}
 
 
@@ -114,6 +116,13 @@ def media_split(query):
 
 
 def anchor_needles(anchor, tree):
+    needles = plain_needles(anchor, tree)
+    if tree == "source" or anchor["kind"] not in CHUNK_KINDS:
+        return needles
+    return [[[(*p, anchor.get("chunk") or EAGER) for p in alt] for alt in needle] for needle in needles]
+
+
+def plain_needles(anchor, tree):
     kind, value = anchor["kind"], anchor["value"]
     if kind == "component":
         if tree == "source":
@@ -160,8 +169,25 @@ def pattern_in(pattern, text_value):
     return pattern[1] in text_value if pattern[0] == "text" else re.search(pattern[1], text_value) is not None
 
 
+def eager_files(dirs):
+    names = set()
+    for top in dirs:
+        index = Path(top, "index.html")
+        if index.is_file():
+            names.update(re.findall(r"[\w.-]+\.js(?=[\"'])", index.read_text(encoding="utf-8")))
+    return names
+
+
+def read_by_loader(pattern, filename, eager):
+    if len(pattern) < 3:
+        return True
+    if pattern[2] == EAGER:
+        return not eager or filename in eager
+    return re.fullmatch(re.escape(pattern[2]) + r"-[\w-]{8}\.js", filename) is not None
+
+
 def scan_tree(dirs, needles):
-    pending, found, names = set(needles), set(), set()
+    pending, found, names, eager = set(needles), set(), set(), eager_files(dirs)
     for top in dirs:
         for dirpath, dirnames, filenames in os.walk(top):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -173,7 +199,7 @@ def scan_tree(dirs, needles):
                     content = Path(dirpath, filename).read_text(encoding="utf-8", errors="ignore")
                 except OSError:
                     continue
-                hits = {n for n in pending if pattern_in(n, content)}
+                hits = {n for n in pending if read_by_loader(n, filename, eager) and pattern_in(n, content)}
                 found |= hits
                 pending -= hits
     return found, names
@@ -191,7 +217,7 @@ def load_anchors(root):
             for a in strategy["anchors"]:
                 value = next(a[k] for k in ("command", "id", "path", "name", "css", "value", "key", "query") if k in a)
                 anchors.append({"module": manifest["id"], "strategy": strategy["id"], "kind": a["kind"], "value": value,
-                                "fields": a.get("fields", []), "bundleOnly": a.get("bundleOnly", False)})
+                                "fields": a.get("fields", []), "bundleOnly": a.get("bundleOnly", False), "chunk": a.get("chunk")})
     return anchors, verified
 
 
