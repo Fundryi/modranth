@@ -14,6 +14,12 @@ impl<'a> Run<'a> {
         self.has(" script_registered ") || self.has(" add_script_done hr=0x00000000 ")
     }
 
+    fn stopped(&self) -> bool {
+        ["skipped", "failed", " script_loaded "]
+            .iter()
+            .any(|text| self.has(text))
+    }
+
     fn version(&self) -> &'a str {
         self.steps
             .iter()
@@ -28,7 +34,7 @@ impl<'a> Run<'a> {
     }
 }
 
-pub fn describe(log: &str) -> Option<String> {
+fn runs(log: &str) -> Vec<Run<'_>> {
     let mut runs: Vec<Run> = Vec::new();
     for line in log.lines() {
         let mut words = line.split(' ');
@@ -54,6 +60,21 @@ pub fn describe(log: &str) -> Option<String> {
                     step.contains(" single_instance_mutex ") && step.ends_with(" present")
                 }))
     });
+    runs
+}
+
+pub fn loaded_since(log: &str, time: &str) -> Option<bool> {
+    let runs = runs(log);
+    let last = runs.last().filter(|run| run.time >= time)?;
+    if last.loaded() {
+        Some(true)
+    } else {
+        last.stopped().then_some(false)
+    }
+}
+
+pub fn describe(log: &str) -> Option<String> {
+    let runs = runs(log);
     let last = runs.last()?;
     let when = last.when();
     Some(if last.loaded() {
@@ -63,7 +84,7 @@ pub fn describe(log: &str) -> Option<String> {
         )
     } else if last.start.contains(" skipped: safe start ") {
         format!("The hook last ran on {when} with safe start on, so the patches were not loaded.")
-    } else if last.has("skipped") || last.has("failed") || last.has(" script_loaded ") {
+    } else if last.stopped() {
         format!(
             "The hook last ran on {when} for app version {}, but the patches were not loaded.",
             last.version()

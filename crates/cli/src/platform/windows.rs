@@ -1,3 +1,5 @@
+mod setup;
+
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -14,84 +16,47 @@ use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryp
 use windows_sys::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
 };
+use windows_sys::Win32::System::Console::GetConsoleProcessList;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
-use windows_sys::Win32::System::Registry::{
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
-};
+use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 
-use serde_json::Value;
-
-use super::{AppIdentity, STOCK, Unlinked};
+use super::{AppIdentity, STOCK};
 use crate::failure::{Code, Failure, IoContext};
+use crate::release::TEST_BUILD;
+
+pub use setup::{Links, clean_up, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
+pub const PROGRAM_FILE: &str = "modranth.exe";
+pub const ASSET: &str = "modranth-windows-x64.exe";
+pub const NO_OUTPUT: &str = "NUL";
 const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
 pub const APP_KEY: &str = "folder";
-pub const APP_ARG: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const START_ONCE: &str = "start the Modrinth App once";
+pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, type modranth in a\n\
+     new terminal; it is also in Windows Settings, Installed apps.";
 pub const HOME_FILES: &[&str] = &[];
 
-const UNINSTALL_KEY: &str = match option_env!("MODRANTH_TEST_UNINSTALL_KEY") {
-    Some(key) => key,
-    None => r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App",
+const UNINSTALL_KEY: &str = if TEST_BUILD {
+    r"Software\modranth-cli-test\Uninstall\Modrinth App"
+} else {
+    r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App"
 };
+const DISCARDED: &str = "modranth-old-";
 const CODE_INTEGRITY_KEY: &str = r"SYSTEM\CurrentControlSet\Control\CI\Policy";
 const SMART_APP_CONTROL_VALUE: &str = "VerifiedAndReputablePolicyState";
 
-pub struct Links;
-
-impl Links {
-    pub fn plan(
-        _app: &Path,
-        _home: &Path,
-        _hook: &Path,
-        _old: Option<&Value>,
-    ) -> Result<Self, Failure> {
-        Ok(Self)
-    }
-
-    pub fn lines(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    pub fn record(&self) -> Value {
-        Value::Null
-    }
-
-    pub fn apply(&self) -> Result<(), Failure> {
-        Ok(())
-    }
-
-    pub fn roll_back(&self, home: &Path, files: &[&Path]) -> bool {
-        let removed = files
-            .iter()
-            .filter(|path| fs::remove_file(path).is_ok())
-            .count();
-        let _ = fs::remove_dir(home);
-        removed > 0 && files.iter().all(|path| !path.exists())
-    }
-}
-
-pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
-    Vec::new()
-}
-
 pub fn check_place(_app: &Path) -> Result<(), Failure> {
     Ok(())
-}
-
-pub fn unlink(_record: Option<&Value>, _dry_run: bool) -> Result<Unlinked, Failure> {
-    Ok(Unlinked::default())
 }
 
 pub fn check_user() -> Result<(), Failure> {
@@ -138,8 +103,7 @@ pub fn closing(app: Option<&Path>, hook_found: bool) -> String {
     format!(
         "The Modrinth App was not found{place}.\n\
          If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
-         It does nothing there. To remove it, run this with the folder where the app is now:\n  \
-         .\\modranth.exe uninstall --app \"<folder>\""
+         It does nothing there, and you can delete it."
     )
 }
 
@@ -157,8 +121,48 @@ pub fn hook_path(app: &Path, _home: &Path) -> PathBuf {
     app.join(HOOK_FILE)
 }
 
-pub fn is_app_folder(folder: &Path, app: &Path) -> bool {
-    same_path(folder, app)
+pub fn curl() -> PathBuf {
+    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    PathBuf::from(system).join(r"System32\curl.exe")
+}
+
+pub fn allow_running(_program: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+fn discard_folder() -> Option<PathBuf> {
+    Some(local_app_data()?.join("Temp"))
+}
+
+pub fn discard(program: &Path) -> io::Result<()> {
+    let Err(error) = fs::remove_file(program) else {
+        return Ok(());
+    };
+    let folder = discard_folder().ok_or(error)?;
+    fs::create_dir_all(&folder)?;
+    let name = format!("{DISCARDED}{}.exe", std::process::id());
+    fs::rename(program, folder.join(name))
+}
+
+pub fn sweep() {
+    let files = discard_folder().and_then(|folder| fs::read_dir(folder).ok());
+    for file in files.into_iter().flatten().flatten() {
+        if file.file_name().to_string_lossy().starts_with(DISCARDED) {
+            let _ = fs::remove_file(file.path());
+        }
+    }
+}
+
+pub fn has_own_window() -> bool {
+    let mut processes = [0u32; 2];
+    unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 }
+}
+
+pub fn wait_for_key() {
+    unsafe extern "C" {
+        fn _getch() -> i32;
+    }
+    unsafe { _getch() };
 }
 
 fn local_app_data() -> Option<PathBuf> {
@@ -168,24 +172,7 @@ fn local_app_data() -> Option<PathBuf> {
 }
 
 fn registered_location() -> Option<PathBuf> {
-    let (key, value) = (wide(UNINSTALL_KEY), wide("InstallLocation"));
-    let mut buffer = vec![0u16; 32 * 1024];
-    let mut size = (buffer.len() * 2) as u32;
-    let result = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            key.as_ptr(),
-            value.as_ptr(),
-            RRF_RT_REG_SZ,
-            null_mut(),
-            buffer.as_mut_ptr().cast(),
-            &mut size,
-        )
-    };
-    if result != ERROR_SUCCESS {
-        return None;
-    }
-    let text = until_nul(&buffer).to_string_lossy().into_owned();
+    let text = setup::read_text(UNINSTALL_KEY, "InstallLocation")?;
     let path = text.trim().trim_matches('"');
     (!path.is_empty()).then(|| PathBuf::from(path))
 }

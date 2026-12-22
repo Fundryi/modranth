@@ -3,6 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::failure::{Failure, IoContext};
+use crate::platform;
 
 pub const TEMP_SUFFIX: &str = ".modranth-new";
 
@@ -32,6 +33,20 @@ pub fn commit_temp(temp: &Path, path: &Path) -> Result<(), Failure> {
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Failure> {
     commit_temp(&write_temp(path, data)?, path)
+}
+
+pub fn replace_program(path: &Path, data: &[u8]) -> Result<(), Failure> {
+    let temp = write_temp(path, data)?;
+    platform::allow_running(&temp).at("write", &temp)?;
+    if fs::rename(&temp, path).is_ok() {
+        return Ok(());
+    }
+    platform::discard(path)
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temp);
+        })
+        .at("replace", path)?;
+    commit_temp(&temp, path)
 }
 
 pub fn read_if_present(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
