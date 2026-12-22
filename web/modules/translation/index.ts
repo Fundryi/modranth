@@ -1,7 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
-import { appLocale, featureApi } from './host.ts'
-import { type Availability, baseLanguage, browserLanguages, createOptions, destroyOnAbort, detectLanguage, languageName } from './language.ts'
+import { type Availability, appLocale, baseLanguage, browserLanguages, createOptions, destroyOnAbort, detectLanguage, languageName } from './language.ts'
 import { strings } from './strings.ts'
 import { collectUnits, copyDescription, fillUnits, sampleText, unitTranslator } from './text.ts'
 
@@ -38,7 +37,6 @@ const PAGE_LOADED = '.router-view h1'
 const SKIP_DOWNLOAD = 'skipDetectorDownload'
 const SAMPLE_LENGTH = 1000
 const MIN_SAMPLE = 20
-const MISSING_AFTER_MS = 3000
 const MAX_CACHED = 10
 const BUTTON = 'modranth-translation-button inline-flex shrink-0 items-center justify-center whitespace-nowrap h-8 gap-1.5 rounded-[10px] px-3 text-sm font-medium text-primary'
 const LANGUAGES: Parameters<typeof icon>[2] = [['path', { d: 'm5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6' }]]
@@ -59,19 +57,14 @@ const failed = (step: string, e: unknown) => {
 
 const descriptionBar: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
     const browser = browserLanguages()
-    if (!browser) {
-      app.report(strings.unsupported)
-      return
-    }
+    if (!browser) return api.unavailable(strings.unsupported)
     const cache = new Map<string, string[][]>()
     let page: Page = { path: '', body: null, first: null, target: '' }
     let job = new AbortController()
     let bar: Bar | null = null
     let drawn: Drawn | null = null
-    let stopWaiting: (() => void) | null = null
-    let missingReported = false
+    let stopped = false
 
     const draw = () => {
       if (!drawn || !bar) return
@@ -95,9 +88,13 @@ const descriptionBar: StrategyHooks = {
       slot.toggleAttribute('data-translated', !!bar.copy)
     }
 
-    const island = app.island({
+    const island = api.island({
       id: 'translation',
-      place: () => (bar && page.body?.isConnected && page.body.parentElement ? { parent: page.body.parentElement, before: page.body } : null),
+      place() {
+        if (bar && page.body?.isConnected && page.body.parentElement) return { parent: page.body.parentElement, before: page.body }
+        const lost = report.supported && DESCRIPTION_TAB.test(api.route().path) && !document.querySelector(DESCRIPTION) && document.querySelector(PAGE_LOADED)
+        return lost ? { missing: strings.missing } : null
+      },
       render(slot, onUnmount) {
         const message = el(document, 'p', { class: 'modranth-translation-message', attrs: { role: 'status' } })
         const progress = el(document, 'span', { class: 'modranth-translation-progress' })
@@ -201,7 +198,7 @@ const descriptionBar: StrategyHooks = {
           {
             label: strings.notNow,
             run: () => {
-              app.store(SKIP_DOWNLOAD, true)
+              api.store(SKIP_DOWNLOAD, true)
               show(null)
             },
           },
@@ -225,7 +222,7 @@ const descriptionBar: StrategyHooks = {
           report.detector = state
           if (state === 'unavailable') return
           if (state !== 'available') {
-            if (!app.stored<boolean>(SKIP_DOWNLOAD)) offerDetector(sample)
+            if (!api.stored<boolean>(SKIP_DOWNLOAD)) offerDetector(sample)
             return
           }
         }
@@ -252,29 +249,11 @@ const descriptionBar: StrategyHooks = {
       }
     }
 
-    const watchMissing = () => {
-      const missing = DESCRIPTION_TAB.test(page.path) && !page.body && !!document.querySelector(PAGE_LOADED)
-      if (!missing) {
-        stopWaiting?.()
-        stopWaiting = null
-      } else if (!stopWaiting && !missingReported) {
-        stopWaiting = app.after(MISSING_AFTER_MS, () => {
-          stopWaiting = null
-          missingReported = true
-          app.report(strings.missing)
-        })
-      }
-    }
     const sync = () => {
-      const { path } = app.route()
+      const { path } = api.route()
       const onTab = DESCRIPTION_TAB.test(path)
       const body = onTab ? document.querySelector<HTMLElement>(DESCRIPTION) : null
       const next: Page = { path, body, first: body?.firstChild ?? null, target: onTab ? baseLanguage(appLocale()) : '' }
-      if (path !== page.path) {
-        stopWaiting?.()
-        stopWaiting = null
-        missingReported = false
-      }
       const changed = path !== page.path || body !== page.body || next.first !== page.first || next.target !== page.target
       if (changed) {
         job.abort()
@@ -283,7 +262,6 @@ const descriptionBar: StrategyHooks = {
         const sample = body ? sampleText(body, SAMPLE_LENGTH) : ''
         if ((sample.match(/\p{L}/gu)?.length ?? 0) >= MIN_SAMPLE) void detect(sample, false)
       }
-      watchMissing()
     }
 
     const start = async () => {
@@ -296,16 +274,17 @@ const descriptionBar: StrategyHooks = {
       } catch (e) {
         failed('availability', e)
       }
-      if (!report.detector || report.detector === 'unavailable') {
-        app.report(strings.unsupported)
-        return
-      }
+      if (stopped) return
+      if ([report.detector, report.translator].some((state) => !state || state === 'unavailable')) return api.unavailable(strings.unsupported)
       report.supported = true
-      app.onDispose(() => job.abort())
-      app.onRoute(sync)
-      app.onDomChange(sync)
+      api.onRoute(sync)
+      api.onDomChange(sync)
       sync()
     }
+    api.onDispose(() => {
+      stopped = true
+      job.abort()
+    })
     void start()
   },
   snapshot: () => ({ ...report }),

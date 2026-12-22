@@ -1,6 +1,4 @@
-import type { FeatureApi } from '../shared/features/contract.ts'
-import type { PublicApi } from '../shared/features/public-api.ts'
-import { requestClient } from './host.ts'
+import type { PublicApi, ReadyApi } from '../../loader/src/api.ts'
 
 const MAX_PROJECTS = 1024
 
@@ -25,31 +23,31 @@ export async function loadProjectId(publicApi: PublicApi, ref: string): Promise<
   return id
 }
 
-export async function loadCollections(app: FeatureApi, userId: string): Promise<Collection[]> {
-  const answer = await app.callClient<unknown>('users_v2', 'getCollections', userId)
+export async function loadCollections(api: ReadyApi, userId: string): Promise<Collection[]> {
+  const answer = await api.callClient<unknown>('users_v2', 'getCollections', userId)
   if (!Array.isArray(answer) || !answer.every(isCollection)) throw new Error('unexpected collections')
   return answer.map(({ id, name, projects }) => ({ id, name, projects }))
 }
 
-export async function loadFollows(app: FeatureApi, userId: string): Promise<Set<string>> {
-  const answer = await app.callClient<unknown>('users_v2', 'getFollowedProjects', userId)
+export async function loadFollows(api: ReadyApi, userId: string): Promise<Set<string>> {
+  const answer = await api.callClient<unknown>('users_v2', 'getFollowedProjects', userId)
   const ids = Array.isArray(answer) ? answer.map((project: { id?: unknown } | null) => project?.id) : null
   if (!isStrings(ids)) throw new Error('unexpected followed projects')
   return new Set(ids)
 }
 
-export async function editCollection(app: FeatureApi, userId: string, collection: Collection, projectId: string, add: boolean): Promise<EditOutcome> {
-  const fresh = await app.callClient<{ projects?: unknown } | null>('collections', 'get', collection.id)
+export async function editCollection(api: ReadyApi, collection: Collection, projectId: string, add: boolean, mayWrite: () => boolean): Promise<EditOutcome> {
+  const fresh = await api.callClient<{ projects?: unknown } | null>('collections', 'get', collection.id)
   const projects = fresh?.projects
   if (!isStrings(projects)) throw new Error('unexpected collection')
   collection.projects = projects
   if (projects.includes(projectId) === add) return 'done'
   const next = add ? [...projects, projectId] : projects.filter((id) => id !== projectId)
   if (next.length > MAX_PROJECTS) return 'full'
-  if (app.user()?.id !== userId) throw new Error('account changed')
-  await app.callClient('collections', 'edit', collection.id, { new_projects: next })
+  if (!mayWrite()) throw new Error('not allowed to write anymore')
+  await api.callClient('collections', 'edit', collection.id, { new_projects: next })
   collection.projects = next
   return 'done'
 }
 
-export const sendFollow = (app: FeatureApi, projectId: string, follow: boolean): Promise<unknown> => requestClient(app, follow ? 'POST' : 'DELETE', `/project/${projectId}/follow`)
+export const sendFollow = (api: ReadyApi, projectId: string, follow: boolean): Promise<unknown> => api.requestClient(follow ? 'POST' : 'DELETE', `/project/${projectId}/follow`)

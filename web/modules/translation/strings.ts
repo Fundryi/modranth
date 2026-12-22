@@ -1,5 +1,5 @@
 export const strings = {
-  unsupported: 'this web view has no built-in translation',
+  unsupported: 'the built-in translation does not work on this PC',
   missing: 'project description not found on the description tab',
   detectorNeeded: 'Language detection needs a one-time download by the web view.',
   detectorDownloading: 'Downloading language detection…',
@@ -18,6 +18,5 @@ export const strings = {
   failed: 'The translation did not work. This is the original text.',
   percent: (value: number) => `${value}%`,
   part: (done: number, all: number) => `${done} of ${all}`,
-  openVideo: 'Open the video in your browser',
-  openEmbed: 'Open the embedded content in your browser',
+  embed: 'Embedded content is only in the original.',
 }

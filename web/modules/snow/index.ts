@@ -1,5 +1,4 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
-import { featureApi } from './host.ts'
 import { startSnowfall, type Paint, type Snowfall } from './snowfall.ts'
 
 const CLASS = 'modranth-snow-canvas'
@@ -27,23 +26,22 @@ function readPaint(): Paint | null {
 
 const canvas: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let paint = readPaint()
-    const reportMissing = () => app.report('theme colours not found')
-    if (!paint) return reportMissing()
 
-    const island = app.island({
+    const island = api.island({
       id: 'snow',
       tag: 'canvas',
-      place: () => (paint && !reducedMotion.matches ? { parent: document.body } : null),
+      place: () => {
+        if (!paint) return { missing: 'theme colours not found' }
+        return reducedMotion.matches ? null : { parent: document.body }
+      },
       render(element, onUnmount) {
         if (!paint) return
         element.className = CLASS
         element.setAttribute('aria-hidden', 'true')
         const current = startSnowfall(element as HTMLCanvasElement, paint, readPaint, () => {
           paint = null
-          reportMissing()
           island.refresh()
         })
         snowfall = current
@@ -54,7 +52,7 @@ const canvas: StrategyHooks = {
       },
     })
     reducedMotion.addEventListener('change', island.refresh)
-    app.onDispose(() => reducedMotion.removeEventListener('change', island.refresh))
+    api.onDispose(() => reducedMotion.removeEventListener('change', island.refresh))
   },
   snapshot() {
     return { canvases: document.querySelectorAll(`.${CLASS}`).length, running: snowfall?.running() ?? false, flakes: snowfall?.flakes() ?? 0 }

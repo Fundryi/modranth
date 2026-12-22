@@ -1,9 +1,6 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
 import { editCollection, loadCollections, loadFollows, loadProjectId, sendFollow } from './data.ts'
 import type { Collection } from './data.ts'
-import { appTooltip, featureApi, islands } from './host.ts'
-import type { IslandsPlace } from './host.ts'
 import { createMenu, createOpener } from './menu.ts'
 import type { Menu } from './menu.ts'
 import { strings } from './strings.ts'
@@ -13,7 +10,15 @@ const CARD_BODIES = '.search .project-card-container'
 const ACTIONS = '.grid-project-card-list__actions > .flex.gap-2'
 const COLLECTIONS_PAGE = 'https://modrinth.com/dashboard/collections'
 
-interface CardPlace extends IslandsPlace {
+interface Tip {
+  show(): void
+  hide(): void
+}
+
+interface CardPlace {
+  parent: Element
+  before: Node | null
+  key: string
   card: Element
   ref: string
   title: string
@@ -27,6 +32,7 @@ interface Account {
 interface OpenMenu {
   place: CardPlace
   opener: HTMLButtonElement
+  tip: Tip
   account: Account
   phase: 'loading' | 'failed' | 'ready'
   projectId: string
@@ -41,31 +47,29 @@ let facts = (): Record<string, unknown> => ({ ready: false })
 const projectRef = (card: Element) => card.querySelector(':scope > a')?.getAttribute('href')?.match(/^\/project\/([^/?#]+)/)?.[1]
 
 function ready(api: ReadyApi): void {
-  const app = featureApi(api)
-  const publicApi = createPublicApi()
   const projectIds = new Map<string, string>()
   let account: Account | null = null
   let open: OpenMenu | null = null
   let view: Menu | null = null
   let writing: Promise<void> | null = null
-  let page = app.route().path
+  let page = api.route().path
   let reported = false
   let buttons = 0
+  let stopped = false
   let lastError: string | null = null
 
-  const failed = (step: string, e: unknown) => {
-    const status = (e as { statusCode?: unknown; status?: unknown } | null)?.statusCode ?? (e as { status?: unknown } | null)?.status
-    lastError = `${step}: ${typeof status === 'number' ? status : 'failed'}`
+  const failed = (step: string) => {
+    lastError = `${step} failed`
   }
 
   const currentAccount = (): Account | null => {
-    const id = app.user()?.id ?? null
+    const id = api.user()?.id ?? null
     if (id !== (account?.id ?? null)) account = id ? { id, follows: null } : null
     return account
   }
 
   const places = (): CardPlace[] => {
-    const user = app.route().path.startsWith('/browse/') ? currentAccount() : null
+    const user = api.route().path.startsWith('/browse/') ? currentAccount() : null
     if (!user) return []
     const cards = [...document.querySelectorAll(CARDS)]
     const found = cards.flatMap((card) => {
@@ -76,7 +80,7 @@ function ready(api: ReadyApi): void {
     })
     if (!reported && found.length < document.querySelectorAll(CARD_BODIES).length) {
       reported = true
-      app.report(strings.noPlace)
+      api.report(strings.noPlace)
     }
     return found
   }
@@ -96,11 +100,12 @@ function ready(api: ReadyApi): void {
 
   const close = () => {
     if (!open) return
-    const { opener } = open
+    const { opener, tip } = open
     const focused = popoverElement()?.contains(document.activeElement)
     open = null
     popover.refresh()
     opener.setAttribute('aria-expanded', 'false')
+    if (opener.isConnected) tip.show()
     if (focused && opener.isConnected) opener.focus({ preventScroll: true })
   }
 
@@ -108,11 +113,11 @@ function ready(api: ReadyApi): void {
     await writing
     if (open !== menu) return
     const { ref } = menu.place
-    const [project, collections, follows] = await Promise.allSettled([projectIds.get(ref) ?? loadProjectId(publicApi, ref), loadCollections(app, menu.account.id), menu.account.follows ?? loadFollows(app, menu.account.id)])
+    const [project, collections, follows] = await Promise.allSettled([projectIds.get(ref) ?? loadProjectId(api.publicApi, ref), loadCollections(api, menu.account.id), menu.account.follows ?? loadFollows(api, menu.account.id)])
     if (follows.status === 'fulfilled') menu.account.follows ??= follows.value
-    else failed('follows', follows.reason)
-    if (collections.status === 'rejected') failed('collections', collections.reason)
-    if (project.status === 'rejected') failed('project', project.reason)
+    else failed('follows')
+    if (collections.status === 'rejected') failed('collections')
+    if (project.status === 'rejected') failed('project')
     if (open !== menu) return
     if (project.status === 'fulfilled') {
       projectIds.set(ref, project.value)
@@ -128,7 +133,7 @@ function ready(api: ReadyApi): void {
   const act = (run: (menu: OpenMenu) => Promise<void>) => {
     const menu = open
     if (!menu || writing) return
-    if (!menu.place.card.isConnected || projectRef(menu.place.card) !== menu.place.ref || app.user()?.id !== menu.account.id) return close()
+    if (!menu.place.card.isConnected || projectRef(menu.place.card) !== menu.place.ref || api.user()?.id !== menu.account.id) return close()
     menu.note = null
     writing = run(menu).finally(() => {
       writing = null
@@ -143,18 +148,18 @@ function ready(api: ReadyApi): void {
       if (!owner.follows) return
       const follow = !owner.follows.has(projectId)
       try {
-        await sendFollow(app, projectId, follow)
+        await sendFollow(api, projectId, follow)
         if (follow) owner.follows.add(projectId)
         else owner.follows.delete(projectId)
-      } catch (e) {
-        failed(follow ? 'follow' : 'unfollow', e)
+      } catch {
+        failed(follow ? 'follow' : 'unfollow')
         owner.follows = null
         try {
-          owner.follows = await loadFollows(app, owner.id)
+          owner.follows = await loadFollows(api, owner.id)
           if (owner.follows.has(projectId) !== follow) menu.note = follow ? strings.followFailed : strings.unfollowFailed
           else menu.note = follow ? strings.nowFollowed : strings.nowUnfollowed
-        } catch (again) {
-          failed('follows', again)
+        } catch {
+          failed('follows')
           menu.followsNote = strings.followUnknown
         }
       }
@@ -164,22 +169,22 @@ function ready(api: ReadyApi): void {
     act(async (menu) => {
       const add = !collection.projects.includes(menu.projectId)
       try {
-        const outcome = await editCollection(app, menu.account.id, collection, menu.projectId, add)
+        const outcome = await editCollection(api, collection, menu.projectId, add, () => !stopped && api.user()?.id === menu.account.id)
         if (outcome === 'full') menu.note = strings.full(collection.name)
-      } catch (e) {
-        failed(add ? 'add' : 'remove', e)
+      } catch {
+        failed(add ? 'add' : 'remove')
         menu.note = add ? strings.addFailed(collection.name) : strings.removeFailed(collection.name)
       }
     })
 
   const popoverElement = () => document.querySelector('[data-modranth-island="quick-actions-menu"]')
-  const popover = app.island({
+  const popover = api.island({
     id: 'quick-actions-menu',
     place: () => (open ? { parent: document.body } : null),
     render(element, onUnmount) {
       if (!open) return
       const { opener, place } = open
-      view = createMenu(element, opener, place.title, { follow: toggleFollow, toggle: toggleCollection, openCollections: () => app.openExternal(COLLECTIONS_PAGE), leave: close })
+      view = createMenu(element, opener, place.title, { follow: toggleFollow, toggle: toggleCollection, openCollections: () => api.openExternal(COLLECTIONS_PAGE), leave: close })
       const onPointer = (event: Event) => {
         const target = event.target as Node
         if (!element.contains(target) && !opener.contains(target)) close()
@@ -207,11 +212,28 @@ function ready(api: ReadyApi): void {
     },
   })
 
-  const openMenu = (place: CardPlace, opener: HTMLButtonElement) => {
+  const createTip = (opener: HTMLElement): Tip => {
+    let hide: (() => void) | null = null
+    return {
+      show() {
+        if (!hide)
+          api.tooltip(opener, strings.tooltip, (fn) => {
+            hide = fn
+          })
+      },
+      hide() {
+        hide?.()
+        hide = null
+      },
+    }
+  }
+
+  const openMenu = (place: CardPlace, opener: HTMLButtonElement, tip: Tip) => {
     const owner = currentAccount()
     if (open?.opener === opener || !owner) return close()
     close()
-    open = { place, opener, account: owner, phase: 'loading', projectId: '', collections: null, collectionsNote: null, followsNote: null, note: null }
+    open = { place, opener, tip, account: owner, phase: 'loading', projectId: '', collections: null, collectionsNote: null, followsNote: null, note: null }
+    tip.hide()
     popover.refresh()
     opener.setAttribute('aria-expanded', 'true')
     draw()
@@ -219,28 +241,35 @@ function ready(api: ReadyApi): void {
     void load(open)
   }
 
-  islands<CardPlace>(app, {
+  api.islands<CardPlace>({
     id: 'quick-actions',
     places,
     render(element, place, onUnmount) {
       element.className = 'flex'
-      const opener = createOpener(place.title, () => openMenu(place, opener))
+      const opener = createOpener(place.title, () => openMenu(place, opener, tip))
+      const tip = createTip(opener)
       element.append(opener)
-      appTooltip(opener, strings.tooltip, onUnmount)
+      tip.show()
       buttons++
       onUnmount(() => {
         buttons--
         if (open?.opener === opener) close()
+        tip.hide()
       })
     },
   })
 
-  app.onRoute((route) => {
+  api.onRoute((route) => {
     close()
     if (route.path === page) return
     page = route.path
     reported = false
     projectIds.clear()
+  })
+
+  api.onDispose(() => {
+    stopped = true
+    close()
   })
 
   facts = () => ({ ready: true, signedIn: !!account, buttons, open: !!open, collections: open?.collections?.length ?? null, followsKnown: !!account?.follows, writing: !!writing, lastError })

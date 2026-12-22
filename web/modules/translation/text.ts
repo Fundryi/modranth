@@ -112,22 +112,11 @@ export function fillUnits(units: Unit[], translations: string[][]): void {
   for (const [node, value] of values) node.nodeValue = value
 }
 
-function embedLink(doc: Document, embed: Element): Element | null {
-  const source = embed.getAttribute('src') ?? embed.querySelector('source')?.getAttribute('src') ?? ''
-  const video = /\/embed\/(?:youtube\/)?([\w-]{11})(?:[/?#]|$)/.exec(source)?.[1]
-  const url = video ? `https://www.youtube.com/watch?v=${video}` : source
-  if (!url.startsWith('https://')) return null
-  const text = video || embed.matches('video') ? strings.openVideo : strings.openEmbed
-  return el(doc, 'p', { attrs: { [EMBED]: '' } }, [el(doc, 'a', { text, attrs: { href: url, target: '_blank', rel: 'noopener nofollow ugc' } })])
-}
-
 export function copyDescription(body: Element): HTMLElement {
   const inert = document.implementation.createHTMLDocument('')
   const copy = inert.importNode(body, true) as HTMLElement
   for (const embed of copy.querySelectorAll('iframe,video,audio')) {
-    const link = embedLink(inert, embed)
-    if (link) embed.replaceWith(link)
-    else embed.remove()
+    embed.replaceWith(el(inert, 'p', { text: strings.embed, attrs: { [EMBED]: '' } }))
   }
   for (const element of [copy, ...copy.querySelectorAll('[id]')]) element.removeAttribute('id')
   return copy

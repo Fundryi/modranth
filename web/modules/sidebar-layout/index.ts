@@ -1,7 +1,5 @@
-import type { ModuleCode } from '../../loader/src/api.ts'
+import type { ModuleCode, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
-import type { FeatureApi } from '../shared/features/contract.ts'
-import { featureApi } from './host.ts'
 import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
 import { cardNames, strings } from './strings.ts'
 
@@ -10,7 +8,6 @@ type Shapes = Parameters<typeof icon>[2]
 const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const SECTIONS = ['project-sidebar-section', 'project-sidebar-section-legacy'].map((name) => `${SIDEBAR}>.${name}:not([data-modranth-island])`).join()
 const PAGE_BACKGROUND = '#background-teleport-target>:not([data-modranth-island])'
-const RECHECK_MS = 1000
 const STORE_KEY = 'layout'
 const ACTION = 'data-modranth-sidebar-layout-action'
 
@@ -29,31 +26,29 @@ const BUTTON =
 
 let facts: () => Record<string, unknown> = () => ({})
 
-function start(app: FeatureApi): void {
-  const style = el(document, 'style', { attrs: { 'data-modranth-sidebar-layout': '' } })
-  let layout: Layout = parseLayout(app.stored(STORE_KEY))
+function start(api: ReadyApi): void {
+  let removeStyle: (() => void) | null = null
+  let layout: Layout = parseLayout(api.stored(STORE_KEY))
   let editing = false
   let drawn = ''
   let body: HTMLElement | null = null
   let status: HTMLElement | null = null
-  let page = app.route().params.id
-  let staleTitle: string | null = null
-  let missingReported = false
-  let stopRecheck: (() => void) | null = null
+  let page = api.route().params.id
 
   const applyStyle = () => {
-    style.textContent = layoutCss(layout)
+    removeStyle?.()
+    const css = layoutCss(layout)
+    removeStyle = css ? api.addStyle(css) : null
   }
   const save = (next: Layout) => {
     layout = next
-    app.store(STORE_KEY, next.order.length || next.hidden.length ? next : null)
+    api.store(STORE_KEY, next.order.length || next.hidden.length ? next : null)
     applyStyle()
   }
-  const onProjectPage = () => app.route().path.startsWith('/project/')
+  const onProjectPage = () => api.route().path.startsWith('/project/')
   const present = () => cardOrder(layout).filter((id) => document.querySelector(islandSelector(id)))
   const hiddenCards = () => cardOrder(layout).filter((id) => layout.hidden.includes(id))
   const control = () => document.querySelector<HTMLElement>(islandSelector(CONTROL))
-  const pageTitle = () => document.querySelector(PAGE_TITLE)?.textContent ?? null
 
   const focusAction = (action: string) => {
     const target = body?.querySelector<HTMLElement>(`[${ACTION}="${action}"]`) ?? body?.querySelector<HTMLElement>(`[${ACTION}="done"]`)
@@ -145,32 +140,18 @@ function start(app: FeatureApi): void {
     const last = [...document.querySelectorAll(SECTIONS), ...CARDS.flatMap((id) => document.querySelector(islandSelector(id)) ?? [])]
     if (element && last.some((e) => element.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) keepFocus(() => element.parentElement?.append(element))
   }
-  const sectionsMissing = () => {
-    if (missingReported || !onProjectPage() || document.querySelector(SECTIONS)) return false
-    const title = pageTitle()
-    return !!document.querySelector(PAGE_BACKGROUND) || (title !== null && title !== staleTitle)
-  }
-  const checkSections = () => {
-    if (stopRecheck || !sectionsMissing()) return
-    stopRecheck = app.after(RECHECK_MS, () => {
-      stopRecheck = null
-      if (!sectionsMissing()) return
-      missingReported = true
-      app.report('no app section found in the project sidebar')
-    })
-  }
 
   applyStyle()
-  document.head.append(style)
-  app.onDispose(() => style.remove())
 
-  const island = app.island({
+  const island = api.island({
     id: CONTROL,
     key: () => String(!!document.querySelector(`${SIDEBAR}>.project-sidebar-section`)),
     place() {
-      const parent = onProjectPage() ? document.querySelector(SECTIONS)?.parentElement : null
-      const count = parent ? present().length : 0
-      return parent && count && (editing || count > 1 || hiddenCards().length) ? { parent } : null
+      if (!onProjectPage()) return null
+      const parent = document.querySelector(SECTIONS)?.parentElement
+      if (!parent) return document.querySelector(`${PAGE_TITLE},${PAGE_BACKGROUND}`) ? { missing: 'no app section found in the project sidebar' } : null
+      const count = present().length
+      return count && (editing || count > 1 || hiddenCards().length) ? { parent } : null
     },
     render(element, onUnmount) {
       const redesigned = !!document.querySelector(`${SIDEBAR}>.project-sidebar-section`)
@@ -193,30 +174,24 @@ function start(app: FeatureApi): void {
     },
   })
 
-  app.onDomChange(() => {
-    checkSections()
+  api.onDomChange(() => {
     keepLast()
     if (body && drawn !== signature()) keepFocus(draw)
   })
-  app.onRoute((route) => {
+  api.onRoute((route) => {
     if (route.params.id === page) return
     page = route.params.id
-    staleTitle = pageTitle()
-    missingReported = false
-    stopRecheck?.()
-    stopRecheck = null
     if (!editing) return
     editing = false
     island.refresh()
   })
-  checkSections()
 
-  facts = () => ({ cards: present().length, hidden: hiddenCards().length, ordered: layout.order.length > 0, controls: document.querySelectorAll(islandSelector(CONTROL)).length, editing, missingReported })
+  facts = () => ({ cards: present().length, hidden: hiddenCards().length, ordered: layout.order.length > 0, controls: document.querySelectorAll(islandSelector(CONTROL)).length, editing })
 }
 
 const code: ModuleCode = {
   sidebar: {
-    ready: (api) => start(featureApi(api)),
+    ready: (api) => start(api),
     snapshot: () => facts(),
   },
 }

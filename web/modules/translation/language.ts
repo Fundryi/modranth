@@ -25,11 +25,18 @@ export interface BrowserLanguages {
   Translator: { availability(pair: Pair): Promise<Availability>; create(options: Pair & CreateOptions): Promise<TranslatorSession> }
 }
 
+type VueRoot = Element & { __vue_app__?: { config?: { globalProperties?: { $i18n?: { locale?: unknown } } } } }
+
 const MIN_CONFIDENCE = 0.6
 
 export function browserLanguages(): BrowserLanguages | null {
   const { LanguageDetector, Translator } = globalThis as Partial<BrowserLanguages>
   return LanguageDetector && Translator ? { LanguageDetector, Translator } : null
+}
+
+export function appLocale(): string {
+  const locale = document.querySelector<VueRoot>('#app')?.__vue_app__?.config?.globalProperties?.$i18n?.locale
+  return typeof locale === 'string' && locale ? locale : navigator.language
 }
 
 export function baseLanguage(tag: string): string {
