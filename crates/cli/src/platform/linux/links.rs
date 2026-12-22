@@ -1,4 +1,6 @@
+use std::ffi::{CString, c_char, c_int};
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -140,56 +142,53 @@ impl Links {
         let mut ours: Vec<String> = strings(old, "defaults")
             .filter(|kind| defaults::has_our_line(&text, kind))
             .collect();
-        if is_dangling(&places.defaults) {
-            notes.push((
-                "defaults",
-                format!(
-                    "not set, {} is a link to a missing file and is left alone",
-                    places.defaults.display()
-                ),
-            ));
-        } else {
-            for (label, kind) in KINDS {
-                let own = defaults::handler(&text, kind);
-                let other = match (current_handler(kind), &own) {
-                    (Handler::Found(id), _) if !is_our_id(&id) => Some(id),
-                    (_, Some(id)) if !is_our_id(id) => Some(id.clone()),
-                    (_, Some(_)) => {
-                        notes.push((label, "keep (up to date)".to_owned()));
-                        continue;
-                    }
-                    (Handler::Unknown, None) => {
-                        notes.push((
-                            label,
-                            format!(
-                                "not set, xdg-mime cannot tell which program opens them. To open them with\n           \
-                                 modranth, add this line below [Default Applications] in\n           {}:\n           {}",
-                                places.defaults.display(),
-                                defaults::our_line(kind)
-                            ),
-                        ));
-                        continue;
-                    }
-                    _ => None,
-                };
-                if let Some(id) = other {
+        let blocked = blocked(&places.defaults);
+        let mut unset = Vec::new();
+        for (label, kind) in KINDS {
+            let own = defaults::handler(&text, kind);
+            let other = match (current_handler(kind), &own) {
+                (Handler::Found(id), _) if !is_our_id(&id) => Some(id),
+                (_, Some(id)) if !is_our_id(id) => Some(id.clone()),
+                (_, Some(_)) => {
+                    notes.push((label, "keep (up to date)".to_owned()));
+                    continue;
+                }
+                (Handler::Unknown, None) if blocked.is_none() => {
                     notes.push((
                         label,
                         format!(
-                            "keep {}, as set on this system. To open them with modranth:\n           xdg-mime default \"{}\" {kind}",
-                            if id.is_empty() { "no program" } else { &id },
-                            entry::handler_for(kind)
+                            "not set, xdg-mime cannot tell which program opens them. To open them with\n           \
+                             modranth, add this line below [Default Applications] in\n           {}:\n           {}",
+                            places.defaults.display(),
+                            defaults::our_line(kind)
                         ),
                     ));
-                } else {
-                    notes.push((
-                        label,
-                        format!("add a line to {}", places.defaults.display()),
-                    ));
-                    add_defaults.push(kind.to_owned());
-                    ours.push(kind.to_owned());
+                    continue;
                 }
+                _ => None,
+            };
+            if let Some(id) = other {
+                notes.push((
+                    label,
+                    format!(
+                        "keep {}, as set on this system. To open them with modranth:\n           xdg-mime default \"{}\" {kind}",
+                        if id.is_empty() { "no program" } else { &id },
+                        entry::handler_for(kind)
+                    ),
+                ));
+            } else if blocked.is_some() {
+                unset.push((label, kind));
+            } else {
+                notes.push((
+                    label,
+                    format!("add a line to {}", places.defaults.display()),
+                ));
+                add_defaults.push(kind.to_owned());
+                ours.push(kind.to_owned());
             }
+        }
+        if let Some(why) = blocked.filter(|_| !unset.is_empty()) {
+            notes.push(("defaults", unset_note(&places.defaults, why, &unset)));
         }
         if std::env::var_os("LD_PRELOAD").is_some_and(|v| !v.is_empty()) {
             notes.push((
@@ -425,6 +424,22 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
         (".mrpack files:", packs),
         ("From a terminal:", "without modranth".to_owned()),
     ];
+    if let (Ok(()), Some(why)) = (menu, blocked(&places.defaults)) {
+        let text = read_text(&places.defaults).unwrap_or_default();
+        let unset: Vec<_> = KINDS
+            .into_iter()
+            .filter(|(_, kind)| {
+                defaults::handler(&text, kind).is_none()
+                    && match current_handler(kind) {
+                        Handler::Found(id) => is_our_id(&id),
+                        _ => true,
+                    }
+            })
+            .collect();
+        if !unset.is_empty() {
+            lines.push(("Defaults:", unset_note(&places.defaults, why, &unset)));
+        }
+    }
     if app.is_some_and(is_image) {
         lines.push((
             "AppImage itself:",
@@ -488,8 +503,38 @@ fn is_our_id(id: &str) -> bool {
     id == ID || id == PACK_ID
 }
 
-fn is_dangling(path: &Path) -> bool {
-    path.ancestors().any(|p| p.is_symlink() && !p.exists())
+fn blocked(defaults: &Path) -> Option<&'static str> {
+    if defaults.ancestors().any(|p| p.is_symlink() && !p.exists()) {
+        return Some("is a link to a missing file");
+    }
+    let target = resolved(defaults);
+    let folder = target.ancestors().skip(1).find(|path| path.exists());
+    let read_only = (target.exists() && !is_writable(&target))
+        || folder.is_some_and(|folder| !is_writable(folder));
+    read_only.then_some("is read-only")
+}
+
+fn is_writable(path: &Path) -> bool {
+    unsafe extern "C" {
+        fn access(path: *const c_char, mode: c_int) -> c_int;
+    }
+    const W_OK: c_int = 2;
+    CString::new(path.as_os_str().as_bytes())
+        .is_ok_and(|path| unsafe { access(path.as_ptr(), W_OK) } == 0)
+}
+
+fn unset_note(path: &Path, why: &str, unset: &[(&str, &str)]) -> String {
+    let labels: Vec<&str> = unset.iter().map(|(label, _)| *label).collect();
+    let mut note = format!(
+        "not set for {}, {} {why} and is left alone. To set them, add below [Default Applications]:",
+        labels.join(" and "),
+        path.display()
+    );
+    for (_, kind) in unset {
+        note.push_str("\n           ");
+        note.push_str(&defaults::our_line(kind));
+    }
+    note
 }
 
 fn resolved(path: &Path) -> PathBuf {
