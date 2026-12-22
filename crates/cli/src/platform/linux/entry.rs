@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::sha256;
 use crate::failure::{Code, Failure, IoContext};
+use crate::release::VERSION;
 
 pub const ID: &str = "Modrinth App.desktop";
 pub const PACK_ID: &str = "modranth-mrpack.desktop";
@@ -78,9 +79,7 @@ impl Launch {
              MimeType={kind};\n\
              {extra}\
              {MARKER}{}\n",
-            self.preload,
-            self.app,
-            env!("CARGO_PKG_VERSION")
+            self.preload, self.app, VERSION
         );
         let checksum = sha256(text.as_bytes()).at("hash", Path::new(ID))?;
         Ok(format!("{text}{CHECKSUM}{checksum}\n"))

@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage='Usage: scripts/package-linux.sh [cargo target folder]
-  MODRANTH_BUNDLE=<file>  take this modranth.js instead of building web/ (needs node and npm)
-  MODRANTH_HOOK=<file>    take this library instead of building crates/hook-linux'
 if [ $# -gt 1 ] || [ "${1:-}" = --help ]; then
-    echo "$usage"
+    echo 'Usage: scripts/package-linux.sh [cargo target folder]
+  MODRANTH_BUNDLE=<file>  take this modranth.js instead of building web/ (needs node and npm)'
     exit 2
 fi
+for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
+    if [ -n "${!name+set}" ]; then
+        echo "$name is set. It builds a test version. Remove the variable and run this again." >&2
+        exit 1
+    fi
+done
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 target_dir=$(realpath -m "${1:-$root/target/package-linux}")
@@ -22,42 +26,25 @@ build() {
     CARGO_ENCODED_RUSTFLAGS=${flags%$'\x1f'} cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$package"
 }
 
-build modranth-cli -Ctarget-feature=+crt-static
-built=$target_dir/$target/release
-packages=(-p modranth-cli)
-
-if [ -n "${MODRANTH_HOOK:-}" ]; then
-    hook=$MODRANTH_HOOK
-    echo "hook: given file, not built here"
-else
-    build hook-linux
-    hook=$built/libhook_linux.so
-    packages+=(-p hook-linux)
-fi
-
-if [ -n "${MODRANTH_BUNDLE:-}" ]; then
-    bundle=$MODRANTH_BUNDLE
-    echo "bundle: given file, not built here"
-else
+build hook-linux
+if [ -z "${MODRANTH_BUNDLE:-}" ]; then
     [ -d web/node_modules ] || npm ci --prefix web
     npm run build --prefix web
-    bundle=web/dist/modranth.js
 fi
 
-version=$("$built/modranth" --version | cut -d' ' -f2)
-out=$root/release/modranth-$version-linux-x64
-mkdir -p "$out"
-install -m 755 "$built/modranth" "$out/modranth"
-install -m 644 "$hook" "$out/libmodranth.so"
-install -m 644 "$bundle" "$out/modranth.js"
-install -m 644 LICENSE "$out/LICENSE.txt"
-if [ -f NOTICE ]; then install -m 644 NOTICE "$out/NOTICE.txt"; fi
-install -m 644 "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$out/RUST-LIBRARY-NOTICES.html"
-sed "s/{version}/$version/g" crates/cli/release-readme-linux.txt > "$out/README.txt"
+built=$target_dir/$target/release
+parts=$target_dir/parts
+mkdir -p "$parts"
+cp "$built/libhook_linux.so" "$parts/hook"
+cp "${MODRANTH_BUNDLE:-web/dist/modranth.js}" "$parts/modranth.js"
+packages=(-p modranth-cli -p hook-linux)
 
 crates=$(cargo tree --locked --target "$target" -e normal --prefix none --format '{p}|{l}' "${packages[@]}")
 {
-    printf 'modranth and libmodranth.so contain code from the projects below.\n\n'
+    cat LICENSE
+    printf '\n\n'
+    cat NOTICE
+    printf '\n\nThe Linux program contains code from the projects below.\n\n'
     while IFS='|' read -r package license; do
         read -r name number rest <<< "$package"
         if [[ $rest == *"($root"* ]]; then continue; fi
@@ -74,8 +61,18 @@ crates=$(cargo tree --locked --target "$target" -e normal --prefix none --format
             printf '\n\n'
         done <<< "$files"
     done < <(sed 's/ (\*)$//; /^$/d' <<< "$crates" | sort -u)
-    echo 'Rust standard library: see RUST-LIBRARY-NOTICES.html'
-} > "$out/THIRD-PARTY-NOTICES.txt"
+    printf 'The licences of the Rust standard library follow as HTML.\n\n'
+    cat "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html"
+} > "$parts/LICENSES.txt"
+
+export MODRANTH_PARTS=$parts
+build modranth-cli -Ctarget-feature=+crt-static
+
+out=$root/release/$("$built/modranth" --version | cut -d ' ' -f 2)
+mkdir -p "$out"
+install -m 755 "$built/modranth" "$out/modranth-linux-x64"
+install -m 644 "$parts/LICENSES.txt" "$out/LICENSES-linux.txt"
+install -m 644 scripts/install.ps1 scripts/install.sh "$out"
 
 for private in "$root" "$HOME" "$cargo_home"; do
     if grep -rlaF -- "$private" "$out"; then
@@ -83,6 +80,7 @@ for private in "$root" "$HOME" "$cargo_home"; do
         exit 1
     fi
 done
-glibc=$(grep -aoE 'GLIBC_2\.[0-9]+' "$out/libmodranth.so" | sort -uV | tail -n 1 || true)
-echo "libmodranth.so needs at least: ${glibc:-no versioned glibc symbol}"
+(cd "$out" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) > "$parts/SHA256SUMS"
+install -m 644 "$parts/SHA256SUMS" "$out/SHA256SUMS"
+echo "The app needs at least $(grep -aoE 'GLIBC_2\.[0-9]+' "$parts/hook" | sort -uV | tail -n 1)."
 ls -l "$out"
