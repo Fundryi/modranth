@@ -1,0 +1,4 @@
+.modranth-version-links-slot{position:relative}
+.modranth-version-links-bar{position:absolute;right:0;top:-2.6875rem;display:flex;gap:.5rem}
+.modranth-version-links-button{box-shadow:0 0 0 1px var(--surface-5)}
+.modranth-version-links-button:hover,.modranth-version-links-button:focus-visible{background-color:var(--surface-4)}

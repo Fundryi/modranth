@@ -1,0 +1,34 @@
+{
+  "id": "gallery-background",
+  "title": "Gallery image behind project header",
+  "description": "Shows a project's featured gallery image, faded, behind the header of its page.",
+  "default": "off",
+  "verifiedOn": [],
+  "strategies": [
+    {
+      "id": "banner",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "background-teleport-target"
+        },
+        {
+          "kind": "text",
+          "value": "app-viewport"
+        },
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "text",
+          "value": "app.project.tab.gallery",
+          "chunk": "Index"
+        }
+      ],
+      "stylesheet": "banner.css"
+    }
+  ]
+}

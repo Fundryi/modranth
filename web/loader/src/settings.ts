@@ -1,4 +1,4 @@
-import type { ModuleManifest } from './api.ts'
+import type { ModuleManifest, ModuleOption } from './api.ts'
 
 export const KEY = {
   mode: 'modranth:mode',
@@ -12,6 +12,8 @@ export const KEY = {
 
 export const moduleKey = (module: string) => `modranth:module:${module}`
 export const optionKey = (module: string, option: string) => `modranth:module:${module}:${option}`
+
+export type OptionValue = boolean | string
 
 export interface StrategyResult {
   pass: boolean
@@ -35,7 +37,7 @@ export interface Settings {
   anchors: AnchorCache | null
   noticeDismissed: string | null
   modules: Record<string, boolean>
-  options: Record<string, boolean>
+  options: Record<string, OptionValue>
 }
 
 export interface Store {
@@ -88,6 +90,17 @@ function onOff(value: string | null, fallback: boolean): boolean {
   return fallback
 }
 
+export function readOption(store: Store, module: string, option: ModuleOption): OptionValue {
+  const raw = store.get(optionKey(module, option.id))
+  if (option.kind === 'choice') return raw !== null && option.choices.some((c) => c.value === raw) ? raw : option.default
+  if (option.kind === 'colour') return raw !== null && /^(#[0-9a-f]{6})?$/i.test(raw) ? raw : option.default
+  return onOff(raw, option.default)
+}
+
+export function optionText(value: OptionValue): string {
+  return typeof value === 'string' ? value : value ? 'on' : 'off'
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -124,11 +137,11 @@ export function readSettings(store: Store, manifests: ModuleManifest[]): Setting
   const pendingNumber = pending !== null && /^\d{1,6}$/.test(pending) ? Number(pending) : 0
   const approved = store.get(KEY.approvedAppVersion)
   const modules: Record<string, boolean> = {}
-  const options: Record<string, boolean> = {}
+  const options: Record<string, OptionValue> = {}
   for (const manifest of manifests) {
     modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), manifest.default === 'on')
     for (const option of manifest.options ?? []) {
-      options[`${manifest.id}:${option.id}`] = onOff(store.get(optionKey(manifest.id, option.id)), option.default)
+      options[`${manifest.id}:${option.id}`] = readOption(store, manifest.id, option)
     }
   }
   return {

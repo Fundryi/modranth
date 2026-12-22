@@ -12,13 +12,7 @@ const HAD_SERVERS = 'hadServers'
 const LIST_WAIT_MS = 10000
 const LIST_PATH = '/hosting/manage'
 const SERVERS_KEY = ['servers']
-const AUTH = 'modrinth:auth'
 const SIGN_IN_ICON = '.app-grid-navbar svg.lucide-log-in'
-
-interface Auth {
-  user: { value: { id?: string } | null }
-  isReady: { value: boolean }
-}
 
 const state = {
   account: 'loading' as 'loading' | 'signed out' | 'signed in' | 'unclear',
@@ -62,7 +56,7 @@ function newServerButtons(api: ReadyApi): Element[] {
   return header ? buttonsWithText(header, api.t('servers.manage.new-server-button')) : []
 }
 
-function followServers(api: ReadyApi, auth: Auth): void {
+function followServers(api: ReadyApi): void {
   let userId: string | null = null
   let stopWaiting = () => {}
 
@@ -95,8 +89,8 @@ function followServers(api: ReadyApi, auth: Auth): void {
     showButton()
   }
   const followAccount = () => {
-    if (!auth.isReady.value) return
-    const user = auth.user.value
+    const user = api.user()
+    if (user === undefined) return
     const account = user ? 'signed in' : document.querySelector(SIGN_IN_ICON) ? 'signed out' : 'unclear'
     const id = user?.id ?? null
     if (account === state.account && id === userId) return
@@ -143,9 +137,7 @@ const ownedServers: StrategyHooks = {
     if (api.option('medalUpgrade')) api.addStyle(medalCss)
   },
   ready(api) {
-    const auth = api.rootProvide<Auth>(AUTH)
-    if (!auth) throw new Error('account state not reachable')
-    followServers(api, auth)
+    followServers(api)
     api.markHidden(() => salesPages(api), 'hosting-sales')
     if (api.option('newServerButton')) api.markHidden(() => newServerButtons(api), 'hosting-new-server')
   },

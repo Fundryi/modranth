@@ -3,6 +3,7 @@ import type { Anchor } from './api.ts'
 export interface BundleText {
   js: string
   css: string
+  chunks: Record<string, string | null>
 }
 
 export interface AnchorEnv {
@@ -16,13 +17,17 @@ export interface AnchorEnv {
 
 export type AnchorOutcome = { pass: true } | { pass: false; reason: string }
 
-const CACHED_KINDS = new Set<Anchor['kind']>(['ipc', 'component', 'text'])
+const CACHED_KINDS = new Set<Anchor['kind']>(['ipc', 'component', 'text', 'selector'])
 
 export function isCachedKind(anchor: Anchor): boolean {
   return CACHED_KINDS.has(anchor.kind)
 }
 
 export function describeAnchor(anchor: Anchor): string {
+  return anchor.chunk === undefined ? describeKind(anchor) : `${describeKind(anchor)} in ${anchor.chunk}`
+}
+
+function describeKind(anchor: Anchor): string {
   switch (anchor.kind) {
     case 'ipc':
       return `ipc ${anchor.command}`
@@ -73,21 +78,25 @@ function hasMessage(messages: Record<string, unknown>, id: string): boolean {
 
 export function checkAnchor(anchor: Anchor, env: AnchorEnv): AnchorOutcome {
   const fail = (why: string): AnchorOutcome => ({ pass: false, reason: why })
+  const inJs = (needles: string[]): AnchorOutcome => {
+    const js = anchor.chunk === undefined ? env.bundle?.js : env.bundle?.chunks[anchor.chunk]
+    if (js === undefined || js === null) return fail('bundle text not readable')
+    return needles.some((n) => js.includes(n)) ? { pass: true } : fail('not found')
+  }
   switch (anchor.kind) {
     case 'ipc':
-      if (!env.bundle) return fail('bundle text not readable')
-      return env.bundle.js.includes(anchor.command) ? { pass: true } : fail('not found')
+      return inJs([anchor.command])
     case 'text':
-      if (!env.bundle) return fail('bundle text not readable')
-      return env.bundle.js.includes(anchor.value) ? { pass: true } : fail('not found')
+      return inJs([anchor.value])
     case 'component':
-      if (!env.bundle) return fail('bundle text not readable')
-      return componentNeedles(anchor.name).some((n) => env.bundle!.js.includes(n)) ? { pass: true } : fail('not found')
+      return inJs(componentNeedles(anchor.name))
     case 'selector': {
       if (env.querySelector(anchor.css)) return { pass: true }
       const classes = selectorClasses(anchor.css)
-      if (env.bundle && classes.length > 0 && classes.every((c) => classInCss(env.bundle!.css, c))) return { pass: true }
-      return fail('not found')
+      if (classes.length === 0) return fail('not found')
+      const css = env.bundle?.css
+      if (css === undefined) return fail('bundle text not readable')
+      return classes.every((c) => classInCss(css, c)) ? { pass: true } : fail('not found')
     }
     case 'i18n': {
       if (!env.i18n) return fail('i18n not reachable')
@@ -140,13 +149,27 @@ export function bundleUrls(doc: Document, origin: string): { js: string[]; css: 
   return { js, css }
 }
 
-export async function fetchBundleText(doc: Document, origin: string, realFetch: typeof fetch, win: Window): Promise<BundleText | null> {
+export function chunkFiles(js: string, chunk: string): string[] {
+  const names = js.matchAll(new RegExp(`(?:assets|\\.)/(${chunk}-[\\w-]{8}\\.js)(?![\\w.])`, 'g'))
+  return [...new Set(Array.from(names, (m) => m[1] ?? ''))]
+}
+
+export async function fetchBundleText(doc: Document, origin: string, realFetch: typeof fetch, win: Window, chunks: string[] = []): Promise<BundleText | null> {
   const urls = bundleUrls(doc, origin)
   if (urls.js.length === 0) return null
   const read = (url: string) => realFetch.call(win, url, { credentials: 'same-origin' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
   try {
     const [js, css] = await Promise.all([Promise.all(urls.js.map(read)), Promise.all(urls.css.map(read))])
-    return { js: js.join('\n'), css: css.join('\n') }
+    const all = js.join('\n')
+    const readChunk = async (chunk: string): Promise<[string, string | null]> => {
+      const files = chunkFiles(all, chunk).map((name) => new URL(name, urls.js[0]).href)
+      try {
+        return [chunk, (await Promise.all(files.map((url) => js[urls.js.indexOf(url)] ?? read(url)))).join('\n')]
+      } catch {
+        return [chunk, null]
+      }
+    }
+    return { js: all, css: css.join('\n'), chunks: Object.fromEntries(await Promise.all(chunks.map(readChunk))) }
   } catch {
     return null
   }

@@ -17,6 +17,8 @@ const ANCHOR_KINDS: Record<string, string[]> = {
   provide: ['key', 'fields'],
   media: ['query'],
 }
+const CHUNK_KINDS = ['ipc', 'component', 'text']
+const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
 const BROKEN_PROVIDE_KEY = 'modrinth:pageContextBroken'
 const BROKEN_LAYOUT_TEXT = 'sidebar-teleport-target-broken'
 const SEED_STALE_ASK = `try {
@@ -39,6 +41,16 @@ function validate(manifest: RawManifest, file: string): void {
   for (const field of ['id', 'title', 'description']) if (typeof manifest[field] !== 'string') fail(`${field} must be a string`)
   if (manifest.default !== 'on' && manifest.default !== 'off') fail('default must be on or off')
   if (!Array.isArray(manifest.verifiedOn) || !manifest.verifiedOn.every((v) => typeof v === 'string')) fail('verifiedOn must be a string list')
+  const calls = manifest.clientCalls ?? []
+  if (!Array.isArray(calls) || !calls.every((c) => typeof c === 'string' && /^\w+\.\w+$/.test(c))) fail('clientCalls must be a list of module.method')
+  const requests = manifest.clientRequests ?? []
+  if (!Array.isArray(requests) || !requests.every((r) => typeof r === 'string' && /^(GET|POST|PUT|PATCH|DELETE) (\/([\w-]+|\{id\}))+$/.test(r))) fail('clientRequests must be a list of METHOD /path, with {id} for an id')
+  for (const option of (manifest.options ?? []) as Array<Record<string, unknown>>) {
+    const kind = option.kind ?? 'toggle'
+    const values = Array.isArray(option.choices) ? option.choices.map((c: { value?: unknown }) => c.value) : []
+    const valid = kind === 'toggle' ? typeof option.default === 'boolean' : kind === 'choice' ? values.includes(option.default) : kind === 'colour' && /^(#[0-9a-f]{6})?$/i.test(String(option.default))
+    if (typeof option.id !== 'string' || typeof option.title !== 'string' || !valid) fail(`option ${String(option.id)} has no title, an unknown kind or a wrong default`)
+  }
   if (!Array.isArray(manifest.strategies) || manifest.strategies.length === 0) fail('strategies must be a non-empty list')
   const ids = new Set<string>()
   for (const strategy of manifest.strategies) {
@@ -50,6 +62,7 @@ function validate(manifest: RawManifest, file: string): void {
     for (const anchor of strategy.anchors) {
       if (anchor.os !== undefined && !['windows', 'macos', 'linux'].includes(String(anchor.os))) fail(`${strategy.id}: unknown os ${String(anchor.os)}`)
       if (anchor.bundleOnly !== undefined && typeof anchor.bundleOnly !== 'boolean') fail(`${strategy.id}: bundleOnly must be a boolean`)
+      if (anchor.chunk !== undefined && !(typeof anchor.chunk === 'string' && /^[\w-]+$/.test(anchor.chunk) && CHUNK_KINDS.includes(anchor.kind))) fail(`${strategy.id}: chunk must be a file name without hash, on ${CHUNK_KINDS.join(', ')}`)
       const fields = ANCHOR_KINDS[anchor.kind]
       if (!fields) fail(`${strategy.id}: unknown anchor kind ${anchor.kind}`)
       for (const field of fields ?? []) if (anchor[field] === undefined) fail(`${strategy.id}: anchor ${anchor.kind} needs ${field}`)
@@ -58,7 +71,7 @@ function validate(manifest: RawManifest, file: string): void {
 }
 
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {
-  if (flavor === 'break-new' && manifest.id !== 'ads') {
+  if (flavor === 'break-new' && BREAK_NEW.includes(manifest.id)) {
     for (const strategy of manifest.strategies) {
       const anchor = strategy.anchors.find((a) => a.kind === 'text' && a.os === undefined)
       if (!anchor) throw new Error(`break build: ${manifest.id}/${strategy.id} has no text anchor`)

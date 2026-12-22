@@ -6,6 +6,26 @@ export interface VueApp {
   _context: { provides: Record<string | symbol, unknown> }
   mount: (...args: unknown[]) => unknown
   config?: { globalProperties?: Record<string, unknown> }
+  directive?(name: string): unknown
+}
+
+interface VueNode {
+  component?: { subTree?: VueNode; provides?: Record<symbol, unknown> } | null
+  suspense?: { activeBranch?: VueNode | null } | null
+  children?: unknown
+}
+
+function findProvide(node: unknown, symbol: symbol): unknown {
+  if (typeof node !== 'object' || node === null) return undefined
+  const { component, suspense, children } = node as VueNode
+  if (component) return component.provides && Object.prototype.hasOwnProperty.call(component.provides, symbol) ? component.provides[symbol] : findProvide(component.subTree, symbol)
+  if (suspense) return findProvide(suspense.activeBranch, symbol)
+  if (!Array.isArray(children)) return undefined
+  for (const child of children) {
+    const found = findProvide(child, symbol)
+    if (found) return found
+  }
+  return undefined
 }
 
 export interface RootInstance {
@@ -24,6 +44,7 @@ export interface VueCapture {
   app(): VueApp | null
   root(): RootInstance | null
   rootProvide<T>(key: string): T | undefined
+  componentProvide<T>(key: string): T | undefined
   provided(key: string): Record<string, unknown> | undefined
 }
 
@@ -187,6 +208,9 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
       const root = rootInstance()
       const value = root && root.provides ? root.provides[provideSymbol(key)] : undefined
       return value as T | undefined
+    },
+    componentProvide<T>(key: string): T | undefined {
+      return findProvide(container()?._vnode, provideSymbol(key)) as T | undefined
     },
     provided(key) {
       const symbol = provideSymbol(key)

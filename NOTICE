@@ -1,0 +1,190 @@
+NOTICE
+
+Parts of this project are derived from modrinth-extras
+(https://github.com/creeperkatze/modrinth-extras), licensed under the
+GNU Affero General Public License, version 3.
+
+Upstream commit of every file below: 1d4b0994f447d6869043612e96382e6cb8eaca08
+Date of our changes: 2026-12-21 to 2026-12-22
+
+web/modules/gallery-background/index.ts
+  From: src/components/project/GalleryBackground.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM instead of Vue; featured image only; checks the image address; fades out on scroll
+
+web/modules/gallery-background/banner.css
+  From: src/components/project/GalleryBackground.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: mask instead of a gradient; opacity per app theme; no blur
+
+web/modules/quick-search/recent.ts
+  From: src/features/search/recent-searches.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: own storage key, validation and removal of single entries
+
+web/modules/quick-search/tags.ts
+  From: src/components/header/QuickSearch.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: filter matching taken out of the Vue component; query parameters of the desktop app
+
+web/modules/quick-search/palette.ts
+  From: src/components/header/QuickSearch.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM instead of Vue; project results added; sort, licence and environment filters removed
+
+web/modules/dependencies/index.ts
+  From: src/components/sidebar/dependencies/DependencySidebar.vue
+  From: src/components/sidebar/dependencies/DependencyNode.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM card in the sidebar of the desktop app; loads after the page is shown
+
+web/modules/dependencies/dependencies.css
+  From: src/components/project/DependencyExplorer.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: own classes for the graph colours and line styles; dialog and side list added
+
+web/modules/dependencies/data.ts
+  From: src/features/dependencies/graph.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: batched v2 requests; file-only dependencies kept
+
+web/modules/dependencies/tree.ts
+  From: src/features/dependencies/graph.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: limits on depth and number of nodes; reports a cut-off tree
+
+web/modules/dependencies/layout.ts
+  From: src/features/dependencies/useForceGraph.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: own force step instead of d3; no Vue
+
+web/modules/dependencies/graph.ts
+  From: src/features/dependencies/useForceGraph.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain SVG drawing, zoom, pan and drag without d3 and Vue
+
+web/modules/dependencies/dialog.ts
+  From: src/components/project/DependencyExplorer.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM dialog in the look of the desktop app; node list for the keyboard
+
+web/modules/notifications/data.ts
+  From: src/features/notifications/notifications.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: groups project updates only; names from public batch requests; no Vue
+
+web/modules/notifications/index.ts
+  From: src/features/notifications/actions.ts
+  From: src/features/notifications/store.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: calls through the client of the app; an entry goes only after success; no storage or polling
+
+web/modules/notifications/inbox.ts
+  From: src/components/header/NotificationsIndicator.vue
+  From: src/components/notifications/NotificationCard.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM; labelled buttons; invites are answered on the website
+
+web/modules/project-cards/index.ts
+  From: src/components/project/MonetizationBadge.vue
+  From: src/components/sidebar/ModpacksSidebar.vue
+  From: src/components/sidebar/ToolsSidebar.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM cards in the sidebar of the desktop app
+
+web/modules/project-cards/data.ts
+  From: src/components/project/MonetizationBadge.vue
+  From: src/components/sidebar/ModpacksSidebar.vue
+  From: src/components/sidebar/ToolsSidebar.vue
+  From: src/features/decompilers/links.ts
+  From: src/features/decompilers/urls.ts
+  From: src/features/decompilers/jars.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: commands limited by project type; slug check before a command is built
+
+web/modules/activity/index.ts
+  From: src/components/project/ActivitySparkline.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain SVG in the project header of the desktop app; text for screen readers
+
+web/modules/activity/releases.ts
+  From: src/features/activity/releases.ts
+  From: src/components/project/ActivitySparkline.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: paged request; straight line segments
+
+web/modules/version-links/index.ts
+  From: src/components/project/CompareVersionsButton.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: plain DOM buttons on the version page of the desktop app; no menu of versions
+
+web/modules/version-links/strings.ts
+  From: src/components/project/CompareVersionsButton.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: labels for the desktop app
+
+web/modules/version-links/compare.ts
+  From: src/features/decompilers/compare.ts
+  From: src/features/decompilers/jars.ts
+  From: src/features/decompilers/urls.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: previous version must share loader and game version; no fallback
+
+web/modules/themes/manifest.json
+  From: src/features/themes/presets.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: preset names and swatches as options of the module; no categories
+
+web/modules/themes/presets.ts
+  From: src/features/themes/presets.ts
+  From: src/features/themes/library.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: colour values only; no categories; two presets left out
+
+web/modules/themes/options.ts
+  From: src/features/accent-color/contrast.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: surface colours reused in an own option view
+
+web/modules/themes/css.ts
+  From: src/features/themes/themes.ts
+  From: src/features/accent-color/apply.ts
+  From: src/features/accent-color/variables.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: variables of the desktop app; the theme class of the app stays as it is
+
+web/modules/themes/colour.ts
+  From: src/utils/color.ts
+  From: src/features/accent-color/contrast.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-21: own colour maths instead of the colord package
+
+web/modules/quick-actions/data.ts
+  From: src/features/quick-actions/collection.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: calls through the client of the app; fresh read before each write; no cached list; follow added
+
+web/modules/quick-actions/menu.ts
+  From: src/components/search/QuickActions.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: plain DOM instead of Vue; one menu in the look of the desktop app; download removed
+
+web/modules/sidebar-layout/layout.ts
+  From: src/features/sidebar-layout/order.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: orders our own cards with CSS; unknown ids kept; no settings object
+
+web/modules/snow/snowfall.ts
+  From: src/features/snow/snowfall.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: flakes only, no piles or hats; 30 frames per second; stops when hidden, unfocused or with reduced motion
+
+web/modules/translation/language.ts
+  From: src/features/translation/translator.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: download on a click only; cancel; frees the translator after use
+
+web/modules/translation/text.ts
+  From: src/components/project/TranslateDescription.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: works on a copy of the description; translates whole blocks; no Vue
