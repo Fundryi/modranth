@@ -1,7 +1,7 @@
 # Scope
 
 modranth adds optional features to the Modrinth App a user already has installed, and keeps them working after the app updates itself.
-v1 removes third-party ads and Modrinth's own upselling on Windows. Later phases port features of the `modrinth-extras` browser extension and add Linux and macOS.
+It removes third-party ads and Modrinth's own upselling, and offers features ported from the `modrinth-extras` browser extension, all off by default. Windows first, then Linux and macOS.
 Every feature is a module with its own switch. A module whose anchor is gone switches itself off and says so.
 This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md); the order of work is in [PLAN.md](PLAN.md).
 
@@ -12,7 +12,7 @@ This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md)
 - It is a short-lived command-line installer that places the hook and removes it again.
 - It is not a fork, a rebuilt app or a separate update channel. The user keeps the official app and its updater.
 - It is not a background program. Nothing of ours runs while the app is closed.
-- It is not an account tool. It never pretends the user has Modrinth+ and never writes to Modrinth's servers.
+- It is not an account tool. It never pretends the user has Modrinth+. Only two feature modules act on the account, on a click: `notifications` and `quick-actions`.
 - It is not affiliated with Modrinth and ships no Modrinth branding.
 
 ## Hard rules
@@ -21,11 +21,11 @@ This document says what is in and out. How it works is in [DESIGN.md](DESIGN.md)
 2. Changing the app's program files is allowed, and the user can always return to the stock app.
 3. After the app updates itself, the next start on every start route (shortcut, `modrinth://` link, `.mrpack` file, the updater's relaunch, the single-instance hand-off) detects the change and re-applies, automatically or after asking, as the user set it.
 4. Every module fails closed: when one of its anchors is missing it stays off, reports it, and the app runs unpatched for that feature.
-5. Every module is independent: own switch, own anchors, no shared state with another module, never calls another module.
+5. Every module is independent: own switch, own anchors, no shared state with another module, never calls another module. `sidebar-layout` orders the cards of other modules by CSS only.
 6. The hook fails closed too: on any native error it does nothing more and the app starts stock.
 7. The patcher never reads or writes the app's user data: profiles, worlds, accounts, `app.db`, files in the app data folder, and the app's own `localStorage` keys and feature flags.
 8. Our own settings and state live in the webview's `localStorage` under the prefix `modranth:`; that is our data stored beside the app's, not the app's data.
-9. Promotion modules change local display only: no faked account state, no call that writes to Modrinth's servers (`dismissNotice`, survey dismissal and similar). Modules make no network requests. In particular no module requests the user's server list, because that response carries SFTP credentials for every server [K65]; modules read only whether the app's own loaded list is present, how many entries it has, and whether the app's request failed.
+9. Promotion modules change local display only: no faked account state, no call that writes to Modrinth's servers (`dismissNotice`, survey dismissal and similar). They make no network requests. Feature modules read public data from `api.modrinth.com` and images from Modrinth's CDN; with the user's login they make only the calls listed in their manifest, and write only on a click. No module gets the session. No module requests the user's server list, because that response carries SFTP credentials for every server [K65]; modules read only whether the app's own loaded list is present, how many entries it has, and whether the app's request failed.
 10. Removing an item also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and nothing that shows first and vanishes. A module that cannot reach that on the running app version stays off and the app shows its stock layout.
 11. The critical announcement channel (`appCriticalAnnouncement.json`) is never hidden, by default or by option [P23].
 12. Telemetry is never added and never ported from the extension [E10].
@@ -93,62 +93,64 @@ Keeps Hosting fully usable for people who own or share a server.
 
 ## Features from `modrinth-extras`
 
-Verdicts: **P5** = ported in phase P5 (no third-party host); **P7** = needs a third-party host, ported after the native HTTP bridge exists; **n/a** = not applicable to the app; **app has it** = the app already does this. "First five" is the order of the first P5 ports [E21][E47][E27][E36][E29]. Cost S, M, L as judged in report 01.
+Verdicts: **built** = a module, off by default, not yet tested in the real app; **open** = waits for a decision; **P7** = needs a third-party host, after the native HTTP bridge exists; **n/a** = not applicable to the app; **app has it** = the app already does this. All built modules hook into app versions 0.25.0 and 0.25.1 [K68].
 
 ### Feature folders
 
-| Folder | What it gives | Verdict | Cost | Third-party host | Sources |
-|---|---|---|---|---|---|
-| `accent-color` | Custom accent colour with a contrast warning | P5, first five #1 (with `themes`) | S | no | [E20][E53] |
-| `account` | Caches the signed-in user for other features | n/a: the app has its own signed-in state and client | - | no | [E43][E55] |
-| `activity` | Release-per-day sparkline in the project header | P5 | S | no | [E22][E52] |
-| `collection-download` | Build a `.mrpack` from a collection | P5, reshaped as "instance from collection" on the user page, using the app's import and loader data | M | no (`meta.quiltmc.org` replaced by the app's own loader data; unverified) | [E23][E57][E48] |
-| `creator` | Revenue, payouts and analytics | not planned: website dashboard, would be a new app page | L | no | [E24][E51] |
-| `curseforge` | "Open on Modrinth" button on CurseForge pages | n/a: the app shows no CurseForge pages | - | - | [E25] |
-| `decompilers` | Decompile and compare links on versions | P5 | S | no (third parties only opened as links in the system browser) | [E26] |
-| `dependencies` | Dependency card and interactive dependency graph | P5, first five #3 | M | no | [E27][E56] |
-| `hosting` | Hosting servers with start, stop, restart | app has it (`/hosting/manage`) | - | - | [E28][E51] |
-| `notifications` | Inbox bell with grouping and team invites | P5, first five #5, using the app's client and placed in the title bar | M | no | [E29][E55] |
-| `platforms` | Same project on CurseForge, Hangar, SpigotMC, Smithed | P7 | M | yes | [E30][E48] |
-| `prompts` | Donate and Discord prompts of the extension | n/a | - | - | [E31] |
-| `quick-actions` | Follow and add-to-collection on browse cards (download dropped: the app installs) | P5 | M | no | [E32][E54] |
-| `repository` | Stars, forks, issues of the source repo | P7 | M | yes (GitHub, GitLab, Codeberg, Bitbucket) | [E33][E48] |
-| `review-estimate` | Moderation queue estimate | n/a: website-only page | - | - | [E34] |
-| `reviews` | Reviews tab from ModDex, CurseForge, SpigotMC | P7 | M to L | yes | [E35][E48] |
-| `search` | Ctrl+K quick search palette with recent searches | P5, first five #4, navigating to the app's browse routes | M | no | [E36][E51] |
-| `sidebar-layout` | Reorder and hide sidebar cards | P5, only once two or more sidebar cards exist | M | no | [E37] |
-| `snow` | Seasonal snowfall | P5, low value; logo hats dropped | S | no | [E38] |
-| `themes` | Preset colour themes and a theme editor | P5, first five #1 (with `accent-color`), picker in the app's appearance settings | M | no | [E21][E53] |
-| `tour` | Extension intro tour | n/a | - | - | [E39] |
-| `translation` | "Translate" bar on project descriptions | P5, only where the webview exposes the on-device Translator API (unknown on WebView2; likely absent on WebKit) | M | no | [E40] |
-| `update-notice` | Banner after an extension update | n/a: our own notice replaces it | - | - | [E41] |
-| `wrapped` | Yearly creator recap | n/a: website dashboard feature | L | no | [E42] |
+| Folder | Verdict | Module, and what differs from the extension | Sources |
+|---|---|---|---|
+| `accent-color` | built | `themes`: custom accent colour. The app's own logo takes the colour too | [E20][E53] |
+| `account` | n/a | The app has its own signed-in state and client | [E43][E55] |
+| `activity` | built | `activity`: releases of the last 90 days as a small chart in the project header; hidden where it does not fit | [E22][E52] |
+| `collection-download` | open (OW4) | Not built. Creating an instance ends in an app command, which no module may send [K71]. Saving the collection as a file does not work either: a page download does nothing in the app on Windows [K70] | [E23][E57] |
+| `creator` | not planned | Website dashboard: revenue, payouts, analytics | [E24][E51] |
+| `curseforge` | n/a | The app shows no CurseForge pages | [E25] |
+| `decompilers` | built | `version-links`: "Compare" and "Decompile" open modsrc.dev in the system browser. On the version page only, not in version lists. Compares with the previous version for the same loader and game version; no choice of versions | [E26] |
+| `dependencies` | built | `dependencies`: sidebar card and interactive graph, limited in depth and number of projects; it says when it is cut | [E27][E56] |
+| `hosting` | app has it | `/hosting/manage` | [E28][E51] |
+| `notifications` | built | `notifications`: bell in the title bar when signed in. Groups project updates, marks as read. No accept or decline for team invites; they are answered on the website. No polling | [E29][E55] |
+| `platforms` | P7 | Same project on CurseForge, Hangar, SpigotMC, Smithed | [E30][E48] |
+| `prompts` | n/a | Donate and Discord prompts of the extension | [E31] |
+| `quick-actions` | built | `quick-actions`: one button on browse cards when signed in, to follow a project or add it to collections. No download, the app installs | [E32][E54] |
+| `repository` | P7 | Stars, forks, issues of the source repo | [E33][E48] |
+| `review-estimate` | n/a | Website-only page | [E34] |
+| `reviews` | P7 | Reviews from ModDex, CurseForge, SpigotMC | [E35][E48] |
+| `search` | built | `quick-search`: Ctrl+K palette with recent searches and up to six projects. No sort, licence or environment filters | [E36][E51] |
+| `sidebar-layout` | built | `sidebar-layout`: moves and hides our own sidebar cards only, with buttons, no dragging. The app's own sections stay | [E37] |
+| `snow` | built | `snow`: falling snow only, no piles and no hats. Stops in the background and with reduced motion | [E38] |
+| `themes` | built | `themes`: 39 colour schemes, no theme editor. Chosen in our settings panel, not in the app's. The app's own theme setting is not touched | [E21][E53] |
+| `tour` | n/a | Extension intro tour | [E39] |
+| `translation` | built | `translation`: a bar on descriptions in another language, using the web view's own translator on the device. It works only where that translator is available; on the tested Windows machine it answered "unavailable" [K70], and the module then says "Not available here". Language data loads only on a click; embeds become a line of text | [E40] |
+| `update-notice` | n/a | Our own notice replaces it | [E41] |
+| `wrapped` | n/a | Yearly creator recap of the website | [E42] |
 
 ### Page add-ons without their own folder
 
-| Add-on | What it gives | Verdict | Cost | Third-party host | Sources |
-|---|---|---|---|---|---|
-| Gallery background | Featured image behind the project page | P5, first five #2 | S | no (`img-src https:` allows it) | [E47][E48] |
-| Monetization badge | "Monetized" in sidebar details | P5 | S | no | [E47] |
-| Modpacks card | Modpacks that include the project | P5 | S | no | [E46] |
-| Tools card | packwiz, ferium, pakku, lucy commands; decompile and Modfolio links | P5 | S | no | [E45] |
-| Discord card | Server name, icon and member counts | P7 | S | yes (`discord.com`) | [E44][E48] |
-| Modgrade card | Modgrade score | P7 | S | yes (`modgrade.com`) | [E44][E48] |
-| Error notice | Link to the extension's issues on 5xx pages | n/a | - | - | [E16] |
-| Footer badge | Extension credit in the website footer | n/a | - | - | [E16] |
-| Popup search | Search from the toolbar popup | app has it (browse page) | - | - | [E9][E54] |
+| Add-on | Verdict | Module, and what differs from the extension | Sources |
+|---|---|---|---|
+| Gallery background | built | `gallery-background`: the featured image only, faded, without blur | [E47][E48] |
+| Monetization badge | built | `project-cards`: a line in the sidebar details | [E47] |
+| Modpacks card | built | `project-cards`: the 20 most downloaded modpacks that include the project | [E46] |
+| Tools card | built | `project-cards`: copies packwiz, Ferium and Pakku commands, no lucy; links to slicer, modsrc and Modfolio | [E45] |
+| Discord card | P7 | Server name, icon and member counts | [E44][E48] |
+| Modgrade card | P7 | Modgrade score | [E44][E48] |
+| Error notice | n/a | Link to the extension's issues on 5xx pages | [E16] |
+| Footer badge | n/a | Extension credit in the website footer | [E16] |
+| Popup search | app has it | Browse page | [E9][E54] |
 
-Ports reuse the extension's logic (API calls, graph, resolver, theme maths) and rewrite every anchor and the auth path for the app [E6][E8][E12]. Third-party hosts are blocked by the app's CSP `connect-src` and HTTP plugin scope, which our page code cannot change; P7 adds a native HTTP bridge in the hook with its own host allowlist [E48][E49].
+With `ads` off, the native ad can cover part of the `quick-search` palette and of the `dependencies` graph.
+
+Ports reuse the extension's logic and rewrite every anchor and the login path for the app [E6][E8][E12]. Third-party hosts are blocked by the app's CSP `connect-src` and HTTP plugin scope, which our page code cannot change; P7 adds a native HTTP bridge in the hook with its own host allowlist [E48][E49].
 
 ## Platforms and install formats
 
 | Platform | Format | Phase | Notes | Sources |
 |---|---|---|---|---|
-| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture. Windows 11: proven on 25H2 x64 in a test VM. Windows 10 and arm64: untested | [U12][U26][H27] |
+| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture. Windows 11 x64: installer and default modules tested on 25H2. Windows 10: untested. arm64: not built | [U12][U26][H27][H30] |
 | Windows | Custom install folder | P3 | Found through the uninstall key or given on the command line | [L14] |
 | Windows | Old per-machine install | out | The official installer migrates it to per-user | [U10] |
-| Linux x64 and arm64 | Official AppImage | P4 | Our hook lives outside the AppImage, so updates leave it alone | [H3][H24] |
-| Linux | Official deb and rpm | P4 | System files are not touched; only user-level entries. These builds do not self-update in practice | [H3][U19] |
+| Linux x64 | Official AppImage | P4 | Built, in testing. The hook lives outside the AppImage and survives its self-update. Needs glibc 2.34 or newer; arm64 is not built | [H3][H24][H31] |
+| Linux x64 | Official deb and rpm | P4 | deb: built, in testing. rpm: untested. System files are not touched, only user-level entries. These builds do not self-update in practice | [H3][U19][H31] |
 | Linux | AUR `modrinth-app-bin` | P4, best effort | Repackaged official binary; not tested | [U24] |
 | Linux | Flatpak | out | The environment and our `.so` must reach the sandbox; not studied; its updates are external | [U23][H25] |
 | Linux | Nix, AUR `-git` | out | Read-only store or stale source builds | [U24][U25] |
@@ -158,9 +160,9 @@ Ports reuse the extension's logic (API calls, graph, resolver, theme maths) and 
 ## Non-goals
 
 - Faking a Modrinth+ account, including rewriting the credentials or user response to set the Midas badge [K40][K41].
-- Anything that writes to Modrinth's servers, including `dismissNotice` and survey dismissal.
+- Promotion removal that writes to Modrinth's servers, including `dismissNotice` and survey dismissal.
 - Hiding the critical announcement.
-- Telemetry or any network call of our own in v1, including auto-update of our files.
+- Telemetry, auto-update of our files, or requests to hosts other than Modrinth's before P7.
 - A background process of any kind.
 - A fork or rebuilt copy of the app, or a separate update channel.
 - Changing the app's CSP, capabilities or Rust behaviour.
