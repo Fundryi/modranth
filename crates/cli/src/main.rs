@@ -45,7 +45,7 @@ Exit codes:
   0 done                      6 Smart App Control would block modranth
   1 file or system error      7 a file with the name of ours is not from modranth
   2 wrong usage               8 wrong processor architecture
-  3 app not found, or several 9 the program or a download is damaged
+  3 app not found, or several 9 this program is damaged
   4 not the Modrinth App     10 modranth is not installed
   5 the app is running       11 modranth is installed for another app
                              12 a path cannot be used in a menu entry (Linux)

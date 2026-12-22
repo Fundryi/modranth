@@ -68,19 +68,14 @@ crates=$(cargo tree --locked --target "$target" -e normal --prefix none --format
 export MODRANTH_PARTS=$parts
 build modranth-cli -Ctarget-feature=+crt-static
 
-out=$root/release/$("$built/modranth" --version | cut -d ' ' -f 2)
-mkdir -p "$out"
-install -m 755 "$built/modranth" "$out/modranth-linux-x64"
-install -m 644 "$parts/LICENSES.txt" "$out/LICENSES-linux.txt"
-install -m 644 scripts/install.ps1 scripts/install.sh "$out"
-
+file=$root/release/modranth-linux-x64
+mkdir -p "$root/release"
+install -m 755 "$built/modranth" "$file"
 for private in "$root" "$HOME" "$cargo_home"; do
-    if grep -rlaF -- "$private" "$out"; then
-        echo "the files above contain a local path" >&2
+    if grep -qaF -- "$private" "$file"; then
+        echo "$file contains a local path" >&2
         exit 1
     fi
 done
-(cd "$out" && find . -type f ! -name SHA256SUMS -printf '%P\0' | sort -z | xargs -0 sha256sum) > "$parts/SHA256SUMS"
-install -m 644 "$parts/SHA256SUMS" "$out/SHA256SUMS"
 echo "The app needs at least $(grep -aoE 'GLIBC_2\.[0-9]+' "$parts/hook" | sort -uV | tail -n 1)."
-ls -l "$out"
+ls -l "$file"

@@ -1,0 +1,50 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci --prefix web
+      - run: npm run check --prefix web
+      - run: npm test --prefix web
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -p modranth-cli -p hook-core -p hook-windows -- -D warnings
+      - run: scripts/package-windows.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modranth-windows-x64
+          path: release/modranth-windows-x64.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: cargo clippy --locked -p modranth-cli -p hook-core -p hook-linux -- -D warnings
+      - run: cargo test --locked -p modranth-cli -p hook-core -p hook-linux
+      - run: scripts/package-linux.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modranth-linux-x64
+          path: release/modranth-linux-x64
+          if-no-files-found: error

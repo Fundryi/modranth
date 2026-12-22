@@ -1,0 +1,11 @@
+name: Idea
+description: Something modranth should add, hide or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Tell us what bothers you or what is missing in the app. A sketch or screenshot is welcome.
+    validations:
+      required: true

@@ -1,15 +1,10 @@
 .local/
-vendor/
 .wt/
 
 target/
-bin/
 release/
 node_modules/
-__pycache__/
 dist/
-build/
-out/
 
 .env
 .env.*

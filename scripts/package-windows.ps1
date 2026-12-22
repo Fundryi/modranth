@@ -43,7 +43,6 @@ try {
 
     $metadata = cargo metadata --format-version 1 --locked --filter-platform $target | ConvertFrom-Json
     Assert-Success 'cargo metadata'
-    $version = ($metadata.packages | Where-Object name -eq 'modranth-cli').version
     $tree = cargo tree --locked --target $target -e normal --prefix none --format '{p}' -p hook-windows -p modranth-cli
     Assert-Success 'cargo tree'
 
@@ -69,27 +68,17 @@ try {
     cargo build --release --locked --target $target --target-dir $TargetDir -p modranth-cli
     Assert-Success 'program build'
 
-    $out = Join-Path $root "release\$version"
-    [void](New-Item -ItemType Directory -Force -Path $out)
-    Copy-Item -LiteralPath (Join-Path $built 'modranth.exe') -Destination (Join-Path $out 'modranth-windows-x64.exe')
-    Copy-Item -LiteralPath (Join-Path $parts 'LICENSES.txt') -Destination (Join-Path $out 'LICENSES-windows.txt')
-    foreach ($script in 'install.ps1', 'install.sh') {
-        Copy-Item -LiteralPath "scripts\$script" -Destination $out
-    }
+    $file = Join-Path $root 'release\modranth-windows-x64.exe'
+    [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file))
+    Copy-Item -LiteralPath (Join-Path $built 'modranth.exe') -Destination $file
 
-    foreach ($file in Get-ChildItem -LiteralPath $out -File) {
-        $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file.FullName))
-        foreach ($private in @($root, $env:USERPROFILE, $cargoHome)) {
-            foreach ($form in @($private, $private.Replace('\', '/'))) {
-                if ($text.IndexOf($form, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$($file.Name) contains a local path" }
-            }
+    $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file))
+    foreach ($private in @($root, $env:USERPROFILE, $cargoHome)) {
+        foreach ($form in @($private, $private.Replace('\', '/'))) {
+            if ($text.IndexOf($form, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$file contains a local path" }
         }
     }
-    $sums = Get-ChildItem -LiteralPath $out -File | Where-Object Name -ne 'SHA256SUMS' | Sort-Object Name | ForEach-Object {
-        "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)`n"
-    }
-    [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS'), -join $sums)
-    Get-ChildItem -LiteralPath $out | Select-Object Name, Length
+    Get-Item -LiteralPath $file | Select-Object Name, Length
 }
 finally {
     $env:RUSTFLAGS = $oldFlags

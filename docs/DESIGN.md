@@ -185,7 +185,7 @@ Both also hide the Hosting picture in the ad slot, upgrade offers for trial serv
 
 - **One plan.** `install`, `repair` and the state in the menu use the same list of parts, each to keep, place or replace (`commands.rs`). What it would change is what is broken.
 - **Refusals.** It changes nothing while the app runs (in a terminal it waits), when a file with the name of our hook is not ours, or when Smart App Control is on. Ours is a hook with our version text inside, or with the checksum from `install.json`.
-- **`update`** runs only when the user asks. It downloads the newest release from GitHub, compares it with `SHA256SUMS` and lets the new program install itself. The checksum finds a damaged download, not a taken-over GitHub account.
+- **`update`** runs only when the user asks. It downloads the program of the newest release from GitHub and lets it install itself. A download that breaks off changes nothing.
 - **`uninstall`** removes all of it, itself included, but not the settings.
 
 `scripts/package-windows.ps1` and `scripts/package-linux.sh` build the release files. A plain `cargo build` gives a program with nothing in it to install.

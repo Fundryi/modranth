@@ -1,0 +1,30 @@
+name: Something is broken
+description: A feature does not work, the app looks wrong, or modranth does not install.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What did you do, what did you see, and what did you expect? A screenshot helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of "modranth status"
+      description: Type "modranth status" in a terminal and paste the result. It contains paths with your user name; replace it if you like.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: off
+    attributes:
+      label: Is it gone with modranth turned off?
+      description: Type "modranth" in a terminal, choose "Turn modranth off without uninstalling it" and restart the app.
+      options:
+        - "Yes, only with modranth"
+        - "No, it happens without modranth too"
+        - "I have not tried"
+    validations:
+      required: true

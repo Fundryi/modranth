@@ -10,7 +10,6 @@ use crate::platform::{self, ASSET, NO_OUTPUT, PROGRAM_FILE};
 use crate::release::{RELEASES, TEST_BUILD, VERSION, is_newer, is_version};
 
 pub const FOLDER: &str = "update";
-const SUMS: &str = "SHA256SUMS";
 const UNCHANGED: &str = "Nothing was changed.";
 
 pub fn update(options: &Options) -> Result<bool, Failure> {
@@ -65,29 +64,13 @@ fn newest() -> Result<String, Failure> {
 
 fn download(version: &str, folder: &Path) -> Result<(), Failure> {
     let program = folder.join(PROGRAM_FILE);
-    let get = |name: &str, to: &str| {
-        curl(&[
-            "--fail",
-            "--location",
-            "--output",
-            to,
-            &format!("{RELEASES}/download/v{version}/{name}"),
-        ])
-    };
-    let sums = get(SUMS, "-")?;
-    get(ASSET, &program.to_string_lossy())?;
-    let data = fs::read(&program).at("read", &program)?;
-    let actual = platform::sha256(&data).at("hash", &program)?;
-    let expected = sums.lines().find_map(|line| {
-        let (sum, name) = line.split_once(char::is_whitespace)?;
-        (name.trim_start_matches([' ', '*']).trim_end() == ASSET).then(|| sum.to_lowercase())
-    });
-    if expected.as_deref() != Some(&actual) {
-        return Err(Failure::new(
-            Code::ReleaseFiles,
-            format!("The download is damaged: its checksum is wrong. {UNCHANGED} Try again later."),
-        ));
-    }
+    curl(&[
+        "--fail",
+        "--location",
+        "--output",
+        &program.to_string_lossy(),
+        &format!("{RELEASES}/download/v{version}/{ASSET}"),
+    ])?;
     platform::allow_running(&program).at("write", &program)
 }
 
