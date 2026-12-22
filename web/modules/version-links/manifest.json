@@ -3,7 +3,7 @@
   "title": "Compare and decompile versions",
   "description": "Adds links on a version page to read the jar's code on modsrc.dev or compare it with the previous version.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "version-page",

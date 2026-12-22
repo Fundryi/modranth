@@ -3,7 +3,7 @@
   "title": "Translate descriptions",
   "description": "Offers to translate a project description on this device when it is in another language than the app.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "description-bar",

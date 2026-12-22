@@ -3,7 +3,7 @@
   "title": "Follow and save from the browse page",
   "description": "A button on every project card of the browse page to follow the project or add it to your collections.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "clientCalls": ["users_v2.getCollections", "users_v2.getFollowedProjects", "collections.get", "collections.edit"],
   "clientRequests": ["POST /project/{id}/follow", "DELETE /project/{id}/follow"],
   "strategies": [

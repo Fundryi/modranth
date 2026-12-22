@@ -3,7 +3,7 @@
   "title": "Project page cards",
   "description": "Adds monetization, modpacks and tools to the project sidebar.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "options": [
     {
       "id": "monetization",

@@ -3,7 +3,7 @@
   "title": "Themes and accent colour",
   "description": "Colour schemes for the whole app and an accent colour of your choice. A colour scheme covers the app's own theme, which stays set.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "root-variables",

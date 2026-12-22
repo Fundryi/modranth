@@ -3,9 +3,7 @@
   "title": "Hide news",
   "description": "No news cards in the sidebar. The feed also carries real product news.",
   "default": "off",
-  "verifiedOn": [
-    "0.25.0"
-  ],
+  "verifiedOn": ["0.25.0", "0.25.1"],
   "strategies": [
     {
       "id": "empty-feed",

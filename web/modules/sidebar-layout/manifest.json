@@ -3,7 +3,7 @@
   "title": "Arrange project sidebar cards",
   "description": "Reorders and hides the cards that other modules add to the project sidebar.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "sidebar",

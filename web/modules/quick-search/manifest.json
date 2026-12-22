@@ -3,7 +3,7 @@
   "title": "Quick search",
   "description": "Press Ctrl+K to search from anywhere.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "palette",

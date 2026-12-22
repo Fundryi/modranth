@@ -3,7 +3,7 @@
   "title": "Dependencies",
   "description": "Lists what a project depends on in its sidebar, with an interactive graph of the whole tree.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "sidebar-card",

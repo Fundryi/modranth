@@ -3,7 +3,7 @@
   "title": "Release activity",
   "description": "Shows the releases of the last 90 days as a small chart in the project header.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "header",

@@ -3,7 +3,7 @@
   "title": "Notifications inbox",
   "description": "A bell in the title bar that lists your unread Modrinth notifications.",
   "default": "off",
-  "verifiedOn": [],
+  "verifiedOn": ["0.25.1"],
   "clientCalls": ["notifications_v2.getUserNotifications", "notifications_v2.markAsRead", "notifications_v2.markMultipleAsRead", "reports_v3.getMultiple"],
   "strategies": [
     {
