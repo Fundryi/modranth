@@ -173,7 +173,7 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 - **When it appears:** only when something needs the user: a module that is switched on is off or reported a problem, requests of the app cannot be filtered, or the run was stopped (steps 4 and 5). A normal start shows nothing. A module that is "not available here" shows nothing. A problem found later on a page opens the card at that moment. An outage (no connection, a server error, a rate limit) is not a problem of the module and opens nothing. An app version newer than every `verifiedOn` never opens the card by itself; when the card is open for another reason it adds the line "The Modrinth App is newer than this modranth version. Look for a newer modranth."
 - **What it says:** "<module title> is off for this app version.", "<module title> reported a problem.", "Requests of the app cannot be filtered right now.", or the stop notice. At most three lines, then "and N more". "Open settings" opens the panel, which has the details.
 - **Where:** a small card in a closed Shadow DOM root on `document.body`, on the right, 12 px under the app's title bar (`.app-title-bar`), so it never covers the window buttons. It waits for the title bar for at most 15 seconds; without one it sits 56 px from the top. It uses the app's CSS variables, each with a fallback.
-- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and exact text. The run-without-modranth notice always shows.
+- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and each line it showed; it opens again only for a new line. The run-without-modranth notice always shows.
 - It is hidden while the settings panel is open and never shown in other webviews.
 
 ### The settings panel
@@ -392,7 +392,7 @@ Storage is the main webview's `localStorage`. On Windows that is under `%LOCALAP
 | `modranth:runStockOnce` | `1`: the next document runs no module, then the key is cleared |
 | `modranth:anchors` | JSON: app version, bundle version, modules that caused their reload, anchor results, results per module and strategy |
 | `modranth:module:<id>:<name>` | Other values a feature module keeps, for example recent searches or the card order |
-| `modranth:noticeDismissed` | JSON: app version, bundle version, texts of the notices closed on them |
+| `modranth:noticeDismissed` | JSON: app version, bundle version, lines of the notices closed on them |
 
 The app's own keys are listed in report 09; none starts with `modranth:`. The app uses `modrinth:` in `sessionStorage`, one letter away, so reviews read the prefix carefully [K10].
 
