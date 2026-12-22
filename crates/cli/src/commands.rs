@@ -146,7 +146,7 @@ impl Plan {
         };
         Ok(Self {
             hook: Part::file("the file that loads modranth", &hook_path, HOOK)?,
-            bundle: Part::file("the file with the patches", &home.join(BUNDLE_FILE), BUNDLE)?,
+            bundle: Part::file("the file with the modules", &home.join(BUNDLE_FILE), BUNDLE)?,
             program: Part::file(
                 "the modranth program",
                 &home.join(PROGRAM_FILE),
@@ -334,7 +334,7 @@ pub fn repair(options: &Options) -> Result<(), Failure> {
         .map(|part| part.name)
         .collect();
     if remove_if_present(&options.home.join(SAFE_START_FILE))? {
-        repaired.push("the start with modranth (safe start was on)");
+        repaired.push("the start with modranth (it was turned off)");
     }
     match repaired.as_slice() {
         [] => println!("Everything is in place, nothing had to be repaired."),
@@ -367,7 +367,7 @@ fn dry_run(options: &Options, plan: &Plan) -> bool {
 fn finish(options: &Options, plan: &Plan) {
     if options.home.join(SAFE_START_FILE).exists() {
         println!(
-            "Safe start is on, so the app starts without modranth. Turn it off with: modranth safe-start off"
+            "modranth is turned off, so the app starts without it. To turn it on again: modranth safe-start off"
         );
     }
     if options.verbose {
@@ -465,7 +465,7 @@ fn judge(home: &Path, plan: &Plan, safe_start: bool) -> (String, Health) {
     }
     if plan.installed_is_older() {
         return (
-            format!("installed, {VERSION} is in this program"),
+            format!("installed, can be updated to {VERSION}"),
             Health::Older,
         );
     }
@@ -486,7 +486,7 @@ fn judge(home: &Path, plan: &Plan, safe_start: bool) -> (String, Health) {
         return (format!("installed, but {first}{more}"), Health::Broken);
     }
     if safe_start {
-        let text = "installed, but safe start is on: the app starts without modranth";
+        let text = "installed, but turned off: the app starts without modranth";
         return (text.to_owned(), Health::Broken);
     }
     let since = plan.old.as_ref().map_or("", |old| &old.installed_at);
@@ -497,7 +497,10 @@ fn judge(home: &Path, plan: &Plan, safe_start: bool) -> (String, Health) {
             "installed, but the last start did not load modranth".to_owned(),
             Health::Broken,
         ),
-        None => ("installed".to_owned(), Health::Good),
+        None => (
+            "installed, start the app once to check it".to_owned(),
+            Health::Good,
+        ),
     }
 }
 
@@ -541,7 +544,7 @@ pub fn status(options: &Options) -> Result<(), Failure> {
                     (None, None) => "installed, version unknown".to_owned(),
                 },
             };
-            println!("Hook:              {hook}");
+            println!("Loader:            {hook}");
         }
         Err(failure) => println!("App:               {}", failure.message),
     }
@@ -552,13 +555,13 @@ pub fn status(options: &Options) -> Result<(), Failure> {
             or_unknown(tagged(&data, BUNDLE_VERSION_TAG, b'"').as_deref())
         ),
     };
-    println!("Patches:           {bundle}");
+    println!("Modules:           {bundle}");
     let safe_start = if home.join(SAFE_START_FILE).exists() {
-        "on, the app starts without patches"
+        "on, the app starts without modranth"
     } else if std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1") {
         "on through the environment variable MODRANTH_SAFE_START"
     } else {
-        "off"
+        "off (switched on, the app starts without modranth)"
     };
     println!("Safe start:        {safe_start}");
     for (label, value) in platform::status_lines(home, app.as_ref().ok().map(|a| a.path.as_path()))
@@ -570,16 +573,16 @@ pub fn status(options: &Options) -> Result<(), Failure> {
         println!("Installed at:      {}", record.installed_at);
     }
     match read_if_present(&home.join(LOG_FILE))? {
-        None => println!("Hook log:          empty, the app has not started with the hook yet"),
+        None => println!("Log:               empty, the app has not started with modranth yet"),
         Some(data) => {
             let last_run = last_run::describe(&String::from_utf8_lossy(&data));
             println!(
                 "Last run:          {}",
                 last_run
                     .as_deref()
-                    .unwrap_or("The hook log names no start of the app.")
+                    .unwrap_or("The log names no start of the app.")
             );
-            println!("Hook log:          {}", home.join(LOG_FILE).display());
+            println!("Log:               {}", home.join(LOG_FILE).display());
         }
     }
     app.map(|_| ())
@@ -716,10 +719,10 @@ pub fn safe_start(options: &Options, on: bool) -> Result<(), Failure> {
     if on {
         fs::create_dir_all(&options.home).at("create", &options.home)?;
         fs::write(&marker, b"").at("create", &marker)?;
-        println!("Safe start is on. From its next start the app runs without modranth.");
+        println!("modranth is turned off. From its next start the app runs without it.");
     } else {
         remove_if_present(&marker)?;
-        println!("Safe start is off. From its next start the app runs with modranth again.");
+        println!("modranth is turned on. From its next start the app runs with it again.");
     }
     Ok(())
 }

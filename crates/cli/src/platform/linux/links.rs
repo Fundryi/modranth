@@ -198,7 +198,7 @@ impl Links {
         );
         if !on_path(&places.command) {
             notes.push((
-                "To type only modranth in a terminal, log out and in again, or add ~/.local/bin to your PATH.".to_owned(),
+                "The command modranth works after you log out and in again, or once ~/.local/bin is in your PATH.".to_owned(),
                 String::new(),
             ));
         }

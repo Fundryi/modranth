@@ -58,11 +58,12 @@ fn entries(state: &State) -> Vec<(Choice, String)> {
     }
     if state.installed {
         add(Choice::Uninstall, "Uninstall");
-        let word = if state.safe_start { "on" } else { "off" };
-        add(
-            Choice::SafeStart(!state.safe_start),
-            &format!("Start the app without modranth: {word}"),
-        );
+        let label = if state.safe_start {
+            "Turn modranth on again"
+        } else {
+            "Turn modranth off without uninstalling it"
+        };
+        add(Choice::SafeStart(!state.safe_start), label);
     }
     add(Choice::Exit, "Exit");
     list

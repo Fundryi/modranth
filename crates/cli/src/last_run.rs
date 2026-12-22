@@ -79,14 +79,14 @@ pub fn describe(log: &str) -> Option<String> {
     let when = last.when();
     Some(if last.loaded() {
         format!(
-            "The hook last ran on {when} for app version {}, and the patches were loaded.",
+            "modranth last ran on {when} for app version {}, and the modules were loaded.",
             last.version()
         )
     } else if last.start.contains(" skipped: safe start ") {
-        format!("The hook last ran on {when} with safe start on, so the patches were not loaded.")
+        format!("modranth last ran on {when} with safe start on, so the modules were not loaded.")
     } else if last.stopped() {
         format!(
-            "The hook last ran on {when} for app version {}, but the patches were not loaded.",
+            "modranth last ran on {when} for app version {}, but the modules were not loaded.",
             last.version()
         )
     } else {
@@ -101,7 +101,7 @@ pub fn describe(log: &str) -> Option<String> {
             },
         );
         format!(
-            "The hook last ran on {when} without loading the patches, which is normal if the app was already open; they were {before}."
+            "modranth last ran on {when} without loading the modules, which is normal if the app was already open; they were {before}."
         )
     })
 }

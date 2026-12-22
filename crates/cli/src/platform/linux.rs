@@ -27,8 +27,8 @@ pub const APP_HELP: &str = "\
   --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, type modranth in a\n\
-     new terminal.";
+pub const LATER_HINT: &str = "You can delete the downloaded file. To update, repair or remove modranth later, type modranth\n\
+     in a terminal.";
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
 const APP_BINARY: &str = "ModrinthApp";
@@ -126,7 +126,9 @@ pub fn usual_folders() -> Vec<PathBuf> {
 
 pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
     match app.filter(|file| !file.exists()) {
-        None => STOCK.to_owned(),
+        None => format!(
+            "{STOCK}\nIf the system search does not find the app right away, log out and in again."
+        ),
         Some(file) => format!(
             "The Modrinth App was not found at {}.\n\
              modranth never changes the app's own files, so nothing of modranth is left in it.",

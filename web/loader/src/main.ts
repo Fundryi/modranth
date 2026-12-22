@@ -197,7 +197,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   const panel = createPanel(win, {
     model: () => ({
-      versions: `bundle ${BUNDLE_VERSION} · hook ${facts.hookVersion}`,
+      versions: facts.hookVersion === BUNDLE_VERSION ? BUNDLE_VERSION : `${BUNDLE_VERSION} · loader ${facts.hookVersion}`,
       status: statusLine(facts.appVersion, life.stopped, states.map(runState)),
       checked: checkedLine(),
       readable: store.readable,

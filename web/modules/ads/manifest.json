@@ -1,7 +1,7 @@
 {
   "id": "ads",
   "title": "Remove ads",
-  "description": "No ad webview, no ad consent prompts, normal sidebar width.",
+  "description": "No ads and no questions about ad consent. The sidebar gets its normal width.",
   "default": "on",
   "verifiedOn": ["0.25.0", "0.25.1"],
   "strategies": [

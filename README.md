@@ -52,7 +52,7 @@ Open a new terminal (on Windows: Start menu, type "Terminal"), type `modranth` a
 - **Check for updates** asks GitHub for a newer version and installs it.
 - **Repair** puts missing or damaged parts back. Your settings stay.
 - **Uninstall** removes modranth; the original app is back. On Windows it is also in Settings, Installed apps. Your modranth settings stay in the app and do nothing. To delete them too, click "Reset all settings" in the modranth panel first.
-- **Start the app without modranth** helps when the app does not start properly.
+- **Turn modranth off without uninstalling it** helps when the app does not start properly.
 
 The same as commands: `modranth update`, `repair`, `uninstall`, `safe-start on`. `modranth --help` lists all of them. If the app is not found, name its place once: `modranth install --app <path>`. On Linux, run `modranth repair` after you moved or renamed the AppImage.
 

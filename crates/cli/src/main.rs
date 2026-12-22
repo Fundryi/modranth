@@ -18,7 +18,7 @@ use failure::{Code, Failure};
 use release::{LICENSES, TEST_BUILD, VERSION};
 
 const HELP: &str = "\
-modranth: adds optional patches to the installed Modrinth App.
+modranth: adds optional modules to the installed Modrinth App.
 Not affiliated with or endorsed by Modrinth.
 
 Usage: modranth [command] [options]
