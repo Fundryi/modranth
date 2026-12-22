@@ -1,6 +1,6 @@
 import type { Anchor, ModuleManifest, Os } from './api.ts'
 import { describeAnchor, type AnchorOutcome } from './anchors.ts'
-import type { StrategyResult } from './settings.ts'
+import type { OptionValue, StrategyResult } from './settings.ts'
 
 export interface StrategyCheck {
   id: string
@@ -12,6 +12,10 @@ export interface StrategyCheck {
 export interface Decision {
   active: string | null
   reload: boolean
+}
+
+export function withChosenStrategies(manifest: ModuleManifest, options: Record<string, OptionValue>): ModuleManifest {
+  return { ...manifest, strategies: manifest.strategies.filter(({ when }) => !when || options[`${manifest.id}:${when.option}`] === when.is) }
 }
 
 export function registrationPlan(manifest: ModuleManifest, cached: Record<string, StrategyResult> | undefined): string[] {

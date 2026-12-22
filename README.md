@@ -6,7 +6,7 @@ Not affiliated with or endorsed by Modrinth.
 
 ## What it does
 
-**Hides, on by default:** ads and ad consent prompts, Modrinth+ upgrade links, Hosting promotion if you have no server, surveys and campaign banners. Hiding the news cards is possible too, but off by default.
+**Hides, on by default:** ads and ad consent prompts, Modrinth+ upgrade links, Modrinth Hosting (an option keeps it for your own servers), surveys and campaign banners. Hiding the news cards is possible too, but off by default.
 
 **Adds, all twelve off by default:** themes and accent color, gallery image behind the project header, dependency list and graph, quick search (Ctrl+K), notifications inbox, project page cards, release activity, compare and decompile links, follow and save from the browse page, card order, translated descriptions, snowfall.
 
@@ -20,7 +20,7 @@ Every module has its own switch in the app: open the modranth button above the s
 | Linux, x64 (AppImage, deb) | Tested |
 | macOS | Planned |
 
-All tests ran without a Modrinth account, so the parts that need one (notifications, following and saving projects, Hosting for server owners) are untested. Translation needs a web view that offers it; it was not available on the tested systems.
+All tests ran without a Modrinth account, so the parts that need one (notifications, following and saving projects, the option that keeps Hosting for your own servers) are untested. Translation needs a web view that offers it; it was not available on the tested systems.
 
 There is no release to download yet. To try it, build the folder yourself: `scripts/package-windows.ps1` on Windows (PowerShell 7), `scripts/package-linux.sh` on Linux. It ends up in `release/`.
 

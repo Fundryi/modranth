@@ -12,7 +12,7 @@ import { createPublicApi, createRateLimit } from './public-api.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { hasProblem, SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
-import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, type StrategyCheck } from './strategies.ts'
+import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, withChosenStrategies, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
 import { coverCards } from './ui/card.ts'
 import { installNavEntry, type NavEntry } from './ui/nav.ts'
@@ -133,7 +133,7 @@ function run(win: Window, rawFacts: unknown): void {
     }, LATE_NOTICE_MS)
   }
   const states: ModuleState[] = modules.map((entry) => ({
-    entry,
+    entry: { ...entry, manifest: withChosenStrategies(entry.manifest, settings.options) },
     enabled: settings.modules[entry.manifest.id] ?? false,
     registered: [],
     broken: new Map(),
@@ -237,6 +237,10 @@ function run(win: Window, rawFacts: unknown): void {
     },
     runStockOnce() {
       store.set(KEY.runStockOnce, '1')
+      reload()
+    },
+    reset() {
+      store.clearForReload()
       reload()
     },
     primary() {
@@ -474,7 +478,7 @@ function run(win: Window, rawFacts: unknown): void {
       if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
       else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
     }
-    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this modranth version. Look for a newer modranth.' } : {}) }
+    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this modranth version. Run "modranth update" or download the newest version.' } : {}) }
   }
 
   if (health) {

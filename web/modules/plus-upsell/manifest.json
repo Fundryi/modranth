@@ -1,18 +1,11 @@
 {
   "id": "plus-upsell",
   "title": "Hide Modrinth+ upgrade prompts",
-  "description": "No upgrade link in the sidebar and the account menu.",
+  "description": "No upgrade link in the sidebar and the account menu, and no link to the Modrinth+ page on the badge in profiles.",
   "default": "on",
   "verifiedOn": [
     "0.25.0",
     "0.25.1"
-  ],
-  "options": [
-    {
-      "id": "badgeLink",
-      "title": "Also remove the link from the Modrinth+ badge on profiles",
-      "default": false
-    }
   ],
   "strategies": [
     {

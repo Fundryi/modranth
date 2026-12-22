@@ -45,6 +45,7 @@ export interface Store {
   get(key: string): string | null
   set(key: string, value: string): void
   remove(key: string): void
+  clearForReload(): void
 }
 
 export function openStore(win: Window): Store {
@@ -54,6 +55,7 @@ export function openStore(win: Window): Store {
   } catch {
     storage = null
   }
+  let closed = false
   const own = (key: string) => key.startsWith('modranth:')
   return {
     readable: storage !== null,
@@ -66,7 +68,7 @@ export function openStore(win: Window): Store {
       }
     },
     set(key, value) {
-      if (!storage || !own(key)) return
+      if (closed || !storage || !own(key)) return
       try {
         storage.setItem(key, value)
       } catch {
@@ -80,6 +82,11 @@ export function openStore(win: Window): Store {
       } catch {
         return
       }
+    },
+    clearForReload() {
+      closed = true
+      if (!storage) return
+      for (const key of Object.keys(storage).filter(own)) this.remove(key)
     },
   }
 }

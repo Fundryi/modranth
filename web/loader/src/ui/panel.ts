@@ -48,6 +48,8 @@ input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;hei
 .segments button{padding:5px 12px;border-radius:calc(var(--m-radius-m) - 3px);color:var(--m-quiet);font-weight:500}
 .segments button:hover{color:var(--m-strong)}
 .segments button[aria-checked="true"]{background:var(--m-control);color:var(--m-strong);font-weight:600}
+.reset{display:flex;align-items:center;gap:8px;min-height:32px;margin-top:16px}
+.reset>.btn.quiet:first-child{margin-left:-12px}
 footer{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;padding:12px 20px 12px 8px;border-top:1px solid var(--m-line)}
 footer .primary{margin-left:auto}
 @media (prefers-reduced-motion:reduce){.switch,.switch::after,.edge{transition:none}}
@@ -95,6 +97,7 @@ export interface PanelActions {
   setOption(module: string, option: string, value: OptionValue): void
   setMode(mode: Mode): void
   runStockOnce(): void
+  reset(): void
   primary(): void
   opened(): void
   closed(): void
@@ -264,6 +267,19 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       other?.button.click()
       other?.button.focus()
     })
+    const askReset = el(doc, 'button', { class: 'btn quiet', text: 'Reset all settings', attrs: { type: 'button' }, onClick: () => showReset(true) })
+    const keepSettings = el(doc, 'button', { class: 'btn quiet', text: 'Cancel', attrs: { type: 'button' }, onClick: () => showReset(false) })
+    const resetQuestion = [
+      el(doc, 'span', { class: 'name', text: 'Reset everything?', attrs: { id: 'reset-question' } }),
+      el(doc, 'button', { class: 'btn', text: 'Reset', attrs: { type: 'button', 'aria-describedby': 'reset-question' }, onClick: () => actions.reset() }),
+      keepSettings,
+    ]
+    const resetRow = el(doc, 'div', { class: 'reset' }, [askReset])
+    const showReset = (asking: boolean) => {
+      resetRow.replaceChildren(...(asking ? resetQuestion : [askReset]))
+      const next = asking ? keepSettings : askReset
+      next.focus()
+    }
     const primary = el(doc, 'button', { class: 'btn primary', attrs: { type: 'button' }, onClick: () => actions.primary() })
     const body = el(doc, 'div', { class: 'body' }, [
       ...(first.readable ? [] : [el(doc, 'p', { class: 'warn', text: 'Settings cannot be read or saved right now. These are the defaults.' })]),
@@ -273,6 +289,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       el(doc, 'h3', { text: 'After the app updates', attrs: { id: 'after-update' } }),
       segments,
       modeText,
+      ...(first.readable ? [resetRow] : []),
     ])
     const topEdge = el(doc, 'div', { class: 'edge top', attrs: { 'aria-hidden': 'true' } })
     const bottomEdge = el(doc, 'div', { class: 'edge bottom', attrs: { 'aria-hidden': 'true' } })
