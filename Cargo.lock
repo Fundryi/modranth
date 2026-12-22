@@ -54,11 +54,11 @@ dependencies = [
 
 [[package]]
 name = "hook-core"
-version = "0.1.1"
+version = "0.2.0"
 
 [[package]]
 name = "hook-linux"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "hook-core",
  "libc",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "hook-windows"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "hook-core",
  "windows-sys",
@@ -101,7 +101,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "modranth-cli"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "hook-core",
  "serde_json",
