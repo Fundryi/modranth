@@ -5,7 +5,7 @@ Parts of this project are derived from modrinth-extras
 GNU Affero General Public License, version 3.
 
 Upstream commit of every file below: 1d4b0994f447d6869043612e96382e6cb8eaca08
-Date of our changes: 2026-12-21
+Date of our changes: 2026-12-21 to 2026-12-22
 
 web/modules/gallery-background/index.ts
   From: src/components/project/GalleryBackground.vue
@@ -158,3 +158,33 @@ web/modules/themes/colour.ts
   From: src/features/accent-color/contrast.ts
   Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
   Changed 2026-12-21: own colour maths instead of the colord package
+
+web/modules/quick-actions/data.ts
+  From: src/features/quick-actions/collection.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: calls through the client of the app; fresh read before each write; no cached list; follow added
+
+web/modules/quick-actions/menu.ts
+  From: src/components/search/QuickActions.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: plain DOM instead of Vue; one menu in the look of the desktop app; download removed
+
+web/modules/sidebar-layout/layout.ts
+  From: src/features/sidebar-layout/order.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: orders our own cards with CSS; unknown ids kept; no settings object
+
+web/modules/snow/snowfall.ts
+  From: src/features/snow/snowfall.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: flakes only, no piles or hats; 30 frames per second; stops when hidden, unfocused or with reduced motion
+
+web/modules/translation/language.ts
+  From: src/features/translation/translator.ts
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: download on a click only; cancel; frees the translator after use
+
+web/modules/translation/text.ts
+  From: src/components/project/TranslateDescription.vue
+  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
+  Changed 2026-12-22: works on a copy of the description; translates whole blocks; no Vue
