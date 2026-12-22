@@ -100,6 +100,7 @@ Open:
 - [x] `NOTICE` with the list of derived files.
 - [x] Anchors checked against 0.25.0 and 0.25.1.
 - [x] Windows: each module alone and all together; switched off, no trace is left.
+- [x] All twelve on: no measurable difference in start time [K75].
 - [ ] Each module with an anchor broken on purpose, in the real app.
 - [ ] Dragging the window by its title bar while `snow` runs.
 - [ ] `notifications` and `quick-actions` with an account.

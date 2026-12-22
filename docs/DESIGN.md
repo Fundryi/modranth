@@ -144,7 +144,7 @@ The loader is the first part of `modranth.js`. It has no framework.
 13. **`ready`.** Call `ready` of each active strategy. A throw is caught; that module is turned off for this document and reported.
 14. **Ready.** Write `modranth:pendingStarts = 0`, show the notice if there is anything to say, and write the summary line (see "Diagnostics"). A fallback warning that arrives after this point turns every active strategy marked `usesIpc` off for this document and shows the notice again.
 
-**Timing.** With a cached result the loader is ready before the app's first paint. On a first check the ad pin is in place before first paint, the bundle text is read after it, and the loader is ready 0.1 to 0.2 s after it [K64][K69]. A normal start takes as long as in the stock app: median 2.11 s against 2.06 s. The very first start after an install is not settled: 4.0 to 10.9 s against 3.2 to 6.1 s in three runs each, and the hook itself accounts for at most 0.4 s of it [K72].
+**Timing.** With a cached result the loader is ready before the app's first paint. On a first check the ad pin is in place before first paint, the bundle text is read after it, and the loader is ready 0.1 to 0.2 s after it [K64][K69]. A normal start takes as long as in the stock app: median 2.11 s against 2.06 s. The very first start after an install is not settled: 4.0 to 10.9 s against 3.2 to 6.1 s in three runs each, and the hook itself accounts for at most 0.4 s of it [K72]. Switching on all twelve feature modules makes no measurable difference [K75].
 
 ### Update detection
 
