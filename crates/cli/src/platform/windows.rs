@@ -139,7 +139,7 @@ pub fn closing(app: Option<&Path>, hook_found: bool) -> String {
         "The Modrinth App was not found{place}.\n\
          If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
          It does nothing there. To remove it, run this with the folder where the app is now:\n  \
-         modranth.exe uninstall --app <folder>"
+         .\\modranth.exe uninstall --app \"<folder>\""
     )
 }
 
