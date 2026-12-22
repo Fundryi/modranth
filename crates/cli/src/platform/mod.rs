@@ -1,26 +1,24 @@
+use std::path::PathBuf;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::*;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use windows::*;
 
-#[cfg(not(windows))]
-compile_error!("modranth supports Windows only so far; add this platform's module here");
+#[cfg(not(any(windows, target_os = "linux")))]
+compile_error!("modranth supports Windows and Linux only so far; add this platform's module here");
 
 pub struct AppIdentity {
     pub product: Option<String>,
     pub version: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HookPolicy {
-    Allowed(&'static str),
-    Blocked(&'static str),
-}
-
-impl HookPolicy {
-    pub fn state(self) -> &'static str {
-        match self {
-            HookPolicy::Allowed(state) | HookPolicy::Blocked(state) => state,
-        }
-    }
+#[derive(Default)]
+pub struct Unlinked {
+    pub lines: Vec<String>,
+    pub foreign: Option<PathBuf>,
 }

@@ -24,7 +24,7 @@ Commands:
   safe-start on|off            Start the app without patches, or with them again
 
 Options:
-  --app <dir>    Install folder of the Modrinth App (default: found automatically)
+{app}
   --from <dir>   Folder with the files to install (default: the folder of this program)
   --dry-run      Print what would be done and change nothing;
                  with status: only show which app would be used
@@ -32,17 +32,19 @@ Options:
   --version      Show the version
 
 For tests only:
-  --home <dir>          Use this folder as the modranth folder. The hook ignores it
-                        and always uses the default folder.
+  --home <dir>          Use this folder as the modranth folder. On Windows the hook
+                        ignores it and always uses the default folder. On Linux the
+                        menu entry and the default programs still follow HOME.
   --allow-unknown-app   Skip the check that the program is the Modrinth App
 
 Exit codes:
   0 done                      6 Smart App Control would block the hook
   1 file or system error      7 a file with the hook's name is not from modranth
   2 wrong usage               8 wrong processor architecture
-  3 app not found             9 files to install missing or damaged
+  3 app not found, or several 9 files to install missing or damaged
   4 not the Modrinth App     10 modranth is not installed
-  5 the app is running       11 modranth is installed in another app folder
+  5 the app is running       11 modranth is installed for another app
+                             12 a path cannot be used in a menu entry (Linux)
 ";
 
 pub struct Options {
@@ -74,9 +76,12 @@ fn main() -> ExitCode {
 }
 
 fn run((command, options): (Command, Options)) -> Result<(), Failure> {
+    if !matches!(command, Command::Help | Command::Version | Command::Status) {
+        platform::check_user()?;
+    }
     match command {
         Command::Help => {
-            print!("{HELP}");
+            print!("{}", HELP.replace("{app}", platform::APP_HELP));
             Ok(())
         }
         Command::Version => {

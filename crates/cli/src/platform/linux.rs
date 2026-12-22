@@ -1,0 +1,299 @@
+mod defaults;
+mod entry;
+mod links;
+
+use std::ffi::OsStr;
+use std::fs::{self, DirBuilder, File};
+use std::io::{self, Read};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use sha2::{Digest, Sha256};
+
+use super::AppIdentity;
+use crate::failure::{Code, Failure, IoContext};
+
+pub use links::{Links, status_lines, unlink};
+
+pub const HOOK_FILE: &str = "libmodranth.so";
+pub const PRODUCT_NAME: &str = "Modrinth App";
+pub const APP_LABEL: &str = "App file:";
+pub const APP_KEY: &str = "file";
+pub const APP_HELP: &str = "\
+  --app <file>   Program file of the Modrinth App: the AppImage, or
+                 /usr/bin/ModrinthApp (default: found automatically)";
+pub const START_HINT: &str = "Start the Modrinth App from the menu.";
+pub const START_ONCE: &str = "start the Modrinth App once from the menu";
+pub const HOME_FILES: &[&str] = &[links::ICON_FILE];
+
+const APP_BINARY: &str = "ModrinthApp";
+const PACKAGED_APP: &str = "/usr/bin/ModrinthApp";
+const BINARY_IN_IMAGE: &str = "usr/bin/ModrinthApp";
+const PRODUCT_MARKER: &[u8] = b"modrinth/theseus/";
+const VERSION_MARKER: &[u8] = b"Environment\nApp version: ";
+const IMAGE_MAGIC: &[u8] = b"AI\x02";
+const EXTRACT_OPTION: &str = "--appimage-extract";
+const RUNTIME_LIMIT: u64 = 4 * 1024 * 1024;
+const IMAGE_FOLDERS: [&str; 7] = [
+    "Applications",
+    "AppImages",
+    "Downloads",
+    "Desktop",
+    ".local/bin",
+    "bin",
+    "",
+];
+
+pub fn check_user() -> Result<(), Failure> {
+    if own_uid().at("read", Path::new("/proc/self"))? == 0 {
+        return Err(Failure::new(
+            Code::Usage,
+            "modranth belongs to one user and needs no root rights. Run it without sudo.",
+        ));
+    }
+    Ok(())
+}
+
+pub fn default_home() -> Option<PathBuf> {
+    Some(hook_core::our_folder(&data_home()?, "modranth"))
+}
+
+fn data_home() -> Option<PathBuf> {
+    xdg_folder("XDG_DATA_HOME", ".local/share")
+}
+
+fn config_home() -> Option<PathBuf> {
+    xdg_folder("XDG_CONFIG_HOME", ".config")
+}
+
+fn xdg_folder(variable: &str, default: &str) -> Option<PathBuf> {
+    absolute_variable(variable).or_else(|| Some(absolute_variable("HOME")?.join(default)))
+}
+
+fn absolute_variable(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
+pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
+    if let Some(app) = recorded.filter(|app| app.is_file()) {
+        return Ok(app.to_path_buf());
+    }
+    let mut found: Vec<PathBuf> = std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(APP_BINARY))
+        .filter(|file| file.is_file())
+        .chain(images_in_usual_folders())
+        .filter_map(|file| file.canonicalize().ok())
+        .collect();
+    found.sort();
+    found.dedup();
+    match found.as_slice() {
+        [app] => Ok(app.clone()),
+        [] => Err(Failure::new(
+            Code::AppNotFound,
+            "The Modrinth App was not found: there is no ModrinthApp program and no Modrinth AppImage in\n\
+             ~/Applications, ~/AppImages, ~/Downloads, ~/Desktop, ~/.local/bin, ~/bin or your home folder.\n\
+             Name the file yourself: --app <file>",
+        )),
+        several => {
+            let list: Vec<String> = several
+                .iter()
+                .map(|app| format!("  {}", app.display()))
+                .collect();
+            Err(Failure::new(
+                Code::AppNotFound,
+                format!(
+                    "There is more than one Modrinth App. Choose one with --app <file>:\n{}",
+                    list.join("\n")
+                ),
+            ))
+        }
+    }
+}
+
+fn images_in_usual_folders() -> Vec<PathBuf> {
+    let Some(home) = absolute_variable("HOME") else {
+        return Vec::new();
+    };
+    IMAGE_FOLDERS
+        .iter()
+        .filter_map(|folder| fs::read_dir(home.join(folder)).ok())
+        .flatten()
+        .flatten()
+        .filter(|item| {
+            let name = item.file_name().to_string_lossy().to_lowercase();
+            name.contains("modrinth") && name.ends_with(".appimage")
+        })
+        .map(|item| item.path())
+        .filter(|file| is_image(file))
+        .collect()
+}
+
+fn is_image(file: &Path) -> bool {
+    let mut magic = [0u8; 11];
+    File::open(file)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && magic.starts_with(b"\x7fELF")
+        && magic.ends_with(IMAGE_MAGIC)
+}
+
+pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
+    let not_found = |text: String| Err(Failure::new(Code::AppNotFound, text));
+    let Ok(app) = path.canonicalize() else {
+        return not_found(format!("There is no file {}.", path.display()));
+    };
+    let mode = fs::metadata(&app).at("read", &app)?;
+    if !mode.is_file() {
+        return not_found(format!(
+            "{} is a folder. Name the program file: the AppImage, or /usr/bin/ModrinthApp.",
+            app.display()
+        ));
+    }
+    if mode.permissions().mode() & 0o111 == 0 {
+        return not_found(format!(
+            "{} is not allowed to run as a program. Make it executable and run this again:\n  chmod +x \"{}\"",
+            app.display(),
+            app.display()
+        ));
+    }
+    Ok(app)
+}
+
+pub fn app_identity(app: &Path) -> AppIdentity {
+    let image = is_image(app);
+    let binary = if image {
+        extract(app, BINARY_IN_IMAGE)
+    } else {
+        fs::read(app).ok()
+    }
+    .unwrap_or_default();
+    AppIdentity {
+        product: position(&binary, PRODUCT_MARKER).map(|_| {
+            if image || app == Path::new(PACKAGED_APP) {
+                PRODUCT_NAME.to_owned()
+            } else {
+                format!(
+                    "{PRODUCT_NAME}, but the hook works only in an AppImage or in {PACKAGED_APP}"
+                )
+            }
+        }),
+        version: app_version(&binary),
+    }
+}
+
+fn app_version(binary: &[u8]) -> Option<String> {
+    let start = position(binary, VERSION_MARKER)? + VERSION_MARKER.len();
+    let version = binary[start..].split(|&b| b == b'\n').next()?;
+    let valid = (1..=64).contains(&version.len())
+        && version
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(b));
+    valid.then(|| String::from_utf8_lossy(version).into_owned())
+}
+
+fn position(data: &[u8], wanted: &[u8]) -> Option<usize> {
+    data.windows(wanted.len()).position(|w| w == wanted)
+}
+
+fn extract(image: &Path, inner: &str) -> Option<Vec<u8>> {
+    let mut runtime = Vec::new();
+    File::open(image)
+        .and_then(|file| file.take(RUNTIME_LIMIT).read_to_end(&mut runtime))
+        .ok()?;
+    position(&runtime, EXTRACT_OPTION.as_bytes())?;
+    let folder = std::env::temp_dir().join(format!("modranth-{}", std::process::id()));
+    DirBuilder::new().mode(0o700).create(&folder).ok()?;
+    let _ = Command::new(image)
+        .args([EXTRACT_OPTION, inner])
+        .current_dir(&folder)
+        .env_remove("LD_PRELOAD")
+        .env_remove("TARGET_APPIMAGE")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let data = fs::read(folder.join("squashfs-root").join(inner)).ok();
+    let _ = fs::remove_dir_all(&folder);
+    data
+}
+
+pub fn app_architecture(app: &Path) -> Result<Option<&'static str>, Failure> {
+    let mut header = Vec::new();
+    File::open(app)
+        .and_then(|file| file.take(64).read_to_end(&mut header))
+        .at("read", app)?;
+    Ok(architecture(&header))
+}
+
+pub fn architecture(image: &[u8]) -> Option<&'static str> {
+    if !image.starts_with(b"\x7fELF") {
+        return None;
+    }
+    match image.get(18..20)? {
+        [0x3e, 0] => Some("x64"),
+        [0xb7, 0] => Some("arm64"),
+        [0x03, 0] => Some("x86"),
+        _ => None,
+    }
+}
+
+pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
+    home.join(HOOK_FILE)
+}
+
+pub fn is_app_folder(_folder: &Path, _app: &Path) -> bool {
+    false
+}
+
+pub fn check_policy() -> Result<(), Failure> {
+    Ok(())
+}
+
+pub fn same_path(a: &Path, b: &Path) -> bool {
+    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    canonical(a) == canonical(b)
+}
+
+pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
+    let own_uid = own_uid()?;
+    let mut found = Vec::new();
+    for item in fs::read_dir("/proc")?.flatten() {
+        let Some(pid) = item.file_name().to_str().and_then(|n| n.parse().ok()) else {
+            continue;
+        };
+        let process = item.path();
+        if !fs::metadata(&process).is_ok_and(|m| m.uid() == own_uid) {
+            continue;
+        }
+        let is_app = match fs::read_link(process.join("exe")) {
+            Ok(exe) => {
+                let exe = exe.to_string_lossy();
+                let exe = Path::new(exe.strip_suffix(" (deleted)").unwrap_or(&exe));
+                exe.file_name() == Some(OsStr::new(APP_BINARY)) || Some(exe) == app
+            }
+            Err(_) => fs::read_to_string(process.join("comm"))
+                .is_ok_and(|name| name.trim_end() == APP_BINARY),
+        };
+        if is_app {
+            found.push(pid);
+        }
+    }
+    Ok(found)
+}
+
+fn own_uid() -> io::Result<u32> {
+    fs::metadata("/proc/self").map(|m| m.uid())
+}
+
+pub fn sha256(data: &[u8]) -> io::Result<String> {
+    Ok(Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
