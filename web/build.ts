@@ -32,7 +32,7 @@ const SEED_STALE_ASK = `try {
 `
 
 interface RawAnchor { kind: string; [field: string]: unknown }
-interface RawStrategy { id: string; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean; needsAppBeforeMount?: unknown }
+interface RawStrategy { id: string; when?: { option?: unknown; is?: unknown }; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean; needsAppBeforeMount?: unknown }
 interface RawManifest { id: string; strategies: RawStrategy[]; [field: string]: unknown }
 
 function validate(manifest: RawManifest, file: string): void {
@@ -59,6 +59,7 @@ function validate(manifest: RawManifest, file: string): void {
     ids.add(strategy.id)
     if (typeof strategy.usesIpc !== 'boolean' || typeof strategy.usesInternals !== 'boolean') fail(`${strategy.id}: usesIpc and usesInternals must be booleans`)
     if (strategy.stylesheet !== undefined && !existsSync(join(dirname(file), strategy.stylesheet))) fail(`${strategy.id}: stylesheet ${strategy.stylesheet} missing`)
+    if (strategy.when !== undefined && !((manifest.options ?? []) as Array<Record<string, unknown>>).some((o) => o.id === strategy.when?.option && typeof o.default === 'boolean' && typeof strategy.when?.is === 'boolean')) fail(`${strategy.id}: when needs a toggle option of this module and true or false`)
     if (strategy.needsAppBeforeMount !== undefined && typeof strategy.needsAppBeforeMount !== 'boolean') fail(`${strategy.id}: needsAppBeforeMount must be a boolean`)
     for (const anchor of strategy.anchors) {
       if (anchor.os !== undefined && !['windows', 'macos', 'linux'].includes(String(anchor.os))) fail(`${strategy.id}: unknown os ${String(anchor.os)}`)

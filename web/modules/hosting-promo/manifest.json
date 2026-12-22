@@ -1,7 +1,7 @@
 {
   "id": "hosting-promo",
-  "title": "Hide Hosting promotion",
-  "description": "Hides the Hosting button unless your account has a server; if your server list cannot be loaded, the button is shown.",
+  "title": "Remove Modrinth Hosting",
+  "description": "No Hosting button, server list, sales page or upgrade offers. An accepted invite or Play on a server instance still opens that server.",
   "default": "on",
   "verifiedOn": [
     "0.25.0",
@@ -9,17 +9,79 @@
   ],
   "options": [
     {
-      "id": "newServerButton",
-      "title": "Also hide the New server button in your server list",
-      "default": false
-    },
-    {
-      "id": "medalUpgrade",
-      "title": "Also hide the upgrade button and countdown on Medal trial servers",
+      "id": "keepOwnServers",
+      "title": "Keep Hosting for my own servers",
       "default": false
     }
   ],
   "strategies": [
+    {
+      "id": "removed",
+      "when": {
+        "option": "keepOwnServers",
+        "is": false
+      },
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "text",
+          "value": "to:`/hosting/manage`",
+          "bundleOnly": true
+        },
+        {
+          "kind": "text",
+          "value": "app-grid-navbar"
+        },
+        {
+          "kind": "route",
+          "path": "/hosting/manage"
+        },
+        {
+          "kind": "text",
+          "value": "ad-parent"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-default-content"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "paddingBottom:`calc(1rem + ${",
+          "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "height:`calc(2rem + ${",
+          "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "sidebar-scroll-fade"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "overflow-y-auto overscroll-contain"
+        },
+        {
+          "os": "linux",
+          "kind": "text",
+          "value": "?250:0}px",
+          "bundleOnly": true
+        }
+      ],
+      "stylesheet": "hosting.css"
+    },
     {
       "id": "owned-servers",
       "usesIpc": false,
@@ -106,7 +168,11 @@
           "bundleOnly": true
         }
       ],
-      "stylesheet": "hosting.css"
+      "stylesheet": "hosting.css",
+      "when": {
+        "option": "keepOwnServers",
+        "is": true
+      }
     }
   ]
 }

@@ -13,6 +13,7 @@ export type Anchor = { os?: Os; bundleOnly?: boolean; chunk?: string } & (
 
 export interface StrategyManifest {
   id: string
+  when?: { option: string; is: boolean }
   usesIpc: boolean
   usesInternals: boolean
   needsAppBeforeMount?: boolean

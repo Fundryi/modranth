@@ -1,9 +1,8 @@
-import type { ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
+import type { ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
 import { createChecks, visibility } from '../shared/checks.ts'
 import { trackBottomFade } from '../shared/sidebar-fade.ts'
 import slotCss from './house-ad-slot.css'
 import pictureCss from './house-ad-under-ad.css'
-import medalCss from './medal.css'
 import rememberedCss from './remembered.css'
 
 const SHOW_BUTTON = 'modranth-hosting-button'
@@ -11,7 +10,10 @@ const DECIDED = 'modranth-hosting-decided'
 const HAD_SERVERS = 'hadServers'
 const LIST_WAIT_MS = 10000
 const LIST_PATH = '/hosting/manage'
+const NAV_BUTTON = `.app-grid-navbar a.nav-button[href="${LIST_PATH}"]`
 const SERVERS_KEY = ['servers']
+const SHARE_POPUP_TITLE = 'app.server-sharing-update.title'
+const SHARE_POPUP_OFFER = 'app.server-sharing-update.notification.purchase-description'
 const SIGN_IN_ICON = '.app-grid-navbar svg.lucide-log-in'
 
 const state = {
@@ -42,6 +44,20 @@ function isListPath(path: string): boolean {
 
 function buttonsWithText(root: ParentNode, text: string): Element[] {
   return Array.from(root.querySelectorAll('button')).filter((b) => b.textContent?.trim() === text)
+}
+
+function sharePopups(api: ReadyApi, textId: string): Element[] {
+  const text = api.t(textId)
+  return Array.from(document.querySelectorAll('.popup-notification-wrapper')).filter((popup) => Array.from(popup.querySelectorAll('*')).some((e) => e.childElementCount === 0 && e.textContent?.trim() === text))
+}
+
+function removePicture(api: StartApi): void {
+  if (api.facts.os === 'linux') {
+    api.addStyle(slotCss)
+    trackBottomFade(api, 'slotfade')
+  } else {
+    api.addStyle(pictureCss)
+  }
 }
 
 function salesPages(api: ReadyApi): Element[] {
@@ -124,49 +140,69 @@ function followServers(api: ReadyApi): void {
   followAccount()
 }
 
+function addPictureChecks(add: ReturnType<typeof createChecks>['add'], os: string): void {
+  const picture = visibility(document.querySelector(`.ad-parent>a[href="${LIST_PATH}"]`))
+  add('houseAdPicture', picture, 'absent or hidden', picture !== 'visible')
+  if (os === 'linux') {
+    const slot = visibility(document.querySelector('.app-sidebar>.ad-parent'))
+    add('houseAdSlot', slot, 'absent or hidden', slot !== 'visible')
+  }
+  const medal = Array.from(document.querySelectorAll('.medal-promotion button')).filter((e) => visibility(e) === 'visible').length
+  add('medalUpgrade', medal, 0, medal === 0)
+}
+
+const removed: StrategyHooks = {
+  documentStart: removePicture,
+  ready(api) {
+    const home = () => {
+      state.redirects++
+      return '/'
+    }
+    api.router.beforeEach((to) => (isListPath(to.path) ? home() : undefined))
+    if (isListPath(api.currentPath())) api.router.replace(home())
+    api.markHidden(() => sharePopups(api, SHARE_POPUP_TITLE), 'hosting-share-popup')
+  },
+  snapshot(api, stats) {
+    const { add, result } = createChecks()
+    if (stats.strategy === 'removed') {
+      const nav = visibility(document.querySelector(NAV_BUTTON))
+      add('navButton', nav, 'hidden', nav === 'absent' ? null : nav === 'hidden')
+      const onList = isListPath(api.currentPath())
+      add('listPage', onList ? 'open' : 'not open', 'not open', !onList)
+      addPictureChecks(add, api.facts.os)
+    }
+    return { mode: stats.strategy, answered: {}, redirects: state.redirects, ...result() }
+  },
+}
+
 const ownedServers: StrategyHooks = {
   documentStart(api) {
     state.remembered = api.remembered(HAD_SERVERS)
     if (state.remembered) api.addStyle(rememberedCss)
-    if (api.facts.os === 'linux') {
-      api.addStyle(slotCss)
-      trackBottomFade(api, 'slotfade')
-    } else {
-      api.addStyle(pictureCss)
-    }
-    if (api.option('medalUpgrade')) api.addStyle(medalCss)
+    removePicture(api)
   },
   ready(api) {
     followServers(api)
     api.markHidden(() => salesPages(api), 'hosting-sales')
-    if (api.option('newServerButton')) api.markHidden(() => newServerButtons(api), 'hosting-new-server')
+    api.markHidden(() => newServerButtons(api), 'hosting-new-server')
+    api.markHidden(() => sharePopups(api, SHARE_POPUP_OFFER), 'hosting-share-popup')
   },
   snapshot(api, stats) {
     const { add, result } = createChecks()
     if (stats.strategy === 'owned-servers') {
-      const nav = visibility(document.querySelector(`.app-grid-navbar a.nav-button[href="${LIST_PATH}"]`))
+      const nav = visibility(document.querySelector(NAV_BUTTON))
       const expected = revealReason() ? 'visible' : 'hidden'
       add('navButton', nav, expected, nav === 'absent' || state.account === 'loading' ? null : nav === expected)
-      const picture = visibility(document.querySelector(`.ad-parent>a[href="${LIST_PATH}"]`))
-      add('houseAdPicture', picture, 'absent or hidden', picture !== 'visible')
-      if (api.facts.os === 'linux') {
-        const slot = visibility(document.querySelector('.app-sidebar>.ad-parent'))
-        add('houseAdSlot', slot, 'absent or hidden', slot !== 'visible')
-      }
       const onList = isListPath(api.currentPath())
       const sales = onList ? salesPages(api).filter((e) => visibility(e) === 'visible').length : null
       add('salesPage', sales ?? 'not on the page', 0, sales === null ? null : sales === 0)
       const buttons = onList ? newServerButtons(api).filter((e) => visibility(e) === 'visible').length : null
-      const wanted = api.option('newServerButton')
-      add('newServerButton', buttons ?? 'not on the page', wanted ? 0 : 'any', wanted && buttons !== null ? buttons === 0 : null)
-      const medal = document.querySelectorAll('.medal-promotion [data-server-listing-button]')
-      const medalVisible = Array.from(medal).filter((e) => visibility(e) === 'visible').length
-      add('medalUpgrade', medalVisible, api.option('medalUpgrade') ? 0 : 'any', api.option('medalUpgrade') ? medalVisible === 0 : null)
+      add('newServerButton', buttons ?? 'not on the page', 0, buttons === null ? null : buttons === 0)
+      addPictureChecks(add, api.facts.os)
     }
     return {
       mode: stats.strategy,
       answered: {},
-      options: { newServerButton: api.option('newServerButton'), medalUpgrade: api.option('medalUpgrade') },
       account: state.account,
       serversKnown: state.serverCount !== null,
       serverCount: state.serverCount,
@@ -178,6 +214,6 @@ const ownedServers: StrategyHooks = {
   },
 }
 
-const code: ModuleCode = { 'owned-servers': ownedServers }
+const code: ModuleCode = { removed, 'owned-servers': ownedServers }
 
 export default code

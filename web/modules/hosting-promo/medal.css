@@ -1,3 +1,0 @@
-div.mb-4:has(>.medal-promotion:not([data-pyro-server-listing])){display:none!important}
-[data-pyro-server-listing].medal-promotion div:has(>[data-server-listing-button]){display:none!important}
-[data-pyro-server-listing].medal-promotion span.truncate:has(.text-medal-orange){display:none!important}

@@ -1,6 +1,5 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
 import { createChecks, visibility, visibleCount } from '../shared/checks.ts'
-import badgeCss from './badge.css'
 
 const UPGRADE_LINK = 'a[href="https://modrinth.plus?app"]'
 const MENU_LINK = `${UPGRADE_LINK}[role="menuitem"]`
@@ -27,17 +26,22 @@ export function danglingSeparators(link: Element): Element[] {
 
 function badgeLinkTexts(api: ReadyApi): Element[] {
   const text = api.t(BADGE_LINK_TEXT)
-  return Array.from(document.querySelectorAll('.v-popper__popper span.text-secondary')).filter((e) => e.textContent?.trim() === text)
+  return Array.from(document.querySelectorAll('.v-popper__inner span.text-secondary')).filter((e) => e.textContent?.trim() === text)
+}
+
+function keepBadgeClosed(event: Event): void {
+  if (!(event.target instanceof Element) || !event.target.closest(BADGE_LINK)) return
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 const links: StrategyHooks = {
-  documentStart(api) {
-    if (api.option('badgeLink')) api.addStyle(badgeCss)
-  },
   ready(api) {
     api.markAttribute(menuLinks, SKIPPED_BY_MENU_KEYS, '')
     api.markHidden(() => menuLinks().flatMap(danglingSeparators), 'plus-upsell')
-    if (api.option('badgeLink')) api.markHidden(() => badgeLinkTexts(api), 'plus-upsell-badge')
+    api.markHidden(() => badgeLinkTexts(api), 'plus-upsell-badge')
+    document.addEventListener('click', keepBadgeClosed, true)
+    api.onDispose(() => document.removeEventListener('click', keepBadgeClosed, true))
   },
   snapshot(api, stats) {
     const { add, result } = createChecks()
@@ -49,9 +53,9 @@ const links: StrategyHooks = {
       add('danglingMenuDividers', dangling ?? 'menu not open', 0, dangling === null ? null : dangling === 0)
       const badge = document.querySelector(BADGE_LINK)
       const inert = badge ? getComputedStyle(badge).pointerEvents === 'none' : null
-      add('badgeLinkInert', inert ?? 'no badge on this page', api.option('badgeLink'), inert === null ? null : inert === api.option('badgeLink'))
+      add('badgeLinkInert', inert ?? 'no badge on this page', true, inert)
     }
-    return { mode: stats.strategy, answered: {}, options: { badgeLink: api.option('badgeLink') }, ...result() }
+    return { mode: stats.strategy, answered: {}, ...result() }
   },
 }
 
