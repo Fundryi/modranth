@@ -1,4 +1,4 @@
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { PublicApi } from '../../loader/src/api.ts'
 import { dependencyKey, fetchProjects, fillProjectIds, readDependencies, typeRank } from './data.ts'
 import type { Dependency, DependencyType, Project, Version } from './data.ts'
 import { strings } from './strings.ts'

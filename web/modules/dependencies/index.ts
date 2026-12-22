@@ -1,18 +1,14 @@
-import type { ModuleCode } from '../../loader/src/api.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import type { AppRoute, FeatureApi, Island } from '../shared/features/contract.ts'
+import type { AppRoute, Island, ModuleCode, ReadyApi } from '../../loader/src/api.ts'
 import { fetchDirectDependencies, fetchProjects } from './data.ts'
 import type { Dependency, Project } from './data.ts'
 import { createDialog } from './dialog.ts'
 import type { Dialog } from './dialog.ts'
 import { avatar, button, h, icon } from './dom.ts'
-import { featureApi } from './host.ts'
 import { strings, typeLabels } from './strings.ts'
 import { resolveTree } from './tree.ts'
 
 const TARGET = '#sidebar-teleport-target'
 const SECTION = '.project-sidebar-section,.project-sidebar-section-legacy'
-const PROJECT_TABS = 'nav a[href^="/project/"]'
 const SHORT_LIST = 5
 
 interface ModalBehavior {
@@ -35,7 +31,7 @@ const routeKey = (route: AppRoute) => (/^\/project\/[^/]+/.test(route.path) && r
 
 const appSections = () => [...(document.querySelector(TARGET)?.children ?? [])].filter((e) => e.matches(SECTION) && !e.hasAttribute('data-modranth-island'))
 
-function findSection(app: FeatureApi): Element | null {
+function findSection(app: ReadyApi): Element | null {
   const sections = appSections()
   const titles = ['project.about.compatibility.title', 'project.about.compatibility.game-versions'].map(app.t)
   return sections.find((e) => titles.includes(e.querySelector('h2,h3')?.textContent?.trim() ?? '')) ?? sections.at(-1) ?? null
@@ -58,8 +54,8 @@ function nextOfApp(section: Element): Node | null {
   return next
 }
 
-function start(app: FeatureApi): void {
-  const api = createPublicApi()
+function start(app: ReadyApi): void {
+  const api = app.publicApi
   const behavior = app.rootProvide<ModalBehavior>('modrinth:modalBehavior')
   let key: string | null = null
   let card: Card | null = null
@@ -67,7 +63,6 @@ function start(app: FeatureApi): void {
   let dialogOpen = false
   let lastError: string | null = null
   let cardIsland: Island | null = null
-  let missingReported = false
 
   const fail = (text: string) => {
     lastError = text
@@ -107,7 +102,8 @@ function start(app: FeatureApi): void {
     if (dialogOpen) return
     dialogOpen = true
     dialogIsland.refresh()
-    dialog?.start()
+    if (dialog) (dialog as Dialog).start()
+    else dialogOpen = false
   }
 
   const row = (dependency: Dependency, projects: Map<string, Project>) => {
@@ -154,12 +150,7 @@ function start(app: FeatureApi): void {
     place() {
       if (!card || card.key !== key) return null
       const section = findSection(app)
-      if (section?.parentElement) return { parent: section.parentElement, before: nextOfApp(section) }
-      if (!missingReported && document.querySelector(PROJECT_TABS)) {
-        missingReported = true
-        fail('no project sidebar section found')
-      }
-      return null
+      return section?.parentElement ? { parent: section.parentElement, before: nextOfApp(section) } : { missing: 'no project sidebar section found' }
     },
     key: () => `${key} ${JSON.stringify(sectionLook())}`,
     render(element) {
@@ -193,7 +184,6 @@ function start(app: FeatureApi): void {
     if (next === key) return
     key = next
     card = null
-    missingReported = false
     cardIsland?.refresh()
     if (next === null) return
     const project = route.params.id!
@@ -213,6 +203,9 @@ function start(app: FeatureApi): void {
     closeDialog(false)
     void load(route)
   })
+  app.onDispose(() => {
+    key = null
+  })
   void load(app.route())
 
   facts = () => ({
@@ -226,7 +219,7 @@ function start(app: FeatureApi): void {
 
 const code: ModuleCode = {
   'sidebar-card': {
-    ready: (api) => start(featureApi(api)),
+    ready: start,
     snapshot: () => facts(),
   },
 }

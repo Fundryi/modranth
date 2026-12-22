@@ -1,15 +1,13 @@
-import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import type { IslandMissing, IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
-import type { FeatureApi, IslandPlace } from '../shared/features/contract.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, type Links, type Modpack, type Project } from './data.ts'
-import { featureApi } from './host.ts'
+import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, onCdn, type Links, type Modpack, type Project } from './data.ts'
 import { strings } from './strings.ts'
 
 type Shapes = Parameters<typeof icon>[2]
 
 interface View {
   route: string
+  version: string
   project: Project | null
   modpacks: Modpack[]
   tools: { links: Links | null } | null
@@ -19,7 +17,6 @@ const SIDEBAR = '#sidebar-teleport-target'
 const DETAILS = `${SIDEBAR}>[has-versions]`
 const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const TOOLS_ISLAND = 'project-cards-tools'
-const ICON_ORIGIN = 'https://cdn.modrinth.com'
 const VISIBLE_MODPACKS = 5
 const COPIED_MS = 1500
 
@@ -61,22 +58,22 @@ function drawCard(card: HTMLElement, title: string, details: Element): HTMLEleme
 }
 
 function modpackIcon(url: string | null | undefined): Element {
-  if (!url || !URL.canParse(url) || new URL(url).origin !== ICON_ORIGIN) return drawIcon(ICONS.package)
+  if (!onCdn(url)) return drawIcon(ICONS.package)
   return el(document, 'img', { class: 'modranth-project-cards-icon shrink-0', attrs: { src: url, alt: '', loading: 'lazy' } })
 }
 
-function modpackRow(app: FeatureApi, modpack: Modpack): HTMLElement {
+function modpackRow(api: ReadyApi, modpack: Modpack): HTMLElement {
   const path = `/project/${encodeURIComponent(modpack.project_id)}`
   const row = el(document, 'a', { class: ROW, attrs: { href: path } }, [modpackIcon(modpack.icon_url), el(document, 'span', { class: 'min-w-0 break-words', text: modpack.title })])
   row.addEventListener('click', (event) => {
     event.preventDefault()
-    app.push({ path })
+    api.push({ path })
   })
   return row
 }
 
-function drawModpacks(app: FeatureApi, list: HTMLElement, modpacks: Modpack[]): void {
-  const rows = modpacks.map((modpack) => modpackRow(app, modpack))
+function drawModpacks(api: ReadyApi, list: HTMLElement, modpacks: Modpack[]): void {
+  const rows = modpacks.map((modpack) => modpackRow(api, modpack))
   list.append(...rows)
   const extra = rows.slice(VISIBLE_MODPACKS)
   if (!extra.length) return
@@ -91,21 +88,25 @@ function drawModpacks(app: FeatureApi, list: HTMLElement, modpacks: Modpack[]): 
   list.append(toggle)
 }
 
-function externalRow(app: FeatureApi, shapes: Shapes, label: string, url: string): HTMLElement {
+function externalRow(api: ReadyApi, shapes: Shapes, label: string, url: string): HTMLElement {
   const row = el(document, 'a', { class: ROW, attrs: { href: url, target: '_blank', rel: 'noopener' } }, [drawIcon(shapes), label, drawIcon(ICONS.external)])
   row.addEventListener('click', (event) => {
     event.preventDefault()
     event.stopPropagation()
-    app.openExternal(url)
+    api.openExternal(url)
   })
   return row
 }
 
-function drawTools(app: FeatureApi, list: HTMLElement, project: Project, links: Links | null, onUnmount: (fn: () => void) => void): void {
+function drawTools(api: ReadyApi, list: HTMLElement, project: Project, links: Links | null, onUnmount: (fn: () => void) => void): void {
   const status = el(document, 'span', { class: 'sr-only', attrs: { role: 'status', 'aria-live': 'polite' } })
   let restore: (() => void) | null = null
   let timer = 0
-  onUnmount(() => clearTimeout(timer))
+  let mounted = true
+  onUnmount(() => {
+    mounted = false
+    clearTimeout(timer)
+  })
   for (const command of installCommands(project)) {
     const label = strings.copyCommand(command.manager)
     const text = el(document, 'span', { text: label })
@@ -113,6 +114,7 @@ function drawTools(app: FeatureApi, list: HTMLElement, project: Project, links: 
     row.addEventListener('click', () => {
       navigator.clipboard.writeText(command.text).then(
         () => {
+          if (!mounted) return
           clearTimeout(timer)
           restore?.()
           text.textContent = strings.copied
@@ -126,15 +128,15 @@ function drawTools(app: FeatureApi, list: HTMLElement, project: Project, links: 
           }
           timer = window.setTimeout(restore, COPIED_MS)
         },
-        (e: unknown) => app.report(`command not copied (${String(e)})`),
+        (e: unknown) => api.report(`command not copied (${String(e)})`),
       )
     })
     list.append(row)
   }
-  if (links) list.append(externalRow(app, ICONS.fileCode, strings.decompileWith('slicer'), links.slicer))
-  if (links?.modsrc) list.append(externalRow(app, ICONS.fileCode, strings.decompileWith('modsrc'), links.modsrc))
+  if (links?.slicer) list.append(externalRow(api, ICONS.fileCode, strings.decompileWith('slicer'), links.slicer))
+  if (links?.modsrc) list.append(externalRow(api, ICONS.fileCode, strings.decompileWith('modsrc'), links.modsrc))
   const embed = embedUrl(project)
-  if (embed) list.append(externalRow(app, ICONS.code, strings.embed, embed))
+  if (embed) list.append(externalRow(api, ICONS.code, strings.embed, embed))
   list.after(status)
 }
 
@@ -150,63 +152,48 @@ function pageShows(project: Project | null): project is Project {
 
 const sidebar: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
-    const publicApi = createPublicApi()
-    const emptyView = (route: string): View => ({ route, project: null, modpacks: [], tools: null })
-    let view = emptyView('')
-    let missingReported = false
+    const emptyView = (route: string, version: string): View => ({ route, version, project: null, modpacks: [], tools: null })
+    let view = emptyView('', '')
 
-    const details = (): Element | null => {
-      const found = document.querySelector(DETAILS)
-      if (!found && !missingReported && document.querySelector(`${SIDEBAR}>.project-sidebar-section-legacy,${SIDEBAR}>.project-sidebar-section`)) {
-        missingReported = true
-        app.report('details section not found in the project sidebar')
-      }
-      return found
-    }
-    const atEnd = (before: Element | null): IslandPlace | null => {
-      const parent = details()?.parentElement
-      return parent ? { parent, before } : null
-    }
+    const details = () => document.querySelector(DETAILS)
+    const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing =>
+      parent ? { parent, before } : { missing: 'details section not found in the project sidebar' }
     const key = () => `${view.project?.id} ${document.querySelector(DETAILS)?.className}`
 
     const islands = [
-      app.option('monetization') &&
-        app.island({
+      api.option('monetization') &&
+        api.island({
           id: 'project-cards-monetization',
           key,
-          place() {
-            const parent = pageShows(view.project) && monetizationText(view.project) ? details()?.lastElementChild : null
-            return parent ? { parent } : null
-          },
+          place: () => (pageShows(view.project) && monetizationText(view.project) ? place(details()?.lastElementChild) : null),
           render(line, onUnmount) {
             line.append(icon(document, 16, ICONS.currency), el(document, 'div', { text: monetizationText(view.project) ?? '' }))
             report.monetization = true
             onUnmount(() => (report.monetization = false))
           },
         }),
-      app.option('tools') &&
-        app.island({
+      api.option('tools') &&
+        api.island({
           id: TOOLS_ISLAND,
           key,
-          place: () => (pageShows(view.project) && view.tools && embedUrl(view.project) ? atEnd(null) : null),
+          place: () => (pageShows(view.project) && view.tools && embedUrl(view.project) ? place(details()?.parentElement) : null),
           render(card, onUnmount) {
             const section = details()
             if (!section || !view.project || !view.tools) return
-            drawTools(app, drawCard(card, strings.tools, section), view.project, view.tools.links, onUnmount)
+            drawTools(api, drawCard(card, strings.tools, section), view.project, view.tools.links, onUnmount)
             report.tools = true
             onUnmount(() => (report.tools = false))
           },
         }),
-      app.option('modpacks') &&
-        app.island({
+      api.option('modpacks') &&
+        api.island({
           id: 'project-cards-modpacks',
           key,
-          place: () => (pageShows(view.project) && view.modpacks.length ? atEnd(document.querySelector(`${SIDEBAR}>[data-modranth-island="${TOOLS_ISLAND}"]`)) : null),
+          place: () => (pageShows(view.project) && view.modpacks.length ? place(details()?.parentElement, document.querySelector(`${SIDEBAR}>[data-modranth-island="${TOOLS_ISLAND}"]`)) : null),
           render(card, onUnmount) {
             const section = details()
             if (!section) return
-            drawModpacks(app, drawCard(card, strings.modpacks, section), view.modpacks)
+            drawModpacks(api, drawCard(card, strings.modpacks, section), view.modpacks)
             report.modpacks = view.modpacks.length
             onUnmount(() => (report.modpacks = 0))
           },
@@ -221,16 +208,17 @@ const sidebar: StrategyHooks = {
         report.lastError = e instanceof Error ? e.message : String(e)
       }
       try {
-        const project = await publicApi.get<Project>(`/v3/project/${encodeURIComponent(mine.route)}`)
+        const project = await api.publicApi.get<Project>(`/v3/project/${encodeURIComponent(mine.route)}`)
+        if (view !== mine) return
         mine.project = project
-        if (view === mine) refresh()
+        refresh()
         await Promise.all([
-          app.option('modpacks') &&
-            fetchModpacks(publicApi, project).then((modpacks) => {
+          api.option('modpacks') &&
+            fetchModpacks(api.publicApi, project).then((modpacks) => {
               mine.modpacks = modpacks
             }, failed),
-          app.option('tools') &&
-            fetchDecompilerLinks(publicApi, project).then(
+          api.option('tools') &&
+            fetchDecompilerLinks(api.publicApi, project, mine.route, mine.version).then(
               (links) => {
                 mine.tools = { links }
               },
@@ -246,14 +234,19 @@ const sidebar: StrategyHooks = {
       }
     }
     const sync = () => {
-      const { path, params } = app.route()
+      const { path, params } = api.route()
       const route = path.startsWith('/project/') ? (params.id ?? '') : ''
-      if (route === view.route || (view.project && (route === view.project.id || route === view.project.slug))) return
-      view = emptyView(route)
-      refresh()
+      const version = route ? (params.version ?? '') : ''
+      const sameProject = route === view.route || (view.project && (route === view.project.id || route === view.project.slug))
+      if (sameProject && version === view.version) return
+      view = sameProject ? { ...view, version } : emptyView(route, version)
+      if (!sameProject) refresh()
       if (route) void load(view)
     }
-    app.onRoute(sync)
+    api.onRoute(sync)
+    api.onDispose(() => {
+      view = emptyView('', '')
+    })
     sync()
   },
   snapshot: () => ({ ...report }),

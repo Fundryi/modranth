@@ -1,6 +1,6 @@
 import { el } from '../../loader/src/ui/dom.ts'
 import { contrast, MIN_CONTRAST, normalHex } from './colour.ts'
-import type { FeatureManifest } from '../shared/features/contract.ts'
+import type { ModuleManifest } from '../../loader/src/api.ts'
 import manifest from './manifest.json'
 import { PRESETS, type Theme } from './presets.ts'
 import { TEXT } from './strings.ts'
@@ -37,7 +37,7 @@ export const OPTIONS_CSS = `
 .themes .note{margin:0;font-size:12px;color:var(--m-warn)}
 `
 
-const names = new Map((manifest as FeatureManifest).options?.flatMap((option) => (option.kind === 'choice' ? option.choices.map((choice) => [choice.value, choice.label] as const) : [])))
+const names = new Map((manifest as ModuleManifest).options?.flatMap((option) => (option.kind === 'choice' ? option.choices.map((choice) => [choice.value, choice.label] as const) : [])))
 
 type SampleColours = [surface: string, edge: string, accent: string, text: string]
 

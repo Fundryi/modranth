@@ -1,6 +1,4 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import { featureApi } from './host.ts'
 
 interface Project {
   gallery?: Array<{ url?: string; featured?: boolean }>
@@ -33,22 +31,16 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
 
 const banner: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
-    const publicApi = createPublicApi()
     let project: string | null = null
     let image: HTMLImageElement | null = null
-    let slotReported = false
 
-    const island = app.island({
+    const island = api.island({
       id: 'gallery-background',
       place() {
-        if (!image || !project || !document.querySelector(galleryTab(project))) return null
+        if (!image || !project) return null
+        if (!document.querySelector(galleryTab(project))) return { missing: 'gallery tab of the project not found' }
         const parent = document.querySelector(SLOT)
-        if (!parent && !slotReported) {
-          slotReported = true
-          app.report('page background slot not found')
-        }
-        return parent && { parent }
+        return parent ? { parent } : { missing: 'page background slot not found' }
       },
       render(element, onUnmount) {
         if (!image) return
@@ -67,7 +59,7 @@ const banner: StrategyHooks = {
     })
 
     const show = async () => {
-      const route = app.route()
+      const route = api.route()
       const next = route.path.startsWith('/project/') ? (route.params.id ?? null) : null
       if (next === project) return
       project = next
@@ -75,7 +67,7 @@ const banner: StrategyHooks = {
       island.refresh()
       if (!next) return
       try {
-        const url = featuredImage(await publicApi.get<Project>(`/v2/project/${encodeURIComponent(next)}`))
+        const url = featuredImage(await api.publicApi.get<Project>(`/v2/project/${encodeURIComponent(next)}`))
         if (!url || project !== next) return
         const loaded = await loadImage(url)
         if (project !== next) return
@@ -85,7 +77,10 @@ const banner: StrategyHooks = {
         lastError = e instanceof Error ? e.message : String(e)
       }
     }
-    app.onRoute(show)
+    api.onRoute(show)
+    api.onDispose(() => {
+      project = null
+    })
     void show()
   },
   snapshot() {

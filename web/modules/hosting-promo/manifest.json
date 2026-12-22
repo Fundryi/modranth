@@ -4,7 +4,8 @@
   "description": "Hides the Hosting button unless your account has a server; if your server list cannot be loaded, the button is shown.",
   "default": "on",
   "verifiedOn": [
-    "0.25.0"
+    "0.25.0",
+    "0.25.1"
   ],
   "options": [
     {

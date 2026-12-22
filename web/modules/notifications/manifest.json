@@ -4,6 +4,7 @@
   "description": "A bell in the title bar that lists your unread Modrinth notifications.",
   "default": "off",
   "verifiedOn": [],
+  "clientCalls": ["notifications_v2.getUserNotifications", "notifications_v2.markAsRead", "notifications_v2.markMultipleAsRead", "reports_v3.getMultiple"],
   "strategies": [
     {
       "id": "title-bar-bell",
@@ -16,8 +17,10 @@
         { "kind": "text", "value": "v-popper__inner text-sm font-medium text-contrast" },
         { "kind": "text", "value": "labrinth_notifications_v2" },
         { "kind": "text", "value": "async getUserNotifications(" },
+        { "kind": "text", "value": "async markAsRead(" },
         { "kind": "text", "value": "async markMultipleAsRead(" },
         { "kind": "text", "value": "labrinth_reports_v3" },
+        { "kind": "text", "value": "/reports?ids=" },
         { "kind": "route", "path": "/project/:id" },
         { "kind": "route", "path": "/user/:user/:projectType?" },
         { "kind": "provide", "key": "modrinth:auth", "fields": ["user", "isReady"] },

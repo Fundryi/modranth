@@ -5,6 +5,7 @@ const MAX_LINES = 3
 
 export interface NoticeContent {
   lines: string[]
+  hint?: string
   action?: { label: string; run(): void }
   alwaysShow?: boolean
 }
@@ -55,7 +56,8 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
       hide()
       suppressed = false
       if (content.lines.length === 0) return
-      const text = content.lines.join('\n')
+      const all = [...content.lines, ...(content.hint ? [content.hint] : [])]
+      const text = all.join('\n')
       const dismissed = readDismissed(store.get(KEY.noticeDismissed), appVersion, bundleVersion)
       if (!content.alwaysShow && dismissed.notices.includes(text)) {
         suppressed = true
@@ -63,10 +65,11 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
       }
       const visible = visibleLines(content.lines)
       const actions: CardAction[] = content.action ? [{ ...content.action, style: 'normal' }] : []
-      lines = content.lines
+      lines = all
       card = showCard(win, {
         name: 'notice',
         lines: visible.lines,
+        ...(content.hint ? { meta: content.hint } : {}),
         link: { before: visible.more > 0 ? `and ${visible.more} more. ` : '', label: 'Open settings', run: openPanel },
         actions,
         onClose() {

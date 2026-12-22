@@ -53,6 +53,7 @@ export interface ModuleManifest {
   strategies: StrategyManifest[]
   options?: ModuleOption[]
   clientCalls?: string[]
+  clientRequests?: string[]
 }
 
 export interface IslandPlace {
@@ -70,6 +71,19 @@ export interface IslandSpec {
   place(): IslandPlace | IslandMissing | null
   key?(): string
   render(element: HTMLElement, onUnmount: (fn: () => void) => void): void
+}
+
+export interface KeyedPlace {
+  parent: Element
+  before: Node | null
+  key: string
+}
+
+export interface IslandsSpec<P extends KeyedPlace> {
+  id: string
+  tag?: keyof HTMLElementTagNameMap
+  places(): P[]
+  render(element: HTMLElement, place: P, onUnmount: (fn: () => void) => void): void
 }
 
 export interface Island {
@@ -162,7 +176,9 @@ export interface ReadyApi extends StartApi {
   markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void
+  unavailable(reason: string): void
   island(spec: IslandSpec): Island
+  islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island
   route(): AppRoute
   onRoute(fn: (route: AppRoute) => void): () => void
   push(target: RouteTarget): void
@@ -171,6 +187,7 @@ export interface ReadyApi extends StartApi {
   user(): AppUser | null | undefined
   onUser(fn: (user: AppUser | null | undefined) => void): () => void
   callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T>
+  requestClient(method: string, path: string): Promise<unknown>
   componentProvide<T>(key: string): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void): void
   publicApi: PublicApi
@@ -212,6 +229,7 @@ export interface ModuleEntry {
   manifest: ModuleManifest
   code: ModuleCode
   stylesheets: Record<string, string>
+  extra?: boolean
   optionsView?: OptionsView
 }
 

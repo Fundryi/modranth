@@ -50,6 +50,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;hei
 .segments button:hover{color:var(--m-strong)}
 .segments button[aria-checked="true"]{background:var(--m-control);color:var(--m-strong);font-weight:600}
 footer{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;padding:12px 20px 12px 8px;border-top:1px solid var(--m-line)}
+footer .primary{margin-left:auto}
 @media (prefers-reduced-motion:reduce){.switch,.switch::after,.edge{transition:none}}
 `
 
@@ -68,6 +69,7 @@ export interface PanelModule {
   on: boolean
   run: RunState
   options: PanelOption[]
+  extra: boolean
   view: OptionsView | null
   clientCalls: string[]
 }
@@ -80,10 +82,12 @@ interface PanelOption {
 export interface PanelModel {
   versions: string
   status: StatusLine
+  checked: string | null
   readable: boolean
   modules: PanelModule[]
   mode: Mode
   primary: string | null
+  canRunStock: boolean
 }
 
 export interface PanelActions {
@@ -188,7 +192,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       toggle.classList.toggle('idle', idle !== null)
       idleNote.textContent = idle ?? ''
       const problem = run.kind === 'active' && run.details.length > 0
-      const text = problem ? 'Active, reported a problem' : run.kind === 'active' ? (run.fallback ? 'Active (fallback)' : 'Active') : run.kind === 'skipped' ? run.text : run.kind === 'checking' ? 'Checking' : run.kind === 'stopped' ? 'Not running' : 'Off'
+      const text = problem ? 'Active, reported a problem' : run.kind === 'active' ? (run.fallback ? 'Active (fallback)' : 'Active') : run.kind === 'skipped' ? run.text : run.kind === 'unavailable' ? `Not available here: ${run.reason}` : run.kind === 'checking' ? 'Checking' : run.kind === 'stopped' ? 'Not running' : 'Off'
       metaText.textContent = text
       metaText.className = run.kind === 'skipped' || problem ? 'warn' : ''
       const lines = [
@@ -222,7 +226,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       ...(options.length > 0 ? [el(doc, 'div', { class: 'options' }, options.map((o) => o.row))] : []),
       ...(view ? [view.element] : []),
     ])
-    return { id: module.id, row, update }
+    return { id: module.id, extra: module.extra, row, update }
   }
 
   const refresh = () => {
@@ -234,7 +238,12 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
     const first = actions.model()
     const host = createHost(doc, 'panel', [CSS, ...first.modules.flatMap((m) => m.view?.css ?? [])].join('\n'))
     const status = el(doc, 'p', { class: 'status', attrs: { role: 'status' } })
+    const checked = el(doc, 'p', { class: 'quiet checked' })
     const rows = first.modules.map(moduleRow)
+    const group = (title: string, extra: boolean) => {
+      const own = rows.filter((r) => r.extra === extra).map((r) => r.row)
+      return own.length > 0 ? [el(doc, 'h3', { text: title }), ...own] : []
+    }
     const modeText = el(doc, 'p', { class: 'quiet' })
     const modes = (['auto', 'ask'] as const).map((mode) => ({
       mode,
@@ -258,8 +267,9 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
     const primary = el(doc, 'button', { class: 'btn primary', attrs: { type: 'button' }, onClick: () => actions.primary() })
     const body = el(doc, 'div', { class: 'body' }, [
       ...(first.readable ? [] : [el(doc, 'p', { class: 'warn', text: 'Settings cannot be read or saved right now. These are the defaults.' })]),
-      el(doc, 'h3', { text: 'Modules' }),
-      ...rows.map((r) => r.row),
+      ...(first.checked === null ? [] : [checked]),
+      ...group('Hide from the app', false),
+      ...group('Add to the app', true),
       el(doc, 'h3', { text: 'After the app updates', attrs: { id: 'after-update' } }),
       segments,
       modeText,
@@ -282,20 +292,23 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       status,
       el(doc, 'div', { class: 'scroll' }, [body, topEdge, bottomEdge]),
       el(doc, 'footer', {}, [
-        el(doc, 'button', { class: 'btn quiet', text: 'Run without modranth once', attrs: { type: 'button' }, onClick: () => actions.runStockOnce() }),
+        ...(first.canRunStock ? [el(doc, 'button', { class: 'btn quiet', text: 'Run without modranth once', attrs: { type: 'button' }, onClick: () => actions.runStockOnce() })] : []),
         primary,
       ]),
     ])
     const shade = el(doc, 'div', { class: 'shade fade' }, [dialog])
     shade.style.top = `${titleBarBottom(doc) ?? 0}px`
     shade.addEventListener('mousedown', (event) => {
-      if (event.target === shade) close()
+      if (event.target !== shade) return
+      event.preventDefault()
+      close()
     })
 
     const update = () => {
       const model = actions.model()
       status.textContent = model.status.text
       status.classList.toggle('warn', model.status.warn)
+      checked.textContent = model.checked
       for (const row of rows) {
         const next = model.modules.find((m) => m.id === row.id)
         if (next) row.update(next)

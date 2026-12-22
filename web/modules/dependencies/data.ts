@@ -1,4 +1,4 @@
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { PublicApi } from '../../loader/src/api.ts'
 
 const TYPES = ['required', 'optional', 'incompatible', 'embedded'] as const
 
@@ -52,7 +52,7 @@ export async function fetchDirectDependencies(api: PublicApi, project: string, v
   const base = `/v2/project/${encodeURIComponent(project)}/version`
   const found = version
     ? await api.get<Version>(`${base}/${encodeURIComponent(version)}`)
-    : (await api.get<Version[]>(`${base}?limit=1&include_changelog=false`))[0]
+    : (await api.get<Version[]>(`${base}?include_changelog=false&limit=1`))[0]
   const byRank = (await fillProjectIds(api, readDependencies(found))).sort((a, b) => typeRank(a.type) - typeRank(b.type))
   const seen = new Set<string>()
   return byRank.filter((d) => !seen.has(dependencyKey(d)) && seen.add(dependencyKey(d)))

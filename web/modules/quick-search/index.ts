@@ -1,6 +1,4 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import { featureApi, modifierShortcut } from './host.ts'
 import { renderPalette } from './palette.ts'
 import type { Tags } from './tags.ts'
 import { loadTags } from './tags.ts'
@@ -12,27 +10,24 @@ const facts = { opened: 0, results: null as number | null, lastError: null as st
 
 const palette: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
-    const publicApi = createPublicApi()
     let tags: Promise<Tags> | null = null
     let open = false
     let openedAt = ''
     let opener: Element | null = null
     let input: HTMLInputElement | null = null
 
-    const island = app.island({
+    const island = api.island({
       id: 'quick-search',
       place: () => (open ? { parent: document.body } : null),
       render(element, onUnmount) {
         input = renderPalette(element, onUnmount, {
-          app,
-          api: publicApi,
+          app: api,
           loadTags: () =>
-            (tags ??= loadTags(publicApi).catch((e: unknown) => {
+            (tags ??= loadTags(api.publicApi).catch((e: unknown) => {
               tags = null
               throw e
             })),
-          blur: app.rootProvide<{ noblur?: { value?: boolean } }>('modrinth:modalBehavior')?.noblur?.value === false,
+          blur: api.rootProvide<{ noblur?: { value?: boolean } }>('modrinth:modalBehavior')?.noblur?.value === false,
           close,
           onResults(count, error) {
             facts.results = count
@@ -53,7 +48,7 @@ const palette: StrategyHooks = {
 
     function show() {
       opener = document.activeElement
-      openedAt = app.route().path
+      openedAt = api.route().path
       open = true
       island.refresh()
       if (input) facts.opened++
@@ -61,9 +56,14 @@ const palette: StrategyHooks = {
       input?.focus()
     }
 
-    const allowed = (event: KeyboardEvent) => open || (!document.querySelector(APP_MODAL) && !(event.target instanceof Element && event.target.closest(OWN_KEYS)))
-    modifierShortcut(app, 'k', allowed, () => (open ? close() : show()))
-    app.onRoute((route) => {
+    api.shortcut({
+      key: 'k',
+      ctrlOrMeta: true,
+      whileTyping: true,
+      when: (event) => open || (!document.querySelector(APP_MODAL) && !(event.target instanceof Element && event.target.closest(OWN_KEYS))),
+      run: () => (open ? close() : show()),
+    })
+    api.onRoute((route) => {
       if (route.path !== openedAt) close()
     })
   },

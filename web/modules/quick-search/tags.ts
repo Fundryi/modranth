@@ -1,4 +1,4 @@
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { PublicApi } from '../../loader/src/api.ts'
 
 export const TYPES = ['modpack', 'mod', 'resourcepack', 'datapack', 'shader', 'server'] as const
 export const KINDS = ['loader', 'category', 'version'] as const

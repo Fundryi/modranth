@@ -5,6 +5,7 @@ export const SKIPPED_TEXT = 'Skipped: this app version changed something this mo
 export type RunState =
   | { kind: 'active'; fallback: boolean; details: string[] }
   | { kind: 'skipped'; text: string; details: string[] }
+  | { kind: 'unavailable'; reason: string }
   | { kind: 'off' }
   | { kind: 'checking' }
   | { kind: 'stopped'; reason: StopReason }
@@ -25,7 +26,7 @@ const STOPPED_TEXT: Record<StopReason, string> = {
 
 const IDLE_TEXT: Record<StopReason, string> = {
   'run stock once': 'on, paused until the next start',
-  'crash-loop guard': 'on, paused: patches are turned off',
+  'crash-loop guard': 'on, paused: modules are turned off',
   'ask mode': 'on, waiting for your answer',
   'loader error': 'on, not running',
 }
@@ -43,6 +44,7 @@ export function statusLine(appVersion: string, stopped: StopReason | null, runs:
   const skipped = runs.filter((r) => r.kind === 'skipped').length
   if (skipped > 0) return { text: `${app} · ${moduleCount(skipped)} skipped`, warn: true }
   const active = runs.filter((r) => r.kind === 'active').length
+  if (active === 0 && runs.some((r) => r.kind === 'unavailable')) return { text: `${app} · no module running`, warn: false }
   if (active === 0) return { text: `${app} · all modules are turned off`, warn: false }
   return { text: `${app} · ${active === runs.length ? 'all modules' : moduleCount(active)} running`, warn: false }
 }

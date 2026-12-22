@@ -4,7 +4,8 @@
   "description": "No survey popups and no fundraiser cards. Announcements and server notices stay.",
   "default": "on",
   "verifiedOn": [
-    "0.25.0"
+    "0.25.0",
+    "0.25.1"
   ],
   "options": [
     {

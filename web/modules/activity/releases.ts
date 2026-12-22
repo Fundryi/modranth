@@ -1,7 +1,8 @@
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { PublicApi } from '../../loader/src/api.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PAGE_SIZE = 100
+const MAX_PAGES = 5
 const SMOOTH_SIGMA = 0.8
 
 export interface Activity {
@@ -9,12 +10,13 @@ export interface Activity {
   daily: number[]
 }
 
-export async function fetchActivity(api: PublicApi, project: string, days: number): Promise<Activity> {
+export async function fetchActivity(api: PublicApi, project: string, days: number, alive: () => boolean): Promise<Activity | null> {
   const start = Date.now() - days * DAY_MS
   const daily = Array.from({ length: days }, () => 0)
   let total = 0
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await api.get<Array<{ date_published: string }>>(`/v2/project/${encodeURIComponent(project)}/version?include_changelog=false&limit=${PAGE_SIZE}${offset ? `&offset=${offset}` : ''}`)
+  for (let number = 0; number < MAX_PAGES; number++) {
+    const page = await api.get<Array<{ date_published: string }>>(`/v2/project/${encodeURIComponent(project)}/version?include_changelog=false&limit=${PAGE_SIZE}${number ? `&offset=${number * PAGE_SIZE}` : ''}`)
+    if (!alive()) return null
     let reachedStart = false
     for (const version of page) {
       const day = Math.floor((Date.parse(version.date_published) - start) / DAY_MS)
@@ -25,6 +27,7 @@ export async function fetchActivity(api: PublicApi, project: string, days: numbe
     }
     if (reachedStart || page.length < PAGE_SIZE) return { total, daily }
   }
+  throw new Error(`more than ${MAX_PAGES * PAGE_SIZE} releases, no chart drawn`)
 }
 
 function smooth(values: number[]): number[] {

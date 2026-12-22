@@ -1,9 +1,6 @@
-import type { ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
-import type { AppUser, IslandPlace } from '../shared/features/contract.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import { createNames, INBOX_PAGE, loadNames, toEntries } from './data.ts'
+import type { AppUser, IslandMissing, IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
+import { createNames, inChunks, INBOX_PAGE, loadNames, toEntries } from './data.ts'
 import type { Entry, Names, RawNotification } from './data.ts'
-import { featureApi } from './host.ts'
 import { createBell, createInbox } from './inbox.ts'
 import type { EntryStatus, Inbox } from './inbox.ts'
 import { strings } from './strings.ts'
@@ -50,15 +47,13 @@ const createAccount = (id: string): Account => ({
 
 let facts = (): Record<string, unknown> => ({ ready: false })
 
-function findPlace(): IslandPlace | null {
+function findPlace(): IslandPlace | IslandMissing {
   const bar = document.querySelector('.app-title-bar > section > .flex.mr-3 > .flex.gap-2.items-center')
   const pill = [...(bar?.children ?? [])].find((e) => e.matches('.rounded-xl.border.border-surface-5'))
-  return bar && pill ? { parent: bar, before: pill } : null
+  return bar && pill ? { parent: bar, before: pill } : { missing: strings.noPlace }
 }
 
-function ready(api: ReadyApi): void {
-  const app = featureApi(api)
-  const publicApi = createPublicApi()
+function ready(app: ReadyApi): void {
   let account: Account | null = null
   let bell: ReturnType<typeof createBell> | null = null
   let inbox: Inbox | null = null
@@ -92,8 +87,13 @@ function ready(api: ReadyApi): void {
   const nameEntries = async (a: Account, items = a.items) => {
     a.naming = true
     draw()
-    const named = loadNames(app, publicApi, a.names, toEntries(items).slice(0, a.shown)).then(() => true)
-    const inTime = await Promise.race([named, new Promise<false>((done) => setTimeout(done, NAMES_WAIT_MS, false))])
+    const named = loadNames(app, a.names, toEntries(items).slice(0, a.shown)).then(() => true)
+    let stopWaiting = () => {}
+    const waited = new Promise<false>((done) => {
+      stopWaiting = app.after(NAMES_WAIT_MS, () => done(false))
+    })
+    const inTime = await Promise.race([named, waited])
+    stopWaiting()
     a.naming = false
     if (!inTime) void named.then(() => account === a && draw())
   }
@@ -130,20 +130,28 @@ function ready(api: ReadyApi): void {
     if (account !== a || app.user()?.id !== a.id) throw new Error('account changed')
   }
 
+  const sendRead = async (a: Account, ids: string[]) => {
+    for (const chunk of inChunks(ids)) {
+      sameUser(a)
+      if (chunk.length === 1) await app.callClient('notifications_v2', 'markAsRead', chunk[0])
+      else await app.callClient('notifications_v2', 'markMultipleAsRead', chunk)
+      remove(a, chunk)
+    }
+  }
+
   const markRead = async (a: Account, entry: Entry) => {
     if (a.busy || a.status.get(entry.key)?.busy) return
     const ids = entry.items.map((n) => n.id)
     a.status.set(entry.key, { busy: true, error: null })
     draw()
     try {
-      sameUser(a)
-      if (ids.length === 1) await app.callClient('notifications_v2', 'markAsRead', ids[0])
-      else await app.callClient('notifications_v2', 'markMultipleAsRead', ids)
-      remove(a, ids)
+      await sendRead(a, ids)
       a.status.delete(entry.key)
     } catch (e) {
       failed(e)
-      a.status.set(entry.key, { busy: false, error: strings.markReadFailed })
+      a.status.delete(entry.key)
+      const left = toEntries(a.items).find((other) => other.items.some((n) => ids.includes(n.id)))
+      if (left) a.status.set(left.key, { busy: false, error: strings.markReadFailed })
     }
     if (account === a) draw()
   }
@@ -155,9 +163,7 @@ function ready(api: ReadyApi): void {
     a.error = null
     draw()
     try {
-      sameUser(a)
-      await app.callClient('notifications_v2', 'markMultipleAsRead', ids)
-      remove(a, ids)
+      await sendRead(a, ids)
     } catch (e) {
       failed(e)
       a.error = strings.markAllReadFailed
@@ -200,7 +206,11 @@ function ready(api: ReadyApi): void {
       })
       const onPointer = (event: Event) => {
         const target = event.target as Node
-        if (!element.contains(target) && !bell?.button.contains(target)) close(false)
+        if (element.contains(target) || bell?.button.contains(target)) return
+        close(false)
+        app.after(0, () => {
+          if (document.activeElement === document.body) bell?.button.focus()
+        })
       }
       const onKey = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return
@@ -270,17 +280,21 @@ function ready(api: ReadyApi): void {
 
   app.onUser(setUser)
   app.onRoute(() => close(false))
+  let frame = 0
   app.onDomChange(() => {
-    if (bell) inbox?.place(bell.button)
+    if (!inbox || frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      if (bell) inbox?.place(bell.button)
+    })
   })
   window.addEventListener('focus', onFocus)
-  app.onDispose(() => window.removeEventListener('focus', onFocus))
+  app.onDispose(() => {
+    window.removeEventListener('focus', onFocus)
+    cancelAnimationFrame(frame)
+    account = null
+  })
   setUser(app.user())
-
-  const check = setTimeout(() => {
-    if (app.user() && document.querySelector('.app-title-bar') && !findPlace()) app.report(strings.noPlace)
-  }, 15000)
-  app.onDispose(() => clearTimeout(check))
 
   facts = () => ({ ready: true, signedIn: !!account, bell: !!bell, open: opened, unread: account?.items.length ?? 0, loaded: account?.loadedAt != null, lastError })
 }

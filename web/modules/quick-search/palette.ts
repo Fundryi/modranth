@@ -1,5 +1,4 @@
-import type { FeatureApi } from '../shared/features/contract.ts'
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { ReadyApi } from '../../loader/src/api.ts'
 import { openBrowse } from './browse.ts'
 import type { IconName } from './icons.ts'
 import { icon } from './icons.ts'
@@ -33,8 +32,7 @@ interface Row {
 }
 
 export interface PaletteContext {
-  app: FeatureApi
-  api: PublicApi
+  app: ReadyApi
   loadTags(): Promise<Tags>
   blur: boolean
   close(): void
@@ -60,13 +58,13 @@ function iconButton(label: string, classes: string, onClick: () => void): HTMLBu
 
 function projectIcon(url: string | null | undefined): HTMLElement {
   const placeholder = () => el('span', 'modranth-quick-search-icon flex size-10 shrink-0 items-center justify-center text-secondary', {}, [icon('project', 'size-5')])
-  if (!url?.startsWith('https://')) return placeholder()
+  if (!url || !URL.canParse(url) || new URL(url).origin !== 'https://cdn.modrinth.com') return placeholder()
   const image = el('img', 'modranth-quick-search-icon size-10 shrink-0 object-cover', { src: url, alt: '' })
   image.addEventListener('error', () => image.replaceWith(placeholder()))
   return image
 }
 
-export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, api, loadTags, blur, close, onResults }: PaletteContext): HTMLInputElement {
+export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, loadTags, blur, close, onResults }: PaletteContext): HTMLInputElement {
   let type: TypeId | null = null
   let chips: Chip[] = []
   let tags: Tags | null = null
@@ -146,12 +144,14 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
   const runProject = (hit: Hit) => {
     remember()
     close()
-    app.push({ path: `/project/${hit.project_id}` })
+    app.push({ path: `/project/${encodeURIComponent(hit.project_id)}` })
   }
 
   function setType(next: TypeId | null) {
-    const options = tags ? chipsFor(tags, next ?? 'mod') : []
-    chips = chips.flatMap((chip) => options.find((o) => sameChip(o, chip)) ?? [])
+    if (tags) {
+      const options = chipsFor(tags, next ?? 'mod')
+      chips = chips.flatMap((chip) => options.find((o) => sameChip(o, chip)) ?? [])
+    }
     type = next
     changed()
   }
@@ -278,7 +278,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     let next: Hit[] = []
     let error: string | null = null
     try {
-      next = (await api.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))).hits
+      next = (await app.publicApi.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))).hits
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     }

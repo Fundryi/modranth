@@ -8,7 +8,7 @@ import { installMediaShim } from './media.ts'
 import { modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
-import { createPublicApi } from './public-api.ts'
+import { createPublicApi, createRateLimit } from './public-api.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
@@ -36,6 +36,7 @@ interface ModuleState {
   owners: Map<string, Owner>
   checks: StrategyCheck[] | null
   active: string | null
+  unavailable: string | null
   off: string | null
   offText: string
 }
@@ -59,6 +60,12 @@ function delay(win: Window, ms: number): Promise<void> {
 async function waitUntil(win: Window, test: () => boolean, ms: number): Promise<void> {
   const until = win.performance.now() + ms
   while (!test() && win.performance.now() < until) await delay(win, 50)
+}
+
+function newerThanChecked(appVersion: string, checked: string[]): string | null {
+  if (checked.length === 0 || appVersion === 'unknown') return null
+  const newest = checked.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b))
+  return compareVersions(appVersion, newest) > 0 ? newest : null
 }
 
 function firstPaintAt(win: Window): number | null {
@@ -113,6 +120,7 @@ function run(win: Window, rawFacts: unknown): void {
   }
   const reportLines: string[] = []
   const report = (line: string) => {
+    if (reportLines.includes(line)) return
     reportLines.push(line)
     if (life.readyAt !== null) refreshUi()
   }
@@ -124,6 +132,7 @@ function run(win: Window, rawFacts: unknown): void {
     owners: new Map(),
     checks: null,
     active: null,
+    unavailable: null,
     off: null,
     offText: SKIPPED_TEXT,
   }))
@@ -146,11 +155,24 @@ function run(win: Window, rawFacts: unknown): void {
     if (!state.enabled) return { kind: 'off' }
     if (life.stopped) return { kind: 'stopped', reason: life.stopped }
     const id = state.entry.manifest.id
-    if (state.active) return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id, details: ownReports(id) }
+    if (state.active) {
+      const reports = ownReports(id)
+      if (state.unavailable !== null && reports.length === 0) return { kind: 'unavailable', reason: state.unavailable }
+      return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id, details: reports }
+    }
     if (!state.off) return { kind: 'checking' }
     const failed = (state.checks ?? []).filter((c) => !c.pass).map((c) => skipLine(id, c))
     const details = [...(failed.length > 0 ? failed : [`${id}: ${state.off}`]), ...ownReports(id)]
     return { kind: 'skipped', text: state.offText, details }
+  }
+
+  const olderCheck = newerThanChecked(facts.appVersion, modules.flatMap((m) => m.manifest.verifiedOn))
+
+  const checkedLine = (): string | null => {
+    if (olderCheck === null) return null
+    const on = states.filter((s) => s.enabled).map(runState)
+    const working = !life.ipcInactive && on.length > 0 && on.every((r) => r.kind === 'active' && r.details.length === 0)
+    return `Checked up to app version ${olderCheck}. This is ${facts.appVersion}${working ? '; everything that is switched on is working' : ''}.`
   }
 
   const dirty = () => states.some((s) => {
@@ -169,9 +191,10 @@ function run(win: Window, rawFacts: unknown): void {
     model: () => ({
       versions: `bundle ${BUNDLE_VERSION} · hook ${facts.hookVersion}`,
       status: statusLine(facts.appVersion, life.stopped, states.map(runState)),
+      checked: checkedLine(),
       readable: store.readable,
       modules: states.map((s) => {
-        const { id, title, description, options, clientCalls } = s.entry.manifest
+        const { id, title, description, options, clientCalls, clientRequests } = s.entry.manifest
         return {
           id,
           title,
@@ -179,12 +202,14 @@ function run(win: Window, rawFacts: unknown): void {
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
+          extra: s.entry.extra ?? false,
           view: s.entry.optionsView ?? null,
-          clientCalls: clientCalls ?? [],
+          clientCalls: [...(clientCalls ?? []), ...(clientRequests ?? [])],
         }
       }),
       mode: wanted.mode,
       primary: primaryLabel(),
+      canRunStock: life.stopped !== 'crash-loop guard' && life.stopped !== 'run stock once',
     }),
     setModule(id, on) {
       wanted.modules[id] = on
@@ -387,7 +412,12 @@ function run(win: Window, rawFacts: unknown): void {
   step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
   vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
   const styles = installStyles(win, watch)
-  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(), store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report }
+  const unavailable = (module: string, reason: string) => {
+    for (const state of states) if (state.entry.manifest.id === module) state.unavailable = reason
+    if (life.readyAt !== null) refreshUi()
+  }
+  const rateLimit = createRateLimit()
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
   services = svc
   life.firstCheck = cache === null
 
@@ -429,19 +459,14 @@ function run(win: Window, rawFacts: unknown): void {
     state.offText = text
   }
 
-  const noticeLines = (): string[] => {
+  const noticeContent = (): NoticeContent => {
     const lines: string[] = []
     if (life.ipcInactive) lines.push('Requests of the app cannot be filtered right now.')
     for (const state of states) {
       if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
       else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
     }
-    const verified = modules.flatMap((m) => m.manifest.verifiedOn)
-    if (verified.length > 0 && facts.appVersion !== 'unknown') {
-      const newest = verified.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b))
-      if (compareVersions(facts.appVersion, newest) > 0) lines.push(`These modules were checked up to version ${newest}. Run the installer again to get newer ones.`)
-    }
-    return lines
+    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this modranth version. Look for a newer modranth.' } : {}) }
   }
 
   if (health) {
@@ -452,7 +477,7 @@ function run(win: Window, rawFacts: unknown): void {
         const strategy = state.active ? state.entry.manifest.strategies.find((s) => s.id === state.active) : undefined
         if (strategy && strategy.usesIpc) turnOff(state, 'IPC filter inactive', IPC_TEXT)
       }
-      showNotice({ lines: noticeLines() })
+      showNotice(noticeContent())
       refreshUi()
     })
   }
@@ -556,7 +581,7 @@ function run(win: Window, rawFacts: unknown): void {
     store.set(KEY.pendingStarts, '0')
     life.readyAt = now()
     step('ready', true)
-    showNotice({ lines: noticeLines() })
+    showNotice(noticeContent())
     refreshUi()
     info(win, summary())
   }

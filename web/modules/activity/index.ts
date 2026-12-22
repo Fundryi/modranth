@@ -1,6 +1,4 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
-import { createPublicApi } from '../shared/features/public-api.ts'
-import { appTooltip, featureApi } from './host.ts'
 import { type Activity, fetchActivity, linePath } from './releases.ts'
 import { strings } from './strings.ts'
 
@@ -51,26 +49,20 @@ function fitWidth(row: Element, actions: Element): number | null {
 
 const header: StrategyHooks = {
   ready(api) {
-    const app = featureApi(api)
-    const publicApi = createPublicApi()
-    let view: View = { route: '', title: null, activity: null }
+    const emptyView = (route: string): View => ({ route, title: null, activity: null })
+    let view = emptyView('')
     let row: Element | null = null
     let rowNumber = 0
-    let missingReported = false
 
-    const island = app.island({
+    const island = api.island({
       id: 'activity',
       key: () => `${view.route} ${rowNumber}`,
       place() {
         if (!view.activity?.total) return null
         const title = document.querySelector(PAGE_TITLE)
-        if (!title || title.textContent?.trim() !== view.title) return null
+        if (!title || title.textContent?.trim() !== view.title) return { missing: 'title of the project not found on its page' }
         const next = headerRow()
-        if (!next?.children[1]) {
-          if (!missingReported) app.report('project header has no action area')
-          missingReported = true
-          return null
-        }
+        if (!next?.children[1]) return { missing: 'project header has no action area' }
         if (next !== row) {
           row = next
           rowNumber++
@@ -86,7 +78,7 @@ const header: StrategyHooks = {
         element.setAttribute('role', 'img')
         element.setAttribute('aria-label', text)
         element.append(drawChart(view.activity))
-        appTooltip(element, text, onUnmount)
+        api.tooltip(element, text, onUnmount)
         const parent = row
         const fit = () => {
           const width = fitWidth(parent, actions)
@@ -107,8 +99,8 @@ const header: StrategyHooks = {
     const load = async (mine: View) => {
       try {
         const id = encodeURIComponent(mine.route)
-        const [project, activity] = await Promise.all([publicApi.get<{ title: string }>(`/v2/project/${id}`), fetchActivity(publicApi, mine.route, DAYS)])
-        if (view !== mine) return
+        const [project, activity] = await Promise.all([api.publicApi.get<{ title: string }>(`/v2/project/${id}`), fetchActivity(api.publicApi, mine.route, DAYS, () => view === mine)])
+        if (view !== mine || !activity) return
         mine.title = project.title.trim()
         mine.activity = activity
         report.releases = activity.total
@@ -118,15 +110,18 @@ const header: StrategyHooks = {
       }
     }
     const sync = () => {
-      const { path, params } = app.route()
+      const { path, params } = api.route()
       const route = path.startsWith('/project/') ? (params.id ?? '') : ''
       if (route === view.route) return
-      view = { route, title: null, activity: null }
+      view = emptyView(route)
       report.releases = null
       island.refresh()
       if (route) void load(view)
     }
-    app.onRoute(sync)
+    api.onRoute(sync)
+    api.onDispose(() => {
+      view = emptyView('')
+    })
     sync()
   },
   snapshot: () => ({ ...report }),

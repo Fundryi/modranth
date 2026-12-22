@@ -1,5 +1,4 @@
-import type { FeatureApi } from '../shared/features/contract.ts'
-import { componentProvide } from './host.ts'
+import type { ReadyApi } from '../../loader/src/api.ts'
 import type { TypeId } from './tags.ts'
 
 interface Ref<T> {
@@ -41,11 +40,16 @@ function applyTo({ view }: BrowseManager, query: Record<string, string[]>): void
   view.filters.value = [...view.filters.value.filter((f) => APP_FILTERS.includes(f.type)), ...filters]
 }
 
-export function openBrowse(app: FeatureApi, type: TypeId, query: Record<string, string[]>): void {
+function usable(manager: BrowseManager | undefined): manager is BrowseManager {
+  const view = manager?.view
+  return typeof manager?.projectType?.value === 'string' && Array.isArray(view?.filters?.value) && Array.isArray(view.filterTypes?.value) && typeof view.query?.value === 'string'
+}
+
+export function openBrowse(app: ReadyApi, type: TypeId, query: Record<string, string[]>): void {
   const path = `/browse/${type}`
   const route = app.route()
-  const manager = route.path.startsWith('/browse/') ? componentProvide<BrowseManager>(MANAGER) : undefined
-  if (!manager?.view?.filters || !manager.projectType) {
+  const manager = route.path.startsWith('/browse/') ? app.componentProvide<BrowseManager>(MANAGER) : undefined
+  if (!usable(manager)) {
     if (route.path.startsWith('/browse/')) app.report('state of the open browse page not reachable')
     app.push({ path, query })
     return
@@ -62,6 +66,7 @@ export function openBrowse(app: FeatureApi, type: TypeId, query: Record<string, 
   const settle = () => {
     if (manager.projectType.value === type) applyTo(manager, query)
     else if (++frames < FRAMES) requestAnimationFrame(settle)
+    else app.report('browse page did not switch to the chosen project type, filters not set')
   }
   requestAnimationFrame(settle)
 }

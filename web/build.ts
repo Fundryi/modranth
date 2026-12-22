@@ -18,6 +18,7 @@ const ANCHOR_KINDS: Record<string, string[]> = {
   media: ['query'],
 }
 const CHUNK_KINDS = ['ipc', 'component', 'text']
+const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
 const BROKEN_PROVIDE_KEY = 'modrinth:pageContextBroken'
 const BROKEN_LAYOUT_TEXT = 'sidebar-teleport-target-broken'
 const SEED_STALE_ASK = `try {
@@ -42,6 +43,8 @@ function validate(manifest: RawManifest, file: string): void {
   if (!Array.isArray(manifest.verifiedOn) || !manifest.verifiedOn.every((v) => typeof v === 'string')) fail('verifiedOn must be a string list')
   const calls = manifest.clientCalls ?? []
   if (!Array.isArray(calls) || !calls.every((c) => typeof c === 'string' && /^\w+\.\w+$/.test(c))) fail('clientCalls must be a list of module.method')
+  const requests = manifest.clientRequests ?? []
+  if (!Array.isArray(requests) || !requests.every((r) => typeof r === 'string' && /^(GET|POST|PUT|PATCH|DELETE) (\/([\w-]+|\{id\}))+$/.test(r))) fail('clientRequests must be a list of METHOD /path, with {id} for an id')
   for (const option of (manifest.options ?? []) as Array<Record<string, unknown>>) {
     const kind = option.kind ?? 'toggle'
     const values = Array.isArray(option.choices) ? option.choices.map((c: { value?: unknown }) => c.value) : []
@@ -68,7 +71,7 @@ function validate(manifest: RawManifest, file: string): void {
 }
 
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {
-  if (flavor === 'break-new' && manifest.id !== 'ads') {
+  if (flavor === 'break-new' && BREAK_NEW.includes(manifest.id)) {
     for (const strategy of manifest.strategies) {
       const anchor = strategy.anchors.find((a) => a.kind === 'text' && a.os === undefined)
       if (!anchor) throw new Error(`break build: ${manifest.id}/${strategy.id} has no text anchor`)

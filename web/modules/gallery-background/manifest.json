@@ -15,6 +15,10 @@
           "value": "background-teleport-target"
         },
         {
+          "kind": "text",
+          "value": "app-viewport"
+        },
+        {
           "kind": "route",
           "path": "/project/:id"
         },

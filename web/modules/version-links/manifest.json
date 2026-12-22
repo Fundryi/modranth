@@ -24,6 +24,11 @@
           "id": "app.project.version.all-versions"
         },
         {
+          "kind": "text",
+          "value": "app.project.version.all-versions",
+          "chunk": "Version"
+        },
+        {
           "kind": "component",
           "name": "BackToParentLink",
           "chunk": "Version"

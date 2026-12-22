@@ -1,5 +1,4 @@
-import type { FeatureApi } from '../shared/features/contract.ts'
-import type { PublicApi } from '../shared/features/public-api.ts'
+import type { ReadyApi } from '../../loader/src/api.ts'
 import type { IconName } from './icons.ts'
 import { strings } from './strings.ts'
 
@@ -99,8 +98,17 @@ export function toEntries(notifications: readonly RawNotification[]): Entry[] {
 }
 
 const VERSIONS_NAMED = 3
+const IDS_PER_REQUEST = 50
 
-export async function loadNames(app: FeatureApi, api: PublicApi, names: Names, entries: readonly Entry[]): Promise<void> {
+export const inChunks = (ids: readonly string[]) => Array.from({ length: Math.ceil(ids.length / IDS_PER_REQUEST) }, (_, i) => ids.slice(i * IDS_PER_REQUEST, (i + 1) * IDS_PER_REQUEST))
+
+export async function loadNames(app: ReadyApi, names: Names, entries: readonly Entry[]): Promise<void> {
+  const api = app.publicApi
+  const reports = async (ids: string[]) => {
+    const found: Report[] = []
+    for (const chunk of inChunks(ids)) found.push(...(await app.callClient<Report[]>('reports_v3', 'getMultiple', chunk)))
+    return found
+  }
   const fill = async <T extends { id: string }>(kind: string, into: Map<string, T>, ids: Array<string | undefined>, get: (ids: string[]) => Promise<T[]>) => {
     const missing = [...new Set(ids)].filter((id): id is string => !!id && !names.asked.has(`${kind}:${id}`))
     if (!missing.length) return
@@ -112,7 +120,7 @@ export async function loadNames(app: FeatureApi, api: PublicApi, names: Names, e
     }
   }
   const bodies = entries.flatMap((entry) => entry.items.slice(0, VERSIONS_NAMED)).map((n) => n.body ?? {})
-  await fill('report', names.reports, bodies.map((b) => b.report_id), (ids) => app.callClient<Report[]>('reports_v3', 'getMultiple', ids))
+  await fill('report', names.reports, bodies.map((b) => b.report_id), reports)
   const reported = (type: string) => bodies.map((b) => names.reports.get(b.report_id ?? '')).map((r) => (r?.item_type === type ? r.item_id : undefined))
   await fill('version', names.versions, [...bodies.map((b) => b.version_id), ...reported('version')], (ids) => api.getMany<Version>('/v3/versions', ids))
   const ofReportedVersions = reported('version').map((id) => names.versions.get(id ?? '')?.project_id)
@@ -156,7 +164,7 @@ export function describe(entry: Entry, names: Names): EntryView {
   const view: EntryView = {
     title: n.title || strings.untitled,
     text: n.text || '',
-    image: image?.startsWith('https://cdn.modrinth.com/') ? image : null,
+    image: image && URL.canParse(image) && new URL(image).origin === 'https://cdn.modrinth.com' ? image : null,
     round: !pictured && !!reportedUser,
     icon: 'bell',
     tone: 'plain',

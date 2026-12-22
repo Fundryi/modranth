@@ -21,6 +21,7 @@
         { "kind": "selector", "css": ".modal-overlay.standard" },
         { "kind": "selector", "css": ".tab-frame .tab-frame-active" },
         { "kind": "text", "value": "text-[#118741]", "chunk": "TabFrame" },
+        { "kind": "text", "value": "text-[#474c54]", "chunk": "TabFrame" },
         { "kind": "text", "value": "[.light-mode_&]:block" },
         { "kind": "text", "value": "[.light-mode_&]:hidden" },
         { "kind": "text", "value": "[.light-mode_&]:shadow-none" },
@@ -28,6 +29,7 @@
         { "kind": "selector", "css": ".markdown-body" },
         { "kind": "text", "value": "motd-renderer", "chunk": "WorldItem" },
         { "kind": "text", "value": "dark-pattern", "chunk": "duration" },
+        { "kind": "text", "value": "light-pattern", "chunk": "duration" },
         { "kind": "text", "value": "game-awards-nominee-card", "chunk": "Index" }
       ]
     }

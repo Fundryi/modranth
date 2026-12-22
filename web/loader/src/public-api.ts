@@ -3,6 +3,13 @@ import type { PublicApi } from './api.ts'
 const BASE = 'https://api.modrinth.com'
 const FRESH_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 60
+const DEFAULT_PAUSE_S = 60
+const MAX_PAUSE_S = 300
+
+export interface RateLimit {
+  paused(): boolean
+  pause(seconds?: number): void
+}
 
 export class PublicApiError extends Error {
   readonly status: number
@@ -12,14 +19,23 @@ export class PublicApiError extends Error {
   }
 }
 
-export function createPublicApi(): PublicApi {
+export function createRateLimit(): RateLimit {
+  let until = 0
+  return {
+    paused: () => Date.now() < until,
+    pause(seconds = DEFAULT_PAUSE_S) {
+      until = Math.max(until, Date.now() + Math.min(seconds, MAX_PAUSE_S) * 1000)
+    },
+  }
+}
+
+export function createPublicApi(limit: RateLimit): PublicApi {
   const entries = new Map<string, { at: number; answer: Promise<unknown> }>()
-  let pausedUntil = 0
 
   const request = async (path: string): Promise<unknown> => {
-    if (Date.now() < pausedUntil) throw new PublicApiError(429, path)
+    if (limit.paused()) throw new PublicApiError(429, path)
     const response = await fetch(BASE + path, { credentials: 'omit' })
-    if (response.status === 429) pausedUntil = Date.now() + Math.min(Number(response.headers.get('X-Ratelimit-Reset')) || 60, 300) * 1000
+    if (response.status === 429) limit.pause(['X-Ratelimit-Reset', 'Retry-After'].map((name) => Number(response.headers.get(name))).find((seconds) => seconds > 0))
     if (!response.ok) throw new PublicApiError(response.status, path)
     return response.json()
   }

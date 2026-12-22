@@ -1,4 +1,4 @@
-import type { FeatureApi } from '../shared/features/contract.ts'
+import type { ReadyApi } from '../../loader/src/api.ts'
 import type { Chip, TypeId } from './tags.ts'
 import { KINDS, PARAMS, TYPES } from './tags.ts'
 
@@ -17,17 +17,17 @@ const isRecent = (value: unknown): value is RecentSearch =>
   isRecord(value) && typeof value.text === 'string' && (value.type === null || TYPES.some((t) => t === value.type)) && Array.isArray(value.chips) && value.chips.every(isChip)
 const identity = (search: RecentSearch) => JSON.stringify([search.text.toLowerCase(), search.type, search.chips.map((c) => [c.kind, c.value])])
 
-export function readRecent(app: FeatureApi): RecentSearch[] {
+export function readRecent(app: ReadyApi): RecentSearch[] {
   const stored = app.stored<unknown>(KEY)
   return Array.isArray(stored) ? stored.filter(isRecent).slice(0, MAX) : []
 }
 
-export function removeRecent(app: FeatureApi, search?: RecentSearch): void {
+export function removeRecent(app: ReadyApi, search?: RecentSearch): void {
   const left = search ? readRecent(app).filter((s) => identity(s) !== identity(search)) : []
   app.store(KEY, left.length ? left : null)
 }
 
-export function addRecent(app: FeatureApi, search: RecentSearch): void {
+export function addRecent(app: ReadyApi, search: RecentSearch): void {
   if (!search.text && !search.chips.length) return
   app.store(KEY, [search, ...readRecent(app).filter((s) => identity(s) !== identity(search))].slice(0, MAX))
 }
