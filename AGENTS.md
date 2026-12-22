@@ -2,7 +2,7 @@
 
 Modular patcher for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). It adds optional features to the app a user already has, and re-applies them after the app updates itself. Targets every platform the Modrinth App ships for: Windows, macOS, Linux.
 
-Status: the Windows build works, Linux is in testing, macOS is planned. Read `docs/SCOPE.md`, `docs/DESIGN.md` and `docs/PLAN.md` before any work; the findings behind them are in `docs/recon/`.
+Status: Windows and Linux builds work, macOS is planned, no public release yet. Read `docs/SCOPE.md`, `docs/DESIGN.md` and `docs/PLAN.md` before any work; the findings behind them are in `docs/recon/`.
 
 ## Layout
 

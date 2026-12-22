@@ -16,11 +16,13 @@ Every module has its own switch in the app: open the modranth button above the s
 
 | Platform | State |
 |---|---|
-| Windows 11, x64 | Installer and default modules tested; the twelve added modules are in testing |
-| Linux, x64 (AppImage, deb) | Built, in testing |
+| Windows 11, x64 | Tested |
+| Linux, x64 (AppImage, deb) | Tested |
 | macOS | Planned |
 
-There is no release to download yet. To try it on Windows, build the folder yourself with `scripts/package-windows.ps1` (PowerShell 7, Rust and Node.js); it ends up in `release/`.
+All tests ran without a Modrinth account, so the parts that need one (notifications, following and saving projects, Hosting for server owners) are untested. Translation needs a web view that offers it; it was not available on the tested systems.
+
+There is no release to download yet. To try it, build the folder yourself with Rust and Node.js: `scripts/package-windows.ps1` on Windows (PowerShell 7), `scripts/package-linux.sh` on Linux. It ends up in `release/`.
 
 ## Install on Windows
 
@@ -45,6 +47,30 @@ To delete the modranth settings too:
 3. Run `.\modranth.exe uninstall`.
 
 If you uninstall the Modrinth App first, run `.\modranth.exe uninstall` afterwards. It removes the one file left in the app's folder.
+
+## Install on Linux
+
+1. Close the Modrinth App.
+2. Open a terminal in the modranth folder and run `./modranth install`, without sudo.
+3. Start the Modrinth App from the menu.
+
+If the app is not found, name its file: `./modranth install --app ~/Applications/Modrinth.AppImage`.
+
+To update modranth, run the same command from the newer folder. Run it again too after you move or rename the AppImage.
+
+The patches are there when you start the app from the menu, by a `modrinth://` link or by a `.mrpack` file, as long as no other program is set to open those. A start from a terminal or a double-click on the AppImage runs the stock app. It needs glibc 2.34 or newer.
+
+If the app does not start properly, run `./modranth safe-start on` and start it again without patches.
+
+## Remove on Linux
+
+Close the app and run `./modranth uninstall`. The app is stock again; none of its own files were changed.
+
+To delete the modranth settings too:
+
+1. Run `./modranth uninstall --forget-settings`.
+2. Start the app once from the menu and close it.
+3. Run `./modranth uninstall`.
 
 ## Documents
 

@@ -93,7 +93,7 @@ Keeps Hosting fully usable for people who own or share a server.
 
 ## Features from `modrinth-extras`
 
-Verdicts: **built** = a module, off by default, not yet tested in the real app; **open** = waits for a decision; **P7** = needs a third-party host, after the native HTTP bridge exists; **n/a** = not applicable to the app; **app has it** = the app already does this. All built modules hook into app versions 0.25.0 and 0.25.1 [K68].
+Verdicts: **built** = a module, off by default, tested in the real app without an account [K73][K74]; **open** = waits for a decision; **P7** = needs a third-party host, after the native HTTP bridge exists; **n/a** = not applicable to the app; **app has it** = the app already does this. All built modules hook into app versions 0.25.0 and 0.25.1 [K68].
 
 ### Feature folders
 
@@ -146,11 +146,11 @@ Ports reuse the extension's logic and rewrite every anchor and the login path fo
 
 | Platform | Format | Phase | Notes | Sources |
 |---|---|---|---|---|
-| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture. Windows 11 x64: installer and default modules tested on 25H2. Windows 10: untested. arm64: not built | [U12][U26][H27][H30] |
+| Windows x64 and arm64 | Official NSIS per-user installer (also what winget installs) | P0 to P3 | One proxy DLL build per architecture. Windows 11 x64: installer and all modules tested on 25H2, signed out. Windows 10: untested. arm64: not built | [U12][U26][H27][H30] |
 | Windows | Custom install folder | P3 | Found through the uninstall key or given on the command line | [L14] |
 | Windows | Old per-machine install | out | The official installer migrates it to per-user | [U10] |
-| Linux x64 | Official AppImage | P4 | Built, in testing. The hook lives outside the AppImage and survives its self-update. Needs glibc 2.34 or newer; arm64 is not built | [H3][H24][H31] |
-| Linux x64 | Official deb and rpm | P4 | deb: built, in testing. rpm: untested. System files are not touched, only user-level entries. These builds do not self-update in practice | [H3][U19][H31] |
+| Linux x64 | Official AppImage | P4 | Tested, signed out. The hook lives outside the AppImage and survives its self-update. Needs glibc 2.34 or newer; arm64 is not built | [H3][H24][H31] |
+| Linux x64 | Official deb and rpm | P4 | deb: tested, signed out. rpm: untested. System files are not touched, only user-level entries. These builds do not self-update in practice | [H3][U19][H31] |
 | Linux | AUR `modrinth-app-bin` | P4, best effort | Repackaged official binary; not tested | [U24] |
 | Linux | Flatpak | out | The environment and our `.so` must reach the sandbox; not studied; its updates are external | [U23][H25] |
 | Linux | Nix, AUR `-git` | out | Read-only store or stale source builds | [U24][U25] |

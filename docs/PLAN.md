@@ -10,8 +10,8 @@ No dates and no estimates.
 | P1 Loader and `ads` | done, signed out |
 | P2 Default modules, panel, update prompt | accepted signed out |
 | P3 Windows installer and first release | installer accepted; no release yet |
-| P4 Linux | built, in testing |
-| P5 Feature modules | twelve built, in testing |
+| P4 Linux | accepted signed out; no release yet |
+| P5 Feature modules | twelve built and tested signed out |
 | P6 macOS | not started |
 | P7 Third-party hosts | not started |
 
@@ -36,16 +36,16 @@ No dates and no estimates.
 Accepted on 0.25.0 and 0.25.1, signed out:
 
 - [x] Every promotion item that shows without an account behaves as its default says.
-- [x] The panel lists every module with its state; switches, options and the update mode are kept over a restart.
+- [x] The panel lists every module with its state; switches, options and the update mode are kept over a restart. A click beside it closes it and returns the focus to the left-nav entry.
 - [x] After an app update the modules run again by themselves; in ask mode the page stays stock until "Re-apply" (T19).
 - [x] Modules with broken anchors stay off, the app is stock for them, and the notice stays clear of the window buttons.
 - [x] Two starts that do not finish turn the modules off; "Turn modules on again", run once without modranth, and safe start work.
 - [x] The app's own stored keys are untouched.
+- [x] A normal start takes as long as in the stock app [K72].
 
 Open:
 
-- [x] Start time against the stock app: no difference on a normal start; the first start after an install is not settled [K72].
-- [ ] A click beside the panel closes it and returns the focus to the left-nav entry: fixed, to be seen in the app.
+- [ ] Time of the first start after an install; the measurements scatter too much [K72].
 - [ ] Items that need an account: avatar menu, badge link, a user with and without servers, server list options, server survey, Medal trial, support chat (T15, T16).
 
 ## P3 Windows installer and first release
@@ -59,6 +59,7 @@ Accepted with the real app in a test VM:
 - [x] The app updates itself and stays patched without a new `install`.
 - [x] `install` and `uninstall` refuse while the app runs, and keep a foreign `pdh.dll`.
 - [x] `uninstall` leaves the install folder as the official installer left it; `--forget-settings` removes our keys and no others.
+- [x] The package with all seventeen modules: install, app update, `news` on and off, a theme from the first frame, quick search, uninstall [K73].
 
 Open:
 
@@ -73,12 +74,15 @@ Open:
 
 **Goal:** the same bundle runs on the AppImage and the deb.
 
-**Status:** built, in testing. The hook works with both packages (T20). The first test of the installer with the real app is running.
+**Status:** accepted with the real app in a test VM, deb and AppImage, signed out (T20). No release is made.
 
 - [x] `crates/hook-linux/`: library, user script, version from the program.
 - [x] CLI for Linux: finding the app, two menu entries, default programs, undo.
 - [x] `scripts/package-linux.sh`, x64.
-- [ ] Links and `.mrpack` files opened through the installed entries; safe start through the CLI; a foreign menu entry.
+- [x] Menu start, install, `status` and uninstall with both packages; the AppImage stays patched after its own update and restart.
+- [x] Links, `.mrpack` files, safe start and foreign menu entries, with the deb.
+- [x] All twelve feature modules together, with both packages [K74].
+- [ ] Links and `.mrpack` files through the entries of the AppImage.
 - [ ] A running game (needs an account), rpm, arm64.
 - [ ] The release itself.
 
@@ -90,12 +94,14 @@ Open:
 
 **Goal:** port the `modrinth-extras` features that need no third-party host.
 
-**Status:** twelve modules built, all off by default. They pass against the shipped UI with a mocked backend; the test in the real app is running.
+**Status:** twelve modules built, all off by default, tested in the real app on Windows and Linux, signed out [K73][K74].
 
 - [x] `themes`, `gallery-background`, `dependencies`, `quick-search`, `notifications`, `project-cards`, `activity`, `version-links`, `quick-actions`, `sidebar-layout`, `translation`, `snow`.
 - [x] `NOTICE` with the list of derived files.
 - [x] Anchors checked against 0.25.0 and 0.25.1.
-- [ ] Each module seen in the real app, alone and all together.
+- [x] Windows: each module alone and all together; switched off, no trace is left.
+- [ ] Each module with an anchor broken on purpose, in the real app.
+- [ ] Dragging the window by its title bar while `snow` runs.
 - [ ] `notifications` and `quick-actions` with an account.
 - [ ] A real translation, on a machine where the web view offers one.
 - [ ] `collection-instance`: open (OW4).
@@ -138,7 +144,7 @@ Open:
 
 | Risk | Bites in | How we notice | Fallback |
 |---|---|---|---|
-| Modrinth adds DLL directory restrictions | any update | T1; `status` shows no hook log line after a start | Exe-asset patch from report 08 (signature lost), needs a new design round |
+| Modrinth adds DLL directory restrictions | any update | T1; the last run in `status` is older than the last start | Exe-asset patch from report 08 (signature lost), needs a new design round |
 | An app update moves the WebView2 hook point | any update | T4 | In-process CDP (T5) with owner decision on the port, or the exe-asset patch |
 | Smart App Control or antivirus blocks the unsigned DLL | P3 | T6, T7, user reports | Signing (OW1); the CLI refuses on Smart App Control machines |
 | Vue or vue-i18n internals change in an app update | any update | `pin` strategy reports skipped | `ipc-css` strategy keeps `ads` complete |

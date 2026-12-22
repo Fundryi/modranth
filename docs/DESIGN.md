@@ -1,6 +1,6 @@
 # Design
 
-Two layers. Windows is built and tested, Linux is built and in testing, macOS is a design. A native hook per OS gets loaded with the app and adds one document-start script to the main webview. That script is the loader, plus every module, built into one JavaScript file that is identical on all OSes.
+Two layers. Windows and Linux are built and tested in VMs, signed out; macOS is a design. A native hook per OS gets loaded with the app and adds one document-start script to the main webview. That script is the loader, plus every module, built into one JavaScript file that is identical on all OSes.
 The hook knows nothing about features. The loader owns the shared services; modules only declare anchors and use the loader's API.
 Points that rest on a run are listed in "Tests" with the test that settles each (T1 to T24) and its result so far. Points waiting on the owner are in the last section.
 Source ids like `[H1]` point to rows in [recon/SOURCES.md](recon/SOURCES.md).
@@ -85,7 +85,7 @@ Common to all OSes:
 
 ### Linux
 
-Built for x64, in testing. The hook itself works with the deb and the AppImage in a test VM [H31].
+Built for x64, tested with the deb and the AppImage in a test VM [H31].
 
 - **Form:** a shared library, `libmodranth.so`, in our folder beside `modranth.js`, loaded through `LD_PRELOAD`. It needs glibc 2.34 or newer. arm64 is not built.
 - **How it gets loaded:** by two user menu entries in `~/.local/share/applications/`, whose `Exec` line is `/usr/bin/env LD_PRELOAD=<library> <app> %u` (or `%f`), so no launcher process is needed:
@@ -374,7 +374,7 @@ Known gaps in the page layer: the Tally script still downloads (it is a parser-i
 
 Twelve modules, all off by default, ported from `modrinth-extras`: `themes`, `gallery-background`, `dependencies`, `quick-search`, `notifications`, `project-cards`, `activity`, `version-links`, `quick-actions`, `sidebar-layout`, `translation`, `snow`. What each does and where it differs from the extension is in [SCOPE.md](SCOPE.md). Each has one strategy; anchors, options and account calls are in its `manifest.json`. `sidebar-layout` orders and hides the cards of `dependencies` and `project-cards` by CSS alone; it does not call or move them.
 
-They have run against the shipped UI with a mocked backend. The run in the real app is in progress.
+Tested in the real app, signed out: on Windows each one alone and all together, on 0.25.0 and 0.25.1 [K73]; on Linux all together, with the deb and the AppImage on 0.25.0 [K74]. `translation` says "Not available here" on both. Not tested: everything that needs an account, and dragging the window by its title bar while `snow` runs.
 
 ## Settings
 
@@ -402,14 +402,14 @@ The user changes these in the settings panel (see "The settings panel").
 
 ## Installer CLI
 
-One short-lived program per OS, `modranth`, built from `crates/cli`. It never runs in the background. Windows: tested with the real app in a test VM, except the refusals for Smart App Control and a wrong architecture [H29][H30]. Linux: built, in testing [H31]. macOS: not built.
+One short-lived program per OS, `modranth`, built from `crates/cli`. It never runs in the background. Windows: tested with the real app in a test VM, except the refusals for Smart App Control and a wrong architecture [H29][H30]. Linux: tested with the real app, deb and AppImage [H31]. macOS: not built.
 
 **Commands.**
 
 | Command | What it does |
 |---|---|
 | `install` | Place the hook and the bundle, or update them; write `install.json`; print what was done |
-| `status` | Show the app folder and version, whether the app runs, the hook and its version, the bundle version, safe start, Smart App Control, our folder, the install time and the last 5 lines of `hook.log` |
+| `status` | Show the app folder and version, whether the app runs, the hook and its version, the bundle version, safe start, our folder, the install time, and one sentence about the last run: when, for which app version, and whether the patches were loaded. It also names the path of `hook.log`. Windows adds Smart App Control, Linux the menu entries and default programs |
 | `uninstall` | Delete the hook and our files; delete our folder when nothing else is in it |
 | `uninstall --forget-settings` | First step of removing the stored settings too (below) |
 | `safe-start on` / `off` | Create or remove the `safe-start` marker; allowed while the app runs, takes effect at the next start |
@@ -434,7 +434,7 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 | 4 | Not the Modrinth App |
 | 5 | The app is running |
 | 6 | Smart App Control would block the hook |
-| 7 | A file with the name of our hook, or of our menu entries on Linux, is not from modranth |
+| 7 | A file with the name of our hook (Windows) or of our menu entries (Linux) is not from modranth. On Linux `uninstall` ends with 0 when such an entry is all it finds |
 | 8 | Wrong processor architecture |
 | 9 | Files to install missing or damaged |
 | 10 | modranth is not installed (`uninstall --forget-settings`; a plain `uninstall` with nothing to remove ends with 0) |
@@ -455,17 +455,17 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 
 - The app runs (exit 5). A process counts when its program file lies inside the app folder; when that path cannot be read, by the name `Modrinth App.exe`. On Linux every process of the user named `ModrinthApp` counts. The CLI never ends a process. `uninstall` and `--forget-settings` refuse the same way.
 - Smart App Control is on, in evaluation mode, or in a state that cannot be read (exit 6), because the app would not start with the unsigned DLL [H21]. Off, or not present on this Windows version, is allowed. The check does not look at whether our DLL is signed, so a signed release (OW1) needs a change here.
-- A foreign `pdh.dll` is in the app folder (exit 7). `uninstall` then still removes our other files, keeps that DLL, says so and ends with 7.
+- A foreign `pdh.dll` is in the app folder (exit 7). `uninstall` then still removes our other files, keeps that DLL, says so and ends with 7, even when nothing of ours is there, because the app loads that file.
 - The files are missing, damaged or lie in the app's own folder (exit 9), are for another architecture than the app (exit 8), or modranth is still installed for another app folder (exit 11).
 
-**Placing files (Windows).** `modranth.js` goes to `%LOCALAPPDATA%\modranth\`, `pdh.dll` into the app folder. Each file is written beside its target as `<name>.modranth-new` and renamed; the DLL is renamed last, after the bundle and `install.json`. Updating is `install` again with the files of a newer release: the bundle is always replaced; the hook is replaced when it differs, kept when it is the same or states a higher version. No auto-update in v1.
+**Placing files (Windows).** `modranth.js` goes to `%LOCALAPPDATA%\modranth\`, `pdh.dll` into the app folder. Each file is written beside its target as `<name>.modranth-new` and renamed; the DLL is renamed last, after the bundle and `install.json`. Updating is `install` again with the files of a newer release: a file that is already the same is kept; the hook is also kept when the placed one states a higher version. No auto-update in v1.
 
 **`install.json`:** `modranthVersion`, `installedAt` (UTC), `app` (`folder` or, on Linux, `file`; `version`), `hook` and `bundle` (each `path`, `sha256`, `version`), and on Linux `links`, the entries and default lines it added. It stays on the machine and is deleted by `uninstall`.
 
 **Linux: entries and handlers.** Everything is placed for the user only: the library, the bundle and, for an AppImage, a copy of the app's icon in `~/.local/share/modranth/`, and the two menu entries (see "The hook / Linux").
 
 - For `modrinth://` links and `.mrpack` files the installer adds a line to `~/.config/mimeapps.list` only where no other program handles the type. Another program is kept and named, with the command that changes it. When the state cannot be read, or the file cannot be written, it changes nothing there and prints the line to add by hand.
-- A menu entry of the same name that is not ours stays untouched (exit 7). An entry of ours that the user edited is kept while it still starts this app with our library; `uninstall` then leaves a copy of it.
+- A menu entry of the same name that is not ours stays untouched (exit 7). When it is the only thing `uninstall` finds, modranth counts as not installed and the exit code is 0. An entry of ours that the user edited is kept while it still starts this app with our library; `uninstall` then leaves a copy of it.
 - `install.json` is written before the entries, so it always names at least what is there. `uninstall` removes only lines that are still exactly ours, and files and folders we created.
 - After the AppImage was moved or renamed, `status` says so and `install --app <file>` repairs the entries.
 
@@ -556,7 +556,7 @@ Each item: setup, action, expected result, what changes if it fails, and the res
 | T17 | `matchMedia` shim | Window wider than 1136 px | Read `--right-bar-width` without and with the shim | `336px`, then `300px`; floating action bar offset follows | - | PASS (0.25.0). Without the shim `336px` at a 1280 px window; with the shim `300px` on the CSS variable and on the floating action bar offset, above and below 1136 px, in the prototype and with the release loader [K63][K64] |
 | T18 | `window.Tally` accessor | Windows, after Tally loads | Check `typeof window.Tally.openPopup` and the descriptor of `window.Tally` | Assignment caught by the accessor | - | PASS (0.24.2). `window.Tally` is a plain writable, configurable data property and `openPopup` a function, so an accessor defined earlier catches the assignment |
 | T19 | Ask-mode reload | Ask mode set, approved version changed by hand | Start, answer "Re-apply" | Page reloads, modules run, no app error; "Not now" leaves the page stock | Ask mode applies from the next start instead of reloading | PASS (0.25.1). Before the answer the page is fully stock; "Not now" keeps it so and the prompt returns at the next start; "Re-apply" reloads once, all default modules run, and later starts do not ask [K69] |
-| T20 | Linux hook | VMs with the AppImage and the deb, a common desktop | Install; start from the menu, a `modrinth://` link, a `.mrpack` double-click, the updater relaunch (AppImage); check `/proc/<pid>/maps`; launch a game | The script runs in the main view only. deb: our library in the app only. AppImage: inactive in helpers and WebKit's processes, patched after the app's own restart. Never in the game | A route missed: document it as a limit | IN TESTING (0.24.2, 0.25.0 and 0.25.1). Passed: menu start with both packages, the AppImage self-update with its restart, safe start, a missing bundle, a Java install check with the inherited library, uninstall back to stock [H31]. Open: links and `.mrpack` files through the installed entries, a foreign menu entry, a running game (needs an account), rpm |
+| T20 | Linux hook | VMs with the AppImage and the deb, a common desktop | Install; start from the menu, a `modrinth://` link, a `.mrpack` double-click, the updater relaunch (AppImage); check `/proc/<pid>/maps`; launch a game | The script runs in the main view only. deb: our library in the app only. AppImage: inactive in helpers and WebKit's processes, patched after the app's own restart. Never in the game | A route missed: document it as a limit | PASS, signed out (0.24.2, 0.25.0 and 0.25.1). Both packages: menu start, `uninstall`. deb: links and `.mrpack` files through the installed entries with the app closed and open, safe start, a missing bundle, foreign entries kept, stock after `uninstall`. AppImage: a link as start argument, its self-update with the restart, a Java install check with the preload set [H31]. NOT RUN: links and `.mrpack` files through the entries of the AppImage, a running game (needs an account), rpm |
 | T21 | macOS App Management | macOS 14 or later, patched app | Let the app self-update | Update completes without refusal or prompt | Re-patch at exit is not possible; macOS falls back to the wrapper app of report 08 | not started |
 | T22 | macOS TCC grants | Patched app with microphone granted | Re-patch after an update | Grant holds, or the prompt is recorded | Document the re-prompt as a known cost | not started |
 | T23 | macOS exit re-patch | Patched app, older version | Update with "Reload" and without; start from the Dock afterwards; run `uninstall` and `codesign --verify` | Next Dock start loads the dylib; the Reload session's state recorded; restored app verifies with Modrinth's signature | If the rename races or the restore fails verification: back up the whole bundle instead of binary plus `_CodeSignature/` | not started |
