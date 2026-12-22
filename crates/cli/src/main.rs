@@ -1,6 +1,7 @@
 mod commands;
 mod failure;
 mod files;
+mod last_run;
 mod platform;
 mod record;
 

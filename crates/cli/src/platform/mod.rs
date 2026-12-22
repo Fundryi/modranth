@@ -21,4 +21,5 @@ pub struct AppIdentity {
 pub struct Unlinked {
     pub lines: Vec<String>,
     pub foreign: Vec<PathBuf>,
+    pub kept: Option<String>,
 }

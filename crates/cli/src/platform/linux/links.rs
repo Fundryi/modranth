@@ -64,7 +64,7 @@ struct Entry {
 }
 
 impl Entry {
-    fn plan(path: &Path, text: String, launch: &Launch) -> Result<Self, Failure> {
+    fn plan(path: &Path, kind: &str, text: String, launch: &Launch) -> Result<Self, Failure> {
         let state = entry_state(path)?;
         let first = matches!(state, EntryState::Absent);
         let (write, note) = match state {
@@ -74,7 +74,7 @@ impl Entry {
                     Code::ForeignFile,
                     format!(
                         "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and run this again to let modranth place its own menu entry.",
+                         Move it to another folder and run this again to let modranth place its own {kind}.",
                         path.display()
                     ),
                 ));
@@ -127,13 +127,15 @@ impl Links {
             .then(|| extract(app, ICON_IN_IMAGE))
             .flatten()
             .map(|data| (home.join(ICON_FILE), data));
-        let menu_text = launch.menu_entry(&match &icon {
+        let icon_name = match &icon {
             Some((path, _)) => path.to_string_lossy(),
             None => "ModrinthApp".into(),
-        })?;
+        };
+        let menu_text = launch.menu_entry(&icon_name)?;
+        let pack_text = launch.pack_entry(&icon_name)?;
         let entries = [
-            Entry::plan(&places.menu, menu_text, &launch)?,
-            Entry::plan(&places.pack, launch.pack_entry()?, &launch)?,
+            Entry::plan(&places.menu, "menu entry", menu_text, &launch)?,
+            Entry::plan(&places.pack, "entry for .mrpack files", pack_text, &launch)?,
         ];
 
         let mut notes = Vec::new();
@@ -286,7 +288,7 @@ impl Links {
             let _ = fs::remove_file(path);
         }
         let _ = fs::remove_dir(home);
-        let unlinked = unlink(Some(&self.record), false).is_ok();
+        let unlinked = unlink(Some(&self.record), false).is_ok_and(|u| u.kept.is_none());
         clean_up(Some(&self.record), false);
         unlinked && files.iter().all(|path| !path.exists())
     }
@@ -330,7 +332,18 @@ pub fn unlink(record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure
     let ours: Vec<String> = strings(record, "defaults")
         .filter(|kind| defaults::has_our_line(&text, kind))
         .collect();
-    if !ours.is_empty() {
+    if let Some(why) = blocked(&places.defaults).filter(|_| !ours.is_empty()) {
+        let lines: Vec<String> = ours
+            .iter()
+            .map(|kind| format!("\n  {}", defaults::our_line(kind)))
+            .collect();
+        done.kept = Some(format!(
+            "{} {why}, so these lines stay in it:{}\n\
+             They do no harm. To remove them, delete them there by hand.",
+            places.defaults.display(),
+            lines.concat()
+        ));
+    } else if !ours.is_empty() {
         let drop_section = record.is_some_and(|v| v["addedSection"] == true);
         if !dry_run {
             write_defaults(

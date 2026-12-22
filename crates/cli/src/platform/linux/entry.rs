@@ -64,8 +64,8 @@ impl Launch {
         )
     }
 
-    pub fn pack_entry(&self) -> Result<String, Failure> {
-        self.entry("%f", PACK_TYPE, "NoDisplay=true\n")
+    pub fn pack_entry(&self, icon: &str) -> Result<String, Failure> {
+        self.entry("%f", PACK_TYPE, &format!("Icon={icon}\nNoDisplay=true\n"))
     }
 
     fn entry(&self, argument: &str, kind: &str, extra: &str) -> Result<String, Failure> {

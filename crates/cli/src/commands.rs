@@ -9,12 +9,12 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
     commit_temp, read_if_present, remove_if_present, temp_path, write_atomic, write_temp,
 };
+use crate::last_run;
 use crate::platform::{self, APP_LABEL, HOOK_FILE, Links, PRODUCT_NAME, START_HINT, START_ONCE};
 use crate::record::{self, Placed, Record};
 
 const BUNDLE_FILE: &str = "modranth.js";
 const LOG_FILE: &str = "hook.log";
-const LOG_LINES: usize = 5;
 const FORGET_SCRIPT: &str = include_str!("forget-settings.js");
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
@@ -114,7 +114,10 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         ),
         HookState::Ours(_) => (true, placed(new_hook_sha, new_hook_version), "replace"),
     };
-    let bundle_text = if bundle_path.exists() {
+    let place_bundle = !fs::read(&bundle_path).is_ok_and(|data| data == new_bundle);
+    let bundle_text = if !place_bundle {
+        "keep (up to date)"
+    } else if bundle_path.exists() {
         "replace"
     } else {
         "place"
@@ -165,7 +168,12 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         let hook_temp = place_hook
             .then(|| write_temp(&hook_path, &new_hook))
             .transpose()?;
-        let written = write_atomic(&bundle_path, &new_bundle)
+        let bundle = if place_bundle {
+            write_atomic(&bundle_path, &new_bundle)
+        } else {
+            Ok(())
+        };
+        let written = bundle
             .and_then(|()| record.write(home))
             .and_then(|()| match &hook_temp {
                 Some(temp) => commit_temp(temp, &hook_path),
@@ -278,12 +286,14 @@ pub fn status(options: &Options) -> Result<(), Failure> {
     match read_if_present(&home.join(LOG_FILE))? {
         None => println!("Hook log:          empty, the app has not started with the hook yet"),
         Some(data) => {
-            println!("Hook log, last lines:");
-            let text = String::from_utf8_lossy(&data);
-            let lines: Vec<&str> = text.lines().collect();
-            for line in &lines[lines.len().saturating_sub(LOG_LINES)..] {
-                println!("  {line}");
-            }
+            let last_run = last_run::describe(&String::from_utf8_lossy(&data));
+            println!(
+                "Last run:          {}",
+                last_run
+                    .as_deref()
+                    .unwrap_or("The hook log names no start of the app.")
+            );
+            println!("Hook log:          {}", home.join(LOG_FILE).display());
         }
     }
     app.map(|_| ())
@@ -326,13 +336,16 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
 
     let links = record.as_ref().map(|r| &r.links);
     let unlinked = platform::unlink(links, options.dry_run)?;
-    foreign.extend(unlinked.foreign);
+    let nothing = remove.is_empty() && unlinked.lines.is_empty() && unlinked.kept.is_none();
+    if !nothing {
+        foreign.extend(unlinked.foreign);
+    }
     if options.dry_run {
         println!("Dry run, nothing is changed. It would delete:");
     } else {
         println!("Deleted:");
     }
-    if remove.is_empty() && unlinked.lines.is_empty() {
+    if nothing {
         println!("  nothing, modranth is not installed");
     }
     for line in &unlinked.lines {
@@ -363,6 +376,9 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     }
     for line in platform::clean_up(links, options.dry_run) {
         println!("  {line}");
+    }
+    if let Some(kept) = unlinked.kept {
+        println!("{kept}");
     }
     if settings_kept {
         println!(
