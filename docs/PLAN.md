@@ -80,9 +80,8 @@ Open:
 - [x] CLI for Linux: finding the app, two menu entries, default programs, undo.
 - [x] `scripts/package-linux.sh`, x64.
 - [x] Menu start, install, `status` and uninstall with both packages; the AppImage stays patched after its own update and restart.
-- [x] Links, `.mrpack` files, safe start and foreign menu entries, with the deb.
+- [x] Links and `.mrpack` files with both packages; safe start and foreign menu entries with the deb.
 - [x] All twelve feature modules together, with both packages [K74].
-- [ ] Links and `.mrpack` files through the entries of the AppImage.
 - [ ] A running game (needs an account), rpm, arm64.
 - [ ] The release itself.
 
