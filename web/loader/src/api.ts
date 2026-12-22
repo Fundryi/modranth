@@ -176,6 +176,7 @@ export interface ReadyApi extends StartApi {
   markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void
+  loadFailed(what: string, e: unknown): void
   unavailable(reason: string): void
   island(spec: IslandSpec): Island
   islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island

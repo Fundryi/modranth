@@ -20,7 +20,7 @@ export const OPTIONS_CSS = `
 .themes .tile{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border-radius:var(--m-radius-m);text-align:left;font-size:12px;color:var(--m-text);box-shadow:inset 0 0 0 1px var(--m-line)}
 .themes .tile:hover{color:var(--m-strong);background:var(--m-control)}
 .themes .tile[aria-checked="true"]{color:var(--m-strong);font-weight:600;box-shadow:inset 0 0 0 2px var(--m-brand)}
-.themes .tile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.themes .tile span{overflow-wrap:anywhere}
 .themes .sample{display:flex;align-items:center;gap:6px;height:36px;padding:0 8px;border-radius:var(--m-radius-s)}
 .themes .sample i{height:6px;border-radius:3px}
 .themes .sample i:first-child{flex:none;width:14px;height:14px;border-radius:50%}

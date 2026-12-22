@@ -31,6 +31,8 @@ const IDLE_TEXT: Record<StopReason, string> = {
   'loader error': 'on, not running',
 }
 
+export const hasProblem = (run: RunState) => run.kind === 'active' && run.details.length > 0
+
 export function idleText(run: RunState): string | null {
   if (run.kind === 'stopped') return IDLE_TEXT[run.reason]
   if (run.kind !== 'skipped') return null
@@ -42,9 +44,13 @@ export function statusLine(appVersion: string, stopped: StopReason | null, runs:
   if (stopped) return { text: `${app} · ${STOPPED_TEXT[stopped]}`, warn: true }
   if (runs.some((r) => r.kind === 'checking')) return { text: `${app} · checking modules`, warn: false }
   const skipped = runs.filter((r) => r.kind === 'skipped').length
-  if (skipped > 0) return { text: `${app} · ${moduleCount(skipped)} skipped`, warn: true }
+  const problems = runs.filter(hasProblem).length
+  const problemText = problems > 0 ? `, ${problems} reported a problem` : ''
+  if (skipped > 0) return { text: `${app} · ${moduleCount(skipped)} skipped${problemText}`, warn: true }
   const active = runs.filter((r) => r.kind === 'active').length
-  if (active === 0 && runs.some((r) => r.kind === 'unavailable')) return { text: `${app} · no module running`, warn: false }
+  const unavailable = runs.filter((r) => r.kind === 'unavailable').length
+  const unavailableText = unavailable > 0 ? `, ${unavailable} not available` : ''
+  if (problems > 0 || unavailable > 0) return { text: `${app} · ${active === 0 ? 'no module' : moduleCount(active)} running${problemText}${unavailableText}`, warn: problems > 0 }
   if (active === 0) return { text: `${app} · all modules are turned off`, warn: false }
   return { text: `${app} · ${active === runs.length ? 'all modules' : moduleCount(active)} running`, warn: false }
 }

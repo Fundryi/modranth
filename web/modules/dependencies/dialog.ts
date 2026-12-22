@@ -15,7 +15,7 @@ export interface DialogSpec {
   load(alive: () => boolean): Promise<Tree | null>
   close(): void
   open(node: TreeNode): void
-  report(message: string): void
+  report(what: string, e: unknown): void
 }
 
 export interface Dialog {
@@ -159,7 +159,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       if (alive && found) showTree(found)
     } catch (e) {
       if (!alive) return
-      spec.report(`dependency graph not loaded (${e instanceof Error ? e.message : String(e)})`)
+      spec.report('dependency graph', e)
       show('error', centred('alert', h('span', {}, strings.failed), button(strings.retry, () => void load())))
     }
   }

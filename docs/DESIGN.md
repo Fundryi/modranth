@@ -170,17 +170,17 @@ The hook passes the app version. The loader compares it with `modranth:approvedA
 
 ### The notice
 
-- **When it appears:** only when something needs the user: a module that is switched on is off or reported a problem, requests of the app cannot be filtered, or the run was stopped (steps 4 and 5). A normal start shows nothing. A module that is "not available here" shows nothing. An app version newer than every `verifiedOn` never opens the card by itself; when the card is open for another reason it adds the line "The Modrinth App is newer than this modranth version. Look for a newer modranth."
+- **When it appears:** only when something needs the user: a module that is switched on is off or reported a problem, requests of the app cannot be filtered, or the run was stopped (steps 4 and 5). A normal start shows nothing. A module that is "not available here" shows nothing. A problem found later on a page opens the card at that moment. An outage (no connection, a server error, a rate limit) is not a problem of the module and opens nothing. An app version newer than every `verifiedOn` never opens the card by itself; when the card is open for another reason it adds the line "The Modrinth App is newer than this modranth version. Look for a newer modranth."
 - **What it says:** "<module title> is off for this app version.", "<module title> reported a problem.", "Requests of the app cannot be filtered right now.", or the stop notice. At most three lines, then "and N more". "Open settings" opens the panel, which has the details.
 - **Where:** a small card in a closed Shadow DOM root on `document.body`, on the right, 12 px under the app's title bar (`.app-title-bar`), so it never covers the window buttons. It waits for the title bar for at most 15 seconds; without one it sits 56 px from the top. It uses the app's CSS variables, each with a fallback.
-- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and exact text. The run-without-modranth notice always shows.
+- Closing it is remembered in `modranth:noticeDismissed` for this app version, bundle version and each line it showed; it opens again only for a new line. The run-without-modranth notice always shows.
 - It is hidden while the settings panel is open and never shown in other webviews.
 
 ### The settings panel
 
-- **Left-nav entry.** One button inserted in the left nav (`.app-grid-navbar`) directly above the app's settings button, with that button's classes and the tooltip "modranth". Inserting is safe because Vue never removes foreign siblings [K1][K20]; the observer puts the button back if it disappears. An orange dot appears on it when a module that is switched on was skipped or stopped after an error, or when the IPC filter is inactive; never for "not available here". The app's settings tabs are a static array in a closure and are not extended [K37].
+- **Left-nav entry.** One button inserted in the left nav (`.app-grid-navbar`) directly above the app's settings button, with that button's classes and the tooltip "modranth". Inserting is safe because Vue never removes foreign siblings [K1][K20]; the observer puts the button back if it disappears. An orange dot appears on it when a module that is switched on was skipped, stopped after an error or reported a problem, or when the IPC filter is inactive; never for "not available here". The app's settings tabs are a static array in a closure and are not extended [K37].
 - **Panel.** A dialog in its own closed Shadow DOM root, below the title bar. Escape, the close button or a click beside it closes it; Tab stays inside. From top to bottom:
-  1. Header with the bundle and hook versions, and one status line, for example "Modrinth App X · all modules running" or the reason the run stopped. On an app version newer than every `verifiedOn` it adds "Checked up to app version X. This is Y", and "everything that is switched on is working" when that is so.
+  1. Header with the bundle and hook versions, and one status line, for example "Modrinth App X · all modules running", the numbers of modules that were skipped, reported a problem or are not available, or the reason the run stopped. On an app version newer than every `verifiedOn` it adds "Checked up to app version X. This is Y", and "everything that is switched on is working" when that is so.
   2. Two groups: "Hide from the app" (the promotion modules and `news`) and "Add to the app" (the twelve feature modules). Each module has title, description, switch, state and options, disabled while the module is off. An option is a checkbox, a choice list or a colour; a module can bring its own option view (`themes` does). States: "Active", "Active (fallback)" when it is not the first strategy, "Active, reported a problem", "Not available here: <reason>", "Checking", "Off", "Not running" (run stopped), "Skipped: ...". "Details" lists the raw skip and problem lines and the account requests the module may make.
   3. "After the app updates": "Re-apply automatically" or "Ask first".
   4. Footer: "Run without modranth once" (not while the run is stopped by it or by the crash-loop guard), and one main button when it applies: "Reload to apply" after a change, "Turn modules on again" or "Re-apply modules" when the run was stopped.
@@ -268,7 +268,7 @@ Only two modules act on the account. `notifications` reads the inbox and marks e
 
 **Clean-up.** Everything a module registers through the API belongs to it and is removed in reverse order when its strategy ends: elements, styles, listeners, shortcuts, timers, answers, attributes. A strategy ends when another one is chosen, when `ready` throws, or when the IPC filter fails. A module the user switches off is not registered at all after the reload, so the page is stock for that feature. Its stored values stay for the next time.
 
-**Elements in the page.** `island` keeps one element of ours at a place the module names, `islands` one at each of many places. They are put back when Vue drops them and removed when the place is gone. A place that stays missing on a loaded page for 10 seconds is reported once.
+**Elements in the page.** `island` keeps one element of ours at a place the module names, `islands` one at each of many places. They are put back when Vue drops them and removed when the place is gone. A place that stays missing for 10 seconds is reported once. The time starts again after the computer slept, and runs only while the window is visible and the page of the app is settled: not while one of its page data commands (`plugin:cache|get_project` and the like) is running, and not when the last one failed for this page. If the loader cannot see those commands, the time runs always.
 
 **Not available here.** When the machine lacks something a module needs, such as the translator of the web view, the module calls `unavailable(reason)`. The panel shows the reason; there is no notice and no dot, because nothing is broken.
 
@@ -392,7 +392,7 @@ Storage is the main webview's `localStorage`. On Windows that is under `%LOCALAP
 | `modranth:runStockOnce` | `1`: the next document runs no module, then the key is cleared |
 | `modranth:anchors` | JSON: app version, bundle version, modules that caused their reload, anchor results, results per module and strategy |
 | `modranth:module:<id>:<name>` | Other values a feature module keeps, for example recent searches or the card order |
-| `modranth:noticeDismissed` | JSON: app version, bundle version, texts of the notices closed on them |
+| `modranth:noticeDismissed` | JSON: app version, bundle version, lines of the notices closed on them |
 
 The app's own keys are listed in report 09; none starts with `modranth:`. The app uses `modrinth:` in `sessionStorage`, one letter away, so reviews read the prefix carefully [K10].
 

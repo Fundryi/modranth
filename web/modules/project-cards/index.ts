@@ -156,8 +156,8 @@ const sidebar: StrategyHooks = {
     let view = emptyView('', '')
 
     const details = () => document.querySelector(DETAILS)
-    const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing =>
-      parent ? { parent, before } : { missing: 'details section not found in the project sidebar' }
+    const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing | null =>
+      parent ? { parent, before } : document.querySelector(PAGE_TITLE) ? { missing: 'details section not found in the project sidebar' } : null
     const key = () => `${view.project?.id} ${document.querySelector(DETAILS)?.className}`
 
     const islands = [
@@ -168,6 +168,10 @@ const sidebar: StrategyHooks = {
           place: () => (pageShows(view.project) && monetizationText(view.project) ? place(details()?.lastElementChild) : null),
           render(line, onUnmount) {
             line.append(icon(document, 16, ICONS.currency), el(document, 'div', { text: monetizationText(view.project) ?? '' }))
+            if (view.project && monetization(view.project) === 'monetizationDisabled') {
+              line.classList.add('text-orange')
+              api.tooltip(line, strings.monetizationDisabledWhy, onUnmount)
+            }
             report.monetization = true
             onUnmount(() => (report.monetization = false))
           },
@@ -204,19 +208,21 @@ const sidebar: StrategyHooks = {
     }
 
     const load = async (mine: View) => {
-      const failed = (e: unknown) => {
+      const failed = (what: string, e: unknown) => {
         report.lastError = e instanceof Error ? e.message : String(e)
+        api.loadFailed(what, e)
       }
       try {
         const project = await api.publicApi.get<Project>(`/v3/project/${encodeURIComponent(mine.route)}`)
         if (view !== mine) return
+        if (typeof project.name !== 'string' || !Array.isArray(project.project_types)) throw new Error('project without name or types')
         mine.project = project
         refresh()
         await Promise.all([
           api.option('modpacks') &&
             fetchModpacks(api.publicApi, project).then((modpacks) => {
               mine.modpacks = modpacks
-            }, failed),
+            }, (e: unknown) => failed('modpacks', e)),
           api.option('tools') &&
             fetchDecompilerLinks(api.publicApi, project, mine.route, mine.version).then(
               (links) => {
@@ -224,13 +230,13 @@ const sidebar: StrategyHooks = {
               },
               (e: unknown) => {
                 mine.tools = { links: null }
-                failed(e)
+                failed('tool links', e)
               },
             ),
         ])
         if (view === mine) refresh()
       } catch (e) {
-        failed(e)
+        failed('project', e)
       }
     }
     const sync = () => {

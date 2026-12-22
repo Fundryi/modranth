@@ -1,5 +1,5 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
-import { type Activity, fetchActivity, linePath } from './releases.ts'
+import { type Activity, fetchActivity, linePath, TOO_MANY } from './releases.ts'
 import { strings } from './strings.ts'
 
 interface View {
@@ -107,6 +107,7 @@ const header: StrategyHooks = {
         island.refresh()
       } catch (e) {
         report.lastError = e instanceof Error ? e.message : String(e)
+        if (report.lastError !== TOO_MANY) api.loadFailed('releases', e)
       }
     }
     const sync = () => {

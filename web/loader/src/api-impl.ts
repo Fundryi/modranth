@@ -4,8 +4,9 @@ import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
+import type { PageLoad } from './page-load.ts'
 import { pinComputed } from './pin.ts'
-import type { RateLimit } from './public-api.ts'
+import { isOutage, RequestError, type RateLimit } from './public-api.ts'
 import { optionKey, optionText, readOption, type OptionValue, type Store } from './settings.ts'
 import type { AddShortcut } from './shortcuts.ts'
 import type { StyleService } from './styles.ts'
@@ -33,6 +34,7 @@ export interface Services {
   filter: FetchFilter | null
   media: MediaShim | null
   watch: DomWatch
+  pageLoad: PageLoad
   styles: StyleService
   vue: VueCapture
   steps: Record<string, Step>
@@ -62,7 +64,28 @@ export function dispose(owner: Owner): void {
   }
 }
 
+const SESSION_COMMAND = /^plugin:(http\|fetch|mr-auth\|)/
+const CLIENT_ERRORS = ['ModrinthApiError', 'ModrinthServerError']
+const CODE_ERRORS = ['TypeError', 'SyntaxError', 'ReferenceError', 'RangeError']
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function clientError(e: unknown): Error {
+  const { name, statusCode, originalError } = (e ?? {}) as { name?: unknown; statusCode?: unknown; originalError?: { name?: unknown } }
+  if (typeof statusCode === 'number') return new RequestError(statusCode, message(e))
+  const fromNetwork = CLIENT_ERRORS.includes(String(name)) && !CODE_ERRORS.includes(String(originalError?.name))
+  return fromNetwork ? new RequestError(0, message(e)) : new Error(message(e))
+}
+
+function removable(owner: Owner, stop: () => void): () => void {
+  const once = () => {
+    const index = owner.disposers.indexOf(once)
+    if (index >= 0) owner.disposers.splice(index, 1)
+    stop()
+  }
+  owner.disposers.push(once)
+  return once
+}
 
 function withoutCredentials(key: string): string {
   if (key === CLIENT_KEY) throw new Error('the client of the app is only reachable through callClient')
@@ -126,6 +149,7 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       return services.store.get(optionKey(owner.module, name)) === '1'
     },
     answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void {
+      if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not answered by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.answerIpc(command, answer, label))
     },
@@ -153,15 +177,14 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       }, () => services.win.performance.now())
     },
     wrapGlobal(name: string, wrap: (real: unknown) => unknown): void {
+      if (name === 'fetch') throw new Error('window.fetch can carry the session of the app and is not wrapped by modules')
       add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${e instanceof Error ? e.message : String(e)})`)))
     },
     markData(name: string, compute: () => DataMark | null): void {
       add(markData(services.win, services.watch, name, compute, services.errors))
     },
     addStyle(css: string): () => void {
-      const remove = services.styles.add(css)
-      add(remove)
-      return remove
+      return removable(owner, services.styles.add(css))
     },
   }
 }
@@ -225,7 +248,7 @@ interface Auth {
   user?: { value?: { id?: unknown; username?: unknown; avatar_url?: unknown } | null }
 }
 
-function readRoute(vue: VueCapture): AppRoute {
+export function readRoute(vue: VueCapture): AppRoute {
   const raw = globalProperties(vue).$router?.currentRoute?.value ?? {}
   const params: Record<string, string> = {}
   for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
@@ -248,14 +271,16 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
   const label = `${owner.module}/${owner.strategy}`
   const rootClasses = new Set<string>()
   const report = (text: string) => services.report(`${owner.module}: ${text}`)
+  const failedLoads = new Set<string>()
   const client = () => services.vue.rootProvide<AppClient>(CLIENT_KEY)
   const send = async (name: string, request: () => unknown): Promise<unknown> => {
-    if (services.rateLimit.paused()) throw new Error(`${name} not sent, Modrinth asked to wait`)
+    if (services.rateLimit.paused()) throw new RequestError(429, `${name} not sent, Modrinth asked to wait`)
     try {
       return await request()
     } catch (e) {
-      if ((e as { statusCode?: unknown } | null)?.statusCode === 429) services.rateLimit.pause()
-      throw new Error(message(e))
+      const error = clientError(e)
+      if (error instanceof RequestError && error.status === 429) services.rateLimit.pause()
+      throw error
     }
   }
   return {
@@ -267,7 +292,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return services.vue.componentProvide<T>(withoutCredentials(key))
     },
     island(spec: IslandSpec): Island {
-      const island = createIsland(services.win, services.watch, () => readRoute(services.vue).path, report, spec)
+      const island = createIsland(services.win, services.watch, services.pageLoad, () => readRoute(services.vue).path, report, spec)
       add(island.remove)
       return island
     },
@@ -328,6 +353,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const target = client()
       if (typeof target?.request !== 'function') throw new Error('client has no request')
       return send(name, () => target.request?.(path, { api: 'labrinth', version: 2, method }))
+    },
+    loadFailed(what: string, e: unknown): void {
+      if (isOutage(e) || failedLoads.has(what)) return
+      failedLoads.add(what)
+      report(`${what} not loaded (${e instanceof TypeError ? 'the answer has an unexpected form' : message(e)})`)
     },
     unavailable: (reason: string) => services.unavailable(owner.module, reason),
     islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island {
@@ -440,9 +470,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       else services.store.remove(key)
     },
     after(ms: number, fn: () => void): () => void {
-      const timer = services.win.setTimeout(fn, ms)
-      const stop = () => services.win.clearTimeout(timer)
-      add(stop)
+      const stop = removable(owner, () => services.win.clearTimeout(timer))
+      const timer = services.win.setTimeout(() => {
+        stop()
+        fn()
+      }, ms)
       return stop
     },
     markAttribute(find: () => Element[], name: string, value: string): void {

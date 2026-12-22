@@ -1,5 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
-import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
+import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
@@ -11,11 +11,12 @@ import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
-import { SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
+import { hasProblem, SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
 import { coverCards } from './ui/card.ts'
 import { installNavEntry, type NavEntry } from './ui/nav.ts'
+import { watchPageLoad } from './page-load.ts'
 import { createPanel } from './ui/panel.ts'
 import { readUpdate, showUpdatePrompt } from './update.ts'
 import { installVueCapture } from './vue-capture.ts'
@@ -26,6 +27,7 @@ const IPC_TEXT = 'Skipped: requests of the app cannot be filtered right now.'
 const ERROR_TEXT = 'Skipped: this module stopped after an error.'
 const PAINT_WAIT_MS = 1000
 const IDLE_WAIT_MS = 1000
+const LATE_NOTICE_MS = 500
 const LAYOUT_WAIT_MS = 15000
 
 interface ModuleState {
@@ -119,10 +121,16 @@ function run(win: Window, rawFacts: unknown): void {
     ipcInactive: false,
   }
   const reportLines: string[] = []
+  let lateNotice = 0
   const report = (line: string) => {
     if (reportLines.includes(line)) return
     reportLines.push(line)
-    if (life.readyAt !== null) refreshUi()
+    if (life.readyAt === null) return
+    refreshUi()
+    if (!lateNotice) lateNotice = win.setTimeout(() => {
+      lateNotice = 0
+      showNotice(noticeContent())
+    }, LATE_NOTICE_MS)
   }
   const states: ModuleState[] = modules.map((entry) => ({
     entry,
@@ -246,7 +254,7 @@ function run(win: Window, rawFacts: unknown): void {
   const notice = createNotice(win, store, facts.appVersion, BUNDLE_VERSION, () => panel.open())
 
   const refreshUi = () => {
-    nav?.setAttention(life.ipcInactive || states.some((s) => runState(s).kind === 'skipped'))
+    nav?.setAttention(life.ipcInactive || states.map(runState).some((r) => r.kind === 'skipped' || hasProblem(r)))
     panel.refresh()
   }
 
@@ -417,7 +425,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (life.readyAt !== null) refreshUi()
   }
   const rateLimit = createRateLimit()
-  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, pageLoad: watchPageLoad(win.document, filter, () => readRoute(vue).path), styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
   services = svc
   life.firstCheck = cache === null
 
@@ -484,6 +492,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   const checkAll = async () => {
     await delay(win, 0)
+    globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged())
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
     const live = states.filter((s) => s.enabled)
     const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>

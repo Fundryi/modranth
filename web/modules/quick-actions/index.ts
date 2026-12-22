@@ -61,6 +61,10 @@ function ready(api: ReadyApi): void {
   const failed = (step: string) => {
     lastError = `${step} failed`
   }
+  const notLoaded = (what: string, e: unknown) => {
+    failed(what)
+    api.loadFailed(what, e)
+  }
 
   const currentAccount = (): Account | null => {
     const id = api.user()?.id ?? null
@@ -115,9 +119,9 @@ function ready(api: ReadyApi): void {
     const { ref } = menu.place
     const [project, collections, follows] = await Promise.allSettled([projectIds.get(ref) ?? loadProjectId(api.publicApi, ref), loadCollections(api, menu.account.id), menu.account.follows ?? loadFollows(api, menu.account.id)])
     if (follows.status === 'fulfilled') menu.account.follows ??= follows.value
-    else failed('follows')
-    if (collections.status === 'rejected') failed('collections')
-    if (project.status === 'rejected') failed('project')
+    else notLoaded('follows', follows.reason)
+    if (collections.status === 'rejected') notLoaded('collections', collections.reason)
+    if (project.status === 'rejected') notLoaded('project', project.reason)
     if (open !== menu) return
     if (project.status === 'fulfilled') {
       projectIds.set(ref, project.value)

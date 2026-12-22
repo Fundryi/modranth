@@ -11,13 +11,17 @@ export interface RateLimit {
   pause(seconds?: number): void
 }
 
-export class PublicApiError extends Error {
+const OUTAGE_STATUS = [0, 401, 403, 404, 408, 429]
+
+export class RequestError extends Error {
   readonly status: number
-  constructor(status: number, path: string) {
-    super(`api.modrinth.com answered ${status} for ${path}`)
+  constructor(status: number, text: string) {
+    super(text)
     this.status = status
   }
 }
+
+export const isOutage = (e: unknown): boolean => e instanceof RequestError && (e.status >= 500 || OUTAGE_STATUS.includes(e.status))
 
 export function createRateLimit(): RateLimit {
   let until = 0
@@ -32,12 +36,18 @@ export function createRateLimit(): RateLimit {
 export function createPublicApi(limit: RateLimit): PublicApi {
   const entries = new Map<string, { at: number; answer: Promise<unknown> }>()
 
+  const refused = (status: number, path: string) => new RequestError(status, `api.modrinth.com answered ${status} for ${path}`)
   const request = async (path: string): Promise<unknown> => {
-    if (limit.paused()) throw new PublicApiError(429, path)
-    const response = await fetch(BASE + path, { credentials: 'omit' })
+    if (limit.paused()) throw refused(429, path)
+    const response = await fetch(BASE + path, { credentials: 'omit' }).catch((e: unknown) => {
+      throw new RequestError(0, e instanceof Error ? e.message : String(e))
+    })
     if (response.status === 429) limit.pause(['X-Ratelimit-Reset', 'Retry-After'].map((name) => Number(response.headers.get(name))).find((seconds) => seconds > 0))
-    if (!response.ok) throw new PublicApiError(response.status, path)
-    return response.json()
+    if (!response.ok) throw refused(response.status, path)
+    return response.json().catch((e: unknown) => {
+      if (e instanceof SyntaxError) throw e
+      throw new RequestError(0, e instanceof Error ? e.message : String(e))
+    })
   }
 
   const get = <T>(path: string): Promise<T> => {
@@ -60,7 +70,11 @@ export function createPublicApi(limit: RateLimit): PublicApi {
     async getMany<T>(path: string, ids: readonly string[], chunk = 100): Promise<T[]> {
       const unique = [...new Set(ids)]
       const lists: T[][] = []
-      for (let i = 0; i < unique.length; i += chunk) lists.push(await get<T[]>(`${path}?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + chunk)))}`))
+      for (let i = 0; i < unique.length; i += chunk) {
+        const list = await get<T[]>(`${path}?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + chunk)))}`)
+        if (!Array.isArray(list)) throw new Error('answer is not a list')
+        lists.push(list)
+      }
       return lists.flat()
     },
   }

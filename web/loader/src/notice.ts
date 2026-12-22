@@ -53,13 +53,13 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
 
   return {
     show(content) {
+      const all = [...content.lines, ...(content.hint ? [content.hint] : [])]
+      if (card && all.join('\n') === lines.join('\n')) return
       hide()
       suppressed = false
       if (content.lines.length === 0) return
-      const all = [...content.lines, ...(content.hint ? [content.hint] : [])]
-      const text = all.join('\n')
       const dismissed = readDismissed(store.get(KEY.noticeDismissed), appVersion, bundleVersion)
-      if (!content.alwaysShow && dismissed.notices.includes(text)) {
+      if (!content.alwaysShow && content.lines.every((line) => dismissed.notices.includes(line))) {
         suppressed = true
         return
       }
@@ -76,7 +76,7 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
           card = null
           lines = []
           if (content.alwaysShow) return
-          dismissed.notices.push(text)
+          dismissed.notices = [...new Set([...dismissed.notices, ...content.lines])]
           store.set(KEY.noticeDismissed, JSON.stringify(dismissed))
         },
       })

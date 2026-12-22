@@ -50,13 +50,14 @@ export async function fetchModpacks(api: PublicApi, project: Project): Promise<M
   if (!hasType(project, PACKABLE_TYPES)) return []
   const filter = `compatible_dependency_project_ids = \`${project.id}\` AND project_types = \`modpack\``
   const answer = await api.get<{ hits: Modpack[] }>(`/v2/search?index=downloads&limit=${MODPACK_LIMIT}&new_filters=${encodeURIComponent(filter)}`)
+  if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
   return answer.hits
 }
 
 export async function fetchDecompilerLinks(api: PublicApi, project: Project, route: string, versionId: string): Promise<Links | null> {
   if (!hasType(project, JAR_TYPES)) return null
   const base = `/v2/project/${encodeURIComponent(route)}/version`
-  const version = versionId ? await api.get<Version>(`${base}/${encodeURIComponent(versionId)}`) : (await api.get<Version[]>(`${base}?include_changelog=false&limit=1`))[0]
+  const [version] = versionId ? [await api.get<Version>(`${base}/${encodeURIComponent(versionId)}`)] : await api.get<Version[]>(`${base}?include_changelog=false&limit=1`)
   const file = version?.files.find((f) => f.primary) ?? version?.files[0]
   if (!file || !file.filename.toLowerCase().endsWith('.jar')) return null
   return {

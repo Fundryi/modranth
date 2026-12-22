@@ -24,6 +24,7 @@ const SERVER = 'minecraft_java_server'
 
 export async function loadTags(api: PublicApi): Promise<Tags> {
   const [loaders, categories, versions] = await Promise.all([api.get<Tags['loaders']>('/v2/tag/loader'), api.get<Tags['categories']>('/v2/tag/category'), api.get<Tags['versions']>('/v2/tag/game_version')])
+  if (![loaders, categories, versions].every(Array.isArray)) throw new Error('tags are not lists')
   return { loaders, categories, versions }
 }
 
