@@ -44,7 +44,8 @@ export function statusLine(appVersion: string, stopped: StopReason | null, runs:
   const skipped = runs.filter((r) => r.kind === 'skipped').length
   if (skipped > 0) return { text: `${app} · ${moduleCount(skipped)} skipped`, warn: true }
   const active = runs.filter((r) => r.kind === 'active').length
-  if (active === 0 && runs.some((r) => r.kind === 'unavailable')) return { text: `${app} · no module running`, warn: false }
+  const unavailable = runs.filter((r) => r.kind === 'unavailable').length
+  if (unavailable > 0) return { text: `${app} · ${active === 0 ? 'no module' : moduleCount(active)} running, ${unavailable} not available`, warn: false }
   if (active === 0) return { text: `${app} · all modules are turned off`, warn: false }
   return { text: `${app} · ${active === runs.length ? 'all modules' : moduleCount(active)} running`, warn: false }
 }

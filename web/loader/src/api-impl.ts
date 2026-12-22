@@ -4,6 +4,7 @@ import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
+import type { PageLoad } from './page-load.ts'
 import { pinComputed } from './pin.ts'
 import { isOutage, RequestError, type RateLimit } from './public-api.ts'
 import { optionKey, optionText, readOption, type OptionValue, type Store } from './settings.ts'
@@ -33,6 +34,7 @@ export interface Services {
   filter: FetchFilter | null
   media: MediaShim | null
   watch: DomWatch
+  pageLoad: PageLoad
   styles: StyleService
   vue: VueCapture
   steps: Record<string, Step>
@@ -225,7 +227,7 @@ interface Auth {
   user?: { value?: { id?: unknown; username?: unknown; avatar_url?: unknown } | null }
 }
 
-function readRoute(vue: VueCapture): AppRoute {
+export function readRoute(vue: VueCapture): AppRoute {
   const raw = globalProperties(vue).$router?.currentRoute?.value ?? {}
   const params: Record<string, string> = {}
   for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
@@ -269,7 +271,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return services.vue.componentProvide<T>(withoutCredentials(key))
     },
     island(spec: IslandSpec): Island {
-      const island = createIsland(services.win, services.watch, () => readRoute(services.vue).path, report, spec)
+      const island = createIsland(services.win, services.watch, services.pageLoad, () => readRoute(services.vue).path, report, spec)
       add(island.remove)
       return island
     },

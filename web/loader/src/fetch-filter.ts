@@ -8,6 +8,7 @@ export interface FetchFilter {
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
   answerHttp(url: string, body: unknown, owner: string): () => void
   onIpcSeen(fn: () => void): void
+  onIpc(fn: (command: string, response: Promise<Response>) => void): void
 }
 
 const IPC_URL = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/([^?#]*)/
@@ -55,6 +56,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const ipc = new Map<string, IpcHandler[]>()
   const http = new Map<string, HttpHandler[]>()
   const seenListeners: Array<() => void> = []
+  const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
 
   const answerFor = (input: unknown, init: unknown): Response | null => {
     const url = requestUrl(input)
@@ -108,7 +110,14 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       stats.errors.push('fetch: ' + (e instanceof Error ? e.message : String(e)))
     }
     if (synthetic) return Promise.resolve(synthetic)
-    return realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
+    const response = realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
+    try {
+      const command = ipcCommand(requestUrl(input))
+      if (command !== null) for (const fn of callListeners) fn(command, response)
+    } catch (e) {
+      stats.errors.push('fetch: ' + (e instanceof Error ? e.message : String(e)))
+    }
+    return response
   }
   win.fetch = wrapped as typeof fetch
 
@@ -139,6 +148,9 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     onIpcSeen(fn) {
       if (stats.ipcSeen > 0) fn()
       else seenListeners.push(fn)
+    },
+    onIpc(fn) {
+      callListeners.push(fn)
     },
   }
 }

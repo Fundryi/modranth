@@ -1,5 +1,6 @@
 import type { Island, IslandPlace, IslandSpec, IslandsSpec, KeyedPlace } from './api.ts'
 import type { DomWatch } from './observer.ts'
+import type { PageLoad } from './page-load.ts'
 
 export const MISSING_AFTER_MS = 10000
 
@@ -68,7 +69,7 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
   }
 }
 
-export function createIsland(win: Window, watch: DomWatch, path: () => string, report: (message: string) => void, spec: IslandSpec): Island {
+export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, path: () => string, report: (message: string) => void, spec: IslandSpec): Island {
   let removed = false
   let missing: { text: string; path: string; timer: number } | null = null
   const reportOnce = oncePerText(report)
@@ -78,15 +79,18 @@ export function createIsland(win: Window, watch: DomWatch, path: () => string, r
     const at = path()
     if (missing && missing.text === text && missing.path === at) return
     if (missing) win.clearTimeout(missing.timer)
-    if (text === null) {
-      missing = null
-      return
-    }
-    const entry = { text, path: at, timer: win.setTimeout(() => {
+    missing = text === null ? null : { text, path: at, timer: 0 }
+    startTimer()
+  }
+  const startTimer = () => {
+    const entry = missing
+    if (!entry) return
+    win.clearTimeout(entry.timer)
+    if (!pageLoad.settled()) return
+    entry.timer = win.setTimeout(() => {
       update(false)
-      if (missing === entry) reportOnce(text)
-    }, MISSING_AFTER_MS) }
-    missing = entry
+      if (missing === entry) reportOnce(entry.text)
+    }, MISSING_AFTER_MS)
   }
   const update = (force: boolean) => {
     if (removed) return
@@ -101,12 +105,14 @@ export function createIsland(win: Window, watch: DomWatch, path: () => string, r
     }
   }
   const stop = watch.onChange(() => update(false))
+  const stopPageLoad = pageLoad.onChange(startTimer)
   update(false)
   return {
     refresh: () => update(true),
     remove() {
       removed = true
       stop()
+      stopPageLoad()
       watchMissing(null)
       slot.empty()
     },

@@ -1,5 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
-import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
+import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
@@ -16,6 +16,7 @@ import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registra
 import { installStyles } from './styles.ts'
 import { coverCards } from './ui/card.ts'
 import { installNavEntry, type NavEntry } from './ui/nav.ts'
+import { watchPageLoad } from './page-load.ts'
 import { createPanel } from './ui/panel.ts'
 import { readUpdate, showUpdatePrompt } from './update.ts'
 import { installVueCapture } from './vue-capture.ts'
@@ -424,7 +425,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (life.readyAt !== null) refreshUi()
   }
   const rateLimit = createRateLimit()
-  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, pageLoad: watchPageLoad(filter, () => readRoute(vue).path), styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
   services = svc
   life.firstCheck = cache === null
 

@@ -268,7 +268,7 @@ Only two modules act on the account. `notifications` reads the inbox and marks e
 
 **Clean-up.** Everything a module registers through the API belongs to it and is removed in reverse order when its strategy ends: elements, styles, listeners, shortcuts, timers, answers, attributes. A strategy ends when another one is chosen, when `ready` throws, or when the IPC filter fails. A module the user switches off is not registered at all after the reload, so the page is stock for that feature. Its stored values stay for the next time.
 
-**Elements in the page.** `island` keeps one element of ours at a place the module names, `islands` one at each of many places. They are put back when Vue drops them and removed when the place is gone. A place that stays missing on a loaded page for 10 seconds is reported once.
+**Elements in the page.** `island` keeps one element of ours at a place the module names, `islands` one at each of many places. They are put back when Vue drops them and removed when the place is gone. A place that stays missing for 10 seconds is reported once. The time runs only while the page of the app is settled: not while one of its page data commands (`plugin:cache|get_project` and the like) is running, and not when the last one failed for this page. If the loader cannot see those commands, the time runs always.
 
 **Not available here.** When the machine lacks something a module needs, such as the translator of the web view, the module calls `unavailable(reason)`. The panel shows the reason; there is no notice and no dot, because nothing is broken.
 
