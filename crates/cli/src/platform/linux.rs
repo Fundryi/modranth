@@ -17,15 +17,18 @@ use crate::failure::{Code, Failure, IoContext};
 pub use links::{Links, clean_up, status_lines, unlink};
 
 pub const HOOK_FILE: &str = "libmodranth.so";
+pub const PROGRAM_FILE: &str = "modranth";
+pub const ASSET: &str = "modranth-linux-x64";
+pub const NO_OUTPUT: &str = "/dev/null";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
-pub const APP_ARG: &str = "file";
 pub const APP_HELP: &str = "\
   --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
-pub const START_ONCE: &str = "start the Modrinth App once from the menu";
+pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, type modranth in a\n\
+     new terminal.";
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
 const APP_BINARY: &str = "ModrinthApp";
@@ -268,9 +271,25 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
     home.join(HOOK_FILE)
 }
 
-pub fn is_app_folder(_folder: &Path, _app: &Path) -> bool {
+pub fn curl() -> &'static str {
+    "curl"
+}
+
+pub fn allow_running(program: &Path) -> io::Result<()> {
+    fs::set_permissions(program, fs::Permissions::from_mode(0o755))
+}
+
+pub fn discard(program: &Path) -> io::Result<()> {
+    fs::remove_file(program)
+}
+
+pub fn sweep() {}
+
+pub fn has_own_window() -> bool {
     false
 }
+
+pub fn wait_for_key() {}
 
 pub fn check_policy() -> Result<(), Failure> {
     Ok(())

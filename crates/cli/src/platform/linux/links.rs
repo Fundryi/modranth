@@ -1,20 +1,27 @@
 use std::ffi::{CString, c_char, c_int};
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
 use super::entry::{self, ID, LINK_TYPE, Launch, PACK_ID, PACK_TYPE};
-use super::{config_home, data_home, defaults, extract, is_image};
+use super::{PROGRAM_FILE, absolute_variable, config_home, data_home, defaults, extract, is_image};
+use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
 use crate::platform::Unlinked;
 
 pub const ICON_FILE: &str = "app-icon.png";
 const ICON_IN_IMAGE: &str = "usr/share/icons/hicolor/256x256@2/apps/ModrinthApp.png";
-const KINDS: [(&str, &str); 2] = [("links", LINK_TYPE), ("packs", PACK_TYPE)];
+const KINDS: [(&str, &str); 2] = [
+    ("modrinth:// links", LINK_TYPE),
+    (".mrpack files", PACK_TYPE),
+];
+
+type Note = (String, String);
 
 struct Places {
     applications: PathBuf,
@@ -22,6 +29,7 @@ struct Places {
     pack: PathBuf,
     cache: PathBuf,
     defaults: PathBuf,
+    command: PathBuf,
 }
 
 impl Places {
@@ -34,6 +42,10 @@ impl Places {
             cache: applications.join("mimeinfo.cache"),
             applications,
             defaults: config_home().ok_or_else(missing)?.join("mimeapps.list"),
+            command: absolute_variable("HOME")
+                .ok_or_else(missing)?
+                .join(".local/bin")
+                .join(PROGRAM_FILE),
         })
     }
 }
@@ -58,31 +70,38 @@ fn entry_state(path: &Path) -> Result<EntryState, Failure> {
 struct Entry {
     path: PathBuf,
     text: String,
-    note: &'static str,
-    write: bool,
-    first: bool,
+    part: Part,
+    edited: bool,
 }
 
 impl Entry {
-    fn plan(path: &Path, kind: &str, text: String, launch: &Launch) -> Result<Self, Failure> {
+    fn is_written(&self) -> bool {
+        self.part.action != Action::Keep
+    }
+
+    fn plan(
+        path: &Path,
+        kind: &'static str,
+        text: String,
+        launch: &Launch,
+    ) -> Result<Self, Failure> {
         let state = entry_state(path)?;
-        let first = matches!(state, EntryState::Absent);
-        let (write, note) = match state {
-            EntryState::Absent => (true, "place"),
+        let (action, edited) = match state {
+            EntryState::Absent => (Action::Place, false),
             EntryState::Foreign => {
                 return Err(Failure::new(
                     Code::ForeignFile,
                     format!(
                         "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and run this again to let modranth place its own {kind}.",
+                         Move it to another folder and run this again to let modranth place its own entry.",
                         path.display()
                     ),
                 ));
             }
-            EntryState::Ours(data) if data == text.as_bytes() => (false, "keep (up to date)"),
-            EntryState::Ours(data) if entry::is_untouched(&data) => (true, "replace"),
+            EntryState::Ours(data) if data == text.as_bytes() => (Action::Keep, false),
+            EntryState::Ours(data) if entry::is_untouched(&data) => (Action::Replace, false),
             EntryState::Ours(data) if launch.is_used_by(&String::from_utf8_lossy(&data)) => {
-                (false, "keep (with your own changes)")
+                (Action::Keep, true)
             }
             EntryState::Ours(_) => {
                 return Err(Failure::new(
@@ -98,9 +117,8 @@ impl Entry {
         Ok(Self {
             path: path.to_path_buf(),
             text,
-            note,
-            write,
-            first,
+            part: Part::new(kind, action, path.display().to_string()),
+            edited,
         })
     }
 }
@@ -108,9 +126,12 @@ impl Entry {
 pub struct Links {
     places: Places,
     entries: [Entry; 2],
-    icon: Option<(PathBuf, Vec<u8>)>,
+    icon: Option<(Part, PathBuf, Vec<u8>)>,
+    command: Part,
+    command_target: PathBuf,
     add_defaults: Vec<String>,
-    notes: Vec<(&'static str, String)>,
+    default_parts: Vec<Part>,
+    notes: Vec<Note>,
     record: Value,
 }
 
@@ -126,42 +147,99 @@ impl Links {
         let icon = is_image(app)
             .then(|| extract(app, ICON_IN_IMAGE))
             .flatten()
-            .map(|data| (home.join(ICON_FILE), data));
+            .map(|data| -> Result<_, Failure> {
+                let path = home.join(ICON_FILE);
+                Ok((Part::file("the icon", &path, &data)?, path, data))
+            })
+            .transpose()?;
         let icon_name = match &icon {
-            Some((path, _)) => path.to_string_lossy(),
+            Some((_, path, _)) => path.to_string_lossy(),
             None => "ModrinthApp".into(),
         };
         let menu_text = launch.menu_entry(&icon_name)?;
         let pack_text = launch.pack_entry(&icon_name)?;
         let entries = [
-            Entry::plan(&places.menu, "menu entry", menu_text, &launch)?,
-            Entry::plan(&places.pack, "entry for .mrpack files", pack_text, &launch)?,
+            Entry::plan(&places.menu, "the menu entry", menu_text, &launch)?,
+            Entry::plan(
+                &places.pack,
+                "the entry for .mrpack files",
+                pack_text,
+                &launch,
+            )?,
         ];
 
-        let mut notes = Vec::new();
+        let mut notes: Vec<Note> = entries
+            .iter()
+            .filter(|entry| entry.edited)
+            .map(|entry| {
+                (
+                    format!("Your own changes to {} were kept.", entry.part.name),
+                    entry.part.place.clone(),
+                )
+            })
+            .collect();
+        let command_target = home.join(PROGRAM_FILE);
+        let command_action = match fs::read_link(&places.command) {
+            Ok(target) if target == command_target => Action::Keep,
+            _ if places.command.symlink_metadata().is_err() => Action::Place,
+            _ => {
+                notes.push((
+                    "The command modranth belongs to another program, so it was left alone."
+                        .to_owned(),
+                    places.command.display().to_string(),
+                ));
+                Action::Keep
+            }
+        };
+        let command = Part::new(
+            "the command modranth",
+            command_action,
+            places.command.display().to_string(),
+        );
+        if !on_path(&places.command) {
+            notes.push((
+                "To type only modranth in a terminal, log out and in again, or add ~/.local/bin to your PATH.".to_owned(),
+                String::new(),
+            ));
+        }
         let mut add_defaults = Vec::new();
+        let mut default_parts = Vec::new();
         let text = read_text(&places.defaults)?;
+        let record_lost = old.is_none()
+            && entries
+                .iter()
+                .any(|entry| entry.part.action != Action::Place);
         let mut ours: Vec<String> = strings(old, "defaults")
+            .chain(
+                KINDS
+                    .iter()
+                    .filter(|_| record_lost)
+                    .map(|(_, kind)| (*kind).to_owned()),
+            )
             .filter(|kind| defaults::has_our_line(&text, kind))
             .collect();
         let blocked = blocked(&places.defaults);
         let mut unset = Vec::new();
         for (label, kind) in KINDS {
+            let name = if kind == LINK_TYPE {
+                "the opening of modrinth:// links"
+            } else {
+                "the opening of .mrpack files"
+            };
+            let place = places.defaults.display().to_string();
             let own = defaults::handler(&text, kind);
             let other = match (current_handler(kind), &own) {
                 (Handler::Found(id), _) if !is_our_id(&id) => Some(id),
                 (_, Some(id)) if !is_our_id(id) => Some(id.clone()),
                 (_, Some(_)) => {
-                    notes.push((label, "keep (up to date)".to_owned()));
+                    default_parts.push(Part::new(name, Action::Keep, place));
                     continue;
                 }
                 (Handler::Unknown, None) if blocked.is_none() => {
                     notes.push((
-                        label,
+                        format!("This system does not tell which program opens {label}, so that was not set."),
                         format!(
-                            "not set, xdg-mime cannot tell which program opens them. To open them with\n           \
-                             modranth, add this line below [Default Applications] in\n           {}:\n           {}",
-                            places.defaults.display(),
+                            "To open them with modranth, add this line below [Default Applications] in\n  {place}:\n  {}",
                             defaults::our_line(kind)
                         ),
                     ));
@@ -170,33 +248,33 @@ impl Links {
                 _ => None,
             };
             if let Some(id) = other {
+                let program = if id.is_empty() { "no program" } else { &id };
                 notes.push((
-                    label,
+                    format!("{label} still open with {program}, as set on this system."),
                     format!(
-                        "keep {}, as set on this system. To open them with modranth:\n           xdg-mime default \"{}\" {kind}",
-                        if id.is_empty() { "no program" } else { &id },
+                        "To open them with modranth: xdg-mime default \"{}\" {kind}",
                         entry::handler_for(kind)
                     ),
                 ));
             } else if blocked.is_some() {
                 unset.push((label, kind));
             } else {
-                notes.push((
-                    label,
-                    format!("add a line to {}", places.defaults.display()),
-                ));
+                default_parts.push(Part::new(name, Action::Place, place));
                 add_defaults.push(kind.to_owned());
                 ours.push(kind.to_owned());
             }
         }
         if let Some(why) = blocked.filter(|_| !unset.is_empty()) {
-            notes.push(("defaults", unset_note(&places.defaults, why, &unset)));
+            notes.push((
+                "Links and packs do not open with modranth: the settings file for that cannot be changed.".to_owned(),
+                unset_note(&places.defaults, why, &unset),
+            ));
         }
         if std::env::var_os("LD_PRELOAD").is_some_and(|v| !v.is_empty()) {
             notes.push((
-                "note",
                 "LD_PRELOAD is set here. The menu entry replaces it for the Modrinth App."
                     .to_owned(),
+                String::new(),
             ));
         }
 
@@ -207,7 +285,15 @@ impl Links {
                 created.push(path);
             }
         };
-        if entries.iter().any(|entry| entry.write) {
+        if command.action == Action::Place {
+            places
+                .command
+                .parent()
+                .into_iter()
+                .flat_map(missing_folders)
+                .for_each(&mut create);
+        }
+        if entries.iter().any(Entry::is_written) {
             if !places.cache.exists() {
                 create(&places.cache);
             }
@@ -235,22 +321,28 @@ impl Links {
             places,
             entries,
             icon,
+            command,
+            command_target,
             add_defaults,
+            default_parts,
             notes,
             record,
         })
     }
 
-    pub fn lines(&self) -> Vec<String> {
-        let entries = ["menu", "opener"].into_iter().zip(&self.entries);
-        entries
-            .map(|(label, e)| format!("{label:<9}{}: {}", e.note, e.path.display()))
-            .chain(
-                self.notes
-                    .iter()
-                    .map(|(label, note)| format!("{label:<9}{note}")),
-            )
+    pub fn parts(&self) -> Vec<&Part> {
+        let icon = self.icon.iter().map(|(part, _, _)| part);
+        self.entries
+            .iter()
+            .map(|entry| &entry.part)
+            .chain(icon)
+            .chain([&self.command])
+            .chain(&self.default_parts)
             .collect()
+    }
+
+    pub fn notes(&self) -> &[Note] {
+        &self.notes
     }
 
     pub fn record(&self) -> Value {
@@ -258,15 +350,22 @@ impl Links {
     }
 
     pub fn apply(&self) -> Result<(), Failure> {
-        if let Some((path, data)) = &self.icon {
+        if let Some((_, path, data)) = &self.icon {
             write_atomic(path, data)?;
         }
+        if self.command.action == Action::Place {
+            let path = &self.places.command;
+            if let Some(folder) = path.parent() {
+                fs::create_dir_all(folder).at("create", folder)?;
+            }
+            symlink(&self.command_target, path).at("create", path)?;
+        }
         let folder = &self.places.applications;
-        for entry in self.entries.iter().filter(|entry| entry.write) {
+        for entry in self.entries.iter().filter(|entry| entry.is_written()) {
             fs::create_dir_all(folder).at("create", folder)?;
             write_atomic(&entry.path, entry.text.as_bytes())?;
         }
-        if self.entries.iter().any(|entry| entry.write) {
+        if self.entries.iter().any(Entry::is_written) {
             refresh(folder);
         }
         if !self.add_defaults.is_empty() {
@@ -280,23 +379,33 @@ impl Links {
     }
 
     pub fn roll_back(&self, home: &Path, files: &[&Path]) -> bool {
-        if !self.entries.iter().all(|entry| entry.first) {
+        if !self
+            .entries
+            .iter()
+            .all(|entry| entry.part.action == Action::Place)
+        {
             return false;
         }
-        let icon = self.icon.iter().map(|(path, _)| path.as_path());
+        let icon = self.icon.iter().map(|(_, path, _)| path.as_path());
         for path in files.iter().copied().chain(icon) {
             let _ = fs::remove_file(path);
         }
         let _ = fs::remove_dir(home);
-        let unlinked = unlink(Some(&self.record), false).is_ok_and(|u| u.kept.is_none());
+        let unlinked = unlink(home, Some(&self.record), false).is_ok_and(|u| u.kept.is_none());
         clean_up(Some(&self.record), false);
         unlinked && files.iter().all(|path| !path.exists())
     }
 }
 
-pub fn unlink(record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
+pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
     let places = Places::find()?;
     let mut done = Unlinked::default();
+    if fs::read_link(&places.command).is_ok_and(|target| target == home.join(PROGRAM_FILE)) {
+        if !dry_run {
+            fs::remove_file(&places.command).at("delete", &places.command)?;
+        }
+        done.lines.push(places.command.display().to_string());
+    }
     let mut stale_cache = places.cache.exists()
         && strings(record, "created").any(|path| Path::new(&path) == places.cache);
     for path in [&places.menu, &places.pack] {
@@ -372,8 +481,10 @@ pub fn unlink(record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure
 }
 
 pub fn clean_up(record: Option<&Value>, dry_run: bool) -> Vec<String> {
-    strings(record, "created")
-        .map(PathBuf::from)
+    let mut created: Vec<PathBuf> = strings(record, "created").map(PathBuf::from).collect();
+    created.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
+    created
+        .into_iter()
         .filter_map(|path| {
             if dry_run {
                 path.exists()
@@ -510,6 +621,13 @@ fn current_handler(kind: &str) -> Handler {
         }
         _ => Handler::Unknown,
     }
+}
+
+fn on_path(command: &Path) -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    command
+        .parent()
+        .is_some_and(|folder| std::env::split_paths(&path).any(|item| item == folder))
 }
 
 fn is_our_id(id: &str) -> bool {

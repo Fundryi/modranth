@@ -74,7 +74,7 @@ impl Links {
         vec![&self.path, &self.entry]
     }
 
-    pub fn notes(&self) -> &[(&'static str, String)] {
+    pub fn notes(&self) -> &[(String, String)] {
         &[]
     }
 

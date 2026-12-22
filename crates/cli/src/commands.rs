@@ -56,7 +56,7 @@ impl Part {
         }
     }
 
-    fn file(name: &'static str, path: &Path, wanted: &[u8]) -> Result<Self, Failure> {
+    pub fn file(name: &'static str, path: &Path, wanted: &[u8]) -> Result<Self, Failure> {
         let action = match read_if_present(path)? {
             None => Action::Place,
             Some(data) if data == wanted => Action::Keep,
@@ -191,8 +191,11 @@ impl Plan {
         for part in self.parts() {
             println!("{}", part.line());
         }
-        for (label, note) in self.links.notes() {
-            println!("  {label:<9}{note}");
+        for (note, detail) in self.links.notes() {
+            println!("{note}");
+            if !detail.is_empty() {
+                println!("  {detail}");
+            }
         }
     }
 
@@ -371,8 +374,8 @@ fn finish(options: &Options, plan: &Plan) {
         plan.print();
         return;
     }
-    for (label, note) in plan.links.notes() {
-        println!("{label}: {note}");
+    for (note, _) in plan.links.notes() {
+        println!("{note}");
     }
 }
 
@@ -399,7 +402,7 @@ pub fn state(options: &Options) -> State {
     let safe_start = home.join(SAFE_START_FILE).exists();
     let found = find_app(options, record.as_ref());
     let app = match &found {
-        Ok(app) => format!("{:<9}found", app.version.as_deref().unwrap_or("")),
+        Ok(app) => app_line(app),
         Err(failure) if failure.code == Code::AppNotFound => "not found".to_owned(),
         Err(failure) => failure.message.lines().next().unwrap_or("").to_owned(),
     };
@@ -628,6 +631,9 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     if remove.is_empty() && unlinked.lines.is_empty() && unlinked.kept.is_none() {
         if let Some(path) = foreign.first() {
             return Err(foreign_hook(path));
+        }
+        if !options.dry_run {
+            let _ = fs::remove_dir(home);
         }
         println!("modranth is not installed. Nothing was changed.");
         return Ok(());

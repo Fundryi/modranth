@@ -74,7 +74,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $built 'modranth.exe') -Destination (Join-Path $out 'modranth-windows-x64.exe')
     Copy-Item -LiteralPath (Join-Path $parts 'LICENSES.txt') -Destination (Join-Path $out 'LICENSES-windows.txt')
     foreach ($script in 'install.ps1', 'install.sh') {
-        if (Test-Path -LiteralPath "scripts\$script") { Copy-Item -LiteralPath "scripts\$script" -Destination $out }
+        Copy-Item -LiteralPath "scripts\$script" -Destination $out
     }
 
     foreach ($file in Get-ChildItem -LiteralPath $out -File) {
