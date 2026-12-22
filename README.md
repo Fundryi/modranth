@@ -1,46 +1,36 @@
 # modranth
 
-Optional patches for the [Modrinth App](https://github.com/modrinth/code) you already have installed. They stay in place when the app updates itself, and you can go back to the stock app at any time.
+Removes the ads from the [Modrinth App](https://github.com/modrinth/code) you already have installed, and can add new features to it. It stays when the app updates itself, and you can go back to the original app at any time.
 
 Not affiliated with or endorsed by Modrinth.
 
+**Download:** [Windows](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows-x64.exe) · [Linux](#linux) · [all versions](https://github.com/Fundryi/modranth/releases)
+
 ## What it does
 
-**Hides, on by default:** ads and ad consent prompts, Modrinth+ upgrade links, Modrinth Hosting (an option keeps it for your own servers), surveys and campaign banners. Hiding the news cards is possible too, but off by default.
+modranth is made of modules. Each has its own switch in the app: click the modranth button above the settings gear.
 
-**Adds, all twelve off by default:** themes and accent color, gallery image behind the project header, dependency list and graph, quick search (Ctrl+K), notifications inbox, project page cards, release activity, compare and decompile links, follow and save from the browse page, card order, translated descriptions, snowfall.
+**Removed from the start:** ads and ad consent questions, Modrinth+ upgrade links, Modrinth Hosting (Modrinth's paid servers), surveys and campaign banners. If you rent a server there, switch on "Keep Hosting for my own servers". The news cards can be hidden too.
 
-Every module has its own switch in the app: open the modranth button above the settings gear. If an app update breaks a module, it switches itself off and says so.
-
-## Platforms
-
-| Platform | State |
-|---|---|
-| Windows 11, x64 | Tested |
-| Linux, x64 (AppImage, deb) | Tested |
-| macOS | Planned |
-
-All tests ran without a Modrinth account, so the parts that need one (notifications, following and saving projects, the option that keeps Hosting for your own servers) are untested. Translation needs a web view that offers it; it was not available on the tested systems.
-
-There is no release to download yet; the links below work from the first one on.
+**Twelve extras, off until you switch them on:** themes and accent color, gallery image behind the project header, dependency list and graph, quick search (Ctrl+K), notifications inbox, project page cards, release activity, compare and decompile links, follow and save from the browse page, card order, translated descriptions, snowfall.
 
 ## Install
 
-**Windows**
+### Windows
 
 1. Download [modranth-windows-x64.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows-x64.exe).
 2. Double-click it, type `1` and press Enter. If the Modrinth App is open, close it when modranth asks you to.
 3. Start the Modrinth App as usual. You can delete the downloaded file.
 
-The program is not signed, so Windows may show "Windows protected your PC". Click "More info", then "Run anyway". With Smart App Control on, Windows would refuse to start the app with modranth in it, so modranth stops and says so.
-
-Or in a terminal:
+The program is not signed, so Windows may show "Windows protected your PC". Click "More info", then "Run anyway". Or paste this line into a terminal, which avoids the message:
 
 ```powershell
 irm https://github.com/Fundryi/modranth/releases/latest/download/install.ps1 | iex
 ```
 
-**Linux**
+If Smart App Control is on or in evaluation mode, modranth does not install: Windows would refuse to start the app with it.
+
+### Linux
 
 1. Close the Modrinth App.
 2. Open a terminal, paste this line and press Enter, without sudo:
@@ -51,18 +41,45 @@ irm https://github.com/Fundryi/modranth/releases/latest/download/install.ps1 | i
 
 3. Start the Modrinth App from the menu.
 
-A start from the menu, by a `modrinth://` link or by a `.mrpack` file has the patches, as long as no other program is set to open those. A start from a terminal or a double-click on the AppImage runs the stock app. It needs glibc 2.34 or newer. You can also download [modranth-linux-x64](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64), make it executable and run it in a terminal.
+The modules run when you start the app from the menu, by a `modrinth://` link or by a `.mrpack` file, as long as no other program is set to open those. A start from a terminal or a double-click on the AppImage runs the original app.
+
+You can also download [modranth-linux-x64](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64), make it executable and run it in a terminal.
 
 ## Update, repair, uninstall
 
 Open a new terminal (on Windows: Start menu, type "Terminal"), type `modranth` and press Enter. If Linux does not know the command yet, log out and in again once. The menu has it all:
 
-- **Check for updates** asks GitHub for a newer version and installs it. modranth never checks on its own.
+- **Check for updates** asks GitHub for a newer version and installs it.
 - **Repair** puts missing or damaged parts back. Your settings stay.
-- **Uninstall** removes modranth; the Modrinth App is stock again. On Windows it is also in Settings, Installed apps. Your modranth settings stay in the app and do nothing.
+- **Uninstall** removes modranth; the original app is back. On Windows it is also in Settings, Installed apps. Your modranth settings stay in the app and do nothing. To delete them too, click "Reset all settings" in the modranth panel first.
 - **Start the app without modranth** helps when the app does not start properly.
 
 The same as commands: `modranth update`, `repair`, `uninstall`, `safe-start on`. `modranth --help` lists all of them. If the app is not found, name its place once: `modranth install --app <path>`. On Linux, run `modranth repair` after you moved or renamed the AppImage.
+
+## When the Modrinth App updates
+
+The modules check the new version and go on by themselves. If you prefer to decide each time, choose "Ask first" in the panel instead of "Re-apply automatically".
+
+If an update changed something a module needs, that module stays off and modranth tells you. A few small things it hides may simply show again.
+
+## What goes over the network
+
+- No telemetry, and no check for updates unless you ask for one.
+- Some extras read public data and pictures from Modrinth.
+- Two extras use your Modrinth login through the app: the notifications inbox reads your notifications, and "Follow and save" reads your follows and collections when you open its menu. They change something only when you click.
+- Links to other sites open in your browser.
+
+## Platforms
+
+| Platform | State |
+|---|---|
+| Windows 11, x64 | Tested without a Modrinth account |
+| Linux, x64: AppImage, deb | Tested without a Modrinth account; needs glibc 2.34 or newer |
+| Windows 10; Linux rpm | Not tested |
+| arm64 | Not available |
+| macOS | Planned |
+
+What needs an account is not tested yet: the notifications inbox, following and saving projects, and keeping Hosting for your own servers. Translated descriptions need a translator built into the system's web view; the tested systems had none.
 
 ## Build it yourself
 
