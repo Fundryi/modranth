@@ -26,7 +26,7 @@ use windows_sys::Win32::System::Threading::{
 
 use serde_json::Value;
 
-use super::{AppIdentity, Unlinked};
+use super::{AppIdentity, STOCK, Unlinked};
 use crate::failure::{Code, Failure, IoContext};
 
 pub const HOOK_FILE: &str = "pdh.dll";
@@ -41,7 +41,10 @@ pub const START_HINT: &str = "Start the Modrinth App as usual.";
 pub const START_ONCE: &str = "start the Modrinth App once";
 pub const HOME_FILES: &[&str] = &[];
 
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App";
+const UNINSTALL_KEY: &str = match option_env!("MODRANTH_TEST_UNINSTALL_KEY") {
+    Some(key) => key,
+    None => r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App",
+};
 const CODE_INTEGRITY_KEY: &str = r"SYSTEM\CurrentControlSet\Control\CI\Policy";
 const SMART_APP_CONTROL_VALUE: &str = "VerifiedAndReputablePolicyState";
 
@@ -95,20 +98,44 @@ pub fn default_home() -> Option<PathBuf> {
 }
 
 pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
-    [
-        registered_location(),
-        local_app_data().map(|d| d.join("Modrinth App")),
-        recorded.map(Path::to_path_buf),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|dir| dir.join(APP_EXE).is_file())
+    usual_folders()
+        .into_iter()
+        .chain(recorded.map(Path::to_path_buf))
+        .find(|dir| dir.join(APP_EXE).is_file())
     .ok_or_else(|| {
         Failure::new(
             Code::AppNotFound,
             "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
         )
     })
+}
+
+pub fn usual_folders() -> Vec<PathBuf> {
+    [
+        registered_location(),
+        local_app_data().map(|d| d.join("Modrinth App")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+pub fn closing(app: Option<&Path>, hook_found: bool) -> String {
+    if app.is_some_and(|folder| folder.join(APP_EXE).is_file()) {
+        return STOCK.to_owned();
+    }
+    let place = app.map_or_else(String::new, |folder| format!(" in {}", folder.display()));
+    if hook_found || registered_location().is_none() {
+        return format!(
+            "The Modrinth App is no longer installed{place}. There is nothing more to remove."
+        );
+    }
+    format!(
+        "The Modrinth App was not found{place}.\n\
+         If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
+         It does nothing there. To remove it, run this with the folder where the app is now:\n  \
+         modranth.exe uninstall --app <folder>"
+    )
 }
 
 pub fn named_app(folder: &Path) -> Result<PathBuf, Failure> {

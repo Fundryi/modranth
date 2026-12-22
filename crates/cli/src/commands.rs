@@ -307,6 +307,7 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     refuse_if_running(app.as_deref())?;
     let mut remove = Vec::new();
     let mut foreign = Vec::new();
+    let mut hook_found = false;
     if !platform::HOME_FILES.contains(&HOOK_FILE)
         && let Some(app) = &app
     {
@@ -314,7 +315,10 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
         remove.push(temp_path(&hook_path));
         match hook_state(&hook_path, record.as_ref())? {
             HookState::Absent => {}
-            HookState::Ours(_) => remove.push(hook_path),
+            HookState::Ours(_) => {
+                hook_found = true;
+                remove.push(hook_path);
+            }
             HookState::Foreign => foreign.push(hook_path),
         }
     }
@@ -400,7 +404,7 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
         return Err(Failure::new(Code::ForeignFile, kept.join("\n")));
     }
     if !options.dry_run {
-        println!("The Modrinth App is stock again: its own files were never changed.");
+        println!("{}", platform::closing(app.as_deref(), hook_found));
     }
     Ok(())
 }
@@ -504,8 +508,18 @@ fn find_app(options: &Options, record: Option<&Record>) -> Result<App, Failure> 
 fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<PathBuf>, Failure> {
     Ok(match (&options.app, record) {
         (Some(app), Some(record)) if !platform::same_path(app, &record.app) => {
-            return Err(other_install(&record.app));
+            if record.app.exists() {
+                return Err(other_install(&record.app));
+            }
+            Some(app.clone())
         }
+        (None, Some(record)) if !record.app.exists() => platform::usual_folders()
+            .into_iter()
+            .find(|app| {
+                let hook = platform::hook_path(app, &options.home);
+                matches!(hook_state(&hook, Some(record)), Ok(HookState::Ours(_)))
+            })
+            .or_else(|| Some(record.app.clone())),
         (_, Some(record)) => Some(record.app.clone()),
         (Some(app), None) => Some(app.clone()),
         (None, None) => platform::discover_app(None).ok(),

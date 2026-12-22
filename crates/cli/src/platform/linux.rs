@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-use super::AppIdentity;
+use super::{AppIdentity, STOCK};
 use crate::failure::{Code, Failure, IoContext};
 
 pub use links::{Links, clean_up, status_lines, unlink};
@@ -114,6 +114,21 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
                 ),
             ))
         }
+    }
+}
+
+pub fn usual_folders() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
+    match app.filter(|file| !file.exists()) {
+        None => STOCK.to_owned(),
+        Some(file) => format!(
+            "The Modrinth App was not found at {}.\n\
+             modranth never changes the app's own files, so nothing of modranth is left in it.",
+            file.display()
+        ),
     }
 }
 

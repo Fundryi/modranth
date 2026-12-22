@@ -12,6 +12,8 @@ pub use windows::*;
 #[cfg(not(any(windows, target_os = "linux")))]
 compile_error!("modranth supports Windows and Linux only so far; add this platform's module here");
 
+const STOCK: &str = "The Modrinth App is stock again: its own files were never changed.";
+
 pub struct AppIdentity {
     pub product: Option<String>,
     pub version: Option<String>,

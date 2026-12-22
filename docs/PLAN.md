@@ -63,7 +63,7 @@ Accepted with the real app in a test VM:
 
 Open:
 
-- [ ] `uninstall` after the app folder was moved or renamed (DESIGN, "Back to stock").
+- [x] `uninstall` after the app folder was moved, renamed or uninstalled (DESIGN, "Back to stock"): tested against a fake install; the VM run follows with the final package.
 - [ ] The refusals for Smart App Control and a wrong architecture on a real system (T6).
 - [ ] arm64 build of the DLL and the CLI.
 - [ ] Signing, if OW1 gives a certificate.

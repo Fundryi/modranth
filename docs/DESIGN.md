@@ -445,7 +445,7 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 
 | OS | Order |
 |---|---|
-| Windows | `InstallLocation` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App`, then `%LOCALAPPDATA%\Modrinth App\`; the first that holds `Modrinth App.exe` [L15]. `status` then tries the folder in `install.json`. `uninstall` uses the folder in `install.json` first, so it still finds the hook after the app itself was uninstalled |
+| Windows | `InstallLocation` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App`, then `%LOCALAPPDATA%\Modrinth App\`; the first that holds `Modrinth App.exe` [L15]. `status` then tries the folder in `install.json`. `uninstall` uses the folder in `install.json` first, so it still finds the hook after the app itself was uninstalled; when that folder is gone, it looks for our DLL in the other two |
 | Linux | The file in `install.json` while it exists; else `ModrinthApp` on `PATH` plus AppImages with "modrinth" in the name in `~/Applications`, `~/AppImages`, `~/Downloads`, `~/Desktop`, `~/.local/bin`, `~/bin` and `~`. A `ModrinthApp` outside `/usr/bin` that is not an AppImage is refused (exit 4), because the hook is inactive there |
 | macOS (not built) | `/Applications/Modrinth App.app`, then `~/Applications/Modrinth App.app` |
 
@@ -469,7 +469,14 @@ One short-lived program per OS, `modranth`, built from `crates/cli`. It never ru
 - `install.json` is written before the entries, so it always names at least what is there. `uninstall` removes only lines that are still exactly ours, and files and folders we created.
 - After the AppImage was moved or renamed, `status` says so and `install --app <file>` repairs the entries.
 
-**Back to stock (Windows).** The exe and the app's other files are never changed, so deleting `pdh.dll` is enough, by `uninstall` or by hand. One gap: when the app folder was moved or renamed after `install`, `uninstall` no longer finds the folder named in `install.json`; it removes our folder, leaves the DLL in the moved folder and still says the app is stock. That DLL injects nothing without the bundle, and a second `uninstall --app <dir>` removes it.
+**Back to stock (Windows).** The exe and the app's other files are never changed, so deleting `pdh.dll` is enough, by `uninstall` or by hand. When the folder named in `install.json` is gone, `uninstall` looks for our DLL in the folder of the uninstall key and in the default folder, and removes it there. If it finds none, it removes our own folder, ends with 0 and does not call the app stock:
+
+- The uninstall key still names a folder: the app was probably moved or renamed. `uninstall` says that `pdh.dll` may still be in its folder, that it does nothing there (it injects nothing without the bundle), and that `uninstall --app <folder>` removes it.
+- The uninstall key is gone: the app was uninstalled. `uninstall` says that there is nothing more to remove.
+
+On Linux nothing of ours is ever in the app's place. When the app file is gone, `uninstall` removes everything as usual and says that nothing is left in the app. On both systems `uninstall --app` accepts another place than the one in `install.json` once that one is gone.
+
+Tested against a fake install, not yet in a VM.
 
 **Our settings on uninstall.** The `modranth:` keys live in the app's webview storage, which the CLI does not touch. They are inert once the hook is gone: the app never reads them. Only a script inside the app can reach them, so removing them takes two commands with one app start between them:
 
