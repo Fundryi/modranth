@@ -55,7 +55,7 @@ A start from the menu, by a `modrinth://` link or by a `.mrpack` file has the pa
 
 ## Update, repair, uninstall
 
-Open a new terminal (on Windows: Start menu, type "Terminal"), type `modranth` and press Enter. The menu has it all:
+Open a new terminal (on Windows: Start menu, type "Terminal"), type `modranth` and press Enter. If Linux does not know the command yet, log out and in again once. The menu has it all:
 
 - **Check for updates** asks GitHub for a newer version and installs it. modranth never checks on its own.
 - **Repair** puts missing or damaged parts back. Your settings stay.
