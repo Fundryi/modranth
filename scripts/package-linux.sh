@@ -31,7 +31,7 @@ if [ -n "${MODRANTH_HOOK:-}" ]; then
     echo "hook: given file, not built here"
 else
     build hook-linux
-    hook=$built/libmodranth.so
+    hook=$built/libhook_linux.so
     packages+=(-p hook-linux)
 fi
 
@@ -73,7 +73,7 @@ crates=$(cargo tree --locked --target "$target" -e normal --prefix none --format
             cat "$file"
             printf '\n\n'
         done <<< "$files"
-    done < <(sed 's/ (\*)$//' <<< "$crates" | sort -u)
+    done < <(sed 's/ (\*)$//; /^$/d' <<< "$crates" | sort -u)
     echo 'Rust standard library: see RUST-LIBRARY-NOTICES.html'
 } > "$out/THIRD-PARTY-NOTICES.txt"
 
