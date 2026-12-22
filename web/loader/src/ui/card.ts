@@ -1,7 +1,7 @@
 import { closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
 
 const CSS = `
-.card{position:fixed;right:16px;z-index:2147483000;width:340px;max-width:calc(100vw - 32px);padding:12px 12px 14px 16px;
+.card{position:fixed;right:12px;z-index:100;width:276px;max-width:calc(100vw - 24px);padding:12px 12px 14px 16px;
 background:var(--m-raised);border:1px solid var(--m-line);border-radius:var(--m-radius-l);box-shadow:var(--m-shadow)}
 .head{display:flex;align-items:center;justify-content:space-between}
 h2{font-size:14px;font-weight:600;color:var(--m-strong)}

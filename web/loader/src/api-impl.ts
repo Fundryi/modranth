@@ -239,7 +239,7 @@ function queryClient(vue: VueCapture): QueryClient | null {
 }
 
 interface TooltipDirective {
-  mounted?(element: HTMLElement, binding: { value: string; modifiers: Record<string, boolean> }): void
+  mounted?(element: HTMLElement, binding: { value: string | { text: string; class: string }; modifiers: Record<string, boolean> }): void
   beforeUnmount?(element: HTMLElement): void
 }
 
@@ -365,10 +365,10 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       add(islands.remove)
       return islands
     },
-    tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void): void {
+    tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void {
       const directive = services.vue.app()?.directive?.('tooltip') as TooltipDirective | undefined
       if (!directive?.mounted || !directive.beforeUnmount) return
-      directive.mounted(element, { value: text, modifiers: { bottom: true } })
+      directive.mounted(element, { value: panelClass ? { text, class: panelClass } : text, modifiers: { bottom: true } })
       onUnmount(() => directive.beforeUnmount?.(element))
     },
     publicApi: services.publicApi,

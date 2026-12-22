@@ -23,7 +23,7 @@ export const strings = {
   count: (count: number) => (count === 1 ? '1 dependency' : `${count} dependencies`),
   cut: (nodes: number, depth: number) => `Not the whole tree: the graph stops at ${nodes} dependencies or ${depth} levels.`,
   thisProject: 'This project',
-  typeAndLevel: (type: string, level: number) => `${type}, level ${level}`,
+  typeAndLevel: (type: string, level: number) => (level <= 1 ? type : `${type}, ${level} levels deep`),
   open: 'Open project',
   openNamed: (name: string) => `Open project ${name}`,
   zoomIn: 'Zoom in',

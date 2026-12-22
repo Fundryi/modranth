@@ -26,17 +26,16 @@ h3:not(:first-child){margin-top:20px}
 .name{font-weight:600;color:var(--m-strong)}
 .quiet{color:var(--m-quiet)}
 .meta{margin-top:4px;font-size:12px;color:var(--m-quiet)}
-.switch{position:relative;flex:none;width:36px;height:20px;margin-top:1px;border-radius:10px;background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-quiet);transition:background-color 120ms}
-.switch::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--m-quiet);transition:transform 120ms}
+.switch{position:relative;flex:none;width:40px;height:20px;margin-top:1px;border-radius:10px;background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-line);transition:background-color 120ms}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:12px;height:12px;border-radius:50%;background:var(--m-quiet);transition:transform 120ms}
 .switch[aria-checked="true"]{background:var(--m-brand);box-shadow:none}
-.switch[aria-checked="true"]::after{transform:translateX(16px);background:var(--m-on-brand)}
+.switch[aria-checked="true"]::after{transform:translateX(20px);background:var(--m-on-brand)}
 .switch.idle[aria-checked="true"]{background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-warn)}
 .switch.idle[aria-checked="true"]::after{background:var(--m-strong)}
 .details{padding:0;font-size:12px;color:var(--m-strong);text-decoration:underline;text-underline-offset:2px}
 pre{margin:6px 0 0;padding:8px 10px;border-radius:var(--m-radius-s);background:var(--m-page);color:var(--m-text);font:12px/1.5 var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .options{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding-left:16px}
 .option{display:flex;align-items:flex-start;gap:8px;width:fit-content;cursor:pointer}
-.option.off{opacity:.5;cursor:default}
 input{appearance:none;position:relative;flex:none;width:16px;height:16px;margin:2px 0 0;border-radius:4px;background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-quiet);cursor:inherit}
 .option select,.option input[type="color"]{height:28px;margin:0;border:0;border-radius:var(--m-radius-s);background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-line);color:var(--m-strong);font:inherit;cursor:inherit}
 .option select{padding:0 8px}
@@ -176,6 +175,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       refresh()
     }
     const options = module.view ? [] : module.options.map(({ spec }) => optionRow(spec, (value) => set(spec.id, value)))
+    const optionBox = el(doc, 'div', { class: 'options' }, options.map((o) => o.row))
     const texts = (list: PanelOption[]) => Object.fromEntries(list.map((o) => [o.spec.id, optionText(o.value)]))
     const view = module.view?.render(doc, texts(module.options), set)
     view?.element.classList.add('view')
@@ -205,8 +205,8 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       for (const option of options) {
         const value = next.options.find((o) => o.spec.id === option.id)?.value
         if (value !== undefined) option.update(value, on)
-        option.row.classList.toggle('off', !on)
       }
+      optionBox.hidden = !on
       if (view) {
         view.element.hidden = !on
         view.update(texts(next.options))
@@ -223,7 +223,7 @@ export function createPanel(win: Window, actions: PanelActions): Panel {
       ]),
       meta,
       raw,
-      ...(options.length > 0 ? [el(doc, 'div', { class: 'options' }, options.map((o) => o.row))] : []),
+      ...(options.length > 0 ? [optionBox] : []),
       ...(view ? [view.element] : []),
     ])
     return { id: module.id, extra: module.extra, row, update }

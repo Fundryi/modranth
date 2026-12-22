@@ -16,6 +16,7 @@ const CHART_HEIGHT = 36
 const CHART_GAP = 8
 const MIN_WIDTH = 112
 const MAX_WIDTH = 176
+const TOOLTIP = 'modranth-activity-tooltip'
 
 const report = { lastError: null as string | null, releases: null as number | null, shown: false }
 
@@ -78,19 +79,26 @@ const header: StrategyHooks = {
         element.setAttribute('role', 'img')
         element.setAttribute('aria-label', text)
         element.append(drawChart(view.activity))
-        api.tooltip(element, text, onUnmount)
+        api.tooltip(element, text, onUnmount, TOOLTIP)
+        let removeTooltipStyle = () => {}
+        let drawnWidth = 0
         const parent = row
         const fit = () => {
           const width = fitWidth(parent, actions)
           element.hidden = width === null
           report.shown = width !== null
-          if (width !== null) element.style.width = `${width}px`
+          if (width === null || width === drawnWidth) return
+          drawnWidth = width
+          element.style.width = `${width}px`
+          removeTooltipStyle()
+          removeTooltipStyle = api.addStyle(`.${TOOLTIP}{translate:calc(${width / 2}px - 50%)}`)
         }
         const sizes = new ResizeObserver(fit)
         sizes.observe(parent)
         sizes.observe(actions)
         onUnmount(() => {
           sizes.disconnect()
+          removeTooltipStyle()
           report.shown = false
         })
       },

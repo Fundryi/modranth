@@ -70,7 +70,7 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
         name: 'notice',
         lines: visible.lines,
         ...(content.hint ? { meta: content.hint } : {}),
-        link: { before: visible.more > 0 ? `and ${visible.more} more. ` : '', label: 'Open settings', run: openPanel },
+        link: { before: visible.more > 0 ? `And ${visible.more} more. ` : '', label: 'Open settings', run: openPanel },
         actions,
         onClose() {
           card = null

@@ -190,7 +190,7 @@ export interface ReadyApi extends StartApi {
   callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T>
   requestClient(method: string, path: string): Promise<unknown>
   componentProvide<T>(key: string): T | undefined
-  tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void): void
+  tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void
   publicApi: PublicApi
   onOption(option: string, fn: () => void): () => void
   stored<T>(key: string): T | null

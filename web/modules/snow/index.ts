@@ -33,7 +33,7 @@ const canvas: StrategyHooks = {
       id: 'snow',
       tag: 'canvas',
       place: () => {
-        if (!paint) return { missing: 'theme colours not found' }
+        if (!paint) return { missing: 'theme colors not found' }
         return reducedMotion.matches ? null : { parent: document.body }
       },
       render(element, onUnmount) {

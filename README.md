@@ -8,7 +8,7 @@ Not affiliated with or endorsed by Modrinth.
 
 **Hides, on by default:** ads and ad consent prompts, Modrinth+ upgrade links, Hosting promotion if you have no server, surveys and campaign banners. Hiding the news cards is possible too, but off by default.
 
-**Adds, all twelve off by default:** themes and accent colour, gallery image behind the project header, dependency list and graph, quick search (Ctrl+K), notifications inbox, project page cards, release activity, compare and decompile links, follow and save from the browse page, card order, translated descriptions, snowfall.
+**Adds, all twelve off by default:** themes and accent color, gallery image behind the project header, dependency list and graph, quick search (Ctrl+K), notifications inbox, project page cards, release activity, compare and decompile links, follow and save from the browse page, card order, translated descriptions, snowfall.
 
 Every module has its own switch in the app: open the modranth button above the settings gear. If an app update breaks a module, it switches itself off and says so.
 
