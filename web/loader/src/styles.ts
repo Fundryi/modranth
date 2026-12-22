@@ -36,7 +36,10 @@ export function installStyles(win: Window, watch: DomWatch): StyleService {
     add(css) {
       sheets.push(css)
       update()
+      let live = true
       return () => {
+        if (!live) return
+        live = false
         const index = sheets.indexOf(css)
         if (index >= 0) sheets.splice(index, 1)
         update()

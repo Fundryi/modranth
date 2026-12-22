@@ -35,7 +35,15 @@ export async function resolveTree(api: PublicApi, project: string, direct: Depen
   let layer = [{ source: root.id, dependencies: direct }]
 
   for (let depth = 1; layer.length > 0; depth++) {
-    const flat = layer.flatMap(({ source, dependencies }) => dependencies.filter((d) => d.type !== 'incompatible').map((d) => ({ source, ...d })))
+    const lookups = new Set<string>()
+    const flat = layer
+      .flatMap(({ source, dependencies }) => dependencies.filter((d) => d.type !== 'incompatible').map((d) => ({ source, ...d })))
+      .filter(({ projectId, versionId }) => {
+        if (projectId || !versionId || lookups.has(versionId)) return true
+        if (lookups.size < MAX_DEPENDENCIES) return lookups.add(versionId)
+        cut = true
+        return false
+      })
     if (flat.length === 0 || !alive()) break
     const known = await fillProjectIds(api, flat)
     const fresh: Dependency[] = []
@@ -52,7 +60,7 @@ export async function resolveTree(api: PublicApi, project: string, direct: Depen
         }
         nodes.set(key, { key, parent: source, project: null, name: dependency.fileName ?? strings.unknownProject, depth, type })
         fresh.push(dependency)
-      } else if (node.type && typeRank(type) < typeRank(node.type)) node.type = type
+      } else if (node.type && depth === node.depth && typeRank(type) < typeRank(node.type)) node.type = type
       edges.set(`${source} ${key} ${type}`, { source, target: key, type })
     })
     if (fresh.length === 0 || !alive()) break
