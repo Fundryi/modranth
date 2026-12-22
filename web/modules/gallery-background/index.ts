@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
 
 interface Project {
-  gallery?: Array<{ url?: string; featured?: boolean }>
+  gallery: Array<{ url?: string; featured?: boolean }>
 }
 
 const SLOT = '#background-teleport-target'
@@ -15,7 +15,7 @@ function galleryTab(project: string): string {
 }
 
 function featuredImage(project: Project): string | null {
-  const url = project.gallery?.find((image) => image.featured)?.url
+  const url = project.gallery.find((image) => image.featured)?.url
   if (!url || !URL.canParse(url)) return null
   const { protocol, host } = new URL(url)
   return protocol === 'https:' && host === 'cdn.modrinth.com' ? url : null
@@ -69,12 +69,16 @@ const banner: StrategyHooks = {
       try {
         const url = featuredImage(await api.publicApi.get<Project>(`/v2/project/${encodeURIComponent(next)}`))
         if (!url || project !== next) return
-        const loaded = await loadImage(url)
-        if (project !== next) return
+        const loaded = await loadImage(url).catch((e: unknown) => {
+          lastError = String(e)
+          return null
+        })
+        if (!loaded || project !== next) return
         image = loaded
         island.refresh()
       } catch (e) {
         lastError = e instanceof Error ? e.message : String(e)
+        api.loadFailed('gallery image', e)
       }
     }
     api.onRoute(show)

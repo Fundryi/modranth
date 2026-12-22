@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'ask-stale'
+type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
@@ -19,6 +19,7 @@ const ANCHOR_KINDS: Record<string, string[]> = {
 }
 const CHUNK_KINDS = ['ipc', 'component', 'text']
 const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
+const P2_MODULES = ['ads', ...BREAK_NEW]
 const BROKEN_PROVIDE_KEY = 'modrinth:pageContextBroken'
 const BROKEN_LAYOUT_TEXT = 'sidebar-teleport-target-broken'
 const SEED_STALE_ASK = `try {
@@ -71,6 +72,15 @@ function validate(manifest: RawManifest, file: string): void {
 }
 
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {
+  if (flavor === 'break-features') {
+    if (P2_MODULES.includes(manifest.id)) return
+    for (const anchor of manifest.strategies.flatMap((s) => s.anchors)) {
+      const field = ANCHOR_KINDS[anchor.kind]?.[0]
+      if (!field) throw new Error(`break build: ${manifest.id} has an unknown anchor kind ${anchor.kind}`)
+      anchor[field] = `${String(anchor[field])}${anchor.kind === 'selector' ? '.modranth-broken' : '-broken'}`
+    }
+    return
+  }
   if (flavor === 'break-new' && BREAK_NEW.includes(manifest.id)) {
     for (const strategy of manifest.strategies) {
       const anchor = strategy.anchors.find((a) => a.kind === 'text' && a.os === undefined)
@@ -134,7 +144,7 @@ async function bundle(flavor: Flavor): Promise<string> {
   return source
 }
 
-const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'ask-stale'] : ['normal']
+const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'break-features', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
 mkdirSync(out, { recursive: true })
 for (const flavor of flavors) {

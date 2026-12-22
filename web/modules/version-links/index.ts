@@ -68,6 +68,7 @@ const versionPage: StrategyHooks = {
         island.refresh()
       } catch (e) {
         report.lastError = e instanceof Error ? e.message : String(e)
+        api.loadFailed('version', e)
       }
     }
     const sync = () => {

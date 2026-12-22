@@ -64,9 +64,9 @@ function start(app: ReadyApi): void {
   let lastError: string | null = null
   let cardIsland: Island | null = null
 
-  const fail = (text: string) => {
-    lastError = text
-    app.report(text)
+  const fail = (what: string, e: unknown) => {
+    lastError = `${what} not loaded (${message(e)})`
+    app.loadFailed(what, e)
   }
   const openProject = (project: Project) => app.push({ path: `/project/${encodeURIComponent(project.slug ?? project.id)}` })
 
@@ -134,7 +134,7 @@ function start(app: ReadyApi): void {
         const rest = shown.dependencies.slice(SHORT_LIST)
         shown.projects = new Map([...shown.projects, ...(await fetchProjects(api, rest))])
       } catch (e) {
-        fail(`dependency list not completed (${message(e)})`)
+        fail('rest of the dependency list', e)
         control.disabled = false
         return
       }
@@ -195,7 +195,7 @@ function start(app: ReadyApi): void {
       card = { key: next, project, dependencies, projects, expanded: false }
       cardIsland?.refresh()
     } catch (e) {
-      if (key === next) fail(`dependencies not loaded (${message(e)})`)
+      if (key === next) fail('dependencies', e)
     }
   }
 

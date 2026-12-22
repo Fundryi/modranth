@@ -5,6 +5,8 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 5
 const SMOOTH_SIGMA = 0.8
 
+export const TOO_MANY = `more than ${MAX_PAGES * PAGE_SIZE} releases, no chart drawn`
+
 export interface Activity {
   total: number
   daily: number[]
@@ -20,6 +22,7 @@ export async function fetchActivity(api: PublicApi, project: string, days: numbe
     let reachedStart = false
     for (const version of page) {
       const day = Math.floor((Date.parse(version.date_published) - start) / DAY_MS)
+      if (Number.isNaN(day)) throw new Error('release without a date')
       if (day < 0) reachedStart = true
       if (daily[day] === undefined) continue
       daily[day]++
@@ -27,7 +30,7 @@ export async function fetchActivity(api: PublicApi, project: string, days: numbe
     }
     if (reachedStart || page.length < PAGE_SIZE) return { total, daily }
   }
-  throw new Error(`more than ${MAX_PAGES * PAGE_SIZE} releases, no chart drawn`)
+  throw new Error(TOO_MANY)
 }
 
 function smooth(values: number[]): number[] {

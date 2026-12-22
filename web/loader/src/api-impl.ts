@@ -5,7 +5,7 @@ import { createIsland, createIslands } from './island.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
 import { pinComputed } from './pin.ts'
-import type { RateLimit } from './public-api.ts'
+import { isOutage, RequestError, type RateLimit } from './public-api.ts'
 import { optionKey, optionText, readOption, type OptionValue, type Store } from './settings.ts'
 import type { AddShortcut } from './shortcuts.ts'
 import type { StyleService } from './styles.ts'
@@ -248,14 +248,16 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
   const label = `${owner.module}/${owner.strategy}`
   const rootClasses = new Set<string>()
   const report = (text: string) => services.report(`${owner.module}: ${text}`)
+  const failedLoads = new Set<string>()
   const client = () => services.vue.rootProvide<AppClient>(CLIENT_KEY)
   const send = async (name: string, request: () => unknown): Promise<unknown> => {
-    if (services.rateLimit.paused()) throw new Error(`${name} not sent, Modrinth asked to wait`)
+    if (services.rateLimit.paused()) throw new RequestError(429, `${name} not sent, Modrinth asked to wait`)
     try {
       return await request()
     } catch (e) {
-      if ((e as { statusCode?: unknown } | null)?.statusCode === 429) services.rateLimit.pause()
-      throw new Error(message(e))
+      const status = (e as { statusCode?: unknown } | null)?.statusCode
+      if (status === 429) services.rateLimit.pause()
+      throw new RequestError(typeof status === 'number' ? status : 0, message(e))
     }
   }
   return {
@@ -328,6 +330,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const target = client()
       if (typeof target?.request !== 'function') throw new Error('client has no request')
       return send(name, () => target.request?.(path, { api: 'labrinth', version: 2, method }))
+    },
+    loadFailed(what: string, e: unknown): void {
+      if (isOutage(e) || failedLoads.has(what)) return
+      failedLoads.add(what)
+      report(`${what} not loaded (${message(e)})`)
     },
     unavailable: (reason: string) => services.unavailable(owner.module, reason),
     islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island {

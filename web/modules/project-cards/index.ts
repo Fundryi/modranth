@@ -204,19 +204,21 @@ const sidebar: StrategyHooks = {
     }
 
     const load = async (mine: View) => {
-      const failed = (e: unknown) => {
+      const failed = (what: string, e: unknown) => {
         report.lastError = e instanceof Error ? e.message : String(e)
+        api.loadFailed(what, e)
       }
       try {
         const project = await api.publicApi.get<Project>(`/v3/project/${encodeURIComponent(mine.route)}`)
         if (view !== mine) return
+        if (typeof project.name !== 'string' || !Array.isArray(project.project_types)) throw new Error('project without name or types')
         mine.project = project
         refresh()
         await Promise.all([
           api.option('modpacks') &&
             fetchModpacks(api.publicApi, project).then((modpacks) => {
               mine.modpacks = modpacks
-            }, failed),
+            }, (e: unknown) => failed('modpacks', e)),
           api.option('tools') &&
             fetchDecompilerLinks(api.publicApi, project, mine.route, mine.version).then(
               (links) => {
@@ -224,13 +226,13 @@ const sidebar: StrategyHooks = {
               },
               (e: unknown) => {
                 mine.tools = { links: null }
-                failed(e)
+                failed('tool links', e)
               },
             ),
         ])
         if (view === mine) refresh()
       } catch (e) {
-        failed(e)
+        failed('project', e)
       }
     }
     const sync = () => {

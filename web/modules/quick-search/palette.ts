@@ -278,9 +278,12 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     let next: Hit[] = []
     let error: string | null = null
     try {
-      next = (await app.publicApi.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))).hits
+      const answer = await app.publicApi.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))
+      if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
+      next = answer.hits
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
+      app.loadFailed('search results', e)
     }
     if (!alive || id !== search) return
     hits = next
@@ -363,7 +366,10 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       tags = loaded
       if (alive) drawRows()
     },
-    (e: unknown) => onResults(null, e instanceof Error ? e.message : String(e)),
+    (e: unknown) => {
+      onResults(null, e instanceof Error ? e.message : String(e))
+      app.loadFailed('filters', e)
+    },
   )
   return input
 }

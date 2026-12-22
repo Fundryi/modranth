@@ -115,6 +115,7 @@ function ready(app: ReadyApi): void {
       a.failed = false
     } catch (e) {
       failed(e)
+      app.loadFailed('notifications', e)
       a.failed = true
     }
     a.loading = false

@@ -26,6 +26,7 @@ const IPC_TEXT = 'Skipped: requests of the app cannot be filtered right now.'
 const ERROR_TEXT = 'Skipped: this module stopped after an error.'
 const PAINT_WAIT_MS = 1000
 const IDLE_WAIT_MS = 1000
+const LATE_NOTICE_MS = 500
 const LAYOUT_WAIT_MS = 15000
 
 interface ModuleState {
@@ -119,10 +120,16 @@ function run(win: Window, rawFacts: unknown): void {
     ipcInactive: false,
   }
   const reportLines: string[] = []
+  let lateNotice = 0
   const report = (line: string) => {
     if (reportLines.includes(line)) return
     reportLines.push(line)
-    if (life.readyAt !== null) refreshUi()
+    if (life.readyAt === null) return
+    refreshUi()
+    if (!lateNotice) lateNotice = win.setTimeout(() => {
+      lateNotice = 0
+      showNotice(noticeContent())
+    }, LATE_NOTICE_MS)
   }
   const states: ModuleState[] = modules.map((entry) => ({
     entry,

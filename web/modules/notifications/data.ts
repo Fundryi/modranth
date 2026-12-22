@@ -115,7 +115,8 @@ export async function loadNames(app: ReadyApi, names: Names, entries: readonly E
     for (const id of missing) names.asked.add(`${kind}:${id}`)
     try {
       for (const item of await get(missing)) if (item?.id) into.set(item.id, item)
-    } catch {
+    } catch (e) {
+      app.loadFailed(`${kind} names`, e)
       for (const id of missing) names.asked.delete(`${kind}:${id}`)
     }
   }
