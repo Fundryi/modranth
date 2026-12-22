@@ -22,7 +22,9 @@ Every module has its own switch in the app: open the modranth button above the s
 
 All tests ran without a Modrinth account, so the parts that need one (notifications, following and saving projects, Hosting for server owners) are untested. Translation needs a web view that offers it; it was not available on the tested systems.
 
-There is no release to download yet. To try it, build the folder yourself with Rust and Node.js: `scripts/package-windows.ps1` on Windows (PowerShell 7), `scripts/package-linux.sh` on Linux. It ends up in `release/`.
+There is no release to download yet. To try it, build the folder yourself: `scripts/package-windows.ps1` on Windows (PowerShell 7), `scripts/package-linux.sh` on Linux. It ends up in `release/`.
+
+You need the current stable Rust (1.88 or newer), the current LTS version of Node.js with npm, and on Linux also a C compiler (`gcc`). The packages of a Linux distribution can be too old; use [rustup](https://rustup.rs) and [nodejs.org](https://nodejs.org) then.
 
 ## Install on Windows
 
