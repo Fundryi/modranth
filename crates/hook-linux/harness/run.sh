@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
-library=$1 work=$2 layout=$3 preload=$4
-shift 4
+library=$1 work=$2 layout=$3
+shift 3
 here=$(cd "$(dirname "$0")" && pwd)
 
 mkdir -p "$work/ours" "$work/app/usr/bin"
@@ -10,7 +10,6 @@ cp "$here/probe.js" "$work/ours/modranth.js"
 gcc -O1 -Wno-deprecated-declarations -o "$work/app/usr/bin/ModrinthApp" "$here/harness.c" \
   $(pkg-config --cflags --libs webkit2gtk-4.1)
 
-export MODRANTH_TEST_PRELOAD=$preload
 start=(env "LD_PRELOAD=$work/ours/libmodranth.so")
 case $layout in
   system)

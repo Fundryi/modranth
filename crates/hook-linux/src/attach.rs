@@ -13,7 +13,6 @@ use crate::log;
 const SYSTEM_APP: &str = "/usr/bin/ModrinthApp";
 const APP_IN_APPDIR: &str = "usr/bin/ModrinthApp";
 const PRELOAD_ENV: &str = "LD_PRELOAD";
-const TEST_PRELOAD_ENV: &str = "MODRANTH_TEST_PRELOAD";
 
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
 
@@ -70,18 +69,11 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
         .to_string(),
     );
 
-    let clear = match package {
-        Package::System => true,
-        Package::AppImage => std::env::var(TEST_PRELOAD_ENV).is_ok_and(|v| v == "clear"),
+    let (name, preload) = match package {
+        Package::System => ("system", clear_own_preload()),
+        Package::AppImage => ("appimage", "kept for relaunch"),
     };
-    log::step(&format!(
-        "package={} preload={}",
-        match package {
-            Package::System => "system",
-            Package::AppImage => "appimage",
-        },
-        if clear { clear_own_preload() } else { "kept" }
-    ));
+    log::step(&format!("package={name} preload={preload}"));
 }
 
 fn executable(buffer: &mut [u8]) -> Option<&OsStr> {
