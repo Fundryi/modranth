@@ -42,7 +42,7 @@ Notes:
 
 ### 3a. New app release
 
-No emergency: on an app version, older or newer, where a module's anchors do not match, the loader leaves that module off, the app runs stock for that feature, and the notice says which anchor failed (measured on 0.24.2 with the `ads` module, DESIGN "Tests"). A failed anchor check is a to-do for the next bundle.
+No emergency: on an app version, older or newer, where a module's anchors do not match, the loader leaves that module off, the app runs stock for that feature, the notice names the module, and the settings panel lists the failed anchor under "Details" (measured on 0.24.2 with the `ads` module, DESIGN "Tests"). A failed anchor check is a to-do for the next bundle.
 
 1. Get the official Windows installer, never install it on a real machine: download `Modrinth.App_<version>_x64-setup.exe` from the GitHub release of `modrinth/code` (tag `v<version>`), or `gh release download v<version> -R modrinth/code -p "*_x64-setup.exe" -D .local/upstream/<version>`.
 2. Check the signature before using it: `Get-AuthenticodeSignature <file>` must show `Valid`, signer `Rinth, Inc.`, issued by a DigiCert code-signing CA. Anything else: stop.

@@ -4,6 +4,7 @@ import { markAttribute, markData, markHidden } from './hidden.ts'
 import type { MediaShim } from './media.ts'
 import type { DomWatch } from './observer.ts'
 import { pinComputed } from './pin.ts'
+import { optionKey, type Store } from './settings.ts'
 import type { StyleService } from './styles.ts'
 import type { VueCapture } from './vue-capture.ts'
 
@@ -17,6 +18,7 @@ export interface Services {
   win: Window
   facts: Facts
   options: Record<string, boolean>
+  store: Store
   filter: FetchFilter | null
   media: MediaShim | null
   watch: DomWatch
@@ -79,6 +81,9 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
     option(id: string): boolean {
       return services.options[`${owner.module}:${id}`] ?? false
     },
+    remembered(name: string): boolean {
+      return services.store.get(optionKey(owner.module, name)) === '1'
+    },
     answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void {
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.answerIpc(command, answer, label))
@@ -134,6 +139,7 @@ interface GlobalProperties {
 
 interface QueryClient {
   getQueryData<T>(key: readonly unknown[]): T | undefined
+  getQueryState(key: readonly unknown[]): { status?: string } | undefined
   getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown } }) => void): () => void }
 }
 
@@ -210,6 +216,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const length = client.getQueryData<Record<string, { length?: unknown } | undefined>>(key)?.[field]?.length
       return typeof length === 'number' ? length : null
     },
+    queryFailed(key: readonly unknown[]): boolean {
+      return queryClient(services.vue)?.getQueryState(key)?.status === 'error'
+    },
     onQueryChange(key: readonly unknown[], fn: () => void): () => void {
       const client = queryClient(services.vue)
       if (!client) throw new Error('query client not reachable')
@@ -231,6 +240,17 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     },
     currentPath(): string {
       return globalProperties(services.vue).$router?.currentRoute?.value?.path ?? ''
+    },
+    remember(name: string, on: boolean): void {
+      const key = optionKey(owner.module, name)
+      if (on) services.store.set(key, '1')
+      else services.store.remove(key)
+    },
+    after(ms: number, fn: () => void): () => void {
+      const timer = services.win.setTimeout(fn, ms)
+      const stop = () => services.win.clearTimeout(timer)
+      add(stop)
+      return stop
     },
     markAttribute(find: () => Element[], name: string, value: string): void {
       if (!name.startsWith('data-')) throw new Error(`${name} is not a data attribute`)

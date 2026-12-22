@@ -4,8 +4,12 @@ import { trackBottomFade } from '../shared/sidebar-fade.ts'
 import slotCss from './house-ad-slot.css'
 import pictureCss from './house-ad-under-ad.css'
 import medalCss from './medal.css'
+import rememberedCss from './remembered.css'
 
 const SHOW_BUTTON = 'modranth-hosting-button'
+const DECIDED = 'modranth-hosting-decided'
+const HAD_SERVERS = 'hadServers'
+const LIST_WAIT_MS = 10000
 const LIST_PATH = '/hosting/manage'
 const SERVERS_KEY = ['servers']
 const AUTH = 'modrinth:auth'
@@ -20,15 +24,22 @@ const state = {
   account: 'loading' as 'loading' | 'signed out' | 'signed in' | 'unclear',
   serverCount: null as number | null,
   serverPageOpened: false,
+  remembered: false,
+  doubt: null as 'server list failed' | 'no server list after 10 s' | null,
   redirects: 0,
 }
 
 function promotionOnly(): boolean {
-  return state.account === 'signed out' || (state.serverCount === 0 && !state.serverPageOpened)
+  return state.account === 'signed out' || (state.serverCount === 0 && !state.serverPageOpened && !state.doubt)
 }
 
-function buttonShown(): boolean {
-  return state.account !== 'loading' && !promotionOnly()
+function revealReason(): string | null {
+  if (state.account === 'loading' || state.account === 'signed out') return null
+  if (state.account === 'unclear') return 'account unclear'
+  if (state.serverCount) return 'has servers'
+  if (state.serverPageOpened) return 'server page opened'
+  if (state.doubt) return state.doubt
+  return state.serverCount === null && state.remembered ? 'remembered' : null
 }
 
 function isListPath(path: string): boolean {
@@ -53,9 +64,14 @@ function newServerButtons(api: ReadyApi): Element[] {
 
 function followServers(api: ReadyApi, auth: Auth): void {
   let userId: string | null = null
+  let stopWaiting = () => {}
 
+  const showButton = () => {
+    api.setRootClass(SHOW_BUTTON, revealReason() !== null)
+    api.setRootClass(DECIDED, state.account !== 'loading')
+  }
   const apply = () => {
-    api.setRootClass(SHOW_BUTTON, buttonShown())
+    showButton()
     if (!promotionOnly() || !isListPath(api.currentPath())) return
     state.redirects++
     api.router.replace('/')
@@ -63,9 +79,20 @@ function followServers(api: ReadyApi, auth: Auth): void {
   const readServerCount = () => {
     if (state.account === 'loading' || state.account === 'signed out') return
     const count = api.queryListLength(SERVERS_KEY, 'servers')
-    if (count === null || count === state.serverCount) return
+    if (count === null) {
+      if (state.serverCount === null && api.queryFailed(SERVERS_KEY)) doubt('server list failed')
+      return
+    }
+    stopWaiting()
+    if (count === state.serverCount) return
     state.serverCount = count
+    api.remember(HAD_SERVERS, count > 0)
     apply()
+  }
+  const doubt = (why: NonNullable<typeof state.doubt>) => {
+    stopWaiting()
+    state.doubt = why
+    showButton()
   }
   const followAccount = () => {
     if (!auth.isReady.value) return
@@ -76,10 +103,13 @@ function followServers(api: ReadyApi, auth: Auth): void {
     if (id !== userId) {
       state.serverCount = null
       state.serverPageOpened = false
+      state.doubt = null
     }
     userId = id
     state.account = account
     apply()
+    stopWaiting()
+    if (user) stopWaiting = api.after(LIST_WAIT_MS, () => doubt('no server list after 10 s'))
     readServerCount()
   }
 
@@ -91,7 +121,7 @@ function followServers(api: ReadyApi, auth: Auth): void {
     }
     if (to.path.startsWith(LIST_PATH + '/')) {
       state.serverPageOpened = true
-      api.setRootClass(SHOW_BUTTON, buttonShown())
+      showButton()
     }
     return undefined
   })
@@ -102,6 +132,8 @@ function followServers(api: ReadyApi, auth: Auth): void {
 
 const ownedServers: StrategyHooks = {
   documentStart(api) {
+    state.remembered = api.remembered(HAD_SERVERS)
+    if (state.remembered) api.addStyle(rememberedCss)
     if (api.facts.os === 'linux') {
       api.addStyle(slotCss)
       trackBottomFade(api, 'slotfade')
@@ -121,8 +153,8 @@ const ownedServers: StrategyHooks = {
     const { add, result } = createChecks()
     if (stats.strategy === 'owned-servers') {
       const nav = visibility(document.querySelector(`.app-grid-navbar a.nav-button[href="${LIST_PATH}"]`))
-      const expected = buttonShown() ? 'visible' : 'hidden'
-      add('navButton', nav, expected, nav === 'absent' ? null : nav === expected)
+      const expected = revealReason() ? 'visible' : 'hidden'
+      add('navButton', nav, expected, nav === 'absent' || state.account === 'loading' ? null : nav === expected)
       const picture = visibility(document.querySelector(`.ad-parent>a[href="${LIST_PATH}"]`))
       add('houseAdPicture', picture, 'absent or hidden', picture !== 'visible')
       if (api.facts.os === 'linux') {
@@ -146,6 +178,7 @@ const ownedServers: StrategyHooks = {
       account: state.account,
       serversKnown: state.serverCount !== null,
       serverCount: state.serverCount,
+      revealReason: revealReason(),
       serverPageOpened: state.serverPageOpened,
       redirects: state.redirects,
       ...result(),

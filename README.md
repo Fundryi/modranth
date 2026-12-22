@@ -6,7 +6,7 @@ Not affiliated with or endorsed by Modrinth.
 
 ## Status
 
-The loader and the first module (ad removal) pass in a test VM. Windows only so far. There is nothing to install yet.
+Five modules (ads, Modrinth+ upselling, Hosting promotion, surveys and campaign banners, news) and a settings panel are built. Ad removal has passed in a test VM; the test run of the rest is in progress. An installer for Windows exists and is being tested. Windows only so far. There is still nothing to download.
 
 ## Goals
 
