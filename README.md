@@ -74,13 +74,7 @@ To delete the modranth settings too:
 2. Start the app once from the menu and close it.
 3. Run `./modranth uninstall`.
 
-## Documents
-
-- [Scope](docs/SCOPE.md): what is in and out, every feature
-- [Design](docs/DESIGN.md): how it works, tests and results
-- [Plan](docs/PLAN.md): what is done and what is open
-- [Upstream check](docs/UPSTREAM.md)
-- [Research](docs/recon/)
+How it works: [docs/DESIGN.md](docs/DESIGN.md)
 
 ## License
 
