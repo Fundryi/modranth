@@ -1,5 +1,4 @@
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,19 +9,19 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
     commit_temp, read_if_present, remove_if_present, temp_path, write_atomic, write_temp,
 };
-use crate::platform::{self, APP_EXE, HOOK_FILE, HookPolicy, PRODUCT_NAME};
+use crate::last_run;
+use crate::platform::{self, APP_LABEL, HOOK_FILE, Links, PRODUCT_NAME, START_HINT, START_ONCE};
 use crate::record::{self, Placed, Record};
 
 const BUNDLE_FILE: &str = "modranth.js";
 const LOG_FILE: &str = "hook.log";
-const LOG_LINES: usize = 5;
 const FORGET_SCRIPT: &str = include_str!("forget-settings.js");
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 struct App {
-    folder: PathBuf,
+    path: PathBuf,
     version: Option<String>,
 }
 
@@ -38,23 +37,16 @@ enum HookState {
 }
 
 pub fn install(options: &Options) -> Result<(), Failure> {
-    let app = find_app(options, None)?;
+    let home = &options.home;
+    let old_record = Record::read(home);
+    let app = find_app(options, old_record.as_ref())?;
     println!(
         "Modrinth App {} in {}",
         or_unknown(app.version.as_deref()),
-        app.folder.display()
+        app.path.display()
     );
-    refuse_if_running(&app.folder)?;
-    if let HookPolicy::Blocked(state) = platform::hook_policy() {
-        return Err(Failure::new(
-            Code::SmartAppControl,
-            format!(
-                "Smart App Control is {state}. It refuses unsigned program files, and the modranth hook\n\
-                 is not signed: the Modrinth App would not start at all. Nothing was changed."
-            ),
-        ));
-    }
-
+    refuse_if_running(Some(&app.path))?;
+    platform::check_policy()?;
     let source = match &options.from {
         Some(folder) => folder.clone(),
         None => std::env::current_exe()
@@ -67,7 +59,7 @@ pub fn install(options: &Options) -> Result<(), Failure> {
                 )
             })?,
     };
-    if platform::same_folder(&source, &app.folder) {
+    if platform::is_app_folder(&source, &app.path) {
         return Err(Failure::new(
             Code::ReleaseFiles,
             "The modranth files are inside the app's own folder. Move them to another folder and run this again.",
@@ -80,7 +72,7 @@ pub fn install(options: &Options) -> Result<(), Failure> {
     }
     let hook_arch =
         platform::architecture(&new_hook).ok_or_else(|| damaged(&source.join(HOOK_FILE)))?;
-    let app_arch = app_architecture(&app.folder)?;
+    let app_arch = platform::app_architecture(&app.path)?;
     if app_arch != Some(hook_arch) {
         return Err(Failure::new(
             Code::Architecture,
@@ -91,16 +83,15 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         ));
     }
 
-    let home = &options.home;
-    let old_record = Record::read(home);
     if let Some(old) = &old_record
-        && !platform::same_folder(&old.app_folder, &app.folder)
-        && old.app_folder.join(HOOK_FILE).exists()
+        && !platform::same_path(&old.app, &app.path)
+        && old.app.exists()
+        && platform::hook_path(&old.app, home).exists()
     {
-        return Err(other_install(&old.app_folder));
+        return Err(other_install(&old.app));
     }
 
-    let hook_path = app.folder.join(HOOK_FILE);
+    let hook_path = platform::hook_path(&app.path, home);
     let bundle_path = home.join(BUNDLE_FILE);
     let new_hook_sha = platform::sha256(&new_hook).at("hash", &source.join(HOOK_FILE))?;
     let new_hook_version = tagged(&new_hook, HOOK_VERSION_TAG, b';');
@@ -123,7 +114,10 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         ),
         HookState::Ours(_) => (true, placed(new_hook_sha, new_hook_version), "replace"),
     };
-    let bundle_text = if bundle_path.exists() {
+    let place_bundle = !fs::read(&bundle_path).is_ok_and(|data| data == new_bundle);
+    let bundle_text = if !place_bundle {
+        "keep (up to date)"
+    } else if bundle_path.exists() {
         "replace"
     } else {
         "place"
@@ -134,21 +128,32 @@ pub fn install(options: &Options) -> Result<(), Failure> {
         "{bundle_text}: {} (version {bundle_version})",
         bundle_path.display()
     );
+    let links = Links::plan(
+        &app.path,
+        home,
+        &hook_path,
+        old_record.as_ref().map(|r| &r.links),
+    )?;
     let record_line = home.join(record::FILE).display().to_string();
+    let print_steps = || {
+        println!("  hook     {hook_line}");
+        println!("  patches  {bundle_line}");
+        for line in links.lines() {
+            println!("  {line}");
+        }
+        println!("  record   write: {record_line}");
+    };
 
     if options.dry_run {
         println!("Dry run, nothing is changed. It would:");
-        println!("  hook     {hook_line}");
-        println!("  patches  {bundle_line}");
-        println!("  record   write: {record_line}");
+        print_steps();
         return Ok(());
     }
 
-    fs::create_dir_all(home).at("create", home)?;
     let record = Record {
         modranth_version: VERSION.to_owned(),
         installed_at: now(),
-        app_folder: app.folder.clone(),
+        app: app.path,
         app_version: app.version,
         hook,
         bundle: Placed {
@@ -156,43 +161,62 @@ pub fn install(options: &Options) -> Result<(), Failure> {
             sha256: platform::sha256(&new_bundle).at("hash", &source.join(BUNDLE_FILE))?,
             version: new_bundle_version,
         },
+        links: links.record(),
     };
-    let hook_temp = place_hook
-        .then(|| write_temp(&hook_path, &new_hook))
-        .transpose()?;
-    let written = write_atomic(&bundle_path, &new_bundle)
-        .and_then(|()| record.write(home))
-        .and_then(|()| match &hook_temp {
-            Some(temp) => commit_temp(temp, &hook_path),
-            None => Ok(()),
-        });
-    if let Err(failure) = written {
-        if let Some(temp) = &hook_temp {
-            let _ = fs::remove_file(temp);
+    let place = || {
+        fs::create_dir_all(home).at("create", home)?;
+        let hook_temp = place_hook
+            .then(|| write_temp(&hook_path, &new_hook))
+            .transpose()?;
+        let bundle = if place_bundle {
+            write_atomic(&bundle_path, &new_bundle)
+        } else {
+            Ok(())
+        };
+        let written = bundle
+            .and_then(|()| record.write(home))
+            .and_then(|()| match &hook_temp {
+                Some(temp) => commit_temp(temp, &hook_path),
+                None => Ok(()),
+            });
+        if written.is_err() {
+            if let Some(temp) = &hook_temp {
+                let _ = fs::remove_file(temp);
+            }
+            if let Some(old) = &old_record {
+                let _ = old.write(home);
+            }
         }
-        if let Some(old) = &old_record {
-            let _ = old.write(home);
+        written?;
+        links.apply()
+    };
+    if let Err(mut failure) = place() {
+        let first_install = old_record.is_none() && hook_text == "place" && bundle_text == "place";
+        if first_install
+            && links.roll_back(home, &[&hook_path, &bundle_path, &home.join(record::FILE)])
+        {
+            failure
+                .message
+                .push_str("\nThe files placed by this install were removed again.");
         }
         return Err(failure);
     }
 
     println!("Done:");
-    println!("  hook     {hook_line}");
-    println!("  patches  {bundle_line}");
-    println!("  record   write: {record_line}");
+    print_steps();
     if home.join(SAFE_START_FILE).exists() {
         println!(
             "Safe start is on, so the patches stay off. Turn it off with: modranth safe-start off"
         );
     }
-    println!("Start the Modrinth App as usual. No file of the app itself was changed.");
+    println!("{START_HINT} No file of the app itself was changed.");
     Ok(())
 }
 
 pub fn status(options: &Options) -> Result<(), Failure> {
     if options.dry_run {
         let app = find_app(options, None)?;
-        println!("App folder:        {}", app.folder.display());
+        println!("{APP_LABEL:<19}{}", app.path.display());
         println!("App version:       {}", or_unknown(app.version.as_deref()));
         println!("Dry run: only looked up the app.");
         return Ok(());
@@ -204,18 +228,21 @@ pub fn status(options: &Options) -> Result<(), Failure> {
     let app = find_app(options, record.as_ref());
     match &app {
         Ok(app) => {
-            println!("App folder:        {}", app.folder.display());
+            println!("{APP_LABEL:<19}{}", app.path.display());
             println!("App version:       {}", or_unknown(app.version.as_deref()));
-            let running = platform::processes_in(&app.folder).at("check", &app.folder)?;
+            let running = platform::running(Some(&app.path)).at("check", &app.path)?;
             println!(
                 "App running:       {}",
                 if running.is_empty() { "no" } else { "yes" }
             );
-            let hook_path = app.folder.join(HOOK_FILE);
+            let hook_path = platform::hook_path(&app.path, home);
             let hook = match hook_state(&hook_path, record.as_ref())? {
                 HookState::Absent => "not installed".to_owned(),
                 HookState::Foreign => {
-                    format!("not installed; {HOOK_FILE} in the app folder is not from modranth")
+                    format!(
+                        "not installed; {} is not from modranth",
+                        hook_path.display()
+                    )
                 }
                 HookState::Ours(hook) => match (hook.version, &record) {
                     (Some(version), _) => format!("installed, version {version}"),
@@ -248,7 +275,10 @@ pub fn status(options: &Options) -> Result<(), Failure> {
         "off"
     };
     println!("Safe start:        {safe_start}");
-    println!("Smart App Control: {}", platform::hook_policy().state());
+    for (label, value) in platform::status_lines(home, app.as_ref().ok().map(|a| a.path.as_path()))
+    {
+        println!("{label:<19}{value}");
+    }
     println!("modranth folder:   {}", home.display());
     if let Some(record) = &record {
         println!("Installed at:      {}", record.installed_at);
@@ -256,12 +286,14 @@ pub fn status(options: &Options) -> Result<(), Failure> {
     match read_if_present(&home.join(LOG_FILE))? {
         None => println!("Hook log:          empty, the app has not started with the hook yet"),
         Some(data) => {
-            println!("Hook log, last lines:");
-            let text = String::from_utf8_lossy(&data);
-            let lines: Vec<&str> = text.lines().collect();
-            for line in &lines[lines.len().saturating_sub(LOG_LINES)..] {
-                println!("  {line}");
-            }
+            let last_run = last_run::describe(&String::from_utf8_lossy(&data));
+            println!(
+                "Last run:          {}",
+                last_run
+                    .as_deref()
+                    .unwrap_or("The hook log names no start of the app.")
+            );
+            println!("Hook log:          {}", home.join(LOG_FILE).display());
         }
     }
     app.map(|_| ())
@@ -271,40 +303,61 @@ pub fn status(options: &Options) -> Result<(), Failure> {
 pub fn uninstall(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
     let record = Record::read(home);
-    let folder = installed_folder(options, record.as_ref())?;
+    let app = installed_app(options, record.as_ref())?;
+    refuse_if_running(app.as_deref())?;
     let mut remove = Vec::new();
-    let mut foreign = None;
-    if let Some(folder) = &folder {
-        refuse_if_running(folder)?;
-        let hook_path = folder.join(HOOK_FILE);
+    let mut foreign = Vec::new();
+    if !platform::HOME_FILES.contains(&HOOK_FILE)
+        && let Some(app) = &app
+    {
+        let hook_path = platform::hook_path(app, home);
         remove.push(temp_path(&hook_path));
         match hook_state(&hook_path, record.as_ref())? {
             HookState::Absent => {}
             HookState::Ours(_) => remove.push(hook_path),
-            HookState::Foreign => foreign = Some(hook_path),
+            HookState::Foreign => foreign.push(hook_path),
         }
     }
     let settings_kept = forget_script_never_ran(home);
+    for name in platform::HOME_FILES {
+        let path = home.join(name);
+        remove.extend([temp_path(&path), path]);
+    }
+    let record_path = home.join(record::FILE);
     remove.extend([
         home.join(BUNDLE_FILE),
         temp_path(&home.join(BUNDLE_FILE)),
         home.join(LOG_FILE),
         home.join(SAFE_START_FILE),
-        temp_path(&home.join(record::FILE)),
-        home.join(record::FILE),
+        temp_path(&record_path),
+        record_path.clone(),
     ]);
     remove.retain(|path| path.exists());
 
+    let links = record.as_ref().map(|r| &r.links);
+    let unlinked = platform::unlink(links, options.dry_run)?;
+    let nothing = remove.is_empty() && unlinked.lines.is_empty() && unlinked.kept.is_none();
+    if !nothing {
+        foreign.extend(unlinked.foreign);
+    }
     if options.dry_run {
         println!("Dry run, nothing is changed. It would delete:");
     } else {
         println!("Deleted:");
     }
-    if remove.is_empty() {
+    if nothing {
         println!("  nothing, modranth is not installed");
+    }
+    for line in &unlinked.lines {
+        println!("  {line}");
     }
     for path in &remove {
         if !options.dry_run {
+            if *path == record_path {
+                for line in platform::clean_up(links, false) {
+                    println!("  {line}");
+                }
+            }
             remove_if_present(path)?;
         }
         println!("  {}", path.display());
@@ -321,21 +374,30 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
             );
         }
     }
+    for line in platform::clean_up(links, options.dry_run) {
+        println!("  {line}");
+    }
+    if let Some(kept) = unlinked.kept {
+        println!("{kept}");
+    }
     if settings_kept {
         println!(
             "The app was not started after \"uninstall --forget-settings\", so the modranth settings are\n\
              still in the app's storage. They do nothing without modranth."
         );
     }
-    if let Some(path) = foreign {
-        return Err(Failure::new(
-            Code::ForeignFile,
-            format!(
-                "Kept {}: modranth cannot confirm that it placed this file. If you did not put it\n\
-                 there yourself, delete it by hand.",
-                path.display()
-            ),
-        ));
+    if !foreign.is_empty() {
+        let kept: Vec<String> = foreign
+            .iter()
+            .map(|path| {
+                format!(
+                    "Kept {}: modranth cannot confirm that it placed this file. If you did not put it\n\
+                     there yourself, delete it by hand.",
+                    path.display()
+                )
+            })
+            .collect();
+        return Err(Failure::new(Code::ForeignFile, kept.join("\n")));
     }
     if !options.dry_run {
         println!("The Modrinth App is stock again: its own files were never changed.");
@@ -353,9 +415,9 @@ pub fn forget_settings(options: &Options) -> Result<(), Failure> {
              Run \"modranth install\" first, then this command again.",
         )
     };
-    let folder = installed_folder(options, record.as_ref())?.ok_or_else(not_installed)?;
-    refuse_if_running(&folder)?;
-    let hook_path = folder.join(HOOK_FILE);
+    let app = installed_app(options, record.as_ref())?.ok_or_else(not_installed)?;
+    refuse_if_running(Some(&app))?;
+    let hook_path = platform::hook_path(&app, home);
     match hook_state(&hook_path, record.as_ref())? {
         HookState::Ours(_) => {}
         HookState::Absent => return Err(not_installed()),
@@ -386,9 +448,7 @@ pub fn forget_settings(options: &Options) -> Result<(), Failure> {
     println!(
         "Step 1 of 3 is done: the patches are replaced by a script that removes the modranth settings."
     );
-    println!(
-        "Step 2: start the Modrinth App once, wait until it shows its start page, and close it."
-    );
+    println!("Step 2: {START_ONCE}, wait until it shows its start page, and close it.");
     println!("Step 3: run \"modranth uninstall\".");
     println!("Changed your mind? \"modranth install\" puts the patches back.");
     Ok(())
@@ -416,58 +476,47 @@ pub fn safe_start(options: &Options, on: bool) -> Result<(), Failure> {
 }
 
 fn find_app(options: &Options, record: Option<&Record>) -> Result<App, Failure> {
-    let folder = match &options.app {
-        Some(folder) => folder.clone(),
-        None => platform::discover_app()
-            .or_else(|| record.map(|r| r.app_folder.clone()))
-            .ok_or_else(|| {
-                Failure::new(
-                    Code::AppNotFound,
-                    "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
-                )
-            })?,
+    let path = match &options.app {
+        Some(path) => path.clone(),
+        None => platform::discover_app(record.map(|r| r.app.as_path()))?,
     };
-    let exe = folder.join(APP_EXE);
-    if !exe.is_file() {
-        return Err(Failure::new(
-            Code::AppNotFound,
-            format!("There is no {APP_EXE} in {}.", folder.display()),
-        ));
-    }
-    let identity = platform::app_identity(&exe);
+    let path = platform::named_app(&path)?;
+    let identity = platform::app_identity(&path);
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
         return Err(Failure::new(
             Code::NotModrinthApp,
             format!(
                 "{} is not the Modrinth App (product name: {}).",
-                exe.display(),
+                path.display(),
                 or_unknown(identity.product.as_deref())
             ),
         ));
     }
+    if !options.allow_unknown_app {
+        platform::check_place(&path)?;
+    }
     Ok(App {
-        folder,
+        path,
         version: identity.version,
     })
 }
 
-fn installed_folder(
-    options: &Options,
-    record: Option<&Record>,
-) -> Result<Option<PathBuf>, Failure> {
-    let folder = match (&options.app, record) {
-        (Some(app), Some(record)) if !platform::same_folder(app, &record.app_folder) => {
-            return Err(other_install(&record.app_folder));
+fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<PathBuf>, Failure> {
+    Ok(match (&options.app, record) {
+        (Some(app), Some(record)) if !platform::same_path(app, &record.app) => {
+            return Err(other_install(&record.app));
         }
-        (_, Some(record)) => Some(record.app_folder.clone()),
+        (_, Some(record)) => Some(record.app.clone()),
         (Some(app), None) => Some(app.clone()),
-        (None, None) => platform::discover_app(),
-    };
-    Ok(folder.filter(|f| f.is_dir()))
+        (None, None) => platform::discover_app(None).ok(),
+    })
 }
 
-fn refuse_if_running(folder: &Path) -> Result<(), Failure> {
-    let running = platform::processes_in(folder).at("check for running programs in", folder)?;
+fn refuse_if_running(app: Option<&Path>) -> Result<(), Failure> {
+    let running = platform::running(app).at(
+        "check for running programs of",
+        app.unwrap_or(Path::new(PRODUCT_NAME)),
+    )?;
     if running.is_empty() {
         return Ok(());
     }
@@ -494,15 +543,6 @@ fn hook_state(path: &Path, record: Option<&Record>) -> Result<HookState, Failure
     } else {
         HookState::Foreign
     })
-}
-
-fn app_architecture(folder: &Path) -> Result<Option<&'static str>, Failure> {
-    let exe = folder.join(APP_EXE);
-    let mut header = Vec::new();
-    File::open(&exe)
-        .and_then(|file| file.take(4096).read_to_end(&mut header))
-        .at("read", &exe)?;
-    Ok(platform::architecture(&header))
 }
 
 fn release_file(folder: &Path, name: &str) -> Result<Vec<u8>, Failure> {

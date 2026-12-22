@@ -1,5 +1,6 @@
 use std::ffi::{OsStr, OsString, c_void};
-use std::io;
+use std::fs::File;
+use std::io::{self, Read};
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -23,28 +24,109 @@ use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 
-use super::{AppIdentity, HookPolicy};
+use serde_json::Value;
+
+use super::{AppIdentity, Unlinked};
+use crate::failure::{Code, Failure, IoContext};
 
 pub const HOOK_FILE: &str = "pdh.dll";
-pub const APP_EXE: &str = "Modrinth App.exe";
+const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
+pub const APP_LABEL: &str = "App folder:";
+pub const APP_KEY: &str = "folder";
+pub const APP_ARG: &str = "folder";
+pub const APP_HELP: &str =
+    "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
+pub const START_HINT: &str = "Start the Modrinth App as usual.";
+pub const START_ONCE: &str = "start the Modrinth App once";
+pub const HOME_FILES: &[&str] = &[];
 
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Modrinth App";
 const CODE_INTEGRITY_KEY: &str = r"SYSTEM\CurrentControlSet\Control\CI\Policy";
 const SMART_APP_CONTROL_VALUE: &str = "VerifiedAndReputablePolicyState";
 
+pub struct Links;
+
+impl Links {
+    pub fn plan(
+        _app: &Path,
+        _home: &Path,
+        _hook: &Path,
+        _old: Option<&Value>,
+    ) -> Result<Self, Failure> {
+        Ok(Self)
+    }
+
+    pub fn lines(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    pub fn record(&self) -> Value {
+        Value::Null
+    }
+
+    pub fn apply(&self) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    pub fn roll_back(&self, _home: &Path, _files: &[&Path]) -> bool {
+        false
+    }
+}
+
+pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
+    Vec::new()
+}
+
+pub fn check_place(_app: &Path) -> Result<(), Failure> {
+    Ok(())
+}
+
+pub fn unlink(_record: Option<&Value>, _dry_run: bool) -> Result<Unlinked, Failure> {
+    Ok(Unlinked::default())
+}
+
+pub fn check_user() -> Result<(), Failure> {
+    Ok(())
+}
+
 pub fn default_home() -> Option<PathBuf> {
     Some(hook_core::our_folder(&local_app_data()?, "modranth"))
 }
 
-pub fn discover_app() -> Option<PathBuf> {
+pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
     [
         registered_location(),
         local_app_data().map(|d| d.join("Modrinth App")),
+        recorded.map(Path::to_path_buf),
     ]
     .into_iter()
     .flatten()
     .find(|dir| dir.join(APP_EXE).is_file())
+    .ok_or_else(|| {
+        Failure::new(
+            Code::AppNotFound,
+            "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
+        )
+    })
+}
+
+pub fn named_app(folder: &Path) -> Result<PathBuf, Failure> {
+    if !folder.join(APP_EXE).is_file() {
+        return Err(Failure::new(
+            Code::AppNotFound,
+            format!("There is no {APP_EXE} in {}.", folder.display()),
+        ));
+    }
+    Ok(folder.to_path_buf())
+}
+
+pub fn hook_path(app: &Path, _home: &Path) -> PathBuf {
+    app.join(HOOK_FILE)
+}
+
+pub fn is_app_folder(folder: &Path, app: &Path) -> bool {
+    same_path(folder, app)
 }
 
 fn local_app_data() -> Option<PathBuf> {
@@ -76,7 +158,30 @@ fn registered_location() -> Option<PathBuf> {
     (!path.is_empty()).then(|| PathBuf::from(path))
 }
 
-pub fn hook_policy() -> HookPolicy {
+pub fn check_policy() -> Result<(), Failure> {
+    match smart_app_control() {
+        Policy::Allowed(_) => Ok(()),
+        Policy::Blocked(state) => Err(Failure::new(
+            Code::SmartAppControl,
+            format!(
+                "Smart App Control is {state}. It refuses unsigned program files, and the modranth hook\n\
+                 is not signed: the Modrinth App would not start at all. Nothing was changed."
+            ),
+        )),
+    }
+}
+
+pub fn status_lines(_home: &Path, _app: Option<&Path>) -> Vec<(&'static str, String)> {
+    let (Policy::Allowed(state) | Policy::Blocked(state)) = smart_app_control();
+    vec![("Smart App Control:", state.to_owned())]
+}
+
+enum Policy {
+    Allowed(&'static str),
+    Blocked(&'static str),
+}
+
+fn smart_app_control() -> Policy {
     let (key, value) = (wide(CODE_INTEGRITY_KEY), wide(SMART_APP_CONTROL_VALUE));
     let mut state = 0u32;
     let mut size = size_of::<u32>() as u32;
@@ -92,16 +197,16 @@ pub fn hook_policy() -> HookPolicy {
         )
     };
     match (result, state) {
-        (ERROR_SUCCESS, 0) => HookPolicy::Allowed("off"),
-        (ERROR_SUCCESS, 1) => HookPolicy::Blocked("on"),
-        (ERROR_SUCCESS, 2) => HookPolicy::Blocked("in evaluation mode"),
-        (ERROR_FILE_NOT_FOUND, _) => HookPolicy::Allowed("not present on this Windows version"),
-        _ => HookPolicy::Blocked("in a state that could not be read"),
+        (ERROR_SUCCESS, 0) => Policy::Allowed("off"),
+        (ERROR_SUCCESS, 1) => Policy::Blocked("on"),
+        (ERROR_SUCCESS, 2) => Policy::Blocked("in evaluation mode"),
+        (ERROR_FILE_NOT_FOUND, _) => Policy::Allowed("not present on this Windows version"),
+        _ => Policy::Blocked("in a state that could not be read"),
     }
 }
 
-pub fn app_identity(exe: &Path) -> AppIdentity {
-    match version_info(exe) {
+pub fn app_identity(app: &Path) -> AppIdentity {
+    match version_info(&app.join(APP_EXE)) {
         Some(info) => AppIdentity {
             product: product_name(&info),
             version: hook_core::fixed_product_version(&info),
@@ -154,6 +259,15 @@ fn query_version(info: &[u8], block: &str) -> Option<(*const c_void, u32)> {
     (found != 0 && !value.is_null() && len > 0).then_some((value.cast_const(), len))
 }
 
+pub fn app_architecture(app: &Path) -> Result<Option<&'static str>, Failure> {
+    let exe = app.join(APP_EXE);
+    let mut header = Vec::new();
+    File::open(&exe)
+        .and_then(|file| file.take(4096).read_to_end(&mut header))
+        .at("read", &exe)?;
+    Ok(architecture(&header))
+}
+
 pub fn architecture(image: &[u8]) -> Option<&'static str> {
     let header = u32::from_le_bytes(image.get(0x3c..0x40)?.try_into().ok()?) as usize;
     if image.get(..2)? != b"MZ" || image.get(header..header.checked_add(4)?)? != b"PE\0\0" {
@@ -167,7 +281,10 @@ pub fn architecture(image: &[u8]) -> Option<&'static str> {
     }
 }
 
-pub fn processes_in(folder: &Path) -> io::Result<Vec<u32>> {
+pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
+    let Some(folder) = app.filter(|folder| folder.is_dir()) else {
+        return Ok(Vec::new());
+    };
     let folder = folder.canonicalize()?;
     let own_pid = std::process::id();
     let mut found = Vec::new();
@@ -224,7 +341,7 @@ fn is_inside(image: &Path, folder: &Path) -> bool {
     })
 }
 
-pub fn same_folder(a: &Path, b: &Path) -> bool {
+pub fn same_path(a: &Path, b: &Path) -> bool {
     let canonical = |p: &Path| {
         p.canonicalize()
             .or_else(|_| std::path::absolute(p))

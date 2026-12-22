@@ -73,21 +73,23 @@ pub fn decide(command_line: &str, safe_start: bool) -> Outcome {
 pub enum CommandLog<'a> {
     Full(&'a str),
     Summary(&'a str),
+    Arguments { present: bool, helper: bool },
 }
 
 impl fmt::Display for CommandLog<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             CommandLog::Full(line) => write!(f, "cmd={}", single_line(line)),
-            CommandLog::Summary(line) => write!(
+            CommandLog::Summary(line) => CommandLog::Arguments {
+                present: has_arguments(line),
+                helper: is_helper(line),
+            }
+            .fmt(f),
+            CommandLog::Arguments { present, helper } => write!(
                 f,
                 "args={} helper={}",
-                if has_arguments(line) {
-                    "present"
-                } else {
-                    "none"
-                },
-                if is_helper(line) { "yes" } else { "no" }
+                if *present { "present" } else { "none" },
+                if *helper { "yes" } else { "no" }
             ),
         }
     }
@@ -164,11 +166,12 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-pub fn facts_json(hook_version: &str, app_version: Option<&str>) -> String {
+pub fn facts_json(hook_version: &str, app_version: Option<&str>, os: &str) -> String {
     let app = app_version.map_or_else(|| "null".to_owned(), json_string);
     format!(
-        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":\"windows\"}}",
-        json_string(hook_version)
+        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":{}}}",
+        json_string(hook_version),
+        json_string(os)
     )
 }
 

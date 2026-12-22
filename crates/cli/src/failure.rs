@@ -10,12 +10,15 @@ pub enum Code {
     AppNotFound = 3,
     NotModrinthApp = 4,
     AppRunning = 5,
+    #[cfg(windows)]
     SmartAppControl = 6,
     ForeignFile = 7,
     Architecture = 8,
     ReleaseFiles = 9,
     NotInstalled = 10,
     OtherInstall = 11,
+    #[cfg(target_os = "linux")]
+    UnusablePath = 12,
 }
 
 #[derive(Debug)]
