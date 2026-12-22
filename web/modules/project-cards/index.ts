@@ -168,6 +168,10 @@ const sidebar: StrategyHooks = {
           place: () => (pageShows(view.project) && monetizationText(view.project) ? place(details()?.lastElementChild) : null),
           render(line, onUnmount) {
             line.append(icon(document, 16, ICONS.currency), el(document, 'div', { text: monetizationText(view.project) ?? '' }))
+            if (view.project && monetization(view.project) === 'monetizationDisabled') {
+              line.classList.add('text-orange')
+              api.tooltip(line, strings.monetizationDisabledWhy, onUnmount)
+            }
             report.monetization = true
             onUnmount(() => (report.monetization = false))
           },
