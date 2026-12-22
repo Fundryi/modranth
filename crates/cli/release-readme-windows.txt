@@ -1,7 +1,8 @@
 modranth {version} for Windows (x64)
 
-Optional patches for the Modrinth App you already have installed. The first
-patches remove ads and other promotion from the app's window.
+Optional patches for the Modrinth App you already have installed. They remove
+ads and other promotion from the app's window. Twelve more add features, such as
+themes and a quick search; they are off until you switch them on.
 
 modranth is not affiliated with or endorsed by Modrinth.
 
