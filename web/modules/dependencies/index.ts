@@ -12,6 +12,7 @@ import { resolveTree } from './tree.ts'
 
 const TARGET = '#sidebar-teleport-target'
 const SECTION = '.project-sidebar-section,.project-sidebar-section-legacy'
+const PROJECT_TABS = 'nav a[href^="/project/"]'
 const SHORT_LIST = 5
 
 interface ModalBehavior {
@@ -66,6 +67,7 @@ function start(app: FeatureApi): void {
   let dialogOpen = false
   let lastError: string | null = null
   let cardIsland: Island | null = null
+  let missingReported = false
 
   const fail = (text: string) => {
     lastError = text
@@ -150,8 +152,14 @@ function start(app: FeatureApi): void {
   cardIsland = app.island({
     id: 'dependencies-card',
     place() {
-      const section = card && card.key === key ? findSection(app) : null
-      return section?.parentElement ? { parent: section.parentElement, before: nextOfApp(section) } : null
+      if (!card || card.key !== key) return null
+      const section = findSection(app)
+      if (section?.parentElement) return { parent: section.parentElement, before: nextOfApp(section) }
+      if (!missingReported && document.querySelector(PROJECT_TABS)) {
+        missingReported = true
+        fail('no project sidebar section found')
+      }
+      return null
     },
     key: () => `${key} ${JSON.stringify(sectionLook())}`,
     render(element) {
@@ -185,6 +193,7 @@ function start(app: FeatureApi): void {
     if (next === key) return
     key = next
     card = null
+    missingReported = false
     cardIsland?.refresh()
     if (next === null) return
     const project = route.params.id!
@@ -195,7 +204,6 @@ function start(app: FeatureApi): void {
       if (key !== next) return
       card = { key: next, project, dependencies, projects, expanded: false }
       cardIsland?.refresh()
-      if (document.querySelector(TARGET)?.childElementCount && !findSection(app)) fail('no project sidebar section found')
     } catch (e) {
       if (key === next) fail(`dependencies not loaded (${message(e)})`)
     }
