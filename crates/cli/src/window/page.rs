@@ -215,7 +215,12 @@ fn ask_uninstall(state: &State) -> Page {
     Page {
         drawing: leaving(state),
         headline: texts::ASK_UNINSTALL.into(),
-        text: texts::ask_uninstall_help(removed).into(),
+        text: if state.health == Health::NoApp {
+            texts::ASK_UNINSTALL_NO_APP_HELP
+        } else {
+            texts::ask_uninstall_help(removed)
+        }
+        .into(),
         main: press((texts::UNINSTALL, Action::Uninstall)),
         quiet: presses([(texts::KEEP, Action::Overview)]),
         escape: Action::Overview,
@@ -290,7 +295,7 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
         Action::Uninstall if health == Some(Health::NoApp) => (
             outline(Frame::None),
             texts::UNINSTALLED.to_owned(),
-            texts::UNINSTALLED_NO_APP_HELP,
+            "",
             (texts::GET_APP, Action::GetApp),
             CLOSE,
         ),

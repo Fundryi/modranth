@@ -64,7 +64,7 @@ pub const UNINSTALLED_HELP: &str = if cfg!(target_os = "macos") {
 } else {
     "The Modrinth App is as Modrinth ships it. Your instances and worlds are untouched."
 };
-pub const UNINSTALLED_NO_APP_HELP: &str = "Its files are gone from this computer.";
+pub const ASK_UNINSTALL_NO_APP_HELP: &str = "Only modranth is removed, nothing else is touched.";
 pub const TURNED_ON: &str = "modranth is turned on";
 pub const TURNED_ON_HELP: &str = "The next start of the app runs with it again.";
 pub const TURNED_OFF: &str = "modranth is turned off";
