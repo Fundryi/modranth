@@ -27,7 +27,7 @@ const VERSION: &str = "CFBundleShortVersionString";
 const SIGNED_BY_MODRINTH: &str =
     "-R=anchor apple generic and certificate leaf[subject.OU] = \"Z5TMMV8YYS\"";
 const STABLE_IDENTITY: &str = "=designated => identifier \"ModrinthApp\"";
-const TURN_LIMIT: Duration = Duration::from_secs(5);
+const TURN_LIMIT: Duration = Duration::from_secs(30);
 const QUARANTINE: &str = "com.apple.quarantine";
 const APPROVED_BY_USER: u32 = 0x40;
 const KEEP_IN_SIGNATURE: &str = "--preserve-metadata=identifier,entitlements,flags,runtime";
@@ -142,7 +142,13 @@ impl Links {
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
     let end = Instant::now() + TURN_LIMIT;
-    let _turn = auto_update::wait_for_turn(home, &|| Instant::now() >= end);
+    let turn = auto_update::wait_for_turn(home, &|| Instant::now() >= end);
+    if turn.is_none() && Instant::now() >= end {
+        return Err(Failure::new(
+            Code::Io,
+            "Another modranth is still at work. Nothing was changed.",
+        ));
+    }
     let Some(record) = Record::read(home) else {
         return Ok(());
     };
@@ -429,10 +435,12 @@ fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
 
 fn sync_files(folder: &Path) -> Result<(), Failure> {
     for item in fs::read_dir(folder).at("read", folder)? {
-        let path = item.at("read", folder)?.path();
-        if path.is_dir() {
+        let item = item.at("read", folder)?;
+        let path = item.path();
+        let kind = item.file_type().at("read", &path)?;
+        if kind.is_dir() {
             sync_files(&path)?;
-        } else {
+        } else if kind.is_file() {
             File::open(&path)
                 .and_then(|file| file.sync_all())
                 .at("write", &path)?;
