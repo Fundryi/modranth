@@ -1,6 +1,5 @@
 mod auto_update;
 mod commands;
-mod console;
 mod engine;
 mod failure;
 mod files;
@@ -14,7 +13,7 @@ mod update;
 mod window;
 
 use std::ffi::OsString;
-use std::io::Write;
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -147,7 +146,7 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         Command::SafeStart(on) => say(Installer::new().turn(&options, !on)),
         Command::AutoUpdate(on) => say(Installer::new().turn_auto_update(&options, on)),
         Command::Licenses => {
-            let _ = std::io::stdout().write_all(LICENSES.as_bytes());
+            let _ = io::stdout().write_all(LICENSES.as_bytes());
             Ok(())
         }
         #[cfg(target_os = "macos")]
@@ -233,17 +232,17 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     if preset.is_some() && !matches!(command, Command::Install) {
         return Err(usage("--preset works only with install.".into()));
     }
-    let home = platform::default_home()
-        .ok_or_else(|| Failure::new(Code::Io, "Cannot find the user's local data folder."))?;
+    let is_interactive = (io::stdin().is_terminal() && io::stdout().is_terminal())
+        || (TEST_BUILD && std::env::var_os("MODRANTH_TEST_TERMINAL").is_some());
     Ok((
         command,
         Options {
             app,
-            home,
+            home: platform::home()?,
             dry_run,
             verbose,
             allow_unknown_app,
-            wait_for_app: console::is_interactive(),
+            wait_for_app: is_interactive,
             preset,
         },
     ))

@@ -1,17 +1,10 @@
-use std::ffi::{CStr, CString, OsString, c_int, c_void};
-use std::io;
-use std::os::unix::process::CommandExt;
+use std::ffi::{CStr, CString, c_int, c_void};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use std::thread;
-
-use hook_core::{SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
 
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME, SwitchApi};
 use crate::{hook, log};
 
-const PROGRAM_FILE: &str = "modranth";
 const KEPT_VARIABLES: [&str; 17] = [
     "HOME",
     "PATH",
@@ -39,40 +32,9 @@ const FORWARD_BOTH_WORDS: &CStr = c"for (const word of ['on', 'off']) window.add
 static SWITCH: OnceLock<SwitchApi> = OnceLock::new();
 
 pub fn begin() {
-    let Some(folder) = log::folder().filter(|folder| hook_core::self_update_is_due(folder)) else {
-        return;
-    };
-    let environment: Vec<(&str, OsString)> = KEPT_VARIABLES
-        .into_iter()
-        .filter_map(|name| Some((name, std::env::var_os(name)?)))
-        .collect();
-    let _ = thread::Builder::new().spawn(move || {
-        thread::sleep(SELF_UPDATE_DELAY);
+    hook_core::begin_self_update(log::folder(), crate::LIBRARY_NAME, &KEPT_VARIABLES, || {
         hook::source();
-        if !hook_core::self_update_is_due(folder) {
-            return;
-        }
-        match start(&folder.join(PROGRAM_FILE), environment) {
-            Ok(mut program) => {
-                log::step("self_update started");
-                let _ = program.wait();
-            }
-            Err(error) => log::step(&format!("self_update failed: {error}")),
-        }
     });
-}
-
-fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child> {
-    Command::new(program)
-        .arg(SELF_UPDATE_COMMAND)
-        .env_clear()
-        .envs(environment)
-        .current_dir("/")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
 }
 
 pub unsafe fn listen(
@@ -114,11 +76,6 @@ pub unsafe fn listen(
     }
 }
 
-fn is_app_page(uri: &[u8]) -> bool {
-    uri.strip_prefix(b"tauri://localhost")
-        .is_some_and(|rest| matches!(rest, [] | [b'/' | b'?' | b'#', ..]))
-}
-
 unsafe extern "C" fn message_received(
     _manager: *mut c_void,
     message: *mut c_void,
@@ -137,7 +94,7 @@ unsafe extern "C" fn message_received(
 unsafe fn change(switch: &SwitchApi, folder: &Path, message: *mut c_void, view: *mut c_void) {
     unsafe {
         let uri = (switch.get_uri)(view);
-        if uri.is_null() || !is_app_page(CStr::from_ptr(uri).to_bytes()) {
+        if uri.is_null() || !hook_core::is_app_page(CStr::from_ptr(uri).to_bytes()) {
             return;
         }
         let word = (switch.value_to_string)(message);

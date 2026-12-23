@@ -1,10 +1,6 @@
-use std::ffi::OsString;
 use std::mem::{size_of, zeroed};
-use std::os::windows::ffi::OsStringExt;
 
-use hook_core::{
-    CommandLog, LogLine, Outcome, SAFE_START_ENV, SAFE_START_FILE, decide, safe_start_requested,
-};
+use hook_core::Outcome;
 use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
@@ -18,12 +14,12 @@ const SINGLE_INSTANCE_MUTEX: &str = "ModrinthApp-sim";
 const SYNCHRONIZE: u32 = 0x0010_0000;
 
 pub fn on_process_attach() {
-    let command_line = command_line();
-    let safe_start = safe_start_requested(
-        std::env::var(SAFE_START_ENV).ok().as_deref(),
-        log::folder().is_some_and(|f| f.join(SAFE_START_FILE).exists()),
+    let command_line = hook::wide_to_string(unsafe { GetCommandLineW() });
+    let folder = log::folder();
+    let outcome = hook_core::decide(
+        &command_line,
+        hook_core::safe_start_requested(folder.as_deref()),
     );
-    let outcome = decide(&command_line, safe_start);
 
     let iat_result = (outcome == Outcome::Loaded).then(|| unsafe {
         iat::hook_exe_get_proc_address(
@@ -35,20 +31,13 @@ pub fn on_process_attach() {
     let image = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    log::line(
-        &LogLine {
-            unix_millis: log::now_millis(),
-            pid: std::process::id(),
-            parent_pid: parent_pid(),
-            image: &image,
-            #[cfg(feature = "proto")]
-            command: CommandLog::Full(&command_line),
-            #[cfg(not(feature = "proto"))]
-            command: CommandLog::Summary(&command_line),
-            proxy: crate::PROXY_NAME,
-            outcome,
-        }
-        .to_string(),
+    hook_core::log_start(
+        folder.as_deref(),
+        crate::PROXY_NAME,
+        parent_pid(),
+        &image,
+        hook_core::has_arguments(&command_line),
+        outcome,
     );
     log::step(&format!(
         "forwarders={} target=\\\\?\\GLOBALROOT\\SystemRoot\\System32\\{}.dll",
@@ -93,19 +82,6 @@ fn single_instance_mutex_exists() -> bool {
             CloseHandle(handle);
             true
         }
-    }
-}
-
-fn command_line() -> String {
-    unsafe {
-        let p = GetCommandLineW();
-        if p.is_null() {
-            return String::new();
-        }
-        let len = (0..).take_while(|&i| *p.add(i) != 0).count();
-        OsString::from_wide(std::slice::from_raw_parts(p, len))
-            .to_string_lossy()
-            .into_owned()
     }
 }
 

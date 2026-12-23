@@ -6,9 +6,10 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
+use hook_core::PROGRAM_FILE;
+
 use crate::log;
 
-const PROGRAM_FILE: &str = "modranth";
 const COMMAND: &str = "app-updated";
 
 static APP: OnceLock<PathBuf> = OnceLock::new();

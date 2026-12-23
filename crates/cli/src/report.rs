@@ -1,11 +1,10 @@
 use std::path::PathBuf;
 
-use hook_core::{NO_AUTO_UPDATE_FILE, SAFE_START_ENV, SAFE_START_FILE};
+use hook_core::{BUNDLE_FILE, BUNDLE_VERSION_TAG, LOG_FILE, SAFE_START_ENV, auto_update_is_on};
 
 use crate::Options;
 use crate::commands::{
-    BUNDLE_FILE, BUNDLE_VERSION_TAG, HookState, LOG_FILE, hook_state, look_at_app, or_unknown,
-    state, tagged,
+    HookState, hook_state, is_turned_off, look_at_app, or_unknown, state, tagged,
 };
 use crate::engine::AppInfo;
 use crate::files::read_if_present;
@@ -45,7 +44,7 @@ pub fn report(options: &Options) -> String {
         ),
     };
     lines.push(("Modules:", bundle));
-    let safe_start = if home.join(SAFE_START_FILE).exists() {
+    let safe_start = if is_turned_off(home) {
         "on, the app starts without modranth"
     } else if std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1") {
         "on through the environment variable MODRANTH_SAFE_START"
@@ -53,11 +52,7 @@ pub fn report(options: &Options) -> String {
         "off (switched on, the app starts without modranth)"
     };
     lines.push(("Safe start:", safe_start.to_owned()));
-    let auto_update = if home.join(NO_AUTO_UPDATE_FILE).exists() {
-        "off"
-    } else {
-        "on"
-    };
+    let auto_update = if auto_update_is_on(home) { "on" } else { "off" };
     lines.push(("Updates itself:", auto_update.to_owned()));
     lines.extend(platform::status_lines(
         home,

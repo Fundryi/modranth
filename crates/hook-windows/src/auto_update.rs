@@ -6,7 +6,7 @@ use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::thread;
 
-use hook_core::{SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
+use hook_core::{PROGRAM_FILE, SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
 use windows_sys::Win32::Foundation::{CloseHandle, S_OK};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{
@@ -18,7 +18,6 @@ use windows_sys::core::HRESULT;
 use crate::com::{self, Handler, HandlerVtbl};
 use crate::{hook, log};
 
-const PROGRAM_FILE: &str = "modranth.exe";
 const APP_PAGE: &str = "http://tauri.localhost/";
 const WORDS: [(&str, bool); 2] = [
     (r#"["modranth:auto-update:on"]"#, true),

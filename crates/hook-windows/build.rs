@@ -5,6 +5,7 @@ use std::path::PathBuf;
 #[path = "../windows-resources.rs"]
 mod windows_resources;
 
+const PROXY: &str = "pdh";
 const FORWARD_ROOT: &str = r"\\?\GLOBALROOT\SystemRoot\System32\";
 const PRIVATE_EXPORTS: [&str; 6] = [
     "DllCanUnloadNow",
@@ -21,8 +22,6 @@ struct Export {
 }
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=MODRANTH_PROXY");
-    println!("cargo:rerun-if-env-changed=MODRANTH_PROXY_SOURCE");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../windows-resources.rs");
 
@@ -30,22 +29,10 @@ fn main() {
         return;
     }
 
-    let proxy = env::var("MODRANTH_PROXY")
-        .unwrap_or_else(|_| "pdh".to_owned())
-        .trim_end_matches(".dll")
-        .to_ascii_lowercase();
-    if proxy.is_empty() || !proxy.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        panic!("MODRANTH_PROXY must be a plain DLL base name, got {proxy:?}");
-    }
-
-    let source = env::var_os("MODRANTH_PROXY_SOURCE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let root = env::var_os("SystemRoot").expect("SystemRoot is not set");
-            PathBuf::from(root)
-                .join("System32")
-                .join(format!("{proxy}.dll"))
-        });
+    let root = env::var_os("SystemRoot").expect("SystemRoot is not set");
+    let source = PathBuf::from(root)
+        .join("System32")
+        .join(format!("{PROXY}.dll"));
     println!("cargo:rerun-if-changed={}", source.display());
 
     let image =
@@ -55,13 +42,13 @@ fn main() {
         panic!("{} has no exports", source.display());
     }
 
-    let target = format!("{FORWARD_ROOT}{proxy}");
+    let target = format!("{FORWARD_ROOT}{PROXY}");
     let mut directives = String::new();
     for export in &exports {
         let directive = match &export.name {
             Some(name) => {
                 if !name.is_ascii() || name.contains(['.', '=', ',', ' ', '"', '\\']) {
-                    panic!("export name {name:?} of {proxy} cannot be forwarded through /EXPORT");
+                    panic!("export name {name:?} of {PROXY} cannot be forwarded through /EXPORT");
                 }
                 let private = if PRIVATE_EXPORTS.contains(&name.as_str()) {
                     ",PRIVATE"
@@ -95,7 +82,7 @@ fn main() {
         &out,
         "",
         "2",
-        &format!("{proxy}.dll"),
+        &format!("{PROXY}.dll"),
         "modranth, loads its modules into the Modrinth App",
     );
     println!("cargo:rustc-cdylib-link-arg={}", resources.display());
@@ -107,7 +94,7 @@ fn main() {
             "hook-windows must be built with crt-static: the app folder has no VCRUNTIME140.dll"
         );
     }
-    println!("cargo:rustc-env=MODRANTH_PROXY_NAME={proxy}");
+    println!("cargo:rustc-env=MODRANTH_PROXY_NAME={PROXY}");
 }
 
 fn u16_at(b: &[u8], o: usize) -> Result<u16, String> {

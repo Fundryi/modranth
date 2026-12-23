@@ -2,6 +2,10 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+pub use hook_core::PROGRAM_FILE;
+
+use crate::failure::{Code, Failure};
+
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
@@ -10,6 +14,10 @@ pub use linux::*;
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+pub use unix::*;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -18,8 +26,14 @@ pub use windows::*;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 compile_error!("modranth supports Windows, macOS and Linux; add this platform's module here");
 
+pub const PRODUCT_NAME: &str = "Modrinth App";
 const STOCK: &str = "The Modrinth App is as it was before.";
 const SETTINGS_STAY: &str = "Your modranth settings stay in the app and do nothing.";
+
+pub fn home() -> Result<PathBuf, Failure> {
+    default_home()
+        .ok_or_else(|| Failure::new(Code::Io, "Cannot find the user's local data folder."))
+}
 
 pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);
@@ -50,6 +64,11 @@ pub fn window_command(program: &Path) -> Command {
 #[cfg(not(target_os = "macos"))]
 pub fn continue_as_installed(_home: &Path, _ask_uninstall: bool) {}
 
+#[cfg(not(target_os = "linux"))]
+pub fn clean_up(_record: Option<&serde_json::Value>, _dry_run: bool) -> Vec<String> {
+    Vec::new()
+}
+
 pub struct AppIdentity {
     pub product: Option<String>,
     pub version: Option<String>,
@@ -70,6 +89,6 @@ pub fn take_out(
     home: &Path,
     record: Option<&serde_json::Value>,
     dry_run: bool,
-) -> Result<Unlinked, crate::failure::Failure> {
+) -> Result<Unlinked, Failure> {
     unlink(home, record, dry_run)
 }

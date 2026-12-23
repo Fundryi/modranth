@@ -334,9 +334,8 @@ pub fn source() -> Option<&'static str> {
 }
 
 fn load_source() -> Option<String> {
-    let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
+    let source = std::fs::read(log::folder()?.join(hook_core::BUNDLE_FILE)).ok()?;
     let source = String::from_utf8_lossy(&source).into_owned();
-    #[cfg(not(feature = "proto"))]
     if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
         log::step("script skipped: it belongs to another version of modranth");
         return None;
