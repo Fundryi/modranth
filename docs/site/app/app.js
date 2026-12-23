@@ -58,6 +58,7 @@
     copy: "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>",
     filecode: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 12.5 8 15l2 2.5\"/><path d=\"m14 12.5 2 2.5-2 2.5\"/>",
     network: "<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/>",
+    forge: "<path d=\"M7 10H6a4 4 0 0 1-4-4 1 1 0 0 1 1-1h4\"/><path d=\"M7 5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1 7 7 0 0 1-7 7H8a1 1 0 0 1-1-1z\"/><path d=\"M9 12v5\"/><path d=\"M15 12v5\"/><path d=\"M5 20a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3 1 1 0 0 1-1 1H6a1 1 0 0 1-1-1\"/>",
     neoforge: "<path d=\"M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5\"/><path d=\"M8 14v.5\"/><path d=\"M16 14v.5\"/><path d=\"M11.25 16.25h1.5L12 17z\"/>",
     swords: "<path d=\"m13 19 6-6\"/><path d=\"M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5\"/><path d=\"m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586\"/><path d=\"m16 16 4 4\"/><path d=\"m19 21 2-2\"/><path d=\"m5 14 4 4\"/><path d=\"m5 21-2-2\"/><path d=\"M7.5 16.5 4 20\"/>",
     carrot: "<path d=\"M15 16a1 1 0 0 0-7-7q-4 4-5.987 12.385a.5.5 0 0 0 .602.602Q11 20 15 16l-3-3\"/><path d=\"M15 9q4 4 7 0-3-4-7 0 4-4 0-7-4 3 0 7\"/><path d=\"m8 15-2.58-2.58\"/>",
@@ -72,6 +73,8 @@
     ban: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"4.93\" x2=\"19.07\" y1=\"4.93\" y2=\"19.07\"/>",
     drive: "<line x1=\"22\" x2=\"2\" y1=\"12\" y2=\"12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/><line x1=\"6\" x2=\"6.01\" y1=\"16\" y2=\"16\"/><line x1=\"10\" x2=\"10.01\" y1=\"16\" y2=\"16\"/>",
     dots: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>",
+    box: "<path d=\"M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z\"/><polyline points=\"3.29 7 12 12 20.71 7\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"12\"/>",
+    chat: "<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\"/><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\"/><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\"/><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\"/><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z\"/>",
     download: "<path d=\"M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4\"/>",
     heart: "<path d=\"M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z\"/>",
     monitor: "<path d=\"M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z\"/>",
@@ -96,7 +99,6 @@
     commit: "<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><line x1=\"1.05\" y1=\"12\" x2=\"7\" y2=\"12\"></line><line x1=\"17.01\" y1=\"12\" x2=\"22.96\" y2=\"12\"></line>",
     bookmark: "<path d=\"M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"></path>",
     expand: "<polyline points=\"15 3 21 3 21 9\"></polyline><polyline points=\"9 21 3 21 3 15\"></polyline><line x1=\"21\" y1=\"3\" x2=\"14\" y2=\"10\"></line><line x1=\"3\" y1=\"21\" x2=\"10\" y2=\"14\"></line>",
-    forge: "<path d=\"M3 8h7V6h11v2c-4 0-6 2.5-6 5 0 1.5 1.5 2.5 2.5 5H7c1-2.5 2.5-3.5 2.5-5C6 13 3 11.5 3 8z\"/>",
     fabric: "<path d=\"m13.5 3.2 7.3 7.3-9.7 9.7a1.8 1.8 0 0 1-2.5 0l-4.8-4.8a1.8 1.8 0 0 1 0-2.5zM10.5 6.2l7.3 7.3\"/>",
     quilt: "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><path d=\"m17.5 12.8 4.7 4.7-4.7 4.7-4.7-4.7z\"/>",
     search: "<circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"m21 21-6-6\"/>",
@@ -124,55 +126,50 @@
     ['n1', 'Ten modpacks for long evenings', 'Our picks for the holidays.', 'December 11, 2026'],
   ]
   const mods = [
-    ['spool', 'Loomcraft API', 'tessel', 'Shared hooks and small helpers for other mods, and the<br>intercompatibility code they would otherwise write.', ['both', 'Library', 'fabric'], '184.62M', '21.4K', '25 hours ago'],
-    ['bolt', 'Quickstep', 'ninefold', 'Draws the world with far less work for your graphics card.<br>Configuration is optional, steady frames are not.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '141.87M', '26.3K', '9 days ago'],
-    ['gem', 'Glasswork Shaders', 'palewater', 'Loads shader packs and switches between them on the fly.<br>Troubleshooting mode included.', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '96.41M', '18.9K', '4 days ago'],
-    ['lantern', 'Little Lanterns', 'fernhollow', 'Paper lamps, candles and little lanterns for quiet evenings.<br>Handcrafted, glowing, and they sway in the wind', ['both', 'Decoration', 'Game Mechanics', 'Utility', 'fabric', '+2'], '24.58M', '8,300', '3 days ago'],
+    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and<br>intercompatibility measures utilized by mods using the Fabric...', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago'],
+    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft,<br>which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago'],
+    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be<br>compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago'],
+    ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago'],
   ]
-  const needs = [
-    ['spool', 'Loomcraft API', 'Required'],
-    ['orb', 'Softglow Lib', 'Required'],
-    ['gear', 'Cogwork Config', 'Optional'],
-    ['book', 'Fieldnotes', 'Optional'],
-  ]
-  const packs = [['lantern', 'Lantern Valley'], ['sky', 'Skyport'], ['winter', 'Winter World'], ['build', 'Lanterns and Tea']]
+  const needs = [['r-moonlight', 'Moonlight Lib', 'Required']]
+  const packs = ['Better MC [FABRIC] - BMC2', 'Better MC [FORGE] - BMC4', 'Prominence II: Hasturian Era', 'Create+', 'Aged']
   const found = [
-    ['p-lantern', 'Little Lanterns', 'Mod', '24.58M'],
-    ['p-orb', 'Lantern Lights', 'Mod', '9.12M'],
-    ['i-lantern', 'Lantern Valley', 'Modpack', '5.12M'],
-    ['i-build', 'Lanterns and Tea', 'Modpack', '640K'],
+    ['c-create', 'Create', '29.26M'],
+    ['c-steam', "Create: Steam 'n' Rails", '13.93M'],
+    ['c-crafts', 'Create Crafts &amp; Additions', '11.96M'],
+    ['c-copycats', 'Create: Copycats+', '11.78M'],
+    ['c-fabric', 'Create Fabric', '11.14M'],
+    ['c-aero', 'Create Aeronautics', '10.28M'],
   ]
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
-  const places = { both: ['globe', 'Client and server'], client: ['monitor', 'Client'] }
+  const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'] }
+  const plate = '<i class="p"></i>'
   const tag = (name) => (loaders[name] ? `<span class="tag" style="color:var(--${name})">${icon(name, 16)}${loaders[name]}</span>` : places[name] ? `<span class="tag">${icon(places[name][0], 16)}${places[name][1]}</span>` : `<span class="tag flat">${name}</span>`)
-  const chip = (name, sign, tint = 'var(--t3)', more = '') => `<span class="chip" ${more}><span style="color:${tint}">${icon(sign, 16)}</span>${name}<i>${icon('ban', 16)}</i></span>`
-  const fold = (name, inside) => `<div class="fold" data-of="${name}"><div>${inside}</div></div>`
+  const chip = (name, sign, tint = 'var(--t3)', ban = true) => `<span class="chip">${plate}<span class="sign" style="color:${tint}">${icon(sign, 16)}</span><span class="name">${name}${ban ? `<i>${icon('ban', 16)}</i>` : ''}</span></span>`
+  const field = (text, more = '') => `<span class="field ${more}">${plate}${icon('search')}${text}</span>`
 
-  const edges = [
-    ['required', 'M27 37.4L81.1 5.3'], ['required', 'M27 64L125.1 87.6'], ['optional', 'M-37 50.1L-116.3 34.5'], ['optional', 'M-1.2 24.4L5.4-30.8'], ['required', 'M149.3 72L143.3 24'],
-    ['required', 'M-121.2 24L-80.5 14.5Q-66.8 11.4-53.1 8.7L109.9-22.6'], ['embedded', 'M-139.6 7.2L-132-39.3'], ['required', 'M-27.3-54.5L-117.2 10.4'], ['required', 'M33.6-73L110.3-39.4'], ['optional', 'M-10.4-84L-96.5-89.3'],
-  ]
-  const nodes = [['lantern', 'Little Lanterns', -5.038, 56.36, 32], ['spool', 'Loomcraft API', 136.859, -27.731, 22], ['orb', 'Softglow Lib', 151.989, 94.009, 22], ['gear', 'Cogwork Config', -143.242, 29.172, 22], ['book', 'Fieldnotes', 11.618, -82.587, 22], ['drop', 'Inkwell', -123.456, -91.037, 22]]
-  const tree = [['lantern', 'Little Lanterns', 'This project'], ...needs, ['drop', 'Inkwell', 'Optional, 2 levels deep']]
+  const edges = [['required', 'M-44.1 1.1L58.2 1.1']]
+  const nodes = [['r-supplementaries', 'Supplementaries', -76.1, 1.1, 32], ['r-moonlight', 'Moonlight Lib', 84.3, 1.1, 22]]
+  const tree = [['r-supplementaries', 'Supplementaries', 'This project'], ...needs]
 
   let count = 0
   const graph = () => {
     const id = `mapp-${++count}`
     const kinds = ['required', 'optional', 'embedded']
     return `<svg width="894" height="617" viewBox="0 0 894 617"><defs>${kinds.map((k) => `<marker id="${id}-${k}" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path class="tip ${k}" d="M0 0 9 4 0 8Z"/></marker>`).join('')}${[32, 22].map((r) => `<clipPath id="${id}-${r}"><rect x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" rx="${r / 3}"/></clipPath>`).join('')}</defs>
-<g transform="translate(449.134 282.681) scale(1.15)">${edges.map(([k, d]) => `<path class="edge ${k}" marker-end="url(#${id}-${k})" d="${d}"/>`).join('')}${nodes.map(([p, name, x, y, r]) => `<g class="node${r === 32 ? ' root' : ''}" transform="translate(${x} ${y})"><rect x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" rx="${r / 3}"/><image href="${picture(`p-${p}.webp`)}" x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" clip-path="url(#${id}-${r})"/><text y="${r + 19.3}">${name}</text></g>`).join('')}</g></svg>
+<g transform="translate(449.134 282.681) scale(1.15)">${edges.map(([k, d]) => `<path class="edge ${k}" marker-end="url(#${id}-${k})" d="${d}"/>`).join('')}${nodes.map(([p, name, x, y, r]) => `<g class="node${r === 32 ? ' root' : ''}" transform="translate(${x} ${y})"><rect x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" rx="${r / 3}"/><image href="${picture(`${p}.webp`)}" x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" clip-path="url(#${id}-${r})"/><text y="${r + 19.3}">${name}</text></g>`).join('')}</g></svg>
 <div class="legend">${kinds.map((k) => `<span><svg width="32" height="8" viewBox="0 0 32 8"><path class="edge ${k}" d="M2 4H30"/></svg>${k[0].toUpperCase()}${k.slice(1)}</span>`).join('')}</div>
 <div class="zoom">${['minus', 'plus', 'expand'].map((n) => `<span class="key">${icon(n)}</span>`).join('')}</div>`
   }
 
-  const frame = () => `
+  const bars = () => `
 <div class="bar">
   <b class="brand">Modrinth App</b>
   <span class="round back">${icon('left')}</span><span class="round">${icon('right')}</span>
   <div class="crumbs">
     <span data-page="home">${icon('play')}<b>Home</b></span>
     <span data-page="discover">${icon('compass')}<b>Discover mods</b></span>
-    <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('p-lantern.webp')}<b>Little Lanterns</b></span>
+    <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('r-supplementaries.webp')}<b>Supplementaries</b></span>
   </div>
   <span class="bell">${icon('bell')}</span>
   <span class="state"><i></i>No instances running</span>
@@ -180,109 +177,392 @@
 <div class="nav">
   <span class="to" data-to="home">${icon('play', 24, 'nudge')}</span>
   <span class="to" data-to="discover">${icon('compass', 24)}</span>
-  <span class="to hosting">${icon('server', 24)}</span>
+  <span class="to off-able" data-of="hosting-promo">${icon('server', 24)}</span>
   <i class="rule"></i>
   ${instances.map(([id]) => `<span class="to">${image(`i-${id}.webp`)}</span>`).join('')}
   <i class="rule two"></i>
   <span class="to">${icon('plus', 24)}</span>
-  <span class="space"></span>
-  <span class="to">${sliders}</span>
-  <span class="to">${icon('settings', 24)}</span>
-  <span class="to me">${image('me.png')}</span>
+  <div class="low"><span class="to">${sliders}</span><span class="to">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
 </div>`
 
   const home = () => `
 <div class="page" data-page="home">
   <h2>Jump in ${icon('wide', 20, 'up')}</h2>
   <div class="jump">
-    ${instances.slice(0, 5).map(([id, name, version, played]) => `<div class="row">${image(`i-${id}.webp`)}<div><b>${name}</b><span>${version}<i></i>${played}</span></div><span class="go">${icon('play')}Play</span><span class="more">${icon('more')}</span></div>`).join('')}
+    ${instances.slice(0, 5).map(([id, name, version, played]) => `<div class="row">${plate}${image(`i-${id}.webp`)}<div><b>${name}</b><span>${version}<i></i>${played}</span></div><span class="go">${icon('play')}Play</span><span class="more">${icon('more')}</span></div>`).join('')}
   </div>
   <div class="grip"></div>
   <h2>Library</h2>
   <div class="tools"><div class="tabs"><b>Installed</b><span>Cloud</span></div><span class="space"></span><span class="ghost">${icon('newgroup')}New group</span><span class="go">${icon('plus')}New instance</span></div>
-  <div class="tools second"><span class="field">${icon('search')}Search 6 instances...</span><span class="pick">${icon('clock')}Last played${icon('updown')}</span><span class="pick">${icon('tree')}Custom group${icon('updown')}</span></div>
+  <div class="tools second">${field('Search 6 instances...')}<span class="pick">${icon('clock')}Last played${icon('updown')}</span><span class="pick">${icon('tree')}Custom group${icon('updown')}</span></div>
   <span class="ghost small">${icon('filter', 16)}Add filter</span>
 </div>`
 
   const discover = () => `
 <div class="page" data-page="discover">
   <div class="tabs kinds"><span>Modpacks</span><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
-  <div class="tools second"><span class="field">${icon('search')}Search mods...</span><span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
-  ${mods.map(([p, name, by, text, tags, downloads, follows, time]) => `<div class="mod">${image(`p-${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div>`).join('')}
+  <div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
+  ${mods.map(([p, name, by, text, tags, downloads, follows, time]) => `<div class="mod">${plate}${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}
 </div>`
 
   const project = () => `
 <div class="page" data-page="project">
-  <div class="banner">${image('g-valley.webp')}</div>
+  <div class="banner">${image('g-banner.webp')}</div>
   <div class="head">
-    ${image('p-lantern.webp')}
-    <div class="about"><h2>Little Lanterns</h2><p>Paper lamps, candles and little lanterns for quiet evenings.<br>Handcrafted, glowing, and they sway in the wind</p>
-      <div class="counts">${icon('download')}<span>24.6M downloads</span><i></i>${icon('heart')}<span>8.3K followers</span></div>
+    ${image('r-supplementaries.webp')}
+    <div class="about"><h2>Supplementaries</h2><p>Vanilla+ additions: Jars, signposts, faucets, weather vanes spring<br>launchers, sconces, planters, lights, decoration and automation</p>
+      <div class="counts">${icon('download')}<span>30.5M downloads</span><i></i>${icon('heart')}<span>5K followers</span></div>
       <div class="tags">${['Decoration', 'Game Mechanics', 'Utility'].map(tag).join('')}</div></div>
     <span class="go big">${icon('download', 24)}Install</span><span class="more big">${icon('more', 24)}</span>
-    <svg class="chart" width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 36L2 36L4 36L5.9 35.2L7.9 27.9L9.9 18.4L11.9 27.2L13.8 27.1L15.8 17.6L17.8 19.9L19.8 17.6L21.8 27.9L23.7 35.2L25.7 36L27.7 36L29.7 36L31.6 36L33.6 36L35.6 36L37.6 36L39.5 36L41.5 35.2L43.5 27.9L45.5 17.6L47.5 19.1L49.4 8.8L51.4 2.2L53.4 9.6L55.4 27.1L57.4 35.2L59.3 36L61.3 36L63.3 36L65.3 36L67.2 36L69.2 36L71.2 36L73.2 36L75.2 36L77.1 35.2L79.1 27.2L81.1 10.3L83.1 10.3L85 27.2L87 35.2L89 36L91 36L92.9 36L94.9 36L96.9 36L98.9 36L100.8 36L102.8 36L104.8 36L106.8 34.5L108.8 19.9L110.7 0L112.7 11.8L114.7 16.8L116.7 27.9L118.7 35.2L120.6 36L122.6 36L124.6 36L126.6 36L128.5 36L130.5 36L132.5 35.2L134.5 27.9L136.4 18.4L138.4 27.9L140.4 35.2L142.4 36L144.4 36L146.3 35.2L148.3 27.1L150.3 9.6L152.3 2.3L154.2 9.6L156.2 27.1L158.2 35.2L160.2 36L162.2 36L164.1 35.2L166.1 27.2L168.1 10.3L170.1 10.3L172 27.2L174 35.2L176 36V36H0Z"/><path class="line" d="M0 36L2 36L4 36L5.9 35.2L7.9 27.9L9.9 18.4L11.9 27.2L13.8 27.1L15.8 17.6L17.8 19.9L19.8 17.6L21.8 27.9L23.7 35.2L25.7 36L27.7 36L29.7 36L31.6 36L33.6 36L35.6 36L37.6 36L39.5 36L41.5 35.2L43.5 27.9L45.5 17.6L47.5 19.1L49.4 8.8L51.4 2.2L53.4 9.6L55.4 27.1L57.4 35.2L59.3 36L61.3 36L63.3 36L65.3 36L67.2 36L69.2 36L71.2 36L73.2 36L75.2 36L77.1 35.2L79.1 27.2L81.1 10.3L83.1 10.3L85 27.2L87 35.2L89 36L91 36L92.9 36L94.9 36L96.9 36L98.9 36L100.8 36L102.8 36L104.8 36L106.8 34.5L108.8 19.9L110.7 0L112.7 11.8L114.7 16.8L116.7 27.9L118.7 35.2L120.6 36L122.6 36L124.6 36L126.6 36L128.5 36L130.5 36L132.5 35.2L134.5 27.9L136.4 18.4L138.4 27.9L140.4 35.2L142.4 36L144.4 36L146.3 35.2L148.3 27.1L150.3 9.6L152.3 2.3L154.2 9.6L156.2 27.1L158.2 35.2L160.2 36L162.2 36L164.1 35.2L166.1 27.2L168.1 10.3L170.1 10.3L172 27.2L174 35.2L176 36"/></svg>
+    <svg class="chart" width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 36L25.7 36L27.7 36L29.7 34.4L31.6 19.5L33.6 0L35.6 19.5L37.6 34.4L39.5 35.4L41.5 30.5L43.5 24L45.5 30.5L47.5 35.5L49.4 36L51.4 36L91 36L92.9 36L94.9 34.9L96.9 24L98.9 1L100.8 1L102.8 23.4L104.8 29.4L106.8 24L108.8 30L110.7 30L112.7 24L114.7 30.5L116.7 35.5L118.7 36L120.6 36L122.6 36L124.6 34.9L126.6 24.5L128.5 6.5L130.5 13L132.5 28.9L134.5 30L136.4 24L138.4 30.5L140.4 35.5L142.4 35.5L144.4 30.5L146.3 23.5L148.3 24.5L150.3 18L152.3 18.5L154.2 30L156.2 35.5L158.2 36L160.2 36L162.2 35.5L164.1 30.5L166.1 23.5L168.1 25L170.1 23.5L172 30.5L174 35.5L176 36V36H0Z"/><path class="line" d="M0 36L25.7 36L27.7 36L29.7 34.4L31.6 19.5L33.6 0L35.6 19.5L37.6 34.4L39.5 35.4L41.5 30.5L43.5 24L45.5 30.5L47.5 35.5L49.4 36L51.4 36L91 36L92.9 36L94.9 34.9L96.9 24L98.9 1L100.8 1L102.8 23.4L104.8 29.4L106.8 24L108.8 30L110.7 30L112.7 24L114.7 30.5L116.7 35.5L118.7 36L120.6 36L122.6 36L124.6 34.9L126.6 24.5L128.5 6.5L130.5 13L132.5 28.9L134.5 30L136.4 24L138.4 30.5L140.4 35.5L142.4 35.5L144.4 30.5L146.3 23.5L148.3 24.5L150.3 18L152.3 18.5L154.2 30L156.2 35.5L158.2 36L160.2 36L162.2 35.5L164.1 30.5L166.1 23.5L168.1 25L170.1 23.5L172 30.5L174 35.5L176 36"/></svg>
+    <hr>
   </div>
   <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
-  <div class="story">${image('g-valley.webp')}<p>Set a lamp down, wait for the evening and see your village light up.</p></div>
+  <div class="story">${plate}${image('g-story.webp')}</div>
 </div>`
 
   const homeSide = () => `
-<div class="page" data-page="home">
-  <section><h3>Playing as</h3><div class="account">${image('me.png')}<div><b>fernhollow</b><span>Minecraft account</span></div>${icon('down')}</div></section>
-  <section><h3>Friends<span class="add">${icon('adduser', 16)}Add</span></h3>
-    <span class="field">${icon('search')}Search friends...</span>
+<div class="page" data-page="home"><div class="roll">
+  <section><h3>Playing as</h3><div class="account">${plate}${image('me.png')}<div><b>fernhollow</b><span>Minecraft account</span></div>${icon('down')}</div></section>
+  <section><hr><h3>Friends<span class="add">${icon('adduser', 16)}Add</span></h3>
+    ${field('Search friends...')}
     <h4>${icon('down', 16)}Online <span>&ndash; 3</span></h4>
     ${friends.map((name, n) => `<div class="friend"><span>${image(`f${n}.png`)}<i></i></span><div><b>${name}</b>Online</div></div>`).join('')}
     <h4 class="last">${icon('right', 16)}Offline <span>&ndash; 3</span></h4>
   </section>
-  <div class="news"><section><h3>News</h3>
-    ${news.map(([id, title, text, date]) => `<article>${image(`${id}.webp`)}<b>${title}</b><p>${text}</p><span>${date}</span></article>`).join('')}
-  </section></div>
-</div>`
+  <section class="off-able news" data-of="news"><hr><h3>News</h3>
+    ${news.map(([id, title, text, date]) => `<article>${image(`${id}.webp`)}<div><b>${title}</b><p>${text}</p><span>${date}</span></div></article>`).join('')}
+  </section>
+</div></div>`
 
   const discoverSide = () => `
-<div class="page filters" data-page="discover">
+<div class="page" data-page="discover"><div class="roll filters">
   <h3>Game version</h3>
-  <span class="field plate">${icon('search')}Search...</span>
-  <div class="versions">${['26.4.1', '26.4', '26.3', '26.2', '26.1.2', '26.1.1', '26.1'].map((v) => `<span>${v}</span>`).join('')}<i>More</i></div>
+  ${field('Search...', 'plate')}
+  <div class="versions">${['26.4.1', '26.4', '26.3', '26.2', '26.1.2', '26.1.1', '26.1'].map((v) => `<span>${plate}<b>${v}</b></span>`).join('')}<span><b>More</b></span></div>
   <h3>Loader</h3>
   <div class="chips">${['fabric', 'forge', 'neoforge'].map((l) => chip(loaders[l], l, `var(--${l})`)).join('')}<em>10 more</em></div>
   <h3>Environment</h3>
-  <div class="chips"><span class="chip"><span>${icon('monitor', 16)}</span>Client</span><span class="chip"><span>${icon('drive', 16)}</span>Server</span></div>
+  <div class="chips">${chip('Client', 'monitor', undefined, false)}${chip('Server', 'drive', undefined, false)}</div>
   <hr>
   <h3>Category</h3>
-  <div class="chips kinds">${[['Adventure', 'compass'], ['Cursed', 'bug'], ['Decoration', 'house'], ['Economy', 'dollar'], ['Equipment', 'swords'], ['Food', 'carrot'], ['Game Mechanics', 'sliders'], ['Library', 'library'], ['Library', 'library']].map(([name, sign], n) => chip(name, sign, undefined, `data-n="${n}"`)).join('')}<em>11 more</em></div>
+  <div class="chips bare">${[['Adventure', 'compass'], ['Cursed', 'bug'], ['Decoration', 'house'], ['Economy', 'dollar'], ['Equipment', 'swords'], ['Food', 'carrot'], ['Game Mechanics', 'sliders'], ['Library', 'library']].map(([name, sign]) => chip(name, sign)).join('')}<em>11 more</em></div>
   <h3>Depends on</h3>
-  <span class="field plate">${icon('search')}Search for a project...</span>
+  ${field('Search for a project...', 'plate')}
   <hr>
   <h3>Advanced${icon('wide')}</h3>
-</div>`
+</div></div>`
 
   const link = (sign, text, end = 'external') => `<div class="link">${icon(sign, 16)}${text}${icon(end, 16)}</div>`
+  const card = (inside, of = '') => `<section ${of && `class="off-able" data-of="${of}"`}>${inside}<hr></section>`
   const projectSide = () => `
-<div class="page cards" data-page="project">
-  <section class="compat"><h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '1.21&ndash;1.21.1', '1.20.1'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${['fabric', 'forge', 'neoforge'].map(tag).join('')}</div><p>Supported environments</p><div class="tags"><span class="tag">${icon('both', 16)}Client and server</span></div></section>
-  ${fold('dependencies', `<section><h2>Dependencies</h2>${needs.map(([p, name, kind]) => `<div class="need">${image(`p-${p}.webp`)}<div><b>${name}</b><span>${kind}</span></div></div>`).join('')}<span class="show-graph">${icon('network', 16)}Show graph</span></section>`)}
-  <section><h2>Links</h2>${link('issues', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}</section>
-  <section><h2>Tags</h2><div class="tags loose">${['Decoration', 'Game Mechanics', 'Utility', 'Utility'].map(tag).join('')}</div></section>
-  <section><h2>Creators</h2><div class="need who">${image('me.png')}<div><b>fernhollow${icon('crown', 16)}</b><span>Owner</span></div></div><div class="need who">${image('f1.png')}<div><b>pixelwren</b><span>Artist</span></div></div></section>
-  <section class="details"><h2>Details</h2><p>${icon('license', 16)}Licensed <a>MIT</a></p><p>${icon('calendar', 16)}Published 22 months ago</p><p>${icon('commit', 16)}Updated 3 days ago</p>${fold('project-cards', `<p>${icon('dollar', 16)}Monetized</p>`)}</section>
-  ${fold('project-cards', `<section><h2>In modpacks</h2>${packs.map(([id, name]) => `<div class="pack">${image(`i-${id}.webp`)}${name}</div>`).join('')}</section><section><h2>Tools</h2>${['packwiz', 'Ferium', 'Pakku'].map((n) => link('terminal', `Copy ${n} command`, 'copy')).join('')}${link('filecode', 'Decompile with slicer')}${link('filecode', 'Decompile with modsrc')}${link('code', 'Create embed with Modfolio')}</section>`)}
-  ${fold('sidebar-layout', '<div class="edit">Edit cards</div>')}
-</div>`
+<div class="page" data-page="project"><div class="roll cards">
+  ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.1.2', '1.21&ndash;1.21.1', '1.20&ndash;1.20.1', '1.19.4', '1.19&ndash;1.19.2', '1.18.x', '1.17.1', '1.16.3&ndash;1.16.5', '1.15.2'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${['fabric', 'forge', 'neoforge'].map(tag).join('')}</div><p>Supported environments</p><div class="tags">${tag('both')}</div>`)}
+  ${card(`<h2>Dependencies</h2>${needs.map(([p, name, kind]) => `<div class="need">${image(`${p}.webp`)}<div><b>${name}</b><span>${kind}</span></div></div>`).join('')}<span class="show-graph">${icon('network', 16)}Show graph</span>`, 'dependencies')}
+  ${card(`<h2>Links</h2>${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
+  ${card(`<h2>Tags</h2><div class="tags loose">${['Decoration', 'Game Mechanics', 'Utility', 'Storage'].map(tag).join('')}</div>`)}
+  ${card(`<h2>Creators</h2>${[['MehVahdJukaar', 'Owner'], ['Plantkillable', 'Artist']].map(([name, role], n) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}${n ? '' : icon('crown', 16)}</b><span>${role}</span></div></div>`).join('')}`)}
+  ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>Supplementaries<br>Team License</a></p></div><div class="fact">${icon('calendar', 16)}Published 3 years ago</div><div class="fact">${icon('commit', 16)}Updated 3 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
+  ${card(`<h2>In modpacks</h2>${packs.map((name, n) => `<div class="pack">${image(`m-${n}.webp`)}${name}</div>`).join('')}<div class="all">Show 15 more</div>`, 'project-cards')}
+  ${card(`<h2>Tools</h2>${['packwiz', 'Ferium', 'Pakku'].map((n) => link('terminal', `Copy ${n} command`, 'copy')).join('')}${link('filecode', 'Decompile with slicer')}${link('filecode', 'Decompile with modsrc')}${link('code', 'Create embed with Modfolio')}`, 'project-cards')}
+  <div class="edit off-able" data-of="sidebar-layout">Edit cards</div>
+</div></div>`
 
   const over = () => `
-<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="stage">${graph()}</div><div class="list"><b>5 dependencies</b>${tree.map(([p, name, kind]) => `<div class="need">${image(`p-${p}.webp`)}<div>${name}<span>${kind}</span></div></div>`).join('')}</div></div></div>
+<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="stage">${graph()}</div><div class="list"><b>1 dependency</b>${tree.map(([p, name, kind]) => `<div class="need">${image(`${p}.webp`)}<div>${name}<span>${kind}</span></div></div>`).join('')}</div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
-  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, kind, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>${kind}</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for "lantern" in Mods</b></div></div></div></div></div>
+  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for "create" in Mods</b></div></div></div></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
+  const order = ['home', 'discover', 'project']
   const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover' }
-  const focus = { 'hosting-promo': 'left', 'gallery-background': 'main', activity: 'main', 'quick-search': 'over', 'quick-actions': 'main' }
-  const reveal = { news: '.news', dependencies: '[data-of="dependencies"]', 'project-cards': '.cards > [data-of="project-cards"]', 'sidebar-layout': '[data-of="sidebar-layout"]' }
-  const hiddenByAd = ['news', 'dependencies']
-  const word = 'lantern'
+  const word = 'create'
+
+  const swing = (d, v, t, z, w) => {
+    if (z === 1) {
+      const e = Math.exp(-w * t)
+      const c = v + w * d
+      return [(d + c * t) * e, (v - w * c * t) * e]
+    }
+    const r = w * Math.sqrt(1 - z * z)
+    const e = Math.exp(-z * w * t)
+    const c = (v + z * w * d) / r
+    const cos = Math.cos(r * t)
+    const sin = Math.sin(r * t)
+    return [e * (d * cos + c * sin), e * ((c * r - z * w * d) * cos - (d * r + z * w * c) * sin)]
+  }
+  const LONG = 0.6
+  const spring = (z, w) => {
+    const points = Array.from({ length: 31 }, (_, n) => (n === 30 ? 1 : +(1 - swing(1, 0, (n / 30) * LONG, z, w)[0]).toFixed(4)))
+    const easing = `linear(${points.join()})`
+    return { z, w, easing: CSS.supports('animation-timing-function', easing) ? easing : 'cubic-bezier(.22,.9,.3,1)' }
+  }
+  const calm = spring(1, 13.5)
+  const lively = spring(0.74, 15)
+
+  const inPage = '.p, hr, .mod > :not(.p), .tools > *, .row > .go, .row > .more, .head > .go, .head > .more, .chart, .roll, .roll > *, section > .fact, .account > .i, .add, article, article > *, .chip .name, .chips em, .versions b, .side .tag, h3 > .i, .story img, .banner img'
+  const kindOf = (e) => (e.matches('.p, hr, .story img') ? 'wide' : e.matches('.mod > img, article img, .banner img') ? 'grow' : e.matches('.fade, .edge') ? 'stretch' : 'move')
+
+  const motion = (box) => {
+    const parts = new Map()
+    const add = (e, page) => parts.set(e, { page, kind: kindOf(e), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
+    box.querySelectorAll('.to, .rule, .side, .fade.ad, .frame > *').forEach((e) => add(e, null))
+    for (const page of box.querySelectorAll('.page')) {
+      add(page, page)
+      page.querySelectorAll(inPage).forEach((e) => add(e, page))
+    }
+    for (const [e, part] of parts) for (let up = e.parentElement; up && up !== box; up = up.parentElement) if (parts.has(up)) {
+      part.up = up
+      break
+    }
+    const pages = [...box.querySelectorAll('.page')]
+    const frameOf = box.querySelector('.frame')
+    const runs = new Map()
+    let rests = new Map()
+    let timer = 0
+
+    const measure = (e, part, from) => {
+      const r = e.getBoundingClientRect()
+      return [(r.left - from.left) / from.scale, (r.top - from.top) / from.scale, r.width / from.scale, r.height / from.scale, part.folds && e.classList.contains('off') ? 1 : 0]
+    }
+    const origin = () => {
+      const r = box.getBoundingClientRect()
+      return { left: r.left, top: r.top, scale: r.width / 1280 }
+    }
+    const sample = (e) => {
+      const run = runs.get(e)
+      if (!run) return null
+      const t = Math.min((run.motion.currentTime ?? 0) / 1000, LONG)
+      return run.from.map(([d, v]) => (t >= LONG ? [0, 0] : swing(d, v, t, run.spring.z, run.spring.w)))
+    }
+    const frame = (part, o, fold) => {
+      const f = { translate: `${o[0].toFixed(2)}px ${o[1].toFixed(2)}px` }
+      if (part.kind !== 'move') f.scale = part.kind === 'grow' ? `${1 + o[2]}` : `${1 + o[2]} ${1 + (part.kind === 'stretch' ? o[3] : 0)}`
+      if (part.folds) f.clipPath = `inset(0 -20px ${(Math.max(0, Math.min(1, fold + o[4])) * 100).toFixed(2)}% -20px)`
+      return f
+    }
+    const play = (e, part, from, fold) => {
+      const flat = from.every(([, v]) => Math.abs(v) < 0.01)
+      const frames = flat
+        ? [frame(part, from.map(([d]) => d), fold), frame(part, [0, 0, 0, 0, 0], fold)]
+        : Array.from({ length: 25 }, (_, n) => frame(part, from.map(([d, v]) => (n === 24 ? 0 : swing(d, v, (n / 24) * LONG, part.spring.z, part.spring.w)[0])), fold))
+      const run = { from, spring: part.spring, motion: e.animate(frames, { duration: LONG * 1000, easing: flat ? part.spring.easing : 'linear' }) }
+      run.motion.onfinish = () => runs.get(e) === run && runs.delete(e)
+      runs.set(e, run)
+    }
+    const settled = () => {
+      box.querySelectorAll('.moving').forEach((e) => e.classList.remove('moving'))
+    }
+
+    return {
+      forget: () => (rests = new Map()),
+      follow(copy) {
+        if (!runs.size) return
+        const own = [...box.querySelectorAll('*')].filter((e) => !e.closest('.page:not([data-at="now"], .moving), .over, .frame, canvas'))
+        const twins = copy.querySelectorAll('*')
+        own.forEach((e, n) => {
+          const run = runs.get(e)
+          if (run) twins[n].animate(run.motion.effect.getKeyframes(), run.motion.effect.getTiming()).currentTime = run.motion.currentTime
+        })
+      },
+      flip(change, { next, only } = {}) {
+        if (still.matches) {
+          rests = new Map()
+          change()
+          return settled()
+        }
+        const coming = next ? pages.filter((p) => p.dataset.page === next) : []
+        const going = pages.filter((p) => p.dataset.at === 'now' || p.classList.contains('moving'))
+        const seen = new Set([null, ...going, ...coming])
+        const list = [...parts].filter(([e, part]) => (only ? only(e) : seen.has(part.page)) && !(e.parentElement.matches('.frame:not(.on)')))
+        const now = new Map(list.map(([e]) => [e, sample(e)]))
+        for (const [e] of list) {
+          runs.get(e)?.motion.cancel()
+          runs.delete(e)
+        }
+        for (const p of [...going, ...coming]) p.classList.add('moving')
+        const missing = list.filter(([e]) => !rests.has(e) || e.parentElement === frameOf)
+        if (missing.length) {
+          const from = origin()
+          for (const [e, part] of missing) rests.set(e, measure(e, part, from))
+        }
+        const old = rests
+        change()
+        const from = origin()
+        const fresh = new Map(list.map(([e, part]) => [e, measure(e, part, from)]))
+        rests = only ? new Map([...old, ...fresh]) : fresh
+        const zero = [0, 0]
+        const jobs = []
+        for (const [e, part] of list) {
+          const a = old.get(e)
+          const b = fresh.get(e)
+          const c = now.get(e) ?? [zero, zero, zero, zero, zero]
+          const pa = part.up && old.get(part.up)
+          const pb = part.up && fresh.get(part.up)
+          const dx = a[0] - b[0] - (pa && pb ? pa[0] - pb[0] : 0)
+          const dy = a[1] - b[1] - (pa && pb ? pa[1] - pb[1] : 0)
+          const size = (n) => (part.kind === 'move' || !b[n + 2] ? zero : [(a[n + 2] * (1 + c[n + 2][0])) / b[n + 2] - 1, (c[n + 2][1] * a[n + 2]) / b[n + 2]])
+          const start = [[c[0][0] + dx, c[0][1]], [c[1][0] + dy, c[1][1]], size(0), size(1), [c[4][0] + a[4] - b[4], c[4][1]]]
+          if (Math.abs(start[0][0]) + Math.abs(start[1][0]) < 0.08 && Math.abs(start[2][0]) + Math.abs(start[3][0]) + Math.abs(start[4][0]) < 0.002 && start.every(([, v]) => Math.abs(v) < 0.5)) continue
+          jobs.push([e, part, start, b[4]])
+        }
+        for (const [e, part, start, fold] of jobs) {
+          if (part.folds) e.classList.add('moving')
+          play(e, part, start, fold)
+        }
+        clearTimeout(timer)
+        timer = setTimeout(settled, LONG * 1000 + 60)
+      },
+    }
+  }
+
+  const shatter = (host, ad) => {
+    const canvas = document.createElement('canvas')
+    canvas.className = 'shards'
+    host.append(canvas)
+    const columns = 34
+    const rows = 28
+    const reach = [430, 420, 90, 70]
+    let gl = null
+    let at = {}
+    let p = 0
+    let speed = 0
+    let goal = 0
+    let last = 0
+    let frame = 0
+    let done = null
+    let fitted = false
+    const ready = () => {
+      if (gl !== null) return gl
+      gl = false
+      const g = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' })
+      if (!g || !ad.complete || !ad.naturalWidth) return gl
+      const program = g.createProgram()
+      for (const [type, source] of [[g.VERTEX_SHADER, `attribute vec2 a;attribute vec4 r;uniform float p,s;uniform vec2 full,home;varying vec2 cell;varying float q,kind;
+void main(){float wait=clamp((a.x*.25+(${rows}.-a.y)*.75+r.x*9.-4.)/36.,0.,1.);q=clamp(p*1.35-wait*.35,0.,1.);float m=q*q*(1.7-.7*q);
+vec2 way=vec2((a.x-22.)/15.+(r.y-.5)*1.5,-.55-r.z*.9+a.y*.012);
+vec2 at=home+(a+.5)*10.*s+s*(way*m*(230.+190.*r.w)+vec2(sin(q*5.+r.x*6.3)*16.*q,cos(q*4.+r.y*6.3)*9.*q));
+gl_Position=vec4(at/full*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);gl_PointSize=10.*s*(1.+.35*smoothstep(.04,.3,q));cell=a;kind=r.x;}`], [g.FRAGMENT_SHADER, `precision mediump float;uniform sampler2D ad,signs;varying vec2 cell;varying float q,kind;
+void main(){vec2 c=gl_PointCoord,g=vec2(${columns}.,${rows}.);vec4 whole=texture2D(ad,(cell+c)/g);vec3 flat3=texture2D(ad,(cell+.5)/g).rgb;
+float light=dot(flat3,vec3(.3,.59,.11));float n=floor(clamp(light*5.+kind*4.,0.,8.));float sign=texture2D(signs,vec2((n+c.x)/9.,c.y)).a;
+float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));vec3 color=mix(whole.rgb,flat3*1.1+.06,t);gl_FragColor=vec4(color*seen,seen);}`]]) {
+        const shader = g.createShader(type)
+        g.shaderSource(shader, source)
+        g.compileShader(shader)
+        g.attachShader(program, shader)
+      }
+      g.linkProgram(program)
+      if (!g.getProgramParameter(program, g.LINK_STATUS)) return gl
+      g.useProgram(program)
+      const signs = document.createElement('canvas')
+      signs.width = 32 * 9
+      signs.height = 32
+      const pen = signs.getContext('2d')
+      pen.font = '700 34px ui-monospace, Consolas, monospace'
+      pen.textAlign = 'center'
+      pen.textBaseline = 'middle'
+      ;[...':+=xo%#&@'].forEach((sign, n) => pen.fillText(sign, n * 32 + 16, 17))
+      try {
+        ;[ad, signs].forEach((source, unit) => {
+          g.activeTexture(g.TEXTURE0 + unit)
+          g.bindTexture(g.TEXTURE_2D, g.createTexture())
+          for (const [key, value] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, key, value)
+          g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, source)
+        })
+      } catch {
+        return gl
+      }
+      const cells = new Float32Array(columns * rows * 6)
+      for (let n = 0; n < columns * rows; n++) cells.set([n % columns, Math.floor(n / columns), Math.random(), Math.random(), Math.random(), Math.random()], n * 6)
+      g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer())
+      g.bufferData(g.ARRAY_BUFFER, cells, g.STATIC_DRAW)
+      for (const [name, size, start] of [['a', 2, 0], ['r', 4, 8]]) {
+        const spot = g.getAttribLocation(program, name)
+        g.enableVertexAttribArray(spot)
+        g.vertexAttribPointer(spot, size, g.FLOAT, false, 24, start)
+      }
+      g.enable(g.BLEND)
+      g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA)
+      for (const name of ['p', 's', 'full', 'home', 'ad', 'signs']) at[name] = g.getUniformLocation(program, name)
+      g.uniform1i(at.ad, 0)
+      g.uniform1i(at.signs, 1)
+      canvas.addEventListener('webglcontextlost', () => (gl = false))
+      return (gl = g)
+    }
+    const fit = () => {
+      fitted = true
+      const outer = host.getBoundingClientRect()
+      const slot = ad.getBoundingClientRect()
+      const scale = slot.width / 336
+      const dense = Math.min(devicePixelRatio || 1, 2)
+      const [left, top, right, bottom] = reach.map((n) => n * scale)
+      const width = left + slot.width + right
+      const height = top + slot.height + bottom
+      Object.assign(canvas.style, { left: `${slot.left - outer.left - left}px`, top: `${slot.top - outer.top - top}px`, width: `${width}px`, height: `${height}px` })
+      if (canvas.width !== Math.round(width * dense) || canvas.height !== Math.round(height * dense)) {
+        canvas.width = Math.round(width * dense)
+        canvas.height = Math.round(height * dense)
+      }
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.uniform2f(at.full, canvas.width, canvas.height)
+      gl.uniform2f(at.home, left * dense, top * dense)
+      gl.uniform1f(at.s, scale * dense)
+    }
+    const paint = () => {
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.uniform1f(at.p, p)
+      gl.drawArrays(gl.POINTS, 0, columns * rows)
+    }
+    const step = (now) => {
+      const seconds = Math.min(now - last, 50) / 1000
+      last = now
+      speed += ((goal ? 1 : -1.35) - speed) * (1 - Math.exp(-seconds / 0.06))
+      p = Math.max(0, Math.min(1, p + speed * seconds))
+      if (gl && p !== goal) {
+        paint()
+        frame = requestAnimationFrame(step)
+        return
+      }
+      frame = 0
+      p = goal
+      speed = 0
+      done?.()
+      canvas.style.visibility = 'hidden'
+    }
+    return {
+      warm() {
+        if (!ready()) return
+        fit()
+        paint()
+      },
+      run(away, end) {
+        if (!ready()) return false
+        goal = away ? 1 : 0
+        done = end
+        if (frame) return true
+        p = 1 - goal
+        speed = goal ? 1 : -1.35
+        if (!fitted) fit()
+        paint()
+        canvas.style.visibility = 'visible'
+        last = performance.now()
+        frame = requestAnimationFrame(step)
+        return true
+      },
+      get busy() {
+        return !!frame
+      },
+      end() {
+        cancelAnimationFrame(frame)
+        frame = 0
+        speed = 0
+        fitted = false
+        canvas.style.visibility = 'hidden'
+      },
+    }
+  }
 
   const snowfall = (box) => {
     const canvas = document.createElement('canvas')
@@ -343,36 +623,100 @@
     }
   }
 
-  window.createApp = (element) => {
+  window.createApp = (element, { marker = false } = {}) => {
     const app = document.createElement('div')
     app.className = 'mapp'
     app.setAttribute('aria-hidden', 'true')
-    app.innerHTML = `<div class="window">${frame()}<div class="body"><div class="main">${home()}${discover()}${project()}</div><div class="side"><div class="scroll">${homeSide()}${discoverSide()}${projectSide()}</div><i class="fade top"></i><i class="fade"></i><span class="offer">${icon('upgrade', 24)}Upgrade to Modrinth+</span><div class="slot">${image('ad.webp')}</div></div></div>${over()}</div>`
+    app.innerHTML = `<div class="window">${bars()}<div class="body"><div class="main">${home()}${discover()}${project()}</div><div class="side"><div class="scroll">${homeSide()}${discoverSide()}${projectSide()}</div><i class="fade top"></i><i class="fade end"></i><i class="fade ad"></i></div><span class="offer">${icon('upgrade', 24)}Upgrade to Modrinth+</span><div class="slot">${image('ad.webp')}</div></div>${over()}<div class="frame">${['nw', 'ne', 'sw', 'se'].map((n) => `<i class="${n}"></i>`).join('')}${['n', 'e', 's', 'w'].map((n) => `<i class="edge ${n}"></i>`).join('')}</div></div>`
     element.append(app)
     const box = app.firstElementChild
     const find = (selector) => box.querySelector(selector)
+    const all = (selector) => [...box.querySelectorAll(selector)]
     const snow = snowfall(find('.body'))
+    const frame = find('.frame')
+    const slot = find('.slot')
+    const ad = slot.firstElementChild
+    const { flip, forget, follow } = motion(box)
+    const shards = shatter(app, ad)
 
     const wanted = new Set()
     let page = 'home'
     let theme = 'app'
     let open = null
     let changed = new Set()
+    let shown = new Set()
     let timers = []
+    let fading = 0
+    let camera = null
 
-    const draw = () => {
-      box.dataset.on = [...wanted].join(' ')
-      snow(wanted.has('snow'))
-    }
     const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search' })
     const tell = () => element.dispatchEvent(new CustomEvent('change', { detail: state() }))
-    const later = (work, wait) => timers.push(setTimeout(work, wait))
-    const scrollTo = (y) => box.style.setProperty('--scroll', `${-y}px`)
-    const stop = () => {
+    const later = (work, wait) => timers.push(setTimeout(work, still.matches ? 0 : wait))
+    const calmDown = () => {
       timers.forEach(clearTimeout)
       timers = []
-      delete box.dataset.look
-      scrollTo(0)
+    }
+    const edge = () => (shown.has('ads') ? 980 : 944)
+
+    const boxOf = (name) => {
+      const right = 1279 - edge()
+      if (name === 'ads') return [edge() + 8, 528, right - 14, 264]
+      if (name === 'plus-upsell') return shown.has('ads') ? null : [1004, 480, 220, 36]
+      if (name === 'hosting-promo') return [8, 152, 48, 48]
+      if (place[name] !== page) return null
+      if (name === 'gallery-background') return [66, 50, edge() - 68, 240]
+      if (name === 'activity') return [edge() - 208, 154, 184, 54]
+      const part = find(`.roll [data-of="${name}"]`)
+      if (!part) return null
+      const from = box.getBoundingClientRect()
+      const r = part.getBoundingClientRect()
+      const scale = from.width / 1280
+      const top = (r.top - from.top) / scale + 6
+      return [edge() + 7, top, right - 13, Math.max(40, Math.min((r.height / scale) - 12, (shown.has('ads') ? 794 : 516) - top))]
+    }
+    const put = (at) => Object.assign(frame.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: `${at[2]}px`, height: `${at[3]}px` })
+    const point = (name) => {
+      clearTimeout(fading)
+      const at = name ? boxOf(name) : null
+      if (!at) return frame.classList.remove('on')
+      flip(() => put(at), { only: (e) => e.parentElement === frame })
+      frame.classList.add('on')
+    }
+
+    const draw = (scroll = 0) => {
+      const adGoes = wanted.has('ads') !== shown.has('ads')
+      shown = new Set(wanted)
+      box.dataset.on = [...shown].join(' ')
+      for (const e of all('[data-of]')) {
+        const name = e.dataset.of
+        e.classList.toggle('off', shown.has(name) === (name === 'news' || name === 'hosting-promo'))
+      }
+      const roll = find(`.side .page[data-page="${page}"] .roll`)
+      let top = 0
+      if (scroll) {
+        const target = find(`.side .page[data-page="${page}"] [data-of="${scroll}"]`)
+        const room = shown.has('ads') ? 752 : 472
+        if (target && target.offsetTop + target.offsetHeight > room - 8) top = Math.max(0, Math.min(target.offsetTop - 8, roll.offsetHeight - room + 24))
+      }
+      roll.style.top = `${-top}px`
+      box.classList.toggle('scrolled', top > 0)
+      snow(shown.has('snow'))
+      if (adGoes) return shown.has('ads')
+    }
+    const adMoves = (away) => {
+      if (still.matches) return slot.classList.toggle('gone', away)
+      slot.classList.remove('soft')
+      const run = shards.run(away, () => slot.classList.toggle('gone', away))
+      slot.classList.toggle('soft', !run)
+      slot.classList.toggle('gone', run || away)
+      element.dispatchEvent(new CustomEvent('burst', { detail: { ad, away, colors: ['#ff5a36', '#ff9a62', '#ffffff', '#17181c', '#4a43d6'] } }))
+    }
+    const change = (work, next) => {
+      let away
+      flip(() => {
+        away = work()
+      }, { next })
+      if (away !== undefined) adMoves(away)
     }
 
     const setOpen = (next) => {
@@ -383,93 +727,152 @@
       if (next !== 'search') return
       const typed = find('.typed')
       typed.textContent = ''
-      const start = still.matches ? 0 : 520
-      const pace = still.matches ? 0 : 85
       for (let n = 1; n <= word.length; n++) later(() => {
         box.dataset.typed = n < word.length ? 'part' : 'all'
         typed.textContent = word.slice(0, n)
-      }, start + n * pace)
-      later(() => (box.dataset.typed = 'found'), start + word.length * pace + (still.matches ? 0 : 260))
+      }, 380 + n * 80)
+      later(() => (box.dataset.typed = 'found'), 380 + word.length * 80 + 220)
     }
 
-    const heightOf = (part, on) => (part.classList.contains('fold') ? (on.includes(part.dataset.of) ? part.firstElementChild.scrollHeight : 0) : part.offsetHeight)
-    const lookAt = (feature) => {
-      const removing = feature === 'news' ? wanted.has('news') : !wanted.has(feature)
-      const parts = [...box.querySelectorAll(`.side .page[data-page="${page}"] > *`)]
-      const target = find(`.side .page[data-page="${page}"] ${reveal[feature]}`)
-      const on = [...wanted, feature]
-      const gap = page === 'home' ? 17 : 0
-      const heights = parts.map((part) => heightOf(part, on) + gap)
-      const top = heights.slice(0, parts.indexOf(target)).reduce((a, b) => a + b, 0)
-      const all = heights.reduce((a, b) => a + b, 0)
-      const room = wanted.has('ads') ? 752 : 472
-      box.dataset.look = feature
-      scrollTo(Math.max(0, Math.min(top - 8, all - room + 40)))
-      if (!removing) draw()
-      later(() => {
-        draw()
-        later(() => {
-          delete box.dataset.look
-          scrollTo(0)
-        }, removing ? 480 : 2400)
-      }, still.matches ? 0 : 700)
+    const arrange = () => {
+      box.dataset.page = page
+      for (const p of all('.page')) p.dataset.at = p.dataset.page === page ? 'now' : order.indexOf(p.dataset.page) < order.indexOf(page) ? 'before' : 'after'
     }
-
     const show = (next) => {
-      if (page === next) return
-      stop()
+      if (page === next || !order.includes(next)) return
+      calmDown()
       setOpen(null)
-      page = next
-      box.dataset.page = next
+      frame.classList.remove('on')
+      change(() => {
+        page = next
+        arrange()
+        return draw()
+      }, next)
       tell()
+    }
+
+    const look = (name) => {
+      if (!element.dataset.crop) return
+      const [w, h] = [374, element.clientHeight / (element.clientWidth / 374)]
+      const spots = { ads: [1280 - w, 800 - h], 'plus-upsell': [1280 - w, 800 - h], 'hosting-promo': [0, 36], news: [1280 - w, 290], 'gallery-background': [52, 40], dependencies: [1280 - w, 250], activity: [edge() - w + 6, 60], 'quick-search': [(1280 - w) / 2, 96], graph: [250, 330] }
+      const to = spots[name] ?? camera ?? spots.ads
+      camera = [Math.max(0, Math.min(to[0], 1280 - w)), Math.max(0, Math.min(to[1], 800 - h))]
+      box.style.translate = `calc(${-camera[0]}px * var(--scale)) calc(${-camera[1]}px * var(--scale))`
     }
 
     const settle = () => {
       const only = changed.size === 1 ? [...changed][0] : null
       changed = new Set()
-      stop()
+      calmDown()
+      clearTimeout(fading)
       if (only !== 'quick-search') setOpen(null)
-      if (only && element.dataset.crop) box.dataset.focus = focus[only] ?? 'right'
+      if (!only) frame.classList.remove('on')
+      else look(only)
       const apply = () => {
-        if (reveal[only] && !(hiddenByAd.includes(only) && wanted.has('ads'))) lookAt(only)
-        else draw()
+        const before = marker && only ? boxOf(only) : null
+        if (!before) frame.classList.remove('on')
+        else if (!frame.classList.contains('on')) {
+          put(before)
+          frame.classList.add('on')
+        }
+        const removes = only === 'news' && wanted.has('news')
+        const act = (scroll) => {
+          let away
+          flip(() => {
+            away = draw(scroll)
+            const after = before && boxOf(only)
+            if (after) put(after)
+          })
+          if (away !== undefined) adMoves(away)
+          if (before) fading = setTimeout(() => frame.classList.remove('on'), find(`[data-of="${only}"].off`) ? 420 : 1050)
+        }
+        if (removes && !shown.has('ads') && !wanted.has('ads')) {
+          const now = new Set(wanted)
+          wanted.delete('news')
+          flip(() => {
+            draw('news')
+            if (before) put(boxOf('news'))
+          })
+          wanted.add('news')
+          return later(() => {
+            now.forEach((name) => wanted.add(name))
+            act()
+          }, 420)
+        }
+        act(only)
+        if (box.classList.contains('scrolled')) later(() => {
+          frame.classList.remove('on')
+          change(() => draw())
+        }, 2600)
       }
       const target = place[only]
       if (target && target !== page) {
+        const keep = new Set(wanted)
+        if (keep.has(only)) wanted.delete(only)
+        else wanted.add(only)
         show(target)
-        later(apply, still.matches ? 0 : 420)
+        wanted.clear()
+        keep.forEach((name) => wanted.add(name))
+        later(apply, 200)
       } else apply()
       if (only === 'quick-search') setOpen(wanted.has(only) ? 'search' : null)
       tell()
     }
 
+    let past = []
+    const fadeFrom = () => {
+      const copy = box.cloneNode(true)
+      copy.classList.add('past')
+      copy.querySelectorAll('.page:not([data-at="now"], .moving), .over, .frame, canvas').forEach((e) => e.remove())
+      follow(copy)
+      box.after(copy)
+      const fading = copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' })
+      fading.onfinish = () => {
+        copy.remove()
+        past = past.filter((e) => e !== copy)
+      }
+      past.push(copy)
+      if (past.length > 3) past.shift().remove()
+    }
     const paint = (id) => {
+      if (app.isConnected && theme !== id && !still.matches) fadeFrom()
       box.dataset.base = light.includes(id) ? 'light' : 'dark'
       const values = themes[id].split(' ')
       colors.forEach((name, n) => box.style.setProperty(`--${name}`, `#${values[n]}`))
     }
 
     const fit = () => {
-      const crop = element.dataset.crop
-      app.style.setProperty('--scale', element.clientWidth / (crop ? 400 : 1280))
+      app.style.setProperty('--scale', element.clientWidth / (element.dataset.crop ? 374 : 1280))
+      if (element.dataset.crop) look()
+      else {
+        camera = null
+        box.style.translate = ''
+      }
+      forget()
+      const busy = shards.busy
+      shards.end()
+      if (busy) {
+        slot.classList.toggle('gone', shown.has('ads'))
+      }
     }
     const toggle = (what, on) => {
-      stop()
-      draw()
+      calmDown()
       if (on && what === 'graph') show('project')
       setOpen(on ? what : open === what ? null : open)
-      if (element.dataset.crop) box.dataset.focus = on ? 'over' : 'right'
+      if (on) look(what === 'search' ? 'quick-search' : what)
       tell()
     }
     find('.show-graph').addEventListener('click', () => toggle('graph', true))
     for (const part of box.querySelectorAll('.close, .shade, .clear')) part.addEventListener('click', () => toggle(open, false))
+    for (const part of all('[data-to]')) part.addEventListener('click', () => show(part.dataset.to))
 
     new ResizeObserver(fit).observe(element)
     fit()
-    box.dataset.page = page
-    box.dataset.focus = 'right'
+    arrange()
     paint(theme)
     draw()
+    const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
+    if (!still.matches) (window.requestIdleCallback ?? setTimeout)(warm)
 
     return {
       set(feature, on) {
@@ -481,14 +884,12 @@
       },
       theme(id) {
         if (!themes[id] || id === theme) return
-        theme = id
         paint(id)
+        theme = id
         tell()
       },
-      show(next) {
-        show(next)
-        draw()
-      },
+      show,
+      point,
       graph: (on = true) => toggle('graph', on),
       search: (on = true) => toggle('search', on),
       state,
