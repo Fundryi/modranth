@@ -123,7 +123,7 @@ fn table(lines: &[(&str, String)]) -> String {
     without_home(lines.join("\n"))
 }
 
-fn without_home(text: String) -> String {
+pub fn without_home(text: String) -> String {
     let Some(home) = std::env::var_os(HOME_VARIABLE).map(PathBuf::from) else {
         return text;
     };

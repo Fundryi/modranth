@@ -23,6 +23,7 @@ use crate::Options;
 use crate::engine::{Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
 use crate::platform::{self, PROGRAM_FILE};
+use crate::report::without_home;
 
 #[cfg(test_build)]
 pub use fake::Fake;
@@ -342,7 +343,8 @@ impl Window {
             move |engine| engine.report(&options),
             |window, mut report| {
                 if let View::Failed(_, failure) = &window.session().view {
-                    report = format!("{report}\n\nLast error:\n{}", failure.message);
+                    let error = without_home(failure.message.clone());
+                    report = format!("{report}\n\nLast error:\n{error}");
                 }
                 if let Some(ui) = window.ui.upgrade() {
                     ui.invoke_copy(report.into());

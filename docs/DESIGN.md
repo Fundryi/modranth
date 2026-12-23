@@ -214,7 +214,7 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 
 `src/window` draws the window with [Slint](https://slint.dev) and needs no graphics driver. `mod.rs` decides what happens, `page.rs` what each state shows, `texts.rs` holds every word, and `ui/` the layout, the colors and the drawing of the app at the top.
 
-Calls to the engine run on their own thread, and only one job at a time changes something. Closing the window cancels a job that still waits or downloads; any other job finishes first. On Windows and Linux a second start brings the open window to the front.
+Calls to the engine run on their own thread, and only one job at a time changes something. Closing the window cancels a job that still waits or downloads; any other job finishes first. A second start brings the open window to the front, where the system allows it.
 
 ## Updates
 
