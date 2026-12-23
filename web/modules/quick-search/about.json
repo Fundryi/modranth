@@ -1,6 +1,9 @@
 {
-  "what": "Press Ctrl+K on any page to search for projects, and filter by type, loader, game version or category. Your last six searches are kept on this PC.",
+  "short": "Quick search",
+  "inText": "quick search",
+  "what": "Opens a search for projects on any page when you press Ctrl+K, with filters for type, loader, game version and category. Your last six searches are kept on this PC.",
   "where": "In a window over the page you are on, after Ctrl+K",
   "network": "Search results, filters and project icons, from Modrinth. What you type is sent there to search.",
-  "login": false
+  "login": false,
+  "words": "keyboard shortcut palette find"
 }

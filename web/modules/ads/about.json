@@ -1,6 +1,8 @@
 {
-  "what": "The ads are gone, and so are the questions about ad consent. The sidebar has the space for its own content, and in a wide window it gets a little narrower.",
+  "short": "Remove ads",
+  "what": "Removes the ads and the questions about ad consent. The sidebar gets the space for its own content, and in a wide window it becomes a little narrower.",
   "where": "In the sidebar on the right, and in the privacy settings",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "advertising banner"
 }

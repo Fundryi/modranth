@@ -1,6 +1,8 @@
 {
-  "what": "The news cards are gone. That includes real news about Modrinth.",
+  "short": "Remove news",
+  "what": "Removes the news cards. That includes real news about Modrinth.",
   "where": "In the sidebar, below your friends",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "articles blog"
 }

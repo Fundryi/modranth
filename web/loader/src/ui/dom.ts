@@ -2,7 +2,9 @@ export const FADE_MS = 120
 
 const THEME = `
 :host{all:initial;
+--m-deep:var(--surface-1,#16181c);
 --m-page:var(--surface-2,var(--color-bg,#1d1f23));
+--m-hover:var(--surface-3,#27292e);
 --m-raised:var(--color-raised-bg,#27292e);
 --m-control:var(--surface-4,#34363c);
 --m-line:var(--surface-5,#42444a);
@@ -20,6 +22,9 @@ font-family:var(--font-standard,Inter,-apple-system,BlinkMacSystemFont,Segoe UI,
 font-size:14px;line-height:1.4;color:var(--m-text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+`
+
+export const BASE_CSS = `
 h2,h3,p,ul{margin:0;padding:0}
 button{font:inherit;margin:0;cursor:pointer;border:0;background:transparent;color:inherit}
 button:focus-visible,input:focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
@@ -67,17 +72,22 @@ export function leave(win: Window, host: Host, box: HTMLElement): void {
   win.setTimeout(() => host.element.remove(), still ? 0 : FADE_MS)
 }
 
-export function icon(doc: Document, size: number, shapes: Array<[string, Record<string, string>]>): SVGSVGElement {
+export type Shape = [tag: string, attrs: Record<string, string>]
+
+export function drawing(doc: Document, attrs: Record<string, string>, shapes: Shape[]): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = doc.createElementNS(ns, 'svg')
-  const attrs = { width: String(size), height: String(size), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }
-  for (const [name, value] of Object.entries(attrs)) svg.setAttribute(name, value)
+  for (const [name, value] of Object.entries({ ...attrs, 'aria-hidden': 'true' })) svg.setAttribute(name, value)
   for (const [tag, shape] of shapes) {
     const node = doc.createElementNS(ns, tag)
     for (const [name, value] of Object.entries(shape)) node.setAttribute(name, value)
     svg.append(node)
   }
   return svg
+}
+
+export function icon(doc: Document, size: number, shapes: Shape[], grid = 24, stroke = 2): SVGSVGElement {
+  return drawing(doc, { width: String(size), height: String(size), viewBox: `0 0 ${grid} ${grid}`, fill: 'none', stroke: 'currentColor', 'stroke-width': String(stroke), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, shapes)
 }
 
 export function closeIcon(doc: Document): SVGSVGElement {

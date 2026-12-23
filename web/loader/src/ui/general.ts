@@ -1,10 +1,10 @@
 import type { Os } from '../api.ts'
 import type { AutoUpdate } from '../auto-update.ts'
-import { applyImport, copyText, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
+import { applyImport, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
 import { el } from './dom.ts'
-import { setText } from './feature.ts'
-import type { Mode, PanelActions, PanelModel } from './panel.ts'
-import { createReport } from './report.ts'
+import type { Mode, PanelActions } from './panel.ts'
+import { button, chooseWithArrows, copier, linkButton, setChosen, setSwitch, setText, switchButton, type OpenLink, type View } from './parts.ts'
+import { REPORT_COPIED } from './report.ts'
 
 const PROJECT = 'https://github.com/Fundryi/modranth'
 export const NEWEST_VERSION = `${PROJECT}/releases/latest`
@@ -14,84 +14,32 @@ const MODES: Array<{ mode: Mode; title: string; text: string }> = [
   { mode: 'ask', title: 'Ask me first', text: 'The app stays as Modrinth ships it until you agree.' },
 ]
 
-export type OpenLink = (url: string) => boolean
-
 export interface GeneralSpec {
   actions: PanelActions
   autoUpdate: AutoUpdate | null
   openLink: OpenLink
   os: Os
+  report(): string
+  refresh(): void
 }
 
-export interface Setting {
-  element: HTMLElement
-  words: string
-  update(model: PanelModel): void
-}
-
-export function linkButton(doc: Document, text: string, url: string, open: OpenLink): HTMLElement {
-  const button = el(doc, 'button', {
-    class: 'link small',
-    text,
-    attrs: { type: 'button', role: 'link' },
-    onClick() {
-      if (!open(url)) setText(button, `${text}: ${url}`)
-    },
-  })
-  return button
-}
-
-export function createGeneral(win: Window, { actions, autoUpdate, openLink: open, os }: GeneralSpec, refresh: () => void): Setting[] {
+export function createGeneral(win: Window, { actions, autoUpdate, openLink: open, report, refresh }: GeneralSpec): View {
   const doc = win.document
   const first = actions.model()
 
-  const setting = (title: string, text: string, control: HTMLElement[], below: HTMLElement[] = [], update: Setting['update'] = () => {}, rowClass = 'row'): Setting => ({
-    element: el(doc, 'section', { class: 'setting card' }, [
-      el(doc, 'div', { class: rowClass }, [el(doc, 'div', {}, [el(doc, 'h3', { text: title }), el(doc, 'p', { text })]), ...control]),
-      ...below,
-    ]),
-    words: `${title} ${text}`.toLowerCase(),
-    update,
-  })
-  const button = (text: string, onClick: () => void) => el(doc, 'button', { class: 'btn', text, attrs: { type: 'button' }, onClick })
-  const note = () => {
-    const line = el(doc, 'p', { class: 'small', attrs: { role: 'status' } })
-    line.hidden = true
-    return {
-      line,
-      say(text: string) {
-        line.hidden = text === ''
-        line.textContent = text
-      },
-    }
-  }
+  const line = (title: string, text: string, control: HTMLElement, below: HTMLElement[] = [], kind = 'line') => el(doc, 'div', {}, [
+    el(doc, 'div', { class: kind }, [el(doc, 'div', { class: 'words' }, [el(doc, 'b', { text: title }), el(doc, 'p', { text })]), control]),
+    ...(below.length > 0 ? [el(doc, 'div', { class: 'below' }, below)] : []),
+  ])
+  const row = (...controls: HTMLElement[]) => el(doc, 'div', { class: 'row' }, controls)
+  const set = (title: string, lines: HTMLElement[]) => el(doc, 'section', { class: 'set' }, [el(doc, 'h2', { text: title }), ...lines])
 
-  const copier = (label: string, copied: string) => {
-    const result = note()
-    const field = el(doc, 'textarea', { attrs: { readonly: '', 'aria-label': label, spellcheck: 'false' } })
-    field.hidden = true
-    return {
-      result,
-      field,
-      copy(text: string) {
-        copyText(win, text).then((ok) => {
-          field.hidden = ok
-          result.say(ok ? copied : exportMessage(false))
-          if (ok) return
-          field.value = text
-          field.focus()
-          field.select()
-        })
-      },
-    }
-  }
-
-  const updates = (source: AutoUpdate): Setting => {
+  const updates = (source: AutoUpdate) => {
     let on = source.on
-    const failed = note()
-    const toggle = el(doc, 'button', { class: 'switch', attrs: { type: 'button', role: 'switch', 'aria-label': 'Update modranth automatically', 'aria-checked': String(on) } })
-    toggle.addEventListener('click', async () => {
-      const wanted = !on
+    const failed = el(doc, 'p', { class: 'small', text: 'This could not be changed.', attrs: { role: 'status' } })
+    failed.hidden = true
+    const title = 'Update modranth automatically'
+    const toggle = switchButton(doc, title, async (wanted) => {
       toggle.disabled = true
       try {
         on = await source.set(wanted)
@@ -99,74 +47,69 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
         on = source.on
       }
       toggle.disabled = false
-      toggle.setAttribute('aria-checked', String(on))
+      setSwitch(toggle, on)
       toggle.focus()
-      failed.say(on === wanted ? '' : 'This could not be changed.')
+      failed.hidden = on === wanted
     })
-    return setting('Update modranth automatically', 'Looks for a new modranth version once a day and uses it from the next start of the app.', [toggle], [failed.line], () => {}, 'row keep')
+    setSwitch(toggle, on)
+    return line(title, 'Looks for a new modranth version once a day and uses it from the next start of the app.', toggle, [failed])
   }
 
-  const afterAppUpdate = (): Setting => {
-    const radios = MODES.map(({ mode, title, text }) => {
-      const radio = el(doc, 'input', { attrs: { type: 'radio', name: 'mode', value: mode } })
-      radio.addEventListener('change', () => {
+  const modes = MODES.map(({ mode, title, text }) => ({
+    mode,
+    node: el(doc, 'button', {
+      class: 'pick',
+      attrs: { type: 'button', role: 'radio' },
+      onClick() {
         actions.setMode(mode)
         refresh()
-      })
-      return { mode, radio, row: el(doc, 'label', { class: 'option' }, [radio, el(doc, 'span', {}, [el(doc, 'b', { text: title }), text])]) }
-    })
+      },
+    }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: title }), el(doc, 'span', { class: 'small', text })]),
+  }))
+  const afterAppUpdate = () => {
     const title = 'When the Modrinth App updates'
-    return setting(title, 'An app update can change what a feature relies on.', [], [
-      el(doc, 'div', { class: 'column', attrs: { role: 'radiogroup', 'aria-label': title } }, radios.map((r) => r.row)),
-    ], (model) => {
-      for (const { mode, radio } of radios) radio.checked = mode === model.mode
-    })
+    const box = el(doc, 'div', { class: 'radios', attrs: { role: 'radiogroup', 'aria-label': title } }, modes.map((m) => m.node))
+    chooseWithArrows(box, modes.map((m) => m.node))
+    return line(title, 'An app update can change what a feature relies on.', box, [], 'line tall')
   }
 
-  const startOnce = (): Setting => {
-    const start = button('Start without modranth', () => actions.runStockOnce())
-    return setting('See the app without modranth', 'Reloads the app once without any feature. Useful to find out where a problem comes from. The next start has everything back.', [start], [], (model) => {
-      start.disabled = !model.canRunStock
-    })
-  }
-
-  const backup = (): Setting => {
-    const { result, field, copy } = copier('Your settings as text', exportMessage(true))
+  const backup = () => {
+    const { line: result, field, say, copy } = copier(win, 'Your settings as text', exportMessage(true))
     const paste = el(doc, 'textarea', { attrs: { 'aria-label': 'Exported settings', placeholder: 'Paste your exported settings here', spellcheck: 'false' } })
-    const apply = button('Import these settings', () => {
+    const apply = button(doc, 'Import these settings', () => {
       const read = readImport(paste.value, actions.model())
       if ('changes' in read) {
         applyImport(read.changes, actions)
         paste.value = ''
         refresh()
       }
-      result.say(importMessage(read))
+      say(importMessage(read))
     })
-    const pasteBox = el(doc, 'div', { class: 'actions' }, [paste, apply])
+    const pasteBox = el(doc, 'div', { class: 'paste' }, [paste, apply])
     pasteBox.hidden = true
     const showPaste = (on: boolean) => {
       field.hidden = true
       pasteBox.hidden = !on
       importButton.setAttribute('aria-expanded', String(on))
-      result.say('')
+      say('')
     }
-    const exportButton = button('Export', () => {
+    const exportButton = button(doc, 'Export', () => {
       showPaste(false)
       copy(exportSettings(actions.model()))
     })
-    const importButton = button('Import', () => {
+    const importButton = button(doc, 'Import', () => {
       showPaste(pasteBox.hidden === true)
       if (!pasteBox.hidden) paste.focus()
     })
     importButton.setAttribute('aria-expanded', 'false')
-    return setting('Export and import settings', 'Export copies your switches and options as text, to keep them or to use them on another computer.', [el(doc, 'div', { class: 'actions' }, [exportButton, importButton])], [result.line, field, pasteBox])
+    return line('Export and import', 'Export copies your switches and options as text, to keep them or to use them on another computer.', row(exportButton, importButton), [result, field, pasteBox])
   }
 
-  const reset = (): Setting => {
-    const ask = button('Reset', () => show(true))
-    const confirm = button('Reset everything', () => actions.reset())
-    const cancel = button('Cancel', () => show(false))
-    const box = el(doc, 'div', { class: 'actions' }, [ask])
+  const reset = () => {
+    const ask = button(doc, 'Reset', () => show(true))
+    const confirm = button(doc, 'Reset everything', () => actions.reset())
+    const cancel = button(doc, 'Cancel', () => show(false))
+    const box = row(ask)
     const show = (asking: boolean) => {
       box.replaceChildren(...(asking ? [confirm, cancel] : [ask]))
       ;(asking ? cancel : ask).focus()
@@ -177,24 +120,39 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       event.stopPropagation()
       show(false)
     })
-    return setting('Reset all settings', 'Sets every switch and option of modranth back to how it came. Your instances, accounts and app settings are not touched.', [box])
+    return line('Reset all settings', 'Sets every switch and option of modranth back to how it came. Your instances, accounts and app settings are not touched.', box)
   }
 
-  const problem = (): Setting => {
-    const { result, field, copy } = copier('Report', 'Report copied. Paste it into your issue on GitHub.')
-    return setting('Report a problem', 'The report lists the versions, your system and the state of every feature. It holds no file paths, no account name and nothing about your instances or projects.', [button('Copy report', () => copy(createReport(actions.model(), os)))], [
-      result.line,
-      field,
-      el(doc, 'div', {}, [linkButton(doc, 'Open an issue on GitHub', `${PROJECT}/issues/new/choose`, open)]),
-    ])
+  const start = button(doc, 'Start without modranth', () => actions.runStockOnce())
+  const problem = () => {
+    const { line: result, field, copy } = copier(win, 'Report', REPORT_COPIED)
+    return line(
+      'Report a problem',
+      'The report lists the versions, your system and the state of every feature. It holds no file paths, no account name and nothing about your instances.',
+      row(button(doc, 'Copy report', () => copy(report())), linkButton(doc, 'Open an issue', `${PROJECT}/issues/new/choose`, open)),
+      [result, field],
+    )
   }
+  const about = line('modranth', 'Free and open source. It is not made by Modrinth.', row(linkButton(doc, 'Project page', PROJECT, open), linkButton(doc, 'Newest version', NEWEST_VERSION, open)))
+  const aboutTitle = about.querySelector('b')
 
-  const project = (): Setting => setting('About modranth', 'Free and open source. It is not made by Modrinth.', [], [
-    el(doc, 'div', { class: 'actions links' }, [
-      linkButton(doc, 'Project page', PROJECT, open),
-      linkButton(doc, 'Newest version', NEWEST_VERSION, open),
+  const heading = el(doc, 'h1', { text: 'modranth itself', attrs: { tabindex: '-1' } })
+  return {
+    element: el(doc, 'div', { class: 'inner' }, [
+      el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: 'Updates, moving your settings, and help when something is wrong.' })])]),
+      set('Updates', [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
+      ...(first.readable ? [set('Your settings', [backup(), reset()])] : []),
+      set('When something is wrong', [
+        line('See the app without modranth', 'Reloads the app once without any feature, to find out where a problem comes from. The next start has everything back.', row(start)),
+        problem(),
+      ]),
+      set('About', [about]),
     ]),
-  ])
-
-  return [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate(), startOnce(), ...(first.readable ? [backup()] : []), problem(), ...(first.readable ? [reset()] : []), project()]
+    heading,
+    update(model) {
+      setChosen(modes.map((m) => m.node), modes.find((m) => m.mode === model.mode)?.node)
+      start.disabled = !model.canRunStock
+      if (aboutTitle) setText(aboutTitle, `modranth ${model.versions}`)
+    },
+  }
 }
