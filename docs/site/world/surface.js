@@ -1,8 +1,24 @@
 {
+  const NIGHT = {
+    none: 'paper 0b1013 top 040a14 hor 1b5560 moon f4fff9 key d6f0ec amb 2b4a68 auA 39e7ac auB 2a9fc4 grass 3a8f6a leafA 1a5f55 leafB 2c8a68 trunk 5a4330 stone 747f8c cap eefaf6 dirt 7a5439 sand 8f8a70 water 0a2f42 fog 143a4a lamp ffac48 flake e8fff8 halo 5fd8b8 | snowline .46 cover 0 petals 0 aurora 1 roundness 0 starlight 1 exposure 1.55 flakes 0',
+    nord: 'paper 0b1013 top 0b1220 hor 47648c moon ffffff key d6e6ff amb 47608a auA 88c0d0 auB 81a1c1 grass 6d8f8a leafA 2f5f66 leafB 44808a trunk 4c566a stone 8492ab cap f4f8ff dirt 5a5563 sand aab4c4 water 1b3a5c fog 3b5478 lamp ffc27a flake ffffff halo a8cdf0 | snowline .16 cover .92 petals 0 aurora .62 roundness 0 starlight .9 exposure 1.08 flakes .35',
+    dracula: 'paper 0b1013 top 0c0716 hor 5b2a78 moon ffe9ff key e2c4ff amb 6a4aa4 auA b083f5 auB e0509c grass 7a68c8 leafA 6a48b8 leafB a068e8 trunk 3a2a4c stone 857eb4 cap e6d9ff dirt 6a4a78 sand 8f7fb0 water 23124a fog 3c2160 lamp ffb86c flake f0dcff halo c78cff | snowline .52 cover 0 petals 0 aurora .8 roundness 0 starlight 1 exposure 1.7 flakes 0',
+    'gruvbox-dark': 'paper 0b1013 top 120d08 hor 8a4a1c moon ffeec2 key ffdca0 amb 6a4c30 auA d8a030 auB b85a24 grass 98932a leafA d65d0e leafB fabd2f trunk 5a3c28 stone 8f7f6a cap fbf1c7 dirt 7a5032 sand c0a468 water 2c2a20 fog 6a3e1e lamp ff9a30 flake ffb84a halo e08a34 | snowline .6 cover 0 petals .4 aurora .3 roundness 1 starlight .8 exposure 1.05 flakes 0',
+    'catppuccin-mocha': 'paper 0b1013 top 100e20 hor b0628c moon fff0e6 key ffd4dc amb 56507e auA cba6f7 auB f5a0c0 grass 5f8a80 leafA 43618a leafB 6c7fc0 trunk 54435a stone 7f7ca6 cap ffe6ea dirt 66506a sand b8a0a8 water 34305e fog 8a5680 lamp fab387 flake ffe0f0 halo ffa8b8 | snowline .5 cover 0 petals 0 aurora .45 roundness 0 starlight .75 exposure 1.05 flakes 0',
+    'cherry-grove': 'paper 0b1013 top 160a18 hor a0486e moon fff2f4 key ffdce6 amb 6a4468 auA ff9cc4 auB b478e0 grass 6fa564 leafA f27aa8 leafB ffc2d8 trunk 6a3c40 stone 8f7c90 cap fff0f4 dirt 74503e sand c8a498 water 3c2448 fog 7c3c62 lamp ffb870 flake ffb4d0 halo ff94b8 | snowline .56 cover 0 petals 1 aurora .35 roundness 1 starlight .85 exposure 1.06 flakes 0'
+  }
+  const DAY = {
+    none: 'paper eff5ee top 58b4dc hor ffd9a0 moon ffe08a key ffdca0 amb 8fc0e8 auA 39e7ac auB 2a9fc4 grass 62c25a leafA 1f8f5c leafB 58b84c trunk 8a5c3a stone 8496b4 cap ffffff dirt b0764a sand f0d890 water 3aa0c4 fog f4d8b8 lamp ffb458 flake ffffff halo ffcf80 | snowline .46 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.55 flakes 0',
+    nord: 'paper eff5ee top a9c6e4 hor eef3f8 moon ffffff key ffffff amb b4c6de auA 88c0d0 auB 81a1c1 grass 8fb0b0 leafA 3a6f78 leafB 5f98a4 trunk 5f6a80 stone 8d9cb8 cap ffffff dirt 6e6a7c sand c4ccd8 water 6f9cc4 fog d6e2ef lamp ffc27a flake ffffff halo ffffff | snowline .16 cover .92 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.85 flakes .35',
+    dracula: 'paper eff5ee top c3aef0 hor fbe6f4 moon fff4ff key fff0ff amb c4b4e4 auA bd93f9 auB ff5fb8 grass 8f7fd0 leafA 6a44b8 leafB 9a68e0 trunk 5c4470 stone 8f88ba cap ffffff dirt 78608c sand c4b6e0 water 9a7fdc fog e4d4f4 lamp ffb86c flake ffffff halo ffe0ff | snowline .52 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.85 flakes 0',
+    'gruvbox-dark': 'paper eff5ee top ecc98a hor fdf2cf moon fff8dc key fff0c8 amb d8c098 auA d8a030 auB b85a24 grass a8a43a leafA d65d0e leafB f0a82a trunk 7a5236 stone a4947c cap fffaec dirt 96643e sand dcc48a water a8a070 fog f4e2b4 lamp ffc04a flake e8902a halo fff0b0 | snowline .6 cover 0 petals .4 aurora 0 roundness 1 starlight 0 exposure 1.85 flakes 0',
+    'catppuccin-mocha': 'paper eff5ee top bdb4f0 hor fde3e4 moon fff6f0 key ffeeee amb c4bce4 auA cba6f7 auB f5a0c0 grass 7faa9c leafA 5a78ac leafB 8396d8 trunk 74607c stone 9a97c2 cap ffffff dirt 86708c sand dcc4cc water 9c98d8 fog eed8e8 lamp fab387 flake ffffff halo ffe4d8 | snowline .5 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.85 flakes 0',
+    'cherry-grove': 'paper eff5ee top f4bcd2 hor fff1ec moon fffaf6 key fff4f0 amb e4c0d0 auA ff9cc4 auB b478e0 grass 8cbc74 leafA ee6a9c leafB ffa8c8 trunk 80504c stone a894a8 cap ffffff dirt 90664e sand e4c8b8 water d49cc0 fog fadce6 lamp ffb870 flake f07aa8 halo ffe8e0 | snowline .56 cover 0 petals 1 aurora 0 roundness 1 starlight 0 exposure 1.85 flakes 0'
+  }
   const NW = 288, ND = 56, FW = 384, FD = 90
   const SHARED = `
 uniform vec4 uFrame;
-const float NEAR0=22.,NEAR1=78.,FAR0=112.,BLOCK=3.;
+const float NEAR0=22.,NEAR1=78.,FAR0=112.,FAR1=184.,BLOCK=3.;
 const vec3 SUN=vec3(.70,.64,-.31);
 `
   const BAKE_NEAR = SHARED + `
@@ -67,8 +83,9 @@ void main(){
   const BAKE_LIGHT = SHARED + `
 uniform sampler2D uMap;
 uniform float uFar;
+uniform int uSteps;
 out vec4 outColor;
-vec3 col(ivec2 c){c=clamp(c,ivec2(0),textureSize(uMap,0)-1);vec4 t=texelFetch(uMap,c,0)*255.;return uFar>.5?vec3(t.x,-99.,-99.):vec3(t.xyz-16.);}
+vec3 col(ivec2 c){c=clamp(c,ivec2(0),textureSize(uMap,0)-1);vec4 t=floor(texelFetch(uMap,c,0)*255.+.5);if(uFar>.5)return vec3(t.x,-99.,-99.);if(floor(t.w/16.)==3.)t.x-=mod(t.w,16.);return t.xyz-16.;}
 void main(){
   ivec2 c=ivec2(gl_FragCoord.xy);
   vec3 me=col(c);
@@ -77,11 +94,12 @@ void main(){
     vec3 o=vec3(vec2(c)+.5+.36*vec2(float(k%2)*2.-1.,float(k/2)-1.)*step(.5,float(k)),ground+.05);
     vec3 d=normalize(vec3(SUN.x,SUN.z,SUN.y)+vec3(0.,float(k-2)*.05,float(k%3-1)*.05));
     float open=1.;
-    for(int i=1;i<64;i++){
+    for(int i=1;i<uSteps;i++){
       vec3 p=o+d*(float(i)*.55);
       vec3 q=col(ivec2(p.xy));
-      if(q.x>p.z&&ivec2(p.xy)!=c){open=0.;break;}
-      if(q.y<p.z&&q.z>p.z){open=min(open,.12);}
+      float gone=float(i)*.55;
+      if(q.x>p.z&&ivec2(p.xy)!=c){open=min(open,uFar>.5?0.:mix(.30,1.,smoothstep(3.,11.,gone)));break;}
+      if(q.y<p.z&&q.z>p.z)open=min(open,mix(.46,1.,smoothstep(3.,10.,gone)));
     }
     sum+=open;
   }
@@ -125,9 +143,8 @@ void main(){
   m=max(m,peak(p,max(H*1.04,main*2.6),285.,122.*k,.95,1.2));
   m+=(ridge(p*.016+1.7)-.55)*52.*smoothstep(0.,50.,m)*k;
   h=max(h,m);
-  float back=p.y-FAR0-30.*smoothstep(.2,.9,noise(vec2(p.x*.021,1.)))-7.*noise(vec2(p.x*.09,5.));
-  float bank=max(back,0.);
-  h=min(h,3.+bank*.20+max(bank-34.,0.)*1.35);
+  float back=p.y-186.;
+  h=min(h,12.+max(back,0.)*3.6);
   h=max(3.,h<34.?floor(h/3.+noise(p*.06)*2.4-.9)*3.:floor(h/6.+noise(p*.05)*.9)*6.);
   float wood=smoothstep(58.,34.,h+14.*(noise(c*.13)-.5));
   float tree=0.;
@@ -141,12 +158,36 @@ void main(){
   outColor=back<0.?vec4(0.,0.,0.,1.):vec4(clamp(floor(h/BLOCK+.5)+tree,1.,80.)/255.,tree/255.,0.,1.);
 }
 `
+  const BAKE_WOODS = SHARED + `
+uniform float uRound;
+out vec4 outColor;
+float ground(float x,int i){return i==0?1.2+2.4*noise(vec2(x*.05,3.)):i==1?5.+11.*noise(vec2(x*.021,8.)):15.+20.*noise(vec2(x*.013,14.));}
+void main(){
+  ivec2 f=ivec2(gl_FragCoord.xy);
+  int i=f.y/72;
+  float fi=float(i),g=.9+.35*fi,s=6.2+1.5*fi;
+  vec2 b=(vec2(f.x-320,f.y-i*72)+.5)*g;
+  float hill=ground(b.x,i),best=0.,lit=0.,snow=0.,rise=0.;
+  for(int k=-2;k<=2;k++){
+    float m=floor(b.x/s)+float(k),r=hash(vec2(m,40.+fi)),r2=hash(vec2(m,50.+fi));
+    if(r<.16)continue;
+    float x=(m+.2+.6*r2)*s,h=(7.5+9.*r*r)*(1.+.12*fi),y=(b.y-ground(x,i)+.6)/h,dx=b.x-x;
+    if(y<0.||y>1.04)continue;
+    float tier=fract(y*4.6+r2),w=h*.27*(1.03-y)*(1.22-.62*tier)*step(.13,y);
+    vec2 e=vec2(dx/(h*.36),(y-.62)/.38);
+    float ball=dot(e,e)<1.+.35*(hash(b+m)-.5)?sqrt(max(1.-e.y*e.y,.05))*h*.36:0.;
+    w=max(mix(w,ball,step(.5,uRound)),y<.5?.5:0.);
+    if(abs(dx)<w&&h>best){best=h;lit=smoothstep(-.35,.95,dx/w)*(.55+.45*(1.-tier));snow=1.-tier;rise=y;}
+  }
+  outColor=vec4(best>0.?.5+.5*min(rise,1.):b.y<hill?.3:0.,lit,snow,hill/48.);
+}
+`
   const FRAG = SHARED + `
-uniform sampler2D uNear,uNearL,uFarM,uFarL;
+uniform sampler2D uNear,uNearL,uFarM,uFarL,uWoods;
 uniform vec4 uCam;
 uniform vec4 uMoon;
 uniform vec4 uCabin;
-uniform int uTurns;
+uniform int uTurns,uSteps;
 const ivec2 NS=ivec2(${NW},${ND}),FS=ivec2(${FW},${FD});
 float block(vec2 f,float w){
   vec2 e=min(f,1.-f);
@@ -203,72 +244,81 @@ vec3 sky(vec3 d,vec2 p,ivec2 id,float glints){
   }
   return c;
 }
+bool woods(vec3 o,vec3 d,float T,out vec3 c){
+  for(int i=0;i<3;i++){
+    float fi=float(i),Z=118.+fi*(26.+fi*3.),t=Z-o.z,g=.9+.35*fi;
+    if(t<0.)continue;
+    if(t>T)return false;
+    vec2 q=o.xy+d.xy*t,k=floor(q/g);
+    if(k.y>=72.||abs(k.x)>=320.)continue;
+    vec4 W=texelFetch(uWoods,ivec2(int(k.x)+320,max(int(k.y),0)+i*72),0);
+    if(W.r<.1)continue;
+    float r=hash(k+fi*9.),tree=step(.4,W.r),rise=max(W.r-.5,0.)*2.,lit=W.g,hill=W.a*48.;
+    vec3 a=mix(mix(c_leafA,c_grass,.35)*(.45+.25*r),mix(c_leafA,c_leafB,.15+.5*lit+.2*r)*(.80+.4*r),tree);
+    a=mix(a,c_cap,smoothstep(.1,.9,cover)*mix(.8,smoothstep(.35,.9,W.b+.25*r),tree));
+    vec3 light=c_amb*(.42+.40*rise)+c_key*lit*(.62+.25*fi);
+    c=a*light*(i==0?mix(.80,.95,uDay):1.25);
+    float mist=(.05+.17*fi)+mix(.22+.34*fi,.16+.20*fi,uDay)*exp(-max(q.y-hill+3.,0.)*(.17-.03*fi))*(.65+.7*noise(vec2(q.x*.024-uTime*.03,q.y*.09+fi*5.)));
+    c=mix(c,mix(c_fog,c_hor,.34)*mix(1.55,1.,uDay),clamp(mist,0.,.9));
+    return true;
+  }
+  return false;
+}
 vec3 lamps(vec3 p,vec3 n){
   vec3 a=vec3(uCabin.x+13.5,4.6,uCabin.y+1.5)-p,b=vec3(uCabin.x+.5,4.,uCabin.y-2.2)-p;
   float ka=(.35+.65*max(dot(n,normalize(a)),0.))*7./(3.+dot(a,a)),kb=(.35+.65*max(dot(n,normalize(b)),0.))*9./(5.+dot(b,b));
   return c_lamp*(ka+kb)*uCabin.z;
 }
 int trace(vec3 o,vec3 d,float t,out float T,out vec3 n,out vec2 cell,out float part){
-  vec2 inv=1./vec2(abs(d.x)<1e-4?1e-4:d.x,d.z);
-  float sx=d.x<0.?-1.:1.;
-  float tw=d.y<0.?-o.y/d.y:1e9;
-  int side=1;
-  bool lod=false;
-  float S=1.;
-  vec2 org=vec2(o.x,o.z);
-  if(o.z+t>=NEAR1){lod=true;}
-  float zone=NEAR1-o.z;
-  if(lod){t=max(t,FAR0-o.z);if(tw<t){T=tw;n=vec3(0,1,0);return 3;}S=BLOCK;}
-  vec2 pos=org+d.xz*(t+1e-4);
-  cell=lod?floor(vec2(pos.x,pos.y-FAR0)/S):floor(pos);
-  part=0.;
-  for(int i=0;i<230;i++){
-    vec2 edge=(cell+vec2(sx>0.?1.:0.,1.))*S+(lod?vec2(0.,FAR0):vec2(0.));
-    vec2 tt=(edge-org)*inv;
-    float t1=min(tt.x,tt.y);
-    float y0=o.y+d.y*t,y1=o.y+d.y*t1;
-    vec3 q;
-    if(!lod){
-      if(d.y>=0.&&y0>25.)zone=min(zone,t);
-      ivec2 k=ivec2(cell)+ivec2(NS.x/2,-int(NEAR0));
-      q=(k.x<0||k.x>=NS.x||k.y<0||k.y>=NS.y)?vec3(-3.,-9.,-9.):texelFetch(uNear,k,0).xyz*255.-16.;
-      if(q.z<=q.y)q.yz=vec2(-99.);
-    }else{
-      ivec2 k=ivec2(cell)+ivec2(FS.x/2,0);
-      if(k.y>=FS.y||k.x<0||k.x>=FS.x)return 0;
-      if(d.y>=0.){
-        if(y0>150.)return 0;
-        if(y0>texelFetch(uFarL,k,0).z*255.*BLOCK){
-          vec2 tile=floor(cell/8.)*8.+vec2(sx>0.?8.:0.,8.);
-          vec2 te=(tile*S+vec2(0.,FAR0)-org)*inv;
-          t=min(te.x,te.y);
-          vec2 at=org+d.xz*(t+2e-3);
-          cell=floor(vec2(at.x,at.y-FAR0)/S);
-          side=te.x<te.y?0:1;
-          continue;
-        }
-      }
-      q=vec3(texelFetch(uFarM,k,0).x*255.*BLOCK-.5,-99.,-99.);
-    }
-    vec3 wall=side==0?vec3(-sx,0,0):vec3(0,0,-1);
-    if(y0<q.x){T=t;n=wall;return lod?4:1;}
-    if(y0<q.z&&y0>=q.y){T=t;n=wall;part=1.;return 2;}
-    float hit=1e9;
-    if(y1<q.x)hit=(q.x-o.y)/d.y;
-    if(y0>=q.z&&y1<q.z){T=(q.z-o.y)/d.y;n=vec3(0,1,0);part=1.;return 2;}
-    if(y0<q.y&&y1>q.y){T=(q.y-o.y)/d.y;n=vec3(0,-1,0);part=1.;return 2;}
-    if(tw<=t1&&tw<hit){T=tw;n=vec3(0,1,0);return 3;}
-    if(hit<1e8){T=hit;n=vec3(0,1,0);return lod?4:1;}
-    if(tt.x<tt.y){cell.x+=sx;side=0;}else{cell.y+=1.;side=1;}
-    t=t1;
-    if(!lod&&t>=zone-1e-3){
-      lod=true;S=BLOCK;t=FAR0-o.z;
-      if(tw<t){T=tw;n=vec3(0,1,0);return 3;}
-      vec2 at=org+d.xz*(t+1e-3);
-      cell=floor(vec2(at.x,at.y-FAR0)/S);side=1;
-    }
+  vec2 dir=vec2(abs(d.x)<1e-4?1e-4:d.x,d.z),inv=1./dir,org=o.xz,ahead=vec2(dir.x>0.?1.:0.,1.);
+  float tw=d.y<0.?-o.y/d.y:1e9,from=max(tw,t+1e-3),end=min(NEAR1-o.z,from),h=1e9,edge=t,last=0.;
+  if(d.y>0.)end=min(end,(25.-o.y)/d.y);
+  part=0.;cell=vec2(0.);n=vec3(0.,1.,0.);T=1e9;
+  vec3 q=vec3(0.);
+  for(int i=0;i<uSteps;i++){
+    if(t>=end)break;
+    cell=floor(org+dir*(t+1e-3));
+    vec2 tt=(cell+ahead-org)*inv;
+    float t1=min(tt.x,tt.y),y0=o.y+d.y*t,y1=o.y+d.y*t1;
+    q=floor(texelFetch(uNear,clamp(ivec2(cell)+ivec2(NS.x/2,-int(NEAR0)),ivec2(0),NS-1),0).xyz*255.+.5)-16.;
+    float g=y0<q.x?t:y1<q.x?(q.x-o.y)/d.y:1e9;
+    float l=q.z<=q.y?1e9:y0<q.y?(y1>q.y?(q.y-o.y)/d.y:1e9):y0<q.z?t:y1<q.z?(q.z-o.y)/d.y:1e9;
+    h=min(g,l);part=l<g?1.:0.;edge=t;
+    if(h<1e8)break;
+    last=tt.x<tt.y?1.:0.;
+    t=t1+1e-4;
   }
-  return 0;
+  if(h<1e8&&h<=from){
+    T=h;
+    n=h>edge?vec3(0.,d.y<0.?1.:-1.,0.):last>.5?vec3(-sign(dir.x),0.,0.):vec3(0.,0.,-1.);
+    return part>.5?2:1;
+  }
+  t=FAR1-o.z;h=1e9;last=0.;
+  float high=0.;
+  for(int i=0;i<uSteps;i++){
+    float y0=o.y+d.y*t;
+    if(t>=tw||y0>150.)break;
+    vec2 at=org+dir*(t+3e-3)-vec2(0.,FAR0);
+    cell=floor(at/BLOCK);
+    ivec2 k=ivec2(cell)+ivec2(FS.x/2,0);
+    if(k.y>=FS.y||k.x<0||k.x>=FS.x)break;
+    float wide=d.y>=0.&&y0>texelFetch(uFarL,k,0).z*765.?8.*BLOCK:BLOCK;
+    vec2 tt=((floor(at/wide)+ahead)*wide+vec2(0.,FAR0)-org)*inv;
+    float t1=min(tt.x,tt.y);
+    high=wide>BLOCK?-9.:texelFetch(uFarM,k,0).x*765.-.5;
+    h=y0<high?t:o.y+d.y*t1<high?(high-o.y)/d.y:1e9;
+    edge=t;
+    if(h<1e8)break;
+    last=tt.x<tt.y?1.:0.;
+    t=t1+1e-4;
+  }
+  if(h<1e8&&h<=tw){
+    T=h;
+    n=h>edge?vec3(0.,1.,0.):last>.5?vec3(-sign(dir.x),0.,0.):vec3(0.,0.,-1.);
+    return 4;
+  }
+  T=tw;
+  return tw<1e8?3:0;
 }
 vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
   ivec2 k=clamp(ivec2(cell)+ivec2(NS.x/2,-int(NEAR0)),ivec2(0),NS-1);
@@ -284,7 +334,7 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
   float edge=block(f,w);
   float under=top-p.y;
   vec3 a;vec3 glow=vec3(0.);
-  float sh=L.r,ao=L.g;
+  float sh=L.r,ao=L.g,small=0.;
   if(part>.5){
     a=mix(c_leafA,c_leafB,.18+.5*r);
     a*=.74+.50*hash3(floor((p-n*.02)*2.6)+17.);
@@ -326,18 +376,20 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
       a=c_dirt*(.72+.5*r)*grit;
       if(dep<1.&&kind!=2.){float lip=.34+.22*hash(vec2(floor((n.x!=0.?p.z:p.x)*3.),b.y));if(dep<lip)a=mix(c_grass,c_cap,smoothstep(.2,.8,cover))*.95;}
       if(kind==2.&&dep<1.)a=c_sand*.8;
+      small=n.x!=0.&&kind!=2.&&top-air<1.6?1.:0.;
+      a=mix(a,mix(c_grass*(.70+.3*r),c_cap,smoothstep(.2,.8,cover)),.85*small);
       if(wav>4.6){
         a=c_stone*(.46+.30*r)*grit;
         float ore=hash3(b+vec3(5,0,9));
         vec2 g=floor(f*6.);
         if(ore>.90&&g.x>0.&&g.y>0.&&g.x<5.&&g.y<5.&&hash(floor(g*.8)+b.xy*7.)>.6){vec3 o=ore>.965?c_auA:ore>.93?c_lamp:c_auB;a=o*.8;glow=o*.22;}
       }
-      ao=min(1.,ao+.2)*mix(1.,.30,smoothstep(0.,15.,dep));
+      ao=min(1.,ao+.3)*mix(1.,.52,smoothstep(0.,16.,dep));
     }
   }
-  if(n.y==0.){sh=mix(sh,1.,clamp((p.y-air)/7.,0.,1.));ao*=mix(.62,1.,clamp((p.y-air)*.8,0.,1.));}
-  float diff=max(dot(n,SUN),0.);
-  vec3 light=c_amb*ao*(1.05+.30*n.y+.10*n.x)+c_key*diff*sh*1.85+c_auA*aurora*.10*ao*(.5+.5*n.y);
+  if(n.y==0.){sh=mix(sh,1.,clamp((p.y-air)/7.,0.,1.));ao*=mix(.80,1.,clamp((p.y-air)*.8,0.,1.));}
+  float diff=max(dot(n,SUN),.36*small);
+  vec3 light=c_amb*ao*(1.05+.30*n.y+(n.x<0.?.55:.10*n.x))+c_key*diff*sh*1.85+c_auA*aurora*.10*ao*(.5+.5*n.y);
   return a*(light+lamps(p,n))*edge+glow;
 }
 vec3 shadeFar(vec3 p,vec3 n,vec2 cell,float z){
@@ -388,6 +440,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     what=trace(s0,e,t,T,n,cell,part);
     q=s0+e*T;
     if(turn==0){
+      if(what==3&&T>116.)what=0;
       T0=T;first=what;
       if(what!=3)break;
       q0=q;
@@ -399,18 +452,20 @@ vec3 scene(vec2 p,ivec2 id,float room){
     }
   }
   vec3 c;
-  if(what==0||what==3)c=sky(e,p,id,first==3?0.:room);
+  if(what!=1&&what!=2&&woods(s0,e,what==4?T:1e9,c)){if(first!=3){first=what=4;T0=118.;}}
+  else if(what==0||what==3)c=sky(e,p,id,first==3?0.:room);
   else{
     c=what==4?shadeFar(q,n,cell,T):shadeNear(q,n,cell,part,T);
     c=air(c,e,q.z,q.y);
   }
-  what=first;T=T0;
+  T=T0;
   if(first==3){
     q=q0;
     vec3 m=c;
     float far=smoothstep(20.,95.,T);
     float fres=mix(.30,.92,pow(1.-clamp(-d.y*1.6,0.,1.),2.2));
     vec3 deep=c_water*mix(.55,1.,far)*(c_amb+c_key*.35)*1.6;
+    if(what==0)m=mix(m,c_hor*.55,.45*(1.-uDay));
     c=mix(deep,m*vec3(.86,.94,.96),fres);
     float crest=smoothstep(.24,.42,wave)*(1.-far*.7);
     c+=mix(c_hor,c_moon,.35)*crest*.16;
@@ -422,7 +477,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
   vec2 smoke=vec2(uCabin.x+3.5,uCabin.y+4.5);
   vec2 sp=vec2((smoke.x-o.x)/smoke.y*uFrame.y+uView.x*.5,uCam.w-(10.2-o.y)/smoke.y*uFrame.y);
   float up=(sp.y-p.y)/uFrame.y*smoke.y;
-  if(up>0.&&up<16.&&(what!=1&&what!=2||T>smoke.y)){
+  if(up>0.&&up<16.&&(first!=1&&first!=2||T>smoke.y)){
     float x=(p.x-sp.x)/uFrame.y*smoke.y-up*.22-1.1*sin(up*.42-uTime*.5)*up*.10;
     float wide=.45+up*.13;
     float puff=exp(-x*x/(wide*wide))*(.45+.55*noise(vec2(x*.9,up*.55-uTime*.7)))*smoothstep(16.,2.,up)*smoothstep(0.,.6,up);
@@ -442,6 +497,10 @@ vec3 scene(vec2 p,ivec2 id,float room){
 }
 `
   createWorld.scenes.surface = {
+    colors: ['top', 'hor', 'moon', 'key', 'amb', 'auA', 'auB', 'grass', 'leafA', 'leafB', 'trunk', 'stone', 'cap', 'dirt', 'sand', 'water', 'fog', 'lamp', 'halo'],
+    scalars: ['snowline', 'cover', 'aurora', 'roundness', 'starlight'],
+    night: NIGHT,
+    day: DAY,
     frag: FRAG,
     weather: true,
     prepare(s, kit) {
@@ -449,27 +508,25 @@ vec3 scene(vec2 p,ivec2 id,float room){
       s.near = kit.compile(kit.gl, kit.VERT, head + BAKE_NEAR)
       s.far = kit.compile(kit.gl, kit.VERT, head + BAKE_FAR)
       s.sun = kit.compile(kit.gl, kit.VERT, head + BAKE_LIGHT)
+      s.trees = kit.compile(kit.gl, kit.VERT, head + BAKE_WOODS)
       s.maps = null
-      return [s.near, s.far, s.sun]
+      return [s.near, s.far, s.sun, s.trees]
     },
     before(s, env) {
       const { gl, kit } = env
       const tall = s.bottom - s.top
       const phone = env.width < 700
-      const start = phone ? 400 : Math.min(560, Math.max(470, env.vh * 0.6))
+      const start = Math.max(300, tall - (phone ? 480 : 690))
       s.focal = phone ? 640 : 1000
       s.start = start
-      const last = Math.max(1, tall - env.vh * 0.82)
-      const rest = Math.max(start, tall - (phone ? 480 : 680))
-      s.slide = Math.min(0.9, (rest - start) / last)
-      const round = env.at('round')
+      const round = env.at('roundness')
       const key = [env.width, s.focal, start].join()
       const fresh = s.key !== key || !s.maps
       if (!s.maps) {
         const map = (w, h) => kit.target(gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE)
-        s.maps = { near: map(NW, ND), nearL: map(NW, ND), far: map(FW, FD), farL: map(FW, FD) }
+        s.maps = { near: map(NW, ND), nearL: map(NW, ND), far: map(FW, FD), farL: map(FW, FD), woods: map(640, 216) }
       }
-      const set = (p) => { gl.useProgram(p.p); gl.uniform4f(p.at('uFrame'), env.width / 2, s.focal, (start - 100) / 440, 0) }
+      const set = (p) => { gl.useProgram(p.p); gl.uniform4f(p.at('uFrame'), env.width / 2, s.focal, 1.05, 0) }
       if (fresh) {
         set(s.far)
         kit.paint(s.far, s.maps.far.f, FW, FD)
@@ -477,9 +534,13 @@ vec3 scene(vec2 p,ivec2 id,float room){
         kit.bind(0, s.maps.far.t)
         gl.uniform1i(s.sun.at('uMap'), 0)
         gl.uniform1f(s.sun.at('uFar'), 1)
+        gl.uniform1i(s.sun.at('uSteps'), 64)
         kit.paint(s.sun, s.maps.farL.f, FW, FD)
       }
       if (fresh || s.round !== round) {
+        set(s.trees)
+        gl.uniform1f(s.trees.at('uRound'), round)
+        kit.paint(s.trees, s.maps.woods.f, 640, 216)
         set(s.near)
         gl.uniform1f(s.near.at('uRound'), round)
         kit.paint(s.near, s.maps.near.f, NW, ND)
@@ -494,18 +555,18 @@ vec3 scene(vec2 p,ivec2 id,float room){
     },
     uniforms(p, s, env) {
       const { gl, kit, clock } = env
-      const scroll = Math.max(0, env.scroll - s.top)
-      const horizon = s.start + scroll * s.slide
+      const horizon = s.start
       gl.uniform4f(p.at('uFrame'), env.width / 2, s.focal, 0, 0)
       gl.uniform1i(p.at('uTurns'), 2)
+      gl.uniform1i(p.at('uSteps'), 150)
       gl.uniform4f(p.at('uCam'), 5 * Math.sin(clock * 0.035), 14 + 0.25 * Math.sin(clock * 0.11), 46, horizon)
       const half = env.width / 2
       const mx = Math.min(338, half * 0.6)
       const phone = env.width < 700
       gl.uniform4f(p.at('uMoon'), mx / s.focal, (s.start - (phone ? 66 : 112)) / s.focal, (phone ? 15 : 32) / s.focal, 0)
       gl.uniform4f(p.at('uCabin'), Math.floor(-0.62 * half / s.focal * 54), 54, env.day ? 0.35 : 1, 0)
-      ;[s.maps.near, s.maps.nearL, s.maps.far, s.maps.farL].forEach((t, i) => kit.bind(i + 1, t.t))
-      ;['uNear', 'uNearL', 'uFarM', 'uFarL'].forEach((n, i) => gl.uniform1i(p.at(n), i + 1))
+      ;[s.maps.near, s.maps.nearL, s.maps.far, s.maps.farL, s.maps.woods].forEach((t, i) => kit.bind(i + 1, t.t))
+      ;['uNear', 'uNearL', 'uFarM', 'uFarL', 'uWoods'].forEach((n, i) => gl.uniform1i(p.at(n), i + 1))
     }
   }
 }
