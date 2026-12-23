@@ -1,11 +1,12 @@
 import type { LoaderStats } from './api.ts'
+import { message } from './message.ts'
 
 export interface MediaShim {
   replace(query: string, replacement: string): () => void
   seen(query: string): boolean
 }
 
-export function normalizeQuery(query: string): string {
+function normalizeQuery(query: string): string {
   return String(query).replace(/\s+/g, '').toLowerCase()
 }
 
@@ -28,7 +29,7 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
       record.count++
     } catch (e) {
       effective = query
-      stats.errors.push('matchMedia: ' + (e instanceof Error ? e.message : String(e)))
+      stats.errors.push('matchMedia: ' + message(e))
     }
     return realMatchMedia.call(win, effective)
   }

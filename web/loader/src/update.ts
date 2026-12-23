@@ -1,7 +1,7 @@
 import type { Settings } from './settings.ts'
 import { showCard } from './ui/card.ts'
 
-export interface UpdateState {
+interface UpdateState {
   kind: 'first start' | 'same version' | 'changed, applied' | 'changed, asking'
   approved: string | null
   current: string
@@ -15,7 +15,7 @@ export function readUpdate(settings: Settings, current: string): UpdateState {
   return { kind, approved, current, promptShown: false, answer: null }
 }
 
-export function moduleCount(count: number): string {
+function moduleCount(count: number): string {
   return count === 1 ? '1 module' : `${count} modules`
 }
 

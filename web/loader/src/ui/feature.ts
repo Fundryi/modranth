@@ -4,7 +4,7 @@ import { optionText, type OptionValue } from '../settings.ts'
 import { hasProblem, SKIPPED_TEXT, stateLine } from '../status.ts'
 import { el, icon } from './dom.ts'
 import { NEWEST_VERSION } from './general.ts'
-import { isStopped, stoppedTrouble } from './overview.ts'
+import { stoppedTrouble } from './overview.ts'
 import type { PanelActions, PanelModel, PanelModule, PanelOption } from './panel.ts'
 import { button, copier, firstSentence, lastWordsTogether, linkButton, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
 import { REPORT_COPIED } from './report.ts'
@@ -14,7 +14,7 @@ const APP_CHANGED = {
   text: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of modranth usually brings the fix. With automatic updates on, it arrives by itself.',
 }
 
-export interface FeatureSpec {
+interface FeatureSpec {
   actions: PanelActions
   openLink: OpenLink
   report(): string
@@ -73,7 +73,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
     spec.refresh()
   }
   const values = (options: PanelOption[]) => Object.fromEntries(options.map((o) => [o.spec.id, optionText(o.value)]))
-  const view = module.view?.render(doc, values(module.options), (option, value) => {
+  const view = module.view?.render(doc, (option, value) => {
     if (!on && value !== '') actions.setModule(module.id, true)
     set(option, value)
   })
@@ -81,7 +81,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
   const options = el(doc, 'div', { class: 'opts', attrs: { role: 'group', 'aria-label': 'Options' } }, [el(doc, 'h3', { text: 'Options' }), ...ticks.map((t) => t.node)])
 
   const trouble = (model: PanelModel, { run }: PanelModule): Trouble | null => {
-    if (run.kind === 'stopped' && isStopped(model)) return stoppedTrouble(doc, model, actions)
+    if (run.kind === 'stopped') return stoppedTrouble(doc, model, actions)
     const newest = () => linkButton(doc, 'See the newest version', NEWEST_VERSION, spec.openLink)
     const copy = () => button(doc, 'Copy report', () => report.copy(spec.report()))
     if (run.kind === 'skipped') {

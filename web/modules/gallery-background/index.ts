@@ -1,4 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import { message } from '../../loader/src/message.ts'
+import { onCdn } from '../shared/cdn.ts'
 
 interface Project {
   gallery: Array<{ url?: string; featured?: boolean }>
@@ -16,9 +18,7 @@ function galleryTab(project: string): string {
 
 function featuredImage(project: Project): string | null {
   const url = project.gallery.find((image) => image.featured)?.url
-  if (!url || !URL.canParse(url)) return null
-  const { protocol, host } = new URL(url)
-  return protocol === 'https:' && host === 'cdn.modrinth.com' ? url : null
+  return onCdn(url) ? url : null
 }
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
@@ -77,7 +77,7 @@ const banner: StrategyHooks = {
         image = loaded
         island.refresh()
       } catch (e) {
-        lastError = e instanceof Error ? e.message : String(e)
+        lastError = message(e)
         api.loadFailed('gallery image', e)
       }
     }

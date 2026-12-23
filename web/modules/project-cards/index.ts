@@ -1,10 +1,11 @@
 import type { IslandMissing, IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../loader/src/api.ts'
-import { el, icon } from '../../loader/src/ui/dom.ts'
+import { message } from '../../loader/src/message.ts'
+import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
+import { onCdn } from '../shared/cdn.ts'
+import { CHECK, EXTERNAL, FILE_CODE } from '../shared/icons.ts'
 import { pageTitles, projectTitle } from '../shared/project-title.ts'
-import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, onCdn, type Links, type Modpack, type Project } from './data.ts'
+import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, type Links, type Modpack, type Project } from './data.ts'
 import { strings } from './strings.ts'
-
-type Shapes = Parameters<typeof icon>[2]
 
 interface View {
   route: string
@@ -28,21 +29,15 @@ const ICONS = {
     ['path', { d: 'M3.29 7 12 12l8.71-5M12 22V12' }],
   ],
   terminal: [['path', { d: 'm7 11 2-2-2-2M11 13h4' }], ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2' }]],
-  fileCode: [
-    ['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }],
-    ['path', { d: 'M14 2v5a1 1 0 0 0 1 1h5M10 12.5 8 15l2 2.5M14 12.5l2 2.5-2 2.5' }],
-  ],
   code: [['path', { d: 'm16 18 6-6-6-6M8 6l-6 6 6 6' }]],
   copy: [['rect', { width: '14', height: '14', x: '8', y: '8', rx: '2' }], ['path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }]],
-  check: [['path', { d: 'M20 6 9 17l-5-5' }]],
-  external: [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3' }]],
-} satisfies Record<string, Shapes>
+} satisfies Record<string, Shape[]>
 
 const ROW = 'flex gap-2 items-center w-fit text-primary leading-[1.2] hover:underline'
 
 const report = { lastError: null as string | null, modpacks: 0, tools: false, monetization: false }
 
-function drawIcon(shapes: Shapes): SVGSVGElement {
+function drawIcon(shapes: Shape[]): SVGSVGElement {
   const svg = icon(document, 16, shapes)
   svg.setAttribute('class', 'size-4 shrink-0')
   return svg
@@ -88,8 +83,8 @@ function drawModpacks(api: ReadyApi, list: HTMLElement, modpacks: Modpack[]): vo
   list.append(toggle)
 }
 
-function externalRow(api: ReadyApi, shapes: Shapes, label: string, url: string): HTMLElement {
-  const row = el(document, 'a', { class: ROW, attrs: { href: url, target: '_blank', rel: 'noopener' } }, [drawIcon(shapes), label, drawIcon(ICONS.external)])
+function externalRow(api: ReadyApi, shapes: Shape[], label: string, url: string): HTMLElement {
+  const row = el(document, 'a', { class: ROW, attrs: { href: url, target: '_blank', rel: 'noopener' } }, [drawIcon(shapes), label, drawIcon(EXTERNAL)])
   row.addEventListener('click', (event) => {
     event.preventDefault()
     event.stopPropagation()
@@ -118,7 +113,7 @@ function drawTools(api: ReadyApi, list: HTMLElement, project: Project, links: Li
           clearTimeout(timer)
           restore?.()
           text.textContent = strings.copied
-          row.lastElementChild?.replaceWith(drawIcon(ICONS.check))
+          row.lastElementChild?.replaceWith(drawIcon(CHECK))
           status.textContent = strings.copied
           restore = () => {
             text.textContent = label
@@ -133,8 +128,8 @@ function drawTools(api: ReadyApi, list: HTMLElement, project: Project, links: Li
     })
     list.append(row)
   }
-  if (links?.slicer) list.append(externalRow(api, ICONS.fileCode, strings.decompileWith('slicer'), links.slicer))
-  if (links?.modsrc) list.append(externalRow(api, ICONS.fileCode, strings.decompileWith('modsrc'), links.modsrc))
+  if (links?.slicer) list.append(externalRow(api, FILE_CODE, strings.decompileWith('slicer'), links.slicer))
+  if (links?.modsrc) list.append(externalRow(api, FILE_CODE, strings.decompileWith('modsrc'), links.modsrc))
   const embed = embedUrl(project)
   if (embed) list.append(externalRow(api, ICONS.code, strings.embed, embed))
   list.after(status)
@@ -208,7 +203,7 @@ const sidebar: StrategyHooks = {
 
     const load = async (mine: View) => {
       const failed = (what: string, e: unknown) => {
-        report.lastError = e instanceof Error ? e.message : String(e)
+        report.lastError = message(e)
         api.loadFailed(what, e)
       }
       try {

@@ -91,7 +91,6 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
     setAttention(on) {
       attention = on
       dot.hidden = !on
-      button.setAttribute('aria-label', 'modranth')
       if (on) button.setAttribute('aria-description', 'Some features are not running')
       else button.removeAttribute('aria-description')
     },

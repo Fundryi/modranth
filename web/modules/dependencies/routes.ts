@@ -47,7 +47,7 @@ export function crosses(a: Point, b: Point, box: Box): boolean {
   return Math.abs(middle) < (Math.abs(dx) * (box.bottom - box.top) + Math.abs(dy) * (box.right - box.left)) / 2
 }
 
-export interface Obstacle {
+interface Obstacle {
   index: number
   box: Box
   inner: Box

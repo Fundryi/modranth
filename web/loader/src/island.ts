@@ -1,11 +1,10 @@
 import type { Island, IslandPlace, IslandSpec, IslandsSpec, KeyedPlace } from './api.ts'
+import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
 
-export const MISSING_AFTER_MS = 10000
+const MISSING_AFTER_MS = 10000
 const SLEPT_MS = 2000
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 interface Slot<A extends unknown[]> {
   fill(place: IslandPlace, key: string, force: boolean, ...args: A): void
@@ -127,9 +126,9 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
   let removed = false
   const reportOnce = oncePerText(report)
 
-  const keepOnly = (parents: Set<Element>) => {
+  const keepOnly = (parents?: ReadonlyMap<Element, P>) => {
     for (const [parent, slot] of slots) {
-      if (parents.has(parent)) continue
+      if (parents?.has(parent)) continue
       slot.empty()
       slots.delete(parent)
     }
@@ -138,17 +137,17 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
     if (removed) return
     try {
       const places = new Map(spec.places().map((place) => [place.parent, place]))
-      keepOnly(new Set(places.keys()))
+      keepOnly(places)
       for (const [parent, place] of places) {
         let slot = slots.get(parent)
         if (!slot) {
-          slot = createSlot<[P]>(win.document, spec.id, spec.tag ?? 'div', (element, onUnmount, at) => spec.render(element, at, onUnmount), reportOnce)
+          slot = createSlot<[P]>(win.document, spec.id, 'div', (element, onUnmount, at) => spec.render(element, at, onUnmount), reportOnce)
           slots.set(parent, slot)
         }
         slot.fill(place, place.key, force, place)
       }
     } catch (e) {
-      keepOnly(new Set())
+      keepOnly()
       reportOnce(`islands ${spec.id} not placed (${message(e)})`)
     }
   }
@@ -159,7 +158,7 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
     remove() {
       removed = true
       stop()
-      keepOnly(new Set())
+      keepOnly()
     },
   }
 }

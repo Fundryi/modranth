@@ -1,7 +1,7 @@
 import type { PublicApi } from '../../loader/src/api.ts'
+import { modsrcUrl, primaryJar } from '../shared/jar.ts'
 
 interface Version {
-  id: string
   project_id: string
   version_number: string
   date_published: string
@@ -21,14 +21,7 @@ const MAX_PAGES = 5
 
 const overlaps = (a: string[], b: string[]) => a.some((value) => b.includes(value))
 
-function primaryJarId(version: Version): string | null {
-  const file = version.files.find((f) => f.primary) ?? version.files[0]
-  return file?.id && file.filename.toLowerCase().endsWith('.jar') ? file.id : null
-}
-
-function modsrcUrl(projectId: string, ...fileIds: string[]): string {
-  return `https://modsrc.dev/1/${[projectId, ...fileIds].map(encodeURIComponent).join('/')}`
-}
+const primaryJarId = (version: Version) => primaryJar(version.files)?.id || null
 
 async function fetchPrevious(api: PublicApi, base: string, current: Version, alive: () => boolean): Promise<Version | null> {
   const published = Date.parse(current.date_published)

@@ -1,6 +1,6 @@
 type Rgb = [number, number, number]
 
-export const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
 function rgb(hex: string): Rgb {
   const digits = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1)

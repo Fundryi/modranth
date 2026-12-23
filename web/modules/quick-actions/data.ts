@@ -8,7 +8,7 @@ export interface Collection {
   projects: string[]
 }
 
-export type EditOutcome = 'done' | 'full'
+type EditOutcome = 'done' | 'full'
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string')
 

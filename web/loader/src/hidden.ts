@@ -1,4 +1,5 @@
 import type { DataMark } from './api.ts'
+import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import { HIDDEN_ATTRIBUTE, type StyleService } from './styles.ts'
 
@@ -30,11 +31,11 @@ export function markHidden(watch: DomWatch, styles: StyleService, find: () => El
   return markAttribute(watch, find, HIDDEN_ATTRIBUTE, tag)
 }
 
-export function dataAttributeName(name: string): string {
+function dataAttributeName(name: string): string {
   return 'data-modranth-' + name.replace(/[^a-z0-9-]/gi, '').toLowerCase()
 }
 
-export function markData(win: Window, watch: DomWatch, name: string, compute: () => DataMark | null, errors: string[]): () => void {
+export function markData(watch: DomWatch, name: string, compute: () => DataMark | null, errors: string[]): () => void {
   const attribute = dataAttributeName(name)
   const marked = new Set<Element>()
   let watched: Element[] = []
@@ -53,7 +54,7 @@ export function markData(win: Window, watch: DomWatch, name: string, compute: ()
       if (mark.element.getAttribute(attribute) !== mark.value) mark.element.setAttribute(attribute, mark.value)
       marked.add(mark.element)
     } catch (e) {
-      errors.push(attribute + ': ' + (e instanceof Error ? e.message : String(e)))
+      errors.push(attribute + ': ' + message(e))
     }
   }
   const stop = watch.onFrame(apply)

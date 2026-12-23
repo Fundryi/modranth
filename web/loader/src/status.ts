@@ -1,21 +1,21 @@
 export const SKIPPED_TEXT = 'This version of the Modrinth App changed something this feature needs, so it stays off. The app looks as Modrinth ships it here.'
 
 export type RunState =
-  | { kind: 'active'; fallback: boolean; details: string[] }
+  | { kind: 'active'; details: string[] }
   | { kind: 'skipped'; text: string; details: string[] }
   | { kind: 'unavailable'; reason: string }
   | { kind: 'off' }
   | { kind: 'checking' }
   | { kind: 'stopped'; reason: StopReason }
 
-export type StopReason = 'run stock once' | 'crash-loop guard' | 'ask mode' | 'loader error'
+export type StopReason = 'run stock once' | 'crash-loop guard' | 'ask mode'
 
 export interface StatusLine {
   text: string
   warn: boolean
 }
 
-export interface StateLine {
+interface StateLine {
   text: string
   tone: 'good' | 'quiet' | 'warn'
 }
@@ -24,12 +24,11 @@ const STOPPED_TEXT: Record<StopReason, string> = {
   'run stock once': 'The app runs without modranth this time. Your features come back with the next start.',
   'crash-loop guard': 'All features are off, because the app did not finish starting twice in a row. If it happens again, turn off the feature you turned on last.',
   'ask mode': 'The Modrinth App was updated. Your features stay off until you agree.',
-  'loader error': 'All features are off after an error.',
 }
 
 export const hasProblem = (run: RunState) => run.kind === 'active' && run.details.length > 0
 
-export const featureCount = (count: number) => (count === 1 ? '1 feature' : `${count} features`)
+const featureCount = (count: number) => (count === 1 ? '1 feature' : `${count} features`)
 
 export function stateLine(on: boolean, run: RunState): StateLine {
   if (!on) return { text: run.kind === 'active' ? 'Off after a reload' : 'Off', tone: 'quiet' }

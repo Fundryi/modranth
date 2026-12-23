@@ -11,7 +11,7 @@ export type Anchor = { os?: Os; bundleOnly?: boolean; chunk?: string } & (
   | { kind: 'media'; query: string }
 )
 
-export interface StrategyManifest {
+interface StrategyManifest {
   id: string
   when?: { option: string; is: boolean }
   usesIpc: boolean
@@ -32,13 +32,13 @@ export interface ToggleOption extends OptionBase {
   default: boolean
 }
 
-export interface ChoiceOption extends OptionBase {
+interface ChoiceOption extends OptionBase {
   kind: 'choice'
   default: string
   choices: Array<{ value: string; label: string; swatches?: string[] }>
 }
 
-export interface ColourOption extends OptionBase {
+interface ColourOption extends OptionBase {
   kind: 'colour'
   default: string
 }
@@ -82,7 +82,6 @@ export interface KeyedPlace {
 
 export interface IslandsSpec<P extends KeyedPlace> {
   id: string
-  tag?: keyof HTMLElementTagNameMap
   places(): P[]
   render(element: HTMLElement, place: P, onUnmount: (fn: () => void) => void): void
 }
@@ -94,8 +93,6 @@ export interface Island {
 
 export interface AppRoute {
   path: string
-  fullPath: string
-  name: string | null
   params: Readonly<Record<string, string>>
   query: Readonly<Record<string, string | string[]>>
 }
@@ -108,7 +105,6 @@ export interface RouteTarget {
 export interface Shortcut {
   key: string
   ctrlOrMeta?: boolean
-  shift?: boolean
   whileTyping?: boolean
   when?(event: KeyboardEvent): boolean
   run(event: KeyboardEvent): void
@@ -122,7 +118,7 @@ export interface AppUser {
 
 export interface PublicApi {
   get<T>(path: string): Promise<T>
-  getMany<T>(path: string, ids: readonly string[], chunk?: number): Promise<T[]>
+  getMany<T>(path: string, ids: readonly string[]): Promise<T[]>
 }
 
 export type Preset = 'no-ads' | 'keep-ads' | 'nothing'
@@ -131,7 +127,7 @@ export interface Facts {
   hookVersion: string
   appVersion: string
   os: Os
-  preset?: Preset
+  preset: Preset
 }
 
 export interface IpcCall {
@@ -166,14 +162,13 @@ export interface ReadyApi extends StartApi {
   rootProvide<T>(key: string): T | undefined
   t(id: string): string
   router: {
-    beforeEach(guard: (to: { path: string; name?: string | symbol }) => string | void): () => void
+    beforeEach(guard: (to: { path: string }) => string | void): () => void
     replace(path: string): void
   }
   queryListLength(key: readonly unknown[], field: string): number | null
   queryFailed(key: readonly unknown[]): boolean
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
   onDomChange(fn: () => void): () => void
-  currentPath(): string
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void
   markHidden(find: () => Element[], tag: string): void
@@ -247,5 +242,5 @@ export interface ModuleEntry {
 
 export interface OptionsView {
   css: string
-  render(doc: Document, initial: Record<string, string>, onChange: (option: string, value: string) => void): { element: HTMLElement; update(values: Record<string, string>, on: boolean): void }
+  render(doc: Document, onChange: (option: string, value: string) => void): { element: HTMLElement; update(values: Record<string, string>, on: boolean): void }
 }

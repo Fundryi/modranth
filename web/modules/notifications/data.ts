@@ -1,4 +1,5 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
+import { onCdn } from '../shared/cdn.ts'
 import type { IconName } from './icons.ts'
 import { strings } from './strings.ts'
 
@@ -31,7 +32,7 @@ export interface Entry {
   items: RawNotification[]
 }
 
-export type Target = { route: string } | { url: string }
+type Target = { route: string } | { url: string }
 
 export interface EntryView {
   title: string
@@ -165,7 +166,7 @@ export function describe(entry: Entry, names: Names): EntryView {
   const view: EntryView = {
     title: n.title || strings.untitled,
     text: n.text || '',
-    image: image && URL.canParse(image) && new URL(image).origin === 'https://cdn.modrinth.com' ? image : null,
+    image: onCdn(image) ? image : null,
     round: !pictured && !!reportedUser,
     icon: 'bell',
     tone: 'plain',

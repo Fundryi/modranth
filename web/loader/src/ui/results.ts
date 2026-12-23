@@ -4,7 +4,7 @@ import { el } from './dom.ts'
 import type { PanelModel, PanelModule } from './panel.ts'
 import { button, setSwitch, setText, switchButton } from './parts.ts'
 
-export interface ResultsSpec {
+interface ResultsSpec {
   modules: PanelModule[]
   features: Record<string, FeatureInfo>
   open(id: string): void
@@ -12,7 +12,7 @@ export interface ResultsSpec {
   clear(): void
 }
 
-export interface Results {
+interface Results {
   element: HTMLElement
   heading: HTMLElement
   find(query: string): Set<string>

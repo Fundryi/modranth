@@ -9,7 +9,7 @@ export interface StrategyCheck {
   transient?: boolean
 }
 
-export interface Decision {
+interface Decision {
   active: string | null
   reload: boolean
 }
@@ -28,7 +28,7 @@ export function needsAppBeforeMount(manifest: ModuleManifest, plan: string[]): b
   return manifest.strategies.some((s) => s.needsAppBeforeMount === true && plan.includes(s.id))
 }
 
-export function failureText(anchor: Anchor, reason: string): string {
+function failureText(anchor: Anchor, reason: string): string {
   return reason === 'not found' ? `anchor ${describeAnchor(anchor)} not found` : `anchor ${describeAnchor(anchor)}: ${reason}`
 }
 
