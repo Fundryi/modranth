@@ -204,7 +204,10 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 
 - **One engine.** The terminal and the window both call `engine.rs`; `commands.rs` and `update.rs` do the work. What differs per system is in `platform/`.
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
-- **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses while Smart App Control is on or in evaluation mode, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the modranth of another user.
+- **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the modranth of another user.
+- **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
+- **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user clicks Install or Repair.
+- **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
 - **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back.
 
 ### The window
@@ -223,7 +226,7 @@ Once a day, 10 seconds after the app started, the hook starts `modranth self-upd
 
 An update that breaks off is finished at the next start, or leaves the old version.
 
-**Trust.** Every release file has a [minisign](https://jedisct1.github.io/minisign/) signature next to it. Its signed comment names version and file, so an old file cannot come back under a new number. The public keys are `UPDATE_KEYS` in `crates/cli/src/release.rs`; the secret ones are not on GitHub. A program built with empty `UPDATE_KEYS` does not look for updates by itself, and its `modranth update` checks no signature.
+**Trust.** Every release file has a [minisign](https://jedisct1.github.io/minisign/) signature next to it. Its signed comment names version and file, so an old file cannot come back under a new number. The public keys are `UPDATE_KEYS` in `crates/cli/src/release.rs`; the secret ones are not on GitHub. A program built with empty `UPDATE_KEYS` installs no update, neither by itself nor with `modranth update`.
 
 **What must stay.** An installed version calls the next one. So `install` without a terminal, `self-update-place`, `app-updated` on macOS and the names of the release files have to work the same in every future version.
 

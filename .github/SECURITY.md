@@ -24,20 +24,22 @@ A feature that stopped working after an app update is a [normal issue](https://g
 | | Its own folder | Outside that folder |
 |---|---|---|
 | Windows | `%LOCALAPPDATA%\modranth` | `pdh.dll` in the app's folder, an entry in the Start menu, one in Installed apps, and its folder on your `PATH` |
-| Linux | `~/.local/share/modranth` | three menu entries (the Modrinth App with modranth, one for `.mrpack` files, and modranth itself) and the command `~/.local/bin/modranth`. It opens `modrinth://` links and `.mrpack` files if no other program is set for them |
+| Linux | `~/.local/share/modranth` | three menu entries (the Modrinth App with modranth, one for `.mrpack` files, and modranth itself), the icon `~/.local/share/icons/hicolor/scalable/apps/modranth.svg` and the command `~/.local/bin/modranth`. If no other program opens `modrinth://` links and `.mrpack` files, two lines in `~/.config/mimeapps.list` set modranth for them |
 | macOS | `~/Library/Application Support/modranth` | the Modrinth App itself, see below |
 
 On Windows and Linux the app's own files are not changed.
 
+**On Linux an AppImage has to run to tell its version.** modranth lets the file unpack itself for that. It does so only with the AppImage it is installed for, with one you chose, or after you clicked Install. Finding a file by its name does not start it.
+
 **On macOS the app is changed.** modranth adds an entry to the app's program that loads the library. That breaks Modrinth's signature, so the app is signed again, locally on your Mac and in nobody's name. When the app updates itself, modranth checks that the new version is signed by Modrinth and changes it again. The original is kept in modranth's folder and comes back when you uninstall.
 
-**Rights.** modranth works for your user only and does not ask for administrator rights. On Linux and macOS it refuses to run as root. macOS may ask you to allow modranth to change other apps.
+**Rights.** modranth works for your user only and needs no administrator rights. If you start it as administrator on Windows, or as root on Linux and macOS, it says so and changes nothing. If User Account Control is switched off in Windows, every program has these rights, and modranth runs with them too. macOS may ask you to allow modranth to change other apps.
 
 **Background.** There is no service, no scheduled task and nothing in autostart. The update check starts with the app and ends by itself.
 
-**Log.** Each start of the app adds a few lines to `hook.log` in modranth's folder: times, version numbers and the path of the app. The file is not sent anywhere.
+**Log.** Each start of the app adds a few lines to `hook.log` in modranth's folder: times, version numbers, the paths of the app and of the system's web view, and details for finding a fault, such as process numbers, memory addresses and error codes. A path can contain your user name. The file is not sent anywhere.
 
-**Uninstall** removes all of this. Your modranth settings stay in the app until you click "Reset all settings" on the modranth page.
+**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. Your modranth settings stay in the app until you click "Reset all settings" on the modranth page.
 
 ## What it does in the app
 
@@ -57,7 +59,7 @@ There is no telemetry.
 
 ## Who controls the updates
 
-Updates are signed with our own key, which is not stored on GitHub. modranth checks the signature, the version number and the file name before it unpacks a download, and refuses anything that does not fit. So a stolen GitHub account is not enough to send you a wrong update. Someone who has the key as well could do it.
+Updates are signed with our own key, which is not stored on GitHub. modranth checks the signature, the version number and the file name before it unpacks a download, and refuses anything that does not fit. So a stolen GitHub account is not enough to send you a wrong update. Someone who has the key as well could do it. A modranth built without a key installs no updates at all.
 
 Your first download has no such check. Take it from [this repository's releases](https://github.com/Fundryi/modranth/releases/latest).
 
@@ -65,6 +67,7 @@ Your first download has no such check. Take it from [this repository's releases]
 
 - `modranth.js` runs inside the app's page, so it could reach whatever that page can reach, including your login. modranth's own code keeps its features away from the login, but nothing in the system enforces that.
 - Any program that runs as your user can replace the files in modranth's folder, and the app would load the replacement.
+- On macOS, permissions you give the Modrinth App, for example for the microphone or a folder, also count for what is loaded into it: modranth, and whatever replaces modranth's library. With modranth's local signature, another program that signs itself with the app's identifier may count as the app too. The app as Modrinth ships it also allows other libraries to be loaded, so some of this may be possible without modranth. We have not tested either.
 - The programs are not signed with a paid certificate, so Windows and macOS cannot tell you who made them.
 
 [The design document](https://github.com/Fundryi/modranth/blob/main/docs/DESIGN.md) explains how all of this works.

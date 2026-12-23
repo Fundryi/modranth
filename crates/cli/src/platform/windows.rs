@@ -1,3 +1,4 @@
+mod rights;
 mod setup;
 mod shortcut;
 
@@ -18,9 +19,11 @@ use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryp
 use windows_sys::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
 };
-use windows_sys::Win32::System::Console::GetConsoleProcessList;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
+use windows_sys::Win32::System::LibraryLoader::{
+    LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::Threading::{
@@ -32,6 +35,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
+pub use rights::{check_user, leave_own_console, offer_normal_start};
 pub use setup::{Links, clean_up, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
@@ -61,8 +65,8 @@ pub fn check_place(_app: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-pub fn check_user() -> Result<(), Failure> {
-    Ok(())
+pub fn use_system_libraries_only() {
+    unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
 }
 
 pub fn default_home() -> Option<PathBuf> {
@@ -179,11 +183,6 @@ pub fn sweep() {
             let _ = fs::remove_file(file.path());
         }
     }
-}
-
-pub fn has_own_window() -> bool {
-    let mut processes = [0u32; 2];
-    unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 }
 }
 
 fn local_app_data() -> Option<PathBuf> {
