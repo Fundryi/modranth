@@ -60,13 +60,13 @@ function removeEmptyAdSpace(api: StartApi): void {
 }
 
 function salesPages(api: ReadyApi): Element[] {
-  if (!promotionOnly() || !isListPath(api.currentPath())) return []
+  if (!promotionOnly() || !isListPath(api.route().path)) return []
   const pages = buttonsWithText(document, api.t('servers.list-empty.new-server-button')).map((b) => b.closest('[class*="max-w-[56rem]"]'))
   return pages.filter((e): e is Element => e !== null)
 }
 
 function newServerButtons(api: ReadyApi): Element[] {
-  if (!isListPath(api.currentPath())) return []
+  if (!isListPath(api.route().path)) return []
   const header = document.querySelector('input#search')?.closest('.justify-end')
   return header ? buttonsWithText(header, api.t('servers.manage.new-server-button')) : []
 }
@@ -81,7 +81,7 @@ function followServers(api: ReadyApi): void {
   }
   const apply = () => {
     showButton()
-    if (!promotionOnly() || !isListPath(api.currentPath())) return
+    if (!promotionOnly() || !isListPath(api.route().path)) return
     state.redirects++
     api.router.replace('/')
   }
@@ -158,7 +158,7 @@ const removed: StrategyHooks = {
       return '/'
     }
     api.router.beforeEach((to) => (isListPath(to.path) ? home() : undefined))
-    if (isListPath(api.currentPath())) api.router.replace(home())
+    if (isListPath(api.route().path)) api.router.replace(home())
     api.markHidden(() => sharePopups(api, SHARE_POPUP_TITLE), 'hosting-share-popup')
   },
   snapshot(api, stats) {
@@ -166,7 +166,7 @@ const removed: StrategyHooks = {
     if (stats.strategy === 'removed') {
       const nav = visibility(document.querySelector(NAV_BUTTON))
       add('navButton', nav, 'hidden', nav === 'absent' ? null : nav === 'hidden')
-      const onList = isListPath(api.currentPath())
+      const onList = isListPath(api.route().path)
       add('listPage', onList ? 'open' : 'not open', 'not open', !onList)
       addOfferChecks(add, api.facts.os)
     }
@@ -192,7 +192,7 @@ const ownedServers: StrategyHooks = {
       const nav = visibility(document.querySelector(NAV_BUTTON))
       const expected = revealReason() ? 'visible' : 'hidden'
       add('navButton', nav, expected, nav === 'absent' || state.account === 'loading' ? null : nav === expected)
-      const onList = isListPath(api.currentPath())
+      const onList = isListPath(api.route().path)
       const sales = onList ? salesPages(api).filter((e) => visibility(e) === 'visible').length : null
       add('salesPage', sales ?? 'not on the page', 0, sales === null ? null : sales === 0)
       const buttons = onList ? newServerButtons(api).filter((e) => visibility(e) === 'visible').length : null

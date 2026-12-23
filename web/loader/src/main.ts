@@ -5,6 +5,7 @@ import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
+import { message } from './message.ts'
 import { autoUpdate, updatedTo } from './auto-update.ts'
 import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
@@ -44,10 +45,6 @@ interface ModuleState {
   unavailable: string | null
   off: string | null
   offText: string
-}
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
 }
 
 function info(summary: unknown): void {

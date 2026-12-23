@@ -48,11 +48,11 @@ function describeKind(anchor: Anchor): string {
   }
 }
 
-export function componentNeedles(name: string): string[] {
+function componentNeedles(name: string): string[] {
   return [`__name:"${name}"`, `__name:'${name}'`, '__name:`' + name + '`']
 }
 
-export function stripSlash(path: string): string {
+function stripSlash(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/, '') : path
 }
 
@@ -123,7 +123,7 @@ export function checkAnchor(anchor: Anchor, env: AnchorEnv): AnchorOutcome {
   }
 }
 
-export function bundleUrls(doc: Document, origin: string): { js: string[]; css: string[] } {
+function bundleUrls(doc: Document, origin: string): { js: string[]; css: string[] } {
   const same = (href: string | null): string | null => {
     if (!href) return null
     try {

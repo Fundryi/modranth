@@ -3,6 +3,7 @@ import type { FetchFilter } from './fetch-filter.ts'
 import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
 import type { MediaShim } from './media.ts'
+import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
 import { pinComputed } from './pin.ts'
@@ -67,8 +68,6 @@ export function dispose(owner: Owner): void {
 const SESSION_COMMAND = /^plugin:(http\|fetch|mr-auth\|)/
 const CLIENT_ERRORS = ['ModrinthApiError', 'ModrinthServerError']
 const CODE_ERRORS = ['TypeError', 'SyntaxError', 'ReferenceError', 'RangeError']
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function clientError(e: unknown): Error {
   const { name, statusCode, originalError } = (e ?? {}) as { name?: unknown; statusCode?: unknown; originalError?: { name?: unknown } }
@@ -155,7 +154,7 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
     },
     answerHttp(url: string, body: unknown): void {
       if (!services.filter) throw new Error('fetch filter not installed')
-      add(services.filter.answerHttp(url, body, label))
+      add(services.filter.answerHttp(url, body))
     },
     replaceMediaQuery(query: string, replacement: string): void {
       if (!services.media) throw new Error('matchMedia shim not installed')
@@ -178,10 +177,10 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
     },
     wrapGlobal(name: string, wrap: (real: unknown) => unknown): void {
       if (name === 'fetch') throw new Error('window.fetch can carry the session of the app and is not wrapped by modules')
-      add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${e instanceof Error ? e.message : String(e)})`)))
+      add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${message(e)})`)))
     },
     markData(name: string, compute: () => DataMark | null): void {
-      add(markData(services.win, services.watch, name, compute, services.errors))
+      add(markData(services.watch, name, compute, services.errors))
     },
     addStyle(css: string): () => void {
       return removable(owner, services.styles.add(css))
@@ -193,11 +192,11 @@ interface GlobalProperties {
   $t?: (id: string) => unknown
   $router?: {
     replace(path: string): Promise<unknown>
-    beforeEach(guard: (to: { path: string; name?: string | symbol }) => unknown): () => void
+    beforeEach(guard: (to: { path: string }) => unknown): () => void
     afterEach(fn: () => void): () => void
     push(target: RouteTarget): Promise<unknown>
     getRoutes(): Array<{ path: string; name?: unknown }>
-    currentRoute?: { value?: { path?: string; fullPath?: string; name?: unknown; params?: Record<string, unknown>; query?: Record<string, unknown> } }
+    currentRoute?: { value?: { path?: string; params?: Record<string, unknown>; query?: Record<string, unknown> } }
   }
   $i18n?: {
     getLocaleMessage?: (locale: string) => unknown
@@ -254,7 +253,7 @@ export function readRoute(vue: VueCapture): AppRoute {
   for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
   const query: Record<string, string | string[]> = {}
   for (const [name, value] of Object.entries(raw.query ?? {})) if (value !== undefined && value !== null) query[name] = Array.isArray(value) ? value.map(String) : String(value)
-  return { path: raw.path ?? '', fullPath: raw.fullPath ?? raw.path ?? '', name: typeof raw.name === 'string' ? raw.name : null, params, query }
+  return { path: raw.path ?? '', params, query }
 }
 
 function readUser(vue: VueCapture): AppUser | null | undefined {
@@ -418,7 +417,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
         const remove = router.beforeEach((to) => {
           if (!live) return undefined
           try {
-            const target = guard({ path: to.path, name: to.name })
+            const target = guard({ path: to.path })
             return typeof target === 'string' ? target : undefined
           } catch {
             return undefined
@@ -434,7 +433,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       replace(path) {
         const router = globalProperties(services.vue).$router
         if (!router || typeof router.replace !== 'function') throw new Error('router not reachable')
-        router.replace(path).catch((e: unknown) => services.report(`${owner.module}: redirect to ${path} failed (${e instanceof Error ? e.message : String(e)})`))
+        router.replace(path).catch((e: unknown) => report(`redirect to ${path} failed (${message(e)})`))
       },
     },
     queryListLength(key: readonly unknown[], field: string): number | null {
@@ -454,7 +453,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
         try {
           if (event.query && JSON.stringify(event.query.queryKey) === wanted) fn()
         } catch (e) {
-          services.report(`${label}: query listener threw (${e instanceof Error ? e.message : String(e)})`)
+          services.report(`${label}: query listener threw (${message(e)})`)
         }
       })
       add(unsubscribe)
@@ -464,9 +463,6 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const stop = services.watch.onChange(fn)
       add(stop)
       return stop
-    },
-    currentPath(): string {
-      return globalProperties(services.vue).$router?.currentRoute?.value?.path ?? ''
     },
     remember(name: string, on: boolean): void {
       const key = optionKey(owner.module, name)

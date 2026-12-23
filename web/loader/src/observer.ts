@@ -1,3 +1,5 @@
+import { message } from './message.ts'
+
 export interface DomWatch {
   onChange(fn: () => void): () => void
   onFrame(fn: () => void): () => void
@@ -15,7 +17,7 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
       try {
         fn()
       } catch (e) {
-        errors.push(where + ': ' + (e instanceof Error ? e.message : String(e)))
+        errors.push(where + ': ' + message(e))
       }
     }
   }
