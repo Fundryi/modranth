@@ -208,7 +208,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
             dry_run,
             verbose,
             allow_unknown_app,
-            wait_for_app: false,
+            wait_for_app: console::is_interactive(),
             preset,
         },
     ))
