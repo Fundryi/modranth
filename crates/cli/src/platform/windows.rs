@@ -40,7 +40,7 @@ pub use setup::{Links, clean_up, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
 pub const PROGRAM_FILE: &str = "modranth.exe";
-pub const ASSET: &str = "modranth-windows-x64.exe";
+pub const ASSET: &str = "modranth-windows.exe";
 const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
