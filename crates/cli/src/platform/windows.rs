@@ -1,4 +1,5 @@
 mod setup;
+mod shortcut;
 
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{self, File};
@@ -42,8 +43,8 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, type modranth in a\n\
-     new terminal; it is also in Windows Settings, Installed apps.";
+pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth\n\
+     from the Start menu, or type modranth in a new terminal.";
 pub const HOME_FILES: &[&str] = &[];
 
 const UNINSTALL_KEY: &str = if TEST_BUILD {
