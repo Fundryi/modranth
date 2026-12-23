@@ -31,7 +31,7 @@ export interface Entry {
   items: RawNotification[]
 }
 
-export type Target = { route: string } | { url: string }
+type Target = { route: string } | { url: string }
 
 export interface EntryView {
   title: string

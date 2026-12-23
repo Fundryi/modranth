@@ -16,7 +16,7 @@ export interface EntryStatus {
   error: string | null
 }
 
-export interface InboxState {
+interface InboxState {
   phase: 'loading' | 'failed' | 'list'
   stale: boolean
   busy: boolean
@@ -27,7 +27,7 @@ export interface InboxState {
   status: ReadonlyMap<string, EntryStatus>
 }
 
-export interface InboxActions {
+interface InboxActions {
   open(view: EntryView): void
   markRead(entry: Entry): void
   markAllRead(): void
