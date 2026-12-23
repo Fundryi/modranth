@@ -12,7 +12,7 @@ use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME, SwitchApi};
 use crate::{hook, log};
 
 const PROGRAM_FILE: &str = "modranth";
-const KEPT_VARIABLES: [&str; 18] = [
+const KEPT_VARIABLES: [&str; 17] = [
     "HOME",
     "PATH",
     "LANG",
@@ -28,7 +28,6 @@ const KEPT_VARIABLES: [&str; 18] = [
     "ALL_PROXY",
     "no_proxy",
     "NO_PROXY",
-    "CURL_CA_BUNDLE",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
 ];

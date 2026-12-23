@@ -18,8 +18,10 @@ pub use links::{Links, clean_up, status_lines, unlink};
 
 pub const HOOK_FILE: &str = "libmodranth.so";
 pub const PROGRAM_FILE: &str = "modranth";
-pub const ASSET: &str = "modranth-linux-x64";
-pub const NO_OUTPUT: &str = "/dev/null";
+#[cfg(target_arch = "x86_64")]
+pub const ASSET: &str = "modranth-linux-x64.tar.gz";
+#[cfg(target_arch = "aarch64")]
+pub const ASSET: &str = "modranth-linux-arm64.tar.gz";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
@@ -307,8 +309,41 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
     home.join(HOOK_FILE)
 }
 
-pub fn curl() -> &'static str {
-    "curl"
+pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
+    let name = ASSET.trim_end_matches(".tar.gz");
+    let list = tar(archive, &["-tz"], size_limit)?;
+    if list != format!("{name}\n").into_bytes() {
+        return Err(io::Error::other("it does not hold exactly one program"));
+    }
+    let data = tar(archive, &["-xzO", name], size_limit)?;
+    if !data.starts_with(b"\x7fELF") {
+        return Err(io::Error::other("it does not hold a program"));
+    }
+    fs::write(program, data)?;
+    fs::remove_file(archive)?;
+    allow_running(program)
+}
+
+fn tar(archive: &Path, arguments: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
+    let mut tar = super::hidden_command("tar")
+        .args(arguments)
+        .env_remove("TAR_OPTIONS")
+        .stdin(File::open(archive)?)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut data = Vec::new();
+    let output = tar.stdout.take().expect("the output is piped");
+    let read = output.take(size_limit + 1).read_to_end(&mut data);
+    let status = tar.wait()?;
+    read?;
+    if data.len() as u64 > size_limit {
+        return Err(io::Error::other("it is too large"));
+    }
+    if !status.success() {
+        return Err(io::Error::other("it is damaged"));
+    }
+    Ok(data)
 }
 
 pub fn allow_running(program: &Path) -> io::Result<()> {

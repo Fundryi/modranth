@@ -123,8 +123,7 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
 }
 
 fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
-    update::download(version, folder)?;
-    let program = folder.join(PROGRAM_FILE);
+    let program = update::download(version, folder)?;
     let data = fs::read(&program).at("read", &program)?;
     if platform::architecture(&data) != platform::architecture(commands::own_program()?) {
         return Err(Failure::new(
