@@ -17,6 +17,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use hook_core::Preset;
+
 use engine::{Done, Engine, Installer};
 use failure::{Code, Failure};
 use release::{LICENSES, TEST_BUILD, VERSION};
@@ -41,6 +43,8 @@ Commands:
 
 Options:
 {app}
+  --preset <name>  How the first install starts: no-ads (default), keep-ads,
+                 or nothing (the app looks as before)
   --dry-run      Print what would be done and change nothing;
                  with status: only show which app would be used
   --verbose      Name every file
@@ -64,6 +68,7 @@ pub struct Options {
     pub verbose: bool,
     pub allow_unknown_app: bool,
     pub wait_for_app: bool,
+    pub preset: Option<Preset>,
 }
 
 enum Command {
@@ -141,6 +146,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     };
     let mut words = Vec::new();
     let mut app = None;
+    let mut preset = None;
     let (mut dry_run, mut verbose, mut allow_unknown_app, mut help, mut version) =
         (false, false, false, false, false);
     let mut args = args;
@@ -153,6 +159,12 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
                     .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))
                     .ok_or_else(|| usage(format!("--app needs a {}.", platform::APP_KEY)))?;
                 app = Some(std::path::absolute(&path).map_err(|e| usage(format!("--app: {e}")))?);
+            }
+            "--preset" => {
+                let name = args.next().unwrap_or_default();
+                preset = Some(Preset::from_name(&name.to_string_lossy()).ok_or_else(|| {
+                    usage("--preset needs \"no-ads\", \"keep-ads\" or \"nothing\".".into())
+                })?);
             }
             "--dry-run" => dry_run = true,
             "--verbose" => verbose = true,
@@ -183,6 +195,9 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         ["safe-start", ..] => return Err(usage("safe-start needs \"on\" or \"off\".".into())),
         other => return Err(usage(format!("Unknown command \"{}\".", other.join(" ")))),
     };
+    if preset.is_some() && !matches!(command, Command::Install) {
+        return Err(usage("--preset works only with install.".into()));
+    }
     let home = platform::default_home()
         .ok_or_else(|| Failure::new(Code::Io, "Cannot find the user's local data folder."))?;
     Ok((
@@ -194,6 +209,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
             verbose,
             allow_unknown_app,
             wait_for_app: false,
+            preset,
         },
     ))
 }

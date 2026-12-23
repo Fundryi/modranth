@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hook_core::{NO_AUTO_UPDATE_FILE, SAFE_START_FILE, utc_timestamp};
+use hook_core::{NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp};
 
 use crate::Options;
 use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
@@ -84,6 +84,7 @@ struct Plan {
     app: AppInfo,
     old: Option<Record>,
     installed: Option<String>,
+    first_preset: Option<Preset>,
     hook: Part,
     bundle: Part,
     program: Part,
@@ -155,6 +156,8 @@ impl Plan {
                 home.join(record::FILE).display().to_string(),
             ),
             links,
+            first_preset: (!is_installed(home, &app.path))
+                .then(|| options.preset.unwrap_or_default()),
             app,
             old,
             installed,
@@ -191,6 +194,9 @@ impl Plan {
             if !detail.is_empty() {
                 lines.push(format!("  {detail}"));
             }
+        }
+        if let Some(preset) = self.first_preset {
+            lines.push(format!("  The starting point is \"{}\".", preset.name()));
         }
         lines
     }
@@ -235,6 +241,7 @@ impl Plan {
                     &bundle_path,
                     &program_path,
                     &home.join(record::FILE),
+                    &home.join(PRESET_FILE),
                 ],
             )
         {
@@ -247,6 +254,9 @@ impl Plan {
 
     fn place(&self, home: &Path, record: &Record, hook_path: &Path) -> Result<(), Failure> {
         fs::create_dir_all(home).at("create", home)?;
+        if let Some(preset) = self.first_preset {
+            write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
+        }
         if self.program.action != Action::Keep {
             replace_program(&home.join(PROGRAM_FILE), own_program()?)?;
         }
@@ -297,6 +307,12 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
             "In the app, the modranth button is above the settings gear.".to_owned(),
             platform::LATER_HINT.to_owned(),
         ]);
+    }
+    if options.preset.is_some() && plan.first_preset.is_none() {
+        done.notes.push(
+            "The starting point is chosen only at the first install, so it was not changed."
+                .to_owned(),
+        );
     }
     done.notes.extend(closing_notes(options, &plan));
     Ok(done)
@@ -535,6 +551,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         LOG_FILE,
         SAFE_START_FILE,
         NO_AUTO_UPDATE_FILE,
+        PRESET_FILE,
     ]) {
         let path = home.join(name);
         remove.extend([temp_path(&path), path]);
