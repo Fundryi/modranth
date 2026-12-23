@@ -221,14 +221,14 @@ Calls to the engine run on their own thread, and only one job at a time changes 
 Once a day, 10 seconds after the app started, the hook starts `modranth self-update` from our folder, without a window. The window and `modranth update` do the same on request.
 
 1. Ask GitHub for the newest version, without any identifier.
-2. Download the program for this system, only over HTTPS and only from GitHub, and check its signature.
+2. Download the program for this system, only over HTTPS and only from GitHub, and compare its SHA-256 with `SHA256SUMS` of the same release.
 3. Start the new program, which places its own parts with the plan above. An automatic update does this while the app runs: the app keeps the old hook and script in memory, and the next start uses the new ones.
 
 An update that breaks off is finished at the next start, or leaves the old version.
 
-**Trust.** Every release file has a [minisign](https://jedisct1.github.io/minisign/) signature next to it. Its signed comment names version and file, so an old file cannot come back under a new number. The public keys are `UPDATE_KEYS` in `crates/cli/src/release.rs`; the secret ones are not on GitHub. A program built with empty `UPDATE_KEYS` installs no update, neither by itself nor with `modranth update`.
+**Trust.** Every release holds a file `SHA256SUMS` with one line per program: 64 lowercase hex digits, two spaces, the file name. The updater loads it from the release it takes the program from. Without the file, without the line or with another sum it changes nothing. This catches damaged and incomplete downloads. It is no protection against someone who controls the GitHub account, because both files come from there.
 
-**What must stay.** An installed version calls the next one. So `install` without a terminal, `self-update-place`, `app-updated` on macOS and the names of the release files have to work the same in every future version.
+**What must stay.** An installed version calls the next one. So `install` without a terminal, `self-update-place`, `app-updated` on macOS and the names of the release files, `SHA256SUMS` and its format included, have to work the same in every future version.
 
 ## Building
 
