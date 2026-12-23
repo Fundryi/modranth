@@ -2,7 +2,7 @@
   "id": "project-cards",
   "title": "More project details",
   "description": "Adds modpacks, tools and monetization to the sidebar of a project page.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "options": [
     {
