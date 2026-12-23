@@ -1712,6 +1712,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hook-macos"
+version = "0.3.0"
+dependencies = [
+ "hook-core",
+ "libc",
+]
+
+[[package]]
 name = "hook-windows"
 version = "0.3.0"
 dependencies = [

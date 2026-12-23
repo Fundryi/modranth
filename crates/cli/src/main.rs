@@ -87,6 +87,8 @@ enum Command {
     SafeStart(bool),
     AutoUpdate(bool),
     Licenses,
+    #[cfg(target_os = "macos")]
+    AppUpdated,
 }
 
 fn main() -> ExitCode {
@@ -138,6 +140,8 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
             let _ = std::io::stdout().write_all(LICENSES.as_bytes());
             Ok(())
         }
+        #[cfg(target_os = "macos")]
+        Command::AppUpdated => platform::app_updated(&options),
     }
 }
 
@@ -196,6 +200,8 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         ["uninstall"] => Command::Uninstall,
         ["status"] => Command::Status,
         ["licenses"] => Command::Licenses,
+        #[cfg(target_os = "macos")]
+        ["app-updated"] => Command::AppUpdated,
         ["safe-start", "on"] => Command::SafeStart(true),
         ["safe-start", "off"] => Command::SafeStart(false),
         ["auto-update", "on"] => Command::AutoUpdate(true),
