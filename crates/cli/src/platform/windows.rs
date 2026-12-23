@@ -417,7 +417,7 @@ pub fn sha256(data: &[u8]) -> io::Result<String> {
     Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
+pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 

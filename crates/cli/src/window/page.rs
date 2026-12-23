@@ -254,12 +254,11 @@ fn working(session: &Session, action: Action, steps: &[Step]) -> Page {
         let last_line = match (session.closing, stopping) {
             (true, _) => Some(texts::CLOSING),
             (_, true) => Some(texts::STOPPING),
-            _ => last.map(texts::step),
+            _ => last.and_then(texts::step),
         };
         let finished = steps[..steps.len().saturating_sub(1)]
             .iter()
-            .filter(|step| **step != Step::WaitingForApp)
-            .map(|step| (texts::step(*step), true));
+            .filter_map(|step| Some((texts::step(*step)?, true)));
         Page {
             drawing: picture,
             headline: texts::working(action).into(),

@@ -253,12 +253,12 @@ pub fn working(action: Action) -> &'static str {
     }
 }
 
-pub fn step(step: Step) -> &'static str {
+pub fn step(step: Step) -> Option<&'static str> {
     match step {
-        Step::Checking => "Checking the files",
-        Step::WaitingForApp => "Waiting for the Modrinth App to close",
-        Step::Downloading => "Downloading the new version",
-        Step::Placing => "Putting the files in place",
-        Step::Removing => "Taking the files out",
+        Step::Checking => Some("Checking the files"),
+        Step::WaitingForApp => None,
+        Step::Downloading => Some("Downloading the new version"),
+        Step::Placing => Some("Putting the files in place"),
+        Step::Removing => Some("Taking the files out"),
     }
 }
