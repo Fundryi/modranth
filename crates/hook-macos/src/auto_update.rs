@@ -1,18 +1,11 @@
-use std::ffi::{OsString, c_void};
-use std::io;
-use std::os::unix::process::CommandExt;
+use std::ffi::c_void;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
-use std::thread;
-
-use hook_core::{SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
 
 use crate::objc::{self, Object, Selector};
 use crate::{hook, log};
 
-const PROGRAM_FILE: &str = "modranth";
 const KEPT_VARIABLES: [&str; 10] = [
     "HOME",
     "PATH",
@@ -32,40 +25,9 @@ const FORWARD_BOTH_WORDS: &str = "for (const word of ['on', 'off']) window.addEv
 static RECEIVER: OnceLock<Option<usize>> = OnceLock::new();
 
 pub fn begin() {
-    let Some(folder) = log::folder().filter(|folder| hook_core::self_update_is_due(folder)) else {
-        return;
-    };
-    let environment: Vec<(&str, OsString)> = KEPT_VARIABLES
-        .into_iter()
-        .filter_map(|name| Some((name, std::env::var_os(name)?)))
-        .collect();
-    let _ = thread::Builder::new().spawn(move || {
-        thread::sleep(SELF_UPDATE_DELAY);
+    hook_core::begin_self_update(log::folder(), crate::LIBRARY_NAME, &KEPT_VARIABLES, || {
         hook::source();
-        if !hook_core::self_update_is_due(folder) {
-            return;
-        }
-        match start(&folder.join(PROGRAM_FILE), environment) {
-            Ok(mut program) => {
-                log::step("self_update started");
-                let _ = program.wait();
-            }
-            Err(error) => log::step(&format!("self_update failed: {error}")),
-        }
     });
-}
-
-fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child> {
-    Command::new(program)
-        .arg(SELF_UPDATE_COMMAND)
-        .env_clear()
-        .envs(environment)
-        .current_dir("/")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
 }
 
 pub unsafe fn listen(manager: Object) -> Option<bool> {
@@ -96,12 +58,6 @@ fn new_receiver() -> Option<usize> {
         .map(|receiver| receiver.as_ptr() as usize)
 }
 
-fn is_app_page(address: &str) -> bool {
-    address
-        .strip_prefix("tauri://localhost")
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
-}
-
 unsafe extern "C" fn message_received(
     _this: *mut c_void,
     _name: Selector,
@@ -118,7 +74,9 @@ unsafe fn change(folder: &Path, message: Object) -> Option<()> {
         let frame = objc::get(message, c"frameInfo")?;
         let view = objc::get(message, c"webView")?;
         let address = objc::get(view, c"URL").and_then(|url| objc::get(url, c"absoluteString"))?;
-        if !objc::is(frame, c"isMainFrame") || !is_app_page(&objc::text(address)?) {
+        if !objc::is(frame, c"isMainFrame")
+            || !hook_core::is_app_page(objc::text(address)?.as_bytes())
+        {
             return None;
         }
         let word = objc::get(message, c"body")?;

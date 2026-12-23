@@ -8,8 +8,8 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::unix::{PROGRAM_FILE, absolute_variable, allow_running, output, same_path};
-use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK, hidden_command};
+use super::unix::{absolute_variable, allow_running, output, same_path};
+use super::{AppIdentity, PRODUCT_NAME, PROGRAM_FILE, SETTINGS_STAY, STOCK, hidden_command};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
@@ -46,8 +46,7 @@ pub fn check_user() -> Result<(), Failure> {
 }
 
 pub fn default_home() -> Option<PathBuf> {
-    let base = absolute_variable("HOME")?.join("Library/Application Support");
-    Some(hook_core::our_folder(&base, "modranth"))
+    Some(absolute_variable("HOME")?.join("Library/Application Support/modranth"))
 }
 
 pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {

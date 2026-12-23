@@ -3,7 +3,7 @@ use std::num::NonZeroUsize;
 use std::sync::OnceLock;
 
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME};
-use crate::{attach, auto_update, log, version};
+use crate::{auto_update, log, version};
 
 const APP_URIS: [&CStr; 2] = [c"tauri://localhost", c"tauri://localhost/"];
 const MARKER_KEY: &CStr = c"modranth-linux-script";
@@ -17,7 +17,7 @@ pub unsafe fn before_load(
     view: *mut c_void,
     uri: impl FnOnce() -> *const c_char,
 ) {
-    if !attach::is_active() {
+    if !hook_core::is_active() {
         return;
     }
     let errno = unsafe { *libc::__errno_location() };
@@ -77,17 +77,15 @@ unsafe fn register(
 }
 
 pub fn source() -> Option<&'static str> {
-    SOURCE.get_or_init(load_source).as_deref()
-}
-
-fn load_source() -> Option<String> {
-    let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
-    let source = String::from_utf8(source).ok()?;
-    if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
-        log::step("script skipped: it belongs to another version of modranth");
-        return None;
-    }
-    Some(source)
+    SOURCE
+        .get_or_init(|| {
+            hook_core::read_script(
+                log::folder(),
+                crate::LIBRARY_NAME,
+                env!("CARGO_PKG_VERSION"),
+            )
+        })
+        .as_deref()
 }
 
 fn with_facts(source: &str, auto_update: Option<bool>) -> Option<CString> {

@@ -1,11 +1,10 @@
 use std::path::PathBuf;
 
-use hook_core::{SAFE_START_ENV, auto_update_is_on};
+use hook_core::{BUNDLE_FILE, BUNDLE_VERSION_TAG, LOG_FILE, SAFE_START_ENV, auto_update_is_on};
 
 use crate::Options;
 use crate::commands::{
-    BUNDLE_FILE, BUNDLE_VERSION_TAG, HookState, LOG_FILE, hook_state, is_turned_off, look_at_app,
-    or_unknown, state, tagged,
+    HookState, hook_state, is_turned_off, look_at_app, or_unknown, state, tagged,
 };
 use crate::engine::AppInfo;
 use crate::files::read_if_present;

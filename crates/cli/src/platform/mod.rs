@@ -2,6 +2,8 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+pub use hook_core::PROGRAM_FILE;
+
 use crate::failure::{Code, Failure};
 
 #[cfg(target_os = "linux")]

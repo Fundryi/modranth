@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use hook_core::{
-    LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
-    utc_timestamp,
+    BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE,
+    PROGRAM_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
 };
 
 use crate::Options;
@@ -19,15 +19,12 @@ use crate::files::{
     write_atomic, write_temp,
 };
 use crate::last_run;
-use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
+use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::report;
 use crate::update;
 
-pub const BUNDLE_FILE: &str = "modranth.js";
-pub const LOG_FILE: &str = "hook.log";
-pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const RUNNING_CHECK: Duration = Duration::from_millis(500);
 const APP_MOVED: &str = "modranth is installed, but the Modrinth App is in a new place now.";
@@ -232,7 +229,7 @@ impl Plan {
         };
         let record = Record {
             modranth_version: VERSION.to_owned(),
-            installed_at: now(),
+            installed_at: hook_core::now(),
             app: self.app.path.clone(),
             app_version: self.app.version.clone(),
             hook: placed(
@@ -1095,12 +1092,4 @@ pub fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
 
 pub fn or_unknown(value: Option<&str>) -> &str {
     value.unwrap_or("unknown")
-}
-
-pub fn now() -> String {
-    utc_timestamp(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as u64),
-    )
 }

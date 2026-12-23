@@ -40,7 +40,6 @@ pub use rights::{check_user, leave_own_console, offer_normal_start};
 pub use setup::{Links, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
-pub const PROGRAM_FILE: &str = "modranth.exe";
 pub const ASSET: &str = "modranth-windows.exe";
 const APP_EXE: &str = "Modrinth App.exe";
 pub const APP_LABEL: &str = "App folder:";
@@ -70,7 +69,7 @@ pub fn use_system_libraries_only() {
 }
 
 pub fn default_home() -> Option<PathBuf> {
-    Some(hook_core::our_folder(&local_app_data()?, "modranth"))
+    Some(local_app_data()?.join("modranth"))
 }
 
 pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {

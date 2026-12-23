@@ -72,7 +72,7 @@ fn look() -> Result<(), Failure> {
         Err(failure) => &failure.message,
     };
     let time = modified(&stamp);
-    let _ = fs::write(&stamp, format!("{} {said}\n", commands::now()));
+    let _ = fs::write(&stamp, format!("{} {said}\n", hook_core::now()));
     if let (Some(time), Ok(file)) = (time, OpenOptions::new().write(true).open(&stamp)) {
         let _ = file.set_modified(time);
     }

@@ -13,10 +13,11 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::core::{GUID, HRESULT};
 
-use super::{PROGRAM_FILE, local_app_data, same_path, until_nul, wide};
+use super::{local_app_data, same_path, until_nul, wide};
 use crate::commands::Action;
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::remove_if_present;
+use crate::platform::PROGRAM_FILE;
 use crate::release::TEST_BUILD;
 
 const FILE: &str = "modranth.lnk";

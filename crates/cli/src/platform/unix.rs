@@ -7,8 +7,6 @@ use std::process::{Command, Stdio};
 use super::HOOK_FILE;
 use crate::failure::Failure;
 
-pub const PROGRAM_FILE: &str = "modranth";
-
 pub(super) fn absolute_variable(name: &str) -> Option<PathBuf> {
     std::env::var_os(name)
         .map(PathBuf::from)

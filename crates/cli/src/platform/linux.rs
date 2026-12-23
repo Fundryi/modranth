@@ -61,7 +61,7 @@ pub fn check_user() -> Result<(), Failure> {
 }
 
 pub fn default_home() -> Option<PathBuf> {
-    Some(hook_core::our_folder(&data_home()?, "modranth"))
+    Some(data_home()?.join("modranth"))
 }
 
 fn data_home() -> Option<PathBuf> {
