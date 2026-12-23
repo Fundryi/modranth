@@ -84,6 +84,8 @@ try {
             [void]$notices.AppendLine($text).AppendLine()
         }
     }
+    $fontText = [IO.File]::ReadAllText("$root\crates\cli\src\window\ui\fonts\OFL.txt").Trim()
+    [void]$notices.AppendLine(('=' * 72)).AppendLine('Schibsted Grotesk (OFL-1.1)').AppendLine('https://github.com/schibsted/schibsted-grotesk').AppendLine().AppendLine($fontText).AppendLine()
     foreach ($id in $standardTexts.Keys) {
         [void]$notices.AppendLine(('=' * 72)).AppendLine($id).AppendLine().AppendLine([IO.File]::ReadAllText($standardTexts[$id]).Trim()).AppendLine()
     }

@@ -78,6 +78,9 @@ crates=$(cargo tree --locked --target aarch64-apple-darwin -e normal --prefix no
             printf '\n\n'
         done <<< "$files"
     done < <(sed 's/ (\*)$//; /^$/d' <<< "$crates" | sort -u)
+    printf '%s\nSchibsted Grotesk (OFL-1.1)\nhttps://github.com/schibsted/schibsted-grotesk\n\n' "$(printf '=%.0s' {1..72})"
+    cat crates/cli/src/window/ui/fonts/OFL.txt
+    printf '\n\n'
     for id in $(tr ' ' '\n' <<< "$standard_texts" | sort -u); do
         printf '%s\n%s\n\n' "$(printf '=%.0s' {1..72})" "$id"
         cat "$rust_texts/licenses/$id.txt"

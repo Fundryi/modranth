@@ -9,7 +9,8 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{AppIdentity, STOCK, hidden_command};
+use super::{AppIdentity, SETTINGS_STAY, STOCK, hidden_command};
+use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
 pub use links::{Links, app_updated, clean_up, status_lines, take_out};
@@ -107,15 +108,23 @@ pub fn usual_folders() -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
-    let state = match app.filter(|app| app.join(BINARY).is_file()) {
-        Some(app) if links::is_changed(app) => "The Modrinth App starts without modranth.",
-        Some(_) => STOCK,
-        None => "Your modranth settings stay in the data of the Modrinth App and do nothing.",
-    };
-    match own_bundle() {
-        Some(_) => format!("{state}\nYou can move modranth to the Trash now."),
-        None => state.to_owned(),
+pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
+    let app = app.filter(|app| app.join(BINARY).is_file());
+    if let Some(app) = app {
+        done.hints.push(if links::is_changed(app) {
+            "The Modrinth App starts without modranth.".to_owned()
+        } else {
+            STOCK.to_owned()
+        });
+    }
+    done.notes.push(if app.is_some() {
+        SETTINGS_STAY.to_owned()
+    } else {
+        "Your modranth settings stay in the data of the Modrinth App and do nothing.".to_owned()
+    });
+    if own_bundle().is_some() {
+        done.notes
+            .push("You can move modranth to the Trash now.".to_owned());
     }
 }
 

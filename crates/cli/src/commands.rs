@@ -335,10 +335,9 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
         done.hints.push(START_HINT.to_owned());
     }
     if plan.installed.is_none() {
-        done.notes.extend([
-            "In the app, the modranth button is above the settings gear.".to_owned(),
-            platform::LATER_NOTE.to_owned(),
-        ]);
+        done.notes.push(platform::LATER_NOTE.to_owned());
+        done.hints
+            .push("In the app, the modranth button is above the settings gear.".to_owned());
         done.hints
             .extend(platform::LATER_HINTS.iter().map(|&hint| hint.to_owned()));
     }
@@ -383,6 +382,7 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let mut done;
     if repaired.is_empty() {
         done = Done::new("Everything is in place, nothing had to be repaired.");
+        done.unchanged = true;
     } else {
         done = Done::new("modranth is repaired.");
         done.notes
@@ -477,16 +477,16 @@ fn unchanged(options: &Options, plan: &Plan) -> Option<Done> {
     options.dry_run.then(|| Done {
         headline: "Dry run, nothing is changed. It would:".to_owned(),
         notes: plan.lines(),
-        hints: Vec::new(),
+        ..Done::default()
     })
 }
 
 fn add_closing_notes(done: &mut Done, options: &Options, plan: &Plan) {
     if is_turned_off(&options.home) {
-        done.notes
-            .push("modranth is turned off, so the app starts without it.".to_owned());
-        done.hints
-            .push("To turn it on again: modranth safe-start off".to_owned());
+        done.hints.push(
+            "modranth is turned off, so the app starts without it. To turn it on again: modranth safe-start off"
+                .to_owned(),
+        );
     }
     if options.verbose {
         done.notes.extend(plan.lines());
@@ -504,6 +504,10 @@ pub fn state(options: &Options) -> State {
     let record = Record::read(home);
     let turned_off = is_turned_off(home);
     let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
+    let preset = fs::read_to_string(home.join(PRESET_FILE))
+        .ok()
+        .and_then(|name| Preset::from_name(&name))
+        .unwrap_or_default();
     let installed = installed_version(home, record.as_ref());
     let app = match look_at_app(options, record.as_ref()) {
         Ok(app) => app,
@@ -539,6 +543,7 @@ pub fn state(options: &Options) -> State {
                 installed,
                 turned_off,
                 auto_update,
+                preset,
                 detail,
             };
         }
@@ -568,6 +573,7 @@ pub fn state(options: &Options) -> State {
         installed,
         turned_off,
         auto_update,
+        preset,
         detail,
     }
 }
@@ -618,7 +624,7 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Heal
             "modranth is installed and working.".to_owned(),
         ),
         Some(false) if !app_running => (
-            Health::Broken,
+            Health::NotLoaded,
             "modranth is installed, but the last start of the app did not load it.".to_owned(),
         ),
         Some(false) | None => (
@@ -758,8 +764,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         return Err(Failure::new(Code::ForeignFile, done.to_string()));
     }
     if !options.dry_run {
-        done.notes
-            .push(platform::closing(app.as_deref(), hook_found));
+        platform::add_closing(&mut done, app.as_deref(), hook_found);
     }
     Ok(done)
 }

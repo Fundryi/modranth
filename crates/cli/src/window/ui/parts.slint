@@ -1,17 +1,36 @@
-import { Theme } from "theme.slint";
+import { Theme, Motion } from "theme.slint";
+import { Drawing } from "stage.slint";
 
 export global Keyboard {
     in-out property <bool> used;
 }
 
-export component Ring inherits Rectangle {
-    in property <length> around: Theme.round;
+export component Label inherits Text {
+    accessible-role: none;
+    color: Theme.colors.text;
+    font-size: Theme.text-size;
+    line-height-factor: Theme.text-spread;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component SmallLabel inherits Text {
+    accessible-role: none;
+    color: Theme.colors.soft-text;
+    font-size: Theme.small-size;
+    line-height-factor: Theme.small-spread;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Ring inherits Rectangle {
+    in property <length> around;
     Rectangle {
-        x: -3px;
-        y: -3px;
-        width: root.width + 6px;
-        height: root.height + 6px;
-        border-radius: root.around + 3px;
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        border-radius: root.around + 4px;
         border-width: 2px;
         border-color: Theme.colors.ring;
     }
@@ -19,19 +38,18 @@ export component Ring inherits Rectangle {
 
 component Pressable inherits Rectangle {
     in property <string> label;
-    in property <color> label-color;
-    in property <int> label-weight: 400;
-    in property <length> label-size: Theme.text-size;
-    in property <length> label-edge: Theme.small-gap;
+    in property <length> around;
+    in property <length> ringed-height: root.height;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
+    public function take-focus() {
+        scope.focus();
+    }
 
-    forward-focus: scope;
-    border-radius: Theme.round;
+    border-radius: root.around;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-    animate background { duration: Theme.quick; }
 
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -41,7 +59,6 @@ component Pressable inherits Rectangle {
         }
     }
     scope := FocusScope {
-        width: 0px;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 if (!event.repeat) {
@@ -57,61 +74,88 @@ component Pressable inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
-        padding-left: root.label-edge;
-        padding-right: root.label-edge;
-        Text {
-            text: root.label;
-            color: root.label-color;
-            font-size: root.label-size;
-            font-weight: root.label-weight;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            overflow: elide;
-            accessible-role: none;
-        }
+    @children
+    if scope.has-focus && Keyboard.used: Ring {
+        height: root.ringed-height;
+        around: root.around;
     }
-    if scope.has-focus && Keyboard.used: Ring { }
 }
 
 export component MainButton inherits Pressable {
-    height: Theme.main-height;
+    around: Theme.round;
+    width: floor(words.preferred-width / 1px) * 1px + 40px;
+    height: Theme.control-height;
     background: self.hovered ? Theme.colors.accent-hover : Theme.colors.accent;
-    label-color: Theme.colors.on-accent;
-    label-weight: Theme.strong;
+    animate background { duration: Motion.quick; easing: Motion.ease; }
+    words := Label {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        text: root.label;
+        color: Theme.colors.on-accent;
+        font-weight: Theme.strong;
+    }
 }
 
 export component QuietButton inherits Pressable {
-    height: Theme.quiet-height;
-    preferred-width: 0px;
-    horizontal-stretch: 1;
-    background: self.hovered ? Theme.colors.raised-hover : Theme.colors.raised;
-    border-width: 1px;
-    border-color: Theme.colors.line;
-    label-color: Theme.colors.text;
+    width: words.preferred-width;
+    height: Theme.control-height;
+    ringed-height: Theme.text-line;
+    words := Label {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        text: root.label;
+        color: root.hovered ? Theme.colors.text : Theme.colors.soft-text;
+        animate color { duration: Motion.quick; easing: Motion.ease; }
+    }
 }
 
-export component TextButton inherits Pressable {
-    height: Theme.footer-height;
-    label-color: self.hovered ? Theme.colors.text : Theme.colors.soft-text;
-    label-size: Theme.small-size;
-    label-edge: 0px;
+export component ReportButton inherits Pressable {
+    in property <bool> done;
+    width: words.preferred-width + (root.done ? 16px : 0px);
+    height: Theme.foot-height;
+    ringed-height: Theme.small-line;
+    if root.done: Image {
+        x: 0px;
+        width: 12px;
+        height: 12px;
+        source: @image-url("copied.svg");
+        colorize: words.color;
+        accessible-role: none;
+    }
+    words := SmallLabel {
+        accessible-role: none;
+        x: root.width - self.width;
+        width: self.preferred-width;
+        height: 100%;
+        text: root.label;
+        color: root.hovered ? Theme.colors.text : Theme.colors.soft-text;
+        animate color { duration: Motion.quick; easing: Motion.ease; }
+    }
 }
 
-export component QuietSwitch inherits Rectangle {
+export component Switch inherits Rectangle {
     in property <string> label;
     in property <bool> on;
     callback toggled();
 
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: 1.5px;
+    border-color: root.on ? Theme.colors.accent : Theme.colors.soft-text;
+    background: root.on ? Theme.colors.accent : Theme.colors.accent.with-alpha(0);
     forward-focus: scope;
-    height: Theme.quiet-height;
     accessible-role: switch;
     accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.on;
     accessible-action-default => { root.toggled(); }
+    animate background { duration: Motion.quick; easing: Motion.ease; }
 
-    touch := TouchArea {
+    TouchArea {
         mouse-cursor: pointer;
         clicked => {
             Keyboard.used = false;
@@ -119,7 +163,6 @@ export component QuietSwitch inherits Rectangle {
         }
     }
     scope := FocusScope {
-        width: 0px;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 if (!event.repeat) {
@@ -135,132 +178,280 @@ export component QuietSwitch inherits Rectangle {
             }
         }
     }
-    HorizontalLayout {
-        spacing: Theme.gap;
-        Text {
-            horizontal-stretch: 1;
-            text: root.label;
-            color: Theme.colors.soft-text;
-            font-size: Theme.text-size;
-            vertical-alignment: center;
-            overflow: elide;
-            accessible-role: none;
-        }
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 36px;
-                height: 20px;
-                border-radius: 10px;
-                border-width: 1px;
-                border-color: root.on ? Theme.colors.accent : Theme.colors.soft-text;
-                background: root.on ? Theme.colors.accent : transparent;
-                animate background { duration: Theme.quick; }
-                Rectangle {
-                    x: root.on ? 19px : 3px;
-                    width: 14px;
-                    height: 14px;
-                    border-radius: 7px;
-                    background: root.on ? Theme.colors.on-accent : Theme.colors.soft-text;
-                    animate x { duration: Theme.quick; }
-                }
-            }
-        }
+    Rectangle {
+        x: root.on ? 20px : 4px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.on ? Theme.colors.on-accent : Theme.colors.soft-text;
+        animate x { duration: Motion.quick; easing: Motion.ease; }
     }
-    if scope.has-focus && Keyboard.used: Ring { }
+    if scope.has-focus && Keyboard.used: Ring {
+        around: 10px;
+    }
+}
+
+component Radio inherits Rectangle {
+    in property <bool> checked;
+    width: Theme.mark;
+    height: Theme.mark;
+    border-radius: Theme.mark / 2;
+    border-width: 1.5px;
+    border-color: root.checked ? Theme.colors.accent : Theme.colors.soft-text;
+    if root.checked: Rectangle {
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.colors.accent;
+    }
 }
 
 export struct Choice {
     title: string,
     detail: string,
+    drawing: Drawing,
 }
 
-export component ChoiceList inherits Rectangle {
-    in property <string> label;
-    in property <[Choice]> choices;
+component Option inherits Rectangle {
+    in property <Choice> choice;
+    in property <int> index;
+    in property <bool> fills-on-hover;
     in-out property <int> selected;
+    property <bool> checked: root.index == root.selected;
 
-    forward-focus: scope;
-    accessible-role: radio-group;
-    accessible-label: root.label;
+    border-radius: Theme.round;
+    border-width: root.checked ? 2px : 1px;
+    border-color: root.checked ? Theme.colors.accent : Theme.colors.line;
+    background: root.checked || (root.fills-on-hover && touch.has-hover) ? Theme.colors.raised : Theme.colors.raised.with-alpha(0);
+    animate background { duration: Motion.quick; easing: Motion.ease; }
+    accessible-role: radio-button;
+    accessible-label: choice.title + ", " + choice.detail;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.selected = root.index; }
 
-    VerticalLayout {
-        spacing: Theme.small-gap;
-        for choice[index] in root.choices: Rectangle {
-            height: row.min-height;
-            border-radius: Theme.round;
-            border-width: index == root.selected ? 2px : 1px;
-            border-color: index == root.selected ? Theme.colors.accent : Theme.colors.line;
-            background: touch.has-hover ? Theme.colors.raised-hover : Theme.colors.raised;
-            accessible-role: radio-button;
-            accessible-label: choice.title + ", " + choice.detail;
-            accessible-checkable: true;
-            accessible-checked: index == root.selected;
-            accessible-action-default => { root.selected = index; }
+    changed checked => {
+        if (root.checked) {
+            scope.focus();
+        }
+    }
+    init => {
+        if (root.checked) {
+            scope.focus();
+        }
+    }
 
-            touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    Keyboard.used = false;
-                    root.selected = index;
-                    scope.focus();
-                }
-            }
-            row := VerticalLayout {
-                padding: 12px;
-                spacing: 2px;
-                Text {
-                    text: choice.title;
-                    color: Theme.colors.text;
-                    font-size: Theme.text-size;
-                    font-weight: Theme.strong;
-                    accessible-role: none;
-                }
-                Text {
-                    text: choice.detail;
-                    color: Theme.colors.soft-text;
-                    font-size: Theme.small-size;
-                    wrap: word-wrap;
-                    accessible-role: none;
-                }
-            }
-            if scope.has-focus && Keyboard.used && index == root.selected: Ring { }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Keyboard.used = false;
+            root.selected = root.index;
+            scope.focus();
         }
     }
     scope := FocusScope {
-        width: 0px;
-        key-pressed(event) => {
-            if (event.text == Key.DownArrow) {
-                root.selected = min(root.selected + 1, root.choices.length - 1);
-                Keyboard.used = true;
-                return accept;
-            }
-            if (event.text == Key.UpArrow) {
-                root.selected = max(root.selected - 1, 0);
-                Keyboard.used = true;
-                return accept;
-            }
-            return reject;
-        }
+        focus-on-click: false;
+        focus-on-tab-navigation: root.checked;
         focus-changed-event(reason) => {
             if (self.has-focus && reason == FocusReason.tab-navigation) {
                 Keyboard.used = true;
             }
         }
     }
+    @children
+    if scope.has-focus && Keyboard.used: Ring {
+        around: Theme.round;
+    }
 }
 
-export component WorkingBar inherits Rectangle {
-    property <float> turn: mod(animation-tick(), 1600ms) / 1600ms;
-    height: 4px;
-    border-radius: 2px;
-    background: Theme.colors.line;
-    clip: true;
-    accessible-role: progress-indicator;
-    Rectangle {
-        width: 35%;
-        x: Theme.motion ? -self.width + (parent.width + self.width) * root.turn : 0px;
+export component Cards inherits Rectangle {
+    in property <string> label;
+    in property <[Choice]> choices;
+    in-out property <int> selected;
+    property <length> card-width: (root.width - 2 * Theme.choice-gap) / 3;
+
+    accessible-role: radio-group;
+    accessible-label: root.label;
+
+    for choice[index] in root.choices: Option {
+        x: index * (root.card-width + Theme.choice-gap);
+        width: root.card-width;
+        height: root.height;
+        choice: choice;
+        index: index;
+        fills-on-hover: true;
+        selected <=> root.selected;
+        Label {
+            accessible-role: none;
+            x: Theme.choice-edge;
+            y: Theme.choice-edge;
+            width: parent.width - 2 * Theme.choice-edge - Theme.mark - 8px;
+            height: Theme.text-line;
+            text: choice.title;
+            font-weight: Theme.strong;
+        }
+        Radio {
+            x: parent.width - Theme.choice-edge - self.width;
+            y: Theme.choice-edge + 2px;
+            checked: index == root.selected;
+        }
+        SmallLabel {
+            accessible-role: none;
+            x: Theme.choice-edge;
+            y: Theme.choice-edge + Theme.text-line + 4px;
+            width: parent.width - 2 * Theme.choice-edge;
+            height: 2 * Theme.small-line;
+            text: choice.detail;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component Apps inherits Rectangle {
+    in property <string> label;
+    in property <[Choice]> choices;
+    in-out property <int> selected;
+    property <length> row-height: 36px;
+    property <length> step: root.row-height + Theme.choice-gap;
+    property <length> air: 4px;
+
+    accessible-role: radio-group;
+    accessible-label: root.label;
+
+    changed selected => {
+        list.content-y = min(-(root.selected * root.step + root.row-height - root.height), max(-root.selected * root.step, list.content-y));
+    }
+
+    list := Flickable {
+        x: -root.air;
+        y: -root.air;
+        width: root.width + 2 * root.air;
+        height: root.height + 2 * root.air;
+        content-width: self.width;
+        content-height: root.choices.length * root.step - Theme.choice-gap + 2 * root.air;
+        for choice[index] in root.choices: Option {
+            x: root.air;
+            y: root.air + index * root.step;
+            width: root.width;
+            height: root.row-height;
+            choice: choice;
+            index: index;
+            selected <=> root.selected;
+            Radio {
+                x: Theme.choice-edge;
+                checked: index == root.selected;
+            }
+            name := Label {
+                accessible-role: none;
+                x: Theme.choice-edge + Theme.mark + 8px;
+                width: self.preferred-width;
+                height: 100%;
+                text: choice.title;
+                font-weight: Theme.strong;
+            }
+            SmallLabel {
+                accessible-role: none;
+                x: name.x + name.width + 8px;
+                width: parent.width - self.x - Theme.choice-edge;
+                height: 100%;
+                text: choice.detail;
+                horizontal-alignment: right;
+            }
+        }
+    }
+    if list.content-height > list.height: Rectangle {
+        x: root.width + 8px;
+        y: -list.content-y / list.content-height * root.height;
+        width: 4px;
+        height: list.height / list.content-height * root.height;
         border-radius: 2px;
-        background: Theme.colors.accent;
+        background: Theme.colors.soft-text;
+    }
+}
+
+export struct StepLine {
+    label: string,
+    done: bool,
+}
+
+export component Steps inherits Rectangle {
+    in property <[StepLine]> steps;
+    for step[index] in root.steps: Rectangle {
+        x: 0px;
+        y: index * (Theme.text-line + 4px);
+        width: root.width;
+        height: Theme.text-line;
+        if step.done: Image {
+            x: 0px;
+            width: Theme.mark;
+            height: Theme.mark;
+            source: @image-url("check.svg");
+            colorize: Theme.colors.soft-text;
+            accessible-role: none;
+        }
+        if !step.done: Rectangle {
+            x: 5px;
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.colors.text;
+        }
+        Label {
+            accessible-role: text;
+            x: Theme.mark + 8px;
+            width: parent.width - self.x;
+            height: 100%;
+            text: step.label;
+            color: step.done ? Theme.colors.soft-text : Theme.colors.text;
+            accessible-live-region: polite;
+        }
+    }
+}
+
+export component Note inherits Rectangle {
+    in property <string> text;
+    height: words.height + 32px;
+    border-radius: Theme.round;
+    border-width: 1px;
+    border-color: Theme.colors.line;
+    background: Theme.colors.raised;
+    words := SmallLabel {
+        accessible-role: AccessibleRole.text;
+        x: 16px;
+        y: 16px;
+        width: root.width - 32px;
+        height: min(self.preferred-height, 3 * Theme.small-line);
+        text: root.text;
+        color: Theme.colors.text;
+        vertical-alignment: top;
+        wrap: word-wrap;
+        accessible-live-region: polite;
+    }
+}
+
+export component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <length> reserved;
+    height: Theme.control-height;
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.colors.line;
+    }
+    name := Label {
+        accessible-role: text;
+        x: 0px;
+        width: min(self.preferred-width, root.width - root.reserved);
+        height: 100%;
+        text: root.label;
+    }
+    if root.detail != "": SmallLabel {
+        accessible-role: text;
+        x: name.width + 24px;
+        width: root.width - self.x;
+        height: 100%;
+        text: root.detail;
+        horizontal-alignment: right;
     }
 }

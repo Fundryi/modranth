@@ -11,7 +11,8 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-use super::{AppIdentity, STOCK};
+use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
 pub use links::{Links, clean_up, status_lines, unlink};
@@ -157,16 +158,19 @@ pub fn usual_folders() -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
+pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
     match app.filter(|file| !file.exists()) {
-        None => format!(
-            "{STOCK}\nIf the system search does not find the app right away, log out and in again."
-        ),
-        Some(file) => format!(
+        None => {
+            done.hints.push(STOCK.to_owned());
+            done.notes.push(format!(
+                "{SETTINGS_STAY}\nIf the system search does not find the app right away, log out and in again."
+            ));
+        }
+        Some(file) => done.notes.push(format!(
             "The Modrinth App was not found at {}.\n\
              modranth never changes the app's own files, so nothing of modranth is left in it.",
             file.display()
-        ),
+        )),
     }
 }
 

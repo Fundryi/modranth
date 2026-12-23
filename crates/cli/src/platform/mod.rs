@@ -18,8 +18,8 @@ pub use windows::*;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 compile_error!("modranth supports Windows, macOS and Linux; add this platform's module here");
 
-const STOCK: &str =
-    "The Modrinth App is as it was before. Your modranth settings stay in it and do nothing.";
+const STOCK: &str = "The Modrinth App is as it was before.";
+const SETTINGS_STAY: &str = "Your modranth settings stay in the app and do nothing.";
 
 pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);

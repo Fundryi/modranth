@@ -30,7 +30,8 @@ use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 
-use super::{AppIdentity, STOCK};
+use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::aside_path;
 use crate::release::TEST_BUILD;
@@ -110,21 +111,22 @@ pub fn usual_folders() -> Vec<PathBuf> {
     .collect()
 }
 
-pub fn closing(app: Option<&Path>, hook_found: bool) -> String {
+pub fn add_closing(done: &mut Done, app: Option<&Path>, hook_found: bool) {
     if app.is_some_and(|folder| folder.join(APP_EXE).is_file()) {
-        return STOCK.to_owned();
+        done.hints.push(STOCK.to_owned());
+        done.notes.push(SETTINGS_STAY.to_owned());
+        return;
     }
     let place = app.map_or_else(String::new, |folder| format!(" in {}", folder.display()));
-    if hook_found || registered_location().is_none() {
-        return format!(
-            "The Modrinth App is no longer installed{place}. There is nothing more to remove."
-        );
-    }
-    format!(
-        "The Modrinth App was not found{place}.\n\
-         If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
-         It does nothing there, and you can delete it."
-    )
+    done.notes.push(if hook_found || registered_location().is_none() {
+        format!("The Modrinth App is no longer installed{place}. There is nothing more to remove.")
+    } else {
+        format!(
+            "The Modrinth App was not found{place}.\n\
+             If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
+             It does nothing there, and you can delete it."
+        )
+    });
 }
 
 pub fn named_app(folder: &Path) -> Result<PathBuf, Failure> {

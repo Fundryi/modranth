@@ -156,6 +156,9 @@ declare -A standard_texts=() first_use=()
             printf '\n\n'
         done <<< "$files"
     done < <(sed 's/ (\*)$//; /^$/d' <<< "$crates" | sort -u)
+    printf '%s\nSchibsted Grotesk (OFL-1.1)\nhttps://github.com/schibsted/schibsted-grotesk\n\n' "$(printf '=%.0s' {1..72})"
+    cat crates/cli/src/window/ui/fonts/OFL.txt
+    printf '\n\n'
     for id in "${!standard_texts[@]}"; do
         printf '%s\n%s\n\n' "$(printf '=%.0s' {1..72})" "$id"
         cat "$rust_texts/licenses/$id.txt"
