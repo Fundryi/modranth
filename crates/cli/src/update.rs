@@ -1,6 +1,8 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use minisign_verify::{PublicKey, Signature};
 
 use crate::Options;
 use crate::commands;
@@ -8,7 +10,7 @@ use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, NO_OUTPUT, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{RELEASES, TEST_BUILD, VERSION, is_newer, is_version};
+use crate::release::{RELEASES, TEST_BUILD, UPDATE_KEYS, VERSION, is_newer, is_version};
 
 pub const FOLDER: &str = "update";
 const UNCHANGED: &str = "Nothing was changed.";
@@ -60,7 +62,7 @@ fn newer_of<'a>(installed: &'a str, own: &'a str) -> &'a str {
     }
 }
 
-fn newest() -> Result<String, Failure> {
+pub fn newest() -> Result<String, Failure> {
     let answer = curl(&[
         "--max-time",
         "20",
@@ -83,8 +85,39 @@ fn newest() -> Result<String, Failure> {
         })
 }
 
-fn download(version: &str, folder: &Path) -> Result<(), Failure> {
-    let program = folder.join(PROGRAM_FILE);
+pub fn download(version: &str, folder: &Path) -> Result<(), Failure> {
+    let program = load(version, ASSET, folder.join(PROGRAM_FILE))?;
+    if !UPDATE_KEYS.is_empty() {
+        let signature = load(
+            version,
+            &format!("{ASSET}.minisig"),
+            folder.join("signature"),
+        )?;
+        let program = fs::read(&program).at("read", &program)?;
+        let signature = fs::read_to_string(&signature).at("read", &signature)?;
+        if !is_signed(&program, &signature, version) {
+            return Err(Failure::new(
+                Code::ReleaseFiles,
+                format!(
+                    "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+                ),
+            ));
+        }
+    }
+    platform::allow_running(&program).at("write", &program)
+}
+
+fn is_signed(program: &[u8], signature: &str, version: &str) -> bool {
+    Signature::decode(signature).is_ok_and(|signature| {
+        signature.trusted_comment() == format!("modranth {version} {ASSET}")
+            && UPDATE_KEYS
+                .split(' ')
+                .filter_map(|key| PublicKey::from_base64(key).ok())
+                .any(|key| key.verify(program, &signature, false).is_ok())
+    })
+}
+
+fn load(version: &str, asset: &str, file: PathBuf) -> Result<PathBuf, Failure> {
     curl(&[
         "--fail",
         "--location",
@@ -92,11 +125,13 @@ fn download(version: &str, folder: &Path) -> Result<(), Failure> {
         "1000",
         "--speed-time",
         "30",
+        "--max-time",
+        "900",
         "--output",
-        &program.to_string_lossy(),
-        &format!("{RELEASES}/download/v{version}/{ASSET}"),
+        &file.to_string_lossy(),
+        &format!("{RELEASES}/download/v{version}/{asset}"),
     ])?;
-    platform::allow_running(&program).at("write", &program)
+    Ok(file)
 }
 
 fn start(folder: &Path, options: &Options) -> Result<Done, Failure> {

@@ -29,6 +29,7 @@ use windows_sys::Win32::System::Threading::{
 
 use super::{AppIdentity, STOCK};
 use crate::failure::{Code, Failure, IoContext};
+use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
 pub use setup::{Links, clean_up, unlink};
@@ -156,11 +157,24 @@ pub fn discard(program: &Path) -> io::Result<()> {
     let Err(error) = fs::remove_file(program) else {
         return Ok(());
     };
-    let folder = discard_folder().ok_or(error)?;
-    fs::create_dir_all(&folder)?;
-    let name = format!("{DISCARDED}{}.exe", std::process::id());
-    fs::rename(program, folder.join(name))
+    set_aside(program).map(|_| ()).map_err(|_| error)
 }
+
+pub fn set_aside(file: &Path) -> io::Result<PathBuf> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let name = format!("{DISCARDED}{}-{name}", std::process::id());
+    if let Some(folder) = discard_folder() {
+        let _ = fs::create_dir_all(&folder);
+        let place = folder.join(name);
+        if fs::rename(file, &place).is_ok() {
+            return Ok(place);
+        }
+    }
+    let place = aside_path(file);
+    fs::rename(file, &place).map(|()| place)
+}
+
+pub fn lower_priority() {}
 
 pub fn sweep() {
     let files = discard_folder().and_then(|folder| fs::read_dir(folder).ok());

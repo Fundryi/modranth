@@ -19,7 +19,7 @@ function Add-Notice([System.Text.StringBuilder]$notices, [string]$name, [string]
     }
 }
 
-foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
+foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION', 'MODRANTH_TEST_KEYS') {
     if (Test-Path "env:$name") { throw "$name is set. It builds a test version. Remove the variable and run this again." }
 }
 
