@@ -434,7 +434,7 @@ fn leaving(state: &State) -> Drawing {
         Health::NoApp => outline(Frame::None),
         Health::Broken => before(state.preset, AppButton::Missing),
         _ if runs(state) => app(
-            state.preset,
+            drawn_as(state.preset),
             Offer::Back,
             AppButton::On,
             texts::DRAWING_LEAVING,
@@ -443,11 +443,21 @@ fn leaving(state: &State) -> Drawing {
     }
 }
 
+fn drawn_as(preset: Preset) -> Preset {
+    if cfg!(target_os = "linux") && preset == Preset::KeepAds {
+        Preset::NoAds
+    } else {
+        preset
+    }
+}
+
 fn before(preset: Preset, button: AppButton) -> Drawing {
+    let preset = drawn_as(preset);
     app(preset, Offer::There, button, texts::drawing_before(preset))
 }
 
 fn after(preset: Preset, button: AppButton) -> Drawing {
+    let preset = drawn_as(preset);
     app(preset, Offer::Gone, button, texts::drawing_after(preset))
 }
 
