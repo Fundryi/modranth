@@ -3,7 +3,7 @@ import type { AutoUpdate } from '../auto-update.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { createHost, el, icon } from './dom.ts'
 import { createFeature, setText, troubleText, type FeatureCard } from './feature.ts'
-import { createChoice } from './choice.ts'
+import { createChoice, type StartsOn } from './choice.ts'
 import { createGeneral, linkButton, NEWEST_VERSION, type OpenLink } from './general.ts'
 import { PAGE_CSS } from './page-css.ts'
 import { PAGE_PATH } from './place.ts'
@@ -16,6 +16,7 @@ export interface PageSpec {
   actions: PanelActions
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]
+  startsOn: StartsOn
   autoUpdate: AutoUpdate | null
   note: string | null
   openLink: OpenLink
@@ -54,12 +55,11 @@ export function createPage(win: Window, spec: PageSpec): Page {
       },
     })]
   })
-  const choice = createChoice(doc, actions, () => refresh())
+  const choice = createChoice(doc, actions, spec.startsOn, () => refresh())
   const general = createGeneral(win, spec, () => refresh())
 
   const groups = [...spec.groups, { ...GENERAL, features: [] as string[] }].map(({ id, title, text, features }) => {
     const items: Array<{ element: HTMLElement; words: string }> = id === GENERAL.id ? general : features.flatMap((f) => cards.find((c) => c.id === f) ?? [])
-    if (id === spec.groups[0]?.id) items.unshift(choice)
     const element = el(doc, 'section', { class: 'group', attrs: { 'aria-labelledby': `group-${id}` } }, [
       el(doc, 'div', {}, [el(doc, 'h2', { text: title, attrs: { id: `group-${id}` } }), el(doc, 'p', { class: 'quiet', text })]),
       ...items.map((i) => i.element),
@@ -79,7 +79,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
   const again = el(doc, 'button', { class: 'btn primary', attrs: { type: 'button' }, onClick: () => actions.primary() })
   const good = icon(doc, 22, [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M8 12.5l2.5 2.5L16 9.5' }]])
   const bad = icon(doc, 22, [['path', { d: 'M12 4L2.8 20h18.4z' }], ['path', { d: 'M12 10v4M12 17v.01' }]])
-  const status = el(doc, 'div', { class: 'status card' }, [
+  const status = el(doc, 'div', { class: 'status' }, [
     good,
     el(doc, 'div', { class: 'text' }, [
       headline,
@@ -153,6 +153,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
     el(doc, 'div', { class: 'inner' }, [
       el(doc, 'div', { class: 'top' }, [el(doc, 'div', {}, [heading, versions, ...(spec.note ? [el(doc, 'p', { class: 'small quiet', text: spec.note })] : [])]), back]),
       status,
+      choice.element,
       el(doc, 'div', { class: 'tools' }, [
         el(doc, 'div', { class: 'search' }, [icon(doc, 18, [['circle', { cx: '11', cy: '11', r: '7' }], ['path', { d: 'M20 20l-4-4' }]]), search]),
         el(doc, 'div', { class: 'tabs', attrs: { role: 'group', 'aria-label': 'Show' } }, tabs.map((t) => t.button)),
@@ -206,7 +207,8 @@ export function createPage(win: Window, spec: PageSpec): Page {
     setText(barText, 'Saved. A reload of the app applies your changes.')
     setText(barButton, model.primary ?? '')
     for (const module of model.modules) cards.find((c) => c.id === module.id)?.update(module)
-    for (const setting of [choice, ...general]) setting.update(model)
+    choice.update(model)
+    for (const setting of general) setting.update(model)
   }
 
   return {

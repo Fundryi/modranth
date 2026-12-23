@@ -10,7 +10,7 @@ import { features, groups, modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
-import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, type AnchorCache, type Store } from './settings.ts'
+import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { hasProblem, SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, withChosenStrategies, type StrategyCheck } from './strategies.ts'
@@ -269,6 +269,7 @@ function run(win: Window, rawFacts: unknown): void {
     actions,
     features,
     groups,
+    startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: autoUpdate(win, rawFacts),
     note: null,
     openLink,

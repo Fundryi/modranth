@@ -15,6 +15,7 @@ h4{font-size:.875rem;font-weight:600;color:var(--m-strong)}
 .btn:disabled,.switch:disabled{opacity:.5;cursor:default;filter:none}
 select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
 .link{padding:0;border-radius:4px;font-size:inherit;color:var(--m-strong);text-align:left;text-decoration:underline;text-underline-offset:3px}
+.link.small{font-size:.875rem}
 .link:hover{color:var(--m-brand)}
 .card{background:var(--m-raised);border:1px solid var(--m-line);border-radius:var(--m-radius-l)}
 
@@ -97,6 +98,9 @@ pre{align-self:stretch;margin:0;padding:.625rem .75rem;border-radius:var(--m-rad
 .choices .option:hover{background:var(--m-control)}
 .choices .option:has(input:checked){box-shadow:inset 0 0 0 2px var(--m-brand)}
 .choices b{margin-bottom:.125rem;font-size:1rem}
+.choice{display:flex;flex-direction:column;gap:.625rem}
+.choice h2{font-size:1rem}
+.count{display:block;margin-top:.25rem;color:var(--m-quiet)}
 .column{display:flex;flex-direction:column;gap:.5rem}
 .links{gap:.375rem 1.25rem}
 textarea{min-height:7rem;padding:.625rem .75rem;border-radius:var(--m-radius-s);resize:vertical;font-family:var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:.8125rem}

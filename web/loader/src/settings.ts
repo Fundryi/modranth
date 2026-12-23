@@ -10,10 +10,9 @@ export const KEY = {
   noticeDismissed: 'modranth:noticeDismissed',
 } as const
 
-export const PRESET_MODULES: Record<Preset, Record<string, boolean>> = {
-  'no-ads': { ads: true, 'plus-upsell': true, 'hosting-promo': true, nags: true },
-  'keep-ads': { ads: false, 'plus-upsell': true, 'hosting-promo': true, nags: true },
-  nothing: { ads: false, 'plus-upsell': false, 'hosting-promo': false, nags: false },
+export function startsOn(preset: Preset, manifest: ModuleManifest): boolean {
+  if (preset === 'nothing' || (preset === 'keep-ads' && manifest.id === 'ads')) return false
+  return manifest.default === 'on'
 }
 
 export const moduleKey = (module: string) => `modranth:module:${module}`
@@ -152,7 +151,7 @@ export function readSettings(store: Store, manifests: ModuleManifest[], preset: 
   const modules: Record<string, boolean> = {}
   const options: Record<string, OptionValue> = {}
   for (const manifest of manifests) {
-    modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), PRESET_MODULES[preset][manifest.id] ?? manifest.default === 'on')
+    modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), startsOn(preset, manifest))
     for (const option of manifest.options ?? []) {
       options[`${manifest.id}:${option.id}`] = readOption(store, manifest.id, option)
     }
