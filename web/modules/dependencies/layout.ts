@@ -121,17 +121,21 @@ function place(tree: Tree, sizes: Map<string, Pick<Placed, 'half' | 'name' | 'wi
 }
 
 function pushOffLines(all: Placed[], links: Link[], alpha: number): void {
+  const xs = all.map((p) => p.x)
+  const middles = all.map(middle)
   for (const { s, t } of links) {
     const dx = t.x - s.x
     const dy = t.y - s.y
     const squared = dx * dx + dy * dy || 1
     const length = Math.sqrt(squared)
-    for (const p of all) {
-      if (p === s || p === t) continue
-      const py = middle(p)
-      const along = ((p.x - s.x) * dx + (py - s.y) * dy) / squared
+    for (let i = 0; i < all.length; i++) {
+      const px = xs[i]! - s.x
+      const py = middles[i]! - s.y
+      const along = (px * dx + py * dy) / squared
       if (along <= 0 || along >= 1) continue
-      const side = ((p.x - s.x) * -dy + (py - s.y) * dx) / length
+      const p = all[i]!
+      if (p === s || p === t) continue
+      const side = (px * -dy + py * dx) / length
       const need = (Math.abs(dy) * p.wide + (Math.abs(dx) * (p.half + p.low)) / 2) / length + LINE_ROOM
       const missing = need - Math.abs(side)
       if (missing <= 0) continue
