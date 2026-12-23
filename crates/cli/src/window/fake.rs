@@ -54,11 +54,11 @@ impl Fake {
                 state.health = Health::SeveralApps;
                 state
                     .apps
-                    .push(app(r"D:\Games\Modrinth App", Some("0.24.2")));
+                    .push(app(r"C:\Program Files\Modrinth App", Some("0.24.2")));
                 if scene == "many" {
-                    let long = r"E:\Programs\Kept from the old computer\Launchers and tools for games\Modrinth App for testing";
+                    let long = r"C:\Tools\Kept from the old computer\Launchers and tools for games\Modrinth App for testing";
                     state.apps.push(app(long, Some("0.23.1")));
-                    state.apps.push(app(r"F:\Modrinth App", None));
+                    state.apps.push(app(r"C:\Apps\Modrinth App", None));
                 }
             }
             "absent" => *state = absent,
