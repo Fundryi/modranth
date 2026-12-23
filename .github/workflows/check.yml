@@ -55,8 +55,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      SYSTEM_LIBRARIES: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,18 +63,12 @@ jobs:
         with:
           node-version: lts/*
           package-manager-cache: false
-      - name: Install the system libraries of the window
-        if: env.SYSTEM_LIBRARIES != ''
-        run: |
-          read -ra libraries <<< "$SYSTEM_LIBRARIES"
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends "${libraries[@]}"
       - run: cargo clippy --locked -p modranth-cli -p hook-core -p hook-linux -- -D warnings
       - run: cargo test --locked -p modranth-cli -p hook-core -p hook-linux
       - run: scripts/package-linux.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: modranth-linux-x64${{ github.event_name == 'pull_request' && format('-pull-request-{0}', github.event.number) || '' }}
-          path: release/modranth-linux-x64
+          path: release/modranth-linux-x64.tar.gz
           if-no-files-found: error
           retention-days: 7
