@@ -68,14 +68,14 @@ import snowCss from '../../modules/snow/snow.css'
 declare const MODRANTH_PICTURES: Record<string, string> | undefined
 
 export interface FeatureInfo {
-  about: { what: string; where: string; network: string | null; login: boolean }
+  about: { short: string; inText?: string; what: string; where: string; network: string | null; login: boolean; words: string }
   picture: string | null
 }
 
 export interface FeatureGroup {
   id: string
   title: string
-  text: string
+  major: boolean
   features: string[]
 }
 
@@ -99,17 +99,17 @@ export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
 ]
 
 const ORDER: FeatureGroup[] = [
-  { id: 'ads', title: 'Ads and offers', text: 'What the app advertises and asks for. This only changes what you see, your account stays as it is.', features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
-  { id: 'look', title: 'Look', text: 'Colors and pictures.', features: ['themes', 'gallery-background'] },
-  { id: 'project', title: 'Project pages', text: 'More on the page of a mod, modpack or any other project.', features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
-  { id: 'account', title: 'Your account', text: 'For everyone who is signed in to Modrinth.', features: ['notifications', 'quick-actions'] },
-  { id: 'extras', title: 'Extras', text: 'Small things that are nice to have.', features: ['quick-search', 'snow'] },
+  { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
+  { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
+  { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
+  { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
+  { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]
 
 const unlisted = modules.map((m) => m.manifest.id).filter((id) => !ORDER.some((g) => g.features.includes(id)))
 
 export const groups: FeatureGroup[] = ORDER.map((g) => (g.id === 'extras' ? { ...g, features: [...g.features, ...unlisted] } : g))
 
-const pictures = typeof MODRANTH_PICTURES === 'undefined' ? {} : MODRANTH_PICTURES
+export const pictures = typeof MODRANTH_PICTURES === 'undefined' ? {} : MODRANTH_PICTURES
 
 export const features: Record<string, FeatureInfo> = Object.fromEntries(modules.map(({ manifest, about }) => [manifest.id, { about, picture: pictures[manifest.id] ?? null }]))

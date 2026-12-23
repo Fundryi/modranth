@@ -1,6 +1,9 @@
 {
-  "what": "Light snow falls over the app and pauses while you use another window. If your system is set to reduce motion, it does not snow.",
+  "short": "Snowfall",
+  "inText": "snowfall",
+  "what": "Lets light snow fall over the app. It pauses while you use another window, and it does not snow if your system is set to reduce motion.",
   "where": "Everywhere in the app",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "winter"
 }

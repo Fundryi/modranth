@@ -7,13 +7,10 @@ export type Mode = 'auto' | 'ask'
 export interface PanelModule {
   id: string
   title: string
-  description: string
   on: boolean
   run: RunState
   options: PanelOption[]
-  extra: boolean
   view: OptionsView | null
-  clientCalls: string[]
 }
 
 export interface PanelOption {

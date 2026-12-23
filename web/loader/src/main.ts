@@ -5,8 +5,8 @@ import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
-import { autoUpdate } from './auto-update.ts'
-import { features, groups, modules } from './modules.ts'
+import { autoUpdate, updatedTo } from './auto-update.ts'
+import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
@@ -196,26 +196,24 @@ function run(win: Window, rawFacts: unknown): void {
     return dirty() ? 'Reload to apply' : null
   }
 
+  let updated: string | null = null
   let page: Page | null = null
   let place: Place | null = null
   const actions: PanelActions = {
     model: () => ({
-      versions: `Version ${BUNDLE_VERSION}${facts.hookVersion === BUNDLE_VERSION ? '' : ` (loader ${facts.hookVersion})`} in Modrinth App ${facts.appVersion}`,
+      versions: `${BUNDLE_VERSION}${facts.hookVersion === BUNDLE_VERSION ? '' : `, loader ${facts.hookVersion},`} in Modrinth App ${facts.appVersion}`,
       status: statusLine(life.stopped, states.map(runState)),
       checked: checkedLine(),
       readable: store.readable,
       modules: states.map((s) => {
-        const { id, title, description, options, clientCalls, clientRequests } = s.entry.manifest
+        const { id, title, options } = s.entry.manifest
         return {
           id,
           title,
-          description,
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
-          extra: !groups[0]?.features.includes(id),
           view: s.entry.optionsView ?? null,
-          clientCalls: [...(clientCalls ?? []), ...(clientRequests ?? [])],
         }
       }),
       mode: wanted.mode,
@@ -269,9 +267,10 @@ function run(win: Window, rawFacts: unknown): void {
     actions,
     features,
     groups,
+    pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: autoUpdate(win, rawFacts),
-    note: null,
+    note: updated,
     openLink,
     os: facts.os,
     leave() {
@@ -411,6 +410,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startUi = () => {
     try {
       nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => openPage())
+      if (store.readable) updated = updatedTo(win.localStorage, BUNDLE_VERSION)
       getPlace()
       step('navEntry', nav.present())
       refreshUi()

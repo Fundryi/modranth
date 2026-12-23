@@ -25,10 +25,28 @@ export interface Place {
   isOpen(): boolean
 }
 
+const FILL_CSS = `
+.app-contents[data-modranth-open]>.app-viewport{display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto}
+.app-contents[data-modranth-open="wide"]{grid-template-columns:minmax(0,1fr)!important}
+.app-contents[data-modranth-open="wide"]>.app-sidebar{display:none!important}
+`
+const OPEN = 'data-modranth-open'
+
+export function fillContent(page: HTMLElement, wide: boolean | null): void {
+  const doc = page.ownerDocument
+  const contents = page.closest('.app-contents')
+  for (const other of doc.querySelectorAll(`[${OPEN}]`)) if (wide === null || other !== contents) other.removeAttribute(OPEN)
+  if (wide !== null) contents?.setAttribute(OPEN, wide ? 'wide' : 'beside')
+}
+
 export function createPlace(win: Window, watch: DomWatch, router: Partial<AppRouter> | undefined, errors: string[], spec: PlaceSpec): Place {
   const doc = win.document
   let current: 'route' | 'layer' | null = null
   let closeLayer = () => {}
+
+  const style = doc.createElement('style')
+  style.textContent = FILL_CSS
+  doc.head.append(style)
 
   const show = (as: 'route' | 'layer') => {
     current = as

@@ -1,6 +1,8 @@
 {
-  "what": "No popups that ask you to take a survey, and no card for Modrinth's Pride fundraiser. Announcements and server notices stay.",
+  "short": "Remove surveys",
+  "what": "Removes the popups that ask you to take a survey, and the card for Modrinth's Pride fundraiser. Announcements and server notices stay.",
   "where": "Surveys at the bottom of the window (the app shows them only on Windows), the fundraiser in the sidebar",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "popup campaign"
 }
