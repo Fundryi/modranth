@@ -64,6 +64,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
       open()
     },
   }, [glyph])
+  button.style.isolation = 'isolate'
   button.addEventListener('mouseenter', showTooltip)
   button.addEventListener('mouseleave', hideTooltip)
   button.addEventListener('focus', () => button.matches(':focus-visible') && showTooltip())

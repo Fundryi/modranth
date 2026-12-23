@@ -102,7 +102,7 @@ export function createFeature(doc: Document, module: PanelModule, info: FeatureI
   raw.hidden = true
   const details = el(doc, 'button', {
     class: 'link small',
-    text: 'Technical details',
+    text: 'Details',
     attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': id('details') },
     onClick() {
       raw.hidden = !raw.hidden

@@ -271,6 +271,7 @@ function run(win: Window, rawFacts: unknown): void {
     autoUpdate: autoUpdate(win, rawFacts),
     note: null,
     openLink,
+    os: facts.os,
     leave() {
       place?.leave()
       nav?.focus()

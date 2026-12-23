@@ -1,8 +1,10 @@
+import type { Os } from '../api.ts'
 import type { AutoUpdate } from '../auto-update.ts'
 import { applyImport, copyText, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
 import { el } from './dom.ts'
 import { setText } from './feature.ts'
 import type { Mode, PanelActions, PanelModel } from './panel.ts'
+import { createReport } from './report.ts'
 
 const PROJECT = 'https://github.com/Fundryi/modranth'
 export const NEWEST_VERSION = `${PROJECT}/releases/latest`
@@ -13,6 +15,13 @@ const MODES: Array<{ mode: Mode; title: string; text: string }> = [
 ]
 
 export type OpenLink = (url: string) => boolean
+
+export interface GeneralSpec {
+  actions: PanelActions
+  autoUpdate: AutoUpdate | null
+  openLink: OpenLink
+  os: Os
+}
 
 export interface Setting {
   element: HTMLElement
@@ -32,7 +41,7 @@ export function linkButton(doc: Document, text: string, url: string, open: OpenL
   return button
 }
 
-export function createGeneral(win: Window, actions: PanelActions, autoUpdate: AutoUpdate | null, open: OpenLink, refresh: () => void): Setting[] {
+export function createGeneral(win: Window, { actions, autoUpdate, openLink: open, os }: GeneralSpec, refresh: () => void): Setting[] {
   const doc = win.document
   const first = actions.model()
 
@@ -53,6 +62,26 @@ export function createGeneral(win: Window, actions: PanelActions, autoUpdate: Au
       say(text: string) {
         line.hidden = text === ''
         line.textContent = text
+      },
+    }
+  }
+
+  const copier = (label: string, copied: string) => {
+    const result = note()
+    const field = el(doc, 'textarea', { attrs: { readonly: '', 'aria-label': label, spellcheck: 'false' } })
+    field.hidden = true
+    return {
+      result,
+      field,
+      copy(text: string) {
+        copyText(win, text).then((ok) => {
+          field.hidden = ok
+          result.say(ok ? copied : exportMessage(false))
+          if (ok) return
+          field.value = text
+          field.focus()
+          field.select()
+        })
       },
     }
   }
@@ -102,9 +131,7 @@ export function createGeneral(win: Window, actions: PanelActions, autoUpdate: Au
   }
 
   const backup = (): Setting => {
-    const result = note()
-    const copy = el(doc, 'textarea', { attrs: { readonly: '', 'aria-label': 'Your settings as text', spellcheck: 'false' } })
-    copy.hidden = true
+    const { result, field, copy } = copier('Your settings as text', exportMessage(true))
     const paste = el(doc, 'textarea', { attrs: { 'aria-label': 'Exported settings', placeholder: 'Paste your exported settings here', spellcheck: 'false' } })
     const apply = button('Import these settings', () => {
       const read = readImport(paste.value, actions.model())
@@ -117,30 +144,22 @@ export function createGeneral(win: Window, actions: PanelActions, autoUpdate: Au
     })
     const pasteBox = el(doc, 'div', { class: 'actions' }, [paste, apply])
     pasteBox.hidden = true
-    const show = (part: HTMLElement | null) => {
-      copy.hidden = part !== copy
-      pasteBox.hidden = part !== pasteBox
-      importButton.setAttribute('aria-expanded', String(part === pasteBox))
+    const showPaste = (on: boolean) => {
+      field.hidden = true
+      pasteBox.hidden = !on
+      importButton.setAttribute('aria-expanded', String(on))
       result.say('')
     }
     const exportButton = button('Export', () => {
-      const text = exportSettings(actions.model())
-      copyText(win, text).then((ok) => {
-        show(ok ? null : copy)
-        result.say(exportMessage(ok))
-        if (ok) return
-        copy.value = text
-        copy.focus()
-        copy.select()
-      })
+      showPaste(false)
+      copy(exportSettings(actions.model()))
     })
     const importButton = button('Import', () => {
-      const opening = pasteBox.hidden
-      show(opening ? pasteBox : null)
-      if (opening) paste.focus()
+      showPaste(pasteBox.hidden === true)
+      if (!pasteBox.hidden) paste.focus()
     })
     importButton.setAttribute('aria-expanded', 'false')
-    return setting('Export and import settings', 'Export copies your switches and options as text, to keep them or to use them on another computer.', [el(doc, 'div', { class: 'actions' }, [exportButton, importButton])], [result.line, copy, pasteBox])
+    return setting('Export and import settings', 'Export copies your switches and options as text, to keep them or to use them on another computer.', [el(doc, 'div', { class: 'actions' }, [exportButton, importButton])], [result.line, field, pasteBox])
   }
 
   const reset = (): Setting => {
@@ -161,13 +180,21 @@ export function createGeneral(win: Window, actions: PanelActions, autoUpdate: Au
     return setting('Reset all settings', 'Sets every switch and option of modranth back to how it came. Your instances, accounts and app settings are not touched.', [box])
   }
 
+  const problem = (): Setting => {
+    const { result, field, copy } = copier('Report', 'Report copied. Paste it into your issue on GitHub.')
+    return setting('Report a problem', 'The report lists the versions, your system and the state of every feature. It holds no file paths, no account name and nothing about your instances or projects.', [button('Copy report', () => copy(createReport(actions.model(), os)))], [
+      result.line,
+      field,
+      el(doc, 'div', {}, [linkButton(doc, 'Open an issue on GitHub', `${PROJECT}/issues/new/choose`, open)]),
+    ])
+  }
+
   const project = (): Setting => setting('About modranth', 'Free and open source. It is not made by Modrinth.', [], [
     el(doc, 'div', { class: 'actions links' }, [
       linkButton(doc, 'Project page', PROJECT, open),
       linkButton(doc, 'Newest version', NEWEST_VERSION, open),
-      linkButton(doc, 'Report a problem', `${PROJECT}/issues/new/choose`, open),
     ]),
   ])
 
-  return [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate(), startOnce(), ...(first.readable ? [backup(), reset()] : []), project()]
+  return [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate(), startOnce(), ...(first.readable ? [backup(), reset()] : []), problem(), project()]
 }

@@ -73,7 +73,7 @@ export function createPlace(win: Window, watch: DomWatch, router: Partial<AppRou
     if (current) return
     const layer = doc.createElement('div')
     layer.setAttribute('data-modranth-layer', '')
-    layer.style.cssText = 'position:fixed;z-index:40;overflow:auto;background:var(--color-bg,#1d1f23)'
+    layer.style.cssText = 'position:fixed;z-index:40;overflow:auto;border-top-left-radius:var(--radius-xl,0);background:var(--color-bg,#1d1f23)'
     const fit = () => {
       const area = doc.querySelector('.app-viewport')?.getBoundingClientRect()
       const left = area?.width ? area.left : doc.querySelector('.app-grid-navbar')?.getBoundingClientRect().right ?? 0

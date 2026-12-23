@@ -86,6 +86,7 @@ pre{align-self:stretch;margin:0;padding:.625rem .75rem;border-radius:var(--m-rad
 .setting .row>:first-child{min-width:0}
 .setting .row>.btn,.setting .row>.actions{flex:none}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.links{gap:.375rem 1.25rem}
 textarea{min-height:7rem;padding:.625rem .75rem;border-radius:var(--m-radius-s);resize:vertical;font-family:var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:.8125rem}
 
 .bar{position:sticky;bottom:0;z-index:1;margin-top:auto;padding:.75rem 1.5rem;background:var(--m-raised);border-top:1px solid var(--m-line)}

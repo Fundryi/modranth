@@ -1,3 +1,4 @@
+import type { Os } from '../api.ts'
 import type { AutoUpdate } from '../auto-update.ts'
 import { GROUPS, type FeatureInfo } from '../modules.ts'
 import { createHost, el, icon } from './dom.ts'
@@ -16,6 +17,7 @@ export interface PageSpec {
   autoUpdate: AutoUpdate | null
   note: string | null
   openLink: OpenLink
+  os: Os
   leave(): void
 }
 
@@ -51,7 +53,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
     })
     return [{ ...card, group: info.group }]
   })
-  const general = createGeneral(win, actions, spec.autoUpdate, spec.openLink, () => refresh())
+  const general = createGeneral(win, spec, () => refresh())
 
   const groups = [...GROUPS, GENERAL].map(({ id, title, text }) => {
     const items = id === GENERAL.id ? general : cards.filter((c) => c.group === id)

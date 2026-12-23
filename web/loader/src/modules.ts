@@ -60,10 +60,6 @@ import layoutCode from '../../modules/sidebar-layout/index.ts'
 import layoutManifest from '../../modules/sidebar-layout/manifest.json'
 import layoutAbout from '../../modules/sidebar-layout/about.json'
 import layoutCss from '../../modules/sidebar-layout/sidebar-layout.css'
-import translationCode from '../../modules/translation/index.ts'
-import translationManifest from '../../modules/translation/manifest.json'
-import translationAbout from '../../modules/translation/about.json'
-import translationCss from '../../modules/translation/translation.css'
 import snowCode from '../../modules/snow/index.ts'
 import snowManifest from '../../modules/snow/manifest.json'
 import snowAbout from '../../modules/snow/about.json'
@@ -102,7 +98,6 @@ export const modules: Array<ModuleEntry & Omit<FeatureInfo, 'picture'>> = [
   { group: 'project', about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { group: 'browse', about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { group: 'project', about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
-  { group: 'project', about: translationAbout, manifest: translationManifest as ModuleManifest, code: translationCode, stylesheets: { 'translation.css': translationCss } },
   { group: 'look', about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: { 'snow.css': snowCss } },
 ]
 
