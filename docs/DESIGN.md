@@ -64,7 +64,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
 
 ## Modules
@@ -205,7 +205,7 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 - **One engine.** The terminal and the window both call `engine.rs`; `commands.rs` and `update.rs` do the work. What differs per system is in `platform/`.
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
 - **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the modranth of another user.
-- **Files.** Each file is written next to its place, forced to the disk and then renamed, so a power cut leaves the old file or the new one.
+- **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
 - **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user clicks Install or Repair.
 - **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
 - **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back.

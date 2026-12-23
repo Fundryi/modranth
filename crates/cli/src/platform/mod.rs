@@ -42,6 +42,14 @@ pub fn runs_to_tell_version(_app: &Path) -> bool {
     false
 }
 
+#[cfg(not(target_os = "macos"))]
+pub fn window_command(program: &Path) -> Command {
+    hidden_command(program)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn continue_as_installed(_home: &Path, _ask_uninstall: bool) {}
+
 pub struct AppIdentity {
     pub product: Option<String>,
     pub version: Option<String>,
@@ -52,4 +60,16 @@ pub struct Unlinked {
     pub lines: Vec<String>,
     pub foreign: Vec<PathBuf>,
     pub kept: Option<String>,
+    pub app: Option<PathBuf>,
+    pub keeps_original: bool,
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn take_out(
+    _app: Option<&Path>,
+    home: &Path,
+    record: Option<&serde_json::Value>,
+    dry_run: bool,
+) -> Result<Unlinked, crate::failure::Failure> {
+    unlink(home, record, dry_run)
 }
