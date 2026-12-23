@@ -15,7 +15,7 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
     }
     let start = unsafe {
         hook_core::start_in_app(
-            log::folder(),
+            log::folder,
             crate::LIBRARY_NAME,
             exe.as_os_str(),
             argc,

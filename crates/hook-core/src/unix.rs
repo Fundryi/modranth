@@ -19,7 +19,7 @@ pub fn is_active() -> bool {
 
 #[allow(clippy::missing_safety_doc)]
 pub unsafe fn start_in_app(
-    folder: Option<&Path>,
+    folder: fn() -> Option<&'static Path>,
     library: &str,
     image: &OsStr,
     argc: c_int,
@@ -33,6 +33,7 @@ pub unsafe fn start_in_app(
     if is_helper {
         return None;
     }
+    let folder = folder();
     let outcome = if safe_start_requested(folder) {
         Outcome::Skipped(SkipReason::SafeStart)
     } else {
