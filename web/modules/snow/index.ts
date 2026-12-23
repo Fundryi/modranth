@@ -34,7 +34,9 @@ const canvas: StrategyHooks = {
       tag: 'canvas',
       place: () => {
         if (!paint) return { missing: 'theme colors not found' }
-        return reducedMotion.matches ? null : { parent: document.body }
+        if (reducedMotion.matches) return null
+        const parent = document.querySelector('.app-contents')
+        return parent ? { parent } : { missing: 'page area not found' }
       },
       render(element, onUnmount) {
         if (!paint) return

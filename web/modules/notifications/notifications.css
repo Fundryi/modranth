@@ -10,7 +10,7 @@
 .modranth-notifications-count {
   position: absolute;
   top: 0;
-  left: 18px;
+  right: -4px;
   display: flex;
   align-items: center;
   justify-content: center;

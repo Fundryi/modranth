@@ -7,7 +7,34 @@ pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
 pub const SAFE_START_ENV: &str = "MODRANTH_SAFE_START";
 pub const SAFE_START_FILE: &str = "safe-start";
 pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
+pub const PRESET_FILE: &str = "preset";
 pub const LOG_LIMIT: u64 = 64 * 1024;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Preset {
+    #[default]
+    NoAds,
+    KeepAds,
+    Nothing,
+}
+
+impl Preset {
+    pub const ALL: [Self; 3] = [Self::NoAds, Self::KeepAds, Self::Nothing];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NoAds => "no-ads",
+            Self::KeepAds => "keep-ads",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|preset| preset.name() == name.trim())
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkipReason {

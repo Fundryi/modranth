@@ -182,8 +182,8 @@ web/modules/sidebar-layout/layout.ts
 
 web/modules/snow/snowfall.ts
   From: src/features/snow/snowfall.ts
-  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
-  Changed 2026-12-22: flakes only, no piles or hats; 30 frames per second; stops when hidden, unfocused or with reduced motion
+  Commit: a08ab9bc45d87ebd8839ec57ce5f8ff1da66509f
+  Changed 2026-12-23: flakes only, inside the page area, no piles or hats; 30 frames per second; stops when hidden, unfocused or with reduced motion
 
 web/modules/translation/language.ts
   From: src/features/translation/translator.ts
