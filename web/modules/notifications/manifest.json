@@ -1,6 +1,6 @@
 {
   "id": "notifications",
-  "title": "Notifications inbox",
+  "title": "Notification bell",
   "description": "A bell in the title bar that lists your unread Modrinth notifications.",
   "default": "off",
   "verifiedOn": ["0.25.1"],

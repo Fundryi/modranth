@@ -1,7 +1,7 @@
 {
   "id": "nags",
-  "title": "Hide surveys and campaign banners",
-  "description": "No survey popups and no fundraiser cards. Announcements and server notices stay.",
+  "title": "Remove surveys and the Pride fundraiser",
+  "description": "No popups that ask you to take a survey, and no card for the Pride fundraiser. Announcements and server notices stay.",
   "default": "on",
   "verifiedOn": [
     "0.25.0",
@@ -10,7 +10,7 @@
   "options": [
     {
       "id": "intercom",
-      "title": "Also hide the support chat bubble on Hosting pages",
+      "title": "Also remove the support chat bubble on Hosting pages",
       "default": false
     }
   ],

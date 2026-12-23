@@ -1,6 +1,6 @@
 {
-  "what": "Lists what a project depends on in its sidebar, with an interactive graph of the whole tree.",
-  "where": "",
-  "network": null,
+  "what": "Lists the other projects a project needs, can use, includes or does not work with. A button shows them as a graph, together with what those projects need.",
+  "where": "In the sidebar of a project page",
+  "network": "The dependencies with their names and icons, from Modrinth. The data for the graph is loaded when you open it.",
   "login": false
 }

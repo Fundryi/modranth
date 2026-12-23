@@ -1,7 +1,7 @@
 {
   "id": "translation",
   "title": "Translate descriptions",
-  "description": "Offers to translate a project description on this device when it is in another language than the app.",
+  "description": "Offers to translate a project description that is in another language than the app. The translation is made on this PC.",
   "default": "off",
   "verifiedOn": ["0.25.1"],
   "strategies": [

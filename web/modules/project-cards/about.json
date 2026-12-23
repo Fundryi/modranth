@@ -1,6 +1,6 @@
 {
-  "what": "Adds monetization, modpacks and tools to the project sidebar.",
-  "where": "",
-  "network": null,
+  "what": "Shows popular modpacks that include the project and whether it is monetized, which means its creators can earn money with it on Modrinth. Under Tools you can copy install commands, and open sites that show the code or make an embed.",
+  "where": "In the sidebar of a project page",
+  "network": "The project's data and the names and icons of the modpacks, from Modrinth. The sites under Tools (slicer.run, modsrc.dev and Modfolio) open in your browser when you click them.",
   "login": false
 }

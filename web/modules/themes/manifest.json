@@ -1,7 +1,7 @@
 {
   "id": "themes",
   "title": "Themes and accent color",
-  "description": "Color schemes for the whole app and an accent color of your choice. Your theme in the app's own settings stays as it is.",
+  "description": "Color themes for the whole app and an accent color of your choice. The theme in the app's own settings is not changed.",
   "default": "off",
   "verifiedOn": ["0.25.1"],
   "strategies": [
