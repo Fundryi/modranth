@@ -15,7 +15,8 @@ button{cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 svg{display:block;flex:none}
 :focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
-h1{font-size:var(--m-size-title);line-height:var(--m-line-title);font-weight:700;color:var(--m-strong);text-wrap:balance;overflow-wrap:anywhere;outline:none}
+h1{font-size:var(--m-size-title);line-height:var(--m-line-title);font-weight:700;color:var(--m-strong);text-wrap:balance;overflow-wrap:anywhere}
+h1:focus-visible{outline:none}
 h2{font-size:var(--m-size-lead);line-height:var(--m-line-lead);font-weight:600;color:var(--m-strong)}
 h3,b{font-size:var(--m-size-text);line-height:var(--m-line-text);font-weight:600;color:var(--m-strong)}
 p,dd{text-wrap:pretty}

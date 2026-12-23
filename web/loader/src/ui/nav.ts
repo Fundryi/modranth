@@ -1,5 +1,5 @@
 import type { DomWatch } from '../observer.ts'
-import { createHost, el, icon, type Host, type Shape } from './dom.ts'
+import { createHost, el, icon, type Host } from './dom.ts'
 
 const TOOLTIP_CSS = `
 .tip{position:fixed;z-index:2147483200;transform:translateY(-50%);padding:.625rem .75rem;font-size:.9rem;font-weight:500;line-height:1;white-space:nowrap;pointer-events:none;
@@ -49,8 +49,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
   dot.hidden = true
   const glyph = el(doc, 'span', {}, [
     icon(doc, 20, [
-      ['path', { d: 'M3 5h10.5M10.5 12H21M3 19h10.5' }],
-      ...[[19, 5], [5, 12], [19, 19]].map(([cx, cy]): Shape => ['circle', { cx: String(cx), cy: String(cy), r: '3', fill: 'currentColor', stroke: 'none' }]),
+      ['path', { fill: 'currentColor', stroke: 'none', d: 'M3 4H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM21 11H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 18H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z' }],
     ]),
     dot,
   ])
