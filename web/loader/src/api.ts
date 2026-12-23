@@ -125,10 +125,13 @@ export interface PublicApi {
   getMany<T>(path: string, ids: readonly string[], chunk?: number): Promise<T[]>
 }
 
+export type Preset = 'no-ads' | 'keep-ads' | 'nothing'
+
 export interface Facts {
   hookVersion: string
   appVersion: string
   os: Os
+  preset?: Preset
 }
 
 export interface IpcCall {
