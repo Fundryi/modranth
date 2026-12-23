@@ -1,6 +1,6 @@
 {
-  "what": "No upgrade link in the sidebar and the account menu, and no link to the Modrinth+ page on the badge in profiles.",
-  "where": "",
+  "what": "The links that ask you to upgrade to Modrinth+ are gone. The Modrinth+ badge on profiles stays, but clicking it does nothing.",
+  "where": "In the sidebar, in the account menu and on profiles",
   "network": null,
   "login": false
 }

@@ -1,6 +1,6 @@
 {
-  "what": "A button on every project card of the browse page to follow the project or add it to your collections.",
-  "where": "",
-  "network": null,
-  "login": false
+  "what": "Adds a button to every project in the list, to follow it or put it into one of your collections. New collections are made on modrinth.com.",
+  "where": "On the Discover page, next to the install button of each project",
+  "network": "Your followed projects and collections, from Modrinth, when you open the menu. What you change there is saved in your Modrinth account.",
+  "login": true
 }
