@@ -6,7 +6,7 @@ use hook_core::{
     safe_start_requested,
 };
 
-use crate::{hook, log, replaced};
+use crate::{auto_update, hook, log, replaced};
 
 const APP_BINARY: &str = "Contents/MacOS/Modrinth App";
 
@@ -58,7 +58,11 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
         .to_string(),
     );
     replaced::watch(exe);
-    if !safe_start && let Err(reason) = hook::install() {
+    if safe_start {
+        return;
+    }
+    if let Err(reason) = hook::install() {
         log::step(&format!("hook failed: {reason}"));
     }
+    auto_update::begin();
 }

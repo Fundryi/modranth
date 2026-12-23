@@ -1,13 +1,15 @@
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::objc::{self, LoadRequestFn, Object, Selector};
-use crate::{attach, log};
+use crate::{attach, auto_update, log};
 
 const APP_ADDRESSES: [&str; 2] = ["tauri://localhost", "tauri://localhost/"];
 
 static MARKER: u8 = 1;
+static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 
 pub fn install() -> Result<(), &'static str> {
@@ -54,10 +56,11 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
             .and_then(|view| objc::get(view, c"configuration"))
             .and_then(|configuration| objc::get(configuration, c"userContentController"))
             .ok_or("no content manager")?;
-        let source = load_script().ok_or("bundle missing")?;
+        let source = source().ok_or("bundle missing")?;
         if !objc::mark_once(manager, &MARKER) {
             return Err("already registered");
         }
+        let source = with_facts(source, auto_update::listen(manager)).ok_or("bundle unusable")?;
         let script = objc::user_script(source).ok_or("no user script")?;
         objc::run(manager, c"addUserScript:", script);
         objc::release(script);
@@ -66,14 +69,33 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
     }
 }
 
-fn load_script() -> Option<Object> {
+pub fn source() -> Option<&'static str> {
+    SOURCE.get_or_init(load_source).as_deref()
+}
+
+fn load_source() -> Option<String> {
     let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
-    let bytes = source.len();
+    let source = String::from_utf8(source).ok()?;
+    if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
+        log::step("script skipped: it belongs to another version of modranth");
+        return None;
+    }
+    Some(source)
+}
+
+fn with_facts(source: &str, auto_update: Option<bool>) -> Option<Object> {
     let app_version = app_version();
-    let facts = hook_core::facts_json(env!("CARGO_PKG_VERSION"), app_version.as_deref(), "macos");
-    let wrapped = hook_core::wrap_script(&String::from_utf8(source).ok()?, &facts)?;
+    let facts = hook_core::facts_json(
+        env!("CARGO_PKG_VERSION"),
+        app_version.as_deref(),
+        "macos",
+        auto_update,
+        log::folder().and_then(hook_core::read_preset),
+    );
+    let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(
-        "script_loaded bytes={bytes} app_version={} source=bundle",
+        "script_loaded bytes={} app_version={} source=bundle",
+        source.len(),
         app_version.as_deref().unwrap_or("null"),
     ));
     objc::string(&wrapped)
