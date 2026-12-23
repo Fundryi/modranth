@@ -21,6 +21,7 @@ use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
+use crate::report;
 use crate::update;
 
 pub const BUNDLE_FILE: &str = "modranth.js";
@@ -313,6 +314,9 @@ impl Plan {
 }
 
 pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    if let Some(done) = dry_run_unread(options)? {
+        return Ok(done);
+    }
     let (plan, _turn) = prepare(options, reporter)?;
     if let Some(done) = unchanged(options, &plan) {
         return Ok(done);
@@ -349,6 +353,13 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
 }
 
 pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    let app = app_path(options, Record::read(&options.home).as_ref())?;
+    if !is_installed(&options.home, &app) {
+        return Err(not_installed());
+    }
+    if let Some(done) = dry_run_unread(options)? {
+        return Ok(done);
+    }
     let (plan, _turn) = prepare(options, reporter)?;
     if !is_installed(&options.home, &plan.app.path) {
         return Err(not_installed());
@@ -431,6 +442,24 @@ fn apply(options: &Options, plan: &Plan, reporter: &mut dyn Reporter) -> Result<
     reporter.step(Step::Placing);
     platform::sweep();
     plan.apply(&options.home)
+}
+
+fn dry_run_unread(options: &Options) -> Result<Option<Done>, Failure> {
+    if !options.dry_run {
+        return Ok(None);
+    }
+    let record = Record::read(&options.home);
+    let path = app_path(options, record.as_ref())?;
+    if !is_unread(options, record.as_ref(), &path) {
+        return Ok(None);
+    }
+    let mut done = Done::new("Dry run, nothing is changed. It would use this AppImage:");
+    done.notes.push(report::app_only(&identify(path)));
+    done.hints.push(
+        "Only the running file tells its version. For the full list, name it with --app <file>."
+            .to_owned(),
+    );
+    Ok(Some(done))
 }
 
 fn unchanged(options: &Options, plan: &Plan) -> Option<Done> {
@@ -807,6 +836,9 @@ pub fn find_installed_app(
     let app = look_at_app(options, record.as_ref())?;
     if !is_installed(&options.home, &app.path) {
         return Err(not_installed());
+    }
+    if options.dry_run && is_unread(options, record.as_ref(), &app.path) {
+        return Ok(app);
     }
     find_closed_app(options, record.as_ref(), reporter)
 }

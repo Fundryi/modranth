@@ -206,7 +206,7 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
 - **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the modranth of another user.
 - **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
-- **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user clicks Install or Repair.
+- **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user asks for an install, an update or a repair. A dry run does not start it.
 - **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
 - **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back.
 
