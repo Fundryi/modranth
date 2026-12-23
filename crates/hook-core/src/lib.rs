@@ -243,7 +243,7 @@ pub fn is_for_hook(source: &str, hook_version: &str) -> bool {
     source
         .split_once(BUNDLE_VERSION_TAG)
         .and_then(|(_, rest)| rest.split_once('"'))
-        .is_some_and(|(version, _)| version == hook_version)
+        .is_some_and(|(version, _)| version.split('-').next() == Some(hook_version))
 }
 
 pub fn wrap_script(source: &str, facts: &str) -> Option<String> {
