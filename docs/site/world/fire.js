@@ -242,7 +242,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
       const phone = env.width < 700
       const box = s.el.getBoundingClientRect()
       s.focal = phone ? 640 : 1000
-      s.horizon = Math.max(300, s.bottom - s.top - (phone ? 330 : 520))
+      s.horizon = Math.max(300, s.bottom - s.top - (phone ? 250 : 400))
       s.edge = 1 - Math.max(26, Math.min(box.left * 0.52, 260)) / (env.width / 2)
       const key = [env.width, s.focal, s.edge.toFixed(3)].join()
       if (s.maps && s.key === key) return

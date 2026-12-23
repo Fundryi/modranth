@@ -253,7 +253,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
         if (z < 160) for (const [a, b, c, h, v] of MAPS[m].roots) plant.push([at[0] + a * k, at[1] + b * k, at[2] + c * k, h * k, v])
       })
       const list = (name, data, n) => { const all = new Float32Array(n * 4); all.set(data.slice(0, n * 4)); gl.uniform4fv(p.at(name), all) }
-      gl.uniform4f(p.at('uCam'), phone ? 640 : width < 1200 ? 590 : 490, focal, (phone ? 0.05 : 0.52) * half / focal, 0.2)
+      gl.uniform4f(p.at('uCam'), phone ? 700 : width < 1200 ? 690 : 640, focal, (phone ? 0.05 : 0.52) * half / focal, 0.2)
       list('uIsle', isle, COUNT)
       list('uGem', gem, GEMS)
       const rows = []

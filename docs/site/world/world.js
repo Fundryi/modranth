@@ -245,12 +245,12 @@ void main(){
 }`
   const SPARK_FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform vec2 uStep;uniform float uSolid;uniform vec4 uScreen;
+uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform vec2 uStep;uniform vec4 uScreen;
 flat in float vGlyph;in vec2 vAt;in vec4 vTint;out vec4 outColor;
 void main(){
   ivec2 q=ivec2(clamp(vAt*uCellPx.xy,vec2(0.),uCellPx.xy-1.));
   float a=texelFetch(uAtlas,ivec2(int(vGlyph)*int(uCellPx.x)+q.x,q.y),0).r;
-  a=max(a,uSolid)*vTint.a;
+  a*=vTint.a;
   float page=(uCellPx.w-gl_FragCoord.y)+uScreen.z*uCellPx.z;
   float room=texelFetch(uMask,min(ivec2(int(gl_FragCoord.x/uStep.x),int(page/uStep.y)),textureSize(uMask,0)-1),0).r;
   if(room>.002)a*=smoothstep(.55,1.,room);
@@ -851,8 +851,13 @@ void main(){
     }
     function burst(rect, colors, back) {
       if (still() || !ready || !gl || document.hidden) return false
-      const g = sparks.gl
+      const g = sparks.gl, flying = sparks.live, way = back ? -1 : 1
       if (!g || !sparks.program) return false
+      if (flying) {
+        if (flying.landed && back) { setStars(landed.filter((x) => !flying.spots.includes(x))); flying.landed = false }
+        flying.way = way
+        return true
+      }
       const cwCss = cw / dpr, chCss = ch / dpr
       g.pixelStorei(g.UNPACK_ALIGNMENT, 1)
       const load = (unit, name, format, kind, w, h, data) => {
@@ -889,8 +894,9 @@ void main(){
         let tint
         if (picture) { const k = (Math.floor((cy + 0.5) / ny * picture.height) * picture.width + Math.floor((cx + 0.5) / nx * picture.width)) * 4; tint = [picture.data[k] / 255, picture.data[k + 1] / 255, picture.data[k + 2] / 255] }
         else tint = list[Math.floor(Math.pow(r, 2.2) * list.length)]
+        tint = tint.map((v) => 0.16 + v * 0.84)
         const late = (nx - cx) / nx * 0.10 + cy / ny * 0.22 + Math.random() * 0.12
-        data.set([x, y, tx, ty, late, spot ? 1.25 + r * 0.35 : 0.75 + r * 0.55, 18 + Math.floor(Math.random() * (atlas.count - 20)), r, tint[0], tint[1], tint[2], spot ? 1 : 0], i * 12)
+        data.set([x, y, tx, ty, late, spot ? 1.25 + r * 0.35 : 0.75 + r * 0.55, Math.floor(atlas.count * (0.5 + Math.random() * 0.48)), r, tint[0], tint[1], tint[2], spot ? 1 : 0], i * 12)
       }
       g.bindBuffer(g.ARRAY_BUFFER, sparks.buffer)
       g.bufferData(g.ARRAY_BUFFER, data, g.STREAM_DRAW)
@@ -902,16 +908,17 @@ void main(){
       }
       sparks.canvas.style.display = 'block'
       if (back) setStars([])
-      const running = !!sparks.live
-      sparks.live = { n, spots, back, center: [rect.left + rect.width / 2, rect.top + top + rect.height / 2], from: performance.now(), length: 1.9 }
-      if (!running) requestAnimationFrame(fly)
+      sparks.live = { n, spots, way, center: [rect.left + rect.width / 2, rect.top + top + rect.height / 2], last: performance.now(), age: back ? 1.9 : 0, length: 1.9 }
+      requestAnimationFrame(fly)
       return true
     }
     function fly(now) {
       const s = sparks.live, g = sparks.gl
       if (!s) return
-      const t = Math.max(0, (now - s.from) / 1000)
-      const over = t >= s.length
+      s.age += s.way * Math.min(0.1, Math.max(0, (now - s.last) / 1000))
+      s.last = now
+      const over = s.way > 0 ? s.age >= s.length : s.age <= 0
+      if (s.way > 0 && !s.landed && s.age > s.length - 0.12) { s.landed = true; if (ready && mask) setStars(landed.concat(s.spots).slice(-140)); wake() }
       g.viewport(0, 0, sparks.canvas.width, sparks.canvas.height)
       g.clearColor(0, 0, 0, 0)
       g.clear(g.COLOR_BUFFER_BIT)
@@ -921,7 +928,6 @@ void main(){
         sparks.canvas.width = sparks.canvas.height = 1
         return
       }
-      if (!s.back && !s.landed && t > s.length - 0.12) { s.landed = true; if (ready && mask) setStars(landed.concat(s.spots).slice(-140)); wake() }
       const p = sparks.program
       g.useProgram(p.p)
       g.enable(g.BLEND)
@@ -933,9 +939,7 @@ void main(){
       g.uniform1i(p.at('uAtlas'), 0)
       g.uniform1i(p.at('uMask'), 1)
       g.uniform3f(p.at('uCenter'), s.center[0], s.center[1], 0)
-      const age = s.back ? s.length - t : t
-      g.uniform1f(p.at('uAge'), age)
-      g.uniform1f(p.at('uSolid'), Math.max(0, 1 - age / 0.28))
+      g.uniform1f(p.at('uAge'), s.age)
       g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, s.n)
       requestAnimationFrame(fly)
     }
