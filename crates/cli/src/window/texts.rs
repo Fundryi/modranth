@@ -46,7 +46,6 @@ pub const STOPPING: &str = "Stopping.";
 pub const CLOSING: &str = "This window closes as soon as it is safe.";
 pub const FAILED: &str = "That did not work";
 pub const BLOCKED: &str = "Smart App Control blocks modranth";
-pub const BLOCKED_HELP: &str = "Windows refuses program files that are not signed, and modranth is not signed. The Modrinth App would not start at all, so nothing was changed.";
 
 pub const FIRST_INSTALL_HELP: &str =
     "The new button above the settings gear opens modranth and its switches.";

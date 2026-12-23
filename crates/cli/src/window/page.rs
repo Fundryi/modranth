@@ -376,7 +376,7 @@ fn failed(session: &Session, retry: Action, failure: &Failure) -> Page {
         return Page {
             drawing,
             headline: texts::BLOCKED.into(),
-            text: texts::BLOCKED_HELP.into(),
+            text: one_line(&failure.message).into(),
             main: press(CLOSE),
             ..Page::default()
         };
