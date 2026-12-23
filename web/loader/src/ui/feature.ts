@@ -73,7 +73,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
     spec.refresh()
   }
   const values = (options: PanelOption[]) => Object.fromEntries(options.map((o) => [o.spec.id, optionText(o.value)]))
-  const view = module.view?.render(doc, values(module.options), (option, value) => {
+  const view = module.view?.render(doc, (option, value) => {
     if (!on && value !== '') actions.setModule(module.id, true)
     set(option, value)
   })

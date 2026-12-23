@@ -1,4 +1,5 @@
-import { el, icon } from '../../loader/src/ui/dom.ts'
+import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
+import { CHECK, EXTERNAL } from '../shared/icons.ts'
 import type { Collection } from './data.ts'
 import { strings } from './strings.ts'
 
@@ -10,11 +11,8 @@ const ITEM =
 const HEADING = 'px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-secondary'
 const LINE = 'm-0 px-3 py-2 text-sm font-normal text-secondary'
 
-type Shapes = Parameters<typeof icon>[2]
-const BOOKMARK: Shapes = [['path', { d: 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }]]
-const HEART: Shapes = [['path', { d: 'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5' }]]
-const CHECK: Shapes = [['path', { d: 'M20 6 9 17l-5-5' }]]
-const EXTERNAL: Shapes = [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3' }]]
+const BOOKMARK: Shape[] = [['path', { d: 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' }]]
+const HEART: Shape[] = [['path', { d: 'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5' }]]
 
 const GAP = 8
 const TITLE_BAR = 48

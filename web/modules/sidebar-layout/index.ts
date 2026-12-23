@@ -1,11 +1,9 @@
 import type { ModuleCode, ReadyApi } from '../../loader/src/api.ts'
-import { el, icon } from '../../loader/src/ui/dom.ts'
+import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
+import { PAGE_TITLE } from '../shared/project-title.ts'
 import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, savedLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
 import { cardNames, strings } from './strings.ts'
 
-type Shapes = Parameters<typeof icon>[2]
-
-const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const SECTIONS = ['project-sidebar-section', 'project-sidebar-section-legacy'].map((name) => `${SIDEBAR}>.${name}:not([data-modranth-island])`).join()
 const PAGE_BACKGROUND = '#background-teleport-target>:not([data-modranth-island])'
 const STORE_KEY = savedLayout.key
@@ -19,7 +17,7 @@ const ICONS = {
     ['circle', { cx: '12', cy: '12', r: '3' }],
   ],
   show: [['path', { d: 'M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.4 3.3M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20' }]],
-} satisfies Record<string, Shapes>
+} satisfies Record<string, Shape[]>
 
 const BUTTON =
   'modranth-sidebar-layout-button custom-focus-indicator inline-flex shrink-0 items-center justify-center whitespace-nowrap border-0 cursor-pointer select-none [&:not(:disabled):not([aria-disabled=true]):hover]:brightness-[--hover-brightness] focus-visible:outline-none bg-surface-4 text-contrast h-8 rounded-[10px] text-sm font-semibold leading-5'
@@ -137,8 +135,9 @@ function start(api: ReadyApi): void {
   }
   const keepLast = () => {
     const element = control()
+    if (!element) return
     const last = [...document.querySelectorAll(SECTIONS), ...CARDS.flatMap((id) => document.querySelector(islandSelector(id)) ?? [])]
-    if (element && last.some((e) => element.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) keepFocus(() => element.parentElement?.append(element))
+    if (last.some((e) => element.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) keepFocus(() => element.parentElement?.append(element))
   }
 
   applyStyle()
@@ -197,7 +196,7 @@ function start(api: ReadyApi): void {
 
 const code: ModuleCode = {
   sidebar: {
-    ready: (api) => start(api),
+    ready: start,
     snapshot: () => facts(),
   },
 }

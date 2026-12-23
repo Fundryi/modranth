@@ -1,4 +1,5 @@
 import type { PublicApi } from '../../loader/src/api.ts'
+import { onCdn } from '../shared/cdn.ts'
 
 export interface Project {
   id: string
@@ -14,7 +15,7 @@ export interface Modpack {
   icon_url?: string | null
 }
 
-export interface Command {
+interface Command {
   manager: string
   text: string
 }
@@ -40,11 +41,8 @@ const PAGE_TYPES = ['mod', 'plugin', 'datapack', 'shader', 'resourcepack', 'modp
 const PACKABLE_TYPES = ['mod', 'datapack', 'shader', 'resourcepack']
 const JAR_TYPES = ['mod', 'plugin']
 const COMMAND_SAFE = /^[a-zA-Z0-9_][a-zA-Z0-9._-]*$/
-const CDN = 'https://cdn.modrinth.com'
 
 const hasType = (project: Project, types: string[]) => project.project_types.some((type) => types.includes(type))
-
-export const onCdn = (url: string | null | undefined): url is string => !!url && URL.canParse(url) && new URL(url).origin === CDN
 
 export async function fetchModpacks(api: PublicApi, project: Project): Promise<Modpack[]> {
   if (!hasType(project, PACKABLE_TYPES)) return []

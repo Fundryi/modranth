@@ -1,4 +1,5 @@
 import type { LoaderStats, ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
+import { message } from '../../loader/src/message.ts'
 import { bottomFadeNeeded, sidebarViewport, trackBottomFade } from '../shared/sidebar-fade.ts'
 import manifest from './manifest.json'
 
@@ -138,7 +139,7 @@ function snapshot(api: ReadyApi, stats: LoaderStats): Record<string, unknown> {
       check('pageContextAdConsentAvailable', observed.adConsentAvailable, false, observed.adConsentAvailable === false)
     }
   } catch (e) {
-    stats.errors.push('ads snapshot: ' + (e instanceof Error ? e.message : String(e)))
+    stats.errors.push('ads snapshot: ' + message(e))
     return { at: performance.now(), mode: stats.strategy, checks, errors: stats.errors, clean: false }
   }
   let clean = true

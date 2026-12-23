@@ -1,7 +1,6 @@
 import type { PublicApi } from '../../loader/src/api.ts'
 
 interface Version {
-  id: string
   project_id: string
   version_number: string
   date_published: string

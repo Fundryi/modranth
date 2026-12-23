@@ -242,5 +242,5 @@ export interface ModuleEntry {
 
 export interface OptionsView {
   css: string
-  render(doc: Document, initial: Record<string, string>, onChange: (option: string, value: string) => void): { element: HTMLElement; update(values: Record<string, string>, on: boolean): void }
+  render(doc: Document, onChange: (option: string, value: string) => void): { element: HTMLElement; update(values: Record<string, string>, on: boolean): void }
 }
