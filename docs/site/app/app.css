@@ -87,6 +87,14 @@
   display: block;
 }
 
+.mapp svg {
+  display: inline;
+}
+
+.mapp a {
+  text-decoration: none;
+}
+
 .mapp .to img,
 .mapp .row img,
 .mapp .mod > img,
@@ -134,7 +142,7 @@
   align-items: center;
 }
 
-.mapp .brand {
+.mapp .logo {
   width: 164px;
   padding-left: 14px;
   font-size: 20px;
@@ -152,7 +160,7 @@
   box-shadow: 0 0 0 1px var(--s5);
 }
 
-.mapp .brand + .round {
+.mapp .logo + .round {
   margin-left: 12.14px;
 }
 
@@ -299,7 +307,7 @@
   box-shadow: var(--lift);
 }
 
-.mapp .to .nudge {
+.mapp .to .shift {
   margin-left: 2px;
 }
 
@@ -583,7 +591,7 @@
   box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
 }
 
-.mapp .more {
+.mapp .dots {
   display: grid;
   place-items: center;
   width: 40px;
@@ -869,7 +877,7 @@
   transition: opacity 260ms;
 }
 
-.mapp .fade.top {
+.mapp .fade.upper {
   inset: 0 0 auto;
   background: linear-gradient(var(--fade) 20%, #0000);
 }
@@ -885,7 +893,7 @@
 
 .mapp .window:not([data-on~="ads"], [data-on~="news"][data-page="home"]) .fade.ad,
 .mapp .window[data-on~="ads"]:not([data-page="discover"], [data-on~="news"][data-page="home"]) .fade.end,
-.mapp .scrolled .fade.top {
+.mapp .scrolled .fade.upper {
   opacity: 1;
 }
 
@@ -1223,14 +1231,14 @@
   margin-top: 8px;
 }
 
-.mapp .go.big {
+.mapp .go.huge {
   height: 48px;
   padding-inline: 14px;
   border-radius: 16px;
   font-weight: 800;
 }
 
-.mapp .more.big {
+.mapp .dots.huge {
   width: 48px;
   height: 48px;
   margin-left: 8px;
@@ -1402,6 +1410,26 @@
   display: flex;
   align-items: center;
   padding-inline: 9px;
+}
+
+.mapp .sign {
+  color: var(--t3);
+}
+
+.mapp .as-fabric {
+  color: var(--fabric);
+}
+
+.mapp .as-forge {
+  color: var(--forge);
+}
+
+.mapp .as-neoforge {
+  color: var(--neoforge);
+}
+
+.mapp .as-quilt {
+  color: var(--quilt);
 }
 
 .mapp .chip .sign {
@@ -1669,13 +1697,13 @@
   cursor: pointer;
 }
 
-.mapp .stage {
+.mapp .map {
   position: absolute;
   inset: 85px 288px 0 0;
   background: var(--s2);
 }
 
-.mapp .stage > svg {
+.mapp .map > svg {
   display: block;
 }
 
@@ -2026,7 +2054,7 @@
   color: var(--t3);
 }
 
-.mapp .frame {
+.mapp .ring {
   position: absolute;
   opacity: 0;
   pointer-events: none;
@@ -2035,12 +2063,12 @@
   --ring: #39e7ac38;
 }
 
-.mapp .frame.on {
+.mapp .ring.on {
   opacity: 1;
   transition: opacity 120ms;
 }
 
-.mapp .frame > i {
+.mapp .ring > i {
   position: absolute;
   width: 16px;
   height: 16px;
@@ -2048,27 +2076,27 @@
   transform-origin: 0 0;
 }
 
-.mapp .frame .nw {
+.mapp .ring .tl {
   top: -5px;
   left: -5px;
 }
 
-.mapp .frame .ne {
+.mapp .ring .tr {
   top: -5px;
   right: -5px;
 }
 
-.mapp .frame .sw {
+.mapp .ring .bl {
   bottom: -5px;
   left: -5px;
 }
 
-.mapp .frame .se {
+.mapp .ring .br {
   bottom: -5px;
   right: -5px;
 }
 
-.mapp .frame i:not(.edge)::before {
+.mapp .ring i:not(.edge)::before {
   content: "";
   position: absolute;
   inset: 5px;
@@ -2079,17 +2107,17 @@
   box-shadow: 0 0 0 5px var(--ring);
 }
 
-.mapp .frame i.ne::before,
-.mapp .frame i.se::before {
+.mapp .ring i.tr::before,
+.mapp .ring i.br::before {
   left: auto;
 }
 
-.mapp .frame i.sw::before,
-.mapp .frame i.se::before {
+.mapp .ring i.bl::before,
+.mapp .ring i.br::before {
   top: auto;
 }
 
-.mapp .frame .n {
+.mapp .ring .n {
   top: -5px;
   left: 11px;
   right: 11px;
@@ -2098,7 +2126,7 @@
   background: linear-gradient(var(--ring) 5px, var(--line-on) 5px);
 }
 
-.mapp .frame .s {
+.mapp .ring .s {
   bottom: -5px;
   left: 11px;
   right: 11px;
@@ -2107,7 +2135,7 @@
   background: linear-gradient(0deg, var(--ring) 5px, var(--line-on) 5px);
 }
 
-.mapp .frame .w {
+.mapp .ring .w {
   left: -5px;
   top: 11px;
   bottom: 11px;
@@ -2116,7 +2144,7 @@
   background: linear-gradient(90deg, var(--ring) 5px, var(--line-on) 5px);
 }
 
-.mapp .frame .e {
+.mapp .ring .e {
   right: -5px;
   top: 11px;
   bottom: 11px;
