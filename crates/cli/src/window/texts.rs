@@ -1,5 +1,7 @@
 use std::fmt::Display;
 
+use hook_core::Preset;
+
 use super::ui::Action;
 use crate::engine::Step;
 use crate::release::VERSION;
@@ -21,9 +23,8 @@ pub const NO_APP_HELP: &str = if cfg!(windows) {
 pub const SEVERAL_APPS: &str = "Which Modrinth App?";
 pub const SEVERAL_APPS_HELP: &str =
     "There is more than one on this computer. Pick the one modranth is for.";
-pub const ABSENT: &str = "modranth is not installed";
-pub const ABSENT_HELP: &str =
-    "It adds optional features to the Modrinth App. You can remove it here at any time.";
+pub const ABSENT: &str = "How do you want to start?";
+pub const ABSENT_HELP: &str = "You can change every single thing later in the app.";
 pub const BROKEN: &str = "modranth needs a repair";
 pub const BROKEN_HELP: &str = "Some of its files are missing or changed. Your settings stay.";
 pub const GOOD: &str = "modranth is installed";
@@ -43,7 +44,7 @@ pub const FAILED: &str = "That did not work";
 
 pub const CHECK_AGAIN: &str = "Check again";
 pub const CONTINUE: &str = "Continue";
-pub const INSTALL: &str = "Install";
+pub const INSTALL: &str = "Install modranth";
 pub const REPAIR: &str = "Repair";
 pub const TURN_ON: &str = "Turn on";
 pub const TURN_ON_MAIN: &str = "Turn modranth on";
@@ -67,6 +68,23 @@ pub fn cannot_open(error: &dyn Display) -> String {
     format!(
         "Cannot open a window: {error}\nRun \"modranth --help\" for the commands that work without one."
     )
+}
+
+pub fn starting_point(preset: Preset) -> (&'static str, &'static str) {
+    match preset {
+        Preset::NoAds => (
+            "Default",
+            "No ads, offers or news, plus extras for project pages and notifications.",
+        ),
+        Preset::KeepAds => (
+            "Default, with ads",
+            "The same, but the ads stay. They pay mod authors too.",
+        ),
+        Preset::Nothing => (
+            "Everything off",
+            "The app looks as before. You switch on what you want.",
+        ),
+    }
 }
 
 pub fn app_open_note(running: bool) -> &'static str {

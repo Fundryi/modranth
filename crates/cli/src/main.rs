@@ -19,6 +19,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use failure::{Code, Failure};
+use hook_core::Preset;
 use release::{LICENSES, TEST_BUILD, VERSION};
 
 const HELP: &str = "\
@@ -62,6 +63,7 @@ pub struct Options {
     pub dry_run: bool,
     pub verbose: bool,
     pub allow_unknown_app: bool,
+    pub preset: Preset,
 }
 
 enum Command {
@@ -184,6 +186,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
             dry_run,
             verbose,
             allow_unknown_app,
+            preset: Preset::default(),
         },
     ))
 }

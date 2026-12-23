@@ -12,10 +12,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
+use hook_core::Preset;
 use slint::{CloseRequestResponse, ComponentHandle, Weak};
 
 use crate::Options;
-use crate::engine::{Done, Engine, Reporter, State, Step};
+use crate::engine::{Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
 
 pub use fake::Fake;
@@ -29,6 +30,7 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
     system::leave_own_console();
     let ui = MainWindow::new().map_err(cannot_open)?;
     system::apply_look(&ui);
+    system::fit_screen(&ui);
     ui.set_product(texts::product().into());
     ui.set_report_label(texts::COPY_REPORT.into());
     ui.set_copied_label(texts::COPIED.into());
@@ -94,6 +96,24 @@ struct Session {
     cancelled: Arc<AtomicBool>,
 }
 
+impl Session {
+    fn asks_for_preset(&self) -> bool {
+        matches!(self.view, View::Overview)
+            && self
+                .state
+                .as_ref()
+                .is_some_and(|state| state.health == Health::Absent)
+    }
+
+    fn preselected(&self) -> i32 {
+        if self.asks_for_preset() {
+            self.options.preset as i32
+        } else {
+            0
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Installer {
     ui: Weak<MainWindow>,
@@ -123,8 +143,11 @@ impl Installer {
             Action::CopyReport => self.copy_report(),
             Action::OpenApp => self.open_app(),
             Action::Close => self.hide(),
-            Action::Install
-            | Action::Update
+            Action::Install => {
+                self.take_preset();
+                self.work(action);
+            }
+            Action::Update
             | Action::Repair
             | Action::Uninstall
             | Action::TurnOn
@@ -189,6 +212,18 @@ impl Installer {
             }
         }
         self.load();
+    }
+
+    fn take_preset(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let mut session = self.session();
+        if session.asks_for_preset()
+            && let Some(preset) = usize::try_from(ui.get_selected())
+                .ok()
+                .and_then(|index| Preset::ALL.get(index))
+        {
+            session.options.preset = *preset;
+        }
     }
 
     fn open_app(&self) {
@@ -300,6 +335,7 @@ impl Installer {
         self.session().view = view;
         self.draw();
         let Some(ui) = self.ui.upgrade() else { return };
+        ui.set_selected(self.session().preselected());
         ui.invoke_show_top();
         let page = ui.get_page();
         if page.main.label.is_empty() || matches!(self.session().view, View::AskUninstall) {

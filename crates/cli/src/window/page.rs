@@ -1,5 +1,6 @@
 use std::sync::atomic::Ordering;
 
+use hook_core::Preset;
 use slint::{ModelRc, SharedString, VecModel};
 
 use super::ui::{Action, Choice, Fact, Page, Press, Symbol};
@@ -50,7 +51,7 @@ fn overview(state: &State, newer: &Newer) -> Page {
                 symbol: Symbol::Install,
                 headline: texts::ABSENT.into(),
                 text: texts::ABSENT_HELP.into(),
-                facts: facts(state),
+                choices: list(Preset::ALL.map(starting_point)),
                 notes: texts::app_open_note(state.app_running).into(),
                 main: press(texts::INSTALL, Action::Install),
                 ..Page::default()
@@ -236,6 +237,14 @@ fn choice(app: &AppInfo) -> Choice {
     Choice {
         title: format!("{}, {}", texts::APP, app_version(app)).into(),
         detail: app.path.display().to_string().into(),
+    }
+}
+
+fn starting_point(preset: Preset) -> Choice {
+    let (title, detail) = texts::starting_point(preset);
+    Choice {
+        title: title.into(),
+        detail: detail.into(),
     }
 }
 

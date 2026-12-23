@@ -180,12 +180,15 @@ impl Engine for Fake {
         }
     }
 
-    fn install(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    fn install(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
         self.walk(
             &[Step::Checking, Step::WaitingForApp, Step::Placing],
             reporter,
         )?;
-        self.put(VERSION)
+        let mut done = self.put(VERSION)?;
+        done.notes
+            .push(format!("Starting point: {}", options.preset.name()));
+        Ok(done)
     }
 
     fn update(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {

@@ -217,6 +217,7 @@ export component MainWindow inherits Window {
             VerticalLayout {
                 padding-left: Theme.edge;
                 padding-right: Theme.edge;
+                padding-top: Theme.small-gap;
                 main := MainButton {
                     visible: root.page.main.label != "";
                     height: self.visible ? Theme.main-height : 0px;
