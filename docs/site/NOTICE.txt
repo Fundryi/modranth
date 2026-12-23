@@ -1,0 +1,38 @@
+What this website uses from others
+
+The website is part of modranth (https://github.com/Fundryi/modranth),
+licensed under the GNU Affero General Public License, version 3 or later.
+modranth is not made by, connected to or endorsed by Modrinth.
+
+The app on the page is drawn by us. It contains no files, code, styles or logos
+of the Modrinth App. Accounts, friends, instances and news in it are invented,
+and so is the ad.
+
+The projects shown in it are real, with their names, short descriptions,
+numbers and icons as on Modrinth in December 2026. They belong to their authors,
+who have nothing to do with modranth: Fabric API, Sodium, Iris Shaders,
+Entity Culling, Supplementaries (also its gallery picture and the picture of its
+description), Moonlight Lib, Create, Create: Steam 'n' Rails, Create Crafts &
+Additions, Create: Copycats+, Create Fabric, Create Aeronautics, and the modpacks
+Better MC, Prominence II, Create+ and Aged.
+
+Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
+  Copyright 2023 The Schibsted-Grotesk Project Authors
+  SIL Open Font License, version 1.1: fonts/OFL.txt
+  Changed: two fixed weights cut from the variable font, Latin letters only,
+  as WOFF2
+
+Inter 3.19 (https://github.com/rsms/inter)
+  Copyright 2016 The Inter Project Authors
+  SIL Open Font License, version 1.1: app/inter-OFL.txt
+  Latin letters only
+
+Lucide (https://lucide.dev), ISC License
+Feather (https://feathericons.com), MIT License
+Heroicons 1 (https://github.com/tailwindlabs/heroicons), MIT License
+  Icons in the drawn app: app/icons-LICENSE.txt
+
+The colors of the themes come from modranth itself. Most of them are based on
+modrinth-extras by creeperkatze (https://github.com/creeperkatze/modrinth-extras).
+The NOTICE of modranth has the details:
+https://github.com/Fundryi/modranth/blob/main/NOTICE

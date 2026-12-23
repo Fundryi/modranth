@@ -3,10 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use hook_core::{
-    LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp,
+    BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE,
+    PROGRAM_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
 };
 
 use crate::Options;
@@ -18,15 +19,12 @@ use crate::files::{
     write_atomic, write_temp,
 };
 use crate::last_run;
-use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
+use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::report;
 use crate::update;
 
-pub const BUNDLE_FILE: &str = "modranth.js";
-pub const LOG_FILE: &str = "hook.log";
-pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const RUNNING_CHECK: Duration = Duration::from_millis(500);
 const APP_MOVED: &str = "modranth is installed, but the Modrinth App is in a new place now.";
@@ -231,7 +229,7 @@ impl Plan {
         };
         let record = Record {
             modranth_version: VERSION.to_owned(),
-            installed_at: now(),
+            installed_at: hook_core::now(),
             app: self.app.path.clone(),
             app_version: self.app.version.clone(),
             hook: placed(
@@ -359,11 +357,12 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     if let Some(done) = dry_run_unread(options)? {
         return Ok(done);
     }
-    let (plan, _turn) = prepare(options, reporter)?;
+    let (plan, turn) = prepare(options, reporter)?;
     if !is_installed(&options.home, &plan.app.path) {
         return Err(not_installed());
     }
     if plan.installed_is_older() {
+        drop(turn);
         return install(options, reporter);
     }
     if let Some(done) = unchanged(options, &plan) {
@@ -503,7 +502,7 @@ pub fn state(options: &Options) -> State {
     let home = &options.home;
     let record = Record::read(home);
     let turned_off = is_turned_off(home);
-    let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
+    let auto_update = auto_update_is_on(home);
     let preset = fs::read_to_string(home.join(PRESET_FILE))
         .ok()
         .and_then(|name| Preset::from_name(&name))
@@ -833,22 +832,23 @@ pub fn open_installed(options: &Options) -> Result<(), Failure> {
         .at("start", &program)
 }
 
-pub fn find_installed_app(
-    options: &Options,
-    reporter: &mut dyn Reporter,
-) -> Result<AppInfo, Failure> {
+pub fn find_installed_app(options: &Options, reporter: &mut dyn Reporter) -> Result<(), Failure> {
     let record = Record::read(&options.home);
     let app = look_at_app(options, record.as_ref())?;
     if !is_installed(&options.home, &app.path) {
         return Err(not_installed());
     }
-    if options.dry_run && is_unread(options, record.as_ref(), &app.path) {
-        return Ok(app);
+    if is_unread(options, record.as_ref(), &app.path) {
+        if !options.dry_run {
+            find_closed_app(options, record.as_ref(), reporter)?;
+        }
+    } else if wait_until_closed(options, Some(&app.path), reporter)? {
+        find_updated_app(options, record.as_ref(), reporter)?;
     }
-    find_closed_app(options, record.as_ref(), reporter)
+    Ok(())
 }
 
-fn is_turned_off(home: &Path) -> bool {
+pub fn is_turned_off(home: &Path) -> bool {
     home.join(SAFE_START_FILE).exists()
 }
 
@@ -918,11 +918,14 @@ pub fn look_at_app(options: &Options, record: Option<&Record>) -> Result<AppInfo
     if is_unread(options, record, &path) {
         return Ok(identify(path));
     }
-    find_app(options, record)
+    checked_app(options, path)
 }
 
-pub fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
-    let path = app_path(options, record)?;
+fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
+    checked_app(options, app_path(options, record)?)
+}
+
+fn checked_app(options: &Options, path: PathBuf) -> Result<AppInfo, Failure> {
     let identity = platform::app_identity(&path);
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
         return Err(Failure::new(
@@ -1002,7 +1005,7 @@ fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<Pa
     })
 }
 
-pub fn wait_until_closed(
+fn wait_until_closed(
     options: &Options,
     app: Option<&Path>,
     reporter: &mut dyn Reporter,
@@ -1090,12 +1093,4 @@ pub fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
 
 pub fn or_unknown(value: Option<&str>) -> &str {
     value.unwrap_or("unknown")
-}
-
-pub fn now() -> String {
-    utc_timestamp(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_millis() as u64),
-    )
 }

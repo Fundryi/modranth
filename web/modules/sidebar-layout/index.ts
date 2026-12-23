@@ -1,6 +1,7 @@
 import type { ModuleCode, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
 import { PAGE_TITLE } from '../shared/project-title.ts'
+import { sidebarViewport } from '../shared/sidebar-fade.ts'
 import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, savedLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
 import { cardNames, strings } from './strings.ts'
 
@@ -61,8 +62,10 @@ function start(api: ReadyApi): void {
   const setEditing = (on: boolean) => {
     editing = on
     draw()
-    if (on) body?.focus()
-    else focusAction('edit')
+    if (!on) return focusAction('edit')
+    body?.focus({ preventScroll: true })
+    const viewport = sidebarViewport()
+    if (viewport) viewport.scrollTop = viewport.scrollHeight
   }
 
   const iconButton = (card: CardId, action: 'up' | 'down' | 'hide' | 'show', label: string, run: () => void, enabled = true) => {

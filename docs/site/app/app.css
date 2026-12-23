@@ -26,54 +26,35 @@
   src: url(inter-700.woff2) format("woff2");
 }
 
-@property --s1 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --s2 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --s3 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --s4 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --s5 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --t1 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --t2 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --t3 { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --div { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --brand { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --nav { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --navt { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --high { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --on { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --stroke { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --tab { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --tabt { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --plus { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --link { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --blue { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --orange { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --red { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --line { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --btn { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --sbd { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --avatar { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --low { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --top { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --fade { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --fabric { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --forge { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --neoforge { syntax: "<color>"; inherits: true; initial-value: #0000; }
-@property --quilt { syntax: "<color>"; inherits: true; initial-value: #0000; }
+@font-face {
+  font-family: "Inter App";
+  font-weight: 800;
+  font-display: swap;
+  src: url(inter-800.woff2) format("woff2");
+}
 
 .mapp {
-  --move: 600ms;
-  --ease: cubic-bezier(0.45, 0, 0.1, 1);
+  --ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   --lift: 0 2px 4px #00000040;
   --hint: 60%;
-  position: relative;
   width: 100%;
   height: calc(800px * var(--scale));
+  position: relative;
+}
+
+[data-crop] > .mapp {
+  height: 100%;
   overflow: hidden;
 }
 
 .mapp .window[data-base="light"] {
   --lift: 0 1px 3px #3232641a, 0 1px 2px #32326433;
   --hint: 80%;
+}
+
+.mapp .past {
+  z-index: 1;
+  pointer-events: none;
 }
 
 .mapp *,
@@ -96,30 +77,31 @@
   font: 400 16px/24px "Inter App", system-ui, sans-serif;
   text-align: left;
   white-space: nowrap;
+  -webkit-user-select: none;
   user-select: none;
   cursor: default;
-  transition: --s1 450ms, --s2 450ms, --s3 450ms, --s4 450ms, --s5 450ms, --t1 450ms, --t2 450ms, --t3 450ms, --div 450ms, --brand 450ms, --nav 450ms, --navt 450ms, --high 450ms, --on 450ms, --stroke 450ms, --tab 450ms, --tabt 450ms, --plus 450ms, --link 450ms, --blue 450ms, --orange 450ms, --red 450ms, --line 450ms, --btn 450ms, --sbd 450ms, --avatar 450ms, --low 450ms, --top 450ms, --fade 450ms, --fabric 450ms, --forge 450ms, --neoforge 450ms, --quilt 450ms;
-}
-
-[data-crop] > .mapp .window {
-  translate: calc(-880px * var(--scale)) 0;
-  transition: --s1 450ms, --s2 450ms, --s3 450ms, --s4 450ms, --s5 450ms, --t1 450ms, --t2 450ms, --t3 450ms, --div 450ms, --brand 450ms, --nav 450ms, --navt 450ms, --high 450ms, --on 450ms, --stroke 450ms, --tab 450ms, --tabt 450ms, --plus 450ms, --link 450ms, --blue 450ms, --orange 450ms, --red 450ms, --line 450ms, --btn 450ms, --sbd 450ms, --avatar 450ms, --low 450ms, --top 450ms, --fade 450ms, --fabric 450ms, --forge 450ms, --neoforge 450ms, --quilt 450ms, translate var(--move) var(--ease);
-}
-
-[data-crop] > .mapp .window[data-focus="left"] {
-  translate: 0 0;
-}
-
-[data-crop] > .mapp .window[data-focus="main"] {
-  translate: calc(-540px * var(--scale)) 0;
+  transition: translate 520ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .mapp img {
   display: block;
 }
 
+.mapp svg {
+  display: inline;
+}
+
+.mapp a {
+  text-decoration: none;
+}
+
 .mapp .to img,
 .mapp .row img,
+.mapp .mod > img,
+.mapp .head > img,
+.mapp .crumbs img,
+.mapp .need img,
+.mapp .pack img,
 .mapp .account img,
 .mapp .friend img {
   outline: 1px solid var(--avatar);
@@ -160,7 +142,7 @@
   align-items: center;
 }
 
-.mapp .brand {
+.mapp .logo {
   width: 164px;
   padding-left: 14px;
   font-size: 20px;
@@ -178,7 +160,7 @@
   box-shadow: 0 0 0 1px var(--s5);
 }
 
-.mapp .brand + .round {
+.mapp .logo + .round {
   margin-left: 12.14px;
 }
 
@@ -186,15 +168,67 @@
   opacity: 0.2;
 }
 
-.mapp .crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.mapp .back .i {
+  transition: opacity 200ms;
+}
+
+.mapp .window:not([data-page="home"]) .back .i {
+  opacity: 1;
+}
+
+.mapp .crumbs {
+  position: relative;
+  flex: 1;
+  height: 24px;
   margin-left: 16px;
 }
 
-.mapp .crumb b {
+.mapp .crumbs > span {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 500;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.mapp .window[data-page="home"] .crumbs [data-page="home"],
+.mapp .window[data-page="discover"] .crumbs [data-page="discover"],
+.mapp .window[data-page="project"] .crumbs [data-page="project"] {
+  opacity: 1;
+  transition-delay: 100ms;
+}
+
+.mapp .crumbs b {
+  font-weight: 500;
+}
+
+.mapp .crumbs .next {
+  margin: 0 2px;
+}
+
+.mapp .crumbs img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+.mapp .bell {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 8px;
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 200ms, scale 300ms var(--ease);
+}
+
+.mapp .window[data-on~="notifications"] .bell {
+  opacity: 1;
+  scale: 1;
 }
 
 .mapp .state {
@@ -202,7 +236,7 @@
   align-items: center;
   gap: 8px;
   height: 34px;
-  margin-left: auto;
+  margin-right: 148px;
   padding-inline: 12px;
   border: 1px solid var(--s5);
   border-radius: 12px;
@@ -218,40 +252,37 @@
   background: var(--t3);
 }
 
-.mapp .win {
+.mapp .wins {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: flex;
+  gap: 8px;
+  height: 48px;
+  padding: 6px;
+  border-bottom-left-radius: 16px;
+  background: var(--s3);
+}
+
+.mapp .wins span {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  margin-right: 8px;
-}
-
-.mapp .state + .win {
-  margin-left: 18px;
-}
-
-.mapp .win:last-child {
-  margin-right: 6px;
 }
 
 .mapp .nav {
   position: absolute;
   inset: 48px auto 0 0;
   width: 64px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-bottom: 8px;
 }
 
 .mapp .to {
   position: relative;
-  flex: none;
   display: grid;
   place-items: center;
   width: 48px;
   height: 48px;
-  margin-bottom: 4px;
+  margin: 0 auto 4px;
 }
 
 .mapp .to::before {
@@ -276,12 +307,8 @@
   box-shadow: var(--lift);
 }
 
-.mapp .to .nudge {
+.mapp .to .shift {
   margin-left: 2px;
-}
-
-.mapp .me {
-  margin-bottom: 0;
 }
 
 .mapp .me img {
@@ -292,39 +319,71 @@
 }
 
 .mapp .rule {
-  flex: none;
+  display: block;
   width: 32px;
   height: 1px;
-  margin: 8px 0 12px;
   background: var(--s5);
+  margin: 12px 16px;
 }
 
 .mapp .rule.two {
   height: 4px;
-  margin: 8px 0 12px;
   border-block: 1px solid var(--s5);
   background: none;
+  margin: 12px 16px;
 }
 
-.mapp .hosting {
-  transition: height var(--move) var(--ease), margin var(--move) var(--ease), opacity 240ms, scale var(--move) var(--ease);
+.mapp [data-to] {
+  cursor: pointer;
 }
 
-.mapp .window[data-on~="hosting-promo"] .hosting {
-  height: 0;
+.mapp .to.off-able {
+  transition: opacity 180ms, scale 320ms var(--ease), visibility 0ms;
+}
+
+.mapp .to.off {
+  left: 8px;
   margin: 0;
   opacity: 0;
-  scale: 0.6;
+  scale: 0.5;
+  transition: opacity 160ms, scale 200ms, visibility 0ms 200ms;
+}
+
+.mapp .low {
+  position: absolute;
+  inset: auto 0 4px;
 }
 
 .mapp .window[data-page="home"] [data-to="home"],
-.mapp .window[data-page="discover"] [data-to="discover"],
-.mapp .window[data-page="project"] [data-to="discover"] {
+.mapp .window[data-page="discover"] [data-to="discover"] {
   color: var(--navt);
 }
 
 .mapp .window[data-page="home"] [data-to="home"]::before,
 .mapp .window[data-page="discover"] [data-to="discover"]::before {
+  opacity: 1;
+}
+
+.mapp .to::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 24px;
+  background: var(--s4);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.mapp .to {
+  isolation: isolate;
+}
+
+.mapp .window[data-page="project"] [data-to="discover"] {
+  color: var(--t1);
+}
+
+.mapp .window[data-page="project"] [data-to="discover"]::after {
   opacity: 1;
 }
 
@@ -344,51 +403,83 @@
   inset: 0 -64px -64px 0;
   border-radius: 20px;
   box-shadow: inset 1px 1px 15px #0000001a;
+  z-index: 1;
+  pointer-events: none;
 }
 
 .mapp .main {
   position: absolute;
-  inset: 0 336px 0 0;
   overflow: hidden;
-  transition: right var(--move) var(--ease);
+  inset: 0 299px 0 0;
 }
 
 .mapp .side {
   position: absolute;
-  inset: 0 0 -1px auto;
-  width: 336px;
-  overflow: hidden;
+  inset: 0 auto -1px 879px;
+  width: 380px;
   border-left: 1px solid var(--line);
-  background: linear-gradient(0deg, var(--low), var(--top));
-  transition: width var(--move) var(--ease);
+  background: linear-gradient(0deg, var(--low), var(--top)) var(--s1);
 }
 
-.mapp .window[data-on~="ads"] .main {
-  right: 300px;
-}
-
-.mapp .window[data-on~="ads"] .side {
-  width: 300px;
+.mapp .side::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 32px;
+  box-shadow: inset -15px 0 15px -15px #0000001a;
+  pointer-events: none;
 }
 
 .mapp .page {
   position: absolute;
-  inset: 0;
-  opacity: 0;
+  inset: 0 auto 0 0;
   visibility: hidden;
-  transition: opacity 220ms, visibility 0ms 220ms;
+  content-visibility: hidden;
+  width: 100%;
+  background: var(--s1);
 }
 
-.mapp .window[data-page="home"] .page[data-page="home"],
-.mapp .window[data-page="discover"] .page[data-page="discover"],
-.mapp .window[data-page="project"] .page[data-page="project"] {
-  opacity: 1;
+.mapp .page.early {
+  will-change: translate;
+}
+
+.mapp .page + .page {
+  box-shadow: -1px 0 var(--s4), -30px 0 60px #00000059;
+}
+
+.mapp .page[data-at="after"] {
+  left: 100%;
+}
+
+.mapp .page[data-at="before"] {
+  left: -30%;
+}
+
+.mapp .page[data-at="now"],
+.mapp .page.early,
+.mapp .page.moving {
   visibility: visible;
-  transition: opacity 260ms 120ms, visibility 0ms;
+  content-visibility: visible;
 }
 
 .mapp .main .page {
-  padding: 23px 34px 0 23px;
+  padding: 23px 71px 0 23px;
+}
+
+.mapp hr {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+
+.mapp .p {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid var(--s4);
+  border-radius: 16px;
+  background: var(--s3);
+  box-shadow: var(--lift);
 }
 
 .mapp h2 {
@@ -413,11 +504,9 @@
   display: flex;
   align-items: center;
   height: 82px;
-  padding: 0 12px;
-  border: 1px solid var(--s4);
-  border-radius: 20px;
-  background: var(--s3);
-  box-shadow: var(--lift);
+  position: relative;
+  isolation: isolate;
+  padding: 1px 13px;
 }
 
 .mapp .row img {
@@ -497,7 +586,7 @@
   box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
 }
 
-.mapp .more {
+.mapp .dots {
   display: grid;
   place-items: center;
   width: 40px;
@@ -526,6 +615,7 @@
 }
 
 .mapp .tabs {
+  width: fit-content;
   display: flex;
   height: 42px;
   padding: 3px;
@@ -553,13 +643,11 @@
   align-items: center;
   gap: 8px;
   height: 40px;
-  padding-inline: 16px;
-  border: 1px solid var(--s5);
-  border-radius: 14px;
-  background: var(--s4);
   font-weight: 500;
   color: color-mix(in srgb, var(--t3) var(--hint), transparent);
-  box-shadow: 0 1px 1px #0000001f;
+  position: relative;
+  isolation: isolate;
+  padding-inline: 17px;
 }
 
 .mapp .small {
@@ -576,40 +664,52 @@
 
 .mapp .scroll {
   position: absolute;
-  inset: 0 0 280px;
   overflow: hidden;
-  transition: bottom var(--move) var(--ease);
+  inset: 0;
 }
 
 .mapp .side .page {
+  background: linear-gradient(0deg, var(--low), var(--top)) var(--s1);
+}
+
+.mapp .roll {
+  position: relative;
+  width: 335px;
   padding-top: 4px;
 }
 
-.mapp .side .page[data-page="home"] > * {
-  transition: translate 560ms var(--ease);
-}
-
-.mapp .window[data-look="news"] .side .page[data-page="home"] > * {
-  translate: 0 -420px;
+.mapp .cards {
+  padding: 0;
 }
 
 .mapp section {
   padding: 8px 16px;
+  position: relative;
 }
 
-.mapp section + section,
-.mapp .news section {
-  position: relative;
+.mapp section + section {
   margin-top: 17px;
 }
 
-.mapp section + section::before,
-.mapp .news section::before {
-  content: "";
+.mapp section > hr {
   position: absolute;
   inset: -9px 16px auto;
-  height: 1px;
-  background: var(--line);
+}
+
+.mapp .off-able {
+  transition: opacity 240ms;
+}
+
+.mapp .off {
+  position: absolute;
+  right: 0;
+  left: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.mapp .moving {
+  visibility: visible;
 }
 
 .mapp h3 {
@@ -625,10 +725,9 @@
   align-items: center;
   gap: 8px;
   height: 54px;
-  padding-inline: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--btn);
+  position: relative;
+  isolation: isolate;
+  padding-inline: 13px;
 }
 
 .mapp .account img {
@@ -664,14 +763,10 @@
 
 .mapp .side .field {
   height: 32px;
-  padding-inline: 12px;
   gap: 6px;
-  border-color: var(--line);
-  border-radius: 12px;
-  background: none;
-  box-shadow: none;
   font-size: 14px;
   line-height: 20px;
+  padding-inline: 13px;
 }
 
 .mapp h4 {
@@ -731,15 +826,6 @@
   font-weight: 500;
 }
 
-.mapp .news section {
-  transition: opacity 260ms, translate var(--move) var(--ease);
-}
-
-.mapp .window[data-on~="news"] .news section {
-  opacity: 0;
-  translate: 0 24px;
-}
-
 .mapp article {
   margin-bottom: 16px;
 }
@@ -774,26 +860,36 @@
 
 .mapp .fade {
   position: absolute;
-  inset: auto 0 280px;
-  height: 80px;
-  background: linear-gradient(#0000, var(--fade) 80%);
-  transition: bottom var(--move) var(--ease), height var(--move) var(--ease), opacity 260ms;
-}
-
-.mapp .fade.top {
-  inset: 0 0 auto;
+  inset: auto 0 0;
   height: 32px;
-  rotate: 180deg;
+  background: linear-gradient(#0000, var(--fade) 80%);
+  transform-origin: 0 0;
   opacity: 0;
+  transition: opacity 260ms;
 }
 
-.mapp .window[data-look] .fade.top {
+.mapp .fade.upper {
+  inset: 0 0 auto;
+  background: linear-gradient(var(--fade) 20%, #0000);
+}
+
+.mapp .fade.ad {
+  bottom: 280px;
+  height: 80px;
+}
+
+.mapp .window[data-on~="plus-upsell"] .fade.ad {
+  height: 32px;
+}
+
+.mapp .window:not([data-on~="ads"], [data-on~="news"][data-page="home"]) .fade.ad,
+.mapp .window[data-on~="ads"]:not([data-page="discover"], [data-on~="news"][data-page="home"]) .fade.end,
+.mapp .scrolled .fade.upper {
   opacity: 1;
 }
 
 .mapp .offer {
   position: absolute;
-  inset: auto 0 280px;
   height: 48px;
   display: flex;
   align-items: center;
@@ -801,14 +897,16 @@
   gap: 4px;
   font-weight: 500;
   color: var(--plus);
-  transition: opacity 240ms, translate var(--move) var(--ease);
+  inset: auto 0 279px auto;
+  width: 335px;
+  transition: opacity 200ms;
 }
 
 .mapp .slot {
   position: absolute;
-  inset: auto -1px 0;
+  inset: auto 0 -1px auto;
+  width: 336px;
   height: 280px;
-  transition: translate var(--move) var(--ease), visibility 0ms;
 }
 
 .mapp .slot img {
@@ -818,38 +916,1218 @@
 
 .mapp .window[data-on~="plus-upsell"] .offer {
   opacity: 0;
-  translate: 0 12px;
 }
 
 .mapp .window[data-on~="ads"] .offer {
   opacity: 0;
-  translate: 0 280px;
+  transition: opacity 90ms;
 }
 
-.mapp .window[data-on~="plus-upsell"] .fade,
-.mapp .window[data-on~="ads"] .fade {
-  height: 32px;
+.mapp .slot.soft {
+  transition: opacity 240ms, visibility 240ms;
 }
 
-.mapp .window[data-on~="ads"] .scroll,
-.mapp .window[data-on~="ads"] .fade:not(.top) {
-  bottom: 0;
-}
-
-.mapp .window[data-on~="ads"] .slot {
-  translate: 0 100%;
-  visibility: hidden;
-  transition: translate var(--move) var(--ease), visibility 0ms var(--move);
-}
-
-.mapp .window[data-on~="news"][data-page="home"] .fade:not(.top) {
+.mapp .slot.gone {
   opacity: 0;
+  visibility: hidden;
+}
+
+.mapp .second .field {
+  min-width: 0;
+}
+
+.mapp .kinds + .second {
+  margin-top: 16px;
+}
+
+.mapp .pager {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.mapp .pager > :not(.i) {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding-inline: 10px;
+  border-radius: 18px;
+}
+
+.mapp .pager > :last-child {
+  width: 36px;
+  padding: 0;
+}
+
+.mapp .pager b {
+  background: var(--high);
+  color: var(--brand);
+}
+
+.mapp .mod {
+  height: 142px;
+  margin-top: 12px;
+  position: relative;
+  isolation: isolate;
+}
+
+.mapp .second + .mod {
+  margin-top: 16px;
+}
+
+.mapp .mod > * {
+  position: absolute;
+}
+
+.mapp .mod > img {
+  background: var(--s4);
+  width: 64px;
+  height: 64px;
+  border-radius: 10.667px;
+  left: 17px;
+  top: 17px;
+}
+
+.mapp .what {
+  left: 93px;
+  top: 17px;
+}
+
+.mapp .what div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 20px;
+  line-height: 20px;
+}
+
+.mapp .what b {
+  font-size: 20px;
+}
+
+.mapp .what span {
+  translate: 0 -1.2px;
+  color: var(--t3);
+}
+
+.mapp .what .i {
+  margin: 0 0 -0.5px 4px;
+}
+
+.mapp .what p {
+  margin-top: 8px;
+  line-height: 18.4px;
+}
+
+.mapp .tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.mapp .mod .tags {
+  height: 26px;
+  left: 17px;
+  bottom: 17px;
+}
+
+.mapp .tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding-inline: 8px;
+  border: 1px solid var(--s5);
+  border-radius: 13px;
+  background: var(--s4);
+  font-size: 14px;
+  line-height: 14px;
+  color: var(--t3);
+}
+
+.mapp .tag.flat {
+  height: 24px;
+}
+
+.mapp .deal {
+  inset: 0 0 0 auto;
+  width: 300px;
+}
+
+.mapp .deal > * {
+  position: absolute;
+}
+
+.mapp .add-to {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--brand);
+  font-weight: 600;
+  color: var(--brand);
+  right: 17px;
+  top: 17px;
+}
+
+.mapp .mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity 200ms, scale 360ms var(--ease);
+  right: 215.53px;
+  top: 17px;
+}
+
+.mapp .window[data-on~="quick-actions"] .mark {
+  opacity: 1;
+  scale: 1;
+}
+
+.mapp .numbers,
+.mapp .time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  right: 17px;
+}
+
+.mapp .numbers {
+  font-weight: 500;
+  top: 73px;
+}
+
+.mapp .numbers span + .i {
+  margin-left: 4px;
+}
+
+.mapp .time {
+  top: 105px;
+}
+
+.mapp .banner {
+  position: absolute;
+  inset: -1px 0 auto -1px;
+  height: 320px;
+  opacity: 0;
+  right: 37px;
+  transition: opacity 420ms ease-out;
+  overflow: hidden;
+  mask: linear-gradient(#000 40%, #0000);
+}
+
+.mapp .banner img + img {
+  display: none;
+}
+
+.mapp .banner img {
+  width: 100%;
+  object-fit: cover;
+  opacity: 0.13;
+  height: 100%;
+}
+
+.mapp .window[data-on~="gallery-background"] .banner {
+  opacity: 1;
+}
+
+.mapp .head {
+  position: relative;
+  display: flex;
+  height: 143.78px;
+}
+
+.mapp .head hr {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--s4);
+}
+
+.mapp .head > img {
+  width: 96px;
+  height: 96px;
+  margin: 15.39px 16px 0 0;
+  border-radius: 16px;
+  background: var(--s4);
+  box-shadow: var(--lift);
+}
+
+.mapp .about {
+  flex: 1;
+}
+
+.mapp .about h2 {
+  line-height: 24px;
+}
+
+.mapp .about p {
+  margin-top: 6px;
+  line-height: 18.4px;
+}
+
+.mapp .counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  margin-top: 8px;
+  font-weight: 500;
+  color: var(--t3);
+}
+
+.mapp .counts i {
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px;
+  border-radius: 50%;
+  background: var(--t3);
+  opacity: 0.3;
+}
+
+.mapp .about .tags {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mapp .go.huge {
+  height: 48px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  font-weight: 800;
+}
+
+.mapp .dots.huge {
+  width: 48px;
+  height: 48px;
+  margin-left: 8px;
+}
+
+.mapp .chart {
+  position: absolute;
+  right: 0;
+  bottom: 17px;
+  overflow: visible;
+  color: var(--brand);
+  opacity: 0;
+  clip-path: inset(-4px 100% -4px 0);
+  transition: opacity 200ms, clip-path 200ms 200ms;
+}
+
+.mapp .window[data-on~="activity"] .chart {
+  opacity: 1;
+  clip-path: inset(-4px 0% -4px 0);
+  transition: opacity 200ms, clip-path 900ms var(--ease);
+}
+
+.mapp .area {
+  fill: currentcolor;
+  opacity: 0.12;
+}
+
+.mapp .line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+
+.mapp .pills {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: fit-content;
+  height: 48px;
+  margin-top: 16px;
+  padding: 3px 0;
+  border: 1px solid var(--s4);
+  border-radius: 24px;
+  background: var(--s3);
+  box-shadow: var(--lift);
+  font-weight: 600;
+  line-height: 40px;
+  color: var(--t1);
+}
+
+.mapp .pills > * {
+  position: relative;
+  padding-inline: 20px;
+}
+
+.mapp .pills > :first-child {
+  padding-left: 19px;
+}
+
+.mapp .pills > :last-child {
+  padding-right: 19px;
+}
+
+.mapp .pills b {
+  color: var(--navt);
+}
+
+.mapp .pills b::before {
+  content: "";
+  position: absolute;
+  inset: 0 4.36px 0 3px;
+  z-index: -1;
+  border-radius: 20px;
+  background: var(--nav);
+}
+
+.mapp .story {
+  position: relative;
+  height: 700px;
+  margin-top: 16px;
+  padding: 17px;
+  isolation: isolate;
+}
+
+.mapp .story img {
+  width: 100%;
+  height: 495px;
+}
+
+.mapp .filters {
+  padding: 12px 16px;
+}
+
+.mapp .filters h3 {
+  margin: 16px 0 8px;
+}
+
+.mapp .filters h3:first-child {
+  margin-top: 0;
+}
+
+.mapp .filters hr {
+  height: 1px;
+  margin: 16px 0;
+  border: 0;
+  background: var(--line);
+}
+
+.mapp .filters h3 .i {
+  margin-top: 2px;
+  color: var(--t2);
+}
+
+.mapp .versions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mapp .versions > *,
+.mapp .chip,
+.mapp .chips em {
+  height: 28px;
+  font: 600 14px/26px "Inter App", system-ui, sans-serif;
+  text-align: center;
+  position: relative;
+  isolation: isolate;
+  padding-block: 1px;
+}
+
+.mapp .versions b {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  font: inherit;
+  color: inherit;
+}
+
+.mapp .versions > :last-child {
+  color: var(--t3);
+}
+
+.mapp .versions .p,
+.mapp .chip .p {
+  border-color: var(--line);
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+
+.mapp .chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mapp .chips em {
+  padding-inline: 8px;
+  color: var(--t3);
+}
+
+.mapp .chip {
+  display: flex;
+  align-items: center;
+  padding-inline: 9px;
+}
+
+.mapp .sign {
+  color: var(--t3);
+}
+
+.mapp .as-fabric {
+  color: var(--fabric);
+}
+
+.mapp .as-forge {
+  color: var(--forge);
+}
+
+.mapp .as-neoforge {
+  color: var(--neoforge);
+}
+
+.mapp .as-quilt {
+  color: var(--quilt);
+}
+
+.mapp .chip .sign {
+  width: 22px;
+  height: 16px;
+}
+
+.mapp .chip .sign .i {
+  display: block;
+}
+
+.mapp .chip .name {
+  display: flex;
+  align-items: center;
+}
+
+.mapp .chip .name i {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 26px;
+  border-left: 1px solid var(--line);
+  color: var(--t3);
+  margin: 0 -9px 0 8px;
+}
+
+.mapp .cards section {
+  margin: 0;
+  padding: 16px 16px 17px;
+}
+
+.mapp .cards section > hr {
+  inset: auto 0 0;
+}
+
+.mapp .cards h2 {
+  font-size: 18px;
+  line-height: 18px;
+}
+
+.mapp .cards .tag {
+  border-color: var(--line);
+  background: var(--btn);
+}
+
+.mapp .cards .tags {
+  margin-top: 8px;
+}
+
+.mapp .cards section > p {
+  margin-top: 8px;
+  line-height: 16px;
+}
+
+.mapp .cards p + .tags {
+  margin-top: 12px;
+}
+
+.mapp .need {
+  display: flex;
+  gap: 8px;
+  height: 39.19px;
+  margin-top: 12px;
+  color: var(--t2);
+}
+
+.mapp h2 + .need {
+  margin-top: 8px;
+}
+
+.mapp .need img {
+  width: 32px;
+  height: 32px;
+  margin-top: 3.6px;
+  border-radius: 5.333px;
+  background: var(--btn);
+  box-shadow: var(--lift);
+}
+
+.mapp .need div {
+  line-height: 19.19px;
+}
+
+.mapp .need b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--t2);
+}
+
+.mapp .need b .i {
+  color: var(--orange);
+}
+
+.mapp .need span {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--t3);
+}
+
+.mapp .show-graph {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  margin-top: 8px;
+  padding-inline: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--btn);
+  box-shadow: inset 0 0 0 1px var(--line), 0 1px 1px #0000001f;
+  font: 600 14px/20px "Inter App", system-ui, sans-serif;
+  color: var(--t1);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.mapp .show-graph .i {
+  color: var(--t2);
+}
+
+.mapp .show-graph:hover,
+.mapp .key:hover {
+  filter: brightness(1.15);
+}
+
+.mapp .link {
+  display: flex;
+  line-height: 18px;
+  gap: 8px;
+  height: 19.19px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.mapp .link .i {
+  margin-top: 1.6px;
+}
+
+.mapp h2 + .link {
+  margin-top: 8px;
+}
+
+.mapp .pack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.mapp h2 + .pack {
+  margin-top: 8px;
+}
+
+.mapp .pack img {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.mapp .edit {
+  padding: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--t3);
+}
+
+.mapp .snow {
+  position: absolute;
+  inset: -49px auto auto -65px;
+  width: 1280px;
+  height: 800px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms;
+}
+
+.mapp .window[data-on~="snow"] .snow {
+  opacity: 1;
+}
+
+.mapp .over {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms, visibility 0ms 180ms;
+}
+
+.mapp .window[data-open="graph"] .graph,
+.mapp .window[data-open="search"] .search {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 200ms;
+}
+
+.mapp .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#1d302b85, #0e151af2);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.mapp .search .shade {
+  inset: -80px;
+}
+
+.mapp .sheet {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--s5);
+  border-radius: 16px;
+  background: var(--s3);
+  box-shadow: 4px 4px 26px 10px #00000014;
+  transition: scale 320ms var(--ease);
+}
+
+.mapp .graph .sheet {
+  inset: 48px;
+  scale: 0.97;
+}
+
+.mapp .window[data-open="graph"] .graph .sheet {
+  scale: 1;
+}
+
+.mapp .cap {
+  height: 85px;
+  padding: 26px 24px;
+  border-bottom: 1px solid var(--s5);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--t1);
+}
+
+.mapp .key {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--s4);
+  color: var(--t2);
+  box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
+}
+
+.mapp .close {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  cursor: pointer;
+}
+
+.mapp .map {
+  position: absolute;
+  inset: 85px 288px 0 0;
+  background: var(--s2);
+}
+
+.mapp .map > svg {
+  display: block;
+}
+
+.mapp .edge {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.mapp .edge.required {
+  stroke: var(--brand);
+}
+
+.mapp .edge.optional {
+  stroke: var(--t3);
+  stroke-dasharray: 7 5;
+}
+
+.mapp .edge.embedded {
+  stroke: var(--blue);
+  stroke-width: 2;
+  stroke-dasharray: 0.1 5;
+}
+
+.mapp .tip.required {
+  fill: var(--brand);
+}
+
+.mapp .tip.optional {
+  fill: var(--t3);
+}
+
+.mapp .tip.embedded {
+  fill: var(--blue);
+}
+
+.mapp .node rect {
+  fill: var(--s4);
+  stroke: var(--s5);
+  stroke-width: 1.5;
+}
+
+.mapp .node text {
+  fill: var(--t2);
+  font-size: 14px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+
+.mapp .root text {
+  fill: var(--t1);
+  font-weight: 600;
+}
+
+.mapp .legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--s5);
+  border-radius: 12px;
+  background: var(--s3);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--t3);
+}
+
+.mapp .legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mapp .zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.mapp .list {
+  position: absolute;
+  inset: 85px 0 0 auto;
+  width: 288px;
+  border-left: 1px solid var(--s5);
+}
+
+.mapp .list > b {
+  display: block;
+  height: 51.39px;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--s5);
+  line-height: 18.4px;
+}
+
+.mapp .list .need {
+  margin: 0;
+  padding: 8px 20px;
+  height: 59.19px;
+  font-weight: 500;
+}
+
+.mapp .list .need img {
+  background: var(--s4);
+}
+
+.mapp .list .need span {
+  font-weight: 400;
+}
+
+.mapp .search .sheet {
+  left: 296px;
+  top: 104px;
+  width: 688px;
+  padding: 16px;
+}
+
+.mapp .input {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--s5);
+  border-radius: 14px;
+  background: var(--s4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 70%, transparent), 0 1px 1px #0000001f;
+  color: var(--t3);
+}
+
+.mapp .typed {
+  margin-left: 8px;
+  font-weight: 500;
+  color: var(--t1);
+}
+
+.mapp .input i {
+  width: 1px;
+  height: 19px;
+  background: var(--t1);
+}
+
+.mapp .hint {
+  font-weight: 500;
+  opacity: var(--hint);
+}
+
+.mapp .clear {
+  display: none;
+  margin: 0 6px 0 auto;
+  cursor: pointer;
+}
+
+.mapp .window[data-typed] .hint {
+  display: none;
+}
+
+.mapp .window[data-typed] .clear {
+  display: grid;
+}
+
+.mapp .types {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  height: 38px;
+  margin-top: 12px;
+  padding: 3px;
+  border: 1px solid var(--s5);
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.mapp .types > * {
+  padding-inline: 12px;
+  border-radius: 10px;
+}
+
+.mapp .types b {
+  background: var(--high);
+  color: var(--brand);
+}
+
+.mapp .answers > div {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.mapp .answers > :first-child {
+  height: 48px;
+  opacity: 1;
+}
+
+.mapp .answers p {
+  padding: 20px 12px 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--t3);
+}
+
+.mapp .window[data-typed="found"] .answers > :first-child {
+  height: 0;
+  opacity: 0;
+}
+
+.mapp .window[data-typed="found"] .answers > :last-child {
+  opacity: 1;
+  height: 388px;
+}
+
+.mapp .answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+
+.mapp .answer:first-child {
+  margin-top: 12px;
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1px var(--s5);
+}
+
+.mapp .answer img {
+  width: 40px;
+  height: 40px;
+  margin-right: 4px;
+  border: 1px solid var(--s5);
+  border-radius: 10px;
+}
+
+.mapp .answer div {
+  flex: 1;
+}
+
+.mapp .answer b,
+.mapp .answer div span {
+  display: block;
+  line-height: 20px;
+}
+
+.mapp .answer div span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--t3);
+}
+
+.mapp .answer.all {
+  height: 40px;
+}
+
+.mapp .answer.all .i {
+  margin: 0 14px 0 10px;
+  color: var(--t3);
+}
+
+.mapp .row .p {
+  border-radius: 20px;
+}
+
+.mapp .field .p {
+  border-color: var(--s5);
+  border-radius: 14px;
+  background: var(--s4);
+  box-shadow: 0 1px 1px #0000001f;
+}
+
+.mapp .account .p {
+  border-color: var(--line);
+  border-radius: 12px;
+  background: var(--btn);
+  box-shadow: none;
+}
+
+.mapp .side .field .p {
+  border-color: var(--line);
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+}
+
+.mapp .side .plate .p {
+  border-color: var(--line);
+  background: var(--btn);
+  box-shadow: 0 1px 1px #0000001f;
+}
+
+.mapp .fact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 18.39px;
+  margin-top: 12px;
+}
+
+.mapp h2 + .fact {
+  align-items: flex-start;
+  height: 36.78px;
+  margin-top: 8px;
+  line-height: 18.4px;
+}
+
+.mapp h2 + .fact .i {
+  margin-top: 0.5px;
+}
+
+.mapp .fact.off {
+  left: 16px;
+}
+
+.mapp .fact a {
+  color: var(--link);
+}
+
+.mapp .need .face {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 3.6px;
+  border-radius: 50%;
+  background: var(--btn);
+  box-shadow: var(--lift);
+  outline: 1px solid var(--avatar);
+  outline-offset: -1px;
+}
+
+.mapp .face .i {
+  stroke-width: 1;
+}
+
+.mapp .cards .all {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--t3);
+}
+
+.mapp .ring {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms;
+  --line-on: #39e7ac;
+  --ring: #39e7ac38;
+}
+
+.mapp .ring.on {
+  opacity: 1;
+  transition: opacity 120ms;
+}
+
+.mapp .ring > i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+.mapp .ring .tl {
+  top: -5px;
+  left: -5px;
+}
+
+.mapp .ring .tr {
+  top: -5px;
+  right: -5px;
+}
+
+.mapp .ring .bl {
+  bottom: -5px;
+  left: -5px;
+}
+
+.mapp .ring .br {
+  bottom: -5px;
+  right: -5px;
+}
+
+.mapp .ring i:not(.edge)::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  width: 60px;
+  height: 60px;
+  border: 2px solid var(--line-on);
+  border-radius: 10px;
+  box-shadow: 0 0 0 5px var(--ring);
+}
+
+.mapp .ring i.tr::before,
+.mapp .ring i.br::before {
+  left: auto;
+}
+
+.mapp .ring i.bl::before,
+.mapp .ring i.br::before {
+  top: auto;
+}
+
+.mapp .ring .n {
+  top: -5px;
+  left: 11px;
+  right: 11px;
+  width: auto;
+  height: 7px;
+  background: linear-gradient(var(--ring) 5px, var(--line-on) 5px);
+}
+
+.mapp .ring .s {
+  bottom: -5px;
+  left: 11px;
+  right: 11px;
+  width: auto;
+  height: 7px;
+  background: linear-gradient(0deg, var(--ring) 5px, var(--line-on) 5px);
+}
+
+.mapp .ring .w {
+  left: -5px;
+  top: 11px;
+  bottom: 11px;
+  width: 7px;
+  height: auto;
+  background: linear-gradient(90deg, var(--ring) 5px, var(--line-on) 5px);
+}
+
+.mapp .ring .e {
+  right: -5px;
+  top: 11px;
+  bottom: 11px;
+  width: 7px;
+  height: auto;
+  background: linear-gradient(-90deg, var(--ring) 5px, var(--line-on) 5px);
+}
+
+.mapp .shards {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mapp .window,
   .mapp .window *,
-  .mapp .window *::before {
+  .mapp .window *::before,
+  .mapp .window *::after {
     transition-duration: 0ms !important;
     transition-delay: 0ms !important;
   }

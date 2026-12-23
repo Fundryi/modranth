@@ -13,10 +13,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::shortcut::{self, Found};
-use super::{PROGRAM_FILE, wide};
+use super::wide;
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
-use crate::platform::Unlinked;
+use crate::platform::{PROGRAM_FILE, Unlinked};
 use crate::release::{BUNDLE, HOOK, TEST_BUILD, VERSION};
 
 const OWN_KEY: &str = if TEST_BUILD {
@@ -199,10 +199,6 @@ pub fn unlink(home: &Path, _record: Option<&Value>, dry_run: bool) -> Result<Unl
         done.lines.push(format!(r"HKCU\{OWN_KEY}"));
     }
     Ok(done)
-}
-
-pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
-    Vec::new()
 }
 
 fn is_home(item: &str, home: &Path) -> bool {

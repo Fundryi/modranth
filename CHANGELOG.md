@@ -2,7 +2,7 @@
 
 What changed for people who use modranth, newest version first.
 
-## 0.3.0
+## 1.0.0
 
 Released: YYYY-MM-DD
 

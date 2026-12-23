@@ -36,7 +36,7 @@ Copy `web/dist/modranth.js` over the installed one and restart the app:
 - macOS: `~/Library/Application Support/modranth/modranth.js`
 
 > [!IMPORTANT]
-> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the modranth page, under "modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v0.3.0`), or [build the program](#build-the-program) and install that.
+> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the modranth page, under "modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v1.0.0`), or [build the program](#build-the-program) and install that.
 
 `modranth repair` puts the released file back.
 

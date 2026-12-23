@@ -11,19 +11,18 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use super::unix::{absolute_variable, output};
+use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK, allow_running};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
 pub use links::{Links, clean_up, status_lines, unlink};
 
 pub const HOOK_FILE: &str = "libmodranth.so";
-pub const PROGRAM_FILE: &str = "modranth";
 #[cfg(target_arch = "x86_64")]
 pub const ASSET: &str = "modranth-linux-x64.tar.gz";
 #[cfg(target_arch = "aarch64")]
 pub const ASSET: &str = "modranth-linux-arm64.tar.gz";
-pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
 pub const APP_HELP: &str = "  --app <file>   Program file of the Modrinth App: the AppImage, or
@@ -62,7 +61,7 @@ pub fn check_user() -> Result<(), Failure> {
 }
 
 pub fn default_home() -> Option<PathBuf> {
-    Some(hook_core::our_folder(&data_home()?, "modranth"))
+    Some(data_home()?.join("modranth"))
 }
 
 fn data_home() -> Option<PathBuf> {
@@ -75,12 +74,6 @@ fn config_home() -> Option<PathBuf> {
 
 fn xdg_folder(variable: &str, default: &str) -> Option<PathBuf> {
     absolute_variable(variable).or_else(|| Some(absolute_variable("HOME")?.join(default)))
-}
-
-fn absolute_variable(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name)
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
 }
 
 pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
@@ -154,10 +147,6 @@ fn succeeds(command: &mut Command) -> io::Result<bool> {
         .map(|status| status.success())
 }
 
-pub fn usual_folders() -> Vec<PathBuf> {
-    Vec::new()
-}
-
 pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
     match app.filter(|file| !file.exists()) {
         None => {
@@ -213,7 +202,8 @@ pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
             app.display()
         )));
     }
-    if mode.permissions().mode() & 0o111 == 0 {
+    let may_be_app = is_image(&app) || app == Path::new(PACKAGED_APP);
+    if may_be_app && mode.permissions().mode() & 0o111 == 0 {
         return Err(not_found(format!(
             "{} is not allowed to run as a program. Allow it in the properties of the file, then try again.",
             app.display()
@@ -309,10 +299,6 @@ pub fn architecture(image: &[u8]) -> Option<&'static str> {
     }
 }
 
-pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
-    home.join(HOOK_FILE)
-}
-
 pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
     let name = ASSET.trim_end_matches(".tar.gz");
     let list = tar(archive, &["-tz"], size_limit)?;
@@ -329,55 +315,11 @@ pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()>
 }
 
 fn tar(archive: &Path, arguments: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
-    let mut tar = super::hidden_command("tar")
-        .args(arguments)
+    let mut tar = super::hidden_command("tar");
+    tar.args(arguments)
         .env_remove("TAR_OPTIONS")
-        .stdin(File::open(archive)?)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let mut data = Vec::new();
-    let output = tar.stdout.take().expect("the output is piped");
-    let read = output.take(size_limit + 1).read_to_end(&mut data);
-    let status = tar.wait()?;
-    read?;
-    if data.len() as u64 > size_limit {
-        return Err(io::Error::other("it is too large"));
-    }
-    if !status.success() {
-        return Err(io::Error::other("it is damaged"));
-    }
-    Ok(data)
-}
-
-pub fn allow_running(program: &Path) -> io::Result<()> {
-    fs::set_permissions(program, fs::Permissions::from_mode(0o755))
-}
-
-pub fn discard(program: &Path) -> io::Result<()> {
-    fs::remove_file(program)
-}
-
-pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
-    Err(io::ErrorKind::Unsupported.into())
-}
-
-pub fn lower_priority() {
-    unsafe extern "C" {
-        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
-    }
-    unsafe { nice(10) };
-}
-
-pub fn sweep() {}
-
-pub fn check_policy() -> Result<(), Failure> {
-    Ok(())
-}
-
-pub fn same_path(a: &Path, b: &Path) -> bool {
-    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    canonical(a) == canonical(b)
+        .stdin(File::open(archive)?);
+    output(tar, size_limit)
 }
 
 pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {

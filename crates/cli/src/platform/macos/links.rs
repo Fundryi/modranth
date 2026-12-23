@@ -276,10 +276,6 @@ fn places(app: Option<&Path>) -> Vec<PathBuf> {
     places
 }
 
-pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
-    Vec::new()
-}
-
 pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, String)> {
     let library = home.join(HOOK_FILE);
     let text = match app.map(|app| linked(app, &library)) {

@@ -62,67 +62,26 @@ impl Listener {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod system {
     use std::io;
-    use std::os::linux::net::SocketAddrExt;
-    use std::os::unix::fs::MetadataExt;
-    use std::os::unix::net::{SocketAddr, UnixDatagram};
+    use std::os::unix::net::UnixDatagram;
 
     use super::{NAME, Request};
 
     pub struct Channel(UnixDatagram);
 
     impl Channel {
+        #[cfg(target_os = "linux")]
         pub fn open() -> io::Result<Self> {
             UnixDatagram::bind_addr(&address()?).map(Self)
         }
 
-        pub fn receive(&self) -> Option<Request> {
-            let mut word = [0];
-            self.0.recv(&mut word).ok()?;
-            Some(if word == *b"u" {
-                Request::AskUninstall
-            } else {
-                Request::Show
-            })
-        }
-    }
-
-    pub fn send(request: Request) {
-        let word = match request {
-            Request::Show => b"s",
-            Request::AskUninstall => b"u",
-        };
-        if let (Ok(socket), Ok(address)) = (UnixDatagram::unbound(), address()) {
-            let _ = socket.send_to_addr(word, &address);
-        }
-    }
-
-    pub fn let_others_in_front() {}
-
-    fn address() -> io::Result<SocketAddr> {
-        let user = std::fs::metadata("/proc/self")?.uid();
-        SocketAddr::from_abstract_name(format!("{NAME}-{user}"))
-    }
-}
-
-#[cfg(target_os = "macos")]
-mod system {
-    use std::fs;
-    use std::io;
-    use std::os::unix::net::UnixDatagram;
-    use std::path::PathBuf;
-
-    use super::{NAME, Request};
-
-    pub struct Channel(UnixDatagram);
-
-    impl Channel {
+        #[cfg(target_os = "macos")]
         pub fn open() -> io::Result<Self> {
             let bound = UnixDatagram::bind(address());
             if bound.is_err() && connect().is_err() {
-                let _ = fs::remove_file(address());
+                let _ = std::fs::remove_file(address());
                 return UnixDatagram::bind(address()).map(Self);
             }
             bound.map(Self)
@@ -139,9 +98,10 @@ mod system {
         }
     }
 
+    #[cfg(target_os = "macos")]
     impl Drop for Channel {
         fn drop(&mut self) {
-            let _ = fs::remove_file(address());
+            let _ = std::fs::remove_file(address());
         }
     }
 
@@ -159,20 +119,31 @@ mod system {
 
     fn connect() -> io::Result<UnixDatagram> {
         let socket = UnixDatagram::unbound()?;
+        #[cfg(target_os = "linux")]
+        socket.connect_addr(&address()?)?;
+        #[cfg(target_os = "macos")]
         socket.connect(address())?;
         Ok(socket)
     }
 
-    fn address() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    fn address() -> io::Result<std::os::unix::net::SocketAddr> {
+        use std::os::linux::net::SocketAddrExt;
+        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::net::SocketAddr;
+        let user = std::fs::metadata("/proc/self")?.uid();
+        SocketAddr::from_abstract_name(format!("{NAME}-{user}"))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn address() -> std::path::PathBuf {
         std::env::temp_dir().join(NAME)
     }
 }
 
 #[cfg(windows)]
 mod system {
-    use std::ffi::OsStr;
     use std::io;
-    use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::ptr::null;
 
@@ -220,10 +191,7 @@ mod system {
     }
 
     fn event(request: Request) -> io::Result<(OwnedHandle, bool)> {
-        let name: Vec<u16> = OsStr::new(&format!(r"Local\{NAME}-{request:?}"))
-            .encode_wide()
-            .chain(Some(0))
-            .collect();
+        let name = crate::platform::wide(format!(r"Local\{NAME}-{request:?}"));
         unsafe {
             let handle = CreateEventW(null(), 0, 0, name.as_ptr());
             let is_first = GetLastError() != ERROR_ALREADY_EXISTS;

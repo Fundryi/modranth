@@ -175,25 +175,9 @@ web/loader/src/backup.ts
   From: src/features/backup/backup.ts
   Changed 2026-12-23: checks every value against the module manifests; returns changes instead of a settings object; clipboard instead of a file
 
-The window of the installer and the website use the font Schibsted Grotesk
+The window of the installer uses the font Schibsted Grotesk
 (https://github.com/schibsted/schibsted-grotesk),
 Copyright 2023 The Schibsted-Grotesk Project Authors,
 licensed under the SIL Open Font License, version 1.1.
 The text of the licence: crates/cli/src/window/ui/fonts/OFL.txt
-and docs/site/fonts/OFL.txt
-Changed 2026-12-23: two fixed weights cut from the variable font;
-for the website only the Latin letters, as WOFF2.
-
-The app on the website (docs/site/app/) is drawn by us and contains no files,
-code, styles or pictures of the Modrinth App. It uses:
-
-Inter (https://github.com/rsms/inter), version 3.19, Latin letters,
-Copyright 2016 The Inter Project Authors,
-licensed under the SIL Open Font License, version 1.1.
-The text of the licence: docs/site/app/inter-OFL.txt
-
-Icons of Lucide (https://lucide.dev), licensed under the ISC License,
-Copyright (c) Lucide Icons and Contributors, and of Feather
-(https://feathericons.com), licensed under the MIT License,
-Copyright (c) 2013-2023 Cole Bemis.
-The texts of both licences: docs/site/app/icons-LICENSE.txt
+Changed 2026-12-23: two fixed weights cut from the variable font.
