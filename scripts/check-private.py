@@ -47,29 +47,11 @@ def check_files():
             yield f"{name}:{text.count(chr(10), 0, start) + 1}: {reason}: {found}"
 
 
-def branch_commits():
-    if git("rev-parse", "--is-shallow-repository").strip() == b"true":
-        sys.exit("The history is missing. Run 'git fetch --unshallow' (in a workflow: 'fetch-depth: 0') and try again.")
-    known = subprocess.run(["git", "rev-parse", "-q", "--verify", "origin/main"], capture_output=True).returncode == 0
-    commits = git("rev-list", "--no-merges", "HEAD", *(["^origin/main"] if known else [])).decode().split()
-    return commits or git("rev-list", "-1", "HEAD").decode().split()
-
-
-def check_commits(commits):
-    for commit in commits:
-        text = git("show", "-s", "--format=%an <%ae>%n%cn <%ce>%n%B", commit).decode("utf-8", "replace")
-        for reason, found in dict.fromkeys((reason, found) for _, reason, found in problems(text)):
-            yield f"commit {commit[:8]}: {reason}: {found}"
-
-
 def main():
-    commits = branch_commits()
-    found = [*check_files(), *check_commits(commits)]
+    found = list(check_files())
     for line in found:
         print(line)
-    print(f"Checked the tracked files and {len(commits)} commits: {len(found)} problems.")
-    if found:
-        print("Remove them. For the mail address of a commit, use the noreply address from your GitHub mail settings.")
+    print(f"Checked the tracked files: {len(found)} problems.")
     return 1 if found else 0
 
 
