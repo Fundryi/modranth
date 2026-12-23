@@ -10,7 +10,7 @@ import type { Tree, TreeNode } from './tree.ts'
 const FOCUSABLE = 'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])'
 const ZOOM_STEP = 1.3
 
-export interface DialogSpec {
+interface DialogSpec {
   blur: boolean
   load(alive: () => boolean): Promise<Tree | null>
   close(): void
@@ -37,10 +37,9 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
   const depth = Math.max(-1, ...others()) + 1
   root.setAttribute('data-modal-root', '')
   root.setAttribute('data-modal-depth', String(depth))
-  root.className = 'modranth-dependencies-modal'
   root.style.setProperty('--modranth-dependencies-layer', String(119 + depth * 10))
 
-  const content = h('div', { class: 'modranth-dependencies-content flex min-h-0 flex-1' })
+  const content = h('div', { class: 'flex min-h-0 flex-1' })
   const heading = h('span', { class: 'text-2xl font-semibold text-contrast', id: 'modranth-dependencies-title' }, strings.dialogTitle)
   const panel = h(
     'div',
@@ -109,7 +108,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
     }
 
     const sorted = [...found.nodes].sort((a, b) => a.depth - b.depth || (a.type && b.type ? typeRank(a.type) - typeRank(b.type) : 0) || a.name.localeCompare(b.name))
-    const list = h('ul', { class: 'modranth-dependencies-list m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-3', 'aria-label': strings.listLabel })
+    const list = h('ul', { class: 'm-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-3', 'aria-label': strings.listLabel })
     for (const node of sorted) {
       const pick = h(
         'button',

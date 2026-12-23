@@ -1,4 +1,5 @@
 import type { AppRoute, Island, ModuleCode, ReadyApi } from '../../loader/src/api.ts'
+import { message } from '../../loader/src/message.ts'
 import { fetchDirectDependencies, fetchProjects } from './data.ts'
 import type { Dependency, Project } from './data.ts'
 import { createDialog } from './dialog.ts'
@@ -22,8 +23,6 @@ interface Card {
   projects: Map<string, Project>
   expanded: boolean
 }
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 let facts: () => Record<string, unknown> = () => ({})
 

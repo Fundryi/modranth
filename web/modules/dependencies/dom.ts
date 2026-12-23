@@ -1,11 +1,11 @@
-type Attributes = Record<string, string | number | boolean | ((event: Event) => void)>
+type Attributes = Record<string, string | number | ((event: Event) => void)>
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 function fill(element: Element, attributes: Attributes, children: Array<Node | string>): void {
   for (const [name, value] of Object.entries(attributes)) {
     if (typeof value === 'function') element.addEventListener(name, value)
-    else if (value !== false) element.setAttribute(name, value === true ? '' : String(value))
+    else element.setAttribute(name, String(value))
   }
   element.append(...children)
 }
