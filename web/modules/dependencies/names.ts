@@ -28,17 +28,29 @@ function breakBefore(text: string[], count: number): number {
   return last((i) => text[i] === ' ' || text[i - 1] === '-') || last((i) => /\p{Lu}/u.test(text[i]!) && /\p{Ll}/u.test(text[i - 1]!)) || count
 }
 
+function longestStart(text: string[], fits: (count: number) => boolean): number {
+  if (fits(text.length)) return text.length
+  let low = 1
+  let high = text.length - 1
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (fits(middle)) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
 export function wrapName(text: string, size: number, weight: number, room: number, measure: Measure): Name {
+  const start = (count: number) => rest.slice(0, count).join('').trimEnd()
   const fits = (part: string) => measure(part, size, weight) <= room
   const lines: string[] = []
   let rest = Array.from(text.trim())
   while (rest.length > 0 && lines.length < MAX_LINES) {
-    let count = rest.length
-    while (count > 1 && !fits(rest.slice(0, count).join('').trimEnd())) count--
+    let count = longestStart(rest, (n) => fits(start(n)))
     if (count < rest.length) {
       if (lines.length === MAX_LINES - 1) {
-        while (count > 1 && !fits(`${rest.slice(0, count).join('').trimEnd()}…`)) count--
-        lines.push(`${rest.slice(0, count).join('').trimEnd()}…`)
+        while (count > 1 && !fits(`${start(count)}…`)) count--
+        lines.push(`${start(count)}…`)
         return finish(true)
       }
       count = breakBefore(rest, count)

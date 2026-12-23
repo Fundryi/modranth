@@ -64,7 +64,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
 
 ## Modules

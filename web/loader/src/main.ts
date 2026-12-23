@@ -199,6 +199,7 @@ function run(win: Window, rawFacts: unknown): void {
   let updated: string | null = null
   let page: Page | null = null
   let place: Place | null = null
+  const updates = autoUpdate(win, rawFacts)
   const actions: PanelActions = {
     model: () => ({
       versions: `${BUNDLE_VERSION}${facts.hookVersion === BUNDLE_VERSION ? '' : `, loader ${facts.hookVersion},`} in Modrinth App ${facts.appVersion}`,
@@ -240,7 +241,8 @@ function run(win: Window, rawFacts: unknown): void {
       store.set(KEY.runStockOnce, '1')
       win.location.assign('/')
     },
-    reset() {
+    async reset() {
+      if (updates && !updates.on) await updates.set(true).catch(() => {})
       store.clearForReload()
       reload()
     },
@@ -269,7 +271,7 @@ function run(win: Window, rawFacts: unknown): void {
     groups,
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
-    autoUpdate: autoUpdate(win, rawFacts),
+    autoUpdate: updates,
     note: updated,
     openLink,
     os: facts.os,
