@@ -1,18 +1,18 @@
 # modranth
 
-Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. Windows and Linux work, macOS is planned.
+Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. It runs on Windows and Linux (x64 and ARM) and on macOS.
 
 ## Layout
 
 | Path | Content |
 |---|---|
 | `crates/` | Rust: the installer and the hook per platform |
-| `web/` | The script loaded into the app: loader and modules |
+| `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/` |
 | `scripts/` | Building the program |
 | `docs/` | How it works (`DESIGN.md`) and the pictures of the readme |
-| `.github/` | Issue forms, the check of every pull request, and the daily look for new upstream versions |
+| `.github/` | Issue forms, security policy, the check of every pull request, the macOS package, and the daily look for new upstream versions |
 
-Not in Git: `release/` (only the finished programs, one file per system, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
+Not in Git: `release/` (only the finished programs, one file per system and processor, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
 
 ## What belongs in this repository
 
@@ -34,7 +34,7 @@ Treat every tracked file as published.
 - No resident process: no service, scheduled task, login item, file watcher or tray helper. Our code runs inside the app's own process, or as a short-lived process when the user starts the app or when an update is installed.
 - After the app updates itself, the next start detects that the copy is unpatched or changed and re-applies, automatically or after asking, as the user set it. This holds for every start route: shortcut, `modrinth://` link, `.mrpack` file, the updater's relaunch.
 - Modifying the app's own program files is allowed. The user can always return to the stock app.
-- The patcher never modifies user data of the Modrinth App: profiles, worlds, accounts, the database, files in the app data folder, and the app's own `localStorage` keys and feature flags. Our own settings live in the webview's `localStorage` under the `modranth:` prefix.
+- The patcher never modifies user data of the Modrinth App: profiles, worlds, accounts, the database, files in the app data folder, and the app's own `localStorage` keys and feature flags. Our own settings live in the webview's `localStorage` under the `modranth:` prefix; what the hook or the installer has to know is a file in modranth's own folder.
 - Removing something also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and no flicker where it appears first and vanishes after. The surrounding layout must look as if the element never existed; where the app has its own layout for that case (a Modrinth+ account sees no ads), that layout is the target. A strategy that cannot reach this is not a complete result and is not used.
 - Promotion modules change local display only. They never fake an account state and never call anything that writes to Modrinth's servers.
 - Prefer a real run over test code. Add a test only for anchor matching and for parsing of formats owned by upstream.

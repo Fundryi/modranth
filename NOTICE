@@ -8,9 +8,13 @@ Upstream commit of every file below (version 2.7.1):
 c73a5fd03da4a996ee711a7475ba097081285c3c
 Date of our changes: 2026-12-21 to 2026-12-23
 
+The window of the finished programs is drawn by Slint (https://slint.dev),
+used under the GNU General Public License, version 3. The command
+"modranth licenses" shows the licence texts of everything in a program.
+
 web/modules/gallery-background/index.ts
   From: src/components/project/GalleryBackground.vue
-  Changed 2026-12-21: plain DOM instead of Vue; featured image only; checks the image address; fades out on scroll
+  Changed 2026-12-21: plain DOM instead of Vue; featured image only; checks the image address; fades out on scroll; 2026-12-23: reads version 3 of the public interface
 
 web/modules/gallery-background/banner.css
   From: src/components/project/GalleryBackground.vue
@@ -92,7 +96,7 @@ web/modules/project-cards/data.ts
 
 web/modules/activity/index.ts
   From: src/components/project/ActivitySparkline.vue
-  Changed 2026-12-21: plain SVG in the project header of the desktop app; text for screen readers
+  Changed 2026-12-21: plain SVG in the project header of the desktop app; text for screen readers; 2026-12-23: reads version 3 of the public interface
 
 web/modules/activity/releases.ts
   From: src/features/activity/releases.ts
@@ -124,7 +128,11 @@ web/modules/themes/presets.ts
 
 web/modules/themes/options.ts
   From: src/features/accent-color/contrast.ts
-  Changed 2026-12-21: surface colours reused in an own option view
+  Changed 2026-12-23: own option view; warns about an accent colour that is hard to read on the current surface
+
+web/loader/src/ui/tile.ts
+  From: src/features/accent-color/contrast.ts
+  Changed 2026-12-23: only the surface colours of the app's own themes, for small samples drawn as SVG
 
 web/modules/themes/css.ts
   From: src/features/themes/themes.ts
