@@ -3,7 +3,9 @@ set -euo pipefail
 
 if [ $# -gt 1 ] || [ "${1:-}" = --help ]; then
     echo 'Usage: scripts/package-linux.sh [cargo target folder]
-  MODRANTH_BUNDLE=<file>  take this modranth.js instead of building web/ (needs node and npm)'
+  MODRANTH_BUNDLE=<file>   take this modranth.js instead of building web/ (needs node and npm)
+  MODRANTH_PROGRAM=<file>  build nothing and pack this program
+Building needs zig and cargo-zigbuild, so that the program also starts on older systems.'
     exit 2
 fi
 for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
@@ -16,17 +18,60 @@ done
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 target_dir=$(realpath -m "${1:-$root/target/package-linux}")
 target=x86_64-unknown-linux-gnu
+built_for=2.28
+oldest_app_system=2.39
+asset=modranth-linux-x64
 cargo_home=${CARGO_HOME:-$HOME/.cargo}
 cd "$root"
 
-build() {
-    local package=$1 flags
-    shift
-    printf -v flags '%s\x1f' "$@" "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth"
-    CARGO_ENCODED_RUSTFLAGS=${flags%$'\x1f'} cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$package"
+highest_glibc() {
+    grep -aoE 'GLIBC_2\.[0-9]+' "$1" | sort -uV | tail -n 1 | cut -d_ -f2
 }
 
-build hook-linux
+check() {
+    local file=$1 needs private
+    needs=$(highest_glibc "$file")
+    if [ "$(printf '%s\n' "$needs" "$oldest_app_system" | sort -V | tail -n 1)" != "$oldest_app_system" ]; then
+        echo "$file needs glibc $needs, the Modrinth App runs from $oldest_app_system on" >&2
+        exit 1
+    fi
+    for private in "$root" "$HOME" "$cargo_home"; do
+        if grep -qaF -- "$private" "$file"; then
+            echo "$file contains a local path" >&2
+            exit 1
+        fi
+    done
+    echo "$(basename "$file") needs at least glibc $needs."
+}
+
+pack() {
+    local folder=$target_dir/pack archive=$root/release/$asset.tar.gz
+    check "$1"
+    mkdir -p "$folder" "$root/release"
+    install -m 755 "$1" "$folder/$asset"
+    tar -C "$folder" --owner=0 --group=0 --numeric-owner -cf - "$asset" | gzip -9n > "$archive"
+    ls -l "$archive"
+}
+
+if [ -n "${MODRANTH_PROGRAM:-}" ]; then
+    pack "$MODRANTH_PROGRAM"
+    exit
+fi
+
+for tool in zig cargo-zigbuild; do
+    if ! command -v "$tool" > /dev/null; then
+        echo "$tool is missing. CONTRIBUTING.md says how to get it." >&2
+        exit 1
+    fi
+done
+
+build() {
+    local command=$1 triple=$2 package=$3 flags
+    printf -v flags '%s\x1f' "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth"
+    CARGO_ENCODED_RUSTFLAGS=${flags%$'\x1f'} cargo "$command" --release --locked --target "$triple" --target-dir "$target_dir" -p "$package"
+}
+
+build build "$target" hook-linux
 if [ -z "${MODRANTH_BUNDLE:-}" ]; then
     [ -d web/node_modules ] || npm ci --prefix web
     npm run build --prefix web
@@ -36,6 +81,7 @@ built=$target_dir/$target/release
 parts=$target_dir/parts
 mkdir -p "$parts"
 cp "$built/libhook_linux.so" "$parts/hook"
+check "$parts/hook"
 cp "${MODRANTH_BUNDLE:-web/dist/modranth.js}" "$parts/modranth.js"
 packages=(-p modranth-cli -p hook-linux)
 
@@ -66,16 +112,5 @@ crates=$(cargo tree --locked --target "$target" -e normal --prefix none --format
 } > "$parts/LICENSES.txt"
 
 export MODRANTH_PARTS=$parts
-build modranth-cli -Ctarget-feature=+crt-static
-
-file=$root/release/modranth-linux-x64
-mkdir -p "$root/release"
-install -m 755 "$built/modranth" "$file"
-for private in "$root" "$HOME" "$cargo_home"; do
-    if grep -qaF -- "$private" "$file"; then
-        echo "$file contains a local path" >&2
-        exit 1
-    fi
-done
-echo "The app needs at least $(grep -aoE 'GLIBC_2\.[0-9]+' "$parts/hook" | sort -uV | tail -n 1)."
-ls -l "$file"
+build zigbuild "$target.$built_for" modranth-cli
+pack "$built/modranth"
