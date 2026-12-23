@@ -74,7 +74,7 @@ export function createBell(onClick: () => void): { button: HTMLButtonElement; se
     setCount(count) {
       node.setAttribute('aria-label', strings.bell(count))
       node.querySelector('.modranth-notifications-count')?.remove()
-      if (count) node.append(el('span', 'modranth-notifications-count bg-brand font-bold', count > 9 ? '9+' : String(count)))
+      if (count) node.append(el('span', 'modranth-notifications-count bg-brand font-bold', count > 99 ? '99+' : String(count)))
     },
   }
 }
