@@ -12,7 +12,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::aside_path;
 use crate::platform::{self, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{TEST_BUILD, UPDATE_KEYS, VERSION, is_newer};
+use crate::release::{TEST_BUILD, VERSION, is_newer};
 use crate::update;
 
 pub const FOLDER: &str = "self-update";
@@ -107,12 +107,7 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
     if unfinished || is_newer(VERSION, &record.modranth_version) {
         let _ = place();
     }
-    if UPDATE_KEYS.is_empty() {
-        return Err(Failure::new(
-            Code::ReleaseFiles,
-            "This program holds no key to check a new version with, so it does not look for one.",
-        ));
-    }
+    update::check_keys()?;
     let newest = update::newest()?;
     if !is_newer(&newest, VERSION) {
         return Ok(format!("modranth is up to date ({VERSION})."));

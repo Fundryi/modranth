@@ -83,32 +83,44 @@ pub fn newest() -> Result<String, Failure> {
         })
 }
 
+pub fn check_keys() -> Result<(), Failure> {
+    if !UPDATE_KEYS.is_empty() {
+        return Ok(());
+    }
+    Err(Failure::new(
+        Code::ReleaseFiles,
+        format!(
+            "This modranth cannot check whether a new version is genuine, so it does not install one.\n\
+             Download the new version yourself: {RELEASES}/latest\n{UNCHANGED}"
+        ),
+    ))
+}
+
 pub fn download(
     version: &str,
     folder: &Path,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, Failure> {
+    check_keys()?;
     let asset = folder.join(ASSET);
     let program = folder.join(PROGRAM_FILE);
     let url = format!("{RELEASES}/download/v{version}/{ASSET}");
     http::save(&url, &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
-    if !UPDATE_KEYS.is_empty() {
-        let signature = folder.join("signature");
-        http::save(
-            &format!("{url}.minisig"),
-            &signature,
-            SIGNATURE_LIMIT,
-            cancelled,
-        )
-        .map_err(failure)?;
-        if !is_signed(&asset, &signature, version)? {
-            return Err(Failure::new(
-                Code::ReleaseFiles,
-                format!(
-                    "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
-                ),
-            ));
-        }
+    let signature = folder.join("signature");
+    http::save(
+        &format!("{url}.minisig"),
+        &signature,
+        SIGNATURE_LIMIT,
+        cancelled,
+    )
+    .map_err(failure)?;
+    if !is_signed(&asset, &signature, version)? {
+        return Err(Failure::new(
+            Code::ReleaseFiles,
+            format!(
+                "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+            ),
+        ));
     }
     platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
         Failure::new(
