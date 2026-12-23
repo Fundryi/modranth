@@ -20,7 +20,13 @@ mod other {
 
     pub fn leave_own_console() {}
 
-    pub fn apply_look(_ui: &MainWindow) {}
+    pub fn apply_look(ui: &MainWindow) {
+        let animations = platform::hidden_command("gsettings")
+            .args(["get", "org.gnome.desktop.interface", "enable-animations"])
+            .output();
+        let still = animations.is_ok_and(|answer| answer.stdout.starts_with(b"false"));
+        ui.global::<Theme>().set_motion(!still);
+    }
 
     pub fn use_sharp_icon(_ui: &MainWindow) {}
 
