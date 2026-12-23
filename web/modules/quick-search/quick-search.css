@@ -95,6 +95,17 @@
 }
 .modranth-quick-search-option[aria-selected='true'] {
   background: var(--surface-4);
+  box-shadow: inset 0 0 0 1px var(--surface-5);
+}
+.modranth-quick-search-option .truncate {
+  line-height: 1.25;
+}
+.modranth-quick-search-names {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.modranth-quick-search-status:empty {
+  padding: 0;
 }
 .modranth-quick-search-lead {
   display: flex;

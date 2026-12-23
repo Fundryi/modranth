@@ -93,7 +93,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     placeholder: strings.placeholder,
     'aria-label': strings.title,
     'aria-autocomplete': 'list',
-    'aria-expanded': 'true',
+    'aria-expanded': 'false',
     'aria-controls': 'modranth-quick-search-list',
     autocomplete: 'off',
     spellcheck: 'false',
@@ -123,7 +123,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     input.focus()
   })
   const recentHead = el('div', 'modranth-quick-search-head flex items-center justify-between gap-2 px-3', {}, [el('span', 'text-sm font-semibold text-secondary', {}, [strings.recent]), clearRecent])
-  const status = el('p', 'm-0 px-3 py-2 text-sm text-secondary', { role: 'status' })
+  const status = el('p', 'modranth-quick-search-status m-0 px-3 py-2 text-sm text-secondary', { role: 'status' })
   const list = el('div', 'flex flex-col', { id: 'modranth-quick-search-list', role: 'listbox', 'aria-label': strings.results })
   const panel = el('div', 'modranth-quick-search-panel flex flex-col gap-3 bg-bg-raised rounded-2xl border border-surface-5 p-4', { role: 'dialog', 'aria-modal': 'true', 'aria-label': strings.title }, [
     field,
@@ -214,7 +214,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       content: [
         el('span', 'modranth-quick-search-lead', {}, [icon('recent', 'size-5 shrink-0 text-secondary')]),
         el('span', 'min-w-0 truncate font-semibold text-contrast', {}, [label]),
-        ...(recent.text && names.length ? [el('span', 'min-w-0 flex-1 truncate text-sm text-secondary', {}, [names.join(', ')])] : []),
+        ...(recent.text && names.length ? [el('span', 'modranth-quick-search-names truncate text-sm text-secondary', {}, [names.join(', ')])] : []),
       ],
       run: () => restore(recent),
       removeLabel: strings.remove(label),
@@ -253,8 +253,9 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       selected = first && !(first.isProject && !settled) ? first.key : null
     }
     recentHead.hidden = !recents.length
-    status.textContent = idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length ? strings.noResults : ''
-    status.hidden = !status.textContent
+    const message = idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length ? strings.noResults : ''
+    if (status.textContent !== message) status.textContent = message
+    input.setAttribute('aria-expanded', String(rows.length > 0))
     list.replaceChildren(
       ...rows.map((row, index) => {
         const option = el('div', 'modranth-quick-search-option flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-3 py-2', { role: 'option', id: `modranth-quick-search-option-${index}`, 'data-key': row.key }, row.content)

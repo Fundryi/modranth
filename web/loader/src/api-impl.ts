@@ -271,6 +271,21 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
   const label = `${owner.module}/${owner.strategy}`
   const rootClasses = new Set<string>()
   const report = (text: string) => services.report(`${owner.module}: ${text}`)
+  const onSettingChange = (name: string, fn: () => void) => {
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ module?: string; option?: string } | null>).detail
+      if (detail?.module !== owner.module || detail.option !== name) return
+      try {
+        fn()
+      } catch (e) {
+        report(`option ${name} not applied (${message(e)})`)
+      }
+    }
+    services.win.addEventListener(OPTION_EVENT, onChange)
+    const stop = () => services.win.removeEventListener(OPTION_EVENT, onChange)
+    add(stop)
+    return stop
+  }
   const failedLoads = new Set<string>()
   const client = () => services.vue.rootProvide<AppClient>(CLIENT_KEY)
   const send = async (name: string, request: () => unknown): Promise<unknown> => {
@@ -374,20 +389,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     publicApi: services.publicApi,
     onOption(option: string, fn: () => void): () => void {
       declaredOption(owner, option)
-      const onChange = (event: Event) => {
-        const detail = (event as CustomEvent<{ module?: string; option?: string } | null>).detail
-        if (detail?.module !== owner.module || detail.option !== option) return
-        try {
-          fn()
-        } catch (e) {
-          report(`option ${option} not applied (${message(e)})`)
-        }
-      }
-      services.win.addEventListener(OPTION_EVENT, onChange)
-      const stop = () => services.win.removeEventListener(OPTION_EVENT, onChange)
-      add(stop)
-      return stop
+      return onSettingChange(option, fn)
     },
+    onStored: onSettingChange,
     stored<T>(key: string): T | null {
       const text = services.store.get(optionKey(owner.module, key))
       if (text === null) return null
