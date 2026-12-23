@@ -1,4 +1,8 @@
-{
+if (!self.document) {
+  new OffscreenCanvas(1, 1).getContext('webgl2')
+  postMessage(true)
+} else {
+  const own = document.currentScript.src
   const GLYPHS = {
     '.': '2727', "'": '2122', '`': '1122', ',': '2628', '-': '1434', ':': '2323 2727', '_': '0848', '~': '0514243544', '"': '1113 3133',
     '^': '032143', ';': '2323 2628', '!': '2125 2727', '=': '0343 0545', '+': '0444 2226', '*': '0242 0345 4305 2125', '/': '4008', '\\': '0048',
@@ -21,7 +25,6 @@
   const COLORS = ['paper', 'flake']
   const VALUES = ['exposure', 'flakes', 'petals', 'embers']
   const linear = (v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  const luminance = (r, g, b) => 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255)
   const channels = (css) => (css.match(/[\d.]+/g) || [0, 0, 0]).map(Number)
   const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
   const palette = (line, scene) => {
@@ -68,6 +71,7 @@ uniform vec4 uPointer;
 uniform vec3 uColors[${scene.names.length}];
 uniform float uValues[${scene.values.length}];
 uniform float uDay;
+uniform vec3 uPage;
 out vec4 outColor;
 float spark=0.;
 ${scene.names.map((n, i) => `#define c_${n} uColors[${i}]`).join('\n')}
@@ -80,16 +84,15 @@ void main(){
   int row=plain?uRange.x+f.y:uGrid.z+((tor-uGrid.z)%uGrid.y+uGrid.y)%uGrid.y;
   if(row<uRange.x||row>=uRange.y)discard;
   float room=texelFetch(uMask,ivec2(plain?f.x:f.x/2,row),0).r;
-  if(room<.002)discard;
+  if(room<.01)discard;
   vec2 at=plain?vec2(float(f.x)+.5,float(row)+.5):vec2((float(f.x)+uJitter.x)*.5,float(row)+(float(band)+uJitter.y)/3.);
-  vec3 c=max(scene(at*uCell.xy-vec2(0.,uView.z),plain?ivec2(f.x*2,row*3):ivec2(f.x,row*3+band),smoothstep(.55,1.,room)),0.);
+  vec3 c=max(scene(at*uCell.xy-uCell.zw*vec2(1.,0.)-vec2(0.,uView.z),plain?ivec2(f.x*2,row*3):ivec2(f.x,row*3+band),1.),0.);
   c=1.-exp(-c*exposure);
   c=pow(c,vec3(1./2.2));
   c=mix(c,c*c*(3.-2.*c),.55*(1.-uDay));
   if(plain){
     vec3 paper=pow(c_paper,vec3(1./2.2));
-    if(uDay<.5)c=max(c*(.44+.4*lum(c)),paper*.5)*pow(1./(1.+pow(lum(c),2.2)*(1./(room*room)-1.)),1./2.2);
-    else c=mix(mix(paper,c,.62),paper,min(.92,(1.-room)/.9));
+    c=mix(uPage,uDay<.5?max(c*(.44+.4*lum(c)),paper*.5):mix(paper,c,.62),room);
     spark=1.;
   }
   outColor=vec4(c,spark);
@@ -121,7 +124,7 @@ void main(){
   int row=uGrid.z+((f.y-uGrid.z)%uGrid.y+uGrid.y)%uGrid.y;
   vec2 m=texelFetch(uMask,ivec2(f.x,row),0).rg;
   if(row<uRange.x||row>=uRange.y)discard;
-  if(m.r<.002){outColor=vec4(0.,0.,0.,1.);return;}
+  if(m.r<.01){outColor=vec4(0.,0.,0.,1.);return;}
   vec3 s[6];float l[6];float star=0.;vec3 sum=vec3(0.);float mean=0.,weight=0.;vec3 strong=vec3(0.);
   for(int i=0;i<6;i++){
     vec4 e=texelFetch(uScene,ivec2(f.x*2+(i&1),(i/2)*uGrid.y+f.y),0);
@@ -149,7 +152,7 @@ void main(){
   }
   if(uKeep>0.&&kept<best+uKeep)glyph=last;
   if(star>.05)glyph=uCount+(star>.75?2:star>.4?1:0);
-  if(uFall.x+uFall.y+uFall.z>.01&&m.r>.8){
+  if(uFall.x+uFall.y+uFall.z>.01&&m.r>.4){
     vec2 p=(vec2(f.x,row)+.5)*uCell.xy-vec2(0.,uCell.z);
     for(int i=0;i<3;i++){
       float fi=float(i);
@@ -174,7 +177,7 @@ void main(){
 uniform sampler2D uCells,uMask,uAtlas;
 uniform ivec4 uGrid;
 uniform ivec4 uPixel;
-uniform vec3 uPaper;
+uniform vec3 uPaper,uPage;
 uniform float uDay;
 uniform int uCount;
 uniform ivec2 uRange,uOwn;
@@ -187,7 +190,7 @@ void main(){
   vec4 s=texelFetch(uCells,ivec2(c.x,row%uGrid.y),0);
   float a=texelFetch(uAtlas,ivec2(int(s.a*255.+.5)*uPixel.x+q.x,q.y),0).r;
   if(row<uOwn.x||row>=uOwn.y)discard;
-  if(room<.002||row<uRange.x||row>=uRange.y){outColor=vec4(uPaper,1.);return;}
+  if(room<.01||row<uRange.x||row>=uRange.y){outColor=vec4(uPage,1.);return;}
   vec3 ground,ink,under=s.rgb;
   if(int(s.a*255.+.5)>=uCount){
     for(int i=1;i<4;i++){
@@ -200,19 +203,13 @@ void main(){
     ground=mix(uPaper*.55,under,.36)*smoothstep(-.12,.10,lum(under)+.02);
     ground=max(ground,uPaper*(1.-smoothstep(.0,.2,lum(under)))*.9);
     ink=min(s.rgb*1.42+.035,vec3(1.));
-    float dim=pow(1./(1.+pow(lum(ink),2.2)*(1./(room*room)-1.)),1./2.2);
-    ink*=dim;ground*=dim;
   }else{
     ground=mix(uPaper,under,.66);
     float grey=lum(s.rgb);
     ink=clamp(mix(vec3(grey),s.rgb,1.35),0.,1.);
     ink=ink*(.30+.34*ink);
-    vec3 white=pow(uPaper,vec3(2.2));
-    float lift=min(.92,(1.-room)/.9);
-    ink=pow(mix(pow(ink,vec3(2.2)),white,lift),vec3(1./2.2));
-    ground=pow(mix(pow(ground,vec3(2.2)),white,lift),vec3(1./2.2));
   }
-  outColor=vec4(mix(ground,ink,a),1.);
+  outColor=vec4(mix(uPage,mix(ground,ink,a),room),1.);
 }
 `
   const SPARK_VERT = `#version 300 es
@@ -253,7 +250,7 @@ void main(){
   a*=vTint.a;
   float page=(uCellPx.w-gl_FragCoord.y)+uScreen.z*uCellPx.z;
   float room=texelFetch(uMask,min(ivec2(int(gl_FragCoord.x/uStep.x),int(page/uStep.y)),textureSize(uMask,0)-1),0).r;
-  if(room>.002)a*=smoothstep(.55,1.,room);
+  if(room<.002)a=0.;
   outColor=vec4(vTint.rgb*a,a);
 }`
 
@@ -349,7 +346,7 @@ void main(){
     const ground = document.createElement('canvas')
     ground.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated'
     ground.width = ground.height = 1
-    let bareGround = false
+    let boxes = []
     holder.append(ground, canvas)
 
     const sections = []
@@ -469,23 +466,21 @@ void main(){
         ground.width = cols; ground.height = docRows
         ground.style.width = cols * cw / dpr + 'px'
         ground.style.height = docRows * ch / dpr + 'px'
-        bareGround = true
       }
       const scroll = scrollY
-      for (const s of sections) { const r = s.el.getBoundingClientRect(); s.y0 = r.top + scroll; s.h0 = r.height }
-      sections.sort((a, b) => a.y0 - b.y0)
-      sections.forEach((s, i) => {
-        s.top = i ? s.y0 : 0
-        s.bottom = i + 1 < sections.length ? sections[i + 1].y0 : height
-        s.r0 = i ? Math.round(s.top * dpr / ch) : 0
-        s.r1 = i + 1 < sections.length ? Math.round(s.bottom * dpr / ch) : docRows
+      boxes = panels()
+      for (const s of sections) {
+        const r = s.el.getBoundingClientRect(), under = s.scene.below && s.el.querySelector(s.scene.below)
+        s.left = r.left; s.wide = r.width
+        s.top = (under ? under.getBoundingClientRect().bottom : r.top) + scroll
+        s.bottom = r.bottom + scroll
+        s.r0 = Math.max(0, Math.ceil(s.top * dpr / ch)); s.r1 = Math.min(docRows, Math.ceil(s.bottom * dpr / ch))
+        const on = boxes.filter((b) => b[3] > s.top && b[1] < s.bottom && b[2] > s.left && b[0] < s.left + s.wide)
+        const main = on.reduce((a, b) => !a || b[3] - b[1] > a[3] - a[1] ? b : a, null)
+        s.free = main ? { left: main[0] - s.left, right: s.left + s.wide - main[2], strip: s.bottom - Math.max(...on.map((b) => b[3])) } : { left: s.wide, right: s.wide, strip: s.bottom - s.top }
         s.stale = s.repaint = s.bare = true
-      })
-      if (bareGround) {
-        const g = ground.getContext('2d')
-        for (const s of sections) { g.fillStyle = `rgb(${color(s, 'paper').map((v) => Math.round(v * 255))})`; g.fillRect(0, s.r0, cols, s.r1 - s.r0) }
-        bareGround = false
       }
+      sections.sort((a, b) => a.top - b.top)
       dirtyMask = true
       freshFrom = 0; freshTo = docRows
     }
@@ -500,68 +495,39 @@ void main(){
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, docRows, gl.RG, gl.UNSIGNED_BYTE, mask.data)
     }
 
-    function textBoxes() {
-      const back = luminance(...paper.map((v) => v * 255))
+    function panels() {
       const boxes = []
       for (const el of clear) {
         if (!el.isConnected) continue
-        const style = getComputedStyle(el)
-        if (style.visibility === 'hidden' || style.display === 'none') continue
-        const fill = channels(style.backgroundColor)
-        const solid = fill.length < 4 ? style.backgroundColor !== 'transparent' : fill[3] > 0.98
-        if (solid && !el.matches('a,button')) {
-          const r = el.getBoundingClientRect()
-          const round = Math.max(...['TopLeft', 'BottomRight'].map((k) => parseFloat(style['border' + k + 'Radius']) || 0)) / 3
-          boxes.push([r.left + round, r.top + scrollY + round, r.right - round, r.bottom + scrollY - round, 0])
-          continue
-        }
-        const buttons = [el, ...el.querySelectorAll('a,button')].filter((b) => {
-          if (b === el && !el.matches('a,button')) return false
-          const f = channels(getComputedStyle(b).backgroundColor)
-          return f.length === 3 || f[3] > 0.98
-        })
-        for (const b of buttons) {
-          const r = b.getBoundingClientRect(), l = luminance(...channels(getComputedStyle(b).backgroundColor))
-          const code = l > back ? Math.sqrt(Math.min(0.12, Math.max(back, (l + 0.05) / 3.4 - 0.05))) : 1 - Math.min(0.86, Math.max(0.5, (l + 0.05) * 3.6))
-          if (r.width) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255), 36])
-        }
-        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-        const range = document.createRange()
-        while (walk.nextNode()) {
-          const node = walk.currentNode
-          if (!node.data.trim() || buttons.some((b) => b.contains(node))) continue
-          const c = channels(getComputedStyle(node.parentElement).color)
-          const lt = luminance(c[0], c[1], c[2])
-          const code = light.matches ? 1 - Math.min(0.8, Math.max(0.42, (lt + 0.05) * 4.9 - 0.05)) : Math.sqrt(Math.min(0.062, Math.max(back, (lt + 0.05) / 4.6 - 0.05)))
-          range.selectNodeContents(node)
-          for (const r of range.getClientRects()) if (r.width > 2 && r.height > 2) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255)])
-        }
+        const style = getComputedStyle(el), fill = channels(style.backgroundColor)
+        if (style.visibility === 'hidden' || (fill.length > 3 && fill[3] < 0.98)) continue
+        const r = el.getBoundingClientRect(), round = (parseFloat(style.borderTopLeftRadius) || 0) / 3
+        if (r.width && r.height) boxes.push([r.left + round, r.top + scrollY + round, r.right - round, r.bottom + scrollY - round])
       }
       return boxes
     }
 
-    function readMask(boxes = textBoxes()) {
+    function readMask() {
       dirtyMask = false
-      const cwCss = cw / dpr, chCss = ch / dpr
+      const w = cw / dpr, h = ch / dpr
       const data = new Uint8Array(cols * docRows * 2)
-      for (let i = 0; i < data.length; i += 2) data[i] = 255
-      for (const [x0, y0, x1, y1, cap, hold = 9] of boxes) {
-        if (!cap) {
-          const a = Math.max(0, Math.ceil(x0 / cwCss)), b = Math.min(cols, Math.floor(x1 / cwCss)), c = Math.max(0, Math.ceil(y0 / chCss)), d = Math.min(docRows, Math.floor(y1 / chCss))
-          for (let y = c; y < d; y++) for (let x = a; x < b; x++) data[(y * cols + x) * 2] = 0
-          continue
+      for (const s of sections) {
+        const [top, right, bottom, left] = s.scene.fade || [0, 0, 44, 0]
+        const x0 = Math.max(0, Math.round(s.left / w)), x1 = Math.min(cols, Math.ceil((s.left + s.wide) / w))
+        const across = new Float32Array(cols)
+        for (let x = x0; x < x1; x++) {
+          const at = (x + 0.5) * w - s.left
+          across[x] = (left ? smooth(at / left) : 1) * (right ? smooth((s.wide - at) / right) : 1)
         }
-        const soft = 104
-        const a = Math.max(0, Math.floor((x0 - soft) / cwCss)), b = Math.min(cols, Math.ceil((x1 + soft) / cwCss)), c = Math.max(0, Math.floor((y0 - soft) / chCss)), d = Math.min(docRows, Math.ceil((y1 + soft) / chCss))
-        for (let y = c; y < d; y++) for (let x = a; x < b; x++) {
-          const mx = (x + 0.5) * cwCss, my = (y + 0.5) * chCss
-          const dx = Math.max(x0 - mx, 0, mx - x1), dy = Math.max(y0 - my, 0, my - y1)
-          const far = dx * dx + dy * dy
-          if (far >= soft * soft) continue
-          const k = far < hold * hold ? 0 : smooth((Math.sqrt(far) - hold) / (soft - hold))
-          const v = Math.round(cap + (255 - cap) * k), at = (y * cols + x) * 2
-          if (v < data[at]) data[at] = v
+        for (let y = s.r0; y < s.r1; y++) {
+          const at = (y + 0.5) * h
+          const k = (top ? smooth((at - s.top) / top) : 1) * (bottom ? smooth((s.bottom - at) / bottom) : 1)
+          for (let x = x0; x < x1; x++) data[(y * cols + x) * 2] = Math.max(3, Math.round(255 * k * across[x]))
         }
+      }
+      for (const [x0, y0, x1, y1] of boxes) {
+        const a = Math.max(0, Math.ceil(x0 / w)), b = Math.min(cols, Math.floor(x1 / w)), d = Math.min(docRows, Math.floor(y1 / h))
+        for (let y = Math.max(0, Math.ceil(y0 / h)); y < d; y++) for (let x = a; x < b; x++) data[(y * cols + x) * 2] = 1
       }
       starsInto(data, 255)
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
@@ -595,7 +561,7 @@ void main(){
       return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
     }
     const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
-    const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, day: light.matches, at: (n) => value(s, n) })
+    const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, free: s.free, day: light.matches, at: (n) => value(s, n) })
 
     function ready4(s) {
       const p = s.program
@@ -607,10 +573,11 @@ void main(){
       gl.uniform1i(p.at('uMask'), 0)
       gl.uniform1i(p.at('uNoise'), 9)
       gl.uniform4i(p.at('uGrid'), cols, rows, base, 0)
-      gl.uniform4f(p.at('uCell'), cw / dpr, ch / dpr, 0, 0)
-      gl.uniform4f(p.at('uView'), width, vh, s.top, s.bottom - s.top)
+      gl.uniform4f(p.at('uCell'), cw / dpr, ch / dpr, s.left, 0)
+      gl.uniform4f(p.at('uView'), s.wide, vh, s.top, s.bottom - s.top)
+      gl.uniform3f(p.at('uPage'), ...paper)
       gl.uniform1f(p.at('uTime'), clock)
-      gl.uniform4f(p.at('uPointer'), pointer.x, pointer.y - s.top, pointer.on, 0)
+      gl.uniform4f(p.at('uPointer'), pointer.x - s.left, pointer.y - s.top, pointer.on, 0)
       const n = s.scene.names.length * 3
       gl.uniform3fv(p.at('uColors'), s.look.subarray(0, n))
       gl.uniform1fv(p.at('uValues'), s.scene.values.map((v) => value(s, v)))
@@ -684,7 +651,10 @@ void main(){
       flip = 1 - flip
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.clearColor(...paper, 1)
+      gl.clear(gl.COLOR_BUFFER_BIT)
       gl.useProgram(d.p)
+      gl.uniform3f(d.at('uPage'), ...paper)
       bind(0, mask.t); bind(1, targets.cells[flip].t); bind(2, atlas.t)
       gl.uniform1i(d.at('uMask'), 0); gl.uniform1i(d.at('uCells'), 1); gl.uniform1i(d.at('uAtlas'), 2)
       gl.uniform4i(d.at('uGrid'), cols, rows, base, 0)
@@ -879,7 +849,7 @@ void main(){
       const spots = back ? landed.slice() : []
       if (!back && !light.matches) {
         const limit = Math.min(docRows, Math.floor((top + Math.min(vh * 0.62, 620)) / chCss)), from = Math.max(0, Math.floor(top / chCss))
-        for (let tries = 0; tries < 900 && spots.length < 70; tries++) {
+        for (let tries = 0; tries < 900 && spots.length < 40; tries++) {
           const x = Math.floor(Math.random() * cols), y = from + Math.floor(Math.pow(Math.random(), 1.5) * (limit - from))
           if (mask.data[(y * cols + x) * 2] > 250 && !spots.some((s) => Math.abs(s[0] - x) < 4 && Math.abs(s[1] - y) < 2)) spots.push([x, y])
         }
@@ -961,9 +931,7 @@ void main(){
       await pause()
       measure()
       await pause()
-      const boxes = textBoxes()
-      await pause()
-      readMask(boxes)
+      readMask()
       if (!(await building)[0]) { holder.remove(); arrive(false); return }
       ready = true
       refresh()
@@ -992,7 +960,7 @@ void main(){
     document.addEventListener('visibilitychange', refresh)
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
-    light.addEventListener('change', () => { readPaper(); for (const s of sections) s.look = s.from = s.to = tint(s); lookAt = 1; dirtyLayout = true; bareGround = true; refresh() })
+    light.addEventListener('change', () => { readPaper(); for (const s of sections) s.look = s.from = s.to = tint(s); lookAt = 1; dirtyLayout = true; refresh() })
     const watcher = new ResizeObserver(() => { dirtyLayout = true; refresh() })
 
     const start = () => {
@@ -1003,9 +971,8 @@ void main(){
     const warm = new Promise((go) => {
       setTimeout(go, 900)
       try {
-        const url = URL.createObjectURL(new Blob(["postMessage(!!new OffscreenCanvas(1,1).getContext('webgl2'))"]))
-        const w = new Worker(url)
-        w.onmessage = w.onerror = () => { go(); setTimeout(() => { w.terminate(); URL.revokeObjectURL(url) }, 3000) }
+        const w = new Worker(own)
+        w.onmessage = w.onerror = () => { go(); setTimeout(() => w.terminate(), 3000) }
       } catch { go() }
     })
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50))
@@ -1021,6 +988,7 @@ void main(){
         const scene = createWorld.scenes[name]
         scene.names = scene.names || [...COLORS, ...scene.colors]
         scene.values = scene.values || [...VALUES, ...(scene.scalars || [])]
+        if (scene.calm) el = el.querySelector('.art') || el
         const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, stale: true }
         s.look = s.from = s.to = tint(s)
         sections.push(s)
@@ -1036,7 +1004,7 @@ void main(){
       },
       snow(on) { snowTo = on ? 1 : 0; if (still()) { snowing = snowTo; snowCover = snowTo; for (const s of sections) s.repaint = true } refresh() },
       burst,
-      keepClear(elements) { clear = [...elements]; dirtyMask = true; refresh() },
+      keepClear(elements) { clear = [...elements]; dirtyLayout = true; refresh() },
       ripple(x, y) { ripples.push({ x, y: y + scrollY, t: clock }); if (ripples.length > 4) ripples.shift(); refresh() },
       reset() { meter.cpu.length = meter.gpu.length = meter.gap.length = 0 },
       stats() {
