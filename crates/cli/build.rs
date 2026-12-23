@@ -38,6 +38,9 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         add_resources(&out);
         println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:secur32.dll");
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:wtsapi32.dll");
+        println!("cargo:rustc-link-arg-bins=delayimp.lib");
     }
 }
 
