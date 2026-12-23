@@ -36,7 +36,6 @@ pub use setup::{Links, clean_up, unlink};
 pub const HOOK_FILE: &str = "pdh.dll";
 pub const PROGRAM_FILE: &str = "modranth.exe";
 pub const ASSET: &str = "modranth-windows-x64.exe";
-pub const NO_OUTPUT: &str = "NUL";
 const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
@@ -139,9 +138,8 @@ pub fn hook_path(app: &Path, _home: &Path) -> PathBuf {
     app.join(HOOK_FILE)
 }
 
-pub fn curl() -> PathBuf {
-    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    PathBuf::from(system).join(r"System32\curl.exe")
+pub fn unpack(asset: &Path, program: &Path, _size_limit: u64) -> io::Result<()> {
+    fs::rename(asset, program)
 }
 
 pub fn allow_running(_program: &Path) -> io::Result<()> {
