@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use hook_core::Preset;
 
 use crate::Options;
-use crate::auto_update;
 use crate::commands;
 use crate::failure::Failure;
 use crate::report;
@@ -114,7 +113,6 @@ impl Engine for Installer {
     }
 
     fn install(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home, &|| reporter.cancelled());
         commands::install(options, reporter)
     }
 
@@ -123,12 +121,10 @@ impl Engine for Installer {
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home, &|| reporter.cancelled());
         commands::repair(options, reporter)
     }
 
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home, &|| reporter.cancelled());
         commands::uninstall(options, reporter)
     }
 

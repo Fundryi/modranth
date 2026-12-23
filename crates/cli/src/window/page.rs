@@ -93,7 +93,7 @@ fn overview(session: &Session, state: &State) -> Page {
         return Page {
             text: texts::BROKEN_BY_OTHERS_HELP.into(),
             zone: Zone::Note,
-            note: fault.into(),
+            note: format!("{fault}.").into(),
             ..page
         };
     }

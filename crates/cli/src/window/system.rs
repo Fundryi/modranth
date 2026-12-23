@@ -5,7 +5,10 @@ use crate::failure::Failure;
 use super::texts;
 
 #[cfg(not(windows))]
-pub use other::{apply_look, fit_screen, leave_own_console, use_sharp_icon};
+pub use other::{fit_screen, leave_own_console, use_sharp_icon};
+
+#[cfg(target_os = "linux")]
+pub use other::apply_look;
 
 #[cfg(not(target_os = "linux"))]
 pub fn has_display() -> bool {
@@ -53,6 +56,11 @@ pub fn tell(message: &str) {
         .show();
 }
 
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::apply_look;
+
 #[cfg(windows)]
 pub use windows::{apply_look, fit_screen, leave_own_console, use_sharp_icon};
 
@@ -62,12 +70,14 @@ mod other {
     use slint::winit_030::WinitWindowAccessor;
 
     use super::super::ui::{MainWindow, Theme};
+    #[cfg(target_os = "linux")]
     use crate::platform;
 
     const PANELS_AND_TITLE: f32 = 80.0;
 
     pub fn leave_own_console() {}
 
+    #[cfg(target_os = "linux")]
     pub fn apply_look(ui: &MainWindow) {
         let animations = platform::hidden_command("gsettings")
             .args(["get", "org.gnome.desktop.interface", "enable-animations"])

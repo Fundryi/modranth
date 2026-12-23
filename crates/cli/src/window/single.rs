@@ -3,7 +3,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-#[cfg(not(target_os = "macos"))]
 const NAME: &str = if crate::release::TEST_BUILD {
     "modranth-window-test"
 } else {
@@ -110,26 +109,63 @@ mod system {
 
 #[cfg(target_os = "macos")]
 mod system {
-    use std::convert::Infallible;
+    use std::fs;
     use std::io;
+    use std::os::unix::net::UnixDatagram;
+    use std::path::PathBuf;
 
-    use super::Request;
+    use super::{NAME, Request};
 
-    pub struct Channel(Infallible);
+    pub struct Channel(UnixDatagram);
 
     impl Channel {
         pub fn open() -> io::Result<Self> {
-            Err(io::ErrorKind::Unsupported.into())
+            let bound = UnixDatagram::bind(address());
+            if bound.is_err() && connect().is_err() {
+                let _ = fs::remove_file(address());
+                return UnixDatagram::bind(address()).map(Self);
+            }
+            bound.map(Self)
         }
 
         pub fn receive(&self) -> Option<Request> {
-            match self.0 {}
+            let mut word = [0];
+            self.0.recv(&mut word).ok()?;
+            Some(if word == *b"u" {
+                Request::AskUninstall
+            } else {
+                Request::Show
+            })
         }
     }
 
-    pub fn send(_request: Request) {}
+    impl Drop for Channel {
+        fn drop(&mut self) {
+            let _ = fs::remove_file(address());
+        }
+    }
+
+    pub fn send(request: Request) {
+        let word = match request {
+            Request::Show => b"s",
+            Request::AskUninstall => b"u",
+        };
+        if let Ok(socket) = connect() {
+            let _ = socket.send(word);
+        }
+    }
 
     pub fn let_others_in_front() {}
+
+    fn connect() -> io::Result<UnixDatagram> {
+        let socket = UnixDatagram::unbound()?;
+        socket.connect(address())?;
+        Ok(socket)
+    }
+
+    fn address() -> PathBuf {
+        std::env::temp_dir().join(NAME)
+    }
 }
 
 #[cfg(windows)]

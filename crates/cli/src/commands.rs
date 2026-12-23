@@ -1,4 +1,4 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
@@ -310,7 +310,7 @@ impl Plan {
 }
 
 pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-    let plan = prepare(options, reporter)?;
+    let (plan, _turn) = prepare(options, reporter)?;
     if let Some(done) = unchanged(options, &plan) {
         return Ok(done);
     }
@@ -345,7 +345,7 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
 }
 
 pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-    let plan = prepare(options, reporter)?;
+    let (plan, _turn) = prepare(options, reporter)?;
     if !is_installed(&options.home, &plan.app.path) {
         return Err(not_installed());
     }
@@ -390,11 +390,38 @@ pub fn place_while_running(options: &Options) -> Result<(), Failure> {
     plan.apply(&options.home)
 }
 
-fn prepare(options: &Options, reporter: &mut dyn Reporter) -> Result<Plan, Failure> {
+fn prepare(
+    options: &Options,
+    reporter: &mut dyn Reporter,
+) -> Result<(Plan, Option<File>), Failure> {
     reporter.step(Step::Checking);
-    let app = find_closed_app(options, Record::read(&options.home).as_ref(), reporter)?;
+    let (app, turn) = loop {
+        let app = find_closed_app(options, Record::read(&options.home).as_ref(), reporter)?;
+        if let Some(turn) = take_turn(options, Some(&app.path), reporter)? {
+            break (app, turn);
+        }
+    };
     platform::check_policy()?;
-    Plan::new(options, app)
+    Ok((Plan::new(options, app)?, turn))
+}
+
+fn take_turn(
+    options: &Options,
+    app: Option<&Path>,
+    reporter: &dyn Reporter,
+) -> Result<Option<Option<File>>, Failure> {
+    let turn = auto_update::wait_for_turn(&options.home, &|| reporter.cancelled());
+    if reporter.cancelled() {
+        return Err(cancelled());
+    }
+    Ok(running(app)?.is_empty().then_some(turn))
+}
+
+fn running(app: Option<&Path>) -> Result<Vec<u32>, Failure> {
+    platform::running(app).at(
+        "check for running programs of",
+        app.unwrap_or(Path::new(PRODUCT_NAME)),
+    )
 }
 
 fn apply(options: &Options, plan: &Plan, reporter: &mut dyn Reporter) -> Result<(), Failure> {
@@ -577,9 +604,14 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Heal
 pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
     let home = &options.home;
     reporter.step(Step::Checking);
+    let app = installed_app(options, Record::read(home).as_ref())?;
+    let _turn = loop {
+        wait_until_closed(options, app.as_deref(), reporter)?;
+        if let Some(turn) = take_turn(options, app.as_deref(), reporter)? {
+            break turn;
+        }
+    };
     let record = Record::read(home);
-    let app = installed_app(options, record.as_ref())?;
-    wait_until_closed(options, app.as_deref(), reporter)?;
     reporter.step(Step::Removing);
     platform::sweep();
     let mut remove = Vec::new();
@@ -621,7 +653,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     remove.retain(|path| path.exists());
 
     let links = record.as_ref().map(|r| &r.links);
-    let unlinked = platform::unlink(home, links, options.dry_run)?;
+    let unlinked = platform::take_out(app.as_deref(), home, links, options.dry_run)?;
     if remove.is_empty() && unlinked.lines.is_empty() && unlinked.kept.is_none() {
         if let Some(path) = foreign.first() {
             return Err(foreign_hook(path));
@@ -632,6 +664,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         return Ok(Done::new("modranth is not installed. Nothing was changed."));
     }
     foreign.extend(unlinked.foreign);
+    let app = unlinked.app.or(app);
     let mut done = Done::new(if options.dry_run {
         "Dry run, nothing is changed. It would delete:"
     } else {
@@ -675,7 +708,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         };
         if fs::remove_dir(home).is_ok() {
             say(home.display().to_string());
-        } else if holds_other_files() {
+        } else if !unlinked.keeps_original && holds_other_files() {
             kept.push(format!(
                 "Kept {}: it holds files modranth did not create.",
                 home.display()
@@ -755,7 +788,7 @@ pub fn is_replaced(options: &Options) -> bool {
 
 pub fn open_installed(options: &Options) -> Result<(), Failure> {
     let program = options.home.join(PROGRAM_FILE);
-    let mut command = platform::hidden_command(&program);
+    let mut command = platform::window_command(&program);
     if options.allow_unknown_app {
         command.arg("--allow-unknown-app");
     }
@@ -925,11 +958,7 @@ pub fn wait_until_closed(
         if reporter.cancelled() {
             return Err(cancelled());
         }
-        let running = platform::running(app).at(
-            "check for running programs of",
-            app.unwrap_or(Path::new(PRODUCT_NAME)),
-        )?;
-        if running.is_empty() {
+        if running(app)?.is_empty() {
             if waited {
                 reporter.step(Step::Checking);
             }
