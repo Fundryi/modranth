@@ -2,7 +2,7 @@ mod defaults;
 mod entry;
 mod links;
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -85,18 +85,7 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
     if let Some(app) = recorded.filter(|app| app.is_file()) {
         return Ok(app.to_path_buf());
     }
-    let mut found: Vec<PathBuf> = std::env::var_os("PATH")
-        .iter()
-        .flat_map(std::env::split_paths)
-        .filter(|folder| folder.is_absolute())
-        .map(|folder| folder.join(APP_BINARY))
-        .filter(|file| file.is_file())
-        .chain(images_in_usual_folders())
-        .filter_map(|file| file.canonicalize().ok())
-        .collect();
-    found.sort();
-    found.dedup();
-    match found.as_slice() {
+    match found_apps().as_slice() {
         [app] => Ok(app.clone()),
         [] => Err(Failure::new(
             Code::AppNotFound,
@@ -118,6 +107,51 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
             ))
         }
     }
+}
+
+pub fn found_apps() -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(APP_BINARY))
+        .filter(|file| file.is_file())
+        .chain(images_in_usual_folders())
+        .filter_map(|file| file.canonicalize().ok())
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+pub fn start_app(app: &Path, home: &Path) -> Result<(), Failure> {
+    let entry = data_home().map(|folder| folder.join("applications").join(entry::ID));
+    if let Some(entry) = entry.filter(|entry| entry.is_file())
+        && succeeds(Command::new("gio").arg("launch").arg(entry)).is_ok_and(|done| done)
+    {
+        return Ok(());
+    }
+    let mut command = Command::new("setsid");
+    command.arg("--fork");
+    let hook = home.join(HOOK_FILE);
+    if hook.is_file() {
+        let mut preload = OsString::from("LD_PRELOAD=");
+        preload.push(hook);
+        command.arg("env").arg(preload);
+    }
+    match succeeds(command.arg(app)).at("start", app)? {
+        true => Ok(()),
+        false => Err(Failure::io("start", app, "the system refused it")),
+    }
+}
+
+fn succeeds(command: &mut Command) -> io::Result<bool> {
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
 }
 
 pub fn usual_folders() -> Vec<PathBuf> {

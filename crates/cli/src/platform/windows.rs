@@ -6,6 +6,7 @@ use std::io::{self, Read};
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{
@@ -78,6 +79,22 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
             "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
         )
     })
+}
+
+pub fn found_apps() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+pub fn start_app(folder: &Path, _home: &Path) -> Result<(), Failure> {
+    let exe = folder.join(APP_EXE);
+    Command::new(&exe)
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(drop)
+        .at("start", &exe)
 }
 
 pub fn usual_folders() -> Vec<PathBuf> {
