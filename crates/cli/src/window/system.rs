@@ -5,7 +5,10 @@ use crate::failure::Failure;
 use super::texts;
 
 #[cfg(not(windows))]
-pub use other::{fit_screen, leave_own_console, use_sharp_icon};
+pub fn leave_own_console() {}
+
+#[cfg(not(windows))]
+pub use other::{fit_screen, use_sharp_icon};
 
 #[cfg(target_os = "linux")]
 pub use other::apply_look;
@@ -62,7 +65,9 @@ mod macos;
 pub use macos::apply_look;
 
 #[cfg(windows)]
-pub use windows::{apply_look, fit_screen, leave_own_console, use_sharp_icon};
+pub use crate::platform::leave_own_console;
+#[cfg(windows)]
+pub use windows::{apply_look, fit_screen, use_sharp_icon};
 
 #[cfg(not(windows))]
 mod other {
@@ -74,8 +79,6 @@ mod other {
     use crate::platform;
 
     const PANELS_AND_TITLE: f32 = 80.0;
-
-    pub fn leave_own_console() {}
 
     #[cfg(target_os = "linux")]
     pub fn apply_look(ui: &MainWindow) {
@@ -125,30 +128,18 @@ mod windows {
         COLOR_BTNFACE, COLOR_BTNTEXT, COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW,
         COLOR_WINDOWTEXT, GetSysColor, SYS_COLOR_INDEX,
     };
-    use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleWindow};
     use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
     use windows_sys::Win32::UI::HiDpi::{
         AdjustWindowRectExForDpi, GetDpiForSystem, GetSystemMetricsForDpi,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SM_CXICON, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETWORKAREA,
-        SW_HIDE, SYSTEM_PARAMETERS_INFO_ACTION, ShowWindow, SystemParametersInfoW,
-        WS_OVERLAPPEDWINDOW,
+        SYSTEM_PARAMETERS_INFO_ACTION, SystemParametersInfoW, WS_OVERLAPPEDWINDOW,
     };
 
     use super::super::ui::{Colors, MainWindow, Theme};
-    use crate::platform;
 
     const ICON_RESOURCE: u16 = 1;
-
-    pub fn leave_own_console() {
-        if platform::has_own_window() {
-            unsafe {
-                ShowWindow(GetConsoleWindow(), SW_HIDE);
-                FreeConsole();
-            }
-        }
-    }
 
     pub fn apply_look(ui: &MainWindow) {
         let theme = ui.global::<Theme>();

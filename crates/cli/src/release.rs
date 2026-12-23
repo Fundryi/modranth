@@ -10,10 +10,6 @@ pub const RELEASES: &str = match TEST_RELEASES {
     Some(url) => url,
     None => "https://github.com/Fundryi/modranth/releases",
 };
-pub const UPDATE_KEYS: &str = match option_env!("MODRANTH_TEST_KEYS") {
-    Some(keys) => keys,
-    None => "",
-};
 pub const VERSION: &str = match option_env!("MODRANTH_TEST_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),

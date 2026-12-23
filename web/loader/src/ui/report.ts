@@ -10,7 +10,7 @@ const KNOWN_PART = /^(v[23]|_internal|projects?|versions?|users?|members|depende
 export function withoutPrivate(line: string): string {
   if (/^[\w-]+: strategy [\w-]+ skipped, (?!.*failed)/.test(line)) return line
   return line
-    .replace(/(\bfile:|\b[A-Za-z]:[\\/]|\\\\|\/(home|Users|root|tmp|var|mnt|media|run)\/).*$/, '[path]')
+    .replace(/(\bfile:|\b[A-Za-z]:[\\/]|\\\\|\/(home|Users|root|tmp|var|mnt|media|run)\/)[\s\S]*$/, '[path]')
     .replace(/(https?:\/\/[^\s/]+)?(\/[^\s)'",]*)/g, (_all, host: string | undefined, path: string) => (host ?? '') + path.replace(/[?#].*$/, '').split('/').map((part) => (part === '' || KNOWN_PART.test(part) ? part : '…')).join('/'))
 }
 

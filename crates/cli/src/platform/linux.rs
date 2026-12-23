@@ -192,7 +192,7 @@ fn images_in_usual_folders() -> Vec<PathBuf> {
         .collect()
 }
 
-fn is_image(file: &Path) -> bool {
+pub fn is_image(file: &Path) -> bool {
     let mut magic = [0u8; 11];
     File::open(file)
         .and_then(|mut f| f.read_exact(&mut magic))

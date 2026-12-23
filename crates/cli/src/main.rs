@@ -95,6 +95,8 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    platform::use_system_libraries_only();
     if let Some(code) = auto_update::run_hidden_command() {
         return code;
     }
@@ -108,12 +110,16 @@ fn main() -> ExitCode {
 }
 
 fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
-    let reads_only = matches!(
+    let only_prints = matches!(
         command,
-        Command::Help | Command::Version | Command::Status | Command::Licenses
+        Command::Help | Command::Version | Command::Licenses
     );
-    if !reads_only {
-        platform::check_user()?;
+    if !only_prints && let Err(failure) = platform::check_user() {
+        #[cfg(windows)]
+        if matches!(command, Command::Window { .. }) {
+            return platform::offer_normal_start();
+        }
+        return Err(failure);
     }
     match command {
         Command::Window { ask_uninstall } => {

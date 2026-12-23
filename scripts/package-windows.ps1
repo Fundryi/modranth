@@ -18,7 +18,7 @@ function Get-LicenseFiles($package) {
     $files | Sort-Object Name
 }
 
-foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION', 'MODRANTH_TEST_KEYS') {
+foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
     if (Test-Path "env:$name") { throw "$name is set. It builds a test version. Remove the variable and run this again." }
 }
 
@@ -104,7 +104,7 @@ try {
     cargo build --release --locked --target $target --target-dir $TargetDir -p modranth-cli
     Assert-Success 'program build'
 
-    $file = Join-Path $root 'release\modranth-windows-x64.exe'
+    $file = Join-Path $root 'release\modranth-windows.exe'
     [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file))
     Copy-Item -LiteralPath (Join-Path $TargetDir "$target\release\modranth.exe") -Destination $file
 

@@ -1,4 +1,5 @@
 import { compareVersions } from './facts.ts'
+import type { Store } from './settings.ts'
 
 export interface AutoUpdate {
   on: boolean
@@ -61,8 +62,8 @@ export function autoUpdate(win: Window, facts: unknown): AutoUpdate | null {
   return state
 }
 
-export function updatedTo(storage: Storage, version: string): string | null {
-  const last = storage.getItem(LAST_VERSION_KEY)
-  if (last !== version) storage.setItem(LAST_VERSION_KEY, version)
+export function updatedTo(store: Store, version: string): string | null {
+  const last = store.get(LAST_VERSION_KEY)
+  if (last !== version) store.set(LAST_VERSION_KEY, version)
   return last !== null && compareVersions(last, version) < 0 ? `Updated to ${version}` : null
 }
