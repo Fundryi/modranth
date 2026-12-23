@@ -1,4 +1,4 @@
-import type { ModuleManifest, ModuleOption } from './api.ts'
+import type { ModuleManifest, ModuleOption, Preset } from './api.ts'
 
 export const KEY = {
   mode: 'modranth:mode',
@@ -9,6 +9,11 @@ export const KEY = {
   anchors: 'modranth:anchors',
   noticeDismissed: 'modranth:noticeDismissed',
 } as const
+
+export function startsOn(preset: Preset, manifest: ModuleManifest): boolean {
+  if (preset === 'nothing' || (preset === 'keep-ads' && manifest.id === 'ads')) return false
+  return manifest.default === 'on'
+}
 
 export const moduleKey = (module: string) => `modranth:module:${module}`
 export const optionKey = (module: string, option: string) => `modranth:module:${module}:${option}`
@@ -138,7 +143,7 @@ export function parseAnchorCache(raw: string | null): AnchorCache | null {
   }
 }
 
-export function readSettings(store: Store, manifests: ModuleManifest[]): Settings {
+export function readSettings(store: Store, manifests: ModuleManifest[], preset: Preset): Settings {
   const mode = store.get(KEY.mode)
   const pending = store.get(KEY.pendingStarts)
   const pendingNumber = pending !== null && /^\d{1,6}$/.test(pending) ? Number(pending) : 0
@@ -146,7 +151,7 @@ export function readSettings(store: Store, manifests: ModuleManifest[]): Setting
   const modules: Record<string, boolean> = {}
   const options: Record<string, OptionValue> = {}
   for (const manifest of manifests) {
-    modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), manifest.default === 'on')
+    modules[manifest.id] = onOff(store.get(moduleKey(manifest.id)), startsOn(preset, manifest))
     for (const option of manifest.options ?? []) {
       options[`${manifest.id}:${option.id}`] = readOption(store, manifest.id, option)
     }

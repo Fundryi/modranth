@@ -2,8 +2,6 @@ import type { Os, Shortcut } from './api.ts'
 
 export type AddShortcut = (shortcut: Shortcut, onError: (e: unknown) => void) => () => void
 
-const OWN_PANEL = '[data-modranth-panel]'
-
 function isTyping(event: KeyboardEvent): boolean {
   const target = event.composedPath()[0]
   return target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'))
@@ -23,7 +21,6 @@ export function createShortcuts(win: Window, os: Os): AddShortcut {
       if (event.key.toLowerCase() !== key) return
       if (event.ctrlKey !== (command && os !== 'macos') || event.metaKey !== (command && os === 'macos')) return
       if (!shortcut.whileTyping && isTyping(event)) return
-      if (win.document.querySelector(OWN_PANEL)) return
       try {
         if (shortcut.when && !shortcut.when(event)) return
         event.preventDefault()

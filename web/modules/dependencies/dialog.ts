@@ -29,7 +29,7 @@ const describe = (node: TreeNode) => (node.type ? strings.typeAndLevel(typeLabel
 function legend(): Element {
   const line = (type: DependencyType) =>
     h('span', { class: 'flex items-center gap-2' }, s('svg', { class: 'modranth-dependencies-sample', viewBox: '0 0 32 8', 'aria-hidden': 'true' }, s('path', { d: 'M2 4H30', class: `modranth-dependencies-edge modranth-dependencies-${type}` })), typeLabels[type])
-  return h('div', { class: 'modranth-dependencies-legend absolute left-3 bottom-3 flex items-center gap-3 rounded-xl px-3 text-sm text-secondary' }, line('required'), line('optional'), line('embedded'))
+  return h('div', { class: 'modranth-dependencies-legend flex items-center gap-3 rounded-xl px-3 text-sm text-secondary' }, line('required'), line('optional'), line('embedded'))
 }
 
 export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
@@ -108,7 +108,6 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       )
     }
 
-    view = createGraphView(found, strings.graphLabel, select)
     const sorted = [...found.nodes].sort((a, b) => a.depth - b.depth || (a.type && b.type ? typeRank(a.type) - typeRank(b.type) : 0) || a.name.localeCompare(b.name))
     const list = h('ul', { class: 'modranth-dependencies-list m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-3', 'aria-label': strings.listLabel })
     for (const node of sorted) {
@@ -131,16 +130,22 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       list.append(row)
     }
     summary.hidden = true
+    const graph = s('svg', { class: 'modranth-dependencies-graph', role: 'img', 'aria-label': strings.graphLabel })
+    const footer = h(
+      'div',
+      { class: 'modranth-dependencies-footer absolute flex flex-wrap items-end justify-between gap-2' },
+      legend(),
+      h('div', { class: 'ml-auto flex items-center gap-2' }, iconButton(strings.zoomOut, 'minus', () => view?.zoomBy(1 / ZOOM_STEP)), iconButton(strings.zoomIn, 'plus', () => view?.zoomBy(ZOOM_STEP)), iconButton(strings.fit, 'fit', () => view?.fit())),
+    )
     const count = h('span', { class: 'font-semibold text-contrast' }, strings.count(found.nodes.length - 1))
     show(
       'ready',
       h(
         'div',
         { class: 'modranth-dependencies-stage relative min-w-0 flex-1 overflow-hidden' },
-        view.element,
+        graph,
         summary,
-        legend(),
-        h('div', { class: 'absolute right-3 bottom-3 flex items-center gap-2' }, iconButton(strings.zoomOut, 'minus', () => view?.zoomBy(1 / ZOOM_STEP)), iconButton(strings.zoomIn, 'plus', () => view?.zoomBy(ZOOM_STEP)), iconButton(strings.fit, 'fit', () => view?.fit())),
+        footer,
       ),
       h(
         'div',
@@ -149,7 +154,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
         list,
       ),
     )
-    view.start()
+    view = createGraphView(graph, found, () => footer.offsetHeight, select)
   }
 
   const load = async () => {
@@ -197,6 +202,6 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       window.removeEventListener('keydown', onKey, true)
       document.body.style.overflow = overflow
     },
-    facts: () => ({ state, nodes: tree?.nodes.length ?? 0, edges: tree?.edges.length ?? 0, cut: tree?.cut ?? false, selected: selected !== null, animating: view?.animating() ?? false }),
+    facts: () => ({ state, nodes: tree?.nodes.length ?? 0, edges: tree?.edges.length ?? 0, cut: tree?.cut ?? false, selected: selected !== null }),
   }
 }
