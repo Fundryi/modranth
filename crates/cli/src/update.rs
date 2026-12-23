@@ -23,8 +23,8 @@ const SIGNATURE_LIMIT: u64 = 4096;
 pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
     let record = Record::read(&options.home);
     let installed = record.map_or_else(String::new, |r| r.modranth_version);
-    let newest = newest()?;
-    Ok(is_newer(&newest, newer_of(&installed, VERSION)).then_some(newest))
+    let newest = published()?;
+    Ok(newest.filter(|newest| is_newer(newest, newer_of(&installed, VERSION))))
 }
 
 pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
@@ -69,18 +69,22 @@ fn newer_of<'a>(installed: &'a str, own: &'a str) -> &'a str {
 }
 
 pub fn newest() -> Result<String, Failure> {
-    http::redirect_target(&format!("{RELEASES}/latest"))
+    published()?.ok_or_else(|| {
+        Failure::new(
+            Code::Io,
+            format!("There is no published version of modranth to download. {UNCHANGED}"),
+        )
+    })
+}
+
+fn published() -> Result<Option<String>, Failure> {
+    let target = http::redirect_target(&format!("{RELEASES}/latest"))
         .map_err(failure)?
-        .as_deref()
-        .and_then(|target| target.rsplit_once("/tag/"))
+        .ok_or_else(|| failure(Trouble::Refused))?;
+    Ok(target
+        .rsplit_once("/tag/")
         .map(|(_, tag)| tag.trim_start_matches('v').to_owned())
-        .filter(|version| is_version(version))
-        .ok_or_else(|| {
-            Failure::new(
-                Code::Io,
-                format!("There is no published version of modranth to download. {UNCHANGED}"),
-            )
-        })
+        .filter(|version| is_version(version)))
 }
 
 pub fn download(
@@ -169,5 +173,6 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
             .unwrap_or_else(|| "modranth was updated.".to_owned()),
         notes: lines.collect(),
         hints: Vec::new(),
+        unchanged: false,
     })
 }

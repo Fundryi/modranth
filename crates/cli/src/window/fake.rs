@@ -287,7 +287,14 @@ impl Engine for Fake {
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        self.install(options, reporter)
+        let unchanged = self.snapshot().health != Health::Broken;
+        let mut done = self.install(options, reporter)?;
+        done.unchanged = unchanged;
+        if !unchanged {
+            done.notes
+                .push("Repaired: the file with the modules.".into());
+        }
+        Ok(done)
     }
 
     fn uninstall(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {

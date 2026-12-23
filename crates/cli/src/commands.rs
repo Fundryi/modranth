@@ -368,6 +368,7 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let mut done;
     if repaired.is_empty() {
         done = Done::new("Everything is in place, nothing had to be repaired.");
+        done.unchanged = true;
     } else {
         done = Done::new("modranth is repaired.");
         done.notes
@@ -417,7 +418,7 @@ fn unchanged(options: &Options, plan: &Plan) -> Option<Done> {
     options.dry_run.then(|| Done {
         headline: "Dry run, nothing is changed. It would:".to_owned(),
         notes: plan.lines(),
-        hints: Vec::new(),
+        ..Done::default()
     })
 }
 

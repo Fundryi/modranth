@@ -315,8 +315,8 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
             BACK,
             OPEN,
         ),
-        Action::Repair if health == Some(Health::Good) => (
-            running,
+        Action::Repair if done.unchanged => (
+            current(session),
             texts::NOTHING_TO_REPAIR.to_owned(),
             texts::NOTHING_TO_REPAIR_HELP,
             BACK,

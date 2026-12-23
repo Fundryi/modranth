@@ -30,7 +30,7 @@ pub const BROKEN_HELP: &str = "A repair puts everything back in place. Your sett
 pub const BROKEN_BY_OTHERS_HELP: &str = "This has to be solved first, then a repair helps.";
 pub const NOT_LOADED: &str = "modranth did not start";
 pub const NOT_LOADED_HELP: &str =
-    "The last start of the Modrinth App did not load it. A repair puts it back.";
+    "The last start of the Modrinth App did not load it. A repair checks every file.";
 pub const GOOD: &str = "modranth is installed";
 pub const GOOD_CHECKING: &str = "Looking for a newer version.";
 pub const GOOD_LATEST: &str = "This is the newest version.";
@@ -56,7 +56,8 @@ pub const UPDATED_BUT_OFF_HELP: &str =
 pub const REPAIRED: &str = "modranth is repaired";
 pub const REPAIRED_HELP: &str = "The files are back in place. Your settings are as they were.";
 pub const NOTHING_TO_REPAIR: &str = "Nothing had to be repaired";
-pub const NOTHING_TO_REPAIR_HELP: &str = "Every file of modranth is in place.";
+pub const NOTHING_TO_REPAIR_HELP: &str =
+    "Every file of modranth is in place, so there was nothing to change.";
 pub const UNINSTALLED: &str = "modranth is removed";
 pub const UNINSTALLED_HELP: &str = if cfg!(target_os = "macos") {
     "The Modrinth App starts without it. Your instances and worlds are untouched."

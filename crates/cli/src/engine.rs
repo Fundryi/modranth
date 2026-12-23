@@ -31,6 +31,7 @@ pub struct Done {
     pub headline: String,
     pub notes: Vec<String>,
     pub hints: Vec<String>,
+    pub unchanged: bool,
 }
 
 impl Done {
