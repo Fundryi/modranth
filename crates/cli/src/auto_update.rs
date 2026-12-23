@@ -164,6 +164,7 @@ fn place() -> Result<(), Failure> {
         verbose: false,
         allow_unknown_app: TEST_BUILD,
         wait_for_app: false,
+        preset: None,
     });
     turn.set_modified(SystemTime::now()).at("write", &stamp)?;
     result

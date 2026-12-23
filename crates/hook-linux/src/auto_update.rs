@@ -1,4 +1,4 @@
-use std::ffi::{CStr, CString, OsString, c_void};
+use std::ffi::{CStr, CString, OsString, c_int, c_void};
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
@@ -34,7 +34,7 @@ const KEPT_VARIABLES: [&str; 18] = [
 ];
 const OWN_WORLD: &CStr = c"modranth";
 const CHANNEL: &CStr = c"modranthAutoUpdate";
-const CHANNEL_SIGNAL: &CStr = c"script-message-received::modranthAutoUpdate";
+const CHANNEL_SIGNAL: &CStr = c"script-message-with-reply-received::modranthAutoUpdate";
 const FORWARD_BOTH_WORDS: &CStr = c"for (const word of ['on', 'off']) window.addEventListener('modranth:auto-update:' + word, () => window.webkit.messageHandlers.modranthAutoUpdate.postMessage(word))";
 
 static SWITCH: OnceLock<SwitchApi> = OnceLock::new();
@@ -50,6 +50,9 @@ pub fn begin() {
     let _ = thread::Builder::new().spawn(move || {
         thread::sleep(SELF_UPDATE_DELAY);
         hook::source();
+        if !hook_core::self_update_is_due(folder) {
+            return;
+        }
         match start(&folder.join(PROGRAM_FILE), environment) {
             Ok(mut program) => {
                 log::step("self_update started");
@@ -112,24 +115,33 @@ pub unsafe fn listen(
     }
 }
 
+fn is_app_page(uri: &[u8]) -> bool {
+    uri.strip_prefix(b"tauri://localhost")
+        .is_some_and(|rest| matches!(rest, [] | [b'/' | b'?' | b'#', ..]))
+}
+
 unsafe extern "C" fn message_received(
     _manager: *mut c_void,
     message: *mut c_void,
+    reply: *mut c_void,
     view: *mut c_void,
-) {
-    let (Some(switch), Some(folder)) = (SWITCH.get(), log::folder()) else {
-        return;
-    };
+) -> c_int {
+    if let (Some(switch), Some(folder)) = (SWITCH.get(), log::folder()) {
+        unsafe {
+            (switch.reply)(reply, message);
+            change(switch, folder, message, view);
+        }
+    }
+    1
+}
+
+unsafe fn change(switch: &SwitchApi, folder: &Path, message: *mut c_void, view: *mut c_void) {
     unsafe {
         let uri = (switch.get_uri)(view);
-        if uri.is_null()
-            || !CStr::from_ptr(uri)
-                .to_bytes()
-                .starts_with(b"tauri://localhost/")
-        {
+        if uri.is_null() || !is_app_page(CStr::from_ptr(uri).to_bytes()) {
             return;
         }
-        let word = (switch.value_to_string)((switch.get_value)(message));
+        let word = (switch.value_to_string)(message);
         if word.is_null() {
             return;
         }

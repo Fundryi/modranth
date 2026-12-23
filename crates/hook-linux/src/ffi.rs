@@ -40,10 +40,11 @@ type WorldScriptNewFn = unsafe extern "C" fn(
 type GetUriFn = unsafe extern "C" fn(*mut c_void) -> *const c_char;
 type RunScriptFn =
     unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *mut c_void, *mut c_void);
-type GetValueFn = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+type ReplyFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
 type ValueToStringFn = unsafe extern "C" fn(*mut c_void) -> *mut c_char;
 type FreeFn = unsafe extern "C" fn(*mut c_void);
-pub type MessageFn = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void);
+pub type MessageFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void) -> c_int;
 type ConnectFn = unsafe extern "C" fn(
     *mut c_void,
     *const c_char,
@@ -68,7 +69,7 @@ pub struct SwitchApi {
     pub script_new: WorldScriptNewFn,
     pub get_uri: GetUriFn,
     pub run_script: RunScriptFn,
-    pub get_value: GetValueFn,
+    pub reply: ReplyFn,
     pub value_to_string: ValueToStringFn,
     pub free: FreeFn,
     pub connect: ConnectFn,
@@ -178,7 +179,7 @@ impl SwitchApi {
         unsafe {
             Some(Self {
                 register_channel: std::mem::transmute::<usize, RegisterChannelFn>(from_webkit(
-                    c"webkit_user_content_manager_register_script_message_handler_in_world",
+                    c"webkit_user_content_manager_register_script_message_handler_with_reply",
                 )?),
                 script_new: std::mem::transmute::<usize, WorldScriptNewFn>(from_webkit(
                     c"webkit_user_script_new_for_world",
@@ -189,8 +190,8 @@ impl SwitchApi {
                 run_script: std::mem::transmute::<usize, RunScriptFn>(from_webkit(
                     c"webkit_web_view_run_javascript",
                 )?),
-                get_value: std::mem::transmute::<usize, GetValueFn>(from_webkit(
-                    c"webkit_javascript_result_get_js_value",
+                reply: std::mem::transmute::<usize, ReplyFn>(from_webkit(
+                    c"webkit_script_message_reply_return_value",
                 )?),
                 value_to_string: std::mem::transmute::<usize, ValueToStringFn>(find(
                     c"jsc_value_to_string",

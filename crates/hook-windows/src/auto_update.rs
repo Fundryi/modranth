@@ -41,6 +41,9 @@ pub fn begin() {
     let _ = thread::Builder::new().spawn(move || {
         thread::sleep(SELF_UPDATE_DELAY);
         hook::source();
+        if !hook_core::self_update_is_due(&folder) {
+            return;
+        }
         log::step(&match start(&folder.join(PROGRAM_FILE)) {
             Ok(()) => "self_update started".to_owned(),
             Err(error) => format!("self_update failed: {error}"),
