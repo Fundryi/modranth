@@ -23,6 +23,7 @@ pub use fake::Fake;
 use ui::{Action, MainWindow};
 
 const APP_ID: &str = "modranth";
+const APP_PAGE: &str = "https://modrinth.com/app";
 
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
@@ -74,7 +75,7 @@ enum View {
     Loading,
     Overview,
     AskUninstall,
-    Working(Action, Step),
+    Working(Action, Vec<Step>),
     Done(Action, Done),
     Failed(Action, Failure),
 }
@@ -133,7 +134,17 @@ impl Window {
         }
         match action {
             Action::None => {}
-            Action::CheckAgain | Action::Overview => self.load(),
+            Action::CheckAgain => self.load(),
+            Action::Overview if matches!(self.session().view, View::AskUninstall) => {
+                self.show(View::Overview);
+            }
+            Action::Overview => self.load(),
+            Action::PickApp => self.pick_app(),
+            Action::GetApp => {
+                if let Some(ui) = self.ui.upgrade() {
+                    ui.invoke_open_page(APP_PAGE.into());
+                }
+            }
             Action::Choose => self.choose(),
             Action::AskUninstall => self.show(View::AskUninstall),
             Action::Cancel => {
@@ -191,7 +202,10 @@ impl Window {
         let options = self.session().options.clone();
         self.in_background(
             move |engine| engine.report(&options),
-            |window, report| {
+            |window, mut report| {
+                if let View::Failed(_, failure) = &window.session().view {
+                    report = format!("{report}\n\nLast error:\n{}", failure.message);
+                }
                 if let Some(ui) = window.ui.upgrade() {
                     ui.invoke_copy(report.into());
                 }
@@ -212,6 +226,20 @@ impl Window {
             }
         }
         self.load();
+    }
+
+    fn pick_app(&self) {
+        self.in_background(
+            |_| system::pick_app(),
+            |window, chosen| match chosen {
+                Ok(Some(app)) => {
+                    window.session().options.app = Some(app);
+                    window.load();
+                }
+                Ok(None) => {}
+                Err(failure) => window.fail(Action::PickApp, failure),
+            },
+        );
     }
 
     fn take_preset(&self) {
@@ -270,10 +298,13 @@ impl Window {
         let options = self.start_working();
         let mut progress = Progress {
             window: self.clone(),
-            action,
             cancelled: self.session().cancelled.clone(),
         };
-        self.show(View::Working(action, Step::Checking));
+        let first = !matches!(action, Action::TurnOn | Action::TurnOff);
+        self.show(View::Working(
+            action,
+            first.then_some(Step::Checking).into_iter().collect(),
+        ));
         self.in_background(
             move |engine| match action {
                 Action::Update => engine.update(&options, &mut progress),
@@ -347,7 +378,13 @@ impl Window {
 
     fn draw(&self) {
         if let Some(ui) = self.ui.upgrade() {
-            ui.set_page(page::of(&self.session()));
+            let session = self.session();
+            let mut page = page::of(&session);
+            if matches!(session.view, View::Loading) && session.state.is_some() {
+                page.drawing = ui.get_page().drawing;
+            }
+            drop(session);
+            ui.set_page(page);
         }
     }
 
@@ -367,16 +404,17 @@ impl Window {
 
 struct Progress {
     window: Window,
-    action: Action,
     cancelled: Arc<AtomicBool>,
 }
 
 impl Reporter for Progress {
     fn step(&mut self, step: Step) {
         let window = self.window.clone();
-        let action = self.action;
         let _ = self.window.ui.upgrade_in_event_loop(move |_| {
-            window.session().view = View::Working(action, step);
+            if let View::Working(_, steps) = &mut window.session().view {
+                steps.retain(|known| *known != step);
+                steps.push(step);
+            }
             window.draw();
         });
     }

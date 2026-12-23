@@ -408,6 +408,10 @@ pub fn state(options: &Options) -> State {
     let record = Record::read(home);
     let turned_off = is_turned_off(home);
     let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
+    let preset = fs::read_to_string(home.join(PRESET_FILE))
+        .ok()
+        .and_then(|name| Preset::from_name(&name))
+        .unwrap_or_default();
     let installed = installed_version(home, record.as_ref());
     let app = match find_app(options, record.as_ref()) {
         Ok(app) => app,
@@ -443,6 +447,7 @@ pub fn state(options: &Options) -> State {
                 installed,
                 turned_off,
                 auto_update,
+                preset,
                 detail,
             };
         }
@@ -468,6 +473,7 @@ pub fn state(options: &Options) -> State {
         installed,
         turned_off,
         auto_update,
+        preset,
         detail,
     }
 }
@@ -521,7 +527,7 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool) -> (Health, String) {
             "modranth is installed and working.".to_owned(),
         ),
         Some(false) => (
-            Health::Broken,
+            Health::NotLoaded,
             "modranth is installed, but the last start of the app did not load it.".to_owned(),
         ),
         None => (

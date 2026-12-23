@@ -55,7 +55,7 @@ fn entries(state: &State) -> Vec<(Choice, String)> {
             add(check.0, check.1);
             add(repair.0, repair.1);
         }
-        Health::Broken => {
+        Health::Broken | Health::NotLoaded => {
             add(repair.0, repair.1);
             add(check.0, check.1);
         }

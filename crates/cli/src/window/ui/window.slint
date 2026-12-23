@@ -1,12 +1,14 @@
 import { Theme, Colors } from "theme.slint";
-import { Symbol, SymbolBadge } from "icons.slint";
-import { MainButton, QuietButton, TextButton, QuietSwitch, Choice, ChoiceList, WorkingBar, Keyboard } from "parts.slint";
+import { Stage, Drawing, Frame, Offer, AppButton } from "stage.slint";
+import { MainButton, QuietButton, ReportButton, Switch, Choice, Cards, Apps, StepLine, Steps, Note, Row, Label, SmallLabel, Keyboard } from "parts.slint";
 
-export { Theme, Colors }
+export { Theme, Colors, Drawing, Frame, Offer, AppButton }
 
 export enum Action {
     none,
     check-again,
+    pick-app,
+    get-app,
     choose,
     install,
     update,
@@ -22,30 +24,28 @@ export enum Action {
     close,
 }
 
+export enum Zone { empty, cards, apps, rows, steps, note }
+
 export struct Press {
     label: string,
     action: Action,
 }
 
-export struct Fact {
-    label: string,
-    value: string,
-}
-
 export struct Page {
-    symbol: Symbol,
+    drawing: Drawing,
+    parts-fall: bool,
     headline: string,
     text: string,
-    notes: string,
-    facts: [Fact],
+    zone: Zone,
     choices: [Choice],
-    working: bool,
+    steps: [StepLine],
+    note: string,
+    row: string,
+    row-detail: string,
+    switch-on: bool,
     main: Press,
     quiet: [Press],
     escape: Action,
-    has-switch: bool,
-    switch-on: bool,
-    report-below: bool,
 }
 
 export component MainWindow inherits Window {
@@ -54,23 +54,30 @@ export component MainWindow inherits Window {
     in property <string> switch-label;
     in property <string> report-label;
     in property <string> copied-label;
-    property <bool> copied;
     in-out property <int> selected;
     callback act(Action);
     callback switch-auto-update();
+
+    property <bool> copied;
+    property <bool> has-choices: root.page.zone == Zone.cards || root.page.zone == Zone.apps;
+    property <length> page-width: max(root.width, Theme.full-width);
+    property <length> page-height: max(root.height, Theme.body-height + Theme.foot-height);
+    property <length> free-height: root.page-height - Theme.body-height - Theme.foot-height;
+    property <length> stage-height: root.free-height < Theme.smallest-stage ? 0px : min(root.free-height, Theme.stage-height);
+    property <length> body-height: root.page-height - root.stage-height - Theme.foot-height;
 
     title: "modranth";
     icon: @image-url("icon.png");
     background: Theme.colors.ground;
     default-font-family: Theme.font;
     default-font-size: Theme.text-size;
-    preferred-width: Theme.window-width;
-    preferred-height: Theme.window-height;
-    min-width: 340px;
-    min-height: 260px;
+    width: Theme.window-width;
+    height: Theme.window-height;
 
     public function focus-main() {
-        main.focus();
+        if (!root.has-choices) {
+            main.take-focus();
+        }
     }
     public function focus-page() {
         keys.focus();
@@ -86,8 +93,11 @@ export component MainWindow inherits Window {
         root.copied = true;
         copied-time.restart();
     }
+    public function open-page(url: string) {
+        Platform.open-url(url);
+    }
     copied-time := Timer {
-        interval: 2.5s;
+        interval: 2s;
         running: root.copied;
         triggered => { root.copied = false; }
     }
@@ -97,24 +107,34 @@ export component MainWindow inherits Window {
         height: 0px;
         accessible-role: none;
     }
+
+    function move-selection(by: int) {
+        if (root.has-choices) {
+            Keyboard.used = true;
+            root.selected = max(0, min(root.selected + by, root.page.choices.length - 1));
+        }
+    }
     function scroll-by(distance: length) {
         scroll.content-y = min(0px, max(scroll.height - scroll.content-height, scroll.content-y - distance));
     }
 
     keys := FocusScope {
+        focus-on-tab-navigation: false;
         key-pressed(event) => {
             if (event.text == Key.Escape && root.page.escape != Action.none) {
                 root.act(root.page.escape);
                 return accept;
             }
-            if (event.text == Key.DownArrow) {
-                root.selected = max(0, min(root.selected + 1, root.page.choices.length - 1));
-                root.scroll-by(40px);
+            if (event.text == Key.Return && root.has-choices && !event.repeat) {
+                root.act(root.page.main.action);
                 return accept;
             }
-            if (event.text == Key.UpArrow) {
-                root.selected = max(0, root.selected - 1);
-                root.scroll-by(-40px);
+            if (event.text == Key.DownArrow || event.text == Key.RightArrow) {
+                root.move-selection(1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow || event.text == Key.LeftArrow) {
+                root.move-selection(-1);
                 return accept;
             }
             if (event.text == Key.PageDown) {
@@ -128,134 +148,136 @@ export component MainWindow inherits Window {
             return reject;
         }
 
-        VerticalLayout {
-            Rectangle {
-                vertical-stretch: 1;
-                scroll := Flickable {
-                    content-width: self.width;
-                    content-height: content.preferred-height;
-                    content := VerticalLayout {
-                        padding: Theme.edge;
-                        padding-bottom: Theme.gap;
-                        spacing: Theme.gap;
-                        alignment: start;
+        scroll := Flickable {
+            content-width: root.page-width;
+            content-height: root.page-height;
 
-                        HorizontalLayout {
-                            alignment: start;
-                            SymbolBadge {
-                                symbol: root.page.symbol;
-                            }
-                        }
-                        VerticalLayout {
-                            spacing: Theme.small-gap;
-                            Text {
-                                text: root.page.headline;
-                                color: Theme.colors.text;
-                                font-size: Theme.headline-size;
-                                font-weight: Theme.strong;
-                                wrap: word-wrap;
-                                accessible-live-region: polite;
-                            }
-                            if root.page.text != "": Text {
-                                text: root.page.text;
-                                color: Theme.colors.soft-text;
-                                font-size: Theme.text-size;
-                                wrap: word-wrap;
-                                accessible-live-region: polite;
-                            }
-                        }
-                        if root.page.working: WorkingBar {
-                            accessible-label: root.page.headline;
-                        }
-                        if root.page.facts.length > 0: Rectangle {
-                            background: Theme.colors.raised;
-                            border-radius: Theme.round;
-                            border-width: 1px;
-                            border-color: Theme.colors.line;
-                            VerticalLayout {
-                                padding: 12px;
-                                spacing: Theme.small-gap;
-                                for fact in root.page.facts: HorizontalLayout {
-                                    spacing: Theme.gap;
-                                    Text {
-                                        text: fact.label;
-                                        color: Theme.colors.soft-text;
-                                        width: 104px;
-                                    }
-                                    Text {
-                                        horizontal-stretch: 1;
-                                        text: fact.value;
-                                        color: Theme.colors.text;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                            }
-                        }
-                        if root.page.choices.length > 0: ChoiceList {
-                            label: root.page.headline;
-                            choices: root.page.choices;
-                            selected <=> root.selected;
-                        }
-                        if root.page.notes != "": Text {
-                            text: root.page.notes;
-                            color: Theme.colors.text;
-                            font-size: Theme.text-size;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                if scroll.content-height > scroll.height: Rectangle {
-                    x: parent.width - 8px;
-                    y: -scroll.content-y / scroll.content-height * scroll.height;
-                    width: 4px;
-                    height: scroll.height / scroll.content-height * scroll.height;
-                    border-radius: 2px;
-                    background: Theme.colors.soft-text;
+            Rectangle {
+                y: 0px;
+                height: root.stage-height;
+                background: Theme.colors.stage;
+                clip: true;
+                if root.stage-height > 0px: Stage {
+                    width: Theme.full-width * (root.stage-height / Theme.stage-height);
+                    height: root.stage-height;
+                    drawing: root.page.zone == Zone.cards ? root.page.choices[root.selected].drawing : root.page.drawing;
+                    parts-fall: root.page.parts-fall;
                 }
             }
 
-            VerticalLayout {
-                padding-left: Theme.edge;
-                padding-right: Theme.edge;
-                padding-top: Theme.small-gap;
-                main := MainButton {
-                    visible: root.page.main.label != "";
-                    height: self.visible ? Theme.main-height : 0px;
-                    label: root.page.main.label;
-                    clicked => { root.act(root.page.main.action); }
+            body := Rectangle {
+                property <length> zone-top: root.page.text == "" ? 68px : 92px;
+                x: Theme.edge;
+                y: root.stage-height;
+                width: root.page-width - 2 * Theme.edge;
+                height: root.body-height;
+
+                Text {
+                    x: 0px;
+                    y: Theme.edge - 0.5px;
+                    width: 100%;
+                    height: Theme.headline-line;
+                    text: root.page.headline;
+                    color: Theme.colors.text;
+                    font-size: Theme.headline-size;
+                    font-weight: Theme.strong;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-live-region: polite;
                 }
-                if root.page.quiet.length > 0: HorizontalLayout {
-                    padding-top: root.page.main.label != "" ? 12px : 0px;
-                    spacing: Theme.small-gap;
+                Label {
+                    x: 0px;
+                    y: 60px;
+                    width: 100%;
+                    height: root.page.zone == Zone.empty ? 3 * Theme.text-line : Theme.text-line;
+                    vertical-alignment: top;
+                    text: root.page.text;
+                    color: Theme.colors.soft-text;
+                    wrap: root.page.zone == Zone.empty ? word-wrap : no-wrap;
+                    accessible-live-region: polite;
+                }
+
+                if root.page.zone == Zone.cards: Cards {
+                    y: body.zone-top;
+                    height: Theme.zone-height;
+                    label: root.page.headline;
+                    choices: root.page.choices;
+                    selected <=> root.selected;
+                }
+                if root.page.zone == Zone.apps: Apps {
+                    y: body.zone-top;
+                    height: Theme.zone-height;
+                    label: root.page.headline;
+                    choices: root.page.choices;
+                    selected <=> root.selected;
+                }
+                if root.page.zone == Zone.steps: Steps {
+                    y: body.zone-top;
+                    height: Theme.zone-height;
+                    steps: root.page.steps;
+                }
+                if root.page.zone == Zone.note: Note {
+                    y: body.zone-top;
+                    text: root.page.note;
+                }
+                if root.page.zone == Zone.rows: Rectangle {
+                    y: body.zone-top;
+                    height: Theme.zone-height;
+                    Row {
+                        y: 0px;
+                        label: root.page.row;
+                        detail: root.page.row-detail;
+                    }
+                    Row {
+                        y: Theme.control-height;
+                        label: root.switch-label;
+                        reserved: 60px;
+                        Switch {
+                            x: parent.width - self.width;
+                            label: root.switch-label;
+                            on: root.page.switch-on;
+                            toggled => { root.switch-auto-update(); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    x: 0px;
+                    y: root.body-height - Theme.edge - Theme.control-height;
+                    height: Theme.control-height;
+                    alignment: start;
+                    spacing: 20px;
                     for press in root.page.quiet: QuietButton {
-                        label: press.action == Action.copy-report && root.copied ? root.copied-label : press.label;
+                        label: press.label;
                         clicked => { root.act(press.action); }
                     }
                 }
-                if root.page.has-switch: VerticalLayout {
-                    padding-top: Theme.small-gap;
-                    QuietSwitch {
-                        label: root.switch-label;
-                        on: root.page.switch-on;
-                        toggled => { root.switch-auto-update(); }
-                    }
+                main := MainButton {
+                    x: parent.width - self.width;
+                    y: root.body-height - Theme.edge - Theme.control-height;
+                    visible: root.page.main.label != "";
+                    label: root.page.main.label;
+                    clicked => { root.act(root.page.main.action); }
                 }
             }
-            HorizontalLayout {
-                padding: Theme.gap;
-                padding-left: Theme.edge;
-                padding-right: Theme.edge;
-                spacing: Theme.gap;
-                Text {
-                    text: root.product;
-                    color: Theme.colors.soft-text;
-                    font-size: Theme.small-size;
-                    overflow: elide;
-                    vertical-alignment: center;
-                    height: Theme.footer-height;
-                    horizontal-stretch: 1;
+
+            foot := Rectangle {
+                y: root.page-height - Theme.foot-height;
+                height: Theme.foot-height;
+                Rectangle {
+                    y: 0px;
+                    height: 1px;
+                    background: Theme.colors.line;
                 }
-                if !root.page.report-below: TextButton {
+                SmallLabel {
+                    x: Theme.edge;
+                    width: self.preferred-width;
+                    height: 100%;
+                    text: root.product;
+                }
+                ReportButton {
+                    x: parent.width - Theme.edge - self.width;
+                    done: root.copied;
                     label: root.copied ? root.copied-label : root.report-label;
                     clicked => { root.act(Action.copy-report); }
                 }

@@ -1,0 +1,206 @@
+import { Theme, Motion } from "theme.slint";
+
+export enum Frame { empty, none, two, app }
+export enum Offer { gone, there, kept, back }
+export enum AppButton { absent, on, off, missing }
+
+export struct Drawing {
+    frame: Frame,
+    ad: Offer,
+    upgrade: Offer,
+    hosting: Offer,
+    friends: int,
+    button: AppButton,
+    button-ringed: bool,
+    close-lit: bool,
+    words: string,
+}
+
+component Fading inherits Rectangle {
+    in property <bool> shown;
+    in property <bool> falls;
+    out property <float> strength: root.shown ? 1 : 0;
+    out property <length> drop: root.shown || !root.falls ? 0px : 8px;
+    animate strength {
+        duration: root.falls && !root.shown ? Motion.leave : Motion.fade;
+        delay: root.falls && root.shown ? Motion.fade : 0ms;
+        easing: Motion.ease;
+    }
+    animate drop {
+        duration: root.falls && !root.shown ? Motion.leave : 0ms;
+        easing: Motion.ease;
+    }
+}
+
+component Layer inherits Fading {
+    in property <image> source <=> picture.source;
+    width: 100%;
+    height: 100%;
+    picture := Image {
+        y: root.drop;
+        width: 100%;
+        height: 100%;
+        opacity: root.strength;
+        accessible-role: none;
+    }
+}
+
+component Tile inherits Fading {
+    in property <length> unit;
+    in property <brush> fill;
+    in property <brush> edge-color;
+    in property <brush> symbol-color;
+    x: 48 * root.unit;
+    y: 152 * root.unit;
+    width: 24 * root.unit;
+    height: 24 * root.unit;
+    Rectangle {
+        y: root.drop;
+        width: 100%;
+        height: 100%;
+        opacity: root.strength;
+        border-radius: 6 * root.unit;
+        border-width: 1.5 * root.unit;
+        border-color: root.edge-color;
+        background: root.fill;
+        Image {
+            width: 16 * root.unit;
+            height: 16 * root.unit;
+            source: @image-url("mark.svg");
+            colorize: root.symbol-color;
+            accessible-role: none;
+        }
+    }
+}
+
+export component Stage inherits Rectangle {
+    in property <Drawing> drawing;
+    in property <bool> parts-fall;
+    property <length> unit: root.width / 640;
+
+    accessible-role: image;
+    accessible-label: root.drawing.words;
+
+    Layer {
+        shown: root.drawing.frame == Frame.app;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/frame.svg") : @image-url("drawing/light/frame.svg");
+    }
+    Layer {
+        shown: root.drawing.frame == Frame.empty;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/frame-empty.svg") : @image-url("drawing/light/frame-empty.svg");
+    }
+    Layer {
+        shown: root.drawing.frame == Frame.none;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/frame-none.svg") : @image-url("drawing/light/frame-none.svg");
+    }
+    Layer {
+        shown: root.drawing.frame == Frame.two;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/frame-two.svg") : @image-url("drawing/light/frame-two.svg");
+    }
+    Layer {
+        shown: root.drawing.frame == Frame.app;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/content.svg") : @image-url("drawing/light/content.svg");
+    }
+    Layer {
+        shown: root.drawing.friends > 2;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/friends-3.svg") : @image-url("drawing/light/friends-3.svg");
+    }
+    Layer {
+        shown: root.drawing.friends > 3;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/friends-4-6.svg") : @image-url("drawing/light/friends-4-6.svg");
+    }
+    Layer {
+        shown: root.drawing.ad == Offer.there;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/ad.svg") : @image-url("drawing/light/ad.svg");
+    }
+    Layer {
+        shown: root.drawing.ad == Offer.kept;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/ad-kept.svg") : @image-url("drawing/light/ad-kept.svg");
+    }
+    Layer {
+        shown: root.drawing.ad == Offer.back;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/ad-ghost.svg") : @image-url("drawing/light/ad-ghost.svg");
+    }
+    Layer {
+        shown: root.drawing.upgrade == Offer.there;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/upgrade.svg") : @image-url("drawing/light/upgrade.svg");
+    }
+    Layer {
+        shown: root.drawing.upgrade == Offer.kept;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/upgrade-kept.svg") : @image-url("drawing/light/upgrade-kept.svg");
+    }
+    Layer {
+        shown: root.drawing.upgrade == Offer.back;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/upgrade-ghost.svg") : @image-url("drawing/light/upgrade-ghost.svg");
+    }
+    Layer {
+        shown: root.drawing.hosting == Offer.there;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/hosting.svg") : @image-url("drawing/light/hosting.svg");
+    }
+    Layer {
+        shown: root.drawing.hosting == Offer.kept;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/hosting-kept.svg") : @image-url("drawing/light/hosting-kept.svg");
+    }
+    Layer {
+        shown: root.drawing.hosting == Offer.back;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/hosting-ghost.svg") : @image-url("drawing/light/hosting-ghost.svg");
+    }
+    Tile {
+        unit: root.unit;
+        shown: root.drawing.button == AppButton.on;
+        falls: root.parts-fall;
+        fill: Theme.drawing.ink;
+        edge-color: Theme.drawing.ink;
+        symbol-color: Theme.drawing.on-ink;
+    }
+    Tile {
+        unit: root.unit;
+        shown: root.drawing.button == AppButton.off;
+        falls: root.parts-fall;
+        edge-color: Theme.drawing.strong;
+        symbol-color: Theme.drawing.strong;
+    }
+    Layer {
+        shown: root.drawing.button == AppButton.missing;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/button-missing.svg") : @image-url("drawing/light/button-missing.svg");
+    }
+    Layer {
+        shown: root.drawing.close-lit;
+        falls: root.parts-fall;
+        source: Theme.is-dark ? @image-url("drawing/dark/close-hot.svg") : @image-url("drawing/light/close-hot.svg");
+    }
+    ring := Fading {
+        shown: root.drawing.button-ringed;
+        falls: root.parts-fall;
+        x: 44 * root.unit;
+        y: 148 * root.unit;
+        width: 32 * root.unit;
+        height: 32 * root.unit;
+        Rectangle {
+            y: ring.drop;
+            width: 100%;
+            height: 100%;
+            opacity: ring.strength;
+            border-radius: 10 * root.unit;
+            border-width: 1.5 * root.unit;
+            border-color: Theme.drawing.ink;
+        }
+    }
+}

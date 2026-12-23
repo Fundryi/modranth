@@ -1,6 +1,8 @@
 use std::fmt::{self, Display};
 use std::path::PathBuf;
 
+use hook_core::Preset;
+
 use crate::Options;
 use crate::commands;
 use crate::failure::Failure;
@@ -60,6 +62,7 @@ pub enum Health {
     Newer,
     Good,
     Broken,
+    NotLoaded,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +73,7 @@ pub struct State {
     pub installed: Option<String>,
     pub turned_off: bool,
     pub auto_update: bool,
+    pub preset: Preset,
     pub detail: String,
 }
 

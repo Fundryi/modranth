@@ -2,77 +2,125 @@ use std::sync::Mutex;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use hook_core::Preset;
+
 use crate::Options;
 use crate::engine::{AppInfo, Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
 use crate::release::VERSION;
 
-const ONLINE: &str = "9.9.9";
 const OLD: &str = "0.0.9";
+const STEP_LENGTH: Duration = Duration::from_millis(1200);
+const HELD: Duration = Duration::from_secs(3600);
+
+enum Online {
+    Same,
+    Newer,
+    Unreachable,
+}
 
 pub struct Fake {
     state: Mutex<State>,
-    online: Result<Option<&'static str>, &'static str>,
+    online: Online,
     held: Option<Step>,
-    fails: bool,
+    failure: Option<(Code, &'static str)>,
+    note: Option<&'static str>,
     slow_start: bool,
 }
 
 impl Fake {
     pub fn new(scene: &str) -> Result<Self, Failure> {
         let mut fake = Self {
-            state: Mutex::new(state(Health::Good, Some(VERSION))),
-            online: Ok(None),
+            state: Mutex::new(state(Health::Good, Some(VERSION.into()))),
+            online: Online::Same,
             held: None,
-            fails: false,
+            failure: None,
+            note: None,
             slow_start: false,
         };
+        let absent = state(Health::Absent, None);
         let state = fake.state.get_mut().expect("nobody else has the state yet");
         match scene {
             "loading" => fake.slow_start = true,
-            "no-app" => {
-                *state = self::state(Health::NoApp, None);
+            "no-app" | "lost-app" => {
+                state.health = Health::NoApp;
                 state.apps.clear();
+                if scene == "no-app" {
+                    state.installed = None;
+                }
             }
-            "several" => {
-                *state = self::state(Health::SeveralApps, None);
-                state.apps.push(AppInfo {
-                    path: r"C:\Games\Modrinth App\Modrinth App.exe".into(),
-                    version: None,
-                });
+            "several" | "many" => {
+                *state = absent;
+                state.health = Health::SeveralApps;
+                state
+                    .apps
+                    .push(app(r"D:\Games\Modrinth App", Some("0.24.2")));
+                if scene == "many" {
+                    let long = r"E:\Programs\Kept from the old computer\Launchers and tools for games\Modrinth App for testing";
+                    state.apps.push(app(long, Some("0.23.1")));
+                    state.apps.push(app(r"F:\Modrinth App", None));
+                }
             }
-            "absent" => *state = self::state(Health::Absent, None),
-            "app-open" => {
-                *state = self::state(Health::Absent, None);
-                state.app_running = true;
-            }
-            "wait" => {
-                *state = self::state(Health::Absent, None);
+            "absent" => *state = absent,
+            "waiting" => {
+                *state = absent;
                 state.app_running = true;
                 fake.held = Some(Step::WaitingForApp);
             }
-            "download" => {
-                fake.online = Ok(Some(ONLINE));
-                fake.held = Some(Step::Downloading);
-            }
-            "place" => {
-                *state = self::state(Health::Absent, None);
+            "working-install" => {
+                *state = absent;
                 fake.held = Some(Step::Placing);
             }
-            "fail" => {
-                *state = self::state(Health::Absent, None);
-                fake.fails = true;
+            "working-update" => {
+                fake.online = Online::Newer;
+                fake.held = Some(Step::Downloading);
+            }
+            "sac" => {
+                *state = absent;
+                fake.failure = Some(smart_app_control());
+            }
+            "failed" => {
+                fake.online = Online::Newer;
+                fake.failure = Some((
+                    Code::Io,
+                    "GitHub cannot be reached. Check your internet connection. Nothing was changed.",
+                ));
+            }
+            "failed-long" => {
+                *state = absent;
+                fake.failure = Some((
+                    Code::Io,
+                    "Cannot write C:\\Users\\you\\AppData\\Local\\Modrinth App\\pdh.dll: Access is denied. (os error 5)\nThe files placed by this install were removed again. Another program may hold the file open, for example a virus scanner. Close it and try again. If that does not help, start the computer again and run this program once more.",
+                ));
+            }
+            "note" => {
+                *state = absent;
+                fake.note = Some(
+                    "The Start menu has a modranth entry that is not from this program, so it was left alone.",
+                );
             }
             "good" => {}
-            "offline" => fake.online = Err("no network"),
-            "older" => *state = self::state(Health::Older, Some(OLD)),
-            "update" => fake.online = Ok(Some(ONLINE)),
-            "broken" => {
-                *state = self::state(Health::Broken, Some(VERSION));
-                state.detail = "modranth.js is missing.".into();
+            "good-ads" => state.preset = Preset::KeepAds,
+            "good-off" => state.preset = Preset::Nothing,
+            "offline" => fake.online = Online::Unreachable,
+            "older" => state.make(Health::Older, OLD.into()),
+            "update" => fake.online = Online::Newer,
+            "update-off" => {
+                fake.online = Online::Newer;
+                state.turned_off = true;
             }
+            "broken-missing" => {
+                state.health = Health::Broken;
+                state.detail =
+                    "modranth is installed, but the file with the modules is missing.".into();
+            }
+            "broken-idle" => state.health = Health::NotLoaded,
             "off" => state.turned_off = true,
-            "newer" => *state = self::state(Health::Newer, Some(ONLINE)),
+            "newer" => state.make(Health::Newer, later(2)),
+            "newer-off" => {
+                state.make(Health::Newer, later(2));
+                state.turned_off = true;
+            }
             other => {
                 return Err(Failure::new(
                     Code::Usage,
@@ -94,12 +142,16 @@ impl Fake {
                 continue;
             }
             reporter.step(*step);
-            let length = if self.held == Some(*step) { 3600 } else { 2 };
-            let end = Instant::now() + Duration::from_secs(length);
+            let length = if self.held == Some(*step) {
+                HELD
+            } else {
+                STEP_LENGTH
+            };
+            let end = Instant::now() + length;
             while Instant::now() < end {
                 let safe_to_stop = !matches!(step, Step::Placing | Step::Removing);
                 if safe_to_stop && reporter.cancelled() {
-                    return Err(Failure::new(Code::AppRunning, "Stopped."));
+                    return Err(Failure::new(Code::Cancelled, "Stopped."));
                 }
                 sleep(Duration::from_millis(50));
             }
@@ -107,13 +159,10 @@ impl Fake {
                 self.change(|state| state.app_running = false);
             }
         }
-        if self.fails {
-            return Err(Failure::new(
-                Code::Io,
-                "Cannot write C:\\Users\\you\\AppData\\Local\\Modrinth App\\pdh.dll: Access is denied. (os error 5)\n\nNothing was changed.",
-            ));
+        match self.failure {
+            Some((code, message)) => Err(Failure::new(code, message)),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     fn snapshot(&self) -> State {
@@ -123,35 +172,61 @@ impl Fake {
             .clone()
     }
 
-    fn put(&self, version: &str) -> Result<Done, Failure> {
-        self.change(|state| {
-            state.health = if version == ONLINE {
-                Health::Newer
-            } else {
-                Health::Good
-            };
-            state.installed = Some(version.into());
-            state.detail.clear();
-        });
-        Ok(Done {
-            headline: format!("modranth {version} is installed"),
-            notes: vec!["You find it in the sidebar of the Modrinth App.".into()],
-        })
+    fn done(&self, headline: String) -> Done {
+        Done {
+            headline,
+            notes: self.note.into_iter().map(str::to_owned).collect(),
+        }
     }
 }
 
-fn state(health: Health, installed: Option<&str>) -> State {
+#[cfg(windows)]
+fn smart_app_control() -> (Code, &'static str) {
+    (Code::SmartAppControl, "Smart App Control is on.")
+}
+
+#[cfg(not(windows))]
+fn smart_app_control() -> (Code, &'static str) {
+    (Code::Io, "Smart App Control is a part of Windows.")
+}
+
+fn later(steps: u32) -> String {
+    let mut parts = VERSION
+        .split('.')
+        .map(|part| part.parse::<u32>().unwrap_or_default());
+    let major = parts.next().unwrap_or_default();
+    let minor = parts.next().unwrap_or_default();
+    format!("{major}.{}.0", minor + steps)
+}
+
+fn app(path: &str, version: Option<&str>) -> AppInfo {
+    AppInfo {
+        path: path.into(),
+        version: version.map(str::to_owned),
+    }
+}
+
+fn state(health: Health, installed: Option<String>) -> State {
     State {
         health,
-        apps: vec![AppInfo {
-            path: r"C:\Users\you\AppData\Local\Modrinth App\Modrinth App.exe".into(),
-            version: Some("0.25.0".into()),
-        }],
+        apps: vec![app(
+            r"C:\Users\you\AppData\Local\Modrinth App",
+            Some("0.25.0"),
+        )],
         app_running: false,
-        installed: installed.map(str::to_owned),
+        installed,
         turned_off: false,
         auto_update: true,
+        preset: Preset::NoAds,
         detail: String::new(),
+    }
+}
+
+impl State {
+    fn make(&mut self, health: Health, installed: String) {
+        self.health = health;
+        self.installed = Some(installed);
+        self.detail.clear();
     }
 }
 
@@ -159,13 +234,15 @@ impl Engine for Fake {
     fn state(&self, options: &Options) -> State {
         sleep(Duration::from_millis(400));
         if self.slow_start {
-            sleep(Duration::from_secs(3600));
+            sleep(HELD);
         }
         if let Some(app) = &options.app {
             self.change(|state| {
                 state.apps.retain(|known| known.path == *app);
                 if state.health == Health::SeveralApps {
                     state.health = Health::Absent;
+                } else if state.health == Health::NoApp {
+                    state.detail = format!("{} is not the Modrinth App.", app.display());
                 }
             });
         }
@@ -175,8 +252,9 @@ impl Engine for Fake {
     fn newer_version(&self, _options: &Options) -> Result<Option<String>, Failure> {
         sleep(Duration::from_millis(900));
         match self.online {
-            Ok(version) => Ok(version.map(str::to_owned)),
-            Err(reason) => Err(Failure::new(Code::Io, reason)),
+            Online::Same => Ok(None),
+            Online::Newer => Ok(Some(later(1))),
+            Online::Unreachable => Err(Failure::new(Code::Io, "no network")),
         }
     }
 
@@ -185,12 +263,13 @@ impl Engine for Fake {
             &[Step::Checking, Step::WaitingForApp, Step::Placing],
             reporter,
         )?;
-        let mut done = self.put(VERSION)?;
-        done.notes.push(format!(
-            "Starting point: {}",
-            options.preset.unwrap_or_default().name()
-        ));
-        Ok(done)
+        self.change(|state| {
+            if state.health == Health::Absent {
+                state.preset = options.preset.unwrap_or_default();
+            }
+            state.make(Health::Good, VERSION.into());
+        });
+        Ok(self.done(format!("modranth {VERSION} is installed.")))
     }
 
     fn update(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
@@ -201,7 +280,8 @@ impl Engine for Fake {
             Step::Placing,
         ];
         self.walk(&steps, reporter)?;
-        self.put(ONLINE)
+        self.change(|state| state.make(Health::Newer, later(1)));
+        Ok(self.done(format!("modranth {} is installed.", later(1))))
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
@@ -209,22 +289,19 @@ impl Engine for Fake {
     }
 
     fn uninstall(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        self.walk(&[Step::WaitingForApp, Step::Removing], reporter)?;
-        self.change(|state| *state = self::state(Health::Absent, None));
-        Ok(Done {
-            headline: "modranth is removed".into(),
-            notes: vec!["The Modrinth App is as it was before.".into()],
-        })
+        self.walk(
+            &[Step::Checking, Step::WaitingForApp, Step::Removing],
+            reporter,
+        )?;
+        self.change(|known| *known = state(Health::Absent, None));
+        Ok(self.done("modranth is removed.".into()))
     }
 
     fn turn(&self, _options: &Options, on: bool) -> Result<Done, Failure> {
         sleep(Duration::from_millis(300));
         self.change(|state| state.turned_off = !on);
         let word = if on { "on" } else { "off" };
-        Ok(Done {
-            headline: format!("modranth is turned {word}"),
-            notes: Vec::new(),
-        })
+        Ok(self.done(format!("modranth is turned {word}.")))
     }
 
     fn turn_auto_update(&self, _options: &Options, on: bool) -> Result<Done, Failure> {
@@ -238,9 +315,9 @@ impl Engine for Fake {
     }
 
     fn start_app(&self, _options: &Options) -> Result<(), Failure> {
-        if self.fails {
-            return Err(Failure::new(Code::Io, "The program did not start."));
+        match self.failure {
+            Some(_) => Err(Failure::new(Code::Io, "The program did not start.")),
+            None => Ok(()),
         }
-        Ok(())
     }
 }

@@ -3,87 +3,122 @@ use std::sync::atomic::Ordering;
 use hook_core::Preset;
 use slint::{ModelRc, SharedString, VecModel};
 
-use super::ui::{Action, Choice, Fact, Page, Press, Symbol};
+use super::ui::{Action, AppButton, Choice, Drawing, Frame, Offer, Page, Press, StepLine, Zone};
 use super::{Newer, Session, View, texts};
 use crate::engine::{AppInfo, Done, Health, State, Step};
-use crate::failure::Failure;
+use crate::failure::{Code, Failure};
 use crate::release::{VERSION, is_newer};
+
+type Label = (&'static str, Action);
+const UNINSTALL: Label = (texts::UNINSTALL, Action::AskUninstall);
+const TURN_ON: Label = (texts::TURN_ON, Action::TurnOn);
+const TURN_OFF: Label = (texts::TURN_OFF, Action::TurnOff);
+const REPAIR: Label = (texts::REPAIR, Action::Repair);
+const OPEN: Label = (texts::OPEN_APP, Action::OpenApp);
+const OPEN_SHORT: Label = (texts::OPEN_SHORT, Action::OpenApp);
+const CLOSE: Label = (texts::CLOSE, Action::Close);
+const BACK: Label = (texts::BACK, Action::Overview);
 
 pub fn of(session: &Session) -> Page {
     match (&session.view, &session.state) {
-        (View::Working(action, step), _) => working(session, *action, *step),
-        (View::Done(action, done), _) => finished(*action, done),
-        (View::Failed(retry, failure), _) => failed(*retry, failure),
-        (View::AskUninstall, _) => ask_uninstall(),
-        (View::Overview, Some(state)) => overview(state, &session.newer),
+        (View::Working(action, steps), _) => working(session, *action, steps),
+        (View::Done(action, done), _) => finished(session, *action, done),
+        (View::Failed(retry, failure), _) => failed(session, *retry, failure),
+        (View::AskUninstall, state) => ask_uninstall(state.as_ref()),
+        (View::Overview, Some(state)) => overview(session, state),
         (View::Overview, None) | (View::Loading, _) => Page {
-            symbol: Symbol::Search,
+            drawing: outline(Frame::Empty),
             headline: texts::LOADING.into(),
-            working: true,
             ..Page::default()
         },
     }
 }
 
-fn overview(state: &State, newer: &Newer) -> Page {
+fn overview(session: &Session, state: &State) -> Page {
     let page = match state.health {
-        Health::NoApp => {
-            return Page {
-                symbol: Symbol::Missing,
-                headline: texts::NO_APP.into(),
-                text: texts::NO_APP_HELP.into(),
-                main: press(texts::CHECK_AGAIN, Action::CheckAgain),
-                ..Page::default()
-            };
-        }
+        Health::NoApp => return no_app(session, state),
         Health::SeveralApps => {
             return Page {
-                symbol: Symbol::Choose,
+                drawing: outline(Frame::Two),
                 headline: texts::SEVERAL_APPS.into(),
-                text: texts::SEVERAL_APPS_HELP.into(),
-                choices: list(state.apps.iter().map(choice)),
-                main: press(texts::CONTINUE, Action::Choose),
+                text: texts::several_apps_help(state.apps.len()).into(),
+                zone: Zone::Apps,
+                choices: list(state.apps.iter().map(app_choice)),
+                main: press((texts::CONTINUE, Action::Choose)),
                 ..Page::default()
             };
         }
         Health::Absent => {
             return Page {
-                symbol: Symbol::Install,
+                drawing: before(preset_of(session), AppButton::Absent),
                 headline: texts::ABSENT.into(),
                 text: texts::ABSENT_HELP.into(),
+                zone: Zone::Cards,
                 choices: list(Preset::ALL.map(starting_point)),
-                notes: texts::app_open_note(state.app_running).into(),
-                main: press(texts::INSTALL, Action::Install),
+                main: press((texts::INSTALL, Action::Install)),
                 ..Page::default()
             };
         }
-        Health::Broken => Page {
-            symbol: Symbol::Broken,
-            headline: texts::BROKEN.into(),
-            text: texts::BROKEN_HELP.into(),
-            notes: state.detail.as_str().into(),
-            main: press(texts::REPAIR, Action::Repair),
-            quiet: list([COPY_REPORT, UNINSTALL].map(quiet)),
-            report_below: true,
-            ..Page::default()
-        },
-        Health::Older | Health::Good | Health::Newer => installed(state, newer),
+        Health::Broken => needs_repair(texts::BROKEN, texts::BROKEN_HELP),
+        Health::NotLoaded => needs_repair(texts::NOT_LOADED, texts::NOT_LOADED_HELP),
+        Health::Older | Health::Good | Health::Newer => installed(state, &session.newer),
+    };
+    let (row, row_detail) = if state.health == Health::Broken {
+        (texts::fault(&state.detail), String::new())
+    } else {
+        (
+            texts::installed_in(
+                state.installed.as_deref().unwrap_or(VERSION),
+                state.apps.first().and_then(|app| app.version.as_deref()),
+            ),
+            state.apps.first().map(place).unwrap_or_default(),
+        )
     };
     Page {
-        facts: facts(state),
-        has_switch: true,
+        drawing: current(session),
+        zone: Zone::Rows,
+        row: row.into(),
+        row_detail: row_detail.into(),
         switch_on: state.auto_update,
         ..page
     }
 }
 
-type Label = (&'static str, Action);
-const UNINSTALL: Label = (texts::UNINSTALL, Action::AskUninstall);
-const COPY_REPORT: Label = (texts::COPY_REPORT, Action::CopyReport);
-const TURN_ON: Label = (texts::TURN_ON, Action::TurnOn);
-const TURN_OFF: Label = (texts::TURN_OFF, Action::TurnOff);
-const REPAIR: Label = (texts::REPAIR, Action::Repair);
-const OPEN: Label = (texts::OPEN_SHORT, Action::OpenApp);
+fn needs_repair(headline: &str, text: &str) -> Page {
+    Page {
+        headline: headline.into(),
+        text: text.into(),
+        main: press(REPAIR),
+        quiet: presses([UNINSTALL]),
+        ..Page::default()
+    }
+}
+
+fn no_app(session: &Session, state: &State) -> Page {
+    let lost = state.installed.is_some();
+    let text = if session.options.app.is_some() {
+        state.detail.as_str()
+    } else if lost {
+        texts::LOST_APP_HELP
+    } else {
+        texts::NO_APP_HELP
+    };
+    let mut quiet = vec![
+        (texts::PICK_APP, Action::PickApp),
+        (texts::GET_APP, Action::GetApp),
+    ];
+    if lost {
+        quiet.push(UNINSTALL);
+    }
+    Page {
+        drawing: outline(Frame::None),
+        headline: texts::NO_APP.into(),
+        text: text.into(),
+        main: press((texts::CHECK_AGAIN, Action::CheckAgain)),
+        quiet: presses(quiet),
+        ..Page::default()
+    }
+}
 
 fn installed(state: &State, newer: &Newer) -> Page {
     let version = state.installed.as_deref().unwrap_or(VERSION);
@@ -101,26 +136,26 @@ fn installed(state: &State, newer: &Newer) -> Page {
     let switch = if state.turned_off { TURN_ON } else { TURN_OFF };
     if let Some((target, action)) = update {
         return Page {
-            symbol: Symbol::Update,
             headline: texts::update_ready(target).into(),
             text: texts::update_help(state.turned_off).into(),
-            notes: texts::app_open_note(state.app_running).into(),
-            main: press(&texts::update_to(target), action),
-            quiet: list([OPEN, switch, UNINSTALL].map(quiet)),
+            main: Press {
+                label: texts::update_to(target).into(),
+                action,
+            },
+            quiet: presses([OPEN_SHORT, switch, UNINSTALL]),
             ..Page::default()
         };
     }
     if state.turned_off {
         return Page {
-            symbol: Symbol::Off,
             headline: texts::OFF.into(),
             text: texts::OFF_HELP.into(),
-            main: press(texts::TURN_ON_MAIN, Action::TurnOn),
-            quiet: list([OPEN, UNINSTALL].map(quiet)),
+            main: press(TURN_ON),
+            quiet: presses([OPEN_SHORT, UNINSTALL]),
             ..Page::default()
         };
     }
-    let (text, quiet_actions) = if state.health == Health::Newer {
+    let (text, quiet) = if state.health == Health::Newer {
         (texts::newer_help(version), vec![switch, UNINSTALL])
     } else {
         let text = match newer {
@@ -131,113 +166,292 @@ fn installed(state: &State, newer: &Newer) -> Page {
         (text.to_owned(), vec![REPAIR, switch, UNINSTALL])
     };
     Page {
-        symbol: Symbol::Good,
         headline: texts::GOOD.into(),
         text: text.into(),
-        main: press(texts::OPEN_APP, Action::OpenApp),
-        quiet: list(quiet_actions.into_iter().map(quiet)),
+        main: press(OPEN),
+        quiet: presses(quiet),
         ..Page::default()
     }
 }
 
-fn ask_uninstall() -> Page {
+fn ask_uninstall(state: Option<&State>) -> Page {
+    let removed = state.filter(|state| runs(state)).map(|state| state.preset);
     Page {
-        symbol: Symbol::Question,
+        drawing: leaving(state),
         headline: texts::ASK_UNINSTALL.into(),
-        text: texts::ASK_UNINSTALL_HELP.into(),
-        main: press(texts::UNINSTALL, Action::Uninstall),
-        quiet: list([press(texts::KEEP, Action::Overview)]),
+        text: texts::ask_uninstall_help(removed).into(),
+        main: press((texts::UNINSTALL, Action::Uninstall)),
+        quiet: presses([(texts::KEEP, Action::Overview)]),
         escape: Action::Overview,
         ..Page::default()
     }
 }
 
-fn working(session: &Session, action: Action, step: Step) -> Page {
+fn working(session: &Session, action: Action, steps: &[Step]) -> Page {
     let stopping = session.cancelled.load(Ordering::Relaxed);
-    let can_stop = !stopping && !matches!(step, Step::Placing | Step::Removing);
-    let waiting = step == Step::WaitingForApp && !stopping;
+    let last = steps.last().copied();
+    let can_stop = !stopping
+        && matches!(
+            last,
+            Some(Step::Checking | Step::WaitingForApp | Step::Downloading)
+        );
+    let picture = if action == Action::Uninstall {
+        leaving(session.state.as_ref())
+    } else {
+        current(session)
+    };
+    let page = if last == Some(Step::WaitingForApp) && !stopping {
+        Page {
+            drawing: Drawing {
+                close_lit: true,
+                ..picture
+            },
+            headline: texts::WAITING.into(),
+            text: texts::WAITING_HELP.into(),
+            ..Page::default()
+        }
+    } else {
+        let last_line = match (session.closing, stopping) {
+            (true, _) => Some(texts::CLOSING),
+            (_, true) => Some(texts::STOPPING),
+            _ => last.map(texts::step),
+        };
+        let finished = steps[..steps.len().saturating_sub(1)]
+            .iter()
+            .filter(|step| **step != Step::WaitingForApp)
+            .map(|step| (texts::step(*step), true));
+        Page {
+            drawing: picture,
+            headline: texts::working(action).into(),
+            zone: Zone::Steps,
+            steps: list(finished.chain(last_line.map(|label| (label, false))).map(
+                |(label, done)| StepLine {
+                    label: label.into(),
+                    done,
+                },
+            )),
+            ..Page::default()
+        }
+    };
     Page {
-        symbol: if waiting {
-            Symbol::Waiting
-        } else {
-            Symbol::Working
-        },
-        headline: if waiting {
-            texts::WAITING.into()
-        } else {
-            texts::working(action).into()
-        },
-        text: match (session.closing, stopping) {
-            (true, _) => texts::CLOSING.into(),
-            (_, true) => texts::STOPPING.into(),
-            _ => texts::step(step).into(),
-        },
-        working: true,
-        quiet: list(can_stop.then(|| press(texts::CANCEL, Action::Cancel))),
+        quiet: presses(can_stop.then_some((texts::CANCEL, Action::Cancel))),
         escape: if can_stop {
             Action::Cancel
         } else {
             Action::None
         },
-        ..Page::default()
+        ..page
     }
 }
 
-fn finished(action: Action, done: &Done) -> Page {
-    let (main, other) = match action {
-        Action::Uninstall => ((texts::CLOSE, Action::Close), OPEN),
-        Action::Update => (
-            (texts::OPEN_APP, Action::OpenApp),
-            (texts::CLOSE, Action::Close),
+fn finished(session: &Session, action: Action, done: &Done) -> Page {
+    let state = session.state.as_ref();
+    let first_install = state.is_none_or(|state| state.health == Health::Absent);
+    let off = state.is_some_and(|state| state.turned_off);
+    let preset = preset_of(session);
+    let running = after(preset, AppButton::On);
+    let idle = before(preset, AppButton::Off);
+    let (drawing, headline, text, quiet, main) = match action {
+        Action::Uninstall => (
+            before(Preset::NoAds, AppButton::Absent),
+            texts::UNINSTALLED.to_owned(),
+            texts::UNINSTALLED_HELP,
+            OPEN,
+            CLOSE,
         ),
-        _ => (
-            (texts::OPEN_APP, Action::OpenApp),
-            (texts::BACK, Action::Overview),
+        Action::TurnOff => (
+            idle,
+            texts::TURNED_OFF.to_owned(),
+            texts::TURNED_OFF_HELP,
+            BACK,
+            OPEN,
         ),
+        Action::TurnOn => (
+            running,
+            texts::TURNED_ON.to_owned(),
+            texts::TURNED_ON_HELP,
+            BACK,
+            OPEN,
+        ),
+        Action::Repair if state.is_some_and(|state| state.health == Health::Good) => (
+            running,
+            texts::NOTHING_TO_REPAIR.to_owned(),
+            texts::NOTHING_TO_REPAIR_HELP,
+            BACK,
+            OPEN,
+        ),
+        Action::Repair => (
+            running,
+            texts::REPAIRED.to_owned(),
+            texts::REPAIRED_HELP,
+            BACK,
+            OPEN,
+        ),
+        Action::Install if first_install => (
+            Drawing {
+                button_ringed: true,
+                ..running
+            },
+            texts::first_install(preset).to_owned(),
+            texts::FIRST_INSTALL_HELP,
+            CLOSE,
+            OPEN,
+        ),
+        _ => {
+            let version = match &session.newer {
+                Newer::Known(Some(online)) if action == Action::Update => online,
+                _ => VERSION,
+            };
+            let (drawing, text) = if off {
+                (idle, texts::UPDATED_BUT_OFF_HELP)
+            } else {
+                (running, texts::UPDATED_HELP)
+            };
+            (drawing, texts::updated(version), text, CLOSE, OPEN)
+        }
     };
+    let note = one_line(&done.notes.join(" "));
     Page {
-        symbol: Symbol::Good,
-        headline: done.headline.as_str().into(),
-        notes: done.notes.join("\n\n").into(),
-        main: quiet(main),
-        quiet: list([quiet(other)]),
+        drawing,
+        parts_fall: !matches!(action, Action::Uninstall | Action::TurnOff),
+        headline: headline.into(),
+        text: text.into(),
+        zone: if note.is_empty() {
+            Zone::Empty
+        } else {
+            Zone::Note
+        },
+        note: note.into(),
+        main: press(main),
+        quiet: presses([quiet]),
         ..Page::default()
     }
 }
 
-fn failed(retry: Action, failure: &Failure) -> Page {
+fn failed(session: &Session, retry: Action, failure: &Failure) -> Page {
+    let drawing = current(session);
+    if is_smart_app_control(failure.code) {
+        return Page {
+            drawing,
+            headline: texts::BLOCKED.into(),
+            text: texts::BLOCKED_HELP.into(),
+            main: press(CLOSE),
+            ..Page::default()
+        };
+    }
     Page {
-        symbol: Symbol::Failed,
+        drawing,
         headline: texts::FAILED.into(),
-        notes: failure.message.as_str().into(),
-        main: press(texts::TRY_AGAIN, retry),
-        quiet: list([COPY_REPORT, (texts::BACK, Action::Overview)].map(quiet)),
-        report_below: true,
+        zone: Zone::Note,
+        note: one_line(&failure.message).into(),
+        main: press((texts::TRY_AGAIN, retry)),
+        quiet: presses([BACK]),
         escape: Action::Overview,
         ..Page::default()
     }
 }
 
-fn facts(state: &State) -> ModelRc<Fact> {
-    let mut facts = Vec::new();
-    if let [app] = state.apps.as_slice() {
-        facts.push((texts::APP, app_version(app)));
-        facts.push((texts::PLACE, app.path.display().to_string()));
-    }
-    if let Some(version) = &state.installed {
-        facts.push((texts::PRODUCT, version.clone()));
-    }
-    list(facts.into_iter().map(|(label, value)| Fact {
-        label: label.into(),
-        value: value.into(),
-    }))
+#[cfg(windows)]
+fn is_smart_app_control(code: Code) -> bool {
+    code == Code::SmartAppControl
 }
 
-fn choice(app: &AppInfo) -> Choice {
-    Choice {
-        title: format!("{}, {}", texts::APP, app_version(app)).into(),
-        detail: app.path.display().to_string().into(),
+#[cfg(not(windows))]
+fn is_smart_app_control(_code: Code) -> bool {
+    false
+}
+
+fn runs(state: &State) -> bool {
+    !state.turned_off && matches!(state.health, Health::Good | Health::Older | Health::Newer)
+}
+
+fn preset_of(session: &Session) -> Preset {
+    match &session.state {
+        Some(state) if state.health != Health::Absent => state.preset,
+        _ => session.options.preset.unwrap_or_default(),
     }
+}
+
+fn current(session: &Session) -> Drawing {
+    let Some(state) = &session.state else {
+        return outline(Frame::Empty);
+    };
+    let preset = preset_of(session);
+    match state.health {
+        Health::NoApp => outline(Frame::None),
+        Health::SeveralApps => outline(Frame::Two),
+        Health::Absent => before(preset, AppButton::Absent),
+        Health::Broken => before(preset, AppButton::Missing),
+        _ if runs(state) => after(preset, AppButton::On),
+        _ => before(preset, AppButton::Off),
+    }
+}
+
+fn leaving(state: Option<&State>) -> Drawing {
+    let Some(state) = state else {
+        return outline(Frame::Empty);
+    };
+    match state.health {
+        Health::NoApp => outline(Frame::None),
+        Health::Broken => before(state.preset, AppButton::Missing),
+        _ if runs(state) => app(
+            state.preset,
+            Offer::Back,
+            AppButton::On,
+            texts::DRAWING_LEAVING,
+        ),
+        _ => before(state.preset, AppButton::Off),
+    }
+}
+
+fn before(preset: Preset, button: AppButton) -> Drawing {
+    app(preset, Offer::There, button, texts::drawing_before(preset))
+}
+
+fn after(preset: Preset, button: AppButton) -> Drawing {
+    app(preset, Offer::Gone, button, texts::drawing_after(preset))
+}
+
+fn app(preset: Preset, taken_out: Offer, button: AppButton, words: &str) -> Drawing {
+    let (ad, others) = match preset {
+        Preset::NoAds => (taken_out, taken_out),
+        Preset::KeepAds => (Offer::Kept, taken_out),
+        Preset::Nothing => (Offer::Kept, Offer::Kept),
+    };
+    Drawing {
+        frame: Frame::App,
+        ad,
+        upgrade: others,
+        hosting: others,
+        friends: match (ad, others) {
+            (Offer::Gone, _) => 6,
+            (_, Offer::Gone) => 3,
+            _ => 2,
+        },
+        button,
+        words: words.into(),
+        ..Drawing::default()
+    }
+}
+
+fn outline(frame: Frame) -> Drawing {
+    Drawing {
+        frame,
+        words: texts::drawing_outline(frame).into(),
+        ..Drawing::default()
+    }
+}
+
+fn app_choice(app: &AppInfo) -> Choice {
+    Choice {
+        title: texts::app_name(app.version.as_deref()).into(),
+        detail: place(app).into(),
+        ..Choice::default()
+    }
+}
+
+fn place(app: &AppInfo) -> String {
+    app.path.display().to_string()
 }
 
 fn starting_point(preset: Preset) -> Choice {
@@ -245,24 +459,23 @@ fn starting_point(preset: Preset) -> Choice {
     Choice {
         title: title.into(),
         detail: detail.into(),
+        drawing: before(preset, AppButton::Absent),
     }
 }
 
-fn app_version(app: &AppInfo) -> String {
-    app.version
-        .clone()
-        .unwrap_or_else(|| texts::UNKNOWN_VERSION.to_owned())
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn press(label: &str, action: Action) -> Press {
+fn press((label, action): Label) -> Press {
     Press {
         label: SharedString::from(label),
         action,
     }
 }
 
-fn quiet((label, action): Label) -> Press {
-    press(label, action)
+fn presses(labels: impl IntoIterator<Item = Label>) -> ModelRc<Press> {
+    list(labels.into_iter().map(press))
 }
 
 fn list<T: Clone + 'static>(items: impl IntoIterator<Item = T>) -> ModelRc<T> {
