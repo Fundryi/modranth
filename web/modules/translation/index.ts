@@ -38,7 +38,7 @@ const SKIP_DOWNLOAD = 'skipDetectorDownload'
 const SAMPLE_LENGTH = 1000
 const MIN_SAMPLE = 20
 const MAX_CACHED = 10
-const BUTTON = 'modranth-translation-button inline-flex shrink-0 items-center justify-center whitespace-nowrap h-8 gap-1.5 rounded-[10px] px-3 text-sm font-medium text-primary'
+const BUTTON = 'modranth-translation-button inline-flex shrink-0 items-center justify-center whitespace-nowrap h-8 rounded-[10px] px-1.5 text-sm font-semibold text-primary'
 const LANGUAGES: Parameters<typeof icon>[2] = [['path', { d: 'm5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6' }]]
 
 const report = {
