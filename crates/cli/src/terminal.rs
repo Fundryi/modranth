@@ -1,9 +1,11 @@
 use crate::Options;
 use crate::commands::find_app;
-use crate::engine::{Engine, Reporter, Step};
+use crate::engine::{Done, Engine, Reporter, Step};
 use crate::failure::Failure;
 use crate::record::Record;
 use crate::report;
+
+pub const NO_HINTS: &str = "MODRANTH_NO_HINTS";
 
 pub struct Terminal;
 
@@ -15,6 +17,21 @@ impl Reporter for Terminal {
             Step::Checking | Step::Placing | Step::Removing => {}
         }
     }
+}
+
+fn hints<'a>(all: impl IntoIterator<Item = &'a String>) -> impl Iterator<Item = &'a String> {
+    let wanted = std::env::var_os(NO_HINTS).is_none();
+    all.into_iter().filter(move |_| wanted)
+}
+
+pub fn say(done: &Done) {
+    println!("{done}");
+    hints(&done.hints).for_each(|hint| println!("{hint}"));
+}
+
+pub fn complain(failure: &Failure) {
+    eprintln!("{}", failure.message);
+    hints(&failure.hint).for_each(|hint| eprintln!("{hint}"));
 }
 
 pub fn status(engine: &dyn Engine, options: &Options) -> Result<(), Failure> {

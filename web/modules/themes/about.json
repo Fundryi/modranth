@@ -1,6 +1,8 @@
 {
-  "what": "Pick a color theme for the whole app, an accent color, or both. Nothing changes until you pick one, and the theme in the app's own settings is not changed.",
+  "short": "Themes",
+  "what": "Colors the whole app with a theme, an accent color, or both. Nothing changes until you pick one, and the theme in the app's own settings is not changed.",
   "where": "Everywhere in the app",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "colour dark light look"
 }

@@ -1,7 +1,7 @@
 use std::ffi::{CStr, OsStr, c_char, c_int, c_void};
 use std::num::NonZeroUsize;
 use std::os::unix::ffi::OsStrExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const PROVIDER_PREFIX: &[u8] = b"libwebkit2gtk-4.1.so";
 const PROVIDERS: [&CStr; 3] = [
@@ -28,6 +28,31 @@ type AddScriptFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
 type ScriptUnrefFn = unsafe extern "C" fn(*mut c_void);
 type GetDataFn = unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void;
 type SetDataFn = unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void);
+type RegisterChannelFn = unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> c_int;
+type WorldScriptNewFn = unsafe extern "C" fn(
+    *const c_char,
+    c_int,
+    c_int,
+    *const c_char,
+    *const *const c_char,
+    *const *const c_char,
+) -> *mut c_void;
+type GetUriFn = unsafe extern "C" fn(*mut c_void) -> *const c_char;
+type RunScriptFn =
+    unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void, *mut c_void, *mut c_void);
+type ReplyFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
+type ValueToStringFn = unsafe extern "C" fn(*mut c_void) -> *mut c_char;
+type FreeFn = unsafe extern "C" fn(*mut c_void);
+pub type MessageFn =
+    unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void) -> c_int;
+type ConnectFn = unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    MessageFn,
+    *mut c_void,
+    *mut c_void,
+    c_int,
+) -> libc::c_ulong;
 
 pub struct Api {
     pub get_manager: GetManagerFn,
@@ -36,6 +61,18 @@ pub struct Api {
     pub script_unref: ScriptUnrefFn,
     pub get_data: GetDataFn,
     pub set_data: SetDataFn,
+}
+
+#[derive(Clone, Copy)]
+pub struct SwitchApi {
+    pub register_channel: RegisterChannelFn,
+    pub script_new: WorldScriptNewFn,
+    pub get_uri: GetUriFn,
+    pub run_script: RunScriptFn,
+    pub reply: ReplyFn,
+    pub value_to_string: ValueToStringFn,
+    pub free: FreeFn,
+    pub connect: ConnectFn,
 }
 
 struct Provider {
@@ -131,5 +168,37 @@ impl Api {
             }
         };
         Ok((api, webkit.path))
+    }
+}
+
+impl SwitchApi {
+    pub fn resolve(webkit: &Path) -> Option<Self> {
+        let find = |name: &CStr| next(name).map(NonZeroUsize::get);
+        let from_webkit =
+            |name: &CStr| find(name).filter(|f| provider(*f).is_some_and(|p| p.path == webkit));
+        unsafe {
+            Some(Self {
+                register_channel: std::mem::transmute::<usize, RegisterChannelFn>(from_webkit(
+                    c"webkit_user_content_manager_register_script_message_handler_with_reply",
+                )?),
+                script_new: std::mem::transmute::<usize, WorldScriptNewFn>(from_webkit(
+                    c"webkit_user_script_new_for_world",
+                )?),
+                get_uri: std::mem::transmute::<usize, GetUriFn>(from_webkit(
+                    c"webkit_web_view_get_uri",
+                )?),
+                run_script: std::mem::transmute::<usize, RunScriptFn>(from_webkit(
+                    c"webkit_web_view_run_javascript",
+                )?),
+                reply: std::mem::transmute::<usize, ReplyFn>(from_webkit(
+                    c"webkit_script_message_reply_return_value",
+                )?),
+                value_to_string: std::mem::transmute::<usize, ValueToStringFn>(find(
+                    c"jsc_value_to_string",
+                )?),
+                free: std::mem::transmute::<usize, FreeFn>(find(c"g_free")?),
+                connect: std::mem::transmute::<usize, ConnectFn>(find(c"g_signal_connect_data")?),
+            })
+        }
     }
 }

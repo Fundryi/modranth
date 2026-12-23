@@ -1,19 +1,67 @@
+#[cfg(target_os = "linux")]
+use crate::failure::Code;
+use crate::failure::Failure;
+
+use super::texts;
+
 #[cfg(not(windows))]
-pub use other::{apply_look, fit_screen, leave_own_console, pick_app, use_sharp_icon};
+pub use other::{apply_look, fit_screen, leave_own_console, use_sharp_icon};
+
+#[cfg(not(target_os = "linux"))]
+pub fn has_display() -> bool {
+    true
+}
+
+#[cfg(target_os = "linux")]
+pub fn has_display() -> bool {
+    on_wayland() || is_set("DISPLAY")
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn check_libraries() -> Result<(), Failure> {
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+pub fn check_libraries() -> Result<(), Failure> {
+    const FOR_X11: &std::ffi::CStr = c"libxkbcommon-x11.so.0";
+    const RTLD_LAZY: std::ffi::c_int = 1;
+    unsafe extern "C" {
+        fn dlopen(file: *const std::ffi::c_char, mode: std::ffi::c_int) -> *mut std::ffi::c_void;
+    }
+    if on_wayland() || !unsafe { dlopen(FOR_X11.as_ptr(), RTLD_LAZY) }.is_null() {
+        return Ok(());
+    }
+    Err(Failure::new(Code::Io, texts::MISSING_LIBRARY))
+}
+
+#[cfg(target_os = "linux")]
+fn on_wayland() -> bool {
+    is_set("WAYLAND_DISPLAY") || is_set("WAYLAND_SOCKET")
+}
+
+#[cfg(target_os = "linux")]
+fn is_set(variable: &str) -> bool {
+    std::env::var_os(variable).is_some_and(|value| !value.is_empty())
+}
+
+pub fn tell(message: &str) {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(texts::PRODUCT)
+        .set_description(message)
+        .show();
+}
 
 #[cfg(windows)]
-pub use windows::{apply_look, fit_screen, leave_own_console, pick_app, use_sharp_icon};
+pub use windows::{apply_look, fit_screen, leave_own_console, use_sharp_icon};
 
 #[cfg(not(windows))]
 mod other {
-    use std::path::PathBuf;
-
     use slint::ComponentHandle;
     use slint::winit_030::WinitWindowAccessor;
 
-    use super::super::texts;
     use super::super::ui::{MainWindow, Theme};
-    use crate::failure::{Code, Failure};
     use crate::platform;
 
     const PANELS_AND_TITLE: f32 = 80.0;
@@ -50,29 +98,11 @@ mod other {
             theme.set_window_height(theme.get_window_height().min(height).max(1.0));
         });
     }
-
-    pub fn pick_app() -> Result<Option<PathBuf>, Failure> {
-        let dialogs: [(&str, &[&str]); 2] = [
-            ("zenity", &["--file-selection", texts::PICK_TITLE_OPTION]),
-            ("kdialog", &["--getopenfilename"]),
-        ];
-        for (program, options) in dialogs {
-            if let Ok(answer) = platform::hidden_command(program).args(options).output() {
-                let path = String::from_utf8_lossy(&answer.stdout)
-                    .trim_end()
-                    .to_owned();
-                return Ok((answer.status.success() && !path.is_empty()).then(|| path.into()));
-            }
-        }
-        Err(Failure::new(Code::Io, texts::NO_FILE_DIALOG))
-    }
 }
 
 #[cfg(windows)]
 mod windows {
-    use std::ffi::{OsString, c_void};
-    use std::os::windows::ffi::OsStringExt;
-    use std::path::{Path, PathBuf};
+    use std::ffi::c_void;
     use std::ptr;
 
     use slint::winit_030::WinitWindowAccessor;
@@ -87,9 +117,6 @@ mod windows {
     };
     use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleWindow};
     use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
-    use windows_sys::Win32::UI::Controls::Dialogs::{
-        GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OPENFILENAMEW,
-    };
     use windows_sys::Win32::UI::HiDpi::{
         AdjustWindowRectExForDpi, GetDpiForSystem, GetSystemMetricsForDpi,
     };
@@ -99,9 +126,7 @@ mod windows {
         WS_OVERLAPPEDWINDOW,
     };
 
-    use super::super::texts;
     use super::super::ui::{Colors, MainWindow, Theme};
-    use crate::failure::Failure;
     use crate::platform;
 
     const ICON_RESOURCE: u16 = 1;
@@ -172,27 +197,6 @@ mod windows {
             screen.left + (screen.right - screen.left - frame_width - width as i32) / 2,
             screen.top + (screen.bottom - screen.top - frame_height - height as i32) / 2,
         ));
-    }
-
-    pub fn pick_app() -> Result<Option<PathBuf>, Failure> {
-        let title: Vec<u16> = texts::PICK_TITLE.encode_utf16().chain(Some(0)).collect();
-        let filter: Vec<u16> = "Modrinth App.exe\0*.exe\0\0".encode_utf16().collect();
-        let mut file = [0u16; 1024];
-        let mut dialog = OPENFILENAMEW {
-            lStructSize: size_of::<OPENFILENAMEW>() as u32,
-            lpstrFilter: filter.as_ptr(),
-            lpstrFile: file.as_mut_ptr(),
-            nMaxFile: file.len() as u32,
-            lpstrTitle: title.as_ptr(),
-            Flags: OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR,
-            ..Default::default()
-        };
-        if unsafe { GetOpenFileNameW(&mut dialog) } == 0 {
-            return Ok(None);
-        }
-        let length = file.iter().position(|&letter| letter == 0).unwrap_or(0);
-        let program = PathBuf::from(OsString::from_wide(&file[..length]));
-        Ok(program.parent().map(Path::to_path_buf))
     }
 
     fn read_setting<T>(setting: SYSTEM_PARAMETERS_INFO_ACTION, size: u32, value: &mut T) {

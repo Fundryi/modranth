@@ -117,9 +117,9 @@ impl Fake {
             "broken-idle" => state.health = Health::NotLoaded,
             "off" => state.turned_off = true,
             "newer" => state.make(Health::Newer, later(2)),
-            "newer-off" => {
-                state.make(Health::Newer, later(2));
-                state.turned_off = true;
+            "broken-foreign" => {
+                state.health = Health::Broken;
+                state.detail = r"C:\Users\you\AppData\Local\Modrinth App\pdh.dll exists already and is not from modranth. It is left alone, nothing was changed.".into();
             }
             other => {
                 return Err(Failure::new(
@@ -176,6 +176,7 @@ impl Fake {
         Done {
             headline,
             notes: self.note.into_iter().map(str::to_owned).collect(),
+            ..Done::default()
         }
     }
 }
@@ -241,8 +242,6 @@ impl Engine for Fake {
                 state.apps.retain(|known| known.path == *app);
                 if state.health == Health::SeveralApps {
                     state.health = Health::Absent;
-                } else if state.health == Health::NoApp {
-                    state.detail = format!("{} is not the Modrinth App.", app.display());
                 }
             });
         }
@@ -319,5 +318,13 @@ impl Engine for Fake {
             Some(_) => Err(Failure::new(Code::Io, "The program did not start.")),
             None => Ok(()),
         }
+    }
+
+    fn is_replaced(&self, _options: &Options) -> bool {
+        self.snapshot().health == Health::Newer
+    }
+
+    fn open_installed(&self, _options: &Options) -> Result<(), Failure> {
+        Ok(())
     }
 }

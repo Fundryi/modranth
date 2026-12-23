@@ -1,6 +1,6 @@
-import { closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
+import { BASE_CSS, closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
 
-const CSS = `
+const CSS = `${BASE_CSS}
 .card{position:fixed;right:12px;z-index:100;width:276px;max-width:calc(100vw - 24px);padding:12px 12px 14px 16px;
 background:var(--m-raised);border:1px solid var(--m-line);border-radius:var(--m-radius-l);box-shadow:var(--m-shadow)}
 .head{display:flex;align-items:center;justify-content:space-between}

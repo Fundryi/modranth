@@ -2,6 +2,8 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::OnceLock;
+use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use ureq::http::header::LOCATION;
@@ -17,10 +19,13 @@ const QUESTION_LIMIT: Duration = Duration::from_secs(20);
 const STALL_LIMIT: Duration = Duration::from_secs(30);
 const SLOWEST_BYTES_PER_SECOND: u64 = 1000;
 const REDIRECTS: usize = 5;
+const CANCEL_CHECK: Duration = Duration::from_millis(100);
+const WAITING_CHUNKS: usize = 16;
 
 pub enum Trouble {
     Unreachable,
     Refused,
+    Cancelled,
     Disk(Failure),
 }
 
@@ -29,14 +34,61 @@ pub fn redirect_target(url: &str) -> Result<Option<String>, Trouble> {
     Ok(location(&answer))
 }
 
-pub fn save(url: &str, file: &Path, size_limit: u64) -> Result<(), Trouble> {
-    let mut url = url.to_owned();
+pub fn unless_cancelled<T: Send + 'static>(
+    cancelled: &dyn Fn() -> bool,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (answer, answers) = mpsc::sync_channel(1);
+    thread::spawn(move || answer.send(job()));
+    next(&answers, cancelled)
+}
+
+fn next<T>(from: &mpsc::Receiver<T>, cancelled: &dyn Fn() -> bool) -> Option<T> {
+    while !cancelled() {
+        match from.recv_timeout(CANCEL_CHECK) {
+            Ok(value) => return Some(value),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+    }
+    None
+}
+
+pub fn save(
+    url: &str,
+    path: &Path,
+    size_limit: u64,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), Trouble> {
+    let mut file = File::create(path)
+        .at("write", path)
+        .map_err(Trouble::Disk)?;
+    let (chunk, chunks) = mpsc::sync_channel(WAITING_CHUNKS);
+    let url = url.to_owned();
+    thread::spawn(move || {
+        let end = load(url, size_limit, &chunk).map(|()| Vec::new());
+        let _ = chunk.send(end);
+    });
+    loop {
+        let data = next(&chunks, cancelled).ok_or(Trouble::Cancelled)??;
+        if data.is_empty() {
+            return Ok(());
+        }
+        file.write_all(&data)
+            .at("write", path)
+            .map_err(Trouble::Disk)?;
+    }
+}
+
+type Chunk = Result<Vec<u8>, Trouble>;
+
+fn load(mut url: String, size_limit: u64, chunk: &SyncSender<Chunk>) -> Result<(), Trouble> {
     for _ in 0..=REDIRECTS {
         let answer = get(&url, None)?;
         if answer.status().is_redirection() {
             url = location(&answer).ok_or(Trouble::Refused)?;
         } else if answer.status().is_success() {
-            return write(answer, file, size_limit);
+            return pass_on(answer, size_limit, chunk);
         } else {
             return Err(Trouble::Refused);
         }
@@ -44,10 +96,11 @@ pub fn save(url: &str, file: &Path, size_limit: u64) -> Result<(), Trouble> {
     Err(Trouble::Refused)
 }
 
-fn write(answer: Response<Body>, path: &Path, size_limit: u64) -> Result<(), Trouble> {
-    let mut file = File::create(path)
-        .at("write", path)
-        .map_err(Trouble::Disk)?;
+fn pass_on(
+    answer: Response<Body>,
+    size_limit: u64,
+    chunk: &SyncSender<Chunk>,
+) -> Result<(), Trouble> {
     let mut body = answer.into_body().into_reader();
     let mut buffer = [0; 64 * 1024];
     let mut size = 0;
@@ -70,9 +123,9 @@ fn write(answer: Response<Body>, path: &Path, size_limit: u64) -> Result<(), Tro
             recent = 0;
             since = Instant::now();
         }
-        file.write_all(&buffer[..read])
-            .at("write", path)
-            .map_err(Trouble::Disk)?;
+        if chunk.send(Ok(buffer[..read].to_vec())).is_err() {
+            return Ok(());
+        }
     }
 }
 

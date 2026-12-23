@@ -1,6 +1,9 @@
 {
+  "short": "Arrange cards",
+  "inText": "arranging sidebar cards",
   "what": "Lets you move or hide the cards \"Dependencies\", \"In modpacks\" and \"Tools\". They come from \"Dependencies\" and \"More project details\", and at least two of them must be on the page.",
   "where": "At the end of the sidebar of a project page, under \"Edit cards\"",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "order sort hide"
 }

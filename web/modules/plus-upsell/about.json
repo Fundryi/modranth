@@ -1,6 +1,8 @@
 {
-  "what": "The links that ask you to upgrade to Modrinth+ are gone. The Modrinth+ badge on profiles stays, but clicking it does nothing.",
+  "short": "Remove Modrinth+",
+  "what": "Removes the links that ask you to upgrade to Modrinth+. The Modrinth+ badge on profiles stays, but clicking it does nothing.",
   "where": "In the sidebar, in the account menu and on profiles",
   "network": null,
-  "login": false
+  "login": false,
+  "words": "upgrade subscription"
 }

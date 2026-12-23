@@ -7,8 +7,9 @@ export { Theme, Colors, Drawing, Frame, Offer, AppButton }
 export enum Action {
     none,
     check-again,
-    pick-app,
+    choose-app,
     get-app,
+    open-installed,
     choose,
     install,
     update,
@@ -42,6 +43,7 @@ export struct Page {
     note: string,
     row: string,
     row-detail: string,
+    has-switch: bool,
     switch-on: bool,
     main: Press,
     quiet: [Press],
@@ -229,7 +231,7 @@ export component MainWindow inherits Window {
                         label: root.page.row;
                         detail: root.page.row-detail;
                     }
-                    Row {
+                    if root.page.has-switch: Row {
                         y: Theme.control-height;
                         label: root.switch-label;
                         reserved: 60px;

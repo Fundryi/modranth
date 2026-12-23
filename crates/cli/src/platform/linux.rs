@@ -11,7 +11,8 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-use super::{AppIdentity, STOCK};
+use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
 pub use links::{Links, clean_up, status_lines, unlink};
@@ -25,12 +26,11 @@ pub const ASSET: &str = "modranth-linux-arm64.tar.gz";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
-pub const APP_HELP: &str = "\
-  --app <file>   Program file of the Modrinth App: the AppImage, or
+pub const APP_HELP: &str = "  --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To update, repair or remove modranth later, open modranth\n\
-     from the app menu, or type modranth in a terminal.";
+pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove modranth later, open modranth from the app menu.";
+pub const LATER_HINTS: &[&str] = &["You can also type modranth in a terminal."];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
 const APP_BINARY: &str = "ModrinthApp";
@@ -92,9 +92,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
         [] => Err(Failure::new(
             Code::AppNotFound,
             "The Modrinth App was not found: there is no ModrinthApp program and no Modrinth AppImage in\n\
-             ~/Applications, ~/AppImages, ~/Downloads, ~/Desktop, ~/.local/bin, ~/bin or your home folder.\n\
-             Name the file yourself: --app <file>",
-        )),
+             ~/Applications, ~/AppImages, ~/Downloads, ~/Desktop, ~/.local/bin, ~/bin or your home folder.",
+        )
+        .with_hint("Name the file yourself: --app <file>")),
         several => {
             let list: Vec<String> = several
                 .iter()
@@ -102,11 +102,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
                 .collect();
             Err(Failure::new(
                 Code::AppNotFound,
-                format!(
-                    "There is more than one Modrinth App. Choose one with --app <file>:\n{}",
-                    list.join("\n")
-                ),
-            ))
+                format!("There is more than one Modrinth App:\n{}", list.join("\n")),
+            )
+            .with_hint("Choose one with --app <file>"))
         }
     }
 }
@@ -160,16 +158,19 @@ pub fn usual_folders() -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
+pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
     match app.filter(|file| !file.exists()) {
-        None => format!(
-            "{STOCK}\nIf the system search does not find the app right away, log out and in again."
-        ),
-        Some(file) => format!(
+        None => {
+            done.hints.push(STOCK.to_owned());
+            done.notes.push(format!(
+                "{SETTINGS_STAY}\nIf the system search does not find the app right away, log out and in again."
+            ));
+        }
+        Some(file) => done.notes.push(format!(
             "The Modrinth App was not found at {}.\n\
              modranth never changes the app's own files, so nothing of modranth is left in it.",
             file.display()
-        ),
+        )),
     }
 }
 
@@ -201,23 +202,26 @@ fn is_image(file: &Path) -> bool {
 }
 
 pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
-    let not_found = |text: String| Err(Failure::new(Code::AppNotFound, text));
+    let not_found = |text: String| Failure::new(Code::AppNotFound, text);
     let Ok(app) = path.canonicalize() else {
-        return not_found(format!("There is no file {}.", path.display()));
+        return Err(not_found(format!("There is no file {}.", path.display())));
     };
     let mode = fs::metadata(&app).at("read", &app)?;
     if !mode.is_file() {
-        return not_found(format!(
-            "{} is a folder. Name the program file: the AppImage, or /usr/bin/ModrinthApp.",
+        return Err(not_found(format!(
+            "{} is a folder. Choose the program file: the AppImage, or /usr/bin/ModrinthApp.",
             app.display()
-        ));
+        )));
     }
     if mode.permissions().mode() & 0o111 == 0 {
-        return not_found(format!(
-            "{} is not allowed to run as a program. Make it executable and run this again:\n  chmod +x '{}'",
-            app.display(),
+        return Err(not_found(format!(
+            "{} is not allowed to run as a program. Allow it in the properties of the file, then try again.",
+            app.display()
+        ))
+        .with_hint(format!(
+            "Or run:\n  chmod +x '{}'",
             app.to_string_lossy().replace('\'', r"'\''")
-        ));
+        )));
     }
     Ok(app)
 }
@@ -243,7 +247,7 @@ pub fn check_place(app: &Path) -> Result<(), Failure> {
         Code::NotModrinthApp,
         format!(
             "{} is the Modrinth App, but modranth works only with its AppImage or with {PACKAGED_APP}.\n\
-             Install the official AppImage or deb package and run this again.",
+             Install the official AppImage or package and try again.",
             app.display()
         ),
     ))
@@ -354,13 +358,18 @@ pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
 }
 
-pub fn sweep() {}
-
-pub fn has_own_window() -> bool {
-    false
+pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
-pub fn wait_for_key() {}
+pub fn lower_priority() {
+    unsafe extern "C" {
+        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    unsafe { nice(10) };
+}
+
+pub fn sweep() {}
 
 pub fn check_policy() -> Result<(), Failure> {
     Ok(())

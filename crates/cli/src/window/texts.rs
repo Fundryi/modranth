@@ -12,21 +12,30 @@ pub const AUTO_UPDATE: &str = "Update modranth automatically";
 pub const LOADING: &str = "Looking for the Modrinth App";
 pub const NO_APP: &str = "Modrinth App not found";
 pub const NO_APP_HELP: &str = "modranth is an add-on for the Modrinth App. Install the app first, then check again. If it is installed in an unusual place, choose it yourself.";
-pub const LOST_APP_HELP: &str =
-    "modranth is installed, but the app is not where it was. Check again, or choose it yourself.";
+pub const LOST_APP_HELP: &str = "modranth is still installed. If you moved the app, choose its new place. If you removed it, uninstall modranth too.";
+pub const NOT_THE_APP: &str = "That is not the Modrinth App";
+pub const CHOOSE_APP_TITLE: &str = if cfg!(windows) {
+    "Choose the folder with Modrinth App.exe in it"
+} else if cfg!(target_os = "macos") {
+    "Choose the Modrinth App"
+} else {
+    "Choose the AppImage of the Modrinth App"
+};
 pub const SEVERAL_APPS: &str = "Which Modrinth App?";
 pub const ABSENT: &str = "The Modrinth App, without the ads";
 pub const ABSENT_HELP: &str =
     "Pick how to start. You can change every single thing later in the app.";
 pub const BROKEN: &str = "modranth needs a repair";
-pub const BROKEN_HELP: &str = "Some of its files are missing or changed. Your settings stay.";
+pub const BROKEN_HELP: &str = "A repair puts everything back in place. Your settings stay.";
+pub const BROKEN_BY_OTHERS_HELP: &str = "This has to be solved first, then a repair helps.";
 pub const NOT_LOADED: &str = "modranth did not start";
 pub const NOT_LOADED_HELP: &str =
     "The last start of the Modrinth App did not load it. A repair puts it back.";
 pub const GOOD: &str = "modranth is installed";
 pub const GOOD_CHECKING: &str = "Looking for a newer version.";
 pub const GOOD_LATEST: &str = "This is the newest version.";
-pub const GOOD_UNREACHABLE: &str = "Could not look for a newer version. Are you offline?";
+pub const GOOD_UNREACHABLE: &str = "Could not look for a newer version.";
+pub const DOWNLOADED: &str = "You can delete the file you just opened.";
 pub const OFF: &str = "modranth is turned off";
 pub const OFF_HELP: &str =
     "It is still installed, but the Modrinth App starts without its features.";
@@ -50,21 +59,21 @@ pub const REPAIRED_HELP: &str = "The files are back in place. Your settings are 
 pub const NOTHING_TO_REPAIR: &str = "Nothing had to be repaired";
 pub const NOTHING_TO_REPAIR_HELP: &str = "Every file of modranth is in place.";
 pub const UNINSTALLED: &str = "modranth is removed";
-pub const UNINSTALLED_HELP: &str =
-    "The Modrinth App is as Modrinth ships it. Your instances and worlds are untouched.";
+pub const UNINSTALLED_HELP: &str = if cfg!(target_os = "macos") {
+    "The Modrinth App starts without it. Your instances and worlds are untouched."
+} else {
+    "The Modrinth App is as Modrinth ships it. Your instances and worlds are untouched."
+};
+pub const UNINSTALLED_NO_APP_HELP: &str = "Its files are gone from this computer.";
 pub const TURNED_ON: &str = "modranth is turned on";
 pub const TURNED_ON_HELP: &str = "The next start of the app runs with it again.";
 pub const TURNED_OFF: &str = "modranth is turned off";
 pub const TURNED_OFF_HELP: &str = "The next start of the app runs without it.";
 
 pub const CHECK_AGAIN: &str = "Check again";
-pub const PICK_APP: &str = "Choose the app";
-#[cfg(windows)]
-pub const PICK_TITLE: &str = "Choose the Modrinth App";
-#[cfg(not(windows))]
-pub const PICK_TITLE_OPTION: &str = "--title=Choose the Modrinth App";
-#[cfg(not(windows))]
-pub const NO_FILE_DIALOG: &str = "This system has no file dialog that modranth can open. Name the app in a terminal instead: modranth install --app <file>";
+pub const CHOOSE_APP: &str = "Choose the app";
+pub const CHOOSE_AGAIN: &str = "Choose again";
+pub const OPEN_INSTALLED: &str = "Open the installed modranth";
 pub const GET_APP: &str = "Get the Modrinth App";
 pub const CONTINUE: &str = "Continue";
 pub const INSTALL: &str = "Install";
@@ -216,11 +225,18 @@ pub fn update_help(turned_off: bool) -> &'static str {
     }
 }
 
-pub fn newer_help(installed: &str) -> String {
-    format!(
-        "Version {installed} is installed. This program is older ({VERSION}) and changes nothing."
-    )
+pub fn newer_help(downloaded: bool) -> String {
+    if downloaded {
+        format!("The file you just opened is the older version {VERSION}. You can delete it.")
+    } else {
+        format!(
+            "It was updated while this window was open. This window is still version {VERSION}."
+        )
+    }
 }
+
+#[cfg(target_os = "linux")]
+pub const MISSING_LIBRARY: &str = "modranth cannot open its window: the system library libxkbcommon-x11 is missing.\nInstall the package libxkbcommon-x11-0 (Ubuntu, Debian) or libxkbcommon-x11 (Fedora, Arch), then start modranth again.";
 
 pub fn working(action: Action) -> &'static str {
     match action {

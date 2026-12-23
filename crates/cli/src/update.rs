@@ -3,18 +3,22 @@ mod http;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use minisign_verify::{PublicKey, Signature};
+
 use crate::Options;
 use crate::commands;
 use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{RELEASES, VERSION, is_newer, is_version};
+use crate::release::{RELEASES, UPDATE_KEYS, VERSION, is_newer, is_version};
+use crate::terminal::NO_HINTS;
 use http::Trouble;
 
 pub const FOLDER: &str = "update";
 const UNCHANGED: &str = "Nothing was changed.";
 const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
+const SIGNATURE_LIMIT: u64 = 4096;
 
 pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
     let record = Record::read(&options.home);
@@ -25,11 +29,12 @@ pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
 
 pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
     reporter.step(Step::Checking);
-    let app = commands::find_installed_app(options, reporter)?;
+    commands::find_installed_app(options, reporter)?;
     let installed =
         Record::read(&options.home).map_or_else(|| "0".to_owned(), |r| r.modranth_version);
     let current = newer_of(&installed, VERSION);
-    let newest = newest()?;
+    let cancelled = || reporter.cancelled();
+    let newest = http::unless_cancelled(&cancelled, newest).ok_or_else(commands::cancelled)??;
     if !is_newer(&newest, current) {
         if is_newer(VERSION, &installed) {
             return commands::install(options, reporter);
@@ -45,8 +50,9 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let folder = options.home.join(FOLDER);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).at("create", &folder)?;
-    let result = download(&newest, &folder).and_then(|program| {
-        commands::wait_until_closed(options, Some(&app.path), reporter)?;
+    let program = download(&newest, &folder, &|| reporter.cancelled());
+    let result = program.and_then(|program| {
+        commands::find_installed_app(options, reporter)?;
         reporter.step(Step::Placing);
         start(&program, options)
     });
@@ -77,11 +83,33 @@ pub fn newest() -> Result<String, Failure> {
         })
 }
 
-pub fn download(version: &str, folder: &Path) -> Result<PathBuf, Failure> {
+pub fn download(
+    version: &str,
+    folder: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<PathBuf, Failure> {
     let asset = folder.join(ASSET);
     let program = folder.join(PROGRAM_FILE);
     let url = format!("{RELEASES}/download/v{version}/{ASSET}");
-    http::save(&url, &asset, SIZE_LIMIT).map_err(failure)?;
+    http::save(&url, &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
+    if !UPDATE_KEYS.is_empty() {
+        let signature = folder.join("signature");
+        http::save(
+            &format!("{url}.minisig"),
+            &signature,
+            SIGNATURE_LIMIT,
+            cancelled,
+        )
+        .map_err(failure)?;
+        if !is_signed(&asset, &signature, version)? {
+            return Err(Failure::new(
+                Code::ReleaseFiles,
+                format!(
+                    "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+                ),
+            ));
+        }
+    }
     platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
         Failure::new(
             Code::Io,
@@ -91,9 +119,24 @@ pub fn download(version: &str, folder: &Path) -> Result<PathBuf, Failure> {
     Ok(program)
 }
 
+fn is_signed(asset: &Path, signature: &Path, version: &str) -> Result<bool, Failure> {
+    let data = fs::read(asset).at("read", asset)?;
+    let signature = fs::read(signature).at("read", signature)?;
+    Ok(
+        Signature::decode(&String::from_utf8_lossy(&signature)).is_ok_and(|signature| {
+            signature.trusted_comment() == format!("modranth {version} {ASSET}")
+                && UPDATE_KEYS
+                    .split(' ')
+                    .filter_map(|key| PublicKey::from_base64(key).ok())
+                    .any(|key| key.verify(&data, &signature, false).is_ok())
+        }),
+    )
+}
+
 fn failure(trouble: Trouble) -> Failure {
     let text = match trouble {
         Trouble::Disk(failure) => return failure,
+        Trouble::Cancelled => return commands::cancelled(),
         Trouble::Refused => "The new version cannot be downloaded right now.",
         Trouble::Unreachable => "GitHub cannot be reached. Check your internet connection.",
     };
@@ -102,7 +145,7 @@ fn failure(trouble: Trouble) -> Failure {
 
 fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
     let mut command = platform::hidden_command(program);
-    command.arg("install");
+    command.arg("install").env(NO_HINTS, "1");
     if let Some(app) = &options.app {
         command.arg("--app").arg(app);
     }
@@ -125,5 +168,6 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
             .next()
             .unwrap_or_else(|| "modranth was updated.".to_owned()),
         notes: lines.collect(),
+        hints: Vec::new(),
     })
 }

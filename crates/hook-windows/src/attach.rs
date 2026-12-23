@@ -12,7 +12,7 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenMutexW, PROCESS_BASIC_INFORMATION,
 };
 
-use crate::{hook, iat, log};
+use crate::{auto_update, hook, iat, log};
 
 const SINGLE_INSTANCE_MUTEX: &str = "ModrinthApp-sim";
 const SYNCHRONIZE: u32 = 0x0010_0000;
@@ -74,6 +74,9 @@ pub fn on_process_attach() {
             ));
         }
         Some(Err(reason)) => log::step(&format!("iat_hook failed reason={reason}")),
+    }
+    if outcome == Outcome::Loaded {
+        auto_update::begin();
     }
 }
 

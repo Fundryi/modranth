@@ -35,19 +35,23 @@ impl Launch {
                 unusable(
                     hook,
                     "Linux cannot preload a library whose path has a space, a colon or another special character.\n\
-                     Set XDG_DATA_HOME to a folder without them for your whole session, then run this again.",
+                     Set XDG_DATA_HOME to a folder without them for your whole session, then try again.",
                 )
             })?;
         let app_text = startable(app).ok_or_else(|| {
             unusable(
                 app,
                 "a menu entry cannot start a file whose path has \"=\" or a control character.\n\
-                 Rename or move it, then run this again with --app <new file>.",
+                 Rename or move it, then try again.",
             )
         })?;
         Ok(Self {
             preload: format!("LD_PRELOAD={hook_text}"),
-            app: quoted(app_text),
+            app: if understood_by_xdg_open(app_text) {
+                app_text.to_owned()
+            } else {
+                quoted(app_text)
+            },
         })
     }
 
@@ -92,7 +96,7 @@ impl OwnLaunch {
             unusable(
                 program,
                 "a menu entry cannot start a program whose path has \"=\" or a control character.\n\
-                 Set XDG_DATA_HOME to a folder without them for your whole session, then run this again.",
+                 Set XDG_DATA_HOME to a folder without them for your whole session, then try again.",
             )
         })?;
         Ok(Self(format!("Exec={}", quoted(text))))
@@ -161,6 +165,12 @@ fn startable(program: &Path) -> Option<&str> {
     program
         .to_str()
         .filter(|p| !p.contains(|c: char| c.is_control() || c == '='))
+}
+
+fn understood_by_xdg_open(argument: &str) -> bool {
+    argument
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"/._+-".contains(&b))
 }
 
 fn quoted(argument: &str) -> String {

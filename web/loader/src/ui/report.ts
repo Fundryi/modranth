@@ -2,6 +2,8 @@ import type { Os } from '../api.ts'
 import { stateLine } from '../status.ts'
 import type { PanelModel } from './panel.ts'
 
+export const REPORT_COPIED = 'Report copied. Paste it into your issue on GitHub.'
+
 const SYSTEM: Record<Os, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux' }
 const KNOWN_PART = /^(v[23]|_internal|projects?|versions?|users?|members|dependencies|notifications|follows|collections?|organizations?|teams?|tag|loader|category|game_version|search|browse|hosting|manage|instance|gallery)$/
 

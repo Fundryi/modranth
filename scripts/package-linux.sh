@@ -10,7 +10,7 @@ The first run loads zig and cargo-zigbuild into the target folder. With them the
 older systems.'
     exit 2
 fi
-for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
+for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION MODRANTH_TEST_KEYS; do
     if [ -n "${!name+set}" ]; then
         echo "$name is set. It builds a test version. Remove the variable and run this again." >&2
         exit 1
@@ -64,7 +64,7 @@ pack() {
     check "$1"
     mkdir -p "$folder" "$root/release"
     install -m 755 "$1" "$folder/$asset"
-    tar -C "$folder" --owner=0 --group=0 --numeric-owner -cf - "$asset" | gzip -9n > "$archive"
+    tar -C "$folder" --mtime="@${SOURCE_DATE_EPOCH:-0}" --owner=0 --group=0 --numeric-owner -cf - "$asset" | gzip -9n > "$archive"
     ls -l "$archive"
 }
 

@@ -11,6 +11,8 @@ path = "src/main.rs"
 
 [dependencies]
 hook-core.workspace = true
+minisign-verify = "0.2.5"
+rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
 serde_json = "1.0.157"
 slint = { version = "1.19.1", default-features = false, features = [
     "accessibility",
@@ -45,7 +47,6 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
-    "Win32_UI_Controls_Dialogs",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

@@ -12,6 +12,8 @@ pub const IID_ENV_COMPLETED: GUID = GUID::from_u128(0x4e8a3389_c9d8_4bd2_b6b5_12
 pub const IID_CONTROLLER_COMPLETED: GUID = GUID::from_u128(0x6c4819f3_c9b7_4260_8127_c9f5bde7f68c);
 pub const IID_ADD_SCRIPT_COMPLETED: GUID = GUID::from_u128(0xb99369f3_9b11_47b5_bc6f_8e7895fcea17);
 
+pub const IID_MESSAGE_RECEIVED: GUID = GUID::from_u128(0x57213f19_00e6_49fa_8e07_898ea01ecbd2);
+
 pub const SLOT_QUERY_INTERFACE: usize = 0;
 pub const SLOT_ADD_REF: usize = 1;
 pub const SLOT_RELEASE: usize = 2;
@@ -20,6 +22,10 @@ pub const SLOT_ENV_CREATE_CONTROLLER: usize = 3;
 pub const SLOT_ENV10_CREATE_CONTROLLER_WITH_OPTIONS: usize = 21;
 pub const SLOT_CONTROLLER_CORE_WEBVIEW2: usize = 25;
 pub const SLOT_WEBVIEW_ADD_SCRIPT: usize = 27;
+pub const SLOT_WEBVIEW_EXECUTE_SCRIPT: usize = 29;
+pub const SLOT_WEBVIEW_ADD_MESSAGE_RECEIVED: usize = 34;
+pub const SLOT_MESSAGE_SOURCE: usize = 3;
+pub const SLOT_MESSAGE_JSON: usize = 4;
 
 pub type InvokeFn = unsafe extern "system" fn(*mut c_void, HRESULT, *mut c_void) -> HRESULT;
 type QueryInterfaceFn =
@@ -124,15 +130,15 @@ pub unsafe fn patch_slot(
 }
 
 #[repr(C)]
-pub struct HandlerVtbl {
+pub struct HandlerVtbl<F = InvokeFn> {
     query_interface: QueryInterfaceFn,
     add_ref: RefFn,
     release: RefFn,
-    invoke: InvokeFn,
+    invoke: F,
 }
 
-impl HandlerVtbl {
-    pub const fn new(invoke: InvokeFn) -> Self {
+impl<F: Copy> HandlerVtbl<F> {
+    pub const fn new(invoke: F) -> Self {
         Self {
             query_interface: handler_query_interface,
             add_ref: handler_add_ref,
@@ -144,15 +150,15 @@ impl HandlerVtbl {
 
 #[repr(C)]
 pub struct Handler {
-    vtbl: &'static HandlerVtbl,
+    vtbl: *const c_void,
     refs: AtomicU32,
     iid: &'static GUID,
     pub inner: *mut c_void,
 }
 
 impl Handler {
-    pub unsafe fn create(
-        vtbl: &'static HandlerVtbl,
+    pub unsafe fn create<F>(
+        vtbl: &'static HandlerVtbl<F>,
         iid: &'static GUID,
         inner: *mut c_void,
     ) -> *mut c_void {
@@ -160,7 +166,7 @@ impl Handler {
             unsafe { add_ref(inner) };
         }
         Box::into_raw(Box::new(Handler {
-            vtbl,
+            vtbl: (vtbl as *const HandlerVtbl<F>).cast(),
             refs: AtomicU32::new(1),
             iid,
             inner,

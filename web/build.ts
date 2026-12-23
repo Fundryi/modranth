@@ -17,6 +17,7 @@ const ANCHOR_KINDS: Record<string, string[]> = {
   provide: ['key', 'fields'],
   media: ['query'],
 }
+const PICTURE_COLOURS = ['deep', 'page', 'raised', 'control', 'line', 'strong', 'text', 'quiet', 'brand', 'on-brand'].map((name) => `--m-${name}`)
 const CHUNK_KINDS = ['ipc', 'component', 'text']
 const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
 const P2_MODULES = ['ads', ...BREAK_NEW]
@@ -73,18 +74,35 @@ function validate(manifest: RawManifest, file: string): void {
 }
 
 function validateAbout(about: Record<string, unknown>, file: string): void {
-  const valid = typeof about.what === 'string' && about.what !== '' && typeof about.where === 'string' && (about.network === null || typeof about.network === 'string') && typeof about.login === 'boolean'
-  if (!valid) throw new Error(`${file}: needs what, where, network (a text or null) and login (true or false)`)
+  const text = (value: unknown) => typeof value === 'string' && value !== ''
+  const valid = [about.short, about.what, about.where, about.words].every(text) && (about.inText === undefined || text(about.inText)) && (about.network === null || text(about.network)) && typeof about.login === 'boolean'
+  if (!valid) throw new Error(`${file}: needs short, what, where, words, network (a text or null) and login (true or false)`)
+}
+
+function picture(name: string, file: string, viewBox: string, layers: string[]): [string, string] {
+  const svg = readFileSync(file, 'utf8').trim()
+  const fail = (why: string): never => {
+    throw new Error(`${file}: ${why}`)
+  }
+  if (!svg.startsWith('<svg') || /<(script|foreignObject|image|style|a|animate\w*|set)\b|<[!?]|\s(on\w+|style|class)\s*=|href\s*=\s*["'](?!#)|url\((?!#)/i.test(svg)) fail('must be a plain drawing that starts with <svg and loads nothing')
+  if (!svg.slice(0, svg.indexOf('>')).includes(` viewBox="${viewBox}"`)) fail(`needs viewBox="${viewBox}"`)
+  const ids = [...svg.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1] ?? '')
+  const foreign = ids.find((id) => !id.startsWith(`${name}-`))
+  if (foreign !== undefined) fail(`id "${foreign}" must start with "${name}-", all pictures share one page`)
+  if (new Set(ids).size !== ids.length) fail('has the same id twice')
+  for (const layer of layers) if (!svg.includes(`<g id="${name}-${layer}"`)) fail(`needs a group with the id "${name}-${layer}"`)
+  for (const [, id] of svg.matchAll(/(?:url\(|href=["'])#([^)"']+)/g)) if (!ids.includes(id ?? '')) fail(`points to "${id}", which is not there`)
+  for (const [, colour] of svg.matchAll(/var\(([^)]*)\)/g)) if (!PICTURE_COLOURS.includes(colour ?? '')) fail(`"${colour}" is not a color for pictures`)
+  return [name, svg]
 }
 
 function pictures(): Record<string, string> {
   const folder = join(root, 'modules')
-  const files = readdirSync(folder).map((id) => [id, join(folder, id, 'preview.svg')] as const).filter(([, file]) => existsSync(file))
-  return Object.fromEntries(files.map(([id, file]) => {
-    const svg = readFileSync(file, 'utf8').trim()
-    if (!svg.startsWith('<svg') || /<(script|foreignObject|image|style|a)\b|\son\w+=|href="[^#]|url\((?!#)/i.test(svg)) throw new Error(`${file}: must be a plain drawing that starts with <svg and loads nothing`)
-    return [id, svg]
-  }))
+  const starts = join(root, 'loader', 'pictures')
+  return Object.fromEntries([
+    ...readdirSync(folder).filter((id) => existsSync(join(folder, id, 'preview.svg'))).map((id) => picture(id, join(folder, id, 'preview.svg'), '0 0 720 280', ['with', 'without'])),
+    ...readdirSync(starts).map((file) => picture(file.replace('.svg', ''), join(starts, file), '0 0 272 96', [])),
+  ])
 }
 
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {

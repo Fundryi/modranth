@@ -27,8 +27,10 @@ use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 
-use super::{AppIdentity, STOCK};
+use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
+use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
 pub use setup::{Links, clean_up, unlink};
@@ -43,8 +45,8 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth\n\
-     from the Start menu, or type modranth in a new terminal.";
+pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth from the Start menu.";
+pub const LATER_HINTS: &[&str] = &["You can also type modranth in a new terminal."];
 pub const HOME_FILES: &[&str] = &[];
 
 const UNINSTALL_KEY: &str = if TEST_BUILD {
@@ -73,12 +75,10 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
         .into_iter()
         .chain(recorded.map(Path::to_path_buf))
         .find(|dir| dir.join(APP_EXE).is_file())
-    .ok_or_else(|| {
-        Failure::new(
-            Code::AppNotFound,
-            "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
-        )
-    })
+        .ok_or_else(|| {
+            Failure::new(Code::AppNotFound, "The Modrinth App was not found.")
+                .with_hint("If it is installed, name its folder with --app <dir>.")
+        })
 }
 
 pub fn found_apps() -> Vec<PathBuf> {
@@ -107,21 +107,22 @@ pub fn usual_folders() -> Vec<PathBuf> {
     .collect()
 }
 
-pub fn closing(app: Option<&Path>, hook_found: bool) -> String {
+pub fn add_closing(done: &mut Done, app: Option<&Path>, hook_found: bool) {
     if app.is_some_and(|folder| folder.join(APP_EXE).is_file()) {
-        return STOCK.to_owned();
+        done.hints.push(STOCK.to_owned());
+        done.notes.push(SETTINGS_STAY.to_owned());
+        return;
     }
     let place = app.map_or_else(String::new, |folder| format!(" in {}", folder.display()));
-    if hook_found || registered_location().is_none() {
-        return format!(
-            "The Modrinth App is no longer installed{place}. There is nothing more to remove."
-        );
-    }
-    format!(
-        "The Modrinth App was not found{place}.\n\
-         If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
-         It does nothing there, and you can delete it."
-    )
+    done.notes.push(if hook_found || registered_location().is_none() {
+        format!("The Modrinth App is no longer installed{place}. There is nothing more to remove.")
+    } else {
+        format!(
+            "The Modrinth App was not found{place}.\n\
+             If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
+             It does nothing there, and you can delete it."
+        )
+    });
 }
 
 pub fn named_app(folder: &Path) -> Result<PathBuf, Failure> {
@@ -154,11 +155,24 @@ pub fn discard(program: &Path) -> io::Result<()> {
     let Err(error) = fs::remove_file(program) else {
         return Ok(());
     };
-    let folder = discard_folder().ok_or(error)?;
-    fs::create_dir_all(&folder)?;
-    let name = format!("{DISCARDED}{}.exe", std::process::id());
-    fs::rename(program, folder.join(name))
+    set_aside(program).map(|_| ()).map_err(|_| error)
 }
+
+pub fn set_aside(file: &Path) -> io::Result<PathBuf> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let name = format!("{DISCARDED}{}-{name}", std::process::id());
+    if let Some(folder) = discard_folder() {
+        let _ = fs::create_dir_all(&folder);
+        let place = folder.join(name);
+        if fs::rename(file, &place).is_ok() {
+            return Ok(place);
+        }
+    }
+    let place = aside_path(file);
+    fs::rename(file, &place).map(|()| place)
+}
+
+pub fn lower_priority() {}
 
 pub fn sweep() {
     let files = discard_folder().and_then(|folder| fs::read_dir(folder).ok());
@@ -172,13 +186,6 @@ pub fn sweep() {
 pub fn has_own_window() -> bool {
     let mut processes = [0u32; 2];
     unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 }
-}
-
-pub fn wait_for_key() {
-    unsafe extern "C" {
-        fn _getch() -> i32;
-    }
-    unsafe { _getch() };
 }
 
 fn local_app_data() -> Option<PathBuf> {
@@ -199,8 +206,8 @@ pub fn check_policy() -> Result<(), Failure> {
         Policy::Blocked(state) => Err(Failure::new(
             Code::SmartAppControl,
             format!(
-                "Smart App Control is {state}. It refuses unsigned program files, and the modranth hook\n\
-                 is not signed: the Modrinth App would not start at all. Nothing was changed."
+                "Smart App Control of Windows is {state}. It blocks programs without a signature, and\n\
+                 modranth has none: the Modrinth App would no longer start. Nothing was changed."
             ),
         )),
     }
@@ -333,11 +340,14 @@ pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
         let mut more = Process32FirstW(snapshot, &mut entry);
         while more != 0 {
             let pid = entry.th32ProcessID;
-            let inside = match image_path(pid) {
-                Some(image) => is_inside(&image, &folder),
-                None => until_nul(&entry.szExeFile).eq_ignore_ascii_case(APP_EXE),
+            let name = until_nul(&entry.szExeFile).to_string_lossy().to_lowercase();
+            let is_app = name == APP_EXE.to_lowercase();
+            let is_updater = !is_app && name.starts_with(&PRODUCT_NAME.to_lowercase());
+            let is_ours = match image_path(pid) {
+                Some(image) => is_updater || is_inside(&image, &folder),
+                None => is_updater || is_app,
             };
-            if inside && pid != own_pid {
+            if is_ours && pid != own_pid {
                 found.push(pid);
             }
             more = Process32NextW(snapshot, &mut entry);
