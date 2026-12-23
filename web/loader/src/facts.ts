@@ -1,4 +1,6 @@
-import type { Facts } from './api.ts'
+import type { Facts, Preset } from './api.ts'
+
+const PRESETS: readonly unknown[] = ['no-ads', 'keep-ads', 'nothing'] satisfies Preset[]
 
 export const APP_ORIGINS = ['http://tauri.localhost', 'tauri://localhost']
 
@@ -23,6 +25,7 @@ export function readFacts(raw: unknown, win: Window): Facts {
     hookVersion: text(input.hookVersion, 'unknown'),
     appVersion: text(input.appVersion, 'unknown'),
     os,
+    preset: PRESETS.includes(input.preset) ? (input.preset as Preset) : 'no-ads',
   }
 }
 
