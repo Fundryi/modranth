@@ -55,10 +55,12 @@ component Pressable inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             Keyboard.used = false;
+            scope.focus();
             root.clicked();
         }
     }
     scope := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 if (!event.repeat) {
@@ -159,10 +161,12 @@ export component Switch inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             Keyboard.used = false;
+            scope.focus();
             root.toggled();
         }
     }
     scope := FocusScope {
+        focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 if (!event.repeat) {
