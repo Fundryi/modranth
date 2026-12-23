@@ -62,5 +62,6 @@ pub trait Engine {
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
     fn turn(&self, options: &Options, on: bool) -> Result<Done, Failure>;
     fn turn_auto_update(&self, options: &Options, on: bool) -> Result<Done, Failure>;
+    fn report(&self, options: &Options) -> String;
     fn start_app(&self, options: &Options) -> Result<(), Failure>;
 }
