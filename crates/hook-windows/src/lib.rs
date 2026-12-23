@@ -1,6 +1,7 @@
 #![cfg(windows)]
 
 mod attach;
+mod auto_update;
 mod com;
 mod hook;
 mod iat;

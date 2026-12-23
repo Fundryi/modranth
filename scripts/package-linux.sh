@@ -10,7 +10,7 @@ The first run loads zig and cargo-zigbuild into the target folder. With them the
 older systems.'
     exit 2
 fi
-for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
+for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION MODRANTH_TEST_KEYS; do
     if [ -n "${!name+set}" ]; then
         echo "$name is set. It builds a test version. Remove the variable and run this again." >&2
         exit 1

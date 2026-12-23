@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 hook-core.workspace = true
+minisign-verify = "0.2.5"
 serde_json = "1.0.157"
 slint = { version = "1.19.1", default-features = false, features = [
     "accessibility",

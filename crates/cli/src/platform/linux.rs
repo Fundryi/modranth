@@ -354,6 +354,17 @@ pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
 }
 
+pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+pub fn lower_priority() {
+    unsafe extern "C" {
+        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    unsafe { nice(10) };
+}
+
 pub fn sweep() {}
 
 pub fn has_own_window() -> bool {
