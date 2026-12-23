@@ -2,7 +2,7 @@
   "id": "sidebar-layout",
   "title": "Arrange sidebar cards",
   "description": "Move or hide the cards \"Dependencies\", \"In modpacks\" and \"Tools\" on project pages.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

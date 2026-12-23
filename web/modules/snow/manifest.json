@@ -12,6 +12,10 @@
       "anchors": [
         {
           "kind": "text",
+          "value": "app-contents"
+        },
+        {
+          "kind": "text",
           "value": "--color-contrast"
         },
         {

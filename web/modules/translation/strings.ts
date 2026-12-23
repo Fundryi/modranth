@@ -1,5 +1,5 @@
 export const strings = {
-  unsupported: 'the built-in translation does not work on this PC',
+  unsupported: 'the Modrinth App has no working translator on this computer. Nothing is broken. modranth checks again each time the app starts.',
   missing: 'project description not found on the description tab',
   detectorNeeded: 'Language detection needs a one-time download by the web view.',
   detectorDownloading: 'Downloading language detection…',

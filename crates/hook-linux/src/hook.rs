@@ -98,6 +98,7 @@ fn with_facts(source: &str, auto_update: Option<bool>) -> Option<CString> {
         app_version.as_ref().map(|v| v.text.as_str()),
         "linux",
         auto_update,
+        log::folder().and_then(hook_core::read_preset),
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

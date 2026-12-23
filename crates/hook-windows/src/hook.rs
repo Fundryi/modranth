@@ -378,12 +378,14 @@ fn load_source() -> Option<String> {
 
 fn load_script() -> Option<Vec<u16>> {
     let source = source()?;
+    let folder = log::folder()?;
     let app_version = app_version();
     let facts = hook_core::facts_json(
         env!("CARGO_PKG_VERSION"),
         app_version.as_deref(),
         "windows",
-        log::folder().map(|folder| hook_core::auto_update_is_on(&folder)),
+        Some(hook_core::auto_update_is_on(&folder)),
+        hook_core::read_preset(&folder),
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

@@ -2,7 +2,7 @@
   "id": "notifications",
   "title": "Notification bell",
   "description": "A bell in the title bar that lists your unread Modrinth notifications.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "clientCalls": ["notifications_v2.getUserNotifications", "notifications_v2.markAsRead", "notifications_v2.markMultipleAsRead", "reports_v3.getMultiple"],
   "strategies": [

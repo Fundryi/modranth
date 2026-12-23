@@ -1,5 +1,5 @@
 use std::fmt;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -12,7 +12,34 @@ pub const LAST_CHECK_FILE: &str = "last-update-check";
 pub const SELF_UPDATE_COMMAND: &str = "self-update";
 pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(10);
 const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
+pub const PRESET_FILE: &str = "preset";
 pub const LOG_LIMIT: u64 = 64 * 1024;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Preset {
+    #[default]
+    NoAds,
+    KeepAds,
+    Nothing,
+}
+
+impl Preset {
+    pub const ALL: [Self; 3] = [Self::NoAds, Self::KeepAds, Self::Nothing];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::NoAds => "no-ads",
+            Self::KeepAds => "keep-ads",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|preset| preset.name() == name.trim())
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkipReason {
@@ -177,15 +204,30 @@ pub fn facts_json(
     app_version: Option<&str>,
     os: &str,
     auto_update: Option<bool>,
+    preset: Option<Preset>,
 ) -> String {
     let app = app_version.map_or_else(|| "null".to_owned(), json_string);
-    let auto_update =
-        auto_update.map_or_else(|| "null".to_owned(), |on| json_string(on_or_off(on)));
-    format!(
-        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":{},\"autoUpdate\":{auto_update}}}",
+    let mut facts = format!(
+        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":{}",
         json_string(hook_version),
         json_string(os)
-    )
+    );
+    if let Some(on) = auto_update {
+        facts.push_str(&format!(",\"autoUpdate\":\"{}\"", on_or_off(on)));
+    }
+    if let Some(preset) = preset {
+        facts.push_str(&format!(",\"preset\":\"{}\"", preset.name()));
+    }
+    facts.push('}');
+    facts
+}
+
+pub fn read_preset(folder: &Path) -> Option<Preset> {
+    let mut name = String::new();
+    File::open(folder.join(PRESET_FILE))
+        .and_then(|file| file.take(16).read_to_string(&mut name))
+        .ok()?;
+    Preset::from_name(&name)
 }
 
 fn on_or_off(on: bool) -> &'static str {

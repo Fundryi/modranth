@@ -2,7 +2,7 @@
   "id": "gallery-background",
   "title": "Gallery image behind the project header",
   "description": "Shows the featured gallery image of a project, faded, behind the top of its page.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {
