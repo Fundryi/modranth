@@ -1,6 +1,9 @@
 {
-  "what": "A bell lists your unread Modrinth notifications. You can open them there and mark them as read.",
+  "short": "Notification bell",
+  "inText": "the notification bell",
+  "what": "Adds a bell that lists your unread Modrinth notifications. You can open them there and mark them as read.",
   "where": "In the title bar at the top",
   "network": "Your notifications with names and icons, from Modrinth: at the start, and again when you come back to the app or open the list after a while. \"Mark as read\" is saved in your Modrinth account.",
-  "login": true
+  "login": true,
+  "words": "inbox unread"
 }

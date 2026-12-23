@@ -1,11 +1,68 @@
+#[cfg(target_os = "linux")]
+use crate::failure::Code;
+use crate::failure::Failure;
+
+use super::texts;
+
 #[cfg(not(windows))]
 pub fn leave_own_console() {}
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn apply_look(_ui: &super::ui::MainWindow) {}
 
 #[cfg(not(windows))]
 pub fn fit_screen(_ui: &super::ui::MainWindow) {}
+
+#[cfg(not(target_os = "linux"))]
+pub fn has_display() -> bool {
+    true
+}
+
+#[cfg(target_os = "linux")]
+pub fn has_display() -> bool {
+    on_wayland() || is_set("DISPLAY")
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn check_libraries() -> Result<(), Failure> {
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+pub fn check_libraries() -> Result<(), Failure> {
+    const FOR_X11: &std::ffi::CStr = c"libxkbcommon-x11.so.0";
+    const RTLD_LAZY: std::ffi::c_int = 1;
+    unsafe extern "C" {
+        fn dlopen(file: *const std::ffi::c_char, mode: std::ffi::c_int) -> *mut std::ffi::c_void;
+    }
+    if on_wayland() || !unsafe { dlopen(FOR_X11.as_ptr(), RTLD_LAZY) }.is_null() {
+        return Ok(());
+    }
+    Err(Failure::new(Code::Io, texts::MISSING_LIBRARY))
+}
+
+#[cfg(target_os = "linux")]
+fn on_wayland() -> bool {
+    is_set("WAYLAND_DISPLAY") || is_set("WAYLAND_SOCKET")
+}
+
+#[cfg(target_os = "linux")]
+fn is_set(variable: &str) -> bool {
+    std::env::var_os(variable).is_some_and(|value| !value.is_empty())
+}
+
+pub fn tell(message: &str) {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(texts::PRODUCT)
+        .set_description(message)
+        .show();
+}
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::apply_look;
 
 #[cfg(windows)]
 pub use windows::{apply_look, fit_screen, leave_own_console};

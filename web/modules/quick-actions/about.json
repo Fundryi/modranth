@@ -1,6 +1,9 @@
 {
+  "short": "Follow and save",
+  "inText": "follow and save",
   "what": "Adds a button to every project in the list, to follow it or put it into one of your collections. New collections are made on modrinth.com.",
   "where": "On the Discover page, next to the install button of each project",
   "network": "Your followed projects and collections, from Modrinth, when you open the menu. What you change there is saved in your Modrinth account.",
-  "login": true
+  "login": true,
+  "words": "heart bookmark"
 }

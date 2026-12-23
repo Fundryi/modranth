@@ -1,5 +1,7 @@
+#[cfg(test_build)]
 mod fake;
 mod page;
+mod single;
 mod system;
 mod texts;
 
@@ -11,23 +13,52 @@ mod ui {
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::Duration;
 
 use hook_core::Preset;
-use slint::{CloseRequestResponse, ComponentHandle, Weak};
+use slint::winit_030::{WinitWindowAccessor, winit};
+use slint::{CloseRequestResponse, ComponentHandle, Timer, Weak};
 
 use crate::Options;
 use crate::engine::{Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
+use crate::platform::{self, PROGRAM_FILE};
 
+#[cfg(test_build)]
 pub use fake::Fake;
+use single::{Claim, Listener, Request};
+pub use system::has_display;
 use ui::{Action, MainWindow};
 
 const APP_ID: &str = "modranth";
+const HAND_OVER_TIME: Duration = Duration::from_secs(1);
 
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
-pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
+pub fn run(engine: SharedEngine, options: Options, ask_uninstall: bool) -> Result<(), Failure> {
     system::leave_own_console();
+    if engine.is_replaced(&options) {
+        platform::continue_as_installed(&options.home, ask_uninstall);
+    }
+    let request = if ask_uninstall {
+        Request::AskUninstall
+    } else {
+        Request::Show
+    };
+    let Claim::First(channel) = single::claim(request) else {
+        return Ok(());
+    };
+    system::check_libraries()
+        .and_then(|()| open(engine, options, ask_uninstall, channel))
+        .inspect_err(|failure| system::tell(&failure.message))
+}
+
+fn open(
+    engine: SharedEngine,
+    options: Options,
+    ask_uninstall: bool,
+    channel: Option<single::Channel>,
+) -> Result<(), Failure> {
     let ui = MainWindow::new().map_err(cannot_open)?;
     system::apply_look(&ui);
     system::fit_screen(&ui);
@@ -37,19 +68,33 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
     slint::set_xdg_app_id(APP_ID).map_err(cannot_open)?;
     ui.set_switch_label(texts::AUTO_UPDATE.into());
 
+    let installed = options.home.join(PROGRAM_FILE);
     let window = Window {
         ui: ui.as_weak(),
         engine,
         session: Arc::new(Mutex::new(Session {
+            downloaded: cfg!(not(target_os = "macos"))
+                && std::env::current_exe()
+                    .is_ok_and(|program| !platform::same_path(&program, &installed)),
             options,
             state: None,
             newer: Newer::Unknown,
             view: View::Loading,
+            ask_uninstall,
+            choosing: false,
             working: false,
             closing: false,
             cancelled: Arc::default(),
+            listener: None,
         })),
     };
+    let listener = channel.map(|channel| {
+        let window = window.clone();
+        Listener::start(channel, move |request| {
+            window.in_window(move |window| window.answer(request));
+        })
+    });
+    window.session().listener = listener;
     ui.on_act({
         let window = window.clone();
         move |action| window.act(action)
@@ -88,12 +133,16 @@ enum Newer {
 
 struct Session {
     options: Options,
+    downloaded: bool,
     state: Option<State>,
     newer: Newer,
     view: View,
+    ask_uninstall: bool,
+    choosing: bool,
     working: bool,
     closing: bool,
     cancelled: Arc<AtomicBool>,
+    listener: Option<Listener>,
 }
 
 impl Session {
@@ -133,7 +182,13 @@ impl Window {
         }
         match action {
             Action::None => {}
-            Action::CheckAgain | Action::Overview => self.load(),
+            Action::CheckAgain => {
+                self.session().options.app = None;
+                self.load();
+            }
+            Action::Overview => self.back(),
+            Action::ChooseApp => self.choose_app(),
+            Action::OpenInstalled => self.hand_over(),
             Action::Choose => self.choose(),
             Action::AskUninstall => self.show(View::AskUninstall),
             Action::Cancel => {
@@ -163,11 +218,95 @@ impl Window {
             move |engine| engine.state(&options),
             |window, state| {
                 let installed = state.installed.is_some();
+                let ask = {
+                    let mut session = window.session();
+                    let ask = std::mem::take(&mut session.ask_uninstall);
+                    ask && (installed || state.health == Health::Broken)
+                };
                 window.session().state = Some(state);
                 if installed {
                     window.look_for_newer();
                 }
-                window.show(View::Overview);
+                window.show(if ask {
+                    View::AskUninstall
+                } else {
+                    View::Overview
+                });
+            },
+        );
+    }
+
+    fn answer(&self, request: Request) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.window().with_winit_window(|window| {
+                window.set_minimized(false);
+                window.focus_window();
+                window
+                    .request_user_attention(Some(winit::window::UserAttentionType::Informational));
+            });
+        }
+        if request == Request::AskUninstall && !self.session().working {
+            self.session().ask_uninstall = true;
+            self.load();
+        }
+    }
+
+    fn back(&self) {
+        let is_replaced = self.engine.is_replaced(&self.session().options);
+        if is_replaced {
+            self.hand_over();
+        } else {
+            self.load();
+        }
+    }
+
+    fn hand_over(&self) {
+        let listener = self.session().listener.take();
+        if let Some(listener) = listener {
+            listener.stop();
+        }
+        single::let_others_in_front();
+        let result = self.engine.open_installed(&self.session().options);
+        match result {
+            Ok(()) => {
+                self.session().working = true;
+                let window = self.clone();
+                Timer::single_shot(HAND_OVER_TIME, move || window.hide());
+            }
+            Err(failure) => self.fail(Action::OpenInstalled, failure),
+        }
+    }
+
+    fn choose_app(&self) {
+        if std::mem::replace(&mut self.session().choosing, true) {
+            return;
+        }
+        let mut dialog = rfd::FileDialog::new().set_title(texts::CHOOSE_APP_TITLE);
+        if cfg!(target_os = "macos") {
+            dialog = dialog.set_directory("/Applications");
+        }
+        let dialog = self
+            .ui
+            .upgrade()
+            .and_then(|ui| {
+                ui.window()
+                    .with_winit_window(|window| dialog.clone().set_parent(window))
+            })
+            .unwrap_or(dialog);
+        self.in_background(
+            move |_| {
+                if cfg!(windows) {
+                    dialog.pick_folder()
+                } else {
+                    dialog.pick_file()
+                }
+            },
+            |window, chosen| {
+                window.session().choosing = false;
+                if chosen.is_some() {
+                    window.session().options.app = chosen;
+                    window.load();
+                }
             },
         );
     }
@@ -249,9 +388,15 @@ impl Window {
         }
         let options = self.start_working();
         self.in_background(
-            move |engine| engine.turn_auto_update(&options, on),
+            move |engine| {
+                (!engine.is_replaced(&options)).then(|| engine.turn_auto_update(&options, on))
+            },
             move |window, result| {
                 window.session().working = false;
+                let Some(result) = result else {
+                    window.load();
+                    return window.close_if_asked();
+                };
                 match result {
                     Ok(_) => {
                         if let Some(state) = &mut window.session().state {
@@ -275,16 +420,25 @@ impl Window {
         };
         self.show(View::Working(action, Step::Checking));
         self.in_background(
-            move |engine| match action {
-                Action::Update => engine.update(&options, &mut progress),
-                Action::Repair => engine.repair(&options, &mut progress),
-                Action::Uninstall => engine.uninstall(&options, &mut progress),
-                Action::TurnOn => engine.turn(&options, true),
-                Action::TurnOff => engine.turn(&options, false),
-                _ => engine.install(&options, &mut progress),
+            move |engine| {
+                if engine.is_replaced(&options) {
+                    return None;
+                }
+                Some(match action {
+                    Action::Update => engine.update(&options, &mut progress),
+                    Action::Repair => engine.repair(&options, &mut progress),
+                    Action::Uninstall => engine.uninstall(&options, &mut progress),
+                    Action::TurnOn => engine.turn(&options, true),
+                    Action::TurnOff => engine.turn(&options, false),
+                    _ => engine.install(&options, &mut progress),
+                })
             },
             move |window, result| {
                 window.session().working = false;
+                let Some(result) = result else {
+                    window.load();
+                    return window.close_if_asked();
+                };
                 let cancelled = window.session().cancelled.load(Ordering::Relaxed);
                 match result {
                     Ok(done) => window.show(View::Done(action, done)),
@@ -359,9 +513,13 @@ impl Window {
         let window = self.clone();
         thread::spawn(move || {
             let result = job(&*window.engine);
-            let ui = window.ui.clone();
-            let _ = ui.upgrade_in_event_loop(move |_| then(&window, result));
+            window.in_window(move |window| then(window, result));
         });
+    }
+
+    fn in_window(&self, job: impl FnOnce(&Window) + Send + 'static) {
+        let window = self.clone();
+        let _ = self.ui.upgrade_in_event_loop(move |_| job(&window));
     }
 }
 
@@ -373,9 +531,8 @@ struct Progress {
 
 impl Reporter for Progress {
     fn step(&mut self, step: Step) {
-        let window = self.window.clone();
         let action = self.action;
-        let _ = self.window.ui.upgrade_in_event_loop(move |_| {
+        self.window.in_window(move |window| {
             window.session().view = View::Working(action, step);
             window.draw();
         });

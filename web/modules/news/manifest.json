@@ -25,6 +25,27 @@
         {
           "kind": "text",
           "value": "sidebar-divider"
+        },
+        {
+          "kind": "text",
+          "value": "sidebar-teleport-target"
+        },
+        {
+          "kind": "text",
+          "value": "border-0 border-b border-[--brand-gradient-border]"
+        },
+        {
+          "kind": "text",
+          "value": "paddingBottom:`calc(1rem + ${",
+          "bundleOnly": true
+        },
+        {
+          "kind": "text",
+          "value": "sidebar-scroll-fade"
+        },
+        {
+          "kind": "text",
+          "value": "app-sidebar-scrollable"
         }
       ],
       "stylesheet": "news.css"

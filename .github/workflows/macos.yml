@@ -1,0 +1,44 @@
+name: macOS package
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: macos-${{ github.sha }}
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+      - run: scripts/package-macos.sh
+      - name: Start the program on both kinds of processor
+        run: |
+          ditto -x -k release/modranth-macos-universal.zip "$RUNNER_TEMP/package"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          for arch in arm64 x86_64; do
+            said=$(arch -"$arch" "$RUNNER_TEMP/package/modranth.app/Contents/MacOS/modranth" --version)
+            echo "$arch: $said"
+            [ "$said" = "modranth $version" ]
+          done
+      - run: shasum -a 256 modranth-macos-universal.zip > modranth-macos-universal.zip.sha256
+        working-directory: release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: modranth-macos-universal
+          path: |
+            release/modranth-macos-universal.zip
+            release/modranth-macos-universal.zip.sha256
+          if-no-files-found: error
+          retention-days: 7

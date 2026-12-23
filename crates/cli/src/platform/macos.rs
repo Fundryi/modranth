@@ -5,13 +5,14 @@ use std::ffi::c_void;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 use super::{AppIdentity, STOCK, hidden_command};
 use crate::failure::{Code, Failure, IoContext};
 
-pub use links::{Links, app_updated, clean_up, status_lines, unlink};
+pub use links::{Links, app_updated, clean_up, status_lines, take_out};
 
 pub const HOOK_FILE: &str = "libmodranth.dylib";
 pub const PROGRAM_FILE: &str = "modranth";
@@ -19,15 +20,17 @@ pub const ASSET: &str = "modranth-macos-universal.zip";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
-pub const APP_HELP: &str = "\
-  --app <app>    The Modrinth App, if it is not in Applications";
+pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
 pub const START_HINT: &str = "Start the Modrinth App as always.";
-pub const LATER_HINT: &str = "Keep modranth in Applications to update, repair or remove it later.";
+pub const LATER_NOTE: &str = "Keep modranth in Applications to update, repair or remove it later.";
+pub const LATER_HINTS: &[&str] = &[];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE];
 
 const APP_FOLDER: &str = "Modrinth App.app";
 const APP_IDENTIFIER: &str = "ModrinthApp";
 const BINARY: &str = "Contents/MacOS/Modrinth App";
+const PROGRAM_IN_BUNDLE: &str = "Contents/MacOS/modranth";
+const OPENED_BUNDLE: &str = "MODRANTH_OPENED_APP";
 const PROGRAM_IN_ASSET: &str = "modranth.app/Contents/MacOS/modranth";
 
 pub fn check_user() -> Result<(), Failure> {
@@ -62,9 +65,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
         [app] => Ok(app.clone()),
         [] => Err(Failure::new(
             Code::AppNotFound,
-            "The Modrinth App was not found in Applications. Install it from modrinth.com/app first.\n\
-             If it is somewhere else, name it: --app <app>",
-        )),
+            "The Modrinth App was not found in Applications. Install it from modrinth.com/app first.",
+        )
+        .with_hint("If it is somewhere else, name it: --app <app>")),
         several => {
             let list: Vec<String> = several
                 .iter()
@@ -72,11 +75,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
                 .collect();
             Err(Failure::new(
                 Code::AppNotFound,
-                format!(
-                    "There is more than one Modrinth App. Choose one with --app <app>:\n{}",
-                    list.join("\n")
-                ),
-            ))
+                format!("There is more than one Modrinth App:\n{}", list.join("\n")),
+            )
+            .with_hint("Choose one with --app <app>"))
         }
     }
 }
@@ -107,10 +108,51 @@ pub fn usual_folders() -> Vec<PathBuf> {
 }
 
 pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
-    if app.is_some_and(links::is_changed) {
-        return "The Modrinth App starts without modranth.".to_owned();
+    let state = match app.filter(|app| app.join(BINARY).is_file()) {
+        Some(app) if links::is_changed(app) => "The Modrinth App starts without modranth.",
+        Some(_) => STOCK,
+        None => "Your modranth settings stay in the data of the Modrinth App and do nothing.",
+    };
+    match own_bundle() {
+        Some(_) => format!("{state}\nYou can move modranth to the Trash now."),
+        None => state.to_owned(),
     }
-    STOCK.to_owned()
+}
+
+fn own_bundle() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok()?;
+    let bundle = program.ancestors().nth(3)?;
+    if bundle.join(PROGRAM_IN_BUNDLE) == program {
+        return Some(bundle.to_path_buf());
+    }
+    let opened = PathBuf::from(std::env::var_os(OPENED_BUNDLE)?);
+    opened.join(PROGRAM_IN_BUNDLE).is_file().then_some(opened)
+}
+
+pub fn window_command(program: &Path) -> Command {
+    match own_bundle() {
+        Some(bundle) => {
+            let mut command = hidden_command("/usr/bin/open");
+            command.arg("-n").arg(bundle).arg("--args");
+            command
+        }
+        None => hidden_command(program),
+    }
+}
+
+pub fn continue_as_installed(home: &Path, ask_uninstall: bool) {
+    let installed = home.join(PROGRAM_FILE);
+    if std::env::current_exe().is_ok_and(|program| same_path(&program, &installed)) {
+        return;
+    }
+    let mut command = Command::new(installed);
+    if let Some(bundle) = own_bundle() {
+        command.env(OPENED_BUNDLE, bundle);
+    }
+    if ask_uninstall {
+        command.args(["uninstall", "--window"]);
+    }
+    let _ = command.exec();
 }
 
 pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
@@ -154,13 +196,7 @@ pub fn check_place(app: &Path) -> Result<(), Failure> {
     if app.starts_with("/Volumes") || app.starts_with("/private/var/folders") {
         return Err(Failure::new(
             Code::NotModrinthApp,
-            "The Modrinth App runs from its download. Drag it into Applications, start it once, and run this again.",
-        ));
-    }
-    if !links::was_opened(app) {
-        return Err(Failure::new(
-            Code::NotModrinthApp,
-            "macOS has not checked the Modrinth App yet. Start it once, close it, and run this again.",
+            "The Modrinth App runs from its download. Drag it into Applications, start it once, and try again.",
         ));
     }
     Ok(())
@@ -184,10 +220,31 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
 }
 
 pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
+    let list = unzip(archive, &["-Z1"], &[], size_limit)?;
+    let programs = list
+        .split(|&b| b == b'\n')
+        .filter(|name| *name == PROGRAM_IN_ASSET.as_bytes());
+    if programs.count() != 1 {
+        return Err(io::Error::other("it does not hold exactly one program"));
+    }
+    let data = unzip(archive, &["-p"], &[PROGRAM_IN_ASSET], size_limit)?;
+    if !macho::is_program(&data) {
+        return Err(io::Error::other("it does not hold a program"));
+    }
+    fs::write(program, data)?;
+    fs::remove_file(archive)?;
+    allow_running(program)
+}
+
+fn unzip(archive: &Path, options: &[&str], names: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
     let mut unzip = hidden_command("/usr/bin/unzip")
-        .arg("-p")
+        .args(options)
         .arg(archive)
-        .arg(PROGRAM_IN_ASSET)
+        .args(names)
+        .env_remove("UNZIP")
+        .env_remove("UNZIPOPT")
+        .env_remove("ZIPINFO")
+        .env_remove("ZIPINFOOPT")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
@@ -199,12 +256,10 @@ pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()>
     if data.len() as u64 > size_limit {
         return Err(io::Error::other("it is too large"));
     }
-    if !status.success() || !macho::is_program(&data) {
+    if !status.success() {
         return Err(io::Error::other("it is damaged"));
     }
-    fs::write(program, data)?;
-    fs::remove_file(archive)?;
-    allow_running(program)
+    Ok(data)
 }
 
 pub fn allow_running(program: &Path) -> io::Result<()> {
@@ -215,13 +270,18 @@ pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
 }
 
-pub fn sweep() {}
-
-pub fn has_own_window() -> bool {
-    false
+pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
-pub fn wait_for_key() {}
+pub fn lower_priority() {
+    unsafe extern "C" {
+        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    unsafe { nice(10) };
+}
+
+pub fn sweep() {}
 
 pub fn check_policy() -> Result<(), Failure> {
     Ok(())

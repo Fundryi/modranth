@@ -35,14 +35,14 @@ impl Launch {
                 unusable(
                     hook,
                     "Linux cannot preload a library whose path has a space, a colon or another special character.\n\
-                     Set XDG_DATA_HOME to a folder without them for your whole session, then run this again.",
+                     Set XDG_DATA_HOME to a folder without them for your whole session, then try again.",
                 )
             })?;
         let app_text = startable(app).ok_or_else(|| {
             unusable(
                 app,
                 "a menu entry cannot start a file whose path has \"=\" or a control character.\n\
-                 Rename or move it, then run this again with --app <new file>.",
+                 Rename or move it, then try again.",
             )
         })?;
         Ok(Self {
@@ -96,7 +96,7 @@ impl OwnLaunch {
             unusable(
                 program,
                 "a menu entry cannot start a program whose path has \"=\" or a control character.\n\
-                 Set XDG_DATA_HOME to a folder without them for your whole session, then run this again.",
+                 Set XDG_DATA_HOME to a folder without them for your whole session, then try again.",
             )
         })?;
         Ok(Self(format!("Exec={}", quoted(text))))

@@ -3,11 +3,13 @@ use std::fs;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{BINARY, HOOK_FILE, discover_app, info, macho};
+use super::{BINARY, HOOK_FILE, found_apps, info, macho, running};
 use crate::Options;
+use crate::auto_update;
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{Unlinked, hidden_command};
@@ -15,11 +17,17 @@ use crate::record::Record;
 
 const CONTENTS: &str = "Contents";
 const STAGE: &str = "stage";
+const NOT_FOUND: &str = "The app was not found. If you moved or renamed it, replace it with the one kept here.\n\
+     If you deleted it, delete the one kept here too.";
+const OTHER_VERSION: &str = "Your app has another version than the one kept here. Install the app again from\n\
+     modrinth.com/app, then delete the one kept here.";
 const STOCK: &str = "stock";
+const ORIGINAL: &str = "Modrinth App.app";
 const VERSION: &str = "CFBundleShortVersionString";
 const SIGNED_BY_MODRINTH: &str =
     "-R=anchor apple generic and certificate leaf[subject.OU] = \"Z5TMMV8YYS\"";
 const STABLE_IDENTITY: &str = "=designated => identifier \"ModrinthApp\"";
+const TURN_LIMIT: Duration = Duration::from_secs(5);
 const QUARANTINE: &str = "com.apple.quarantine";
 const APPROVED_BY_USER: u32 = 0x40;
 const KEEP_IN_SIGNATURE: &str = "--preserve-metadata=identifier,entitlements,flags,runtime";
@@ -37,6 +45,7 @@ pub struct Links {
     home: PathBuf,
     library: PathBuf,
     part: Part,
+    unfinished: Option<Part>,
 }
 
 impl Links {
@@ -48,6 +57,12 @@ impl Links {
     ) -> Result<Self, Failure> {
         let action = match linked(app, hook)? {
             Linked::Yes => Action::Keep,
+            Linked::No if !was_opened(app) => {
+                return Err(Failure::new(
+                    Code::NotModrinthApp,
+                    "macOS has not checked the Modrinth App yet. Start it once, close it, and try again.",
+                ));
+            }
             Linked::No if is_genuine(app)? => Action::Place,
             Linked::Damaged if has_stock_of(app, home)? => Action::Replace,
             Linked::ByAnotherUser => {
@@ -60,11 +75,19 @@ impl Links {
                 return Err(Failure::new(
                     Code::NotModrinthApp,
                     "This Modrinth App was changed by another program. Nothing was changed.\n\
-                     Install it again from modrinth.com/app, start it once, and run this again.",
+                     Install it again from modrinth.com/app, start it once, and try again.",
                 ));
             }
         };
+        let unfinished = home.join(STAGE).exists().then(|| {
+            Part::new(
+                "the original of the Modrinth App",
+                Action::Place,
+                home.join(STOCK).display().to_string(),
+            )
+        });
         Ok(Self {
+            unfinished,
             app: app.to_path_buf(),
             home: home.to_path_buf(),
             library: hook.to_path_buf(),
@@ -77,10 +100,14 @@ impl Links {
     }
 
     pub fn parts(&self) -> Vec<&Part> {
-        vec![&self.part]
+        [&self.part].into_iter().chain(&self.unfinished).collect()
     }
 
     pub fn notes(&self) -> &[(String, String)] {
+        &[]
+    }
+
+    pub fn hints(&self) -> &[(String, String)] {
         &[]
     }
 
@@ -90,7 +117,7 @@ impl Links {
 
     pub fn apply(&self) -> Result<(), Failure> {
         match self.part.action {
-            Action::Keep => Ok(()),
+            Action::Keep => rescue_stock(&self.home),
             Action::Place => link(&self.app, &self.app, &self.home, &self.library),
             Action::Replace => link(&self.home.join(STOCK), &self.app, &self.home, &self.library),
         }
@@ -103,14 +130,19 @@ impl Links {
         for path in files {
             let _ = fs::remove_file(path);
         }
-        let _ = fs::remove_dir_all(home.join(STAGE));
+        let stage = home.join(STAGE);
+        if is_genuine(&stage).is_ok_and(|genuine| !genuine) {
+            let _ = fs::remove_dir_all(&stage);
+        }
         let _ = fs::remove_dir(home);
-        files.iter().all(|path| !path.exists())
+        !stage.exists() && files.iter().all(|path| !path.exists())
     }
 }
 
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
+    let end = Instant::now() + TURN_LIMIT;
+    let _turn = auto_update::wait_for_turn(home, &|| Instant::now() >= end);
     let Some(record) = Record::read(home) else {
         return Ok(());
     };
@@ -127,30 +159,87 @@ pub fn app_updated(options: &Options) -> Result<(), Failure> {
     Ok(())
 }
 
-pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
+pub fn take_out(
+    app: Option<&Path>,
+    home: &Path,
+    _record: Option<&Value>,
+    dry_run: bool,
+) -> Result<Unlinked, Failure> {
     let mut done = Unlinked::default();
-    let recorded = record.and_then(|v| v["app"].as_str()).map(Path::new);
-    let stock = home.join(STOCK);
-    if let Ok(app) = discover_app(recorded)
-        && matches!(
-            linked(&app, &home.join(HOOK_FILE))?,
-            Linked::Yes | Linked::Damaged
-        )
-    {
-        if has_stock_of(&app, home)? {
-            if !dry_run {
-                exchange(&stock.join(CONTENTS), &app.join(CONTENTS))?;
+    if !dry_run {
+        rescue_stock(home)?;
+    }
+    let library = home.join(HOOK_FILE);
+    let mut linked_app = None;
+    for place in places(app) {
+        match linked(&place, &library) {
+            Ok(Linked::Yes | Linked::Damaged) => {
+                linked_app = Some(place);
+                break;
             }
-            done.lines.push(format!("the link in {}", app.display()));
-        } else {
+            Ok(_) => {
+                done.app.get_or_insert(place);
+            }
+            Err(_) => {}
+        }
+    }
+    let stock = home.join(STOCK);
+    let original = home.join(ORIGINAL);
+    let why = match &linked_app {
+        Some(app) => {
+            if !running(Some(app))
+                .at("check for running programs of", app)?
+                .is_empty()
+            {
+                return Err(Failure::new(
+                    Code::AppRunning,
+                    "The Modrinth App is running. Close it and try again. Nothing was changed.",
+                ));
+            }
+            let fits = has_stock_of(app, home)?;
+            if fits {
+                if !dry_run {
+                    exchange(&stock.join(CONTENTS), &app.join(CONTENTS))?;
+                }
+                done.lines.push(format!("the link in {}", app.display()));
+            }
+            (!fits).then_some(OTHER_VERSION)
+        }
+        None if done.app.is_none() => Some(NOT_FOUND),
+        None => None,
+    };
+    if linked_app.is_some() {
+        done.app = linked_app;
+    }
+    if let Some(why) = why {
+        let has_stock = stock.exists() && is_genuine(&stock)?;
+        if has_stock && !dry_run {
+            remove_folder(&original)?;
+            fs::rename(&stock, &original).at("write", &original)?;
+        }
+        if has_stock || original.exists() {
+            done.keeps_original = true;
             done.kept = Some(format!(
-                "The original file of {} is not there any more, so the app keeps an empty link that does nothing.\n\
+                "modranth could not put the original Modrinth App back. It is kept here:\n  {}\n\
+                 To get there: in the Finder open the menu Go, then Go to Folder, and paste this line.\n{why}",
+                original.display()
+            ));
+        } else if let Some(app) = &done.app {
+            done.kept = Some(format!(
+                "The original of {} is not there any more, so the app keeps an empty link that does nothing.\n\
                  To get the original back, install the app again from modrinth.com/app.",
                 app.display()
             ));
         }
     }
-    for folder in [home.join(STAGE), stock] {
+    let mut unneeded = vec![home.join(STAGE)];
+    if !done.keeps_original {
+        unneeded.push(stock);
+        if why.is_none() {
+            unneeded.push(original);
+        }
+    }
+    for folder in unneeded {
         if folder.exists() {
             if !dry_run {
                 fs::remove_dir_all(&folder).at("delete", &folder)?;
@@ -159,6 +248,26 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
         }
     }
     Ok(done)
+}
+
+fn places(app: Option<&Path>) -> Vec<PathBuf> {
+    let known_to_spotlight = hidden_command("/usr/bin/mdfind")
+        .arg("kMDItemCFBundleIdentifier == 'ModrinthApp'")
+        .output()
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+        .unwrap_or_default();
+    let mut places: Vec<PathBuf> = Vec::new();
+    for place in app
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(found_apps())
+        .chain(known_to_spotlight.lines().map(PathBuf::from))
+    {
+        if place.join(BINARY).is_file() && !places.contains(&place) {
+            places.push(place);
+        }
+    }
+    places
 }
 
 pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
@@ -214,7 +323,7 @@ pub fn is_changed(app: &Path) -> bool {
         })
 }
 
-pub fn was_opened(app: &Path) -> bool {
+fn was_opened(app: &Path) -> bool {
     let mark = hidden_command("/usr/bin/xattr")
         .args(["-p", QUARANTINE])
         .arg(app)
@@ -235,20 +344,45 @@ fn is_genuine(app: &Path) -> Result<bool, Failure> {
 }
 
 fn has_stock_of(app: &Path, home: &Path) -> Result<bool, Failure> {
+    let version = info(app, VERSION);
+    for place in [home.join(STOCK), home.join(STAGE)] {
+        let found = info(&place, VERSION);
+        let fits = version.is_none() || found == version;
+        if found.is_some() && fits && is_genuine(&place)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn rescue_stock(home: &Path) -> Result<(), Failure> {
+    let stage = home.join(STAGE);
+    if !stage.exists() {
+        return Ok(());
+    }
+    if !is_genuine(&stage)? {
+        return remove_folder(&stage);
+    }
     let stock = home.join(STOCK);
-    let version = info(&stock, VERSION);
-    Ok(version.is_some() && version == info(app, VERSION) && is_genuine(&stock)?)
+    remove_folder(&stock)?;
+    fs::rename(&stage, &stock).at("write", &stock)
 }
 
 fn link(source: &Path, app: &Path, home: &Path, library: &Path) -> Result<(), Failure> {
+    rescue_stock(home)?;
     let stage = home.join(STAGE);
-    remove_folder(&stage)?;
     let result = prepare(source, &stage, library)
         .and_then(|()| exchange(&stage.join(CONTENTS), &app.join(CONTENTS)));
     if result.is_ok() && source == app {
         let stock = home.join(STOCK);
-        remove_folder(&stock)?;
-        return fs::rename(&stage, &stock).at("write", &stock);
+        let kept =
+            remove_folder(&stock).and_then(|()| fs::rename(&stage, &stock).at("write", &stock));
+        if kept.is_ok() {
+            return kept;
+        }
+        exchange(&stage.join(CONTENTS), &app.join(CONTENTS))?;
+        let _ = fs::remove_dir_all(&stage);
+        return kept;
     }
     let _ = fs::remove_dir_all(&stage);
     result
@@ -332,14 +466,14 @@ fn exchange(ours: &Path, theirs: &Path) -> Result<(), Failure> {
     let text = match error.raw_os_error() {
         Some(NOT_PERMITTED) => {
             "macOS did not let modranth change the Modrinth App. Allow it in System Settings,\n\
-             Privacy & Security, App Management, and run this again."
+             Privacy & Security, App Management, and try again."
         }
         Some(OTHER_OWNER) => {
             "The Modrinth App belongs to another user of this Mac. Run this as that user,\n\
              or put your own copy of the app into the Applications folder of your home folder."
         }
         Some(OTHER_DISK) => {
-            "The Modrinth App is on another disk. Move it to Applications and run this again."
+            "The Modrinth App is on another disk. Move it to Applications and try again."
         }
         _ => return Err(Failure::io("change", theirs, error)),
     };

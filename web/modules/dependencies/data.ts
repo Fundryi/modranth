@@ -1,5 +1,6 @@
 import type { PublicApi } from '../../loader/src/api.ts'
 
+const MAX_LOOKUPS = 100
 const TYPES = ['required', 'optional', 'incompatible', 'embedded'] as const
 
 export type DependencyType = (typeof TYPES)[number]
@@ -38,7 +39,7 @@ export function readDependencies(version: Version | undefined): Dependency[] {
 }
 
 export async function fillProjectIds(api: PublicApi, dependencies: Dependency[]): Promise<Dependency[]> {
-  const ids = dependencies.flatMap((d) => (!d.projectId && d.versionId ? [d.versionId] : []))
+  const ids = [...new Set(dependencies.flatMap((d) => (!d.projectId && d.versionId ? [d.versionId] : [])))].slice(0, MAX_LOOKUPS)
   if (ids.length === 0) return dependencies
   const owners = new Map((await api.getMany<Version>('/v2/versions', ids)).map((v) => [v.id, v.project_id]))
   return dependencies.map((d) => (!d.projectId && d.versionId ? { ...d, projectId: owners.get(d.versionId) ?? null } : d))

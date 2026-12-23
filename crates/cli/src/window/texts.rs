@@ -15,7 +15,7 @@ pub const UNKNOWN_VERSION: &str = "unknown version";
 
 pub const LOADING: &str = "Looking for the Modrinth App";
 pub const NO_APP: &str = "Modrinth App not found";
-pub const NO_APP_HELP: &str = if cfg!(windows) {
+pub const NO_APP_HELP: &str = if cfg!(not(target_os = "linux")) {
     "modranth is an add-on for the Modrinth App. Install the app first, then check again."
 } else {
     "modranth is an add-on for the Modrinth App. Install the app first, then check again. An AppImage is found in your Downloads or Applications folder."
@@ -23,10 +23,19 @@ pub const NO_APP_HELP: &str = if cfg!(windows) {
 pub const SEVERAL_APPS: &str = "Which Modrinth App?";
 pub const SEVERAL_APPS_HELP: &str =
     "There is more than one on this computer. Pick the one modranth is for.";
+pub const NOT_THE_APP: &str = "That is not the Modrinth App";
+pub const NO_APP_BUT_INSTALLED: &str = "modranth is still installed. If you moved the app, choose its new place. If you removed it, uninstall modranth too.";
+pub const CHOOSE_APP: &str = "Choose the app";
+pub const CHOOSE_APP_TITLE: &str = if cfg!(windows) {
+    "Choose the folder with Modrinth App.exe in it"
+} else if cfg!(target_os = "macos") {
+    "Choose the Modrinth App"
+} else {
+    "Choose the AppImage of the Modrinth App"
+};
 pub const ABSENT: &str = "How do you want to start?";
 pub const ABSENT_HELP: &str = "You can change every single thing later in the app.";
 pub const BROKEN: &str = "modranth needs a repair";
-pub const BROKEN_HELP: &str = "Some of its files are missing or changed. Your settings stay.";
 pub const GOOD: &str = "modranth is installed";
 pub const GOOD_CHECKING: &str = "Looking for a newer version.";
 pub const GOOD_LATEST: &str = "This is the newest version.";
@@ -58,6 +67,9 @@ pub const BACK: &str = "Back";
 pub const CLOSE: &str = "Close";
 pub const COPY_REPORT: &str = "Copy report";
 pub const COPIED: &str = "Copied";
+pub const OPEN_INSTALLED: &str = "Open the installed modranth";
+pub const DOWNLOADED: &str =
+    "The installed modranth has the same version, so you can delete the file you just opened.";
 pub const TRY_AGAIN: &str = "Try again";
 
 pub fn product() -> String {
@@ -103,19 +115,35 @@ pub fn update_to(version: &str) -> String {
     format!("Update to {version}")
 }
 
-pub fn update_help(turned_off: bool) -> &'static str {
-    if turned_off {
-        "Your settings stay as they are. modranth is turned off at the moment."
+pub fn update_help(installed: &str, turned_off: bool) -> String {
+    let off = if turned_off {
+        " It is turned off at the moment."
     } else {
-        "Your settings stay as they are."
+        ""
+    };
+    format!("Version {installed} is installed.{off} Your settings stay as they are.")
+}
+
+pub fn repair_help(detail: &str) -> String {
+    format!("{detail} Your settings stay as they are.")
+}
+
+pub fn newer_installed(version: &str) -> String {
+    format!("modranth {version} is installed")
+}
+
+pub fn newer_help(downloaded: bool) -> String {
+    if downloaded {
+        format!("The file you just opened is the older version {VERSION}. You can delete it.")
+    } else {
+        format!(
+            "It was updated while this window was open. This window is still version {VERSION}."
+        )
     }
 }
 
-pub fn newer_help(installed: &str) -> String {
-    format!(
-        "Version {installed} is installed. This program is older ({VERSION}), so it leaves the files as they are."
-    )
-}
+#[cfg(target_os = "linux")]
+pub const MISSING_LIBRARY: &str = "modranth cannot open its window: the system library libxkbcommon-x11 is missing.\nInstall the package libxkbcommon-x11-0 (Ubuntu, Debian) or libxkbcommon-x11 (Fedora, Arch), then start modranth again.";
 
 pub fn working(action: Action) -> &'static str {
     match action {

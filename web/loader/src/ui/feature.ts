@@ -1,184 +1,131 @@
-import type { ModuleOption } from '../api.ts'
+import type { ToggleOption } from '../api.ts'
 import type { FeatureInfo } from '../modules.ts'
 import { optionText, type OptionValue } from '../settings.ts'
-import { stateLine } from '../status.ts'
+import { hasProblem, SKIPPED_TEXT, stateLine } from '../status.ts'
 import { el, icon } from './dom.ts'
-import type { PanelModule, PanelOption } from './panel.ts'
+import { NEWEST_VERSION } from './general.ts'
+import { isStopped, stoppedTrouble } from './overview.ts'
+import type { PanelActions, PanelModel, PanelModule, PanelOption } from './panel.ts'
+import { button, copier, firstSentence, lastWordsTogether, linkButton, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
+import { REPORT_COPIED } from './report.ts'
 
-const PROBLEM_TEXT = 'It is running, but something did not go as planned. Parts of it may be missing.'
-
-export interface FeatureCard {
-  id: string
-  element: HTMLElement
-  heading: HTMLElement
-  words: string
-  update(module: PanelModule): void
+const APP_CHANGED = {
+  title: 'This version of the Modrinth App changed something this feature needs',
+  text: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of modranth usually brings the fix. With automatic updates on, it arrives by itself.',
 }
 
-export interface FeatureActions {
-  toggle(on: boolean): void
-  option(id: string, value: OptionValue): void
+export interface FeatureSpec {
+  actions: PanelActions
+  openLink: OpenLink
+  report(): string
+  refresh(): void
 }
 
-interface OptionRow {
-  id: string
-  element: HTMLElement
-  update(value: OptionValue): void
-}
-
-export function setText(node: Element, text: string): void {
-  if (node.textContent !== text) node.textContent = text
-}
-
-export function troubleText(module: PanelModule): string | null {
-  if (!module.on) return null
-  const { run } = module
-  if (run.kind === 'skipped') return run.text
-  if (run.kind === 'unavailable') return run.reason
-  return run.kind === 'active' && run.details.length > 0 ? PROBLEM_TEXT : null
-}
-
-function optionRow(doc: Document, spec: ModuleOption, set: (value: OptionValue) => void): OptionRow {
-  const title = el(doc, 'span', { text: spec.title })
-  if (spec.kind === 'choice') {
-    const select = el(doc, 'select', {}, spec.choices.map((c) => el(doc, 'option', { text: c.label, attrs: { value: c.value } })))
-    select.addEventListener('change', () => set(select.value))
-    return {
-      id: spec.id,
-      element: el(doc, 'label', { class: 'option field-row' }, [title, select]),
-      update(value) {
-        select.value = String(value)
-      },
-    }
-  }
-  if (spec.kind === 'colour') {
-    const picker = el(doc, 'input', { attrs: { type: 'color', 'aria-label': spec.title } })
-    const clear = el(doc, 'button', { class: 'link small', text: 'Clear', attrs: { type: 'button', 'aria-label': `Clear ${spec.title}` }, onClick: () => set('') })
-    picker.addEventListener('input', () => set(picker.value))
-    return {
-      id: spec.id,
-      element: el(doc, 'div', { class: 'option field-row' }, [title, picker, clear]),
-      update(value) {
-        picker.value = String(value) || '#000000'
-        clear.hidden = value === ''
-      },
-    }
-  }
-  const box = el(doc, 'input', { attrs: { type: 'checkbox' } })
-  box.addEventListener('change', () => set(box.checked))
+function tick(doc: Document, { id, title }: ToggleOption, set: (value: boolean) => void) {
+  const mark = icon(doc, 12, [['path', { d: 'M2.5 6.5l2.5 2.5 4.5-5.5' }]], 12, 1.5)
+  const node: HTMLButtonElement = el(doc, 'button', { class: 'tick', attrs: { type: 'button', role: 'checkbox' }, onClick: () => set(node.getAttribute('aria-checked') !== 'true') }, [el(doc, 'span', { class: 'box' }, [mark]), el(doc, 'span', { text: title })])
   return {
-    id: spec.id,
-    element: el(doc, 'label', { class: 'option' }, [box, title]),
-    update(value) {
-      box.checked = value === true
+    node,
+    update(options: PanelOption[]) {
+      node.setAttribute('aria-checked', String(options.find((o) => o.spec.id === id)?.value === true))
     },
   }
 }
 
-export function pictureBox(doc: Document, svg: string): HTMLElement | null {
-  const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
-  return root.localName === 'svg' ? el(doc, 'div', { class: 'picture', attrs: { 'aria-hidden': 'true' } }, [doc.importNode(root, true)]) : null
-}
-
-export function createFeature(doc: Document, module: PanelModule, info: FeatureInfo, actions: FeatureActions): FeatureCard {
-  const { about } = info
-  const id = (part: string) => `${module.id}-${part}`
-  const what = about.what || module.description
-  const heading = el(doc, 'h3', { text: module.title, attrs: { id: id('name'), tabindex: '-1' } })
-  const state = el(doc, 'span', { class: 'state', attrs: { id: id('state') } })
-  const toggle = el(doc, 'button', { class: 'switch', attrs: { type: 'button', role: 'switch', 'aria-labelledby': id('name'), 'aria-describedby': `${id('state')} ${id('what')}` } })
-  let on = module.on
-  toggle.addEventListener('click', () => {
-    actions.toggle(!on)
-    if (on && module.options.length > 0) unfold(true)
-  })
-
-  const facts: Array<[string, string]> = [
-    ...(about.where ? [['Where', about.where] as [string, string]] : []),
-    ...(about.network ? [['Internet', about.network] as [string, string]] : []),
-    ...(about.login ? [['Login', 'Needs your Modrinth account.'] as [string, string]] : []),
-  ]
-  const picture = info.picture ? pictureBox(doc, info.picture) : null
-
-  const more = el(doc, 'button', {
-    class: 'more',
-    attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': id('more') },
-    onClick: () => unfold(foldBox.hidden === true),
-  })
-  const moreText = el(doc, 'span')
-  more.append(moreText, icon(doc, 16, [['path', { d: 'M6 9l6 6 6-6' }]]))
-  const unfold = (open: boolean) => {
-    foldBox.hidden = !open
-    more.setAttribute('aria-expanded', String(open))
+export function createFeature(win: Window, module: PanelModule, { about, picture }: FeatureInfo, spec: FeatureSpec): View {
+  const doc = win.document
+  const { actions } = spec
+  const heading = el(doc, 'h1', { text: module.title, attrs: { tabindex: '-1' } })
+  const stateText = el(doc, 'span')
+  const state = el(doc, 'p', { attrs: { role: 'status' } }, [el(doc, 'span', { class: 'dot' }), stateText])
+  const turn = (on: boolean) => {
+    actions.setModule(module.id, on)
+    spec.refresh()
   }
+  const toggle = switchButton(doc, module.title, turn)
+  const card = troubleCard(doc)
+  const report = copier(win, 'Report', REPORT_COPIED)
+  const details = el(doc, 'pre')
+  card.element.lastElementChild?.append(report.line, report.field, details)
+  const unavailable = el(doc, 'p')
 
-  const trouble = el(doc, 'p')
-  const raw = el(doc, 'pre', { attrs: { id: id('details') } })
-  raw.hidden = true
-  const details = el(doc, 'button', {
-    class: 'link small',
-    text: 'Details',
-    attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': id('details') },
-    onClick() {
-      raw.hidden = !raw.hidden
-      details.setAttribute('aria-expanded', String(!raw.hidden))
-    },
-  })
-  const troubleBox = el(doc, 'div', { class: 'below trouble' }, [trouble, details, raw])
+  const drawn = picture ? pictureOf(doc, picture) : null
+  const figure = el(doc, 'figure', { class: 'picture' }, drawn ? [drawn] : [])
+  const look = (on: boolean) => {
+    figure.className = on ? 'picture with' : 'picture without'
+    withIt.setAttribute('aria-pressed', String(on))
+    without.setAttribute('aria-pressed', String(!on))
+  }
+  const withIt = button(doc, 'With it', () => look(true), '')
+  const without = button(doc, 'Without it', () => look(false), '')
+  const show = el(doc, 'div', { class: 'show' }, [figure, el(doc, 'div', { class: 'seg', attrs: { role: 'group', 'aria-label': 'Picture' } }, [withIt, without])])
 
-  const values = (list: PanelOption[]) => Object.fromEntries(list.map((o) => [o.spec.id, optionText(o.value)]))
-  const view = module.view?.render(doc, values(module.options), actions.option)
-  const rows = view ? [] : module.options.map(({ spec }) => optionRow(doc, spec, (value) => actions.option(spec.id, value)))
-  const optionBox = el(doc, 'div', { class: 'options', attrs: { role: 'group', 'aria-label': `Options of ${module.title}` } }, view ? [view.element] : rows.map((r) => r.element))
-
-  const factList = el(doc, 'dl', { class: 'facts' }, facts.flatMap(([name, text]) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text })]))
-  const foldBox = el(doc, 'div', { class: 'below', attrs: { id: id('more') } }, [optionBox, factList])
-  foldBox.hidden = true
-
-  const element = el(doc, 'article', { class: picture ? 'feature card pictured' : 'feature card', attrs: { 'aria-labelledby': id('name'), 'data-feature': module.id } }, [
-    ...(picture ? [picture] : []),
-    el(doc, 'div', { class: 'about' }, [
-      el(doc, 'div', { class: 'name' }, [heading, state]),
-      el(doc, 'p', { text: what, attrs: { id: id('what') } }),
-      more,
-    ]),
-    toggle,
-    troubleBox,
-    foldBox,
+  const fact = (name: string, text: string) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text: lastWordsTogether(text) })]
+  const facts = el(doc, 'dl', { class: 'facts' }, [
+    ...fact('Where', about.where),
+    ...fact('Loads', about.network ?? 'Nothing from the internet'),
+    ...fact('Login', about.login ? 'Needs your Modrinth account' : 'Not needed'),
   ])
 
+  let on: boolean | null = null
+  const set = (option: string, value: OptionValue) => {
+    actions.setOption(module.id, option, value)
+    spec.refresh()
+  }
+  const values = (options: PanelOption[]) => Object.fromEntries(options.map((o) => [o.spec.id, optionText(o.value)]))
+  const view = module.view?.render(doc, values(module.options), (option, value) => {
+    if (!on && value !== '') actions.setModule(module.id, true)
+    set(option, value)
+  })
+  const ticks = view ? [] : module.options.flatMap(({ spec: option }) => (option.kind === 'choice' || option.kind === 'colour' ? [] : [tick(doc, option, (value) => set(option.id, value))]))
+  const options = el(doc, 'div', { class: 'opts', attrs: { role: 'group', 'aria-label': 'Options' } }, [el(doc, 'h3', { text: 'Options' }), ...ticks.map((t) => t.node)])
+
+  const trouble = (model: PanelModel, { run }: PanelModule): Trouble | null => {
+    if (run.kind === 'stopped' && isStopped(model)) return stoppedTrouble(doc, model, actions)
+    const newest = () => linkButton(doc, 'See the newest version', NEWEST_VERSION, spec.openLink)
+    const copy = () => button(doc, 'Copy report', () => report.copy(spec.report()))
+    if (run.kind === 'skipped') {
+      const [title, text] = firstSentence(run.text)
+      return { ...(run.text === SKIPPED_TEXT ? APP_CHANGED : { title, text }), key: 'skipped', controls: () => [newest(), copy()] }
+    }
+    if (!hasProblem(run)) return null
+    const more = () => {
+      const node = button(doc, 'Details', () => {
+        details.hidden = !details.hidden
+        node.setAttribute('aria-expanded', String(!details.hidden))
+      })
+      node.setAttribute('aria-expanded', 'false')
+      return node
+    }
+    return { key: 'problem', title: 'It is running, but something did not go as planned', text: 'Parts of it may be missing.', controls: () => [more(), copy()] }
+  }
+  details.hidden = true
+
   return {
-    id: module.id,
-    element,
+    element: el(doc, 'div', { class: 'inner', attrs: { 'data-feature': module.id } }, [
+      el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, state]), toggle]),
+      card.element,
+      unavailable,
+      ...(drawn ? [show] : []),
+      el(doc, 'p', { class: 'lead', text: lastWordsTogether(about.what) }),
+      ...(view ? [view.element, facts] : [el(doc, 'div', { class: ticks.length > 0 ? 'cols' : 'cols one' }, [facts, ...(ticks.length > 0 ? [options] : [])])]),
+    ]),
     heading,
-    words: [module.title, module.description, what, about.where, ...module.options.map((o) => o.spec.title)].join(' ').toLowerCase(),
-    update(next) {
-      on = next.on
-      const line = stateLine(on, next.run)
-      setText(state, line.text)
-      state.className = `state ${line.tone}`
-      toggle.setAttribute('aria-checked', String(on))
-      toggle.classList.toggle('idle', line.tone === 'warn')
-      const problem = troubleText(next)
-      const lines = [
-        ...(next.run.kind === 'skipped' || next.run.kind === 'active' ? next.run.details : []),
-        ...(next.clientCalls.length > 0 ? [`Requests with your Modrinth login: ${next.clientCalls.join(', ')}`] : []),
-      ]
-      troubleBox.hidden = !on || (problem === null && lines.length === 0)
-      trouble.hidden = problem === null
-      setText(trouble, problem ?? '')
-      details.hidden = lines.length === 0
-      if (details.hidden) raw.hidden = true
-      setText(raw, lines.join('\n'))
-      optionBox.hidden = !on || next.options.length === 0
-      setText(moreText, optionBox.hidden ? 'More' : 'Options')
-      more.setAttribute('aria-label', `${moreText.textContent}: ${module.title}`)
-      more.hidden = optionBox.hidden && facts.length === 0
-      for (const row of rows) {
-        const option = next.options.find((o) => o.spec.id === row.id)
-        if (option) row.update(option.value)
-      }
-      view?.update(values(next.options))
+    update(model) {
+      const now = model.modules.find((m) => m.id === module.id)
+      if (!now) return
+      const { text, tone } = stateLine(now.on, now.run)
+      setText(stateText, text)
+      state.className = `state ${tone}`
+      setSwitch(toggle, now.on, tone === 'warn')
+      card.show(now.on ? trouble(model, now) : null)
+      setText(details, now.run.kind === 'active' ? now.run.details.join('\n') : '')
+      unavailable.hidden = !now.on || now.run.kind !== 'unavailable'
+      setText(unavailable, now.run.kind === 'unavailable' ? now.run.reason : '')
+      if (on !== now.on) look(now.on)
+      on = now.on
+      for (const { update } of ticks) update(now.options)
+      view?.update(values(now.options), now.on)
     },
   }
 }

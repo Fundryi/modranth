@@ -67,7 +67,7 @@ const banner: StrategyHooks = {
       island.refresh()
       if (!next) return
       try {
-        const url = featuredImage(await api.publicApi.get<Project>(`/v2/project/${encodeURIComponent(next)}`))
+        const url = featuredImage(await api.publicApi.get<Project>(`/v3/project/${encodeURIComponent(next)}`))
         if (!url || project !== next) return
         const loaded = await loadImage(url).catch((e: unknown) => {
           lastError = String(e)

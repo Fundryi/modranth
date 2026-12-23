@@ -38,6 +38,7 @@
           "path": "/hosting/manage"
         },
         {
+          "os": "linux",
           "kind": "text",
           "value": "ad-parent"
         },
@@ -78,6 +79,11 @@
           "kind": "text",
           "value": "?250:0}px",
           "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "media",
+          "query": "(min-width: 1136px)"
         }
       ],
       "stylesheet": "hosting.css"
@@ -118,6 +124,7 @@
           "value": "lucide-log-in"
         },
         {
+          "os": "linux",
           "kind": "text",
           "value": "ad-parent"
         },
@@ -166,6 +173,11 @@
           "kind": "text",
           "value": "?250:0}px",
           "bundleOnly": true
+        },
+        {
+          "os": "linux",
+          "kind": "media",
+          "query": "(min-width: 1136px)"
         }
       ],
       "stylesheet": "hosting.css",

@@ -2,7 +2,6 @@ use std::fmt::{self, Display};
 use std::path::PathBuf;
 
 use crate::Options;
-use crate::auto_update;
 use crate::commands;
 use crate::failure::Failure;
 use crate::report;
@@ -28,13 +27,14 @@ pub trait Reporter {
 pub struct Done {
     pub headline: String,
     pub notes: Vec<String>,
+    pub hints: Vec<String>,
 }
 
 impl Done {
     pub fn new(headline: impl Into<String>) -> Self {
         Self {
             headline: headline.into(),
-            notes: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -76,7 +76,6 @@ pub struct State {
 
 pub trait Engine {
     fn state(&self, options: &Options) -> State;
-    #[allow(dead_code)]
     fn newer_version(&self, options: &Options) -> Result<Option<String>, Failure>;
     fn install(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
     fn update(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
@@ -85,8 +84,9 @@ pub trait Engine {
     fn turn(&self, options: &Options, on: bool) -> Result<Done, Failure>;
     fn turn_auto_update(&self, options: &Options, on: bool) -> Result<Done, Failure>;
     fn report(&self, options: &Options) -> String;
-    #[allow(dead_code)]
     fn start_app(&self, options: &Options) -> Result<(), Failure>;
+    fn is_replaced(&self, options: &Options) -> bool;
+    fn open_installed(&self, options: &Options) -> Result<(), Failure>;
 }
 
 pub struct Installer;
@@ -108,7 +108,6 @@ impl Engine for Installer {
     }
 
     fn install(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home);
         commands::install(options, reporter)
     }
 
@@ -117,12 +116,10 @@ impl Engine for Installer {
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home);
         commands::repair(options, reporter)
     }
 
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
-        let _turn = auto_update::wait_for_turn(&options.home);
         commands::uninstall(options, reporter)
     }
 
@@ -140,5 +137,13 @@ impl Engine for Installer {
 
     fn start_app(&self, options: &Options) -> Result<(), Failure> {
         commands::start_app(options)
+    }
+
+    fn is_replaced(&self, options: &Options) -> bool {
+        commands::is_replaced(options)
+    }
+
+    fn open_installed(&self, options: &Options) -> Result<(), Failure> {
+        commands::open_installed(options)
     }
 }

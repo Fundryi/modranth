@@ -1,6 +1,9 @@
 {
-  "what": "A small chart shows how many versions a project released in the last 90 days, and when. There is no chart if there were none, or if the window is too narrow for it.",
+  "short": "Release activity",
+  "inText": "release activity",
+  "what": "Draws a small chart of how many versions a project released in the last 90 days, and when. There is no chart if there were none, or if the window is too narrow for it.",
   "where": "At the top of a project page, below the install button",
-  "network": "The project's list of versions, from Modrinth.",
-  "login": false
+  "network": "The project's data and its list of versions, from Modrinth.",
+  "login": false,
+  "words": "chart updates"
 }

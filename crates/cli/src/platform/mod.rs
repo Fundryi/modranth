@@ -1,4 +1,6 @@
 use std::ffi::OsStr;
+#[cfg(not(target_os = "macos"))]
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
@@ -19,7 +21,7 @@ pub use windows::*;
 compile_error!("modranth supports Windows, macOS and Linux; add this platform's module here");
 
 const STOCK: &str =
-    "The Modrinth App is stock again. Your modranth settings stay in the app and do nothing.";
+    "The Modrinth App is as it was before. Your modranth settings stay in it and do nothing.";
 
 pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);
@@ -32,6 +34,14 @@ pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
     command
 }
 
+#[cfg(not(target_os = "macos"))]
+pub fn window_command(program: &Path) -> Command {
+    hidden_command(program)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn continue_as_installed(_home: &Path, _ask_uninstall: bool) {}
+
 pub struct AppIdentity {
     pub product: Option<String>,
     pub version: Option<String>,
@@ -42,4 +52,16 @@ pub struct Unlinked {
     pub lines: Vec<String>,
     pub foreign: Vec<PathBuf>,
     pub kept: Option<String>,
+    pub app: Option<PathBuf>,
+    pub keeps_original: bool,
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn take_out(
+    _app: Option<&Path>,
+    home: &Path,
+    record: Option<&serde_json::Value>,
+    dry_run: bool,
+) -> Result<Unlinked, crate::failure::Failure> {
+    unlink(home, record, dry_run)
 }
