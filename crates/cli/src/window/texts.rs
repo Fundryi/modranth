@@ -176,7 +176,11 @@ pub fn starting_point(preset: Preset) -> (&'static str, &'static str) {
         Preset::NoAds => ("Default", "No ads, offers or news. Most extras are on."),
         Preset::KeepAds => (
             "Default, with ads",
-            "The same, but the ads stay. They pay mod authors too.",
+            if cfg!(target_os = "linux") {
+                "The same for now. The app has no paid ads on Linux."
+            } else {
+                "The same, but the ads stay. They pay mod authors too."
+            },
         ),
         Preset::Nothing => (
             "Everything off",
