@@ -202,7 +202,8 @@ pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
             app.display()
         )));
     }
-    if mode.permissions().mode() & 0o111 == 0 {
+    let may_be_app = is_image(&app) || app == Path::new(PACKAGED_APP);
+    if may_be_app && mode.permissions().mode() & 0o111 == 0 {
         return Err(not_found(format!(
             "{} is not allowed to run as a program. Allow it in the properties of the file, then try again.",
             app.display()
