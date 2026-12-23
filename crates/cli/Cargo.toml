@@ -24,7 +24,13 @@ slint = { version = "1.19.1", default-features = false, features = [
 slint-build = "1.19.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.12.0", default-features = false, features = ["fontconfig-dlopen"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 sha2 = "0.11.3"
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider", "socks-proxy"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls-no-default", "socks-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

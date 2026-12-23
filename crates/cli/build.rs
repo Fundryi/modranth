@@ -1,5 +1,6 @@
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,12 +16,15 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MODRANTH_PARTS");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is not set"));
     let parts = env::var_os("MODRANTH_PARTS").map(PathBuf::from);
-    for name in ["hook", "modranth.js", "LICENSES.txt"] {
+    for name in ["hook", "hook-arm64", "modranth.js", "LICENSES.txt"] {
         let data = match &parts {
             Some(folder) => {
                 let path = folder.join(name);
                 println!("cargo:rerun-if-changed={}", path.display());
-                fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+                match fs::read(&path) {
+                    Err(e) if name == "hook-arm64" && e.kind() == ErrorKind::NotFound => Vec::new(),
+                    data => data.unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display())),
+                }
             }
             None => Vec::new(),
         };

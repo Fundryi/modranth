@@ -4,19 +4,18 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
 $target = 'x86_64-pc-windows-msvc'
+$hooks = [ordered]@{ 'hook' = $target; 'hook-arm64' = 'aarch64-pc-windows-msvc' }
 
 function Assert-Success([string]$step) {
     if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE" }
 }
 
-function Add-Notice([System.Text.StringBuilder]$notices, [string]$name, [string]$license, [string]$folder) {
-    $files = @(Get-ChildItem -LiteralPath $folder -File |
-        Where-Object { $_.Name -match '^(LICEN[SC]E|COPYRIGHT|NOTICE)' } | Sort-Object Name)
-    if ($files.Count -eq 0) { throw "no licence file found for $name" }
-    [void]$notices.AppendLine(('=' * 72)).AppendLine("$name ($license)").AppendLine()
-    foreach ($file in $files) {
-        [void]$notices.AppendLine("--- $($file.Name)").AppendLine([IO.File]::ReadAllText($file.FullName).Trim()).AppendLine()
-    }
+function Get-LicenseFiles($package) {
+    $folder = Split-Path -Parent $package.manifest_path
+    $files = @(Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -match '^(LICEN[SC]E|COPYRIGHT|NOTICE)' })
+    $collection = Join-Path $folder 'LICENSES'
+    if (Test-Path -LiteralPath $collection) { $files += Get-ChildItem -LiteralPath $collection -File }
+    $files | Sort-Object Name
 }
 
 foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
@@ -31,8 +30,14 @@ try {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth"
     $env:MODRANTH_PROXY = 'pdh'
-    cargo build --release --locked --target $target --target-dir $TargetDir -p hook-windows
-    Assert-Success 'hook build'
+    foreach ($system in $hooks.Values) {
+        if (-not (Test-Path -LiteralPath (rustc --print target-libdir --target $system))) {
+            rustup target add $system
+            Assert-Success "rustup target add $system"
+        }
+        cargo build --release --locked --target $system --target-dir $TargetDir -p hook-windows
+        Assert-Success "hook build for $system"
+    }
 
     if (-not (Test-Path -LiteralPath 'web\node_modules')) {
         npm ci --prefix web
@@ -49,18 +54,47 @@ try {
     $notices = [System.Text.StringBuilder]::new()
     [void]$notices.AppendLine('The Windows program contains code from the projects below.').AppendLine()
     $shipped = $tree | Where-Object { $_ } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique
-    foreach ($package in $metadata.packages | Where-Object source | Sort-Object name) {
-        if ($shipped -contains "$($package.name) v$($package.version)") {
-            Add-Notice $notices "$($package.name) $($package.version)" $package.license (Split-Path -Parent $package.manifest_path)
+    $packages = @($metadata.packages | Where-Object { $_.source -and $shipped -contains "$($_.name) v$($_.version)" } | Sort-Object name)
+    $rustTexts = Join-Path (rustc --print sysroot) 'share\doc\rust'
+    $firstUse = @{}
+    $standardTexts = [ordered]@{}
+    foreach ($package in $packages) {
+        $name = "$($package.name) $($package.version)"
+        [void]$notices.AppendLine(('=' * 72)).AppendLine("$name ($($package.license))").AppendLine($package.repository).AppendLine()
+        $files = @(Get-LicenseFiles $package)
+        if ($files.Count -eq 0) {
+            $found = @('Apache-2.0', 'MIT' | Where-Object { ($package.license -split '[ /]+') -contains $_ })
+            foreach ($id in $found) { $standardTexts[$id] = Join-Path $rustTexts "licenses\$id.txt" }
+            if ($found.Count -eq 0) {
+                $file = $packages | Where-Object license -eq $package.license | ForEach-Object { Get-LicenseFiles $_ } | Select-Object -First 1
+                if (-not $file) { throw "no licence text found for $name ($($package.license))" }
+                $found = @($package.license)
+                $standardTexts[$package.license] = $file.FullName
+            }
+            [void]$notices.AppendLine("The text of the licence is at the end: $($found -join ' ')").AppendLine()
+        }
+        foreach ($file in $files) {
+            $text = [IO.File]::ReadAllText($file.FullName).Trim()
+            [void]$notices.AppendLine("--- $($file.Name)")
+            if ($firstUse.ContainsKey($text)) {
+                [void]$notices.AppendLine("The same text as in $($firstUse[$text]) above.").AppendLine()
+                continue
+            }
+            $firstUse[$text] = $name
+            [void]$notices.AppendLine($text).AppendLine()
         }
     }
+    foreach ($id in $standardTexts.Keys) {
+        [void]$notices.AppendLine(('=' * 72)).AppendLine($id).AppendLine().AppendLine([IO.File]::ReadAllText($standardTexts[$id]).Trim()).AppendLine()
+    }
     [void]$notices.AppendLine('The licences of the Rust standard library follow as HTML.')
-    $rustNotices = Join-Path (rustc --print sysroot) 'share\doc\rust\COPYRIGHT-library.html'
+    $rustNotices = Join-Path $rustTexts 'COPYRIGHT-library.html'
 
-    $built = Join-Path $TargetDir "$target\release"
     $parts = [IO.Path]::GetFullPath((Join-Path $TargetDir 'parts'), $root)
     [void](New-Item -ItemType Directory -Force -Path $parts)
-    Copy-Item -LiteralPath (Join-Path $built 'hook_windows.dll') -Destination (Join-Path $parts 'hook')
+    foreach ($name in $hooks.Keys) {
+        Copy-Item -LiteralPath (Join-Path $TargetDir "$($hooks[$name])\release\hook_windows.dll") -Destination (Join-Path $parts $name)
+    }
     Copy-Item -LiteralPath 'web\dist\modranth.js' -Destination $parts
     $texts = @([IO.File]::ReadAllText("$root\LICENSE"), [IO.File]::ReadAllText("$root\NOTICE"), $notices.ToString(), [IO.File]::ReadAllText($rustNotices))
     [IO.File]::WriteAllText((Join-Path $parts 'LICENSES.txt'), ($texts -join "`n`n"))
@@ -70,7 +104,7 @@ try {
 
     $file = Join-Path $root 'release\modranth-windows-x64.exe'
     [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file))
-    Copy-Item -LiteralPath (Join-Path $built 'modranth.exe') -Destination $file
+    Copy-Item -LiteralPath (Join-Path $TargetDir "$target\release\modranth.exe") -Destination $file
 
     $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file))
     foreach ($private in @($root, $env:USERPROFILE, $cargoHome)) {

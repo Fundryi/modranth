@@ -1,4 +1,6 @@
 pub static HOOK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hook"));
+static HOOK_ARM64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/hook-arm64"));
+pub static HOOKS: [&[u8]; 2] = [HOOK, HOOK_ARM64];
 pub static BUNDLE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/modranth.js"));
 pub static LICENSES: &str = include_str!(concat!(env!("OUT_DIR"), "/LICENSES.txt"));
 
