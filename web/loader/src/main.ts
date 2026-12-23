@@ -5,7 +5,8 @@ import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
-import { modules } from './modules.ts'
+import { autoUpdate } from './auto-update.ts'
+import { features, modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
@@ -17,14 +18,16 @@ import { installStyles } from './styles.ts'
 import { coverCards } from './ui/card.ts'
 import { installNavEntry, type NavEntry } from './ui/nav.ts'
 import { watchPageLoad } from './page-load.ts'
-import { createPanel } from './ui/panel.ts'
+import { createPage, type Page } from './ui/page.ts'
+import type { PanelActions } from './ui/panel.ts'
+import { createPlace, PAGE_PATH, type AppRouter, type Place } from './ui/place.ts'
 import { readUpdate, showUpdatePrompt } from './update.ts'
 import { installVueCapture } from './vue-capture.ts'
 
 const BUNDLE_VERSION = MODRANTH_BUNDLE_VERSION
 const IPC_WAIT_MS = 2000
-const IPC_TEXT = 'Skipped: requests of the app cannot be filtered right now.'
-const ERROR_TEXT = 'Skipped: this module stopped after an error.'
+const IPC_TEXT = 'This feature has to see the requests of the app, and that does not work right now. Restart the app to try again.'
+const ERROR_TEXT = 'This feature stopped after an error. The rest of the app is not affected.'
 const PAINT_WAIT_MS = 1000
 const IDLE_WAIT_MS = 1000
 const LATE_NOTICE_MS = 500
@@ -178,9 +181,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   const checkedLine = (): string | null => {
     if (olderCheck === null) return null
-    const on = states.filter((s) => s.enabled).map(runState)
-    const working = !life.ipcInactive && on.length > 0 && on.every((r) => r.kind === 'active' && r.details.length === 0)
-    return `Checked up to app version ${olderCheck}. This is ${facts.appVersion}${working ? '; everything that is switched on is working' : ''}.`
+    return `This version of modranth was tested with the Modrinth App up to ${olderCheck}. You have ${facts.appVersion}.`
   }
 
   const dirty = () => states.some((s) => {
@@ -190,15 +191,17 @@ function run(win: Window, rawFacts: unknown): void {
   })
 
   const primaryLabel = (): string | null => {
-    if (life.stopped === 'ask mode') return 'Re-apply modules'
-    if (life.stopped) return 'Turn modules on again'
+    if (life.stopped === 'ask mode') return 'Turn features on again'
+    if (life.stopped) return 'Turn features on again'
     return dirty() ? 'Reload to apply' : null
   }
 
-  const panel = createPanel(win, {
+  let page: Page | null = null
+  let place: Place | null = null
+  const actions: PanelActions = {
     model: () => ({
-      versions: facts.hookVersion === BUNDLE_VERSION ? BUNDLE_VERSION : `${BUNDLE_VERSION} · loader ${facts.hookVersion}`,
-      status: statusLine(facts.appVersion, life.stopped, states.map(runState)),
+      versions: `Version ${BUNDLE_VERSION}${facts.hookVersion === BUNDLE_VERSION ? '' : ` (loader ${facts.hookVersion})`} in Modrinth App ${facts.appVersion}`,
+      status: statusLine(life.stopped, states.map(runState)),
       checked: checkedLine(),
       readable: store.readable,
       modules: states.map((s) => {
@@ -210,7 +213,7 @@ function run(win: Window, rawFacts: unknown): void {
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
-          extra: s.entry.extra ?? false,
+          extra: features[id]?.group !== 'removed',
           view: s.entry.optionsView ?? null,
           clientCalls: [...(clientCalls ?? []), ...(clientRequests ?? [])],
         }
@@ -237,7 +240,7 @@ function run(win: Window, rawFacts: unknown): void {
     },
     runStockOnce() {
       store.set(KEY.runStockOnce, '1')
-      reload()
+      win.location.assign('/')
     },
     reset() {
       store.clearForReload()
@@ -249,17 +252,51 @@ function run(win: Window, rawFacts: unknown): void {
     },
     opened() {
       coverCards(true)
+      nav?.setActive(true)
     },
     closed() {
       coverCards(false)
+      nav?.setActive(false)
+    },
+  }
+  const openLink = (url: string): boolean => {
+    const context = vue.rootProvide<{ openExternalUrl?: (url: string) => void }>('modrinth:pageContext')
+    if (typeof context?.openExternalUrl !== 'function') return false
+    context.openExternalUrl(url)
+    return true
+  }
+  const getPage = () => page ??= createPage(win, {
+    actions,
+    features,
+    autoUpdate: autoUpdate(win, rawFacts),
+    note: null,
+    openLink,
+    leave() {
+      place?.leave()
       nav?.focus()
     },
   })
-  const notice = createNotice(win, store, facts.appVersion, BUNDLE_VERSION, () => panel.open())
+  const getPlace = () => place ??= createPlace(win, watch, globalProperties(vue).$router as Partial<AppRouter> | undefined, stats.errors, {
+    element: () => getPage().element,
+    shown(as) {
+      if (as === 'route') vue.rootProvide<{ reset?: (entry: object) => void }>('modrinth:breadcrumbManager')?.reset?.({ slot: 'modranth', id: 'modranth', label: 'modranth', to: PAGE_PATH })
+      getPage().shown(as)
+    },
+    hidden: () => getPage().hidden(),
+  })
+  const openPage = (feature?: string) => {
+    if (feature) getPage().show(feature)
+    getPlace().open().catch((e: unknown) => stats.errors.push('page: ' + message(e)))
+  }
+  const openTroubled = () => {
+    const troubled = states.filter((s) => s.enabled && (!s.active || ownReports(s.entry.manifest.id).length > 0))
+    openPage(!life.stopped && troubled.length === 1 ? troubled[0]?.entry.manifest.id : undefined)
+  }
+  const notice = createNotice(win, store, facts.appVersion, BUNDLE_VERSION, openTroubled)
 
   const refreshUi = () => {
     nav?.setAttention(life.ipcInactive || states.map(runState).some((r) => r.kind === 'skipped' || hasProblem(r)))
-    panel.refresh()
+    page?.refresh()
   }
 
   const summary = () => ({
@@ -286,7 +323,7 @@ function run(win: Window, rawFacts: unknown): void {
       ui: {
         navEntry: nav?.present() ?? false,
         attention: nav?.attention() ?? false,
-        panelOpen: panel.isOpen(),
+        panelOpen: place?.isOpen() ?? false,
         notice: notice.shown(),
         noticeDismissed: notice.dismissed(),
         promptShown: update.promptShown,
@@ -370,7 +407,8 @@ function run(win: Window, rawFacts: unknown): void {
 
   const startUi = () => {
     try {
-      nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => panel.open())
+      nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => openPage())
+      getPlace()
       step('navEntry', nav.present())
       refreshUi()
     } catch (e) {
@@ -400,8 +438,8 @@ function run(win: Window, rawFacts: unknown): void {
   if (life.stopped === 'crash-loop guard') {
     store.set(KEY.safeMode, '1')
     stopRun({
-      lines: ['Modules are off because the app did not finish starting twice.'],
-      action: { label: 'Turn modules on again', run: runModulesAgain },
+      lines: ['All features are off because the app did not finish starting twice.'],
+      action: { label: 'Turn features on again', run: runModulesAgain },
     })
     return
   }

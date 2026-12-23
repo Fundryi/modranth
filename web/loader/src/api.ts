@@ -231,7 +231,6 @@ export interface ModuleEntry {
   manifest: ModuleManifest
   code: ModuleCode
   stylesheets: Record<string, string>
-  extra?: boolean
   optionsView?: OptionsView
 }
 

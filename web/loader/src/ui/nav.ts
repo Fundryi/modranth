@@ -11,6 +11,7 @@ export interface NavEntry {
   present(): boolean
   setAttention(on: boolean): void
   attention(): boolean
+  setActive(on: boolean): void
   focus(): void
 }
 
@@ -25,6 +26,7 @@ function settingsButton(navbar: Element, label: string | null): Element | null {
 export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () => string | null, open: () => void): NavEntry {
   const doc = win.document
   let attention = false
+  let active = false
   let tooltip: Host | null = null
 
   const hideTooltip = () => {
@@ -56,7 +58,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
   ])
   glyph.style.cssText = 'position:relative;display:flex'
   const button = el(doc, 'button', {
-    attrs: { type: 'button', 'aria-label': 'modranth', 'aria-haspopup': 'dialog', 'data-modranth-nav': '' },
+    attrs: { type: 'button', 'aria-label': 'modranth', 'data-modranth-nav': '' },
     onClick() {
       hideTooltip()
       open()
@@ -67,6 +69,11 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
   button.addEventListener('focus', () => button.matches(':focus-visible') && showTooltip())
   button.addEventListener('blur', hideTooltip)
 
+  const showActive = () => {
+    button.classList.toggle('router-link-active', active)
+    if (active) button.setAttribute('aria-current', 'page')
+    else button.removeAttribute('aria-current')
+  }
   const place = () => {
     if (button.isConnected) return
     hideTooltip()
@@ -75,6 +82,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
     if (!navbar || !gear) return
     button.className = gear.className
     for (const { name } of Array.from(gear.attributes)) if (name.startsWith('data-v-')) button.setAttribute(name, '')
+    showActive()
     navbar.insertBefore(button, gear)
   }
   watch.onChange(place)
@@ -86,10 +94,14 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
       attention = on
       dot.hidden = !on
       button.setAttribute('aria-label', 'modranth')
-      if (on) button.setAttribute('aria-description', 'Some modules are not running')
+      if (on) button.setAttribute('aria-description', 'Some features are not running')
       else button.removeAttribute('aria-description')
     },
     attention: () => attention,
+    setActive(on) {
+      active = on
+      showActive()
+    },
     focus: () => button.focus(),
   }
 }
