@@ -1,7 +1,12 @@
+#[cfg(unix)]
+mod unix;
+#[cfg(unix)]
+pub use unix::*;
+
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
@@ -11,9 +16,16 @@ pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
 pub const LAST_CHECK_FILE: &str = "last-update-check";
 pub const SELF_UPDATE_COMMAND: &str = "self-update";
 pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(10);
-const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
+pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
-pub const LOG_LIMIT: u64 = 64 * 1024;
+pub const BUNDLE_FILE: &str = "modranth.js";
+pub const LOG_FILE: &str = "hook.log";
+pub const PROGRAM_FILE: &str = if cfg!(windows) {
+    "modranth.exe"
+} else {
+    "modranth"
+};
+const LOG_LIMIT: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Preset {
@@ -44,7 +56,6 @@ impl Preset {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkipReason {
     Helper,
-    Forwarder,
     SafeStart,
 }
 
@@ -52,7 +63,6 @@ impl fmt::Display for SkipReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             SkipReason::Helper => "helper",
-            SkipReason::Forwarder => "forwarder",
             SkipReason::SafeStart => "safe start",
         })
     }
@@ -73,58 +83,24 @@ impl fmt::Display for Outcome {
     }
 }
 
-pub fn our_folder(base: &Path, folder_name: &str) -> PathBuf {
-    base.join(folder_name)
-}
-
-pub fn is_helper(command_line: &str) -> bool {
+fn is_helper(command_line: &str) -> bool {
     command_line
         .split_whitespace()
         .any(|token| token.trim_matches('"') == HELPER_ARG)
 }
 
-pub fn is_forwarder(_command_line: &str) -> bool {
-    false
-}
-
-pub fn safe_start_requested(env_value: Option<&str>, marker_exists: bool) -> bool {
-    env_value.is_some_and(|v| v.trim() == "1") || marker_exists
+pub fn safe_start_requested(folder: Option<&Path>) -> bool {
+    std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1")
+        || folder.is_some_and(|f| f.join(SAFE_START_FILE).exists())
 }
 
 pub fn decide(command_line: &str, safe_start: bool) -> Outcome {
     if is_helper(command_line) {
         Outcome::Skipped(SkipReason::Helper)
-    } else if is_forwarder(command_line) {
-        Outcome::Skipped(SkipReason::Forwarder)
     } else if safe_start {
         Outcome::Skipped(SkipReason::SafeStart)
     } else {
         Outcome::Loaded
-    }
-}
-
-pub enum CommandLog<'a> {
-    Full(&'a str),
-    Summary(&'a str),
-    Arguments { present: bool, helper: bool },
-}
-
-impl fmt::Display for CommandLog<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            CommandLog::Full(line) => write!(f, "cmd={}", single_line(line)),
-            CommandLog::Summary(line) => CommandLog::Arguments {
-                present: has_arguments(line),
-                helper: is_helper(line),
-            }
-            .fmt(f),
-            CommandLog::Arguments { present, helper } => write!(
-                f,
-                "args={} helper={}",
-                if *present { "present" } else { "none" },
-                if *helper { "yes" } else { "no" }
-            ),
-        }
     }
 }
 
@@ -139,40 +115,53 @@ pub fn has_arguments(command_line: &str) -> bool {
     !rest.trim().is_empty()
 }
 
-pub struct LogLine<'a> {
-    pub unix_millis: u64,
-    pub pid: u32,
-    pub parent_pid: Option<u32>,
-    pub image: &'a str,
-    pub command: CommandLog<'a>,
-    pub proxy: &'a str,
-    pub outcome: Outcome,
+pub fn log_start(
+    folder: Option<&Path>,
+    library: &str,
+    parent_pid: Option<u32>,
+    image: &str,
+    has_arguments: bool,
+    outcome: Outcome,
+) {
+    let parent = parent_pid.map_or_else(|| "?".to_owned(), |p| p.to_string());
+    let is_helper = outcome == Outcome::Skipped(SkipReason::Helper);
+    log_line(
+        folder,
+        &format!(
+            "{} pid={} ppid={parent} proxy={library} {outcome} image={} args={} helper={}",
+            now(),
+            std::process::id(),
+            single_line(image),
+            if has_arguments { "present" } else { "none" },
+            if is_helper { "yes" } else { "no" }
+        ),
+    );
 }
 
-impl fmt::Display for LogLine<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let parent = self
-            .parent_pid
-            .map_or_else(|| "?".to_owned(), |p| p.to_string());
-        write!(
-            f,
-            "{} pid={} ppid={} proxy={} {} image={} {}",
-            utc_timestamp(self.unix_millis),
-            self.pid,
-            parent,
-            self.proxy,
-            self.outcome,
-            single_line(self.image),
-            self.command,
-        )
+pub fn log_step(folder: Option<&Path>, library: &str, text: &str) {
+    let pid = std::process::id();
+    log_line(
+        folder,
+        &format!("{} pid={pid} proxy={library} {text}", now()),
+    );
+}
+
+fn log_line(folder: Option<&Path>, text: &str) {
+    if let Some(folder) = folder {
+        let _ = append_bounded(&folder.join(LOG_FILE), text);
     }
+}
+
+pub fn now() -> String {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    utc_timestamp(since.map_or(0, |d| d.as_millis() as u64))
 }
 
 fn single_line(s: &str) -> String {
     s.replace(['\r', '\n'], " ")
 }
 
-pub fn utc_timestamp(unix_millis: u64) -> String {
+fn utc_timestamp(unix_millis: u64) -> String {
     let secs = unix_millis / 1000;
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
@@ -314,7 +303,7 @@ pub fn fixed_product_version(version_info: &[u8]) -> Option<String> {
     })
 }
 
-pub fn append_bounded(path: &Path, line: &str, limit: u64) -> io::Result<()> {
+fn append_bounded(path: &Path, line: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -325,11 +314,11 @@ pub fn append_bounded(path: &Path, line: &str, limit: u64) -> io::Result<()> {
         .open(path)?;
     file.write_all(format!("{line}\n").as_bytes())?;
     let len = file.metadata()?.len();
-    if len <= limit {
+    if len <= LOG_LIMIT {
         return Ok(());
     }
     let mut tail = Vec::new();
-    file.seek(SeekFrom::Start(len - limit / 2))?;
+    file.seek(SeekFrom::Start(len - LOG_LIMIT / 2))?;
     file.read_to_end(&mut tail)?;
     let start = tail.iter().position(|&b| b == b'\n').map_or(0, |i| i + 1);
     drop(file);

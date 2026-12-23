@@ -23,13 +23,11 @@ foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
 }
 
 $oldFlags = $env:RUSTFLAGS
-$oldProxy = $env:MODRANTH_PROXY
 $oldParts = $env:MODRANTH_PARTS
 Push-Location $root
 try {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth -C link-arg=/Brepro"
-    $env:MODRANTH_PROXY = 'pdh'
     foreach ($system in $hooks.Values) {
         if (-not (Test-Path -LiteralPath (rustc --print target-libdir --target $system))) {
             rustup target add $system
@@ -118,7 +116,6 @@ try {
 }
 finally {
     $env:RUSTFLAGS = $oldFlags
-    $env:MODRANTH_PROXY = $oldProxy
     $env:MODRANTH_PARTS = $oldParts
     Pop-Location
 }

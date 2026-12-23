@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::failure::{Failure, IoContext};
 use crate::platform;
 
-pub const TEMP_SUFFIX: &str = ".modranth-new";
+const TEMP_SUFFIX: &str = ".modranth-new";
 const ASIDE_SUFFIX: &str = ".modranth-old";
 
 pub fn temp_path(path: &Path) -> PathBuf {

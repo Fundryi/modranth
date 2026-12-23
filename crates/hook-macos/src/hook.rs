@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::objc::{self, LoadRequestFn, Object, Selector};
-use crate::{attach, auto_update, log};
+use crate::{auto_update, log};
 
 const APP_ADDRESSES: [&str; 2] = ["tauri://localhost", "tauri://localhost/"];
 
@@ -26,7 +26,7 @@ unsafe extern "C" fn load_request(
     name: Selector,
     request: *mut c_void,
 ) -> *mut c_void {
-    if attach::is_active() {
+    if hook_core::is_active() {
         log::step(&match unsafe { register(view, request) } {
             Ok(()) => "load_request target=app script_registered webkit=\"system\"".to_owned(),
             Err(reason) => format!("load_request skipped: {reason}"),
@@ -70,17 +70,15 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
 }
 
 pub fn source() -> Option<&'static str> {
-    SOURCE.get_or_init(load_source).as_deref()
-}
-
-fn load_source() -> Option<String> {
-    let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
-    let source = String::from_utf8(source).ok()?;
-    if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
-        log::step("script skipped: it belongs to another version of modranth");
-        return None;
-    }
-    Some(source)
+    SOURCE
+        .get_or_init(|| {
+            hook_core::read_script(
+                log::folder(),
+                crate::LIBRARY_NAME,
+                env!("CARGO_PKG_VERSION"),
+            )
+        })
+        .as_deref()
 }
 
 fn with_facts(source: &str, auto_update: Option<bool>) -> Option<Object> {

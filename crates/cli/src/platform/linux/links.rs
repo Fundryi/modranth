@@ -9,11 +9,11 @@ use std::time::SystemTime;
 use serde_json::{Value, json};
 
 use super::entry::{self, ID, LINK_TYPE, Launch, OWN_ICON, OWN_ID, OwnLaunch, PACK_ID, PACK_TYPE};
-use super::{PROGRAM_FILE, absolute_variable, config_home, data_home, defaults, extract, is_image};
+use super::{absolute_variable, config_home, data_home, defaults, extract, is_image};
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
-use crate::platform::Unlinked;
+use crate::platform::{PROGRAM_FILE, Unlinked};
 
 pub const ICON_FILE: &str = "app-icon.png";
 const ICON_IN_IMAGE: &str = "usr/share/icons/hicolor/256x256@2/apps/ModrinthApp.png";
