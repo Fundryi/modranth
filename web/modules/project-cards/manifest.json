@@ -1,23 +1,23 @@
 {
   "id": "project-cards",
-  "title": "Project page cards",
-  "description": "Adds monetization, modpacks and tools to the project sidebar.",
+  "title": "More project details",
+  "description": "Adds modpacks, tools and monetization to the sidebar of a project page.",
   "default": "off",
   "verifiedOn": ["0.25.1"],
   "options": [
     {
       "id": "monetization",
-      "title": "Monetization in Details",
+      "title": "Show whether the project is monetized",
       "default": true
     },
     {
       "id": "modpacks",
-      "title": "Modpacks that include the project",
+      "title": "Show modpacks that include the project",
       "default": true
     },
     {
       "id": "tools",
-      "title": "Install commands, decompilers and embed",
+      "title": "Show tools: install commands, reading the code, making an embed",
       "default": true
     }
   ],
