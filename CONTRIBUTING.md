@@ -60,6 +60,8 @@ scripts/package-windows.ps1
 scripts/package-linux.sh
 ```
 
+On Linux the first run loads zig and cargo-zigbuild into `target/`, so that the program also starts on older systems.
+
 The program is then in `release/`.
 
 ## Before you open a pull request
