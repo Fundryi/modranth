@@ -12,6 +12,11 @@ The window of the finished programs is drawn by Slint (https://slint.dev),
 used under the GNU General Public License, version 3. The command
 "modranth licenses" shows the licence texts of everything in a program.
 
+web/modules/themes/base.ts repeats the names and some values of the theme
+variables in packages/assets/styles/variables.css of the Modrinth App
+(https://github.com/modrinth/code), licensed under the GNU General Public
+License, version 3.
+
 web/modules/gallery-background/index.ts
   From: src/components/project/GalleryBackground.vue
   Changed 2026-12-21: plain DOM instead of Vue; featured image only; checks the image address; fades out on scroll; 2026-12-23: reads version 3 of the public interface
