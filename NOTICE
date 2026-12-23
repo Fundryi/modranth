@@ -124,12 +124,12 @@ web/modules/version-links/compare.ts
 
 web/modules/themes/manifest.json
   From: src/features/themes/presets.ts
-  Changed 2026-12-21: preset names and swatches as options of the module; no categories
+  Changed 2026-12-21: preset names and swatches as options of the module; no categories; 2026-12-23: swatches of five themes follow the new colors
 
 web/modules/themes/presets.ts
   From: src/features/themes/presets.ts
   From: src/features/themes/library.ts
-  Changed 2026-12-21: colour values only; no categories; two presets left out
+  Changed 2026-12-21: colour values only; no categories; two presets left out; 2026-12-23: colors of 25 themes lighter or darker for readable text; flat sidebar for two themes
 
 web/modules/themes/options.ts
   From: src/features/accent-color/contrast.ts
@@ -143,12 +143,12 @@ web/modules/themes/css.ts
   From: src/features/themes/themes.ts
   From: src/features/accent-color/apply.ts
   From: src/features/accent-color/variables.ts
-  Changed 2026-12-21: variables of the desktop app; the theme class of the app stays as it is
+  Changed 2026-12-21: variables of the desktop app; the theme class of the app stays as it is; 2026-12-23: tints, active tabs and platform colors follow the contrast of the theme
 
 web/modules/themes/colour.ts
   From: src/utils/color.ts
   From: src/features/accent-color/contrast.ts
-  Changed 2026-12-21: own colour maths instead of the colord package
+  Changed 2026-12-21: own colour maths instead of the colord package; 2026-12-23: tint and shade by contrast added
 
 web/modules/quick-actions/data.ts
   From: src/features/quick-actions/collection.ts

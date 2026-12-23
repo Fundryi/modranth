@@ -2,7 +2,6 @@ import type { ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader
 import { createChecks, visibility } from '../shared/checks.ts'
 import { trackBottomFade } from '../shared/sidebar-fade.ts'
 import slotCss from './house-ad-slot.css'
-import pictureCss from './house-ad-under-ad.css'
 import rememberedCss from './remembered.css'
 
 const SHOW_BUTTON = 'modranth-hosting-button'
@@ -53,14 +52,11 @@ function sharePopups(api: ReadyApi, textId: string): Element[] {
   return Array.from(document.querySelectorAll('.popup-notification-wrapper')).filter((popup) => Array.from(popup.querySelectorAll('*')).some((e) => e.childElementCount === 0 && e.textContent?.trim() === text))
 }
 
-function removePicture(api: StartApi): void {
-  if (api.facts.os === 'linux') {
-    api.addStyle(slotCss)
-    api.replaceMediaQuery(WIDE_SIDEBAR_QUERY, 'not all')
-    trackBottomFade(api, 'slotfade')
-  } else {
-    api.addStyle(pictureCss)
-  }
+function removeEmptyAdSpace(api: StartApi): void {
+  if (api.facts.os !== 'linux') return
+  api.addStyle(slotCss)
+  api.replaceMediaQuery(WIDE_SIDEBAR_QUERY, 'not all')
+  trackBottomFade(api, 'slotfade')
 }
 
 function salesPages(api: ReadyApi): Element[] {
@@ -143,9 +139,7 @@ function followServers(api: ReadyApi): void {
   followAccount()
 }
 
-function addPictureChecks(add: ReturnType<typeof createChecks>['add'], os: string): void {
-  const picture = visibility(document.querySelector(`.ad-parent>a[href="${LIST_PATH}"]`))
-  add('houseAdPicture', picture, 'absent or hidden', picture !== 'visible')
+function addOfferChecks(add: ReturnType<typeof createChecks>['add'], os: string): void {
   if (os === 'linux') {
     const slot = visibility(document.querySelector('.app-sidebar>.ad-parent'))
     add('houseAdSlot', slot, 'absent or hidden', slot !== 'visible')
@@ -157,7 +151,7 @@ function addPictureChecks(add: ReturnType<typeof createChecks>['add'], os: strin
 }
 
 const removed: StrategyHooks = {
-  documentStart: removePicture,
+  documentStart: removeEmptyAdSpace,
   ready(api) {
     const home = () => {
       state.redirects++
@@ -174,7 +168,7 @@ const removed: StrategyHooks = {
       add('navButton', nav, 'hidden', nav === 'absent' ? null : nav === 'hidden')
       const onList = isListPath(api.currentPath())
       add('listPage', onList ? 'open' : 'not open', 'not open', !onList)
-      addPictureChecks(add, api.facts.os)
+      addOfferChecks(add, api.facts.os)
     }
     return { mode: stats.strategy, answered: {}, redirects: state.redirects, ...result() }
   },
@@ -184,7 +178,7 @@ const ownedServers: StrategyHooks = {
   documentStart(api) {
     state.remembered = api.remembered(HAD_SERVERS)
     if (state.remembered) api.addStyle(rememberedCss)
-    removePicture(api)
+    removeEmptyAdSpace(api)
   },
   ready(api) {
     followServers(api)
@@ -203,7 +197,7 @@ const ownedServers: StrategyHooks = {
       add('salesPage', sales ?? 'not on the page', 0, sales === null ? null : sales === 0)
       const buttons = onList ? newServerButtons(api).filter((e) => visibility(e) === 'visible').length : null
       add('newServerButton', buttons ?? 'not on the page', 0, buttons === null ? null : buttons === 0)
-      addPictureChecks(add, api.facts.os)
+      addOfferChecks(add, api.facts.os)
     }
     return {
       mode: stats.strategy,
