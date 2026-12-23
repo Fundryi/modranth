@@ -37,7 +37,7 @@ impl Fake {
             "several" => {
                 *state = self::state(Health::SeveralApps, None);
                 state.apps.push(AppInfo {
-                    path: r"D:\Games\Modrinth App\Modrinth App.exe".into(),
+                    path: r"C:\Games\Modrinth App\Modrinth App.exe".into(),
                     version: None,
                 });
             }
