@@ -90,7 +90,7 @@ crates=$(cargo tree --locked --target aarch64-apple-darwin -e normal --prefix no
 export MODRANTH_PARTS=$parts
 app=$target_dir/modranth.app
 file=$app/Contents/MacOS/modranth
-archive=$root/release/modranth-macos-universal.zip
+archive=$root/release/modranth-macos.zip
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 build modranth-cli modranth "$file"

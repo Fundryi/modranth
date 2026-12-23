@@ -25,20 +25,20 @@ jobs:
       - run: scripts/package-macos.sh
       - name: Start the program on both kinds of processor
         run: |
-          ditto -x -k release/modranth-macos-universal.zip "$RUNNER_TEMP/package"
+          ditto -x -k release/modranth-macos.zip "$RUNNER_TEMP/package"
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
           for arch in arm64 x86_64; do
             said=$(arch -"$arch" "$RUNNER_TEMP/package/modranth.app/Contents/MacOS/modranth" --version)
             echo "$arch: $said"
             [ "$said" = "modranth $version" ]
           done
-      - run: shasum -a 256 modranth-macos-universal.zip > modranth-macos-universal.zip.sha256
+      - run: shasum -a 256 modranth-macos.zip > modranth-macos.zip.sha256
         working-directory: release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: modranth-macos-universal
+          name: modranth-macos
           path: |
-            release/modranth-macos-universal.zip
-            release/modranth-macos-universal.zip.sha256
+            release/modranth-macos.zip
+            release/modranth-macos.zip.sha256
           if-no-files-found: error
           retention-days: 7

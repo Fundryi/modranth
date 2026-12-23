@@ -45,8 +45,8 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: modranth-windows-x64${{ github.event_name == 'pull_request' && format('-pull-request-{0}', github.event.number) || '' }}
-          path: release/modranth-windows-x64.exe
+          name: modranth-windows${{ github.event_name == 'pull_request' && format('-pull-request-{0}', github.event.number) || '' }}
+          path: release/modranth-windows.exe
           if-no-files-found: error
           retention-days: 7
 
