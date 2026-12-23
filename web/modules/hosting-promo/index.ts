@@ -1,5 +1,5 @@
 import type { ModuleCode, ReadyApi, StartApi, StrategyHooks } from '../../loader/src/api.ts'
-import { createChecks, visibility } from '../shared/checks.ts'
+import { createChecks, visibility, visibleCount } from '../shared/checks.ts'
 import { trackBottomFade } from '../shared/sidebar-fade.ts'
 import slotCss from './house-ad-slot.css'
 import rememberedCss from './remembered.css'
@@ -146,7 +146,7 @@ function addOfferChecks(add: ReturnType<typeof createChecks>['add'], os: string)
     const width = document.querySelector('.app-sidebar')?.getBoundingClientRect().width || null
     add('sidebarWidth', width ?? 'sidebar not shown', NARROW_SIDEBAR_WIDTH, width === null ? null : Math.abs(width - NARROW_SIDEBAR_WIDTH) < 1)
   }
-  const medal = Array.from(document.querySelectorAll('.medal-promotion button')).filter((e) => visibility(e) === 'visible').length
+  const medal = visibleCount('.medal-promotion button')
   add('medalUpgrade', medal, 0, medal === 0)
 }
 

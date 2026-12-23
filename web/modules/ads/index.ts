@@ -63,10 +63,10 @@ function snapshot(api: ReadyApi, stats: LoaderStats): Record<string, unknown> {
   try {
     const rem = pixels(getComputedStyle(document.documentElement).fontSize) || 16
 
-    const slot = document.querySelector('.app-sidebar .ad-parent')
-    check('adSlot', visibility(slot), 'absent or hidden', visibility(slot) !== 'visible')
-    const upgrade = document.querySelector('.app-sidebar a[href="https://modrinth.plus?app"]')
-    check('upgradeLink', visibility(upgrade), 'absent or hidden', visibility(upgrade) !== 'visible')
+    const slot = visibility(document.querySelector('.app-sidebar .ad-parent'))
+    check('adSlot', slot, 'absent or hidden', slot !== 'visible')
+    const upgrade = visibility(document.querySelector('.app-sidebar a[href="https://modrinth.plus?app"]'))
+    check('upgradeLink', upgrade, 'absent or hidden', upgrade !== 'visible')
 
     const grid = document.querySelector('.app-contents') || document.querySelector('.app-grid-layout')
     const width = grid ? getComputedStyle(grid).getPropertyValue('--right-bar-width').trim() : null
@@ -92,13 +92,7 @@ function snapshot(api: ReadyApi, stats: LoaderStats): Record<string, unknown> {
     const expectedOpacity = viewport ? (bottomFadeNeeded(viewport) ? 1 : 0) : null
     check('bottomFadeOpacity', fadeOpacity, expectedOpacity, fade && viewport ? fadeOpacity === expectedOpacity : null)
 
-    let panel: Element | null = null
-    for (const candidate of Array.from(document.querySelectorAll('[role="dialog"] .overflow-y-auto.overscroll-contain'))) {
-      if ((candidate.getAttribute('style') || '').indexOf('max-height') >= 0) {
-        panel = candidate
-        break
-      }
-    }
+    const panel = document.querySelector('[role="dialog"] .overflow-y-auto.overscroll-contain[style*="max-height"]')
     const panelMax = panel ? pixels(getComputedStyle(panel).maxHeight) : null
     const panelExpected = Math.min(32 * rem, Math.max(0, window.innerHeight - 8 * rem))
     checks.downloadPanelMaxHeight = {

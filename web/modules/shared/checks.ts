@@ -1,10 +1,10 @@
-export interface Check {
+interface Check {
   actual: unknown
   expected: unknown
   ok: boolean | null
 }
 
-export interface Checks {
+interface Checks {
   add(name: string, actual: unknown, expected: unknown, ok: boolean | null): void
   result(): { checks: Record<string, Check>; clean: boolean }
 }
