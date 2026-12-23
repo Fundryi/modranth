@@ -1,30 +1,43 @@
 import { CUBE, iconUrl, s } from './dom.ts'
-import { createLayout } from './layout.ts'
-import type { Placed } from './layout.ts'
+import { bounds, boxOf, createLayout, makeRoom, zoomFor } from './layout.ts'
+import type { Placed, Size } from './layout.ts'
+import { LINE_HEIGHT, createMeasure, wrapName } from './names.ts'
+import type { Name } from './names.ts'
+import { crosses, drawn, findRoute, grown, shifted, spanInside } from './routes.ts'
+import type { Box, Point, Route } from './routes.ts'
 import type { Tree, TreeEdge } from './tree.ts'
 
 const MIN_ZOOM = 0.15
 const MAX_ZOOM = 4
-const LABEL_ZOOM = 0.6
-const LABEL_LENGTH = 22
+const FIT_ZOOM = 1.15
+const NAME_ZOOM = 0.64
+const NAME_SIZE = 14
+const NAME_ROOM = 118
+const ROOT_NAME_ROOM = 160
 const WHEEL_SPEED = 0.0012
 const DRAG_START = 3
-const PARALLEL_GAP = 10
+const PARALLEL_GAP = 9
 const ARROW_GAP = 5
-const MARGIN = { top: 48, right: 56, bottom: 88, left: 56 }
+const LINE_CLEARANCES = [8, 10.5, 13]
+const MANY_LINES = 60
+const MARGIN = 28
 
 export interface GraphView {
-  element: SVGSVGElement
-  start(): void
   select(key: string | null): void
   reveal(key: string): void
   zoomBy(factor: number): void
   fit(): void
-  animating(): boolean
   destroy(): void
 }
 
-const shorten = (text: string) => (text.length > LABEL_LENGTH ? `${text.slice(0, LABEL_LENGTH - 1)}…` : text)
+interface Line {
+  edge: TreeEdge
+  from: number
+  to: number
+  path: SVGPathElement
+  offset: number
+  route: Route
+}
 
 function markOf({ node, half }: Placed): Element {
   const blank = () => {
@@ -38,26 +51,47 @@ function markOf({ node, half }: Placed): Element {
   return image
 }
 
-export function createGraphView(tree: Tree, label: string, onSelect: (key: string | null) => void): GraphView {
-  const layout = createLayout(tree)
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const nodes = new Map<string, SVGGElement>()
-  const edges: Array<{ edge: TreeEdge; path: SVGPathElement; offset: number }> = []
+const meets = (points: Point[], box: Box) => points.some((p, i) => i > 0 && crosses(points[i - 1]!, p, box))
+
+const linesOf = ({ lines, size }: Name, top: number) => s('text', { 'font-size': size }, ...lines.map((line, i) => s('tspan', { x: 0, y: top + size * (0.95 + i * LINE_HEIGHT) }, line)))
+
+function trimmed(end: Point, next: Point, p: Placed, named: boolean, gap: number): Point {
+  const length = Math.hypot(next.x - end.x, next.y - end.y)
+  if (length === 0) return end
+  const [dx, dy] = [(next.x - end.x) / length, (next.y - end.y) / length]
+  const nameHalf = p.name.width / 2 + 4
+  const parts = [
+    { left: p.x - p.half, top: p.y - p.half, right: p.x + p.half, bottom: p.y + p.half },
+    ...(named ? [{ left: p.x - nameHalf, top: p.y + p.half, right: p.x + nameHalf, bottom: p.y + p.low + 2 }] : []),
+  ]
+  const leave = Math.max(0, ...parts.map((part) => spanInside(end, dx, dy, part)?.[1] ?? 0)) + gap
+  return leave < length ? { x: end.x + dx * leave, y: end.y + dy * leave } : next
+}
+
+export function createGraphView(element: SVGSVGElement, tree: Tree, footer: () => number, onSelect: (key: string | null) => void): GraphView {
+  const room = (): Size => ({ width: Math.max(1, element.clientWidth - 2 * MARGIN), height: Math.max(1, element.clientHeight - MARGIN - footer() - MARGIN / 2) })
+  const measure = createMeasure(getComputedStyle(element).fontFamily)
+  const placed = createLayout(tree, ({ name, depth }, scale) => wrapName(name, NAME_SIZE * scale, depth === 0 ? 600 : 500, (depth === 0 ? ROOT_NAME_ROOM : NAME_ROOM) * scale, measure), room())
+  const indexOf = new Map(placed.map((p, i) => [p.node.key, i]))
+  const groups: SVGGElement[] = []
+  const lines: Line[] = []
   const viewport = s('g')
-  const halves = [...new Set([...layout.placed.values()].map((p) => p.half))]
-  const element = s(
-    'svg',
-    { class: 'modranth-dependencies-graph', role: 'img', 'aria-label': label },
+  const tagBack = s('rect', { rx: 6 })
+  const tagText = s('text', { 'font-size': 13, y: 17 })
+  const tag = s('g', { class: 'modranth-dependencies-tag', visibility: 'hidden' }, tagBack, tagText)
+
+  element.append(
     s(
       'defs',
       {},
       ...(['required', 'optional', 'embedded'] as const).map((type) =>
         s('marker', { id: `modranth-dependencies-arrow-${type}`, markerWidth: 9, markerHeight: 8, refX: 8, refY: 4, orient: 'auto', markerUnits: 'userSpaceOnUse' }, s('path', { d: 'M0 0 9 4 0 8Z', class: `modranth-dependencies-arrow modranth-dependencies-${type}` })),
       ),
-      ...halves.map((half) => s('clipPath', { id: `modranth-dependencies-clip-${half}` }, s('rect', { x: -half, y: -half, width: half * 2, height: half * 2, rx: half / 3 }))),
+      ...[...new Set(placed.map((p) => p.half))].map((half) => s('clipPath', { id: `modranth-dependencies-clip-${half}` }, s('rect', { x: -half, y: -half, width: half * 2, height: half * 2, rx: half / 3 }))),
     ),
     viewport,
   )
+  element.classList.toggle('modranth-dependencies-dense', tree.edges.length > MANY_LINES)
 
   const pairs = new Map<string, TreeEdge[]>()
   const pairOf = (e: TreeEdge) => [e.source, e.target].sort().join(' ')
@@ -65,7 +99,8 @@ export function createGraphView(tree: Tree, label: string, onSelect: (key: strin
   for (const edge of tree.edges) {
     const pair = pairs.get(pairOf(edge))!
     const path = s('path', { class: `modranth-dependencies-edge modranth-dependencies-${edge.type}`, 'marker-end': `url(#modranth-dependencies-arrow-${edge.type})` })
-    edges.push({ edge, path, offset: (pair.indexOf(edge) - (pair.length - 1) / 2) * PARALLEL_GAP * (edge.source < edge.target ? 1 : -1) })
+    const offset = (pair.indexOf(edge) - (pair.length - 1) / 2) * PARALLEL_GAP * (edge.source < edge.target ? 1 : -1)
+    lines.push({ edge, from: indexOf.get(edge.source)!, to: indexOf.get(edge.target)!, path, offset, route: { points: [], around: new Set() } })
     viewport.append(path)
   }
 
@@ -74,54 +109,66 @@ export function createGraphView(tree: Tree, label: string, onSelect: (key: strin
   let zoom = 1
   let pan = { x: 0, y: 0 }
   let selected: string | null = null
+  let hovered: string | null = null
+  let dragging = false
+  let far = false
 
-  const draw = () => {
-    for (const [key, group] of nodes) {
-      const { x, y } = layout.placed.get(key)!
-      group.style.transform = `translate(${x}px,${y}px)`
-    }
-    for (const { edge, path, offset } of edges) {
-      const from = layout.placed.get(edge.source)!
-      const to = layout.placed.get(edge.target)!
-      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
-      const ux = (to.x - from.x) / length
-      const uy = (to.y - from.y) / length
-      const reach = 1 / Math.max(Math.abs(ux), Math.abs(uy), 0.1)
-      const start = from.half * reach
-      const end = to.half * reach + ARROW_GAP
-      const [px, py] = [-uy * offset, ux * offset]
-      path.setAttribute('d', length > start + end ? `M${from.x + ux * start + px} ${from.y + uy * start + py}L${to.x - ux * end + px} ${to.y - uy * end + py}` : '')
-    }
+  const drawNode = (index: number) => {
+    const { x, y } = placed[index]!
+    groups[index]!.style.transform = `translate(${x}px,${y}px)`
+  }
+  const drawLine = ({ from, to, path, offset, route }: Line) => {
+    const [a, b] = [placed[from]!, placed[to]!]
+    const points = shifted(route.points, offset)
+    const [first, last] = [points[0]!, points.at(-1)!]
+    const start = trimmed(first, points[1]!, a, !far || a.node.depth === 0, 0)
+    const end = trimmed(last, points.at(-2)!, b, !far || b.node.depth === 0, ARROW_GAP)
+    const covered = points.length === 2 && (end.x - start.x) * (last.x - first.x) + (end.y - start.y) * (last.y - first.y) <= 0
+    path.setAttribute('d', covered ? '' : drawn([start, ...points.slice(1, -1), end]))
+  }
+  const drawLines = (moved: Set<number> | null) => {
+    const lanes = LINE_CLEARANCES.map((clearance) => placed.map((p) => grown(boxOf(p), clearance)))
+    lines.forEach((line, lane) => {
+      const boxes = lanes[lane % lanes.length]!
+      const { from, to, route } = line
+      const [a, b] = [placed[from]!, placed[to]!]
+      if (moved && !moved.has(from) && !moved.has(to) && ![...moved].some((i) => route.around.has(i) || meets(route.points, boxes[i]!))) return
+      line.route = findRoute({ x: a.x, y: a.y }, { x: b.x, y: b.y }, boxes, (i) => i === from || i === to)
+      drawLine(line)
+    })
+  }
+  const drawTag = () => {
+    const p = placed[indexOf.get(hovered ?? selected ?? '') ?? -1]
+    const needed = p && !dragging && (p.name.cut || (far && p.node.depth > 0))
+    tag.setAttribute('visibility', needed ? 'visible' : 'hidden')
+    if (!needed) return
+    const width = measure(p.node.name, 13, 600) + 16
+    tagText.textContent = p.node.name
+    tagBack.setAttribute('x', String(-width / 2))
+    tagBack.setAttribute('width', String(width))
+    tagBack.setAttribute('height', '25')
+    tag.style.transform = `translate(${p.x}px,${p.y + p.half + 2}px) scale(${1 / zoom})`
   }
   const look = () => {
     viewport.style.transform = `translate(${pan.x}px,${pan.y}px) scale(${zoom})`
-    element.style.setProperty('--modranth-dependencies-label', `${12 * Math.max(1, 1 / zoom)}px`)
-    element.classList.toggle('modranth-dependencies-far', zoom < LABEL_ZOOM)
+    if (far !== zoom < NAME_ZOOM) {
+      far = !far
+      element.classList.toggle('modranth-dependencies-far', far)
+      lines.forEach(drawLine)
+    }
+    drawTag()
   }
   const fitView = () => {
-    const { clientWidth: width, clientHeight: height } = element
-    if (!width || !height) return
-    const all = [...layout.placed.values()]
-    const left = Math.min(...all.map((p) => p.x - p.half))
-    const right = Math.max(...all.map((p) => p.x + p.half))
-    const top = Math.min(...all.map((p) => p.y - p.half))
-    const bottom = Math.max(...all.map((p) => p.y + p.half))
-    const [roomX, roomY] = [width - MARGIN.left - MARGIN.right, height - MARGIN.top - MARGIN.bottom]
-    zoom = Math.max(MIN_ZOOM, Math.min(roomX / (right - left), roomY / (bottom - top), 1.2))
-    pan = { x: MARGIN.left + roomX / 2 - ((left + right) / 2) * zoom, y: MARGIN.top + roomY / 2 - ((top + bottom) / 2) * zoom }
+    if (!element.clientWidth || !element.clientHeight) return
+    const { width, height } = room()
+    const box = bounds(placed)
+    zoom = Math.min(zoomFor(box, { width, height }), FIT_ZOOM)
+    pan = { x: MARGIN + width / 2 - ((box.left + box.right) / 2) * zoom, y: MARGIN + height / 2 - ((box.top + box.bottom) / 2) * zoom }
     look()
-  }
-  const step = () => {
-    frame = layout.tick() ? requestAnimationFrame(step) : 0
-    draw()
-    if (follow) fitView()
-  }
-  const run = () => {
-    if (!calm && !frame && element.isConnected) frame = requestAnimationFrame(step)
   }
   const zoomAt = (factor: number, x: number, y: number) => {
     follow = false
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor))
+    const next = Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, zoom), zoom * factor))
     pan = { x: x - ((x - pan.x) * next) / zoom, y: y - ((y - pan.y) * next) / zoom }
     zoom = next
     look()
@@ -152,41 +199,64 @@ export function createGraphView(tree: Tree, label: string, onSelect: (key: strin
     element.addEventListener('pointercancel', onEnd)
   }
 
-  for (const [key, p] of layout.placed) {
-    const { half } = p
-    const box = (grow: number, name: string) => s('rect', { class: name, x: -half - grow, y: -half - grow, width: (half + grow) * 2, height: (half + grow) * 2, rx: half / 3 + grow })
+  const dragNode = (event: PointerEvent, index: number) => {
+    const p = placed[index]!
+    const homes = placed.map(({ x, y }) => ({ x, y }))
+    const from = homes[index]!
+    const place = (x: number, y: number) => {
+      const before = placed.map((q) => ({ x: q.x, y: q.y }))
+      placed.forEach((q, i) => Object.assign(q, homes[i]))
+      p.x = x
+      p.y = y
+      makeRoom(placed, p)
+      const moved = new Set(placed.flatMap((q, i) => (q.x !== before[i]!.x || q.y !== before[i]!.y ? [i] : [])))
+      moved.forEach(drawNode)
+      drawLines(moved)
+    }
+    drag(
+      event,
+      (dx, dy) => {
+        follow = false
+        dragging = true
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => place(from.x + dx / zoom, from.y + dy / zoom))
+      },
+      (moved) => {
+        dragging = false
+        drawTag()
+        if (!moved) onSelect(p.node.key)
+      },
+    )
+  }
+
+  placed.forEach((p, index) => {
+    const { half, name, node } = p
+    const box = (grow: number, className: string) => s('rect', { class: className, x: -half - grow, y: -half - grow, width: (half + grow) * 2, height: (half + grow) * 2, rx: half / 3 + grow })
     const group = s(
       'g',
-      { class: `modranth-dependencies-node${p.node.depth === 0 ? ' modranth-dependencies-root' : ''}` },
+      { class: `modranth-dependencies-node${node.depth === 0 ? ' modranth-dependencies-root' : ''}` },
       box(4, 'modranth-dependencies-ring'),
       box(0, 'modranth-dependencies-tile'),
       markOf(p),
-      s('text', { y: half + 4, dy: '1em' }, shorten(p.node.name)),
+      linesOf(name, p.low - name.height),
     )
     group.addEventListener('pointerdown', (event) => {
       event.stopPropagation()
-      const from = { x: p.x, y: p.y }
-      drag(
-        event,
-        (dx, dy) => {
-          follow = false
-          p.pinned = true
-          p.x = from.x + dx / zoom
-          p.y = from.y + dy / zoom
-          layout.hold(true)
-          if (calm) draw()
-          run()
-        },
-        (moved) => {
-          p.pinned = p.node.depth === 0
-          layout.hold(false)
-          if (!moved) onSelect(key)
-        },
-      )
+      dragNode(event, index)
     })
-    nodes.set(key, group)
+    group.addEventListener('pointerenter', () => {
+      hovered = node.key
+      drawTag()
+    })
+    group.addEventListener('pointerleave', () => {
+      hovered = null
+      drawTag()
+    })
+    groups.push(group)
     viewport.append(group)
-  }
+    drawNode(index)
+  })
+  viewport.append(tag)
 
   element.addEventListener('pointerdown', (event) => {
     const from = pan
@@ -216,33 +286,32 @@ export function createGraphView(tree: Tree, label: string, onSelect: (key: strin
     if (follow) fitView()
   })
 
+  drawLines(null)
+  fitView()
+  resized.observe(element)
+
   return {
-    element,
-    start() {
-      while (calm && layout.tick());
-      draw()
-      fitView()
-      run()
-      resized.observe(element)
-    },
     select(key) {
-      if (selected) nodes.get(selected)?.classList.remove('modranth-dependencies-selected')
+      if (selected) groups[indexOf.get(selected)!]!.classList.remove('modranth-dependencies-selected')
       selected = key
       const near = new Set([key])
-      for (const { edge, path } of edges) {
+      for (const { edge, path } of lines) {
         const touches = edge.source === key || edge.target === key
         if (touches) near.add(edge.source).add(edge.target)
         path.classList.toggle('modranth-dependencies-dim', key !== null && !touches)
+        path.classList.toggle('modranth-dependencies-lit', touches)
       }
-      for (const [name, group] of nodes) group.classList.toggle('modranth-dependencies-dim', key !== null && !near.has(name))
-      if (key) nodes.get(key)?.classList.add('modranth-dependencies-selected')
+      placed.forEach(({ node }, i) => groups[i]!.classList.toggle('modranth-dependencies-dim', key !== null && !near.has(node.key)))
+      if (key) groups[indexOf.get(key)!]!.classList.add('modranth-dependencies-selected')
+      drawTag()
     },
     reveal(key) {
-      const p = layout.placed.get(key)
+      const p = placed[indexOf.get(key) ?? -1]
       if (!p) return
       const { clientWidth: width, clientHeight: height } = element
       const [x, y] = [pan.x + p.x * zoom, pan.y + p.y * zoom]
-      if (x > MARGIN.left && x < width - MARGIN.right && y > MARGIN.top && y < height - MARGIN.bottom) return
+      const edge = 2 * MARGIN
+      if (x > edge && x < width - edge && y > edge && y < height - edge - footer()) return
       follow = false
       pan = { x: width / 2 - p.x * zoom, y: height / 2 - p.y * zoom }
       look()
@@ -252,10 +321,8 @@ export function createGraphView(tree: Tree, label: string, onSelect: (key: strin
       follow = true
       fitView()
     },
-    animating: () => frame !== 0,
     destroy() {
       cancelAnimationFrame(frame)
-      frame = 0
       resized.disconnect()
     },
   }

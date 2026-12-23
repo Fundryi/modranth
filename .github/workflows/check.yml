@@ -5,21 +5,37 @@ on:
     branches: [main]
   pull_request:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  private:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python scripts/check-private.py
+
   windows:
     runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
+          package-manager-cache: false
       - run: npm ci --prefix web
       - run: npm run check --prefix web
       - run: npm test --prefix web
@@ -27,24 +43,32 @@ jobs:
       - run: cargo clippy --locked -p modranth-cli -p hook-core -p hook-windows -- -D warnings
       - run: scripts/package-windows.ps1
         shell: pwsh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: modranth-windows-x64
+          name: modranth-windows-x64${{ github.event_name == 'pull_request' && format('-pull-request-{0}', github.event.number) || '' }}
           path: release/modranth-windows-x64.exe
           if-no-files-found: error
+          retention-days: 7
 
   linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
+          package-manager-cache: false
       - run: cargo clippy --locked -p modranth-cli -p hook-core -p hook-linux -- -D warnings
       - run: cargo test --locked -p modranth-cli -p hook-core -p hook-linux
       - run: scripts/package-linux.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: modranth-linux-x64
-          path: release/modranth-linux-x64
+          name: modranth-linux-x64${{ github.event_name == 'pull_request' && format('-pull-request-{0}', github.event.number) || '' }}
+          path: release/modranth-linux-x64.tar.gz
           if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,39 @@
+import { Theme } from "theme.slint";
+
+export enum Symbol { search, missing, choose, install, update, good, broken, off, waiting, working, question, failed }
+
+export component SymbolBadge inherits Rectangle {
+    in property <Symbol> symbol;
+    property <color> tone:
+        symbol == Symbol.good ? Theme.colors.good
+        : symbol == Symbol.broken || symbol == Symbol.failed ? Theme.colors.bad
+        : symbol == Symbol.missing || symbol == Symbol.waiting || symbol == Symbol.question ? Theme.colors.careful
+        : symbol == Symbol.install || symbol == Symbol.update ? Theme.colors.accent
+        : Theme.colors.soft-text;
+
+    width: Theme.symbol-size;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: Theme.high-contrast ? transparent : root.tone.with-alpha(0.14);
+    border-width: Theme.high-contrast ? 2px : 0px;
+    border-color: root.tone;
+
+    Image {
+        width: 50%;
+        height: self.width;
+        colorize: root.tone;
+        accessible-role: none;
+        source:
+            root.symbol == Symbol.good ? @image-url("icons/good.svg")
+            : root.symbol == Symbol.failed ? @image-url("icons/failed.svg")
+            : root.symbol == Symbol.broken || root.symbol == Symbol.missing ? @image-url("icons/alert.svg")
+            : root.symbol == Symbol.question ? @image-url("icons/question.svg")
+            : root.symbol == Symbol.install ? @image-url("icons/install.svg")
+            : root.symbol == Symbol.update ? @image-url("icons/update.svg")
+            : root.symbol == Symbol.off ? @image-url("icons/off.svg")
+            : root.symbol == Symbol.waiting ? @image-url("icons/waiting.svg")
+            : root.symbol == Symbol.choose ? @image-url("icons/choose.svg")
+            : root.symbol == Symbol.search ? @image-url("icons/search.svg")
+            : @image-url("icons/working.svg");
+    }
+}

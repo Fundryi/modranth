@@ -1,57 +1,75 @@
+mod http;
+
 use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+
+use minisign_verify::{PublicKey, Signature};
 
 use crate::Options;
 use crate::commands;
+use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
-use crate::platform::{self, ASSET, NO_OUTPUT, PROGRAM_FILE};
-use crate::release::{RELEASES, TEST_BUILD, VERSION, is_newer, is_version};
+use crate::platform::{self, ASSET, PROGRAM_FILE};
+use crate::record::Record;
+use crate::release::{RELEASES, UPDATE_KEYS, VERSION, is_newer, is_version};
+use http::Trouble;
 
 pub const FOLDER: &str = "update";
 const UNCHANGED: &str = "Nothing was changed.";
+const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
+const SIGNATURE_LIMIT: u64 = 4096;
 
-pub fn update(options: &Options) -> Result<bool, Failure> {
-    let installed = commands::ready_to_update(options)?;
-    let current = if is_newer(&installed, VERSION) {
-        &installed
-    } else {
-        VERSION
-    };
+pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
+    let record = Record::read(&options.home);
+    let installed = record.map_or_else(String::new, |r| r.modranth_version);
+    let newest = newest()?;
+    Ok(is_newer(&newest, newer_of(&installed, VERSION)).then_some(newest))
+}
+
+pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    reporter.step(Step::Checking);
+    let app = commands::find_installed_app(options, reporter)?;
+    let installed =
+        Record::read(&options.home).map_or_else(|| "0".to_owned(), |r| r.modranth_version);
+    let current = newer_of(&installed, VERSION);
     let newest = newest()?;
     if !is_newer(&newest, current) {
         if is_newer(VERSION, &installed) {
-            commands::install(options)?;
-        } else {
-            println!("modranth is up to date ({current}).");
+            return commands::install(options, reporter);
         }
-        return Ok(false);
+        return Ok(Done::new(format!("modranth is up to date ({current}).")));
     }
     if options.dry_run {
-        println!("modranth {newest} is available. Dry run, nothing is changed.");
-        return Ok(false);
+        return Ok(Done::new(format!(
+            "modranth {newest} is available. Dry run, nothing is changed."
+        )));
     }
-    println!("Downloading modranth {newest} ...");
+    reporter.step(Step::Downloading);
     let folder = options.home.join(FOLDER);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).at("create", &folder)?;
-    let result = download(&newest, &folder).and_then(|()| start(&folder, options));
+    let result = download(&newest, &folder).and_then(|program| {
+        commands::wait_until_closed(options, Some(&app.path), reporter)?;
+        reporter.step(Step::Placing);
+        start(&program, options)
+    });
     let _ = fs::remove_dir_all(&folder);
-    result.map(|()| true)
+    result
 }
 
-fn newest() -> Result<String, Failure> {
-    let answer = curl(&[
-        "--output",
-        NO_OUTPUT,
-        "--write-out",
-        "%{redirect_url}",
-        &format!("{RELEASES}/latest"),
-    ])?;
-    answer
-        .trim()
-        .rsplit_once("/tag/")
+fn newer_of<'a>(installed: &'a str, own: &'a str) -> &'a str {
+    if is_newer(installed, own) {
+        installed
+    } else {
+        own
+    }
+}
+
+pub fn newest() -> Result<String, Failure> {
+    http::redirect_target(&format!("{RELEASES}/latest"))
+        .map_err(failure)?
+        .as_deref()
+        .and_then(|target| target.rsplit_once("/tag/"))
         .map(|(_, tag)| tag.trim_start_matches('v').to_owned())
         .filter(|version| is_version(version))
         .ok_or_else(|| {
@@ -62,21 +80,57 @@ fn newest() -> Result<String, Failure> {
         })
 }
 
-fn download(version: &str, folder: &Path) -> Result<(), Failure> {
+pub fn download(version: &str, folder: &Path) -> Result<PathBuf, Failure> {
+    let asset = folder.join(ASSET);
     let program = folder.join(PROGRAM_FILE);
-    curl(&[
-        "--fail",
-        "--location",
-        "--output",
-        &program.to_string_lossy(),
-        &format!("{RELEASES}/download/v{version}/{ASSET}"),
-    ])?;
-    platform::allow_running(&program).at("write", &program)
+    let url = format!("{RELEASES}/download/v{version}/{ASSET}");
+    http::save(&url, &asset, SIZE_LIMIT).map_err(failure)?;
+    if !UPDATE_KEYS.is_empty() {
+        let signature = folder.join("signature");
+        http::save(&format!("{url}.minisig"), &signature, SIGNATURE_LIMIT).map_err(failure)?;
+        if !is_signed(&asset, &signature, version)? {
+            return Err(Failure::new(
+                Code::ReleaseFiles,
+                format!(
+                    "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+                ),
+            ));
+        }
+    }
+    platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
+        Failure::new(
+            Code::Io,
+            format!("The new version cannot be unpacked: {e}. {UNCHANGED}"),
+        )
+    })?;
+    Ok(program)
 }
 
-fn start(folder: &Path, options: &Options) -> Result<(), Failure> {
-    let program = folder.join(PROGRAM_FILE);
-    let mut command = Command::new(&program);
+fn is_signed(asset: &Path, signature: &Path, version: &str) -> Result<bool, Failure> {
+    let data = fs::read(asset).at("read", asset)?;
+    let signature = fs::read(signature).at("read", signature)?;
+    Ok(
+        Signature::decode(&String::from_utf8_lossy(&signature)).is_ok_and(|signature| {
+            signature.trusted_comment() == format!("modranth {version} {ASSET}")
+                && UPDATE_KEYS
+                    .split(' ')
+                    .filter_map(|key| PublicKey::from_base64(key).ok())
+                    .any(|key| key.verify(&data, &signature, false).is_ok())
+        }),
+    )
+}
+
+fn failure(trouble: Trouble) -> Failure {
+    let text = match trouble {
+        Trouble::Disk(failure) => return failure,
+        Trouble::Refused => "The new version cannot be downloaded right now.",
+        Trouble::Unreachable => "GitHub cannot be reached. Check your internet connection.",
+    };
+    Failure::new(Code::Io, format!("{text} {UNCHANGED}"))
+}
+
+fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
+    let mut command = platform::hidden_command(program);
     command.arg("install");
     if let Some(app) = &options.app {
         command.arg("--app").arg(app);
@@ -87,40 +141,18 @@ fn start(folder: &Path, options: &Options) -> Result<(), Failure> {
     if options.allow_unknown_app {
         command.arg("--allow-unknown-app");
     }
-    let done = command.status().at("start", &program)?;
-    if done.success() {
-        return Ok(());
+    let output = command.output().at("start", program)?;
+    if !output.status.success() {
+        let reason = String::from_utf8_lossy(&output.stderr);
+        let message = format!("The update was not installed.\n{}", reason.trim());
+        return Err(Failure::new(Code::Io, message.trim_end()));
     }
-    Err(Failure::new(Code::Io, "The update was not installed."))
-}
-
-fn curl(arguments: &[&str]) -> Result<String, Failure> {
-    let mut command = Command::new(platform::curl());
-    command.args(["--silent", "--connect-timeout", "20"]);
-    if !TEST_BUILD {
-        command.args(["--proto", "=https", "--proto-redir", "=https"]);
-    }
-    let output = command
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| {
-            let text = if e.kind() == ErrorKind::NotFound {
-                "The program curl is missing. Install it and try again.".to_owned()
-            } else {
-                format!("Cannot start curl: {e}.")
-            };
-            Failure::new(Code::Io, format!("{text} {UNCHANGED}"))
-        })?;
-    match output.status.code() {
-        Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-        Some(22) => Err(Failure::new(
-            Code::Io,
-            format!("The new version cannot be downloaded right now. {UNCHANGED}"),
-        )),
-        _ => Err(Failure::new(
-            Code::Io,
-            format!("GitHub cannot be reached. Check your internet connection. {UNCHANGED}"),
-        )),
-    }
+    let said = String::from_utf8_lossy(&output.stdout);
+    let mut lines = said.trim_end().lines().map(str::to_owned);
+    Ok(Done {
+        headline: lines
+            .next()
+            .unwrap_or_else(|| "modranth was updated.".to_owned()),
+        notes: lines.collect(),
+    })
 }

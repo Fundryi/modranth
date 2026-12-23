@@ -1,5 +1,5 @@
 import { build, type Plugin } from 'esbuild'
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -72,6 +72,21 @@ function validate(manifest: RawManifest, file: string): void {
   }
 }
 
+function validateAbout(about: Record<string, unknown>, file: string): void {
+  const valid = typeof about.what === 'string' && about.what !== '' && typeof about.where === 'string' && (about.network === null || typeof about.network === 'string') && typeof about.login === 'boolean'
+  if (!valid) throw new Error(`${file}: needs what, where, network (a text or null) and login (true or false)`)
+}
+
+function pictures(): Record<string, string> {
+  const folder = join(root, 'modules')
+  const files = readdirSync(folder).map((id) => [id, join(folder, id, 'preview.svg')] as const).filter(([, file]) => existsSync(file))
+  return Object.fromEntries(files.map(([id, file]) => {
+    const svg = readFileSync(file, 'utf8').trim()
+    if (!svg.startsWith('<svg') || /<(script|foreignObject|image|style|a)\b|\son\w+=|href="[^#]|url\((?!#)/i.test(svg)) throw new Error(`${file}: must be a plain drawing that starts with <svg and loads nothing`)
+    return [id, svg]
+  }))
+}
+
 function breakManifest(manifest: RawManifest, flavor: Flavor): void {
   if (flavor === 'break-features') {
     if (P2_MODULES.includes(manifest.id)) return
@@ -112,6 +127,11 @@ function manifests(flavor: Flavor): Plugin {
         breakManifest(manifest, flavor)
         return { contents: JSON.stringify(manifest), loader: 'json' }
       })
+      b.onLoad({ filter: /[\\/]modules[\\/][^\\/]+[\\/]about\.json$/ }, (args) => {
+        const contents = readFileSync(args.path, 'utf8')
+        validateAbout(JSON.parse(contents) as Record<string, unknown>, args.path)
+        return { contents, loader: 'json' }
+      })
     },
   }
 }
@@ -129,7 +149,7 @@ async function bundle(flavor: Flavor): Promise<string> {
     legalComments: 'none',
     sourcemap: false,
     loader: { '.css': 'text' },
-    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version) },
+    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: JSON.stringify(pictures()) },
     plugins: [manifests(flavor)],
     logLevel: 'warning',
   })

@@ -1,20 +1,30 @@
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    let window = slint_build::CompilerConfiguration::new()
+        .with_edition((1, 19))
+        .with_style("fluent".into());
+    slint_build::compile_with_config("src/window/ui/window.slint", window)
+        .expect("the window does not compile");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=modranth.manifest");
     println!("cargo:rerun-if-changed=modranth.ico");
     println!("cargo:rerun-if-env-changed=MODRANTH_PARTS");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is not set"));
     let parts = env::var_os("MODRANTH_PARTS").map(PathBuf::from);
-    for name in ["hook", "modranth.js", "LICENSES.txt"] {
+    for name in ["hook", "hook-arm64", "modranth.js", "LICENSES.txt"] {
         let data = match &parts {
             Some(folder) => {
                 let path = folder.join(name);
                 println!("cargo:rerun-if-changed={}", path.display());
-                fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+                match fs::read(&path) {
+                    Err(e) if name == "hook-arm64" && e.kind() == ErrorKind::NotFound => Vec::new(),
+                    data => data.unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display())),
+                }
             }
             None => Vec::new(),
         };
@@ -31,8 +41,10 @@ fn add_resources(out: &Path) {
     let folder = env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is not set");
     let numbers = version.replace('.', ",");
     let icon = format!("{folder}/modranth.ico").replace('\\', "/");
+    let manifest = format!("{folder}/modranth.manifest").replace('\\', "/");
     let text = format!(
         r#"1 ICON "{icon}"
+1 24 "{manifest}"
 1 VERSIONINFO
 FILEVERSION {numbers},0
 PRODUCTVERSION {numbers},0

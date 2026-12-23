@@ -2,7 +2,7 @@ mod defaults;
 mod entry;
 mod links;
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -18,8 +18,10 @@ pub use links::{Links, clean_up, status_lines, unlink};
 
 pub const HOOK_FILE: &str = "libmodranth.so";
 pub const PROGRAM_FILE: &str = "modranth";
-pub const ASSET: &str = "modranth-linux-x64";
-pub const NO_OUTPUT: &str = "/dev/null";
+#[cfg(target_arch = "x86_64")]
+pub const ASSET: &str = "modranth-linux-x64.tar.gz";
+#[cfg(target_arch = "aarch64")]
+pub const ASSET: &str = "modranth-linux-arm64.tar.gz";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
@@ -85,18 +87,7 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
     if let Some(app) = recorded.filter(|app| app.is_file()) {
         return Ok(app.to_path_buf());
     }
-    let mut found: Vec<PathBuf> = std::env::var_os("PATH")
-        .iter()
-        .flat_map(std::env::split_paths)
-        .filter(|folder| folder.is_absolute())
-        .map(|folder| folder.join(APP_BINARY))
-        .filter(|file| file.is_file())
-        .chain(images_in_usual_folders())
-        .filter_map(|file| file.canonicalize().ok())
-        .collect();
-    found.sort();
-    found.dedup();
-    match found.as_slice() {
+    match found_apps().as_slice() {
         [app] => Ok(app.clone()),
         [] => Err(Failure::new(
             Code::AppNotFound,
@@ -118,6 +109,51 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
             ))
         }
     }
+}
+
+pub fn found_apps() -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(APP_BINARY))
+        .filter(|file| file.is_file())
+        .chain(images_in_usual_folders())
+        .filter_map(|file| file.canonicalize().ok())
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+pub fn start_app(app: &Path, home: &Path) -> Result<(), Failure> {
+    let entry = data_home().map(|folder| folder.join("applications").join(entry::ID));
+    if let Some(entry) = entry.filter(|entry| entry.is_file())
+        && succeeds(Command::new("gio").arg("launch").arg(entry)).is_ok_and(|done| done)
+    {
+        return Ok(());
+    }
+    let mut command = Command::new("setsid");
+    command.arg("--fork");
+    let hook = home.join(HOOK_FILE);
+    if hook.is_file() {
+        let mut preload = OsString::from("LD_PRELOAD=");
+        preload.push(hook);
+        command.arg("env").arg(preload);
+    }
+    match succeeds(command.arg(app)).at("start", app)? {
+        true => Ok(()),
+        false => Err(Failure::io("start", app, "the system refused it")),
+    }
+}
+
+fn succeeds(command: &mut Command) -> io::Result<bool> {
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
 }
 
 pub fn usual_folders() -> Vec<PathBuf> {
@@ -273,8 +309,41 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
     home.join(HOOK_FILE)
 }
 
-pub fn curl() -> &'static str {
-    "curl"
+pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
+    let name = ASSET.trim_end_matches(".tar.gz");
+    let list = tar(archive, &["-tz"], size_limit)?;
+    if list != format!("{name}\n").into_bytes() {
+        return Err(io::Error::other("it does not hold exactly one program"));
+    }
+    let data = tar(archive, &["-xzO", name], size_limit)?;
+    if !data.starts_with(b"\x7fELF") {
+        return Err(io::Error::other("it does not hold a program"));
+    }
+    fs::write(program, data)?;
+    fs::remove_file(archive)?;
+    allow_running(program)
+}
+
+fn tar(archive: &Path, arguments: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
+    let mut tar = super::hidden_command("tar")
+        .args(arguments)
+        .env_remove("TAR_OPTIONS")
+        .stdin(File::open(archive)?)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut data = Vec::new();
+    let output = tar.stdout.take().expect("the output is piped");
+    let read = output.take(size_limit + 1).read_to_end(&mut data);
+    let status = tar.wait()?;
+    read?;
+    if data.len() as u64 > size_limit {
+        return Err(io::Error::other("it is too large"));
+    }
+    if !status.success() {
+        return Err(io::Error::other("it is damaged"));
+    }
+    Ok(data)
 }
 
 pub fn allow_running(program: &Path) -> io::Result<()> {
@@ -283,6 +352,17 @@ pub fn allow_running(program: &Path) -> io::Result<()> {
 
 pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
+}
+
+pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+pub fn lower_priority() {
+    unsafe extern "C" {
+        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    unsafe { nice(10) };
 }
 
 pub fn sweep() {}

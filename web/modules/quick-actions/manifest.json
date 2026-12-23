@@ -2,7 +2,7 @@
   "id": "quick-actions",
   "title": "Follow and save from the Discover page",
   "description": "A button on every project in the list to follow it or add it to your collections.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "clientCalls": ["users_v2.getCollections", "users_v2.getFollowedProjects", "collections.get", "collections.edit"],
   "clientRequests": ["POST /project/{id}/follow", "DELETE /project/{id}/follow"],
