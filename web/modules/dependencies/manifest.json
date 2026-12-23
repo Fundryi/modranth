@@ -1,8 +1,8 @@
 {
   "id": "dependencies",
   "title": "Dependencies",
-  "description": "Lists what a project depends on in its sidebar, with an interactive graph of the whole tree.",
-  "default": "off",
+  "description": "Lists what a project depends on in its sidebar, and shows it as a graph.",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

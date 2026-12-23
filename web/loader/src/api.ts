@@ -125,10 +125,13 @@ export interface PublicApi {
   getMany<T>(path: string, ids: readonly string[], chunk?: number): Promise<T[]>
 }
 
+export type Preset = 'no-ads' | 'keep-ads' | 'nothing'
+
 export interface Facts {
   hookVersion: string
   appVersion: string
   os: Os
+  preset?: Preset
 }
 
 export interface IpcCall {
@@ -196,6 +199,7 @@ export interface ReadyApi extends StartApi {
   onOption(option: string, fn: () => void): () => void
   stored<T>(key: string): T | null
   store(key: string, value: unknown): void
+  onStored(key: string, fn: () => void): () => void
   onDispose(fn: () => void): void
 }
 
@@ -226,6 +230,13 @@ export interface StrategyHooks {
 }
 
 export type ModuleCode = Record<string, StrategyHooks>
+
+export interface SavedSetting {
+  module: string
+  key: string
+  default: unknown
+  read(value: unknown): { value: unknown; ignored: number } | null
+}
 
 export interface ModuleEntry {
   manifest: ModuleManifest

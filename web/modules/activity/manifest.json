@@ -1,8 +1,8 @@
 {
   "id": "activity",
   "title": "Release activity",
-  "description": "Shows the releases of the last 90 days as a small chart in the project header.",
-  "default": "off",
+  "description": "A small chart of the versions a project released in the last 90 days.",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

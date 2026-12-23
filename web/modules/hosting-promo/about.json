@@ -1,6 +1,6 @@
 {
-  "what": "No Hosting button, server list, sales page or upgrade offers. An accepted invite or Play on a server instance still opens that server.",
-  "where": "",
+  "what": "The button, the server list and the offers for Modrinth's paid servers are gone. The page of a single server still opens, for example from an invite.",
+  "where": "In the bar on the left, in the ad space and on server pages",
   "network": null,
   "login": false
 }

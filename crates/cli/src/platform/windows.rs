@@ -1,4 +1,5 @@
 mod setup;
+mod shortcut;
 
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{self, File};
@@ -6,6 +7,7 @@ use std::io::{self, Read};
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{
@@ -42,8 +44,8 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, type modranth in a\n\
-     new terminal; it is also in Windows Settings, Installed apps.";
+pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth\n\
+     from the Start menu, or type modranth in a new terminal.";
 pub const HOME_FILES: &[&str] = &[];
 
 const UNINSTALL_KEY: &str = if TEST_BUILD {
@@ -78,6 +80,22 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
             "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
         )
     })
+}
+
+pub fn found_apps() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+pub fn start_app(folder: &Path, _home: &Path) -> Result<(), Failure> {
+    let exe = folder.join(APP_EXE);
+    Command::new(&exe)
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(drop)
+        .at("start", &exe)
 }
 
 pub fn usual_folders() -> Vec<PathBuf> {

@@ -1,8 +1,8 @@
 {
   "id": "sidebar-layout",
-  "title": "Arrange project sidebar cards",
-  "description": "Reorders and hides the cards that other modules add to the project sidebar.",
-  "default": "off",
+  "title": "Arrange sidebar cards",
+  "description": "Move or hide the cards \"Dependencies\", \"In modpacks\" and \"Tools\" on project pages.",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

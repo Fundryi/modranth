@@ -1,8 +1,8 @@
 {
   "id": "version-links",
-  "title": "Compare and decompile versions",
-  "description": "Adds links on a version page to read the jar's code on modsrc.dev or compare it with the previous version.",
-  "default": "off",
+  "title": "Read and compare the code of versions",
+  "description": "Buttons on a version page that open the code on modsrc.dev, alone or compared with the previous version.",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

@@ -19,6 +19,7 @@ pub enum Code {
     OtherInstall = 11,
     #[cfg(target_os = "linux")]
     UnusablePath = 12,
+    Cancelled = 13,
 }
 
 #[derive(Debug)]

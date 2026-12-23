@@ -3,6 +3,5 @@
 .modranth-translation-message{margin:0}
 .modranth-translation-progress{font-variant-numeric:tabular-nums}
 .modranth-translation-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-left:auto}
-.modranth-translation-button{box-shadow:0 0 0 1px var(--surface-5)}
 .modranth-translation-button:hover,.modranth-translation-button:focus-visible{background-color:var(--surface-4)}
 .modranth-translation-slot[data-translated]~.markdown-body{display:none}

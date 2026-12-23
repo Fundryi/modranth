@@ -12,9 +12,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
 };
 
+use super::shortcut::{self, Found};
 use super::{PROGRAM_FILE, wide};
 use crate::commands::{Action, Part};
-use crate::failure::{Code, Failure};
+use crate::failure::{Code, Failure, IoContext};
 use crate::platform::Unlinked;
 use crate::release::{BUNDLE, HOOK, TEST_BUILD, VERSION};
 
@@ -34,6 +35,9 @@ pub struct Links {
     home: PathBuf,
     path: Part,
     entry: Part,
+    shortcut: Option<Part>,
+    shortcut_path: PathBuf,
+    notes: Vec<(String, String)>,
 }
 
 impl Links {
@@ -55,7 +59,24 @@ impl Links {
         } else {
             Action::Place
         };
+        let shortcut_path = shortcut::place()?;
+        let place = shortcut_path.display().to_string();
+        let mut notes = Vec::new();
+        let shortcut = match shortcut::find(&shortcut_path, home)?.action() {
+            Some(action) => Some(Part::new("the entry in the Start menu", action, place)),
+            None => {
+                notes.push((
+                    "The Start menu has a modranth entry that is not from this program, so it was left alone."
+                        .to_owned(),
+                    place,
+                ));
+                None
+            }
+        };
         Ok(Self {
+            shortcut,
+            shortcut_path,
+            notes,
             path: Part::new(
                 "the command modranth",
                 if on_path { Action::Keep } else { Action::Place },
@@ -71,11 +92,14 @@ impl Links {
     }
 
     pub fn parts(&self) -> Vec<&Part> {
-        vec![&self.path, &self.entry]
+        [&self.path, &self.entry]
+            .into_iter()
+            .chain(&self.shortcut)
+            .collect()
     }
 
     pub fn notes(&self) -> &[(String, String)] {
-        &[]
+        &self.notes
     }
 
     pub fn record(&self) -> Value {
@@ -95,6 +119,13 @@ impl Links {
         }
         for (name, text) in entry_texts(&self.home) {
             write_text(OWN_KEY, name, &text, REG_SZ)?;
+        }
+        if self
+            .shortcut
+            .as_ref()
+            .is_some_and(|part| part.action != Action::Keep)
+        {
+            shortcut::write(&self.shortcut_path, &self.home)?;
         }
         let program = fs::metadata(self.home.join(PROGRAM_FILE)).map_or(0, |file| file.len());
         let size = program + (HOOK.len() + BUNDLE.len()) as u64;
@@ -136,6 +167,13 @@ fn entry_texts(home: &Path) -> [(&'static str, String); 8] {
 
 pub fn unlink(home: &Path, _record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
     let mut done = Unlinked::default();
+    let shortcut = shortcut::place()?;
+    if matches!(shortcut::find(&shortcut, home)?, Found::Ours { .. }) {
+        if !dry_run {
+            fs::remove_file(&shortcut).at("delete", &shortcut)?;
+        }
+        done.lines.push(shortcut.display().to_string());
+    }
     if let Some((text, kind)) = read_path()?.filter(|(text, _)| holds(text, home)) {
         if !dry_run {
             let rest: Vec<&str> = text
