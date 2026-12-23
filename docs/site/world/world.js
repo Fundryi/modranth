@@ -13,6 +13,8 @@
   }
   const LOOSE = ['.', '+', '*', "'", 'v', '~', '"', 'c']
   const DPR_MAX = 2
+  const PIXELS_MAX = 4.3e6
+  const SPARE = 16
   const LEVELS = [
     { w: 6, h: 11, fps: 30, bands: 1 }, { w: 6, h: 11, fps: 20, bands: 1 }, { w: 8, h: 14, fps: 20, bands: 1 }, { w: 10, h: 18, fps: 12, bands: 1 }, { w: 10, h: 18, fps: 0, bands: 3 }
   ]
@@ -26,7 +28,7 @@
     'cherry-grove': 'top 160a18 hor a0486e moon fff2f4 key ffdce6 amb 6a4468 auA ff9cc4 auB b478e0 grass 6fa564 leafA f27aa8 leafB ffc2d8 trunk 6a3c40 stone 8f7c90 cap fff0f4 dirt 74503e sand c8a498 water 3c2448 fog 7c3c62 lamp ffb870 flake ffb4d0 halo ff94b8 | snowline .56 cover 0 petals 1 aurora .35 round 1 stars .85 light 1.06 flakes 0'
   }
   const DAY = {
-    none: 'top 7cc4d0 hor f2efd2 moon ffdf8a key ffe9c0 amb 8fbcc4 auA 39e7ac auB 2a9fc4 grass 5cae6c leafA 1f7f56 leafB 3fa06a trunk 7a5a40 stone 6f8a98 cap ffffff dirt 94694a sand d8c890 water 3f9aa4 fog a8d4d4 lamp ffb458 flake ffffff halo fff0b8 | snowline .46 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.45 flakes 0',
+    none: 'top 58b4dc hor ffd9a0 moon ffe08a key ffdca0 amb 8fc0e8 auA 39e7ac auB 2a9fc4 grass 62c25a leafA 1f8f5c leafB 58b84c trunk 8a5c3a stone 8496b4 cap ffffff dirt b0764a sand f0d890 water 3aa0c4 fog f4d8b8 lamp ffb458 flake ffffff halo ffcf80 | snowline .46 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.55 flakes 0',
     nord: 'top a9c6e4 hor eef3f8 moon ffffff key ffffff amb b4c6de auA 88c0d0 auB 81a1c1 grass 8fb0b0 leafA 3a6f78 leafB 5f98a4 trunk 5f6a80 stone 8d9cb8 cap ffffff dirt 6e6a7c sand c4ccd8 water 6f9cc4 fog d6e2ef lamp ffc27a flake ffffff halo ffffff | snowline .16 cover .92 petals 0 aurora 0 round 0 stars 0 light 1.85 flakes .35',
     dracula: 'top c3aef0 hor fbe6f4 moon fff4ff key fff0ff amb c4b4e4 auA bd93f9 auB ff5fb8 grass 8f7fd0 leafA 6a44b8 leafB 9a68e0 trunk 5c4470 stone 8f88ba cap ffffff dirt 78608c sand c4b6e0 water 9a7fdc fog e4d4f4 lamp ffb86c flake ffffff halo ffe0ff | snowline .52 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.85 flakes 0',
     'gruvbox-dark': 'top ecc98a hor fdf2cf moon fff8dc key fff0c8 amb d8c098 auA d8a030 auB b85a24 grass a8a43a leafA d65d0e leafB f0a82a trunk 7a5236 stone a4947c cap fffaec dirt 96643e sand dcc48a water a8a070 fog f4e2b4 lamp ffc04a flake e8902a halo fff0b0 | snowline .6 cover 0 petals .4 aurora 0 round 1 stars 0 light 1.85 flakes 0',
@@ -61,7 +63,15 @@ float noise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i)
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s/.9375;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 `
-  const HEAD = LIB + `
+  const QUICK = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform sampler2D uNoise;
+float hash(vec2 p){return dot(texelFetch(uNoise,ivec2(floor(p))&511,0).rg,vec2(.99609375,.00390625));}
+float hash3(vec3 p){p=floor(p);return hash(p.xy+p.z*vec2(37.,113.));}
+float noise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/512.,0.).r;}
+float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+`
+  const HEAD = QUICK + `
 uniform sampler2D uMask;
 uniform ivec4 uGrid;
 uniform ivec2 uRange;
@@ -142,8 +152,7 @@ void main(){
   int mid=int(goal*float(uCount-1)+.5),lo=max(0,mid-14),hi=min(uCount-1,mid+14);
   float best=9.;int glyph=0;
   int last=int(texelFetch(uLast,f,0).a*255.+.5);float kept=9.;
-  for(int g=0;g<96;g++){
-    if(g>=uCount)break;
+  for(int g=0;g<uCount;g++){
     if((g<lo||g>hi)&&g!=last)continue;
     vec4 a=texelFetch(uShapes,ivec2(g*2,0),0),b=texelFetch(uShapes,ivec2(g*2+1,0),0);
     vec3 d0=vec3(t[0],t[1],t[2])-a.xyz,d1=vec3(t[3],t[4],t[5])-b.xyz;
@@ -198,19 +207,17 @@ void main(){
     ground=mix(uPaper*.55,under,.36)*smoothstep(-.12,.10,lum(under)+.02);
     ground=max(ground,uPaper*(1.-smoothstep(.0,.2,lum(under)))*.9);
     ink=min(s.rgb*1.42+.035,vec3(1.));
-    float cap=room*room;
-    float li=pow(max(lum(ink),.0001),2.2),lg=pow(max(lum(ground),.0001),2.2);
-    float open=smoothstep(.62,1.,room);
-    float ci=mix(cap,1.,open);
-    ink*=pow(min(1.,ci/li),1./2.2);
-    ground*=pow(min(1.,ci*.7/lg),1./2.2);
+    float dim=pow(1./(1.+pow(lum(ink),2.2)*(1./(room*room)-1.)),1./2.2);
+    ink*=dim;ground*=dim;
   }else{
-    ground=mix(uPaper,under,.46);
-    ink=s.rgb*s.rgb*.72;
-    float open=smoothstep(.62,1.,room);
-    float hide=1.-room*(1.-open)-open;
-    ink=mix(ink,uPaper,(1.-open)*.80);
-    ground=mix(ground,uPaper,(1.-open)*.70);
+    ground=mix(uPaper,under,.66);
+    float grey=lum(s.rgb);
+    ink=clamp(mix(vec3(grey),s.rgb,1.35),0.,1.);
+    ink=ink*(.30+.34*ink);
+    vec3 white=pow(uPaper,vec3(2.2));
+    float lift=min(.92,(1.-room)/.9);
+    ink=pow(mix(pow(ink,vec3(2.2)),white,lift),vec3(1./2.2));
+    ground=pow(mix(pow(ground,vec3(2.2)),white,lift),vec3(1./2.2));
   }
   outColor=vec4(mix(ground,ink,a),1.);
 }
@@ -245,14 +252,14 @@ void main(){
 }`
   const SPARK_FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform float uSolid;uniform vec4 uScreen;
+uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform vec2 uStep;uniform float uSolid;uniform vec4 uScreen;
 flat in float vGlyph;in vec2 vAt;in vec4 vTint;out vec4 outColor;
 void main(){
   ivec2 q=ivec2(clamp(vAt*uCellPx.xy,vec2(0.),uCellPx.xy-1.));
   float a=texelFetch(uAtlas,ivec2(int(vGlyph)*int(uCellPx.x)+q.x,q.y),0).r;
   a=max(a,uSolid)*vTint.a;
   float page=(uCellPx.w-gl_FragCoord.y)+uScreen.z*uCellPx.z;
-  float room=texelFetch(uMask,min(ivec2(int(gl_FragCoord.x/uCellPx.x),int(page/uCellPx.y)),textureSize(uMask,0)-1),0).r;
+  float room=texelFetch(uMask,min(ivec2(int(gl_FragCoord.x/uStep.x),int(page/uStep.y)),textureSize(uMask,0)-1),0).r;
   if(room>.002)a*=smoothstep(.55,1.,room);
   outColor=vec4(vTint.rgb*a,a);
 }`
@@ -343,7 +350,7 @@ void main(){
     const saving = navigator.connection && navigator.connection.saveData
     const holder = document.createElement('div')
     holder.setAttribute('aria-hidden', 'true')
-    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .9s ease'
+    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .4s ease'
     const canvas = document.createElement('canvas')
     canvas.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0'
     holder.append(canvas)
@@ -391,6 +398,17 @@ void main(){
     const drop = (x) => { if (x) { gl.deleteTexture(x.t); if (x.f) gl.deleteFramebuffer(x.f) } }
     const bind = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t) }
 
+    let grains = null
+    function makeGrains() {
+      const data = new Uint32Array(131072)
+      let x = 2463534242
+      for (let i = 0; i < data.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; data[i] = x }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+      const t = texture(gl.RG8, 512, 512, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer))
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+      return t
+    }
+
     const kit = {
       get gl() { return gl },
       texture, target, drop, bind, compile, VERT, LIB, NAMES,
@@ -404,6 +422,7 @@ void main(){
 
     const cellSize = () => {
       dpr = Math.min(DPR_MAX, devicePixelRatio || 1)
+      dpr = Math.min(dpr, Math.sqrt(PIXELS_MAX / (innerWidth * (innerHeight + SPARE * LEVELS[level].h))))
       const small = innerWidth < 700 && dpr > 1.4 && level < 2 ? 0.75 : 1
       return [Math.max(4, Math.round(LEVELS[level].w * dpr * small)), Math.max(8, Math.round(LEVELS[level].h * dpr * small))]
     }
@@ -422,7 +441,7 @@ void main(){
       height = Math.max(document.body.offsetHeight + document.body.offsetTop, vh)
       const [ncw, nch] = cellSize()
       const ncols = Math.ceil(width * dpr / ncw)
-      const nrows = Math.min(Math.ceil((vh * dpr) / nch) + 25, Math.ceil(height * dpr / nch))
+      const nrows = Math.min(Math.ceil((vh * dpr) / nch) + SPARE, Math.ceil(height * dpr / nch))
       docRows = Math.ceil(height * dpr / nch)
       holder.style.height = height + 'px'
       if (ncw !== cw || nch !== ch || ncols !== cols || nrows !== rows) {
@@ -488,9 +507,9 @@ void main(){
           if (!node.data.trim()) continue
           const c = channels(getComputedStyle(node.parentElement).color)
           const lt = luminance(c[0], c[1], c[2])
-          const cap = light.matches ? 0.25 : Math.min(0.062, Math.max(back, (lt + 0.05) / 4.6 - 0.05))
+          const code = light.matches ? 1 - Math.min(0.8, Math.max(0.42, (lt + 0.05) * 4.9 - 0.05)) : Math.sqrt(Math.min(0.062, Math.max(back, (lt + 0.05) / 4.6 - 0.05)))
           range.selectNodeContents(node)
-          for (const r of range.getClientRects()) if (r.width > 2 && r.height > 2) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(Math.sqrt(cap) * 255)])
+          for (const r of range.getClientRects()) if (r.width > 2 && r.height > 2) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255)])
         }
       }
       return boxes
@@ -507,7 +526,7 @@ void main(){
           for (let y = c; y < d; y++) for (let x = a; x < b; x++) data[(y * cols + x) * 2] = 0
           continue
         }
-        const soft = 54
+        const soft = 104
         const a = Math.max(0, Math.floor((x0 - soft) / cwCss)), b = Math.min(cols, Math.ceil((x1 + soft) / cwCss)), c = Math.max(0, Math.floor((y0 - soft) / chCss)), d = Math.min(docRows, Math.ceil((y1 + soft) / chCss))
         for (let y = c; y < d; y++) for (let x = a; x < b; x++) {
           const mx = (x + 0.5) * cwCss, my = (y + 0.5) * chCss
@@ -547,6 +566,8 @@ void main(){
 
     function uniforms(p, s, scroll) {
       gl.uniform1i(p.at('uMask'), 0)
+      bind(9, grains)
+      gl.uniform1i(p.at('uNoise'), 9)
       gl.uniform4i(p.at('uGrid'), cols, rows, base, 0)
       gl.uniform4f(p.at('uCell'), cw / dpr, ch / dpr, 0, 0)
       gl.uniform4f(p.at('uView'), width, vh, s.top, s.bottom - s.top)
@@ -563,13 +584,11 @@ void main(){
     }
 
     function draw(moved) {
-      const t0 = performance.now()
       const scroll = scrollY
       const seen = inView(scroll)
       if (!seen.length) return false
-      if (dirtyMask) readMask()
       let query = null
-      if (meter.ext && !meter.query) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
+      if (meter.ext && !meter.query && meter.frames % 8 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
       gl.disable(gl.BLEND)
       for (const s of seen) if (s.scene.before) s.scene.before(s, { gl, kit, clock, width, vh, look, stale: s.stale, day: light.matches, at: (n) => look[NAMES.length * 3 + SCALARS.indexOf(n)] })
       for (const s of seen) s.stale = false
@@ -621,7 +640,7 @@ void main(){
       gl.uniform4i(pick.at('uGrid'), cols, rows, base, 0)
       gl.uniform2i(pick.at('uRange'), chCssTop, end)
       gl.uniform1i(pick.at('uCount'), atlas.count)
-            const open = seen.find((s) => s.scene.weather), k = NAMES.length * 3
+      const open = seen.find((s) => s.scene.weather), k = NAMES.length * 3
       gl.uniform4f(pick.at('uFall'), open ? Math.max(look[k + 7], snowing) : 0, open ? look[k + 2] : 0, 0, 0)
       gl.uniform4f(pick.at('uCell'), cw / dpr, chCss, open ? open.top : 0, 0)
       const flake = NAMES.indexOf('flake') * 3
@@ -647,8 +666,10 @@ void main(){
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
       frame++
       meter.frames++
-      note(meter.cpu, performance.now() - t0)
-      if (holder.style.opacity !== '1') holder.style.opacity = '1'
+      if (holder.style.opacity !== '1') {
+        holder.style.opacity = '1'
+        setTimeout(() => arrive(!reduce.matches), 420)
+      }
       return true
     }
 
@@ -698,7 +719,9 @@ void main(){
       if (!ready || document.hidden) return
       const gap = now - lastTick
       lastTick = now
+      const t0 = performance.now()
       if (dirtyLayout) measure()
+      if (dirtyMask) readMask()
       const scroll = scrollY
       const speed = scroll - (lastScroll < 0 ? scroll : lastScroll)
       const moved = lastScroll !== scroll
@@ -724,12 +747,21 @@ void main(){
       clock += dt
       step(dt)
       if (draw(settle > 5)) wake()
+      note(meter.cpu, performance.now() - t0)
     }
 
     function wake() { if (!raf && ready && !document.hidden) raf = requestAnimationFrame(tick) }
     function refresh() { if (still()) stillLeft = 0; lastTick = performance.now(); wake() }
 
-    const sparks = { canvas: null, gl: null, program: null, stale: true, live: null }
+    const poll = async (g, list) => {
+      const fast = g.getExtension('KHR_parallel_shader_compile')
+      while (fast && list.some((p) => !g.getProgramParameter(p.p, fast.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 16))
+      return list.every((p) => p.check())
+    }
+    let arrive
+    const arrived = new Promise((r) => { arrive = r })
+
+    const sparks = { scale: 1, canvas: null, gl: null, program: null, stale: true, live: null }
     function sparkSetup() {
       const c = sparks.canvas = document.createElement('canvas')
       c.width = c.height = 1
@@ -738,14 +770,14 @@ void main(){
       document.body.append(c)
       const g = sparks.gl = c.getContext('webgl2', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' })
       if (!g) return
-      sparks.program = compile(g, SPARK_VERT, SPARK_FRAG)
       sparks.buffer = g.createBuffer()
+      const p = compile(g, SPARK_VERT, SPARK_FRAG)
+      return poll(g, [p]).then((fine) => { if (fine) sparks.program = p })
     }
     function burst(rect, colors, back) {
       if (still() || !ready || !gl || document.hidden) return false
-      if (!sparks.canvas) sparkSetup()
       const g = sparks.gl
-      if (!g || !sparks.program.check()) return false
+      if (!g || !sparks.program) return false
       const cwCss = cw / dpr, chCss = ch / dpr
       g.pixelStorei(g.UNPACK_ALIGNMENT, 1)
       const load = (unit, name, format, kind, w, h, data) => {
@@ -788,7 +820,11 @@ void main(){
       g.bindBuffer(g.ARRAY_BUFFER, sparks.buffer)
       g.bufferData(g.ARRAY_BUFFER, data, g.STREAM_DRAW)
       for (let a = 0; a < 3; a++) { g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 4, g.FLOAT, false, 48, a * 16); g.vertexAttribDivisor(a, 1) }
-      if (sparks.canvas.width === 1) { sparks.canvas.width = Math.round(width * dpr); sparks.canvas.height = Math.round(vh * dpr) }
+      if (sparks.canvas.width === 1) {
+        sparks.scale = Math.min(dpr, Math.sqrt(2e6 / (width * vh)))
+        sparks.canvas.width = Math.round(width * sparks.scale)
+        sparks.canvas.height = Math.round(vh * sparks.scale)
+      }
       sparks.canvas.style.display = 'block'
       if (back) setStars([])
       const running = !!sparks.live
@@ -817,7 +853,8 @@ void main(){
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA)
       g.uniform4f(p.at('uScreen'), width, vh, scrollY, 0)
       g.uniform4f(p.at('uSize'), cw / dpr, ch / dpr, atlas.count, 0)
-      g.uniform4f(p.at('uCellPx'), cw, ch, dpr, sparks.canvas.height)
+      g.uniform4f(p.at('uCellPx'), cw, ch, sparks.scale, sparks.canvas.height)
+      g.uniform2f(p.at('uStep'), cw / dpr * sparks.scale, ch / dpr * sparks.scale)
       g.uniform1i(p.at('uAtlas'), 0)
       g.uniform1i(p.at('uMask'), 1)
       g.uniform3f(p.at('uCenter'), s.center[0], s.center[1], 0)
@@ -830,19 +867,14 @@ void main(){
 
     async function prepare() {
       gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'low-power' })
-      if (!gl) { holder.remove(); return }
+      if (!gl) { holder.remove(); arrive(false); return }
       meter.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
-      const fast = gl.getExtension('KHR_parallel_shader_compile')
-      const done = async (list) => {
-        while (fast && list.some((p) => !gl.getProgramParameter(p.p, fast.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 30))
-        return list.every((p) => p.check())
-      }
       programs = { pick: compile(gl, VERT, PICK), draw: compile(gl, VERT, DRAW) }
-      kit.done = done
+      const building = Promise.all([poll(gl, Object.values(programs)), ...sections.map(build), reduce.matches || sparks.canvas ? null : sparkSetup()])
+      const pause = () => new Promise((r) => setTimeout(r, 8))
+      await pause()
       readPaper()
-      if (!await done(Object.values(programs))) { holder.remove(); return }
-      const pause = () => new Promise((r) => setTimeout(r, 20))
-      for (const s of sections) await build(s)
+      grains = makeGrains()
       await pause()
       atlas = makeAtlas()
       await pause()
@@ -851,21 +883,22 @@ void main(){
       const boxes = textBoxes()
       await pause()
       readMask(boxes)
-      await pause()
+      if (!(await building)[0]) { holder.remove(); arrive(false); return }
       ready = true
       refresh()
+      if (!sections.some((s) => s.program)) arrive(false)
     }
     async function build(s) {
       s.scene = createWorld.scenes[s.name]
       if (!s.scene) return
       const extra = s.scene.prepare ? s.scene.prepare(s, kit) : []
       const program = compile(gl, VERT, HEAD + s.scene.frag)
-      if (await kit.done([program, ...extra])) s.program = program
+      if (await poll(gl, [program, ...extra])) s.program = program
       s.stale = true
     }
 
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; holder.style.opacity = '0' })
-    canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = null; meter.query = null; for (const s of sections) s.program = null; prepare() })
+    canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = grains = null; meter.query = null; for (const s of sections) s.program = null; prepare().catch(() => arrive(false)) })
     addEventListener('scroll', () => { if (still()) stillLeft = Math.max(stillLeft, 0); wake() }, { passive: true })
     addEventListener('resize', () => { dirtyLayout = true; refresh() })
     document.addEventListener('visibilitychange', refresh)
@@ -877,14 +910,25 @@ void main(){
     const start = () => {
       document.body.prepend(holder)
       watcher.observe(document.body)
-      prepare()
+      prepare().catch(() => { holder.remove(); arrive(false) })
     }
-    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200))
-    const soon = () => setTimeout(() => idle(start, { timeout: 1500 }), options.now ? 0 : 500)
+    const warm = new Promise((go) => {
+      setTimeout(go, 900)
+      try {
+        const url = URL.createObjectURL(new Blob(["postMessage(!!new OffscreenCanvas(1,1).getContext('webgl2'))"]))
+        const w = new Worker(url)
+        w.onmessage = w.onerror = () => { go(); setTimeout(() => { w.terminate(); URL.revokeObjectURL(url) }, 3000) }
+      } catch { go() }
+    })
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50))
+    const soon = () => requestAnimationFrame(() => warm.then(() => idle(start, { timeout: 300 })))
     if (document.readyState === 'complete') soon()
     else addEventListener('load', soon, { once: true })
 
+    if (reduce.matches) arrive(false)
+
     return {
+      ready: arrived,
       mount(el, name) {
         const s = { el, name, top: 0, bottom: 0, stale: true }
         sections.push(s)
@@ -912,7 +956,7 @@ void main(){
         return {
           level, fps: LEVELS[level].fps, still: still(), frames: meter.frames, cols, rows, cell: [cw, ch], samples: [cols * 2, rows * 3],
           cpu: +mean(meter.cpu).toFixed(3), cpuMax: +Math.max(0, ...meter.cpu).toFixed(3), gpu: +mean(meter.gpu).toFixed(4), gpuMiddle: +middle(meter.gpu).toFixed(4), cpuMiddle: +middle(meter.cpu).toFixed(3), gap: +mean(meter.gap).toFixed(1), parts: meter.parts, gpuMax: +Math.max(0, ...meter.gpu).toFixed(4),
-          megabytes: +((px * 3 + cols * 2 * rows * 3 * 8 + cols * rows * 8 + cols * docRows * 2) / 1048576).toFixed(1)
+          megabytes: +((px * 3 + cols * 2 * rows * 3 * 8 + cols * rows * 8 + cols * docRows * 2 + 524288) / 1048576).toFixed(1)
         }
       }
     }
