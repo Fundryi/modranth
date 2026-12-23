@@ -5,25 +5,34 @@ on:
     - cron: '17 6 * * *'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
+
+concurrency:
+  group: upstream
 
 jobs:
   look:
     if: github.repository == 'Fundryi/modranth'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       EXTRAS: creeperkatze/modrinth-extras
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Open an issue for every new version
+        shell: bash
         run: |
           gh label create upstream --color 1bd96a --description 'A new version of something modranth builds on' --force
+          known=$(gh issue list --state all --label upstream --limit 1000 --json title --jq '.[].title')
 
           open_issue() {
-            if gh issue list --state all --label upstream --limit 1000 --json title --jq '.[].title' | grep -qxF -- "$1"; then
+            if grep -qxF -- "$1" <<< "$known"; then
               echo "Known: $1"
             else
               gh issue create --title "$1" --body "$2" --label upstream --assignee "$GITHUB_REPOSITORY_OWNER"
@@ -41,19 +50,35 @@ jobs:
 
           tag=$(gh api "repos/$EXTRAS/releases/latest" --jq .tag_name)
           base=$(grep -oEm1 '[0-9a-f]{40}' NOTICE)
-          gh api "repos/$EXTRAS/compare/$base...$tag" > compare.json
-          if [ "$(jq .ahead_by compare.json)" = 0 ]; then
+          git clone --quiet --bare --filter=blob:none "https://github.com/$EXTRAS" extras
+
+          list_originals() {
+            awk -v RS= -v base="$base" '/\n  From: / {
+              commit = base
+              for (i = 2; i < NF; i++) if ($i == "Commit:") commit = $(i + 1)
+              for (i = 2; i < NF; i++) if ($i == "From:") print $1, commit, $(i + 1)
+            }' NOTICE
+          }
+
+          list_changed() {
+            local ours commit original change
+            while read -r ours commit original; do
+              change=$(git -C extras diff --name-only "$commit" "$tag" -- "$original") || return
+              if [ -z "$change" ]; then continue; fi
+              case $ours in
+                web/modules/*) ours=${ours#web/modules/} ours=${ours%%/*} ;;
+              esac
+              echo "- \`$ours\`"
+            done
+          }
+
+          if git -C extras merge-base --is-ancestor "$tag" "$base"; then
             echo "modrinth-extras $tag is already taken over."
           else
-            jq -r '.files[] | .filename, (.previous_filename // empty)' compare.json > changed.txt
-            features=$(awk '
-              NR == FNR { changed[$0]; next }
-              /^web\/modules\// { split($1, part, "/"); feature = part[3] }
-              $1 == "From:" && ($2 in changed) && !(feature in seen) { seen[feature]; print "- `" feature "`" }
-            ' changed.txt NOTICE)
-            open_issue "modrinth-extras $tag is out" "Our features whose original changed:
+            changed=$(list_originals | list_changed | sort -u)
+            open_issue "modrinth-extras $tag is out" "Our parts whose original changed:
 
-          ${features:-None.}
+          ${changed:-None.}
 
           [What is new](https://github.com/$EXTRAS/releases/tag/$tag) · [All changes since our version](https://github.com/$EXTRAS/compare/$base...$tag)"
           fi
