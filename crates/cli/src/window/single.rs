@@ -16,7 +16,7 @@ pub enum Request {
     AskUninstall,
 }
 
-pub use system::Channel;
+pub use system::{Channel, let_others_in_front};
 
 pub enum Claim {
     First(Option<Channel>),
@@ -100,6 +100,8 @@ mod system {
         }
     }
 
+    pub fn let_others_in_front() {}
+
     fn address() -> io::Result<SocketAddr> {
         let user = std::fs::metadata("/proc/self")?.uid();
         SocketAddr::from_abstract_name(format!("{NAME}-{user}"))
@@ -126,6 +128,8 @@ mod system {
     }
 
     pub fn send(_request: Request) {}
+
+    pub fn let_others_in_front() {}
 }
 
 #[cfg(windows)]
@@ -170,11 +174,13 @@ mod system {
 
     pub fn send(request: Request) {
         if let Ok((event, _)) = event(request) {
-            unsafe {
-                AllowSetForegroundWindow(ASFW_ANY);
-                SetEvent(event.as_raw_handle());
-            }
+            let_others_in_front();
+            unsafe { SetEvent(event.as_raw_handle()) };
         }
+    }
+
+    pub fn let_others_in_front() {
+        unsafe { AllowSetForegroundWindow(ASFW_ANY) };
     }
 
     fn event(request: Request) -> io::Result<(OwnedHandle, bool)> {

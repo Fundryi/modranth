@@ -259,6 +259,7 @@ impl Window {
         if let Some(listener) = listener {
             listener.stop();
         }
+        single::let_others_in_front();
         let result = self.engine.open_installed(&self.session().options);
         match result {
             Ok(()) => self.hide(),

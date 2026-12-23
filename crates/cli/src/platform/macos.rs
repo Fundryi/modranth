@@ -19,8 +19,7 @@ pub const ASSET: &str = "modranth-macos-universal.zip";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
-pub const APP_HELP: &str = "\
-  --app <app>    The Modrinth App, if it is not in Applications";
+pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
 pub const START_HINT: &str = "Start the Modrinth App as always.";
 pub const LATER_NOTE: &str = "Keep modranth in Applications to update, repair or remove it later.";
 pub const LATER_HINTS: &[&str] = &[];

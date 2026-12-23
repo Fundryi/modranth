@@ -490,7 +490,7 @@ pub fn state(options: &Options) -> State {
         match Plan::new(options, app) {
             Err(failure) => (Health::Broken, installed, first_line(&failure)),
             Ok(plan) => {
-                let (health, detail) = judge(home, &plan, turned_off);
+                let (health, detail) = judge(home, &plan, turned_off, app_running);
                 (health, plan.installed.or(installed), detail)
             }
         }
@@ -509,7 +509,7 @@ pub fn state(options: &Options) -> State {
     }
 }
 
-fn judge(home: &Path, plan: &Plan, turned_off: bool) -> (Health, String) {
+fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Health, String) {
     let installed = or_unknown(plan.installed.as_deref());
     if plan.installed_is_newer() {
         return (
@@ -557,11 +557,11 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool) -> (Health, String) {
             Health::Good,
             "modranth is installed and working.".to_owned(),
         ),
-        Some(false) => (
+        Some(false) if !app_running => (
             Health::Broken,
             "modranth is installed, but the last start of the app did not load it.".to_owned(),
         ),
-        None => (
+        Some(false) | None => (
             Health::Good,
             "modranth is installed. Start the Modrinth App once to check it.".to_owned(),
         ),

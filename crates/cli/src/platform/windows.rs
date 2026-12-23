@@ -338,11 +338,14 @@ pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
         let mut more = Process32FirstW(snapshot, &mut entry);
         while more != 0 {
             let pid = entry.th32ProcessID;
-            let inside = match image_path(pid) {
-                Some(image) => is_inside(&image, &folder),
-                None => until_nul(&entry.szExeFile).eq_ignore_ascii_case(APP_EXE),
+            let name = until_nul(&entry.szExeFile).to_string_lossy().to_lowercase();
+            let is_app = name == APP_EXE.to_lowercase();
+            let is_updater = !is_app && name.starts_with(&PRODUCT_NAME.to_lowercase());
+            let is_ours = match image_path(pid) {
+                Some(image) => is_updater || is_inside(&image, &folder),
+                None => is_updater || is_app,
             };
-            if inside && pid != own_pid {
+            if is_ours && pid != own_pid {
                 found.push(pid);
             }
             more = Process32NextW(snapshot, &mut entry);

@@ -25,8 +25,7 @@ pub const ASSET: &str = "modranth-linux-arm64.tar.gz";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App file:";
 pub const APP_KEY: &str = "file";
-pub const APP_HELP: &str = "\
-  --app <file>   Program file of the Modrinth App: the AppImage, or
+pub const APP_HELP: &str = "  --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
 pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove modranth later, open modranth from the app menu.";
