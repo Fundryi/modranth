@@ -70,8 +70,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
             json = result.value === undefined ? 'null' : JSON.stringify(result.value)
             if (json === undefined) json = 'null'
           } catch (e) {
-            const list = ipc.get(command)
-            if (list) list.splice(list.indexOf(handler), 1)
+            remove(ipc, command, handler)()
             report(`${handler.owner}: IPC answer for ${command} threw (${message(e)}), removed`)
             continue
           }
