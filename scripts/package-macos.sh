@@ -6,7 +6,7 @@ if [ $# -gt 1 ] || [ "${1:-}" = --help ]; then
   MODRANTH_BUNDLE=<file>  take this modranth.js instead of building web/ (needs node and npm)'
     exit 2
 fi
-for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION MODRANTH_TEST_KEYS; do
+for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
     if [ -n "${!name+set}" ]; then
         echo "$name is set. It builds a test version. Remove the variable and run this again." >&2
         exit 1

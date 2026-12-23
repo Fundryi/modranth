@@ -59,15 +59,16 @@ There is no telemetry.
 
 ## Who controls the updates
 
-Updates are signed with our own key, which is not stored on GitHub. modranth checks the signature, the version number and the file name before it unpacks a download, and refuses anything that does not fit. So a stolen GitHub account is not enough to send you a wrong update. Someone who has the key as well could do it. A modranth built without a key installs no updates at all.
+Whoever controls the GitHub account of this project controls the updates. modranth takes them only from the releases of this repository, over HTTPS, and only if the version number is higher. It compares each download with the SHA-256 checksum in the same release and refuses a file that does not match. That catches damaged and incomplete downloads. It does not protect you from someone who took over the account, because they could change the checksum too.
 
-Your first download has no such check. Take it from [this repository's releases](https://github.com/Fundryi/modranth/releases/latest).
+modranth installs updates by itself. If you would rather decide each time, switch off "Update modranth automatically" on the modranth page or in the modranth window.
 
 ## What you have to trust
 
 - `modranth.js` runs inside the app's page, so it could reach whatever that page can reach, including your login. modranth's own code keeps its features away from the login, but nothing in the system enforces that.
 - Any program that runs as your user can replace the files in modranth's folder, and the app would load the replacement.
 - On macOS, permissions you give the Modrinth App, for example for the microphone or a folder, also count for what is loaded into it: modranth, and whatever replaces modranth's library. With modranth's local signature, another program that signs itself with the app's identifier may count as the app too. The app as Modrinth ships it also allows other libraries to be loaded, so some of this may be possible without modranth. We have not tested either.
+- An update can change everything modranth does, and it comes from whoever controls the project's GitHub account.
 - The programs are not signed with a paid certificate, so Windows and macOS cannot tell you who made them.
 
 [The design document](https://github.com/Fundryi/modranth/blob/main/docs/DESIGN.md) explains how all of this works.

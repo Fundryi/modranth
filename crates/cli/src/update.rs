@@ -3,22 +3,21 @@ mod http;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use minisign_verify::{PublicKey, Signature};
-
 use crate::Options;
 use crate::commands;
 use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{RELEASES, UPDATE_KEYS, VERSION, is_newer, is_version};
+use crate::release::{RELEASES, VERSION, is_newer, is_version};
 use crate::terminal::NO_HINTS;
 use http::Trouble;
 
 pub const FOLDER: &str = "update";
 const UNCHANGED: &str = "Nothing was changed.";
 const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
-const SIGNATURE_LIMIT: u64 = 4096;
+const SUMS: &str = "SHA256SUMS";
+const SUMS_LIMIT: u64 = 64 * 1024;
 
 pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
     let record = Record::read(&options.home);
@@ -83,45 +82,25 @@ pub fn newest() -> Result<String, Failure> {
         })
 }
 
-pub fn check_keys() -> Result<(), Failure> {
-    if !UPDATE_KEYS.is_empty() {
-        return Ok(());
-    }
-    Err(Failure::new(
-        Code::ReleaseFiles,
-        format!(
-            "This modranth cannot check whether a new version is genuine, so it does not install one.\n\
-             Download the new version yourself: {RELEASES}/latest\n{UNCHANGED}"
-        ),
-    ))
-}
-
 pub fn download(
     version: &str,
     folder: &Path,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, Failure> {
-    check_keys()?;
+    let release = format!("{RELEASES}/download/v{version}");
+    let sums = folder.join(SUMS);
+    http::save(&format!("{release}/{SUMS}"), &sums, SUMS_LIMIT, cancelled).map_err(failure)?;
     let asset = folder.join(ASSET);
-    let program = folder.join(PROGRAM_FILE);
-    let url = format!("{RELEASES}/download/v{version}/{ASSET}");
-    http::save(&url, &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
-    let signature = folder.join("signature");
-    http::save(
-        &format!("{url}.minisig"),
-        &signature,
-        SIGNATURE_LIMIT,
-        cancelled,
-    )
-    .map_err(failure)?;
-    if !is_signed(&asset, &signature, version)? {
+    http::save(&format!("{release}/{ASSET}"), &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
+    if !is_listed(&asset, &sums)? {
         return Err(Failure::new(
             Code::ReleaseFiles,
             format!(
-                "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+                "The downloaded file does not match the checksum of the release. It may be damaged or incomplete. {UNCHANGED}"
             ),
         ));
     }
+    let program = folder.join(PROGRAM_FILE);
     platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
         Failure::new(
             Code::Io,
@@ -131,18 +110,14 @@ pub fn download(
     Ok(program)
 }
 
-fn is_signed(asset: &Path, signature: &Path, version: &str) -> Result<bool, Failure> {
+fn is_listed(asset: &Path, sums: &Path) -> Result<bool, Failure> {
     let data = fs::read(asset).at("read", asset)?;
-    let signature = fs::read(signature).at("read", signature)?;
-    Ok(
-        Signature::decode(&String::from_utf8_lossy(&signature)).is_ok_and(|signature| {
-            signature.trusted_comment() == format!("modranth {version} {ASSET}")
-                && UPDATE_KEYS
-                    .split(' ')
-                    .filter_map(|key| PublicKey::from_base64(key).ok())
-                    .any(|key| key.verify(&data, &signature, false).is_ok())
-        }),
-    )
+    let sum = platform::sha256(&data).at("hash", asset)?;
+    let sums = fs::read(sums).at("read", sums)?;
+    let wanted = format!("{sum}  {ASSET}");
+    Ok(String::from_utf8_lossy(&sums)
+        .lines()
+        .any(|line| line == wanted))
 }
 
 fn failure(trouble: Trouble) -> Failure {

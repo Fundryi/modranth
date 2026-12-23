@@ -107,7 +107,6 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
     if unfinished || is_newer(VERSION, &record.modranth_version) {
         let _ = place();
     }
-    update::check_keys()?;
     let newest = update::newest()?;
     if !is_newer(&newest, VERSION) {
         return Ok(format!("modranth is up to date ({VERSION})."));

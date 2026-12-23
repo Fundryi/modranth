@@ -18,7 +18,7 @@ function Get-LicenseFiles($package) {
     $files | Sort-Object Name
 }
 
-foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION', 'MODRANTH_TEST_KEYS') {
+foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
     if (Test-Path "env:$name") { throw "$name is set. It builds a test version. Remove the variable and run this again." }
 }
 
