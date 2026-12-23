@@ -4,21 +4,19 @@ mod macho;
 use std::ffi::c_void;
 use std::fs::{self, File};
 use std::io::{self, Read};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
-use super::{AppIdentity, SETTINGS_STAY, STOCK, hidden_command};
+use super::unix::{PROGRAM_FILE, absolute_variable, allow_running, output, same_path};
+use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK, hidden_command};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 
-pub use links::{Links, app_updated, clean_up, status_lines, take_out};
+pub use links::{Links, app_updated, status_lines, take_out};
 
 pub const HOOK_FILE: &str = "libmodranth.dylib";
-pub const PROGRAM_FILE: &str = "modranth";
 pub const ASSET: &str = "modranth-macos.zip";
-pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
@@ -47,14 +45,8 @@ pub fn check_user() -> Result<(), Failure> {
     Ok(())
 }
 
-fn user_folder() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-}
-
 pub fn default_home() -> Option<PathBuf> {
-    let base = user_folder()?.join("Library/Application Support");
+    let base = absolute_variable("HOME")?.join("Library/Application Support");
     Some(hook_core::our_folder(&base, "modranth"))
 }
 
@@ -84,7 +76,7 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
 }
 
 pub fn found_apps() -> Vec<PathBuf> {
-    [Some(PathBuf::from("/")), user_folder()]
+    [Some(PathBuf::from("/")), absolute_variable("HOME")]
         .into_iter()
         .flatten()
         .map(|folder| folder.join("Applications").join(APP_FOLDER))
@@ -102,10 +94,6 @@ pub fn start_app(app: &Path, _home: &Path) -> Result<(), Failure> {
     }
     let text = String::from_utf8_lossy(&output.stderr);
     Err(Failure::io("start", app, text.trim()))
-}
-
-pub fn usual_folders() -> Vec<PathBuf> {
-    Vec::new()
 }
 
 pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
@@ -224,10 +212,6 @@ pub fn architecture(image: &[u8]) -> Option<&'static str> {
     macho::is_program(image).then_some("macOS")
 }
 
-pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
-    home.join(HOOK_FILE)
-}
-
 pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
     let list = unzip(archive, &["-Z1"], &[], size_limit)?;
     let programs = list
@@ -246,59 +230,16 @@ pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()>
 }
 
 fn unzip(archive: &Path, options: &[&str], names: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
-    let mut unzip = hidden_command("/usr/bin/unzip")
+    let mut unzip = hidden_command("/usr/bin/unzip");
+    unzip
         .args(options)
         .arg(archive)
         .args(names)
         .env_remove("UNZIP")
         .env_remove("UNZIPOPT")
         .env_remove("ZIPINFO")
-        .env_remove("ZIPINFOOPT")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let mut data = Vec::new();
-    let output = unzip.stdout.take().expect("the output is piped");
-    let read = output.take(size_limit + 1).read_to_end(&mut data);
-    let status = unzip.wait()?;
-    read?;
-    if data.len() as u64 > size_limit {
-        return Err(io::Error::other("it is too large"));
-    }
-    if !status.success() {
-        return Err(io::Error::other("it is damaged"));
-    }
-    Ok(data)
-}
-
-pub fn allow_running(program: &Path) -> io::Result<()> {
-    fs::set_permissions(program, fs::Permissions::from_mode(0o755))
-}
-
-pub fn discard(program: &Path) -> io::Result<()> {
-    fs::remove_file(program)
-}
-
-pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
-    Err(io::ErrorKind::Unsupported.into())
-}
-
-pub fn lower_priority() {
-    unsafe extern "C" {
-        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
-    }
-    unsafe { nice(10) };
-}
-
-pub fn sweep() {}
-
-pub fn check_policy() -> Result<(), Failure> {
-    Ok(())
-}
-
-pub fn same_path(a: &Path, b: &Path) -> bool {
-    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    canonical(a) == canonical(b)
+        .env_remove("ZIPINFOOPT");
+    output(unzip, size_limit)
 }
 
 pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {

@@ -201,10 +201,6 @@ pub fn unlink(home: &Path, _record: Option<&Value>, dry_run: bool) -> Result<Unl
     Ok(done)
 }
 
-pub fn clean_up(_record: Option<&Value>, _dry_run: bool) -> Vec<String> {
-    Vec::new()
-}
-
 fn is_home(item: &str, home: &Path) -> bool {
     let plain = |text: &str| {
         text.trim()

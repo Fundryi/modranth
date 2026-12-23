@@ -30,20 +30,19 @@ use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 
-use super::{AppIdentity, SETTINGS_STAY, STOCK};
+use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
 pub use rights::{check_user, leave_own_console, offer_normal_start};
-pub use setup::{Links, clean_up, unlink};
+pub use setup::{Links, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
 pub const PROGRAM_FILE: &str = "modranth.exe";
 pub const ASSET: &str = "modranth-windows.exe";
 const APP_EXE: &str = "Modrinth App.exe";
-pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
 pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
@@ -342,10 +341,8 @@ pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
             let name = until_nul(&entry.szExeFile).to_string_lossy().to_lowercase();
             let is_app = name == APP_EXE.to_lowercase();
             let is_updater = !is_app && name.starts_with(&PRODUCT_NAME.to_lowercase());
-            let is_ours = match image_path(pid) {
-                Some(image) => is_updater || is_inside(&image, &folder),
-                None => is_updater || is_app,
-            };
+            let is_ours =
+                is_updater || image_path(pid).map_or(is_app, |image| is_inside(&image, &folder));
             if is_ours && pid != own_pid {
                 found.push(pid);
             }

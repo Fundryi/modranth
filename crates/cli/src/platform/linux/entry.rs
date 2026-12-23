@@ -15,7 +15,6 @@ const CHECKSUM: &str = "X-Modranth-Checksum=";
 const ICON: &str = include_str!("../../../../../docs/images/icon.svg");
 const ICON_END: &str = "-->\n";
 const WINDOW_ID: &str = "modranth";
-const NEEDS_TERMINAL: bool = false;
 
 pub struct Launch {
     preload: String,
@@ -109,7 +108,7 @@ impl OwnLaunch {
              Name=modranth\n\
              Comment=Update, repair or remove modranth, the add-on for the Modrinth App\n\
              {}\n\
-             Terminal={NEEDS_TERMINAL}\n\
+             Terminal=false\n\
              Icon=modranth\n\
              Categories=Game;\n\
              StartupWMClass={WINDOW_ID}\n",
