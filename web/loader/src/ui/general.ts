@@ -117,7 +117,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
     })
     const title = 'When the Modrinth App updates'
     return setting(title, 'An app update can change what a feature relies on.', [], [
-      el(doc, 'div', { class: 'actions', attrs: { role: 'radiogroup', 'aria-label': title } }, radios.map((r) => r.row)),
+      el(doc, 'div', { class: 'column', attrs: { role: 'radiogroup', 'aria-label': title } }, radios.map((r) => r.row)),
     ], (model) => {
       for (const { mode, radio } of radios) radio.checked = mode === model.mode
     })
@@ -196,5 +196,5 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
     ]),
   ])
 
-  return [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate(), startOnce(), ...(first.readable ? [backup(), reset()] : []), problem(), project()]
+  return [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate(), startOnce(), ...(first.readable ? [backup()] : []), problem(), ...(first.readable ? [reset()] : []), project()]
 }

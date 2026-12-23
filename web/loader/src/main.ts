@@ -6,7 +6,7 @@ import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
 import { autoUpdate } from './auto-update.ts'
-import { features, modules } from './modules.ts'
+import { features, groups, modules } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
@@ -98,7 +98,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startedAt = now()
   const facts = readFacts(rawFacts, win)
   const store: Store = openStore(win)
-  const settings = readSettings(store, modules.map((m) => m.manifest))
+  const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset ?? 'no-ads')
   const wanted = { mode: settings.mode, modules: { ...settings.modules }, options: { ...settings.options } }
   const update = readUpdate(settings, facts.appVersion)
   const stats: LoaderStats = {
@@ -213,7 +213,7 @@ function run(win: Window, rawFacts: unknown): void {
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
-          extra: features[id]?.group !== 'removed',
+          extra: !groups[0]?.features.includes(id),
           view: s.entry.optionsView ?? null,
           clientCalls: [...(clientCalls ?? []), ...(clientRequests ?? [])],
         }
@@ -268,6 +268,7 @@ function run(win: Window, rawFacts: unknown): void {
   const getPage = () => page ??= createPage(win, {
     actions,
     features,
+    groups,
     autoUpdate: autoUpdate(win, rawFacts),
     note: null,
     openLink,

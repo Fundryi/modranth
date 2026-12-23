@@ -2,7 +2,7 @@ import type { ModuleOption } from '../api.ts'
 import type { FeatureInfo } from '../modules.ts'
 import { optionText, type OptionValue } from '../settings.ts'
 import { stateLine } from '../status.ts'
-import { el } from './dom.ts'
+import { el, icon } from './dom.ts'
 import type { PanelModule, PanelOption } from './panel.ts'
 
 const PROBLEM_TEXT = 'It is running, but something did not go as planned. Parts of it may be missing.'
@@ -88,7 +88,10 @@ export function createFeature(doc: Document, module: PanelModule, info: FeatureI
   const state = el(doc, 'span', { class: 'state', attrs: { id: id('state') } })
   const toggle = el(doc, 'button', { class: 'switch', attrs: { type: 'button', role: 'switch', 'aria-labelledby': id('name'), 'aria-describedby': `${id('state')} ${id('what')}` } })
   let on = module.on
-  toggle.addEventListener('click', () => actions.toggle(!on))
+  toggle.addEventListener('click', () => {
+    actions.toggle(!on)
+    if (on && module.options.length > 0) unfold(true)
+  })
 
   const facts: Array<[string, string]> = [
     ...(about.where ? [['Where', about.where] as [string, string]] : []),
@@ -96,6 +99,18 @@ export function createFeature(doc: Document, module: PanelModule, info: FeatureI
     ...(about.login ? [['Login', 'Needs your Modrinth account.'] as [string, string]] : []),
   ]
   const picture = info.picture ? pictureBox(doc, info.picture) : null
+
+  const more = el(doc, 'button', {
+    class: 'more',
+    attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': id('more') },
+    onClick: () => unfold(foldBox.hidden === true),
+  })
+  const moreText = el(doc, 'span')
+  more.append(moreText, icon(doc, 16, [['path', { d: 'M6 9l6 6 6-6' }]]))
+  const unfold = (open: boolean) => {
+    foldBox.hidden = !open
+    more.setAttribute('aria-expanded', String(open))
+  }
 
   const trouble = el(doc, 'p')
   const raw = el(doc, 'pre', { attrs: { id: id('details') } })
@@ -114,18 +129,22 @@ export function createFeature(doc: Document, module: PanelModule, info: FeatureI
   const values = (list: PanelOption[]) => Object.fromEntries(list.map((o) => [o.spec.id, optionText(o.value)]))
   const view = module.view?.render(doc, values(module.options), actions.option)
   const rows = view ? [] : module.options.map(({ spec }) => optionRow(doc, spec, (value) => actions.option(spec.id, value)))
-  const optionBox = el(doc, 'div', { class: 'below', attrs: { role: 'group', 'aria-label': `Options of ${module.title}` } }, view ? [view.element] : rows.map((r) => r.element))
+  const optionBox = el(doc, 'div', { class: 'options', attrs: { role: 'group', 'aria-label': `Options of ${module.title}` } }, view ? [view.element] : rows.map((r) => r.element))
+
+  const factList = el(doc, 'dl', { class: 'facts' }, facts.flatMap(([name, text]) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text })]))
+  const foldBox = el(doc, 'div', { class: 'below', attrs: { id: id('more') } }, [optionBox, factList])
+  foldBox.hidden = true
 
   const element = el(doc, 'article', { class: picture ? 'feature card pictured' : 'feature card', attrs: { 'aria-labelledby': id('name'), 'data-feature': module.id } }, [
     ...(picture ? [picture] : []),
     el(doc, 'div', { class: 'about' }, [
       el(doc, 'div', { class: 'name' }, [heading, state]),
       el(doc, 'p', { text: what, attrs: { id: id('what') } }),
-      ...(facts.length > 0 ? [el(doc, 'dl', { class: 'facts' }, facts.flatMap(([name, text]) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text })]))] : []),
+      more,
     ]),
     toggle,
     troubleBox,
-    optionBox,
+    foldBox,
   ])
 
   return {
@@ -152,6 +171,9 @@ export function createFeature(doc: Document, module: PanelModule, info: FeatureI
       if (details.hidden) raw.hidden = true
       setText(raw, lines.join('\n'))
       optionBox.hidden = !on || next.options.length === 0
+      setText(moreText, optionBox.hidden ? 'More' : 'Options')
+      more.setAttribute('aria-label', `${moreText.textContent}: ${module.title}`)
+      more.hidden = optionBox.hidden && facts.length === 0
       for (const row of rows) {
         const option = next.options.find((o) => o.spec.id === row.id)
         if (option) row.update(option.value)

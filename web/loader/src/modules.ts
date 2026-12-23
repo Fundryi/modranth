@@ -67,40 +67,49 @@ import snowCss from '../../modules/snow/snow.css'
 
 declare const MODRANTH_PICTURES: Record<string, string> | undefined
 
-export type GroupId = 'removed' | 'project' | 'browse' | 'look'
-
 export interface FeatureInfo {
-  group: GroupId
   about: { what: string; where: string; network: string | null; login: boolean }
   picture: string | null
 }
 
-export const GROUPS: Array<{ id: GroupId; title: string; text: string }> = [
-  { id: 'removed', title: 'Removed from the app', text: 'Ads, offers and prompts that disappear. This only changes what you see, your account stays as it is.' },
-  { id: 'project', title: 'Project page', text: 'More on the page of a mod, modpack or any other project.' },
-  { id: 'browse', title: 'Browsing and inbox', text: 'Find projects faster and see what is new.' },
-  { id: 'look', title: 'Look', text: 'Colors and effects for the whole app.' },
+export interface FeatureGroup {
+  id: string
+  title: string
+  text: string
+  features: string[]
+}
+
+export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
+  { about: adsAbout, manifest: adsManifest as ModuleManifest, code: adsCode, stylesheets: { 'pin.css': adsPinCss, 'ipc-css.css': adsIpcCss } },
+  { about: plusAbout, manifest: plusManifest as ModuleManifest, code: plusCode, stylesheets: { 'links.css': plusCss } },
+  { about: hostingAbout, manifest: hostingManifest as ModuleManifest, code: hostingCode, stylesheets: { 'hosting.css': hostingCss } },
+  { about: nagsAbout, manifest: nagsManifest as ModuleManifest, code: nagsCode, stylesheets: { 'nags.css': nagsCss } },
+  { about: newsAbout, manifest: newsManifest as ModuleManifest, code: newsCode, stylesheets: { 'news.css': newsCss } },
+  { about: themesAbout, manifest: themesManifest as ModuleManifest, code: themesCode, stylesheets: {}, optionsView: { css: OPTIONS_CSS, render: renderOptions } },
+  { about: galleryAbout, manifest: galleryManifest as ModuleManifest, code: galleryCode, stylesheets: { 'banner.css': galleryCss } },
+  { about: dependenciesAbout, manifest: dependenciesManifest as ModuleManifest, code: dependenciesCode, stylesheets: { 'dependencies.css': dependenciesCss } },
+  { about: searchAbout, manifest: searchManifest as ModuleManifest, code: searchCode, stylesheets: { 'quick-search.css': searchCss } },
+  { about: notificationsAbout, manifest: notificationsManifest as ModuleManifest, code: notificationsCode, stylesheets: { 'notifications.css': notificationsCss } },
+  { about: cardsAbout, manifest: cardsManifest as ModuleManifest, code: cardsCode, stylesheets: { 'cards.css': cardsCss } },
+  { about: activityAbout, manifest: activityManifest as ModuleManifest, code: activityCode, stylesheets: { 'activity.css': activityCss } },
+  { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
+  { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
+  { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
+  { about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: { 'snow.css': snowCss } },
 ]
 
-export const modules: Array<ModuleEntry & Omit<FeatureInfo, 'picture'>> = [
-  { group: 'removed', about: adsAbout, manifest: adsManifest as ModuleManifest, code: adsCode, stylesheets: { 'pin.css': adsPinCss, 'ipc-css.css': adsIpcCss } },
-  { group: 'removed', about: plusAbout, manifest: plusManifest as ModuleManifest, code: plusCode, stylesheets: { 'links.css': plusCss } },
-  { group: 'removed', about: hostingAbout, manifest: hostingManifest as ModuleManifest, code: hostingCode, stylesheets: { 'hosting.css': hostingCss } },
-  { group: 'removed', about: nagsAbout, manifest: nagsManifest as ModuleManifest, code: nagsCode, stylesheets: { 'nags.css': nagsCss } },
-  { group: 'removed', about: newsAbout, manifest: newsManifest as ModuleManifest, code: newsCode, stylesheets: { 'news.css': newsCss } },
-  { group: 'look', about: themesAbout, manifest: themesManifest as ModuleManifest, code: themesCode, stylesheets: {}, optionsView: { css: OPTIONS_CSS, render: renderOptions } },
-  { group: 'project', about: galleryAbout, manifest: galleryManifest as ModuleManifest, code: galleryCode, stylesheets: { 'banner.css': galleryCss } },
-  { group: 'project', about: dependenciesAbout, manifest: dependenciesManifest as ModuleManifest, code: dependenciesCode, stylesheets: { 'dependencies.css': dependenciesCss } },
-  { group: 'browse', about: searchAbout, manifest: searchManifest as ModuleManifest, code: searchCode, stylesheets: { 'quick-search.css': searchCss } },
-  { group: 'browse', about: notificationsAbout, manifest: notificationsManifest as ModuleManifest, code: notificationsCode, stylesheets: { 'notifications.css': notificationsCss } },
-  { group: 'project', about: cardsAbout, manifest: cardsManifest as ModuleManifest, code: cardsCode, stylesheets: { 'cards.css': cardsCss } },
-  { group: 'project', about: activityAbout, manifest: activityManifest as ModuleManifest, code: activityCode, stylesheets: { 'activity.css': activityCss } },
-  { group: 'project', about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
-  { group: 'browse', about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
-  { group: 'project', about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
-  { group: 'look', about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: { 'snow.css': snowCss } },
+const ORDER: FeatureGroup[] = [
+  { id: 'ads', title: 'Ads and offers', text: 'What the app advertises and asks for. This only changes what you see, your account stays as it is.', features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
+  { id: 'look', title: 'Look', text: 'Colors and pictures.', features: ['themes', 'gallery-background'] },
+  { id: 'project', title: 'Project pages', text: 'More on the page of a mod, modpack or any other project.', features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
+  { id: 'account', title: 'Your account', text: 'For everyone who is signed in to Modrinth.', features: ['notifications', 'quick-actions'] },
+  { id: 'extras', title: 'Extras', text: 'Small things that are nice to have.', features: ['quick-search', 'snow'] },
 ]
+
+const unlisted = modules.map((m) => m.manifest.id).filter((id) => !ORDER.some((g) => g.features.includes(id)))
+
+export const groups: FeatureGroup[] = ORDER.map((g) => (g.id === 'extras' ? { ...g, features: [...g.features, ...unlisted] } : g))
 
 const pictures = typeof MODRANTH_PICTURES === 'undefined' ? {} : MODRANTH_PICTURES
 
-export const features: Record<string, FeatureInfo> = Object.fromEntries(modules.map(({ manifest, group, about }) => [manifest.id, { group, about, picture: pictures[manifest.id] ?? null }]))
+export const features: Record<string, FeatureInfo> = Object.fromEntries(modules.map(({ manifest, about }) => [manifest.id, { about, picture: pictures[manifest.id] ?? null }]))

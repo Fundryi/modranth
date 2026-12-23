@@ -1,19 +1,21 @@
 import type { Os } from '../api.ts'
 import type { AutoUpdate } from '../auto-update.ts'
-import { GROUPS, type FeatureInfo } from '../modules.ts'
+import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { createHost, el, icon } from './dom.ts'
 import { createFeature, setText, troubleText, type FeatureCard } from './feature.ts'
+import { createChoice } from './choice.ts'
 import { createGeneral, linkButton, NEWEST_VERSION, type OpenLink } from './general.ts'
 import { PAGE_CSS } from './page-css.ts'
 import { PAGE_PATH } from './place.ts'
 import type { PanelActions } from './panel.ts'
 
 const ALL = 'all'
-const GENERAL = { id: 'general', title: 'General', text: 'How modranth itself behaves.' }
+const GENERAL = { id: 'modranth', title: 'modranth itself', text: 'Updates, moving your settings, and help when something is wrong.' }
 
 export interface PageSpec {
   actions: PanelActions
   features: Record<string, FeatureInfo>
+  groups: FeatureGroup[]
   autoUpdate: AutoUpdate | null
   note: string | null
   openLink: OpenLink
@@ -38,10 +40,10 @@ export function createPage(win: Window, spec: PageSpec): Page {
   let tab = new URLSearchParams(win.location.search).get('tab') ?? ALL
   let target: string | null = null
 
-  const cards = first.modules.flatMap((module): Array<FeatureCard & { group: string }> => {
+  const cards = first.modules.flatMap((module): FeatureCard[] => {
     const info = spec.features[module.id]
     if (!info) return []
-    const card = createFeature(doc, module, info, {
+    return [createFeature(doc, module, info, {
       toggle(on) {
         actions.setModule(module.id, on)
         refresh()
@@ -50,13 +52,14 @@ export function createPage(win: Window, spec: PageSpec): Page {
         actions.setOption(module.id, id, value)
         refresh()
       },
-    })
-    return [{ ...card, group: info.group }]
+    })]
   })
+  const choice = createChoice(doc, actions, () => refresh())
   const general = createGeneral(win, spec, () => refresh())
 
-  const groups = [...GROUPS, GENERAL].map(({ id, title, text }) => {
-    const items = id === GENERAL.id ? general : cards.filter((c) => c.group === id)
+  const groups = [...spec.groups, { ...GENERAL, features: [] as string[] }].map(({ id, title, text, features }) => {
+    const items: Array<{ element: HTMLElement; words: string }> = id === GENERAL.id ? general : features.flatMap((f) => cards.find((c) => c.id === f) ?? [])
+    if (id === spec.groups[0]?.id) items.unshift(choice)
     const element = el(doc, 'section', { class: 'group', attrs: { 'aria-labelledby': `group-${id}` } }, [
       el(doc, 'div', {}, [el(doc, 'h2', { text: title, attrs: { id: `group-${id}` } }), el(doc, 'p', { class: 'quiet', text })]),
       ...items.map((i) => i.element),
@@ -172,7 +175,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
   const reveal = (id: string) => {
     const card = cards.find((c) => c.id === id)
     if (!card) return
-    if (search.value !== '' || (tab !== ALL && tab !== card.group)) choose(ALL)
+    if (search.value !== '' || (tab !== ALL && card.element.hidden)) choose(ALL)
     card.element.scrollIntoView({ block: 'center' })
     card.heading.focus({ preventScroll: true })
     card.element.classList.remove('found')
@@ -203,7 +206,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
     setText(barText, 'Saved. A reload of the app applies your changes.')
     setText(barButton, model.primary ?? '')
     for (const module of model.modules) cards.find((c) => c.id === module.id)?.update(module)
-    for (const setting of general) setting.update(model)
+    for (const setting of [choice, ...general]) setting.update(model)
   }
 
   return {

@@ -18,12 +18,13 @@ select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 .link:hover{color:var(--m-brand)}
 .card{background:var(--m-raised);border:1px solid var(--m-line);border-radius:var(--m-radius-l)}
 
-.status{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:.25rem .75rem;padding:1rem}
+.status{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:.25rem .625rem}
 .status>svg{margin-top:.125rem;color:var(--m-brand)}
-.status.warn{border-color:var(--m-warn)}
+.status.warn{padding:1rem;background:var(--m-raised);border:1px solid var(--m-warn);border-radius:var(--m-radius-l)}
 .status.warn>svg{color:var(--m-warn)}
 .status .text{display:flex;flex-direction:column;gap:.375rem;min-width:0}
-.status .headline{font-weight:600;color:var(--m-strong)}
+.status .headline{color:var(--m-text)}
+.status.warn .headline{font-weight:600;color:var(--m-strong)}
 .status ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem;list-style:none}
 
 .tools{display:flex;flex-direction:column;gap:.75rem}
@@ -56,11 +57,16 @@ select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid va
 .state.good::before{background:var(--m-brand)}
 .state.warn{color:var(--m-warn)}
 .state.warn::before{background:var(--m-warn)}
-.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.125rem .75rem;margin-top:.25rem;font-size:.875rem;color:var(--m-quiet)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.125rem .75rem;font-size:.875rem;color:var(--m-quiet)}
 .below{grid-column:1/-1;display:flex;flex-direction:column;gap:.75rem;padding-top:.875rem;border-top:1px solid var(--m-line)}
 .trouble{align-items:flex-start;gap:.375rem;font-size:.875rem}
 pre{align-self:stretch;margin:0;padding:.625rem .75rem;border-radius:var(--m-radius-s);background:var(--m-page);color:var(--m-text);font:.8125rem/1.5 var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
 .below .themes{margin-top:0}
+.options{display:flex;flex-direction:column;gap:.75rem}
+.more{display:inline-flex;align-items:center;gap:.25rem;align-self:flex-start;margin-top:.25rem;padding:.125rem 0;border-radius:4px;font-size:.875rem;font-weight:500;color:var(--m-quiet)}
+.more:hover{color:var(--m-strong)}
+.more svg{transition:transform 120ms}
+.more[aria-expanded="true"] svg{transform:rotate(180deg)}
 
 .switch{position:relative;flex:none;align-self:start;width:3rem;height:1.5rem;border-radius:.75rem;background:var(--m-control);box-shadow:inset 0 0 0 1px var(--m-line);transition:background-color 120ms}
 .switch::after{content:"";position:absolute;top:.25rem;left:.25rem;width:1rem;height:1rem;border-radius:50%;background:var(--m-quiet);transition:transform 120ms}
@@ -86,12 +92,21 @@ pre{align-self:stretch;margin:0;padding:.625rem .75rem;border-radius:var(--m-rad
 .setting .row>:first-child{min-width:0}
 .setting .row>.btn,.setting .row>.actions{flex:none}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.choices .option{width:auto;padding:.875rem 1rem;border-radius:var(--m-radius-m);box-shadow:inset 0 0 0 1px var(--m-line);font-size:.875rem;line-height:1.45}
+.choices .option:hover{background:var(--m-control)}
+.choices .option:has(input:checked){box-shadow:inset 0 0 0 2px var(--m-brand)}
+.choices b{margin-bottom:.125rem;font-size:1rem}
+.column{display:flex;flex-direction:column;gap:.5rem}
 .links{gap:.375rem 1.25rem}
 textarea{min-height:7rem;padding:.625rem .75rem;border-radius:var(--m-radius-s);resize:vertical;font-family:var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);font-size:.8125rem}
 
 .bar{position:sticky;bottom:0;z-index:1;margin-top:auto;padding:.75rem 1.5rem;background:var(--m-raised);border-top:1px solid var(--m-line)}
 .bar>div{display:flex;align-items:center;justify-content:space-between;gap:1rem;max-width:65rem;margin:0 auto;color:var(--m-strong)}
 
+@container (max-width:46rem){
+.choices{grid-template-columns:minmax(0,1fr)}
+}
 @container (max-width:40rem){
 .inner{padding:1rem}
 .feature.pictured{grid-template-columns:minmax(0,1fr) auto}
@@ -103,6 +118,6 @@ textarea{min-height:7rem;padding:.625rem .75rem;border-radius:var(--m-radius-s);
 .setting .row:not(.keep){flex-direction:column}
 .bar{padding:.75rem 1rem}
 }
-@media (prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}.feature.found{animation:none;outline:2px solid var(--m-brand)}}
+@media (prefers-reduced-motion:reduce){.switch,.switch::after,.more svg{transition:none}.feature.found{animation:none;outline:2px solid var(--m-brand)}}
 @media (forced-colors:active){.switch{border:1px solid ButtonText}.switch::after{background:ButtonText}.switch[aria-checked="true"]::after{background:Highlight}}
 `
