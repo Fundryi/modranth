@@ -211,7 +211,7 @@ fn with_download(text: &str, downloaded: bool) -> String {
 }
 
 fn ask_uninstall(state: &State) -> Page {
-    let removed = runs(state).then_some(state.preset);
+    let removed = runs(state).then(|| drawn_as(state.preset));
     Page {
         drawing: leaving(state),
         headline: texts::ASK_UNINSTALL.into(),
