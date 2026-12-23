@@ -30,8 +30,13 @@ web/modules/quick-search/tags.ts
 
 web/modules/quick-search/palette.ts
   From: src/components/header/QuickSearch.vue
-  Commit: 1d4b0994f447d6869043612e96382e6cb8eaca08
-  Changed 2026-12-21: plain DOM instead of Vue; project results added; sort, licence and environment filters removed
+  Commit: a08ab9bc45d87ebd8839ec57ce5f8ff1da66509f
+  Changed 2026-12-23: plain DOM instead of Vue; project results added; sort, licence and environment filters removed
+
+web/modules/quick-search/quick-search.css
+  From: src/components/header/QuickSearch.vue
+  Commit: a08ab9bc45d87ebd8839ec57ce5f8ff1da66509f
+  Changed 2026-12-23: only the border of the selected row, in the colors of the app
 
 web/modules/dependencies/index.ts
   From: src/components/sidebar/dependencies/DependencySidebar.vue
