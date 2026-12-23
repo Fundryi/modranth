@@ -1,9 +1,11 @@
-import type { ModuleOption } from './api.ts'
-import type { OptionValue } from './settings.ts'
+import { savedLayout } from '../../modules/sidebar-layout/layout.ts'
+import type { ModuleOption, SavedSetting } from './api.ts'
+import { openStore, optionKey, type OptionValue, type Store } from './settings.ts'
 import type { Mode, PanelActions, PanelModel } from './ui/panel.ts'
 
 const FORMAT = 1
 const MAX_LENGTH = 64 * 1024
+const SAVED: SavedSetting[] = [savedLayout]
 
 export type BackupSource = Pick<PanelModel, 'mode' | 'readable'> & {
   modules: Pick<PanelModel['modules'][number], 'id' | 'on' | 'options'>[]
@@ -38,15 +40,27 @@ function fits(spec: ModuleOption, value: unknown): value is OptionValue {
   return typeof value === 'boolean'
 }
 
-export function exportSettings(source: BackupSource): string {
-  const modules = Object.fromEntries(source.modules.map((m) => [m.id, {
-    on: m.on,
-    options: Object.fromEntries(m.options.map((o) => [o.spec.id, o.value])),
-  }]))
+function savedValue(setting: SavedSetting, store: Pick<Store, 'get'>): unknown {
+  try {
+    return setting.read(JSON.parse(store.get(optionKey(setting.module, setting.key)) ?? 'null'))?.value ?? setting.default
+  } catch {
+    return setting.default
+  }
+}
+
+export function exportSettings(source: BackupSource, store: Pick<Store, 'get'> = openStore(window)): string {
+  const modules = Object.fromEntries(source.modules.map((m) => {
+    const saved = SAVED.filter((s) => s.module === m.id)
+    return [m.id, {
+      on: m.on,
+      options: Object.fromEntries(m.options.map((o) => [o.spec.id, o.value])),
+      ...(saved.length ? { saved: Object.fromEntries(saved.map((s) => [s.key, savedValue(s, store)])) } : {}),
+    }]
+  }))
   return JSON.stringify({ modranth: FORMAT, mode: source.mode, modules }, null, 2)
 }
 
-export function readImport(text: string, source: BackupSource): ImportResult {
+export function readImport(text: string, source: BackupSource, store: Pick<Store, 'get'> = openStore(window)): ImportResult {
   if (!source.readable) return { error: 'storage' }
   if (text.length > MAX_LENGTH) return { error: 'too long' }
   const trimmed = text.trim()
@@ -82,6 +96,15 @@ export function readImport(text: string, source: BackupSource): ImportResult {
           const option = module.options.find((o) => o.spec.id === optionId)
           if (!option || !fits(option.spec, optionValue)) ignored++
           else if (optionValue !== option.value) changes.push({ kind: 'option', module: module.id, option: option.spec.id, value: optionValue })
+        }
+      } else if (key === 'saved' && isRecord(value)) {
+        for (const [savedKey, savedEntry] of Object.entries(value)) {
+          const setting = SAVED.find((s) => s.module === module.id && s.key === savedKey)
+          const read = setting?.read(savedEntry)
+          ignored += read ? read.ignored : 1
+          if (!setting || !read) continue
+          const next = JSON.stringify(read.value)
+          if (next !== JSON.stringify(savedValue(setting, store))) changes.push({ kind: 'option', module: module.id, option: setting.key, value: next })
         }
       } else ignored++
     }

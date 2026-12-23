@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { applyImport, exportSettings, readImport, type BackupSource } from '../src/backup.ts'
+import { applyImport, exportSettings as exportFrom, readImport as readFrom, type BackupSource } from '../src/backup.ts'
+
+let layout: string | null = null
+const store = { get: (key: string) => (key === 'modranth:module:sidebar-layout:layout' ? layout : null) }
+const exportSettings = (from: BackupSource) => exportFrom(from, store)
+const readImport = (text: string, from: BackupSource) => readFrom(text, from, store)
 
 const source = (): BackupSource => ({
   mode: 'auto',
   readable: true,
   modules: [
     { id: 'plain', on: true, options: [] },
+    { id: 'sidebar-layout', on: true, options: [] },
     {
       id: 'full',
       on: false,
@@ -41,6 +47,23 @@ test('valid values become changes and reach only the three setters', () => {
 test('unknown names and values of the wrong kind are counted and left out', () => {
   const modules = '{"__proto__":{"on":true},"constructor":{"on":true},"gone":{"on":true},"plain":{"on":"off","later":1},"full":{"options":{"flag":"on","pick":"c","tint":"red;}<b>","toString":true}}}'
   assert.deepEqual(readImport(`{"modranth":1,"safeMode":true,"mode":"never","modules":${modules}}`, source()), { changes: [], ignored: 11 })
+})
+
+test('the card layout is exported, and only known cards are taken from a text', (t) => {
+  t.after(() => { layout = null })
+  const saved = (value: unknown, key = 'layout') => file({ 'sidebar-layout': { saved: { [key]: value } } })
+  const change = (value: string) => ({ kind: 'option', module: 'sidebar-layout', option: 'layout', value })
+  const arranged = '{"order":["project-cards-tools","dependencies-card"],"hidden":["project-cards-modpacks"]}'
+  const plain = exportSettings(source())
+  layout = arranged
+  const text = exportSettings(source())
+  assert.deepEqual(readImport(text, source()), { changes: [], ignored: 0 })
+  assert.deepEqual(readImport(plain, source()), { changes: [change('{"order":[],"hidden":[]}')], ignored: 0 })
+  layout = null
+  assert.deepEqual(readImport(text, source()), { changes: [change(arranged)], ignored: 0 })
+  assert.deepEqual(readImport(saved({ order: ['dependencies-card', 'dependencies-card', '"]{}'], hidden: [] }), source()), { changes: [change('{"order":["dependencies-card"],"hidden":[]}')], ignored: 1 })
+  for (const bad of [null, 'x', [], { order: [] }, { order: [1], hidden: [] }]) assert.deepEqual(readImport(saved(bad), source()), { changes: [], ignored: 1 })
+  assert.deepEqual(readImport(saved([], 'recent'), source()), { changes: [], ignored: 1 })
 })
 
 test('text that is not a settings export is refused as a whole', () => {
