@@ -1,0 +1,266 @@
+import { Theme } from "theme.slint";
+
+export global Keyboard {
+    in-out property <bool> used;
+}
+
+export component Ring inherits Rectangle {
+    in property <length> around: Theme.round;
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-radius: root.around + 3px;
+        border-width: 2px;
+        border-color: Theme.colors.ring;
+    }
+}
+
+component Pressable inherits Rectangle {
+    in property <string> label;
+    in property <color> label-color;
+    in property <int> label-weight: 400;
+    in property <length> label-size: Theme.text-size;
+    in property <length> label-edge: Theme.small-gap;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+
+    forward-focus: scope;
+    border-radius: Theme.round;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: Theme.quick; }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Keyboard.used = false;
+            root.clicked();
+        }
+    }
+    scope := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                if (!event.repeat) {
+                    root.clicked();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        focus-changed-event(reason) => {
+            if (self.has-focus && reason == FocusReason.tab-navigation) {
+                Keyboard.used = true;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: root.label-edge;
+        padding-right: root.label-edge;
+        Text {
+            text: root.label;
+            color: root.label-color;
+            font-size: root.label-size;
+            font-weight: root.label-weight;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    if scope.has-focus && Keyboard.used: Ring { }
+}
+
+export component MainButton inherits Pressable {
+    height: Theme.main-height;
+    background: self.hovered ? Theme.colors.accent-hover : Theme.colors.accent;
+    label-color: Theme.colors.on-accent;
+    label-weight: Theme.strong;
+}
+
+export component QuietButton inherits Pressable {
+    height: Theme.quiet-height;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    background: self.hovered ? Theme.colors.raised-hover : Theme.colors.raised;
+    border-width: 1px;
+    border-color: Theme.colors.line;
+    label-color: Theme.colors.text;
+}
+
+export component TextButton inherits Pressable {
+    height: Theme.footer-height;
+    label-color: self.hovered ? Theme.colors.text : Theme.colors.soft-text;
+    label-size: Theme.small-size;
+    label-edge: 0px;
+}
+
+export component QuietSwitch inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    callback toggled();
+
+    forward-focus: scope;
+    height: Theme.quiet-height;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Keyboard.used = false;
+            root.toggled();
+        }
+    }
+    scope := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                if (!event.repeat) {
+                    root.toggled();
+                }
+                return accept;
+            }
+            return reject;
+        }
+        focus-changed-event(reason) => {
+            if (self.has-focus && reason == FocusReason.tab-navigation) {
+                Keyboard.used = true;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.gap;
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: Theme.colors.soft-text;
+            font-size: Theme.text-size;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: root.on ? Theme.colors.accent : Theme.colors.soft-text;
+                background: root.on ? Theme.colors.accent : transparent;
+                animate background { duration: Theme.quick; }
+                Rectangle {
+                    x: root.on ? 19px : 3px;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 7px;
+                    background: root.on ? Theme.colors.on-accent : Theme.colors.soft-text;
+                    animate x { duration: Theme.quick; }
+                }
+            }
+        }
+    }
+    if scope.has-focus && Keyboard.used: Ring { }
+}
+
+export struct Choice {
+    title: string,
+    detail: string,
+}
+
+export component ChoiceList inherits Rectangle {
+    in property <string> label;
+    in property <[Choice]> choices;
+    in-out property <int> selected;
+
+    forward-focus: scope;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+
+    VerticalLayout {
+        spacing: Theme.small-gap;
+        for choice[index] in root.choices: Rectangle {
+            height: row.min-height;
+            border-radius: Theme.round;
+            border-width: index == root.selected ? 2px : 1px;
+            border-color: index == root.selected ? Theme.colors.accent : Theme.colors.line;
+            background: touch.has-hover ? Theme.colors.raised-hover : Theme.colors.raised;
+            accessible-role: radio-button;
+            accessible-label: choice.title + ", " + choice.detail;
+            accessible-checkable: true;
+            accessible-checked: index == root.selected;
+            accessible-action-default => { root.selected = index; }
+
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    Keyboard.used = false;
+                    root.selected = index;
+                    scope.focus();
+                }
+            }
+            row := VerticalLayout {
+                padding: 12px;
+                spacing: 2px;
+                Text {
+                    text: choice.title;
+                    color: Theme.colors.text;
+                    font-size: Theme.text-size;
+                    font-weight: Theme.strong;
+                    accessible-role: none;
+                }
+                Text {
+                    text: choice.detail;
+                    color: Theme.colors.soft-text;
+                    font-size: Theme.small-size;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+            if scope.has-focus && Keyboard.used && index == root.selected: Ring { }
+        }
+    }
+    scope := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) {
+                root.selected = min(root.selected + 1, root.choices.length - 1);
+                Keyboard.used = true;
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.selected = max(root.selected - 1, 0);
+                Keyboard.used = true;
+                return accept;
+            }
+            return reject;
+        }
+        focus-changed-event(reason) => {
+            if (self.has-focus && reason == FocusReason.tab-navigation) {
+                Keyboard.used = true;
+            }
+        }
+    }
+}
+
+export component WorkingBar inherits Rectangle {
+    property <float> turn: mod(animation-tick(), 1600ms) / 1600ms;
+    height: 4px;
+    border-radius: 2px;
+    background: Theme.colors.line;
+    clip: true;
+    accessible-role: progress-indicator;
+    Rectangle {
+        width: 35%;
+        x: Theme.motion ? -self.width + (parent.width + self.width) * root.turn : 0px;
+        border-radius: 2px;
+        background: Theme.colors.accent;
+    }
+}

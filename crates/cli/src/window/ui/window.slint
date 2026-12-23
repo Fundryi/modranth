@@ -1,0 +1,265 @@
+import { Theme, Colors } from "theme.slint";
+import { Symbol, SymbolBadge } from "icons.slint";
+import { MainButton, QuietButton, TextButton, QuietSwitch, Choice, ChoiceList, WorkingBar, Keyboard } from "parts.slint";
+
+export { Theme, Colors }
+
+export enum Action {
+    none,
+    check-again,
+    choose,
+    install,
+    update,
+    repair,
+    turn-on,
+    turn-off,
+    ask-uninstall,
+    uninstall,
+    open-app,
+    cancel,
+    copy-report,
+    overview,
+    close,
+}
+
+export struct Press {
+    label: string,
+    action: Action,
+}
+
+export struct Fact {
+    label: string,
+    value: string,
+}
+
+export struct Page {
+    symbol: Symbol,
+    headline: string,
+    text: string,
+    notes: string,
+    facts: [Fact],
+    choices: [Choice],
+    working: bool,
+    main: Press,
+    quiet: [Press],
+    escape: Action,
+    has-switch: bool,
+    switch-on: bool,
+    report-below: bool,
+}
+
+export component MainWindow inherits Window {
+    in property <Page> page;
+    in property <string> product;
+    in property <string> switch-label;
+    in property <string> report-label;
+    in property <string> copied-label;
+    property <bool> copied;
+    in-out property <int> selected;
+    callback act(Action);
+    callback switch-auto-update();
+
+    title: "modranth";
+    icon: @image-url("icon.png");
+    background: Theme.colors.ground;
+    default-font-family: Theme.font;
+    default-font-size: Theme.text-size;
+    preferred-width: Theme.window-width;
+    preferred-height: Theme.window-height;
+    min-width: 340px;
+    min-height: 260px;
+
+    public function focus-main() {
+        main.focus();
+    }
+    public function focus-page() {
+        keys.focus();
+    }
+    public function show-top() {
+        scroll.content-y = 0px;
+    }
+    public function copy(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+        clipboard.text = "";
+        root.copied = true;
+        copied-time.restart();
+    }
+    copied-time := Timer {
+        interval: 2.5s;
+        running: root.copied;
+        triggered => { root.copied = false; }
+    }
+    clipboard := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        accessible-role: none;
+    }
+    function scroll-by(distance: length) {
+        scroll.content-y = min(0px, max(scroll.height - scroll.content-height, scroll.content-y - distance));
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.page.escape != Action.none) {
+                root.act(root.page.escape);
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.selected = max(0, min(root.selected + 1, root.page.choices.length - 1));
+                root.scroll-by(40px);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.selected = max(0, root.selected - 1);
+                root.scroll-by(-40px);
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.scroll-by(scroll.height);
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.scroll-by(-scroll.height);
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            Rectangle {
+                vertical-stretch: 1;
+                scroll := Flickable {
+                    content-width: self.width;
+                    content-height: content.preferred-height;
+                    content := VerticalLayout {
+                        padding: Theme.edge;
+                        padding-bottom: Theme.gap;
+                        spacing: Theme.gap;
+                        alignment: start;
+
+                        HorizontalLayout {
+                            alignment: start;
+                            SymbolBadge {
+                                symbol: root.page.symbol;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: Theme.small-gap;
+                            Text {
+                                text: root.page.headline;
+                                color: Theme.colors.text;
+                                font-size: Theme.headline-size;
+                                font-weight: Theme.strong;
+                                wrap: word-wrap;
+                                accessible-live-region: polite;
+                            }
+                            if root.page.text != "": Text {
+                                text: root.page.text;
+                                color: Theme.colors.soft-text;
+                                font-size: Theme.text-size;
+                                wrap: word-wrap;
+                                accessible-live-region: polite;
+                            }
+                        }
+                        if root.page.working: WorkingBar {
+                            accessible-label: root.page.headline;
+                        }
+                        if root.page.facts.length > 0: Rectangle {
+                            background: Theme.colors.raised;
+                            border-radius: Theme.round;
+                            border-width: 1px;
+                            border-color: Theme.colors.line;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: Theme.small-gap;
+                                for fact in root.page.facts: HorizontalLayout {
+                                    spacing: Theme.gap;
+                                    Text {
+                                        text: fact.label;
+                                        color: Theme.colors.soft-text;
+                                        width: 104px;
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: fact.value;
+                                        color: Theme.colors.text;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                        if root.page.choices.length > 0: ChoiceList {
+                            label: root.page.headline;
+                            choices: root.page.choices;
+                            selected <=> root.selected;
+                        }
+                        if root.page.notes != "": Text {
+                            text: root.page.notes;
+                            color: Theme.colors.text;
+                            font-size: Theme.text-size;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                if scroll.content-height > scroll.height: Rectangle {
+                    x: parent.width - 8px;
+                    y: -scroll.content-y / scroll.content-height * scroll.height;
+                    width: 4px;
+                    height: scroll.height / scroll.content-height * scroll.height;
+                    border-radius: 2px;
+                    background: Theme.colors.soft-text;
+                }
+            }
+
+            VerticalLayout {
+                padding-left: Theme.edge;
+                padding-right: Theme.edge;
+                padding-top: Theme.small-gap;
+                main := MainButton {
+                    visible: root.page.main.label != "";
+                    height: self.visible ? Theme.main-height : 0px;
+                    label: root.page.main.label;
+                    clicked => { root.act(root.page.main.action); }
+                }
+                if root.page.quiet.length > 0: HorizontalLayout {
+                    padding-top: root.page.main.label != "" ? 12px : 0px;
+                    spacing: Theme.small-gap;
+                    for press in root.page.quiet: QuietButton {
+                        label: press.action == Action.copy-report && root.copied ? root.copied-label : press.label;
+                        clicked => { root.act(press.action); }
+                    }
+                }
+                if root.page.has-switch: VerticalLayout {
+                    padding-top: Theme.small-gap;
+                    QuietSwitch {
+                        label: root.switch-label;
+                        on: root.page.switch-on;
+                        toggled => { root.switch-auto-update(); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding: Theme.gap;
+                padding-left: Theme.edge;
+                padding-right: Theme.edge;
+                spacing: Theme.gap;
+                Text {
+                    text: root.product;
+                    color: Theme.colors.soft-text;
+                    font-size: Theme.small-size;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    height: Theme.footer-height;
+                    horizontal-stretch: 1;
+                }
+                if !root.page.report-below: TextButton {
+                    label: root.copied ? root.copied-label : root.report-label;
+                    clicked => { root.act(Action.copy-report); }
+                }
+            }
+        }
+    }
+}
