@@ -16,7 +16,7 @@ use crate::files::{
 use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
 use crate::record::{self, Placed, Record};
-use crate::release::{BUNDLE, HOOK, VERSION, is_newer};
+use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::update;
 
 pub const BUNDLE_FILE: &str = "modranth.js";
@@ -84,6 +84,7 @@ struct Plan {
     app: AppInfo,
     old: Option<Record>,
     installed: Option<String>,
+    library: &'static [u8],
     first_preset: Option<Preset>,
     hook: Part,
     bundle: Part,
@@ -96,22 +97,28 @@ impl Plan {
     fn new(options: &Options, app: AppInfo) -> Result<Self, Failure> {
         let home = &options.home;
         let old = Record::read(home);
-        let hook_arch = platform::architecture(HOOK).ok_or_else(|| {
-            Failure::new(
+        let libraries: Vec<(&str, &'static [u8])> = HOOKS
+            .iter()
+            .filter_map(|library| Some((platform::architecture(library)?, *library)))
+            .collect();
+        if libraries.is_empty() {
+            return Err(Failure::new(
                 Code::ReleaseFiles,
                 "This program is incomplete: the parts to install are not in it. Download it again.",
-            )
-        })?;
+            ));
+        }
         let app_arch = platform::app_architecture(&app.path)?;
-        if app_arch != Some(hook_arch) {
+        let Some(&(_, library)) = libraries.iter().find(|(arch, _)| Some(*arch) == app_arch) else {
+            let known: Vec<&str> = libraries.iter().map(|(arch, _)| *arch).collect();
             return Err(Failure::new(
                 Code::Architecture,
                 format!(
-                    "This program is for {hook_arch}, the installed app is {}. Nothing was changed.",
+                    "This program is for {}, the installed app is {}. Nothing was changed.",
+                    known.join(" and "),
                     or_unknown(app_arch)
                 ),
             ));
-        }
+        };
         if let Some(old) = &old
             && !platform::same_path(&old.app, &app.path)
             && old.app.exists()
@@ -143,7 +150,8 @@ impl Plan {
             Action::Place
         };
         Ok(Self {
-            hook: Part::file("the file that loads modranth", &hook_path, HOOK)?,
+            hook: Part::file("the file that loads modranth", &hook_path, library)?,
+            library,
             bundle: Part::file("the file with the modules", &home.join(BUNDLE_FILE), BUNDLE)?,
             program: Part::file(
                 "the modranth program",
@@ -217,7 +225,11 @@ impl Plan {
             installed_at: now(),
             app: self.app.path.clone(),
             app_version: self.app.version.clone(),
-            hook: placed(&hook_path, HOOK, tagged(HOOK, HOOK_VERSION_TAG, b';'))?,
+            hook: placed(
+                &hook_path,
+                self.library,
+                tagged(self.library, HOOK_VERSION_TAG, b';'),
+            )?,
             bundle: placed(
                 &bundle_path,
                 BUNDLE,
@@ -261,7 +273,7 @@ impl Plan {
             replace_program(&home.join(PROGRAM_FILE), own_program()?)?;
         }
         let hook_temp = (self.hook.action != Action::Keep)
-            .then(|| write_temp(hook_path, HOOK))
+            .then(|| write_temp(hook_path, self.library))
             .transpose()?;
         let bundle = if self.bundle.action == Action::Keep {
             Ok(())

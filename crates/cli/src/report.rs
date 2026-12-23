@@ -88,11 +88,13 @@ pub fn app_only(app: &AppInfo) -> String {
 }
 
 fn app_lines(app: &AppInfo) -> [(&'static str, String); 2] {
+    let version = or_unknown(app.version.as_deref());
+    let architecture = platform::app_architecture(&app.path).ok().flatten();
     [
         (APP_LABEL, app.path.display().to_string()),
         (
             "App version:",
-            or_unknown(app.version.as_deref()).to_owned(),
+            format!("{version} ({})", or_unknown(architecture)),
         ),
     ]
 }

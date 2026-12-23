@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
 $target = 'x86_64-pc-windows-msvc'
+$hooks = [ordered]@{ 'hook' = $target; 'hook-arm64' = 'aarch64-pc-windows-msvc' }
 
 function Assert-Success([string]$step) {
     if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE" }
@@ -31,8 +32,14 @@ try {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
     $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth"
     $env:MODRANTH_PROXY = 'pdh'
-    cargo build --release --locked --target $target --target-dir $TargetDir -p hook-windows
-    Assert-Success 'hook build'
+    foreach ($system in $hooks.Values) {
+        if (-not (Test-Path -LiteralPath (rustc --print target-libdir --target $system))) {
+            rustup target add $system
+            Assert-Success "rustup target add $system"
+        }
+        cargo build --release --locked --target $system --target-dir $TargetDir -p hook-windows
+        Assert-Success "hook build for $system"
+    }
 
     if (-not (Test-Path -LiteralPath 'web\node_modules')) {
         npm ci --prefix web
@@ -57,10 +64,11 @@ try {
     [void]$notices.AppendLine('The licences of the Rust standard library follow as HTML.')
     $rustNotices = Join-Path (rustc --print sysroot) 'share\doc\rust\COPYRIGHT-library.html'
 
-    $built = Join-Path $TargetDir "$target\release"
     $parts = [IO.Path]::GetFullPath((Join-Path $TargetDir 'parts'), $root)
     [void](New-Item -ItemType Directory -Force -Path $parts)
-    Copy-Item -LiteralPath (Join-Path $built 'hook_windows.dll') -Destination (Join-Path $parts 'hook')
+    foreach ($name in $hooks.Keys) {
+        Copy-Item -LiteralPath (Join-Path $TargetDir "$($hooks[$name])\release\hook_windows.dll") -Destination (Join-Path $parts $name)
+    }
     Copy-Item -LiteralPath 'web\dist\modranth.js' -Destination $parts
     $texts = @([IO.File]::ReadAllText("$root\LICENSE"), [IO.File]::ReadAllText("$root\NOTICE"), $notices.ToString(), [IO.File]::ReadAllText($rustNotices))
     [IO.File]::WriteAllText((Join-Path $parts 'LICENSES.txt'), ($texts -join "`n`n"))
@@ -70,7 +78,7 @@ try {
 
     $file = Join-Path $root 'release\modranth-windows-x64.exe'
     [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file))
-    Copy-Item -LiteralPath (Join-Path $built 'modranth.exe') -Destination $file
+    Copy-Item -LiteralPath (Join-Path $TargetDir "$target\release\modranth.exe") -Destination $file
 
     $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file))
     foreach ($private in @($root, $env:USERPROFILE, $cargoHome)) {
