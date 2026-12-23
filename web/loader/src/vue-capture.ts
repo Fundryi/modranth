@@ -1,8 +1,9 @@
+import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 
 const I18N_KEY = '__VUE_I18N_SYMBOL__'
 
-export interface VueApp {
+interface VueApp {
   _context: { provides: Record<string | symbol, unknown> }
   mount: (...args: unknown[]) => unknown
   config?: { globalProperties?: Record<string, unknown> }
@@ -28,7 +29,7 @@ function findProvide(node: unknown, symbol: symbol): unknown {
   return undefined
 }
 
-export interface RootInstance {
+interface RootInstance {
   provides?: Record<string | symbol, unknown>
 }
 
@@ -40,26 +41,21 @@ interface Registration {
 
 export interface VueCapture {
   onProvide(key: string, fn: (value: Record<string, unknown>) => void): void
-  onMounted(fn: (via: string) => void): void
+  onMounted(fn: () => void): void
   app(): VueApp | null
-  root(): RootInstance | null
   rootProvide<T>(key: string): T | undefined
   componentProvide<T>(key: string): T | undefined
   provided(key: string): Record<string, unknown> | undefined
 }
 
-export function provideSymbol(key: string): symbol {
-  return Symbol.for(key)
-}
-
 export function installVueCapture(win: Window, watch: DomWatch, step: (name: string, done: boolean, reason?: string) => void, errors: string[], record: { mountedAt: number | null; mountedVia: string | null }, captureBeforeMount: boolean): VueCapture {
   const registrations: Registration[] = []
-  const mountedListeners: Array<(via: string) => void> = []
+  const mountedListeners: Array<() => void> = []
   const firedValues = new Map<symbol, Record<string, unknown>>()
   let captured: VueApp | null = null
   let mounted = false
 
-  const fail = (where: string, e: unknown) => errors.push(where + ': ' + (e instanceof Error ? e.message : String(e)))
+  const fail = (where: string, e: unknown) => errors.push(where + ': ' + message(e))
 
   const container = () => win.document.querySelector('#app') as (Element & { __vue_app__?: VueApp; _vnode?: { component?: RootInstance } }) | null
   const appObject = (): VueApp | null => captured ?? container()?.__vue_app__ ?? null
@@ -117,7 +113,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
     }
     for (const fn of mountedListeners) {
       try {
-        fn(via)
+        fn()
       } catch (e) {
         fail('mounted', e)
       }
@@ -189,7 +185,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
 
   return {
     onProvide(key, fn) {
-      const registration: Registration = { symbol: provideSymbol(key), fn, fired: false }
+      const registration: Registration = { symbol: Symbol.for(key), fn, fired: false }
       registrations.push(registration)
       if (captured && !mounted) armSetter(captured._context.provides, registration.symbol)
       if (mounted) {
@@ -199,21 +195,20 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
       }
     },
     onMounted(fn) {
-      if (mounted) fn(record.mountedVia ?? 'observer')
+      if (mounted) fn()
       else mountedListeners.push(fn)
     },
     app: appObject,
-    root: rootInstance,
     rootProvide<T>(key: string): T | undefined {
       const root = rootInstance()
-      const value = root && root.provides ? root.provides[provideSymbol(key)] : undefined
+      const value = root && root.provides ? root.provides[Symbol.for(key)] : undefined
       return value as T | undefined
     },
     componentProvide<T>(key: string): T | undefined {
-      return findProvide(container()?._vnode, provideSymbol(key)) as T | undefined
+      return findProvide(container()?._vnode, Symbol.for(key)) as T | undefined
     },
     provided(key) {
-      const symbol = provideSymbol(key)
+      const symbol = Symbol.for(key)
       const root = rootInstance()
       const value = root && root.provides ? root.provides[symbol] : undefined
       if (value && typeof value === 'object') return value as Record<string, unknown>

@@ -1,8 +1,10 @@
 import type { PublicApi } from './api.ts'
+import { message } from './message.ts'
 
 const BASE = 'https://api.modrinth.com'
 const FRESH_MS = 5 * 60 * 1000
 const MAX_ENTRIES = 60
+const MAX_IDS = 100
 const DEFAULT_PAUSE_S = 60
 const MAX_PAUSE_S = 300
 
@@ -40,13 +42,13 @@ export function createPublicApi(limit: RateLimit): PublicApi {
   const request = async (path: string): Promise<unknown> => {
     if (limit.paused()) throw refused(429, path)
     const response = await fetch(BASE + path, { credentials: 'omit' }).catch((e: unknown) => {
-      throw new RequestError(0, e instanceof Error ? e.message : String(e))
+      throw new RequestError(0, message(e))
     })
     if (response.status === 429) limit.pause(['X-Ratelimit-Reset', 'Retry-After'].map((name) => Number(response.headers.get(name))).find((seconds) => seconds > 0))
     if (!response.ok) throw refused(response.status, path)
     return response.json().catch((e: unknown) => {
       if (e instanceof SyntaxError) throw e
-      throw new RequestError(0, e instanceof Error ? e.message : String(e))
+      throw new RequestError(0, message(e))
     })
   }
 
@@ -67,11 +69,11 @@ export function createPublicApi(limit: RateLimit): PublicApi {
 
   return {
     get,
-    async getMany<T>(path: string, ids: readonly string[], chunk = 100): Promise<T[]> {
+    async getMany<T>(path: string, ids: readonly string[]): Promise<T[]> {
       const unique = [...new Set(ids)]
       const lists: T[][] = []
-      for (let i = 0; i < unique.length; i += chunk) {
-        const list = await get<T[]>(`${path}?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + chunk)))}`)
+      for (let i = 0; i < unique.length; i += MAX_IDS) {
+        const list = await get<T[]>(`${path}?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + MAX_IDS)))}`)
         if (!Array.isArray(list)) throw new Error('answer is not a list')
         lists.push(list)
       }

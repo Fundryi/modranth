@@ -1,4 +1,4 @@
-import { BASE_CSS, closeIcon, createHost, el, leave, titleBarBottom, type Host } from './dom.ts'
+import { BASE_CSS, createHost, el, icon, leave, titleBarBottom, type Host } from './dom.ts'
 
 const CSS = `${BASE_CSS}
 .card{position:fixed;right:12px;z-index:100;width:276px;max-width:calc(100vw - 24px);padding:12px 12px 14px 16px;
@@ -22,7 +22,7 @@ export interface CardAction {
   run(): void
 }
 
-export interface CardContent {
+interface CardContent {
   name: string
   lines: string[]
   strongFirstLine?: boolean
@@ -67,7 +67,7 @@ export function showCard(win: Window, content: CardContent): Card {
           close()
           content.onClose()
         },
-      }, [closeIcon(doc)]),
+      }, [icon(doc, 16, [['path', { d: 'M6 6l12 12M18 6L6 18' }]])]),
     ]),
     ...lines,
     ...(actions.length > 0 ? [el(doc, 'div', { class: 'actions' }, actions)] : []),

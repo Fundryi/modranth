@@ -1,11 +1,11 @@
 import type { LoaderStats } from './api.ts'
+import { message } from './message.ts'
 
-export interface IpcHealth {
-  fallbackSeen(): boolean
+interface IpcHealth {
   onFallback(fn: () => void): void
 }
 
-export const FALLBACK_WARNING = 'IPC custom protocol failed'
+const FALLBACK_WARNING = 'IPC custom protocol failed'
 
 export function installWarnWatch(stats: LoaderStats): IpcHealth | null {
   const con = console
@@ -25,12 +25,11 @@ export function installWarnWatch(stats: LoaderStats): IpcHealth | null {
         }
       }
     } catch (e) {
-      stats.errors.push('warn: ' + (e instanceof Error ? e.message : String(e)))
+      stats.errors.push('warn: ' + message(e))
     }
     return realWarn.apply(con, arguments as unknown as unknown[])
   }
   return {
-    fallbackSeen: () => stats.fallbackWarningSeen,
     onFallback(fn) {
       listeners.push(fn)
     },

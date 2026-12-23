@@ -7,7 +7,7 @@ import { button, glyph, setSwitch, switchButton } from './parts.ts'
 export const OVERVIEW = 'overview'
 export const ITSELF = 'itself'
 
-export interface ListSpec {
+interface ListSpec {
   modules: PanelModule[]
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]
@@ -16,7 +16,7 @@ export interface ListSpec {
   search(): void
 }
 
-export interface List {
+interface List {
   element: HTMLElement
   input: HTMLInputElement
   update(model: PanelModel): void

@@ -1,4 +1,3 @@
-import type { Os } from '../api.ts'
 import type { AutoUpdate } from '../auto-update.ts'
 import { applyImport, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
 import { el } from './dom.ts'
@@ -14,11 +13,10 @@ const MODES: Array<{ mode: Mode; title: string; text: string }> = [
   { mode: 'ask', title: 'Ask me first', text: 'The app stays as Modrinth ships it until you agree.' },
 ]
 
-export interface GeneralSpec {
+interface GeneralSpec {
   actions: PanelActions
   autoUpdate: AutoUpdate | null
   openLink: OpenLink
-  os: Os
   report(): string
   refresh(): void
 }

@@ -1,26 +1,26 @@
 import type { IpcAnswer, IpcCall, LoaderStats } from './api.ts'
+import { message } from './message.ts'
 
 type IpcHandler = { answer: (call: IpcCall) => IpcAnswer; owner: string }
-type HttpHandler = { body: string; owner: string }
+type HttpHandler = { body: string }
 
 export interface FetchFilter {
   realFetch: typeof fetch
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
-  answerHttp(url: string, body: unknown, owner: string): () => void
-  onIpcSeen(fn: () => void): void
+  answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
 }
 
 const IPC_URL = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/([^?#]*)/
 
-export function requestUrl(input: unknown): string {
+function requestUrl(input: unknown): string {
   if (typeof input === 'string') return input
   if (typeof URL !== 'undefined' && input instanceof URL) return input.href
   if (input && typeof (input as { url?: unknown }).url === 'string') return (input as { url: string }).url
   return String(input)
 }
 
-export function ipcCommand(url: string): string | null {
+function ipcCommand(url: string): string | null {
   const match = IPC_URL.exec(url)
   if (!match) return null
   try {
@@ -55,21 +55,11 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   if (typeof realFetch !== 'function') return null
   const ipc = new Map<string, IpcHandler[]>()
   const http = new Map<string, HttpHandler[]>()
-  const seenListeners: Array<() => void> = []
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
 
-  const answerFor = (input: unknown, init: unknown): Response | null => {
-    const url = requestUrl(input)
-    const command = ipcCommand(url)
+  const answerFor = (url: string, command: string | null, init: unknown): Response | null => {
     if (command !== null) {
       stats.ipcSeen++
-      if (stats.ipcSeen === 1) for (const fn of seenListeners.splice(0)) {
-        try {
-          fn()
-        } catch {
-          continue
-        }
-      }
       const handlers = ipc.get(command)
       if (handlers) {
         for (const handler of [...handlers]) {
@@ -82,7 +72,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
           } catch (e) {
             const list = ipc.get(command)
             if (list) list.splice(list.indexOf(handler), 1)
-            report(`${handler.owner}: IPC answer for ${command} threw (${e instanceof Error ? e.message : String(e)}), removed`)
+            report(`${handler.owner}: IPC answer for ${command} threw (${message(e)}), removed`)
             continue
           }
           bump(stats.ipcAnswered, command)
@@ -102,20 +92,22 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   }
 
   const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    let command: string | null = null
     let synthetic: Response | null = null
     try {
-      synthetic = answerFor(input, init)
+      const url = requestUrl(input)
+      command = ipcCommand(url)
+      synthetic = answerFor(url, command, init)
     } catch (e) {
       synthetic = null
-      stats.errors.push('fetch: ' + (e instanceof Error ? e.message : String(e)))
+      stats.errors.push('fetch: ' + message(e))
     }
     if (synthetic) return Promise.resolve(synthetic)
     const response = realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
     try {
-      const command = ipcCommand(requestUrl(input))
       if (command !== null) for (const fn of callListeners) fn(command, response)
     } catch (e) {
-      stats.errors.push('fetch: ' + (e instanceof Error ? e.message : String(e)))
+      stats.errors.push('fetch: ' + message(e))
     }
     return response
   }
@@ -137,17 +129,13 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       ipc.set(command, list)
       return remove(ipc, command, handler)
     },
-    answerHttp(url, body, owner) {
+    answerHttp(url, body) {
       const json = JSON.stringify(body === undefined ? null : body) ?? 'null'
-      const handler = { body: json, owner }
+      const handler = { body: json }
       const list = http.get(url) ?? []
       list.push(handler)
       http.set(url, list)
       return remove(http, url, handler)
-    },
-    onIpcSeen(fn) {
-      if (stats.ipcSeen > 0) fn()
-      else seenListeners.push(fn)
     },
     onIpc(fn) {
       callListeners.push(fn)

@@ -9,7 +9,7 @@ export interface Name {
 export const LINE_HEIGHT = 1.2
 const MAX_LINES = 2
 
-export type Measure = (text: string, size: number, weight: number) => number
+type Measure = (text: string, size: number, weight: number) => number
 
 export function createMeasure(family: string): Measure {
   const context = document.createElement('canvas').getContext('2d')

@@ -15,7 +15,7 @@ function isSeparator(element: Element): boolean {
   return element.getAttribute('role') === 'separator'
 }
 
-export function danglingSeparators(link: Element): Element[] {
+function danglingSeparators(link: Element): Element[] {
   const items = Array.from(link.parentElement?.children ?? []).filter((e) => !e.matches(UPGRADE_LINK))
   return items.filter((item, i) => {
     if (!isSeparator(item)) return false

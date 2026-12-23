@@ -10,9 +10,8 @@ export interface NoticeContent {
   alwaysShow?: boolean
 }
 
-export interface Notice {
+interface Notice {
   show(content: NoticeContent): void
-  hide(): void
   shown(): string[]
   dismissed(): boolean
 }
@@ -23,7 +22,7 @@ interface Dismissed {
   notices: string[]
 }
 
-export function readDismissed(raw: string | null, appVersion: string, bundleVersion: string): Dismissed {
+function readDismissed(raw: string | null, appVersion: string, bundleVersion: string): Dismissed {
   const none: Dismissed = { appVersion, bundleVersion, notices: [] }
   if (!raw) return none
   try {
@@ -35,7 +34,7 @@ export function readDismissed(raw: string | null, appVersion: string, bundleVers
   }
 }
 
-export function visibleLines(lines: string[]): { lines: string[]; more: number } {
+function visibleLines(lines: string[]): { lines: string[]; more: number } {
   if (lines.length <= MAX_LINES) return { lines, more: 0 }
   return { lines: lines.slice(0, MAX_LINES - 1), more: lines.length - MAX_LINES + 1 }
 }
@@ -81,7 +80,6 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
         },
       })
     },
-    hide,
     shown: () => lines,
     dismissed: () => suppressed,
   }

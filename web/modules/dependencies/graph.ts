@@ -1,4 +1,5 @@
-import { CUBE, iconUrl, s } from './dom.ts'
+import { onCdn } from '../shared/cdn.ts'
+import { CUBE, s } from './dom.ts'
 import { bounds, boxOf, createLayout, makeRoom, zoomFor } from './layout.ts'
 import type { Placed, Size } from './layout.ts'
 import { LINE_HEIGHT, createMeasure, wrapName } from './names.ts'
@@ -44,8 +45,8 @@ function markOf({ node, half }: Placed): Element {
     const size = half * 1.3
     return s('svg', { x: -size / 2, y: -size / 2, width: size, height: size, viewBox: '0 0 104 104' }, s('path', { d: CUBE, class: 'modranth-dependencies-blank' }))
   }
-  const url = iconUrl(node.project?.icon_url)
-  if (!url) return blank()
+  const url = node.project?.icon_url
+  if (!onCdn(url)) return blank()
   const image = s('image', { href: url, x: -half, y: -half, width: half * 2, height: half * 2, 'clip-path': `url(#modranth-dependencies-clip-${half})` })
   image.addEventListener('error', () => image.replaceWith(blank()))
   return image

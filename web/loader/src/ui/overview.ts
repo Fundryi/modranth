@@ -29,7 +29,7 @@ export function stoppedTrouble(doc: Document, model: PanelModel, actions: PanelA
   return { key: title, title, text, controls: () => (model.primary ? [button(doc, model.primary, () => actions.primary(), 'btn primary')] : []) }
 }
 
-export interface OverviewSpec {
+interface OverviewSpec {
   actions: PanelActions
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]

@@ -1,4 +1,4 @@
-const PAGE_TITLE = 'h1.text-2xl.font-semibold'
+export const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 
 export const pageTitles = (): Element[] => [...document.querySelectorAll(PAGE_TITLE)]
 

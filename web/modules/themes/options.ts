@@ -7,9 +7,9 @@ import manifest from './manifest.json'
 import { PRESETS } from './presets.ts'
 import { TEXT } from './strings.ts'
 
-export type ThemeValues = { theme: string; accent: string }
+type ThemeValues = { theme: string; accent: string }
 
-export interface OptionsView {
+interface OptionsView {
   element: HTMLElement
   update(values: ThemeValues, on: boolean): void
 }
@@ -30,8 +30,7 @@ export const OPTIONS_CSS = `
 
 const choices = (manifest as ModuleManifest).options?.flatMap((option) => (option.kind === 'choice' ? option.choices : [])) ?? []
 
-export function renderOptions(doc: Document, initial: ThemeValues, onChange: (option: keyof ThemeValues, value: string) => void): OptionsView {
-  let values = initial
+export function renderOptions(doc: Document, onChange: (option: keyof ThemeValues, value: string) => void): OptionsView {
   const applied = (name: string) => normalHex(getComputedStyle(doc.documentElement).getPropertyValue(name))
 
   const tiles = choices.map((choice) => themeTile(doc, choice, () => onChange('theme', choice.value)))
@@ -81,8 +80,7 @@ export function renderOptions(doc: Document, initial: ThemeValues, onChange: (op
   ])
   chooseWithArrows(element, buttons)
 
-  const update = (next: ThemeValues, on: boolean) => {
-    values = next
+  const update = (values: ThemeValues, on: boolean) => {
     setChosen(buttons, (tiles.find((t) => t.value === values.theme) ?? tiles[0])?.button)
     for (const tile of tiles) if (tile.value === 'none') colourAppTile(tile, values.theme !== 'none')
     off.hidden = on

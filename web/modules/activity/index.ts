@@ -1,4 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import { message } from '../../loader/src/message.ts'
+import { drawing } from '../../loader/src/ui/dom.ts'
 import { projectTitle } from '../shared/project-title.ts'
 import { type Activity, fetchActivity, linePath, TOO_MANY } from './releases.ts'
 import { strings } from './strings.ts'
@@ -11,7 +13,6 @@ interface View {
 
 const DAYS = 90
 const HEADER_ROW = '.relative.flex.flex-wrap.items-start'
-const SVG = 'http://www.w3.org/2000/svg'
 const CHART_HEIGHT = 36
 const CHART_GAP = 8
 const MIN_WIDTH = 112
@@ -21,21 +22,11 @@ const TOOLTIP = 'modranth-activity-tooltip'
 const report = { lastError: null as string | null, releases: null as number | null, shown: false }
 
 function drawChart(activity: Activity): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg')
-  svg.setAttribute('viewBox', `0 0 ${MAX_WIDTH} ${CHART_HEIGHT}`)
-  svg.setAttribute('preserveAspectRatio', 'none')
-  svg.setAttribute('aria-hidden', 'true')
   const line = linePath(activity.daily, MAX_WIDTH, CHART_HEIGHT)
-  for (const [name, d] of [
-    ['modranth-activity-area', `${line}V${CHART_HEIGHT}H0Z`],
-    ['modranth-activity-line', line],
-  ] as const) {
-    const path = document.createElementNS(SVG, 'path')
-    path.setAttribute('class', name)
-    path.setAttribute('d', d)
-    svg.append(path)
-  }
-  return svg
+  return drawing(document, { viewBox: `0 0 ${MAX_WIDTH} ${CHART_HEIGHT}`, preserveAspectRatio: 'none' }, [
+    ['path', { class: 'modranth-activity-area', d: `${line}V${CHART_HEIGHT}H0Z` }],
+    ['path', { class: 'modranth-activity-line', d: line }],
+  ])
 }
 
 function fitWidth(row: Element, actions: Element): number | null {
@@ -112,7 +103,7 @@ const header: StrategyHooks = {
         report.releases = activity.total
         island.refresh()
       } catch (e) {
-        report.lastError = e instanceof Error ? e.message : String(e)
+        report.lastError = message(e)
         if (report.lastError !== TOO_MANY) api.loadFailed('releases', e)
       }
     }

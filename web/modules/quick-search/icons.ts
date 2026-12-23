@@ -1,3 +1,5 @@
+import { drawing } from '../../loader/src/ui/dom.ts'
+
 const PATHS = {
   search: ['m21 21-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0'],
   close: ['M18 6 6 18', 'm6 6 12 12'],
@@ -9,13 +11,5 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
-export function icon(name: IconName, classes: string): SVGSVGElement {
-  const create = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string>) => {
-    const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value)
-    return node
-  }
-  const svg = create('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: classes, 'aria-hidden': 'true' })
-  svg.append(...PATHS[name].map((d) => create('path', { d })))
-  return svg
-}
+export const icon = (name: IconName, classes: string): SVGSVGElement =>
+  drawing(document, { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: classes }, PATHS[name].map((d) => ['path', { d }]))

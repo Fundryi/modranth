@@ -20,9 +20,9 @@ export interface Size {
   height: number
 }
 
-export const ROOT_HALF = 32
-export const NODE_HALF = 22
-export const NAME_GAP = 6
+const ROOT_HALF = 32
+const NODE_HALF = 22
+const NAME_GAP = 6
 const GAP = 28
 const LINE_ROOM = 14
 const LINK_LENGTH = 62
@@ -101,9 +101,11 @@ function separate(all: Placed[]): void {
   }
 }
 
+type Sizes = Map<string, Pick<Placed, 'half' | 'name' | 'wide' | 'low'>>
+
 type Link = { s: Placed; t: Placed; strength: number; bias: number }
 
-function place(tree: Tree, sizes: Map<string, Pick<Placed, 'half' | 'name' | 'wide' | 'low'>>, run: number): Placed[] {
+function place(tree: Tree, sizes: Sizes, run: number): Placed[] {
   const placed = new Map<string, Placed>()
   const siblings = new Map<string, TreeNode[]>()
   for (const node of tree.nodes) if (node.parent) siblings.set(node.parent, [...(siblings.get(node.parent) ?? []), node])
@@ -218,15 +220,15 @@ export function createLayout(tree: Tree, nameOf: (node: TreeNode, scale: number)
   const degree = new Map<string, number>()
   for (const { source, target } of tree.edges) for (const key of [source, target]) degree.set(key, (degree.get(key) ?? 0) + 1)
   const aspect = Math.min(2, Math.max(0.6, room.width / room.height))
-  const arrange = (rootScale: number, run: number) => {
-    const sizes = new Map(
-      tree.nodes.map((node) => {
-        const scale = node.depth === 0 ? rootScale : 1
-        const half = Math.round((node.depth === 0 ? ROOT_HALF : NODE_HALF) * scale)
-        const name = nameOf(node, scale)
-        return [node.key, { half, name, wide: Math.max(half, name.width / 2), low: half + NAME_GAP * scale + name.height }]
-      }),
-    )
+  const sizesAt = (rootScale: number): Sizes => new Map(
+    tree.nodes.map((node) => {
+      const scale = node.depth === 0 ? rootScale : 1
+      const half = Math.round((node.depth === 0 ? ROOT_HALF : NODE_HALF) * scale)
+      const name = nameOf(node, scale)
+      return [node.key, { half, name, wide: Math.max(half, name.width / 2), low: half + NAME_GAP * scale + name.height }]
+    }),
+  )
+  const arrange = (sizes: Sizes, run: number) => {
     const all = place(tree, sizes, run)
     const byKey = new Map(all.map((p) => [p.node.key, p]))
     const links = tree.edges.map(({ source, target }) => {
@@ -237,12 +239,13 @@ export function createLayout(tree: Tree, nameOf: (node: TreeNode, scale: number)
     return { all, score: untidiness(all, links, room) }
   }
   const runs = Math.max(1, Math.min(TRIES, Math.floor(WORK / (tree.nodes.length * (tree.edges.length + 1)))))
-  let best = arrange(1, 0)
+  const plain = sizesAt(1)
+  let best = arrange(plain, 0)
   let chosen = 0
   for (let run = 1; run < runs; run++) {
-    const next = arrange(1, run)
+    const next = arrange(plain, run)
     if (next.score < best.score) [best, chosen] = [next, run]
   }
   const zoom = zoomFor(bounds(best.all), room)
-  return zoom < 0.85 ? arrange(Math.min(3, 0.85 / zoom), chosen).all : best.all
+  return zoom < 0.85 ? arrange(sizesAt(Math.min(3, 0.85 / zoom)), chosen).all : best.all
 }

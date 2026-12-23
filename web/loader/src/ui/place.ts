@@ -13,7 +13,7 @@ export interface AppRouter {
   currentRoute?: { value?: { path?: string } }
 }
 
-export interface PlaceSpec {
+interface PlaceSpec {
   element(): HTMLElement
   shown(as: 'route' | 'layer'): void
   hidden(): void

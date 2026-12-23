@@ -40,7 +40,6 @@ export interface Settings {
   safeMode: boolean
   runStockOnce: boolean
   anchors: AnchorCache | null
-  noticeDismissed: string | null
   modules: Record<string, boolean>
   options: Record<string, OptionValue>
 }
@@ -113,11 +112,11 @@ export function optionText(value: OptionValue): string {
   return typeof value === 'string' ? value : value ? 'on' : 'off'
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-export function parseAnchorCache(raw: string | null): AnchorCache | null {
+function parseAnchorCache(raw: string | null): AnchorCache | null {
   if (!raw) return null
   try {
     const value: unknown = JSON.parse(raw)
@@ -163,7 +162,6 @@ export function readSettings(store: Store, manifests: ModuleManifest[], preset: 
     safeMode: store.get(KEY.safeMode) === '1',
     runStockOnce: store.get(KEY.runStockOnce) === '1',
     anchors: parseAnchorCache(store.get(KEY.anchors)),
-    noticeDismissed: store.get(KEY.noticeDismissed),
     modules,
     options,
   }

@@ -1,4 +1,6 @@
 import type { PublicApi } from '../../loader/src/api.ts'
+import { onCdn } from '../shared/cdn.ts'
+import { modsrcUrl, primaryJar } from '../shared/jar.ts'
 
 export interface Project {
   id: string
@@ -14,7 +16,7 @@ export interface Modpack {
   icon_url?: string | null
 }
 
-export interface Command {
+interface Command {
   manager: string
   text: string
 }
@@ -40,11 +42,8 @@ const PAGE_TYPES = ['mod', 'plugin', 'datapack', 'shader', 'resourcepack', 'modp
 const PACKABLE_TYPES = ['mod', 'datapack', 'shader', 'resourcepack']
 const JAR_TYPES = ['mod', 'plugin']
 const COMMAND_SAFE = /^[a-zA-Z0-9_][a-zA-Z0-9._-]*$/
-const CDN = 'https://cdn.modrinth.com'
 
 const hasType = (project: Project, types: string[]) => project.project_types.some((type) => types.includes(type))
-
-export const onCdn = (url: string | null | undefined): url is string => !!url && URL.canParse(url) && new URL(url).origin === CDN
 
 export async function fetchModpacks(api: PublicApi, project: Project): Promise<Modpack[]> {
   if (!hasType(project, PACKABLE_TYPES)) return []
@@ -58,11 +57,11 @@ export async function fetchDecompilerLinks(api: PublicApi, project: Project, rou
   if (!hasType(project, JAR_TYPES)) return null
   const base = `/v2/project/${encodeURIComponent(route)}/version`
   const [version] = versionId ? [await api.get<Version>(`${base}/${encodeURIComponent(versionId)}`)] : await api.get<Version[]>(`${base}?include_changelog=false&limit=1`)
-  const file = version?.files.find((f) => f.primary) ?? version?.files[0]
-  if (!file || !file.filename.toLowerCase().endsWith('.jar')) return null
+  const file = version && primaryJar(version.files)
+  if (!file) return null
   return {
     slicer: onCdn(file.url) ? `https://slicer.run/?url=${encodeURIComponent(file.url)}` : null,
-    modsrc: file.id ? `https://modsrc.dev/1/${encodeURIComponent(project.id)}/${encodeURIComponent(file.id)}` : null,
+    modsrc: file.id ? modsrcUrl(project.id, file.id) : null,
   }
 }
 

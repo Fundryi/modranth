@@ -12,12 +12,11 @@ export function createShortcuts(win: Window, os: Os): AddShortcut {
   return (shortcut, onError) => {
     const key = shortcut.key.toLowerCase()
     const command = !!shortcut.ctrlOrMeta
-    const shift = !!shortcut.shift
-    const name = `${command ? 'Ctrl+' : ''}${shift ? 'Shift+' : ''}${key}`
+    const name = `${command ? 'Ctrl+' : ''}${key}`
     if (taken.has(name)) throw new Error(`shortcut ${name} is already used by another module`)
     taken.add(name)
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey !== shift) return
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
       if (event.key.toLowerCase() !== key) return
       if (event.ctrlKey !== (command && os !== 'macos') || event.metaKey !== (command && os === 'macos')) return
       if (!shortcut.whileTyping && isTyping(event)) return
