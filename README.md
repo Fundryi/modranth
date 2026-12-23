@@ -7,12 +7,12 @@
 
 <div align="center">
 
-**An add-on for the app you already have, with a few things it was missing.**
+**An add-on for the Modrinth App, the launcher for Minecraft mods. It takes out the ads and adds a few things that were missing.**
 
-<a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows-x64.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
+<a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
 
-Also for [macOS](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos-universal.zip) and [Linux on ARM](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz).
+Also for [macOS](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip) and [Linux on ARM](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz).
 
 Not made by Modrinth.
 
@@ -25,21 +25,23 @@ Not made by Modrinth.
 
 <img src="docs/images/before-after.webp" alt="The right side of the Modrinth App. Before: an upgrade link and an ad below the filters. After: more filters in their place.">
 
-modranth is not a fork, you keep your [Modrinth App](https://modrinth.com/app). modranth stays when the app updates itself, every feature has its own switch, and you can go back to the original at any time.
+modranth is not a fork. You keep the [Modrinth App](https://modrinth.com/app) you have, modranth stays when the app updates itself, every feature has its own switch, and you can go back to the original at any time.
 
 The name is "mod rant" with an h on the end. The rant was about the ads.
 
 ## You can keep the ads
 
-Mod authors earn money with those ads too: Modrinth gives [75% of its ad money](https://modrinth.com/legal/cmp-info) to the people who make the projects. If you want to keep supporting them that way, leave the ads on and use the rest of modranth.
+Mod authors earn money with those ads too: Modrinth gives [75% of its ad money](https://modrinth.com/legal/cmp-info) to the people who make the projects. If you want to keep supporting them that way, leave the ads on and use the rest of modranth. The ad space then stays exactly as Modrinth ships it.
+
+On Linux the app has no paid ads, only a picture for Modrinth's own servers in that place. Keeping it earns mod authors nothing.
 
 modranth asks you once, when you install it:
 
 | Start with | What you get |
 |---|---|
-| **Default** | No ads, no offers, no surveys and no news, and most of the extras are on. This one is preselected |
-| **Default, with ads** | Exactly the same, but the ads stay |
-| **Everything off** | Nothing changes until you switch it on. You only get one button for modranth |
+| **Default** | No ads, offers, surveys or news. Most extras are on. This one is preselected |
+| **Default, with ads** | The same, but the ads stay |
+| **Everything off** | The app stays as it is, plus one button for modranth. You switch on what you want |
 
 You are not stuck with your answer. Everything can be switched on and off later inside the app, one feature at a time.
 
@@ -49,22 +51,19 @@ You need the Modrinth App, installed the normal way.
 
 ### Windows
 
-1. Download **[modranth-windows-x64.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows-x64.exe)** and double-click it.
-2. Choose how you want to start and click **Install**. If the Modrinth App is open, modranth asks you to close it.
-3. Start the Modrinth App as usual.
-
-> [!NOTE]
-> Windows may say "Windows protected your PC", because the program is not signed. Click **More info**, then **Run anyway**.
+1. Download **[modranth-windows.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe)** and double-click it. Windows may say "Windows protected your PC", because the program is not signed. Click **More info**, then **Run anyway**.
+2. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If the window says **Close the Modrinth App**, do that, and it goes on by itself.
+3. Click **Open the Modrinth App**. You can delete the downloaded file.
 
 ### Linux
 
 1. Download **[modranth-linux-x64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz)**, or **[modranth-linux-arm64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz)** for ARM.
 2. Click it in your browser's download list. Your file manager unpacks it. If it only shows the archive, double-click that. On KDE, press **Extract** first.
-3. Double-click the program, choose how you want to start and click **Install**.
-4. Start the Modrinth App from the menu.
+3. Double-click the program. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**.
+4. Click **Open the Modrinth App**. You can delete the downloaded files.
 
 > [!NOTE]
-> Always start the app from the menu, a `modrinth://` link or a `.mrpack` file. Started from a terminal or by double-clicking the AppImage, it runs without modranth.
+> From then on, start the app from the menu, a `modrinth://` link or a `.mrpack` file. Started from a terminal or by double-clicking the AppImage, it runs without modranth.
 
 ### macOS
 
@@ -73,14 +72,14 @@ Open the Modrinth App at least once before you begin.
 > [!WARNING]
 > macOS refuses to open modranth the first time (step 2). Don't press Return then. The blue button is **Move to Trash**, and Return clicks it.
 
-1. Download **[modranth-macos-universal.zip](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos-universal.zip)**, open it, drag **modranth** into Applications and open it there.
+1. Download **[modranth-macos.zip](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip)**, open it, drag **modranth** into Applications and open it there.
 2. macOS refuses, because modranth is not signed with a paid Apple account. To open it anyway:
    1. Click **Done** in that message.
    2. Open System Settings, then **Privacy & Security**.
    3. Scroll down and click **Open Anyway** next to modranth. The button is there for about an hour.
    4. Enter your password.
-3. Choose how you want to start and click **Install**. If macOS asks, allow modranth to change other apps.
-4. Start the Modrinth App as usual.
+3. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If macOS asks, allow modranth to change other apps.
+4. Click **Open the Modrinth App**. Keep modranth in Applications to update, repair or remove it later.
 
 ## Features
 
@@ -88,9 +87,12 @@ Click the modranth button in the app (three sliders, above the settings gear). I
 
 With "Default", everything below is on except themes, Quick search and Snowfall. "Default, with ads" also leaves "Remove ads" off.
 
-<!-- PICTURE, the modranth page in the app: replaces the picture below -->
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
+  <img src="docs/images/demo.webp" alt="modranth in use, sped up: picking a theme recolors the app, Quick search finds a project, and its dependencies open as a graph">
+</picture>
 
-<img src="docs/images/panel.webp" width="560" alt="The modranth settings with a switch for every feature">
+<sub>The demo is sped up, waiting times are cut. Themes and Quick search were already switched on.</sub>
 
 ### Ads and offers
 
@@ -106,7 +108,7 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 
 | Feature | What it does |
 |---|---|
-| **Themes and accent color** | A color theme for the whole app, an accent color, or both |
+| **Themes and accent color** | 39 color themes for the whole app, an accent color, or both |
 | **Gallery image behind the project header** | A project's featured gallery image, faded, behind the top of its page |
 
 ![The same page in four themes](docs/images/themes.webp)
@@ -121,9 +123,9 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
-| Project page | Dependency graph |
-|:---:|:---:|
-| ![A project page with gallery image, dependencies and release activity](docs/images/project.webp) | ![The dependency graph of a project](docs/images/dependencies.webp) |
+![A project page with gallery image, release activity, dependencies and the modpacks it is in](docs/images/project.webp)
+
+![The dependency graph of a project](docs/images/dependencies.webp)
 
 ### Your account
 
@@ -149,25 +151,25 @@ modranth loads its own code into an app that knows your login, so you should ask
 
 **What it changes on your computer.** modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
 
-**On macOS it does change the app.** It adds an entry to the app's program that loads modranth. That breaks Modrinth's signature, so modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall.
+**On macOS it does change the app.** It adds an entry to the app's program that loads modranth. That breaks Modrinth's signature, so modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If modranth can't find the app then, it keeps the original instead of deleting it.
 
 **What it never touches.** Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new modranth, and downloads it if there is. You can switch that off. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too. What you type into Quick search is sent there to search. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new modranth, and downloads it if there is. You can switch that off, on the modranth page or in the modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too. What you type into Quick search is sent there to search. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
 Updates are signed with a key of our own that is not on GitHub, and modranth refuses any update without that signature. Someone who steals our GitHub account can't send you a wrong update with it. Your first download has no such check, so take it from the right place.
 
-[SECURITY.md](SECURITY.md) has the longer version, and tells you how to report a security problem privately.
+[SECURITY.md](.github/SECURITY.md) has the longer version, and tells you how to report a security problem privately.
 
 ## Update, repair, uninstall
 
 modranth updates itself. When it finds a new version, it uses it from the next start of the app.
 
-For everything else, open **modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you can repair it, turn it off without removing it, or uninstall it. On Windows you can also uninstall it under Settings, Installed apps.
+For everything else, open **modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps.
 
-Your modranth settings stay in the app after that. To remove them too, click "Reset all settings" on the modranth page before you uninstall.
+Uninstalling leaves your modranth settings in the app. To remove them too, click "Reset all settings" on the modranth page before you uninstall.
 
 When the **Modrinth App** updates itself, you don't have to do anything. modranth checks the new version at the next start and carries on. If an update changed something a feature needs, only that feature switches off, and modranth tells you. Only if you replace the app by hand on a Mac, open modranth and click **Repair**.
 
@@ -196,13 +198,13 @@ Open modranth from the Start menu, the app menu or Applications and click **Turn
 </details>
 
 <details>
-<summary><b>It does not find the app</b></summary>
+<summary><b>It says "Modrinth App not found"</b></summary>
 
-Click **Choose the app** and show it where the app is. The same helps after you moved or renamed the AppImage.
+Click **Choose the app** and show it where the app is. On Windows, that is the folder with `Modrinth App.exe` in it. The same helps after you moved or renamed the AppImage.
 </details>
 
 <details>
-<summary><b>It says Smart App Control is on</b></summary>
+<summary><b>It says "Smart App Control blocks modranth"</b></summary>
 
 With Smart App Control on, or in evaluation mode, Windows would refuse to start the app with modranth. So it does not install there.
 </details>
