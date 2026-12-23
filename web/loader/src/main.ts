@@ -5,7 +5,7 @@ import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
-import { autoUpdate } from './auto-update.ts'
+import { autoUpdate, updatedTo } from './auto-update.ts'
 import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
@@ -196,6 +196,7 @@ function run(win: Window, rawFacts: unknown): void {
     return dirty() ? 'Reload to apply' : null
   }
 
+  let updated: string | null = null
   let page: Page | null = null
   let place: Place | null = null
   const actions: PanelActions = {
@@ -269,7 +270,7 @@ function run(win: Window, rawFacts: unknown): void {
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: autoUpdate(win, rawFacts),
-    note: null,
+    note: updated,
     openLink,
     os: facts.os,
     leave() {
@@ -409,6 +410,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startUi = () => {
     try {
       nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => openPage())
+      if (store.readable) updated = updatedTo(win.localStorage, BUNDLE_VERSION)
       getPlace()
       step('navEntry', nav.present())
       refreshUi()

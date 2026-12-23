@@ -116,8 +116,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   }
 
   const element = el(doc, 'div', { class: 'inner' }, [
-    el(doc, 'header', { class: 'head main' }, [el(doc, 'div', { class: 'titles' }, [heading, versions]), status]),
-    ...(note ? [el(doc, 'p', { class: 'quiet', text: note })] : []),
+    el(doc, 'header', { class: 'head main' }, [el(doc, 'div', { class: 'titles' }, [heading, versions, ...(note ? [el(doc, 'p', { class: 'small quiet', text: note })] : [])]), status]),
     ...(first.readable ? [] : [el(doc, 'p', { class: 'quiet', text: 'Settings cannot be read or saved right now. You see the defaults.' })]),
     checked,
     notRunning.element,
@@ -174,7 +173,10 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       if (also.dataset.ids === key) return
       also.dataset.ids = key
       const links = running.map((m) => button(doc, features[m.id]?.about.inText ?? m.title, () => open(m.id), ''))
-      also.replaceChildren('Also on: ', ...links.flatMap((link, i) => (i === 0 ? [link] : [i === links.length - 1 ? ' and ' : ', ', link])), '.')
+      also.replaceChildren('Also on: ', ...links.flatMap((link, i) => {
+        const left = links.length - 1 - i
+        return [el(doc, 'span', {}, [link, left === 0 ? '.' : left > 1 ? ',' : '']), left === 0 ? '' : left === 1 ? ' and ' : ' ']
+      }))
     },
   }
 }

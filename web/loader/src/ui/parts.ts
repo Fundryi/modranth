@@ -50,7 +50,9 @@ export function button(doc: Document, text: string, onClick: () => void, kind = 
 export function linkButton(doc: Document, text: string, url: string, open: OpenLink): HTMLButtonElement {
   const address = el(doc, 'p', { class: 'small address', text: url })
   const link = button(doc, text, () => {
-    if (!open(url)) link.after(address)
+    if (open(url)) return
+    link.parentElement?.classList.add('wrapped')
+    link.after(address)
   })
   link.setAttribute('role', 'link')
   return link

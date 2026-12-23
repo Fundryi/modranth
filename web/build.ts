@@ -98,7 +98,7 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
 
 function pictures(): Record<string, string> {
   const folder = join(root, 'modules')
-  const starts = join(root, 'loader', 'src', 'ui', 'pictures')
+  const starts = join(root, 'loader', 'pictures')
   return Object.fromEntries([
     ...readdirSync(folder).filter((id) => existsSync(join(folder, id, 'preview.svg'))).map((id) => picture(id, join(folder, id, 'preview.svg'), '0 0 720 280', ['with', 'without'])),
     ...readdirSync(starts).map((file) => picture(file.replace('.svg', ''), join(starts, file), '0 0 272 96', [])),
