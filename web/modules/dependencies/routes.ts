@@ -47,7 +47,7 @@ export function crosses(a: Point, b: Point, box: Box): boolean {
   return Math.abs(middle) < (Math.abs(dx) * (box.bottom - box.top) + Math.abs(dy) * (box.right - box.left)) / 2
 }
 
-interface Obstacle {
+export interface Obstacle {
   index: number
   box: Box
   inner: Box
@@ -55,16 +55,20 @@ interface Obstacle {
 
 const contains = (b: Box, p: Point) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom
 
-function shortest(from: Point, to: Point, obstacles: Obstacle[]): Point[] | null {
-  const inner = obstacles.map((o) => o.inner)
-  const corners = obstacles.flatMap(({ box: b }) => [
+export const obstacles = (boxes: Box[]): Obstacle[] => boxes.map((box, index) => ({ index, box, inner: grown(box, -TOUCH) }))
+
+const distance = (a: Point, b: Point) => Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y))
+
+function shortest(from: Point, to: Point, near: Obstacle[]): Point[] | null {
+  const inner = near.map((o) => o.inner)
+  const corners = near.flatMap(({ box: b }) => [
     { x: b.left, y: b.top, slant: -1 },
     { x: b.right, y: b.top, slant: 1 },
     { x: b.right, y: b.bottom, slant: -1 },
     { x: b.left, y: b.bottom, slant: 1 },
   ])
-  const points = [{ ...from, slant: 0 }, { ...to, slant: 0 }, ...corners.filter((p) => !inner.some((b) => contains(b, p)))]
-  const rest = points.map((p) => Math.hypot(to.x - p.x, to.y - p.y))
+  const points = [{ x: from.x, y: from.y, slant: 0 }, { x: to.x, y: to.y, slant: 0 }, ...corners.filter((p) => !inner.some((b) => contains(b, p)))]
+  const rest = points.map((p) => distance(p, to))
   const cost = points.map((_, i) => (i === 0 ? 0 : Infinity))
   const before = points.map(() => -1)
   const done = points.map(() => false)
@@ -81,7 +85,7 @@ function shortest(from: Point, to: Point, obstacles: Obstacle[]): Point[] | null
       const q = points[i]!
       const turn = (q.x - p.x) * (q.y - p.y)
       if (turn * p.slant < 0 || turn * q.slant < 0) continue
-      const next = cost[at]! + Math.hypot(q.x - p.x, q.y - p.y) + (i === 1 ? 0 : BEND_COST)
+      const next = cost[at]! + distance(p, q) + (i === 1 ? 0 : BEND_COST)
       if (next >= cost[i]! || next + rest[i]! >= cost[1]! || crosses(p, q, inner[blocker]!)) continue
       const hit = inner.findIndex((b) => crosses(p, q, b))
       if (hit >= 0) {
@@ -97,9 +101,9 @@ function shortest(from: Point, to: Point, obstacles: Obstacle[]): Point[] | null
   return path
 }
 
-export function findRoute(from: Point, to: Point, boxes: Box[], skip: (index: number) => boolean): Route {
+export function findRoute(from: Point, to: Point, all: Obstacle[], skip: (index: number) => boolean): Route {
   const around = new Set<number>()
-  const open = boxes.flatMap((box, index) => (skip(index) || contains(box, from) || contains(box, to) ? [] : [{ index, box, inner: grown(box, -TOUCH) }]))
+  const open = all.filter(({ index, box }) => !skip(index) && !contains(box, from) && !contains(box, to))
   let points = [from, to]
   for (;;) {
     const fresh = open.filter(({ index, inner }) => !around.has(index) && points.some((p, i) => i > 0 && crosses(points[i - 1]!, p, inner)))

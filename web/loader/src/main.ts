@@ -535,9 +535,11 @@ function run(win: Window, rawFacts: unknown): void {
     })
   }
 
+  const followRoutes = () => globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged())
+
   const checkAll = async () => {
     await delay(win, 0)
-    globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged())
+    followRoutes()
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
     const live = states.filter((s) => s.enabled)
     const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>

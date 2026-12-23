@@ -3,7 +3,7 @@ import { bounds, boxOf, createLayout, makeRoom, zoomFor } from './layout.ts'
 import type { Placed, Size } from './layout.ts'
 import { LINE_HEIGHT, createMeasure, wrapName } from './names.ts'
 import type { Name } from './names.ts'
-import { crosses, drawn, findRoute, grown, shifted, spanInside } from './routes.ts'
+import { crosses, drawn, findRoute, grown, obstacles, shifted, spanInside } from './routes.ts'
 import type { Box, Point, Route } from './routes.ts'
 import type { Tree, TreeEdge } from './tree.ts'
 
@@ -127,13 +127,13 @@ export function createGraphView(element: SVGSVGElement, tree: Tree, footer: () =
     path.setAttribute('d', covered ? '' : drawn([start, ...points.slice(1, -1), end]))
   }
   const drawLines = (moved: Set<number> | null) => {
-    const lanes = LINE_CLEARANCES.map((clearance) => placed.map((p) => grown(boxOf(p), clearance)))
+    const lanes = LINE_CLEARANCES.map((clearance) => obstacles(placed.map((p) => grown(boxOf(p), clearance))))
     lines.forEach((line, lane) => {
-      const boxes = lanes[lane % lanes.length]!
+      const all = lanes[lane % lanes.length]!
       const { from, to, route } = line
       const [a, b] = [placed[from]!, placed[to]!]
-      if (moved && !moved.has(from) && !moved.has(to) && ![...moved].some((i) => route.around.has(i) || meets(route.points, boxes[i]!))) return
-      line.route = findRoute({ x: a.x, y: a.y }, { x: b.x, y: b.y }, boxes, (i) => i === from || i === to)
+      if (moved && !moved.has(from) && !moved.has(to) && ![...moved].some((i) => route.around.has(i) || meets(route.points, all[i]!.box))) return
+      line.route = findRoute({ x: a.x, y: a.y }, { x: b.x, y: b.y }, all, (i) => i === from || i === to)
       drawLine(line)
     })
   }
