@@ -1,6 +1,6 @@
 {
-  "what": "Adds links on a version page to read the jar's code on modsrc.dev or compare it with the previous version.",
-  "where": "",
-  "network": null,
+  "what": "Adds a button that opens the code of a mod or plugin on the website modsrc.dev. A second one compares it with the previous version for the same loader and game version, if there is one.",
+  "where": "On the page of a single version, next to \"All versions\"",
+  "network": "The project's list of versions, from Modrinth. modsrc.dev opens in your browser when you click a button.",
   "login": false
 }

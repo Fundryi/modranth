@@ -1,6 +1,6 @@
 import type { ModuleCode, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
-import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
+import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, savedLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
 import { cardNames, strings } from './strings.ts'
 
 type Shapes = Parameters<typeof icon>[2]
@@ -8,7 +8,7 @@ type Shapes = Parameters<typeof icon>[2]
 const PAGE_TITLE = 'h1.text-2xl.font-semibold'
 const SECTIONS = ['project-sidebar-section', 'project-sidebar-section-legacy'].map((name) => `${SIDEBAR}>.${name}:not([data-modranth-island])`).join()
 const PAGE_BACKGROUND = '#background-teleport-target>:not([data-modranth-island])'
-const STORE_KEY = 'layout'
+const STORE_KEY = savedLayout.key
 const ACTION = 'data-modranth-sidebar-layout-action'
 
 const ICONS = {
@@ -174,6 +174,12 @@ function start(api: ReadyApi): void {
     },
   })
 
+  api.onStored(STORE_KEY, () => {
+    layout = parseLayout(api.stored(STORE_KEY))
+    applyStyle()
+    draw()
+    island.refresh()
+  })
   api.onDomChange(() => {
     keepLast()
     if (body && drawn !== signature()) keepFocus(draw)

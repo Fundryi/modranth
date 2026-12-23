@@ -2,10 +2,14 @@ name: Idea
 description: Something modranth should add, hide or do better.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        modranth only changes what your own app shows and does. Ideas that need a faked account or paid status, or a program running in the background, won't be built.
   - type: textarea
     id: idea
     attributes:
       label: What would you like?
-      description: Tell us what bothers you or what is missing in the app. A sketch or screenshot is welcome.
+      description: What bothers you or is missing in the app, and where? A sketch or screenshot is welcome.
     validations:
       required: true
