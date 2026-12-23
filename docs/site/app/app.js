@@ -207,7 +207,7 @@
 
   const project = () => `
 <div class="page" data-page="project">
-  <div class="banner">${image('g-banner.webp')}</div>
+  <div class="banner">${image('g-banner.webp', 'width="350" height="197"')}</div>
   <div class="head">
     ${image('r-supplementaries.webp')}
     <div class="about"><h2>Supplementaries</h2><p>Vanilla+ additions: Jars, signposts, faucets, weather vanes spring<br>launchers, sconces, planters, lights, decoration and automation</p>
@@ -278,6 +278,7 @@
   const order = ['home', 'discover', 'project']
   const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover' }
   const word = 'create'
+  const edge = 944
 
   const swing = (d, v, t, z, w) => {
     if (z === 1) {
@@ -301,13 +302,12 @@
   const calm = spring(1, 13.5)
   const lively = spring(0.74, 15)
 
-  const inPage = '.p, hr, .mod > :not(.p), .tools > *, .row > .go, .row > .dots, .head > .go, .head > .dots, .chart, .roll, .roll > *, section > .fact, .account > .i, .add, article, article > *, .chip .name, .chips em, .versions b, .side .tag, h3 > .i, .story img, .banner img'
-  const kindOf = (e) => (e.matches('.p, hr, .story img') ? 'wide' : e.matches('.mod > img, article img, .banner img') ? 'grow' : e.matches('.fade, .edge') ? 'stretch' : 'move')
+  const inPage = '.roll, .roll > *, .roll section > .fact, .roll section > hr'
 
   const motion = (box) => {
     const parts = new Map()
-    const add = (e, page) => parts.set(e, { page, kind: kindOf(e), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
-    box.querySelectorAll('.to, .rule, .side, .fade.ad, .ring > *').forEach((e) => add(e, null))
+    const add = (e, page) => parts.set(e, { page, stretch: e.matches('.fade, .edge'), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
+    box.querySelectorAll('.to, .rule, .fade.ad, .ring > *').forEach((e) => add(e, null))
     for (const page of box.querySelectorAll('.page')) {
       add(page, page)
       page.querySelectorAll(inPage).forEach((e) => add(e, page))
@@ -338,7 +338,7 @@
     }
     const frame = (part, o, fold) => {
       const f = { translate: `${o[0].toFixed(2)}px ${o[1].toFixed(2)}px` }
-      if (part.kind !== 'move') f.scale = part.kind === 'grow' ? `${1 + o[2]}` : `${1 + o[2]} ${1 + (part.kind === 'stretch' ? o[3] : 0)}`
+      if (part.stretch) f.scale = `${1 + o[2]} ${1 + o[3]}`
       if (part.folds) f.clipPath = `inset(0 -20px ${(Math.max(0, Math.min(1, fold + o[4])) * 100).toFixed(2)}% -20px)`
       return f
     }
@@ -402,7 +402,7 @@
           const pb = part.up && fresh.get(part.up)
           const dx = a[0] - b[0] - (pa && pb ? pa[0] - pb[0] : 0)
           const dy = a[1] - b[1] - (pa && pb ? pa[1] - pb[1] : 0)
-          const size = (n) => (part.kind === 'move' || !b[n + 2] ? zero : [(a[n + 2] * (1 + c[n + 2][0])) / b[n + 2] - 1, (c[n + 2][1] * a[n + 2]) / b[n + 2]])
+          const size = (n) => (!part.stretch || !b[n + 2] ? zero : [(a[n + 2] * (1 + c[n + 2][0])) / b[n + 2] - 1, (c[n + 2][1] * a[n + 2]) / b[n + 2]])
           const start = [[c[0][0] + dx, c[0][1]], [c[1][0] + dy, c[1][1]], size(0), size(1), [c[4][0] + a[4] - b[4], c[4][1]]]
           if (Math.abs(start[0][0]) + Math.abs(start[1][0]) < 0.08 && Math.abs(start[2][0]) + Math.abs(start[3][0]) + Math.abs(start[4][0]) < 0.002 && start.every(([, v]) => Math.abs(v) < 0.5)) continue
           jobs.push([e, part, start, b[4]])
@@ -655,23 +655,22 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       timers.forEach(clearTimeout)
       timers = []
     }
-    const edge = () => (shown.has('ads') ? 980 : 944)
 
     const boxOf = (name) => {
-      const right = 1279 - edge()
-      if (name === 'ads') return [edge() + 8, 528, right - 14, 264]
+      const right = 1279 - edge
+      if (name === 'ads') return [edge + 8, 528, right - 14, 264]
       if (name === 'plus-upsell') return shown.has('ads') ? null : [1004, 480, 220, 36]
       if (name === 'hosting-promo') return [8, 152, 48, 48]
       if (place[name] !== page) return null
-      if (name === 'gallery-background') return [66, 50, edge() - 68, 240]
-      if (name === 'activity') return [edge() - 208, 154, 184, 54]
+      if (name === 'gallery-background') return [66, 50, edge - 68, 240]
+      if (name === 'activity') return [edge - 208, 154, 184, 54]
       const part = find(`.roll [data-of="${name}"]`)
       if (!part) return null
       const from = box.getBoundingClientRect()
       const r = part.getBoundingClientRect()
       const scale = from.width / 1280
       const top = (r.top - from.top) / scale + 6
-      return [edge() + 7, top, right - 13, Math.max(40, Math.min((r.height / scale) - 12, (shown.has('ads') ? 794 : 516) - top))]
+      return [edge + 7, top, right - 13, Math.max(40, Math.min((r.height / scale) - 12, (shown.has('ads') ? 794 : 516) - top))]
     }
     const put = (at) => Object.assign(frame.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: `${at[2]}px`, height: `${at[3]}px` })
     const point = (name) => {
@@ -753,7 +752,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     const look = (name) => {
       if (!element.dataset.crop) return
       const [w, h] = [374, element.clientHeight / (element.clientWidth / 374)]
-      const spots = { ads: [1280 - w, 800 - h], 'plus-upsell': [1280 - w, 800 - h], 'hosting-promo': [0, 36], news: [1280 - w, 290], 'gallery-background': [52, 40], dependencies: [1280 - w, 250], activity: [edge() - w + 6, 60], 'quick-search': [(1280 - w) / 2, 96], graph: [250, 330] }
+      const spots = { ads: [1280 - w, 800 - h], 'plus-upsell': [1280 - w, 800 - h], 'hosting-promo': [0, 36], news: [1280 - w, 290], 'gallery-background': [52, 40], dependencies: [1280 - w, 250], activity: [edge - w + 6, 60], 'quick-search': [(1280 - w) / 2, 96], graph: [250, 330] }
       const to = spots[name] ?? camera ?? spots.ads
       camera = [Math.max(0, Math.min(to[0], 1280 - w)), Math.max(0, Math.min(to[1], 800 - h))]
       box.style.translate = `calc(${-camera[0]}px * var(--scale)) calc(${-camera[1]}px * var(--scale))`
@@ -786,17 +785,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
           if (before) fading = setTimeout(() => frame.classList.remove('on'), find(`[data-of="${only}"].off`) ? 420 : 1050)
         }
         if (removes && !shown.has('ads') && !wanted.has('ads')) {
-          const now = new Set(wanted)
           wanted.delete('news')
           flip(() => {
             draw('news')
             if (before) put(boxOf('news'))
           })
           wanted.add('news')
-          return later(() => {
-            now.forEach((name) => wanted.add(name))
-            act()
-          }, 420)
+          return later(act, 420)
         }
         act(only)
         if (box.classList.contains('scrolled')) later(() => {
@@ -856,6 +851,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     }
     const toggle = (what, on) => {
       calmDown()
+      change(() => draw())
       if (on && what === 'graph') show('project')
       setOpen(on ? what : open === what ? null : open)
       if (on) look(what === 'search' ? 'quick-search' : what)
@@ -872,6 +868,14 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     draw()
     const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
     if (!still.matches) (window.requestIdleCallback ?? setTimeout)(warm)
+    const early = find('.main .page[data-page="project"]')
+    const ahead = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      ahead.disconnect()
+      early.classList.add('early')
+      setTimeout(() => early.classList.remove('early'), 1200)
+    })
+    ahead.observe(app)
 
     return {
       set(feature, on) {

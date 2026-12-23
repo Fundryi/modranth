@@ -50,9 +50,9 @@
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, burst: none, keepClear: none, ripple: none }
-  for (const part of all('[data-scene]')) world.mount(part, part.dataset.scene)
-  world.keepClear(all('.brand, .top nav, .say, .get, .under p, .sec h2, .sec-body > p, .ways, .steps, .installer, .systems > div, .facts > div, .faq details, .last-mark, .last-say, .last-get, .foot'))
+  const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, ready: false, keepClear: none, ripple: none }
+  for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
+  world.keepClear(all('.say, .get, .stick, .stage, .status, .rail, .under p, .sec h2, .sec-body > p, .ways, .steps, .installer, .systems > div, .facts > div, .faq details, .last-mark, .last-say, .last-get, .foot'))
 
   const say = (text) => {
     status.textContent = text
@@ -127,12 +127,14 @@
   })
   show()
 
-  const begin = () => setTimeout(() => {
+  const begin = async () => {
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+    await Promise.all([pause(1500), Promise.race([world.ready, pause(4000)])])
     if (touched || document.hidden || still.matches) return
     const r = panel.getBoundingClientRect()
     if (r.bottom < 120 || r.top > innerHeight - 120) return switches[0].classList.add('nudge')
     flip('ads', true)
-  }, 1500)
+  }
   if (document.readyState === 'complete') begin()
   else addEventListener('load', begin, { once: true })
 }
