@@ -15,6 +15,8 @@ const SERVERS_KEY = ['servers']
 const SHARE_POPUP_TITLE = 'app.server-sharing-update.title'
 const SHARE_POPUP_OFFER = 'app.server-sharing-update.notification.purchase-description'
 const SIGN_IN_ICON = '.app-grid-navbar svg.lucide-log-in'
+const WIDE_SIDEBAR_QUERY = '(min-width: 1136px)'
+const NARROW_SIDEBAR_WIDTH = 300
 
 const state = {
   account: 'loading' as 'loading' | 'signed out' | 'signed in' | 'unclear',
@@ -54,6 +56,7 @@ function sharePopups(api: ReadyApi, textId: string): Element[] {
 function removePicture(api: StartApi): void {
   if (api.facts.os === 'linux') {
     api.addStyle(slotCss)
+    api.replaceMediaQuery(WIDE_SIDEBAR_QUERY, 'not all')
     trackBottomFade(api, 'slotfade')
   } else {
     api.addStyle(pictureCss)
@@ -146,6 +149,8 @@ function addPictureChecks(add: ReturnType<typeof createChecks>['add'], os: strin
   if (os === 'linux') {
     const slot = visibility(document.querySelector('.app-sidebar>.ad-parent'))
     add('houseAdSlot', slot, 'absent or hidden', slot !== 'visible')
+    const width = document.querySelector('.app-sidebar')?.getBoundingClientRect().width || null
+    add('sidebarWidth', width ?? 'sidebar not shown', NARROW_SIDEBAR_WIDTH, width === null ? null : Math.abs(width - NARROW_SIDEBAR_WIDTH) < 1)
   }
   const medal = Array.from(document.querySelectorAll('.medal-promotion button')).filter((e) => visibility(e) === 'visible').length
   add('medalUpgrade', medal, 0, medal === 0)

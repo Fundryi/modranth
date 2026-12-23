@@ -105,9 +105,9 @@ const header: StrategyHooks = {
     const load = async (mine: View) => {
       try {
         const id = encodeURIComponent(mine.route)
-        const [project, activity] = await Promise.all([api.publicApi.get<{ title: string }>(`/v2/project/${id}`), fetchActivity(api.publicApi, mine.route, DAYS, () => view === mine)])
+        const [project, activity] = await Promise.all([api.publicApi.get<{ name: string }>(`/v3/project/${id}`), fetchActivity(api.publicApi, mine.route, DAYS, () => view === mine)])
         if (view !== mine || !activity) return
-        mine.title = project.title.trim()
+        mine.title = project.name.trim()
         mine.activity = activity
         report.releases = activity.total
         island.refresh()
@@ -121,6 +121,7 @@ const header: StrategyHooks = {
       const route = path.startsWith('/project/') ? (params.id ?? '') : ''
       if (route === view.route) return
       view = emptyView(route)
+      row = null
       report.releases = null
       island.refresh()
       if (route) void load(view)

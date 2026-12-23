@@ -7,7 +7,7 @@ body:
       value: |
         The [FAQ](https://github.com/Fundryi/modranth#faq) has the quick fixes: app not found, app does not start, Smart App Control.
 
-        A feature stopped working right after the Modrinth App updated itself? Use [the form for that](https://github.com/Fundryi/modranth/issues/new?template=app-update.yml).
+        Did it break when the Modrinth App updated itself? Use [the form for that](https://github.com/Fundryi/modranth/issues/new?template=app-update.yml).
   - type: textarea
     id: what
     attributes:
@@ -22,23 +22,22 @@ body:
       options:
         - Installing, updating, repairing or removing modranth
         - The app does not start, or looks wrong in general
-        - The modranth settings in the app
+        - The modranth page in the app
         - Remove ads
-        - Hide Modrinth+ upgrade prompts
+        - Remove Modrinth+ links
         - Remove Modrinth Hosting
-        - Hide surveys and campaign banners
-        - Hide news
+        - Remove surveys and the Pride fundraiser
+        - Remove news
         - Themes and accent color
-        - Quick search
+        - Gallery image behind the project header
         - Dependencies
-        - Gallery image behind project header
-        - Project page cards
+        - More project details
         - Release activity
-        - Compare and decompile versions
-        - Follow and save from the browse page
-        - Notifications inbox
-        - Arrange project sidebar cards
-        - Translate descriptions
+        - Read and compare the code of versions
+        - Arrange sidebar cards
+        - Notification bell
+        - Follow and save from the Discover page
+        - Quick search
         - Snowfall
         - I don't know
     validations:
@@ -47,39 +46,41 @@ body:
     id: system
     attributes:
       label: Your system
+      description: For Linux, choose how you installed the Modrinth App.
       options:
         - Windows 11
+        - Windows 11 on ARM
         - Windows 10
-        - Linux, Modrinth App as AppImage
-        - Linux, Modrinth App from the deb
-        - Linux, installed another way
+        - Linux, deb
+        - Linux, rpm
+        - Linux, AppImage
+        - Linux on ARM, deb
+        - Linux on ARM, rpm
+        - Linux on ARM, AppImage
+        - macOS, Apple chip
+        - macOS, Intel
+        - Something else
     validations:
       required: true
   - type: textarea
-    id: status
+    id: report
     attributes:
-      label: Output of "modranth status"
+      label: Report
       description: |
-        Open a terminal, type `modranth status` and paste everything it prints. It names the versions of modranth and the app, so you don't have to look them up. The paths contain your user name; replace it if you like.
+        In the app, click the modranth button (three sliders, above the settings gear), go to "modranth itself" and click **Copy report**. Paste it here.
 
-        If the command is not found, write what the installer said instead.
+        Can't get there? Open modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom. If that does not work either, write what you see instead.
       render: text
     validations:
       required: true
   - type: dropdown
     id: without
     attributes:
-      label: Is it gone with modranth turned off?
-      description: Close the app, type `modranth safe-start on` in a terminal and start the app again. `modranth safe-start off` turns modranth back on.
+      label: Is it gone without modranth?
+      description: Click "Start without modranth" in the same place. If the app does not start, open modranth and click "Turn off".
       options:
         - Yes, it only happens with modranth
         - No, it happens without modranth too
         - I have not tried
     validations:
       required: true
-  - type: textarea
-    id: details
-    attributes:
-      label: Details from the modranth settings
-      description: If the feature shows a "Details" link in the modranth settings, click it and paste the text.
-      render: text

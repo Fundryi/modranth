@@ -182,10 +182,31 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
 }
 
 pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()> {
+    let list = unzip(archive, &["-Z1"], &[], size_limit)?;
+    let programs = list
+        .split(|&b| b == b'\n')
+        .filter(|name| *name == PROGRAM_IN_ASSET.as_bytes());
+    if programs.count() != 1 {
+        return Err(io::Error::other("it does not hold exactly one program"));
+    }
+    let data = unzip(archive, &["-p"], &[PROGRAM_IN_ASSET], size_limit)?;
+    if !macho::is_program(&data) {
+        return Err(io::Error::other("it does not hold a program"));
+    }
+    fs::write(program, data)?;
+    fs::remove_file(archive)?;
+    allow_running(program)
+}
+
+fn unzip(archive: &Path, options: &[&str], names: &[&str], size_limit: u64) -> io::Result<Vec<u8>> {
     let mut unzip = hidden_command("/usr/bin/unzip")
-        .arg("-p")
+        .args(options)
         .arg(archive)
-        .arg(PROGRAM_IN_ASSET)
+        .args(names)
+        .env_remove("UNZIP")
+        .env_remove("UNZIPOPT")
+        .env_remove("ZIPINFO")
+        .env_remove("ZIPINFOOPT")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
@@ -197,12 +218,10 @@ pub fn unpack(archive: &Path, program: &Path, size_limit: u64) -> io::Result<()>
     if data.len() as u64 > size_limit {
         return Err(io::Error::other("it is too large"));
     }
-    if !status.success() || !macho::is_program(&data) {
+    if !status.success() {
         return Err(io::Error::other("it is damaged"));
     }
-    fs::write(program, data)?;
-    fs::remove_file(archive)?;
-    allow_running(program)
+    Ok(data)
 }
 
 pub fn allow_running(program: &Path) -> io::Result<()> {

@@ -64,7 +64,7 @@ pack() {
     check "$1"
     mkdir -p "$folder" "$root/release"
     install -m 755 "$1" "$folder/$asset"
-    tar -C "$folder" --owner=0 --group=0 --numeric-owner -cf - "$asset" | gzip -9n > "$archive"
+    tar -C "$folder" --mtime="@${SOURCE_DATE_EPOCH:-0}" --owner=0 --group=0 --numeric-owner -cf - "$asset" | gzip -9n > "$archive"
     ls -l "$archive"
 }
 

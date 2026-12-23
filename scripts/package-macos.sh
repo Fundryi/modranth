@@ -6,7 +6,7 @@ if [ $# -gt 1 ] || [ "${1:-}" = --help ]; then
   MODRANTH_BUNDLE=<file>  take this modranth.js instead of building web/ (needs node and npm)'
     exit 2
 fi
-for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
+for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION MODRANTH_TEST_KEYS; do
     if [ -n "${!name+set}" ]; then
         echo "$name is set. It builds a test version. Remove the variable and run this again." >&2
         exit 1
@@ -102,7 +102,7 @@ for private in "$root" "$HOME" "$cargo_home"; do
 done
 lipo -archs "$file"
 
-sips -s format icns crates/cli/modranth.ico --out "$app/Contents/Resources/modranth.icns" > /dev/null
+cp crates/cli/modranth.icns "$app/Contents/Resources/modranth.icns"
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 cat > "$app/Contents/Info.plist" << END
 <?xml version="1.0" encoding="UTF-8"?>

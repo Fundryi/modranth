@@ -1,6 +1,7 @@
 #![cfg(target_os = "macos")]
 
 mod attach;
+mod auto_update;
 mod hook;
 mod log;
 mod objc;

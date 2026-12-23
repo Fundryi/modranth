@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::{BINARY, HOOK_FILE, discover_app, info, macho};
 use crate::Options;
+use crate::auto_update;
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{Unlinked, hidden_command};
@@ -115,6 +116,7 @@ impl Links {
 
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
+    let _turn = auto_update::wait_for_turn(home);
     let Some(record) = Record::read(home) else {
         return Ok(());
     };

@@ -1,2 +1,3 @@
 .sidebar-default-content>div:has(>section[aria-label="Open Pride fundraiser"]){display:none!important}
-.sidebar-default-content>.sidebar-divider:has(+div>section[aria-label="Open Pride fundraiser"]):not(:has(~section:not([style*="display: none"]))){display:none!important}
+.sidebar-default-content>.sidebar-divider:has(~div>section[aria-label="Open Pride fundraiser"]):not(:has(~section:not([style*="display: none"]))){display:none!important}
+.app-sidebar div:has(+#sidebar-teleport-target:empty):has(~.sidebar-default-content>div>section[aria-label="Open Pride fundraiser"]):not(:has(~.sidebar-default-content>section:not([style*="display: none"]))){border-bottom-width:0!important}
