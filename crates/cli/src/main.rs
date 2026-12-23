@@ -1,5 +1,7 @@
 mod commands;
 mod console;
+#[allow(dead_code)]
+mod engine;
 mod failure;
 mod files;
 mod last_run;

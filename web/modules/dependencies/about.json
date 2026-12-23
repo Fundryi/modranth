@@ -1,0 +1,6 @@
+{
+  "what": "Lists what a project depends on in its sidebar, with an interactive graph of the whole tree.",
+  "where": "",
+  "network": null,
+  "login": false
+}
