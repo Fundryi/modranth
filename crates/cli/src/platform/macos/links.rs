@@ -1,5 +1,5 @@
 use std::ffi::{CString, c_char, c_int};
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -423,6 +423,20 @@ fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
                 format!("The changed app cannot be signed: {text}"),
             )
         })?;
+    }
+    sync_files(stage)
+}
+
+fn sync_files(folder: &Path) -> Result<(), Failure> {
+    for item in fs::read_dir(folder).at("read", folder)? {
+        let path = item.at("read", folder)?.path();
+        if path.is_dir() {
+            sync_files(&path)?;
+        } else {
+            File::open(&path)
+                .and_then(|file| file.sync_all())
+                .at("write", &path)?;
+        }
     }
     Ok(())
 }
