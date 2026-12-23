@@ -6,6 +6,7 @@ export global Keyboard {
 }
 
 export component Label inherits Text {
+    accessible-role: none;
     color: Theme.colors.text;
     font-size: Theme.text-size;
     line-height-factor: Theme.text-spread;
@@ -14,6 +15,7 @@ export component Label inherits Text {
 }
 
 export component SmallLabel inherits Text {
+    accessible-role: none;
     color: Theme.colors.soft-text;
     font-size: Theme.small-size;
     line-height-factor: Theme.small-spread;
@@ -86,13 +88,13 @@ export component MainButton inherits Pressable {
     background: self.hovered ? Theme.colors.accent-hover : Theme.colors.accent;
     animate background { duration: Motion.quick; easing: Motion.ease; }
     words := Label {
+        accessible-role: none;
         width: 100%;
         height: 100%;
         horizontal-alignment: center;
         text: root.label;
         color: Theme.colors.on-accent;
         font-weight: Theme.strong;
-        accessible-role: none;
     }
 }
 
@@ -101,11 +103,11 @@ export component QuietButton inherits Pressable {
     height: Theme.control-height;
     ringed-height: Theme.text-line;
     words := Label {
+        accessible-role: none;
         width: 100%;
         height: 100%;
         text: root.label;
         color: root.hovered ? Theme.colors.text : Theme.colors.soft-text;
-        accessible-role: none;
         animate color { duration: Motion.quick; easing: Motion.ease; }
     }
 }
@@ -124,12 +126,12 @@ export component ReportButton inherits Pressable {
         accessible-role: none;
     }
     words := SmallLabel {
+        accessible-role: none;
         x: root.width - self.width;
         width: self.preferred-width;
         height: 100%;
         text: root.label;
         color: root.hovered ? Theme.colors.text : Theme.colors.soft-text;
-        accessible-role: none;
         animate color { duration: Motion.quick; easing: Motion.ease; }
     }
 }
@@ -280,13 +282,13 @@ export component Cards inherits Rectangle {
         fills-on-hover: true;
         selected <=> root.selected;
         Label {
+            accessible-role: none;
             x: Theme.choice-edge;
             y: Theme.choice-edge;
             width: parent.width - 2 * Theme.choice-edge - Theme.mark - 8px;
             height: Theme.text-line;
             text: choice.title;
             font-weight: Theme.strong;
-            accessible-role: none;
         }
         Radio {
             x: parent.width - Theme.choice-edge - self.width;
@@ -294,13 +296,13 @@ export component Cards inherits Rectangle {
             checked: index == root.selected;
         }
         SmallLabel {
+            accessible-role: none;
             x: Theme.choice-edge;
             y: Theme.choice-edge + Theme.text-line + 4px;
             width: parent.width - 2 * Theme.choice-edge;
             height: 2 * Theme.small-line;
             text: choice.detail;
             wrap: word-wrap;
-            accessible-role: none;
         }
     }
 }
@@ -340,20 +342,20 @@ export component Apps inherits Rectangle {
                 checked: index == root.selected;
             }
             name := Label {
+                accessible-role: none;
                 x: Theme.choice-edge + Theme.mark + 8px;
                 width: self.preferred-width;
                 height: 100%;
                 text: choice.title;
                 font-weight: Theme.strong;
-                accessible-role: none;
             }
             SmallLabel {
+                accessible-role: none;
                 x: name.x + name.width + 8px;
                 width: parent.width - self.x - Theme.choice-edge;
                 height: 100%;
                 text: choice.detail;
                 horizontal-alignment: right;
-                accessible-role: none;
             }
         }
     }
@@ -395,6 +397,7 @@ export component Steps inherits Rectangle {
             background: Theme.colors.text;
         }
         Label {
+            accessible-role: text;
             x: Theme.mark + 8px;
             width: parent.width - self.x;
             height: 100%;
@@ -413,6 +416,7 @@ export component Note inherits Rectangle {
     border-color: Theme.colors.line;
     background: Theme.colors.raised;
     words := SmallLabel {
+        accessible-role: AccessibleRole.text;
         x: 16px;
         y: 16px;
         width: root.width - 32px;
@@ -436,12 +440,14 @@ export component Row inherits Rectangle {
         background: Theme.colors.line;
     }
     name := Label {
+        accessible-role: text;
         x: 0px;
         width: min(self.preferred-width, root.width - root.reserved);
         height: 100%;
         text: root.label;
     }
     if root.detail != "": SmallLabel {
+        accessible-role: text;
         x: name.width + 24px;
         width: root.width - self.x;
         height: 100%;

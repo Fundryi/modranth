@@ -185,7 +185,8 @@ export component MainWindow inherits Window {
                     overflow: elide;
                     accessible-live-region: polite;
                 }
-                Label {
+                if root.page.text != "": Label {
+                    accessible-role: text;
                     x: 0px;
                     y: 60px;
                     width: 100%;
@@ -270,6 +271,7 @@ export component MainWindow inherits Window {
                     background: Theme.colors.line;
                 }
                 SmallLabel {
+                    accessible-role: text;
                     x: Theme.edge;
                     width: self.preferred-width;
                     height: 100%;

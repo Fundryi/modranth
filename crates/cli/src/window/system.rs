@@ -1,8 +1,8 @@
 #[cfg(not(windows))]
-pub use other::{apply_look, fit_screen, leave_own_console, pick_app};
+pub use other::{apply_look, fit_screen, leave_own_console, pick_app, use_sharp_icon};
 
 #[cfg(windows)]
-pub use windows::{apply_look, fit_screen, leave_own_console, pick_app};
+pub use windows::{apply_look, fit_screen, leave_own_console, pick_app, use_sharp_icon};
 
 #[cfg(not(windows))]
 mod other {
@@ -21,6 +21,8 @@ mod other {
     pub fn leave_own_console() {}
 
     pub fn apply_look(_ui: &MainWindow) {}
+
+    pub fn use_sharp_icon(_ui: &MainWindow) {}
 
     pub fn fit_screen(ui: &MainWindow) {
         let ui = ui.clone_strong();
@@ -67,6 +69,10 @@ mod windows {
     use std::path::{Path, PathBuf};
     use std::ptr;
 
+    use slint::winit_030::WinitWindowAccessor;
+    use slint::winit_030::winit::dpi::PhysicalSize;
+    use slint::winit_030::winit::platform::windows::{IconExtWindows, WindowExtWindows};
+    use slint::winit_030::winit::window::Icon;
     use slint::{Color, ComponentHandle, PhysicalPosition};
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::Graphics::Gdi::{
@@ -78,16 +84,21 @@ mod windows {
     use windows_sys::Win32::UI::Controls::Dialogs::{
         GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OPENFILENAMEW,
     };
-    use windows_sys::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForSystem};
+    use windows_sys::Win32::UI::HiDpi::{
+        AdjustWindowRectExForDpi, GetDpiForSystem, GetSystemMetricsForDpi,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETWORKAREA, SW_HIDE,
-        SYSTEM_PARAMETERS_INFO_ACTION, ShowWindow, SystemParametersInfoW, WS_OVERLAPPEDWINDOW,
+        SM_CXICON, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETWORKAREA,
+        SW_HIDE, SYSTEM_PARAMETERS_INFO_ACTION, ShowWindow, SystemParametersInfoW,
+        WS_OVERLAPPEDWINDOW,
     };
 
     use super::super::texts;
     use super::super::ui::{Colors, MainWindow, Theme};
     use crate::failure::Failure;
     use crate::platform;
+
+    const ICON_RESOURCE: u16 = 1;
 
     pub fn leave_own_console() {
         if platform::has_own_window() {
@@ -115,6 +126,22 @@ mod windows {
             theme.set_contrast(contrast_colors());
             theme.set_high_contrast(true);
         }
+    }
+
+    pub fn use_sharp_icon(ui: &MainWindow) {
+        let ui = ui.clone_strong();
+        let _ = slint::spawn_local(async move {
+            let Ok(window) = ui.window().winit_window().await else {
+                return;
+            };
+            let dpi = (window.scale_factor() * 96.0) as u32;
+            let icon = |metric| {
+                let side = unsafe { GetSystemMetricsForDpi(metric, dpi) } as u32;
+                Icon::from_resource(ICON_RESOURCE, Some(PhysicalSize::new(side, side))).ok()
+            };
+            window.set_window_icon(icon(SM_CXSMICON));
+            window.set_taskbar_icon(icon(SM_CXICON));
+        });
     }
 
     pub fn fit_screen(ui: &MainWindow) {

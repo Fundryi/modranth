@@ -32,6 +32,7 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
     let ui = MainWindow::new().map_err(cannot_open)?;
     system::apply_look(&ui);
     system::fit_screen(&ui);
+    system::use_sharp_icon(&ui);
     ui.set_product(texts::product().into());
     ui.set_report_label(texts::COPY_REPORT.into());
     ui.set_copied_label(texts::COPIED.into());
