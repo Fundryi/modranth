@@ -7,7 +7,7 @@ use super::texts;
 #[cfg(not(windows))]
 pub fn leave_own_console() {}
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn apply_look(_ui: &super::ui::MainWindow) {}
 
 #[cfg(not(windows))]
@@ -58,6 +58,11 @@ pub fn tell(message: &str) {
         .set_description(message)
         .show();
 }
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use macos::apply_look;
 
 #[cfg(windows)]
 pub use windows::{apply_look, fit_screen, leave_own_console};

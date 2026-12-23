@@ -5,13 +5,14 @@ use std::ffi::c_void;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 use super::{AppIdentity, STOCK, hidden_command};
 use crate::failure::{Code, Failure, IoContext};
 
-pub use links::{Links, app_updated, clean_up, status_lines, unlink};
+pub use links::{Links, app_updated, clean_up, status_lines, take_out};
 
 pub const HOOK_FILE: &str = "libmodranth.dylib";
 pub const PROGRAM_FILE: &str = "modranth";
@@ -28,6 +29,8 @@ pub const HOME_FILES: &[&str] = &[HOOK_FILE];
 const APP_FOLDER: &str = "Modrinth App.app";
 const APP_IDENTIFIER: &str = "ModrinthApp";
 const BINARY: &str = "Contents/MacOS/Modrinth App";
+const PROGRAM_IN_BUNDLE: &str = "Contents/MacOS/modranth";
+const OPENED_BUNDLE: &str = "MODRANTH_OPENED_APP";
 const PROGRAM_IN_ASSET: &str = "modranth.app/Contents/MacOS/modranth";
 
 pub fn check_user() -> Result<(), Failure> {
@@ -105,10 +108,51 @@ pub fn usual_folders() -> Vec<PathBuf> {
 }
 
 pub fn closing(app: Option<&Path>, _hook_found: bool) -> String {
-    if app.is_some_and(links::is_changed) {
-        return "The Modrinth App starts without modranth.".to_owned();
+    let state = match app.filter(|app| app.join(BINARY).is_file()) {
+        Some(app) if links::is_changed(app) => "The Modrinth App starts without modranth.",
+        Some(_) => STOCK,
+        None => "Your modranth settings stay in the data of the Modrinth App and do nothing.",
+    };
+    match own_bundle() {
+        Some(_) => format!("{state}\nYou can move modranth to the Trash now."),
+        None => state.to_owned(),
     }
-    STOCK.to_owned()
+}
+
+fn own_bundle() -> Option<PathBuf> {
+    let program = std::env::current_exe().ok()?;
+    let bundle = program.ancestors().nth(3)?;
+    if bundle.join(PROGRAM_IN_BUNDLE) == program {
+        return Some(bundle.to_path_buf());
+    }
+    let opened = PathBuf::from(std::env::var_os(OPENED_BUNDLE)?);
+    opened.join(PROGRAM_IN_BUNDLE).is_file().then_some(opened)
+}
+
+pub fn window_command(program: &Path) -> Command {
+    match own_bundle() {
+        Some(bundle) => {
+            let mut command = hidden_command("/usr/bin/open");
+            command.arg("-n").arg(bundle).arg("--args");
+            command
+        }
+        None => hidden_command(program),
+    }
+}
+
+pub fn continue_as_installed(home: &Path, ask_uninstall: bool) {
+    let installed = home.join(PROGRAM_FILE);
+    if std::env::current_exe().is_ok_and(|program| same_path(&program, &installed)) {
+        return;
+    }
+    let mut command = Command::new(installed);
+    if let Some(bundle) = own_bundle() {
+        command.env(OPENED_BUNDLE, bundle);
+    }
+    if ask_uninstall {
+        command.args(["uninstall", "--window"]);
+    }
+    let _ = command.exec();
 }
 
 pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
@@ -153,12 +197,6 @@ pub fn check_place(app: &Path) -> Result<(), Failure> {
         return Err(Failure::new(
             Code::NotModrinthApp,
             "The Modrinth App runs from its download. Drag it into Applications, start it once, and try again.",
-        ));
-    }
-    if !links::was_opened(app) {
-        return Err(Failure::new(
-            Code::NotModrinthApp,
-            "macOS has not checked the Modrinth App yet. Start it once, close it, and try again.",
         ));
     }
     Ok(())

@@ -37,6 +37,9 @@ type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
 pub fn run(engine: SharedEngine, options: Options, ask_uninstall: bool) -> Result<(), Failure> {
     system::leave_own_console();
+    if engine.is_replaced(&options) {
+        platform::continue_as_installed(&options.home, ask_uninstall);
+    }
     let request = if ask_uninstall {
         Request::AskUninstall
     } else {
@@ -70,8 +73,9 @@ fn open(
         ui: ui.as_weak(),
         engine,
         session: Arc::new(Mutex::new(Session {
-            downloaded: std::env::current_exe()
-                .is_ok_and(|program| !platform::same_path(&program, &installed)),
+            downloaded: cfg!(not(target_os = "macos"))
+                && std::env::current_exe()
+                    .is_ok_and(|program| !platform::same_path(&program, &installed)),
             options,
             state: None,
             newer: Newer::Unknown,
@@ -277,7 +281,10 @@ impl Window {
         if std::mem::replace(&mut self.session().choosing, true) {
             return;
         }
-        let dialog = rfd::FileDialog::new().set_title(texts::CHOOSE_APP_TITLE);
+        let mut dialog = rfd::FileDialog::new().set_title(texts::CHOOSE_APP_TITLE);
+        if cfg!(target_os = "macos") {
+            dialog = dialog.set_directory("/Applications");
+        }
         let dialog = self
             .ui
             .upgrade()
