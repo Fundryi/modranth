@@ -13,40 +13,25 @@
   }
   const LOOSE = ['.', '+', '*', "'", 'v', '~', '"', 'c']
   const DPR_MAX = 2
-  const PIXELS_MAX = 4.3e6
-  const SPARE = 16
+  const PIXELS_MAX = 4.5e6
+  const SPARE = 300
   const LEVELS = [
     { w: 6, h: 11, fps: 30, bands: 1 }, { w: 6, h: 11, fps: 20, bands: 1 }, { w: 8, h: 14, fps: 20, bands: 1 }, { w: 10, h: 18, fps: 12, bands: 1 }, { w: 10, h: 18, fps: 0, bands: 3 }
   ]
-  const NAMES = ['top', 'hor', 'moon', 'key', 'amb', 'auA', 'auB', 'grass', 'leafA', 'leafB', 'trunk', 'stone', 'cap', 'dirt', 'sand', 'water', 'fog', 'lamp', 'flake', 'halo']
-  const NIGHT = {
-    none: 'top 040a14 hor 1b5560 moon f4fff9 key d6f0ec amb 2b4a68 auA 39e7ac auB 2a9fc4 grass 3a8f6a leafA 1a5f55 leafB 2c8a68 trunk 5a4330 stone 747f8c cap eefaf6 dirt 7a5439 sand 8f8a70 water 0a2f42 fog 143a4a lamp ffac48 flake e8fff8 halo 5fd8b8 | snowline .46 cover 0 petals 0 aurora 1 round 0 stars 1 light 1.55 flakes 0',
-    nord: 'top 0b1220 hor 47648c moon ffffff key d6e6ff amb 47608a auA 88c0d0 auB 81a1c1 grass 6d8f8a leafA 2f5f66 leafB 44808a trunk 4c566a stone 8492ab cap f4f8ff dirt 5a5563 sand aab4c4 water 1b3a5c fog 3b5478 lamp ffc27a flake ffffff halo a8cdf0 | snowline .16 cover .92 petals 0 aurora .62 round 0 stars .9 light 1.08 flakes .35',
-    dracula: 'top 0c0716 hor 5b2a78 moon ffe9ff key e2c4ff amb 6a4aa4 auA b083f5 auB e0509c grass 7a68c8 leafA 6a48b8 leafB a068e8 trunk 3a2a4c stone 857eb4 cap e6d9ff dirt 6a4a78 sand 8f7fb0 water 23124a fog 3c2160 lamp ffb86c flake f0dcff halo c78cff | snowline .52 cover 0 petals 0 aurora .8 round 0 stars 1 light 1.7 flakes 0',
-    'gruvbox-dark': 'top 120d08 hor 8a4a1c moon ffeec2 key ffdca0 amb 6a4c30 auA d8a030 auB b85a24 grass 98932a leafA d65d0e leafB fabd2f trunk 5a3c28 stone 8f7f6a cap fbf1c7 dirt 7a5032 sand c0a468 water 2c2a20 fog 6a3e1e lamp ff9a30 flake ffb84a halo e08a34 | snowline .6 cover 0 petals .4 aurora .3 round 1 stars .8 light 1.05 flakes 0',
-    'catppuccin-mocha': 'top 100e20 hor b0628c moon fff0e6 key ffd4dc amb 56507e auA cba6f7 auB f5a0c0 grass 5f8a80 leafA 43618a leafB 6c7fc0 trunk 54435a stone 7f7ca6 cap ffe6ea dirt 66506a sand b8a0a8 water 34305e fog 8a5680 lamp fab387 flake ffe0f0 halo ffa8b8 | snowline .5 cover 0 petals 0 aurora .45 round 0 stars .75 light 1.05 flakes 0',
-    'cherry-grove': 'top 160a18 hor a0486e moon fff2f4 key ffdce6 amb 6a4468 auA ff9cc4 auB b478e0 grass 6fa564 leafA f27aa8 leafB ffc2d8 trunk 6a3c40 stone 8f7c90 cap fff0f4 dirt 74503e sand c8a498 water 3c2448 fog 7c3c62 lamp ffb870 flake ffb4d0 halo ff94b8 | snowline .56 cover 0 petals 1 aurora .35 round 1 stars .85 light 1.06 flakes 0'
-  }
-  const DAY = {
-    none: 'top 58b4dc hor ffd9a0 moon ffe08a key ffdca0 amb 8fc0e8 auA 39e7ac auB 2a9fc4 grass 62c25a leafA 1f8f5c leafB 58b84c trunk 8a5c3a stone 8496b4 cap ffffff dirt b0764a sand f0d890 water 3aa0c4 fog f4d8b8 lamp ffb458 flake ffffff halo ffcf80 | snowline .46 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.55 flakes 0',
-    nord: 'top a9c6e4 hor eef3f8 moon ffffff key ffffff amb b4c6de auA 88c0d0 auB 81a1c1 grass 8fb0b0 leafA 3a6f78 leafB 5f98a4 trunk 5f6a80 stone 8d9cb8 cap ffffff dirt 6e6a7c sand c4ccd8 water 6f9cc4 fog d6e2ef lamp ffc27a flake ffffff halo ffffff | snowline .16 cover .92 petals 0 aurora 0 round 0 stars 0 light 1.85 flakes .35',
-    dracula: 'top c3aef0 hor fbe6f4 moon fff4ff key fff0ff amb c4b4e4 auA bd93f9 auB ff5fb8 grass 8f7fd0 leafA 6a44b8 leafB 9a68e0 trunk 5c4470 stone 8f88ba cap ffffff dirt 78608c sand c4b6e0 water 9a7fdc fog e4d4f4 lamp ffb86c flake ffffff halo ffe0ff | snowline .52 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.85 flakes 0',
-    'gruvbox-dark': 'top ecc98a hor fdf2cf moon fff8dc key fff0c8 amb d8c098 auA d8a030 auB b85a24 grass a8a43a leafA d65d0e leafB f0a82a trunk 7a5236 stone a4947c cap fffaec dirt 96643e sand dcc48a water a8a070 fog f4e2b4 lamp ffc04a flake e8902a halo fff0b0 | snowline .6 cover 0 petals .4 aurora 0 round 1 stars 0 light 1.85 flakes 0',
-    'catppuccin-mocha': 'top bdb4f0 hor fde3e4 moon fff6f0 key ffeeee amb c4bce4 auA cba6f7 auB f5a0c0 grass 7faa9c leafA 5a78ac leafB 8396d8 trunk 74607c stone 9a97c2 cap ffffff dirt 86708c sand dcc4cc water 9c98d8 fog eed8e8 lamp fab387 flake ffffff halo ffe4d8 | snowline .5 cover 0 petals 0 aurora 0 round 0 stars 0 light 1.85 flakes 0',
-    'cherry-grove': 'top f4bcd2 hor fff1ec moon fffaf6 key fff4f0 amb e4c0d0 auA ff9cc4 auB b478e0 grass 8cbc74 leafA ee6a9c leafB ffa8c8 trunk 80504c stone a894a8 cap ffffff dirt 90664e sand e4c8b8 water d49cc0 fog fadce6 lamp ffb870 flake f07aa8 halo ffe8e0 | snowline .56 cover 0 petals 1 aurora 0 round 1 stars 0 light 1.85 flakes 0'
-  }
-  const SCALARS = ['snowline', 'cover', 'petals', 'aurora', 'round', 'stars', 'light', 'flakes']
+  const COLORS = ['paper', 'flake']
+  const VALUES = ['exposure', 'flakes', 'petals', 'embers']
   const linear = (v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
   const luminance = (r, g, b) => 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255)
   const channels = (css) => (css.match(/[\d.]+/g) || [0, 0, 0]).map(Number)
   const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
-  const palette = (line) => {
-    const out = new Float32Array(NAMES.length * 3 + SCALARS.length)
-    const w = line.replace('|', '').split(/\s+/)
+  const palette = (line, scene) => {
+    const n = scene.names.length
+    const out = new Float32Array(n * 3 + scene.values.length)
+    const w = line.replace('|', '').trim().split(/\s+/)
     for (let i = 0; i < w.length; i += 2) {
-      const n = NAMES.indexOf(w[i])
-      if (n < 0) out[NAMES.length * 3 + SCALARS.indexOf(w[i])] = Number(w[i + 1])
-      else for (let k = 0; k < 3; k++) out[n * 3 + k] = linear(parseInt(w[i + 1].substr(k * 2, 2), 16) / 255)
+      const c = scene.names.indexOf(w[i])
+      if (c < 0) out[n * 3 + scene.values.indexOf(w[i])] = Number(w[i + 1])
+      else for (let k = 0; k < 3; k++) out[c * 3 + k] = linear(parseInt(w[i + 1].substr(k * 2, 2), 16) / 255)
     }
     return out
   }
@@ -71,7 +56,7 @@ float hash3(vec3 p){p=floor(p);return hash(p.xy+p.z*vec2(37.,113.));}
 float noise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/512.,0.).r;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 `
-  const HEAD = QUICK + `
+  const head = (scene) => QUICK + `
 uniform sampler2D uMask;
 uniform ivec4 uGrid;
 uniform ivec2 uRange;
@@ -80,33 +65,34 @@ uniform vec2 uJitter;
 uniform vec4 uView;
 uniform float uTime;
 uniform vec4 uPointer;
-uniform vec3 P[${NAMES.length}];
-uniform vec4 uA,uB;
-uniform float uDay,uSnow;
+uniform vec3 P[${scene.names.length}];
+uniform float S[${scene.values.length}];
+uniform float uDay;
 out vec4 outColor;
 float spark=0.;
-${NAMES.map((n, i) => `#define c_${n} P[${i}]`).join('\n')}
-#define snowline uA.x
-#define cover uA.y
-#define petals uA.z
-#define aurora uA.w
-#define roundness uB.x
-#define starlight uB.y
-#define exposure uB.z
-#define flakes uB.w
+${scene.names.map((n, i) => `#define c_${n} P[${i}]`).join('\n')}
+${scene.values.map((n, i) => `#define ${n} S[${i}]`).join('\n')}
 vec3 scene(vec2 p,ivec2 id,float room);
 void main(){
   ivec2 f=ivec2(gl_FragCoord.xy);
-  int band=f.y/uGrid.y,tor=f.y-band*uGrid.y;
-  int row=uGrid.z+((tor-uGrid.z)%uGrid.y+uGrid.y)%uGrid.y;
+  bool plain=uGrid.w>0;
+  int band=plain?1:f.y/uGrid.y,tor=f.y-band*uGrid.y;
+  int row=plain?uRange.x+f.y:uGrid.z+((tor-uGrid.z)%uGrid.y+uGrid.y)%uGrid.y;
   if(row<uRange.x||row>=uRange.y)discard;
-  float room=texelFetch(uMask,ivec2(f.x/2,row),0).r;
+  float room=texelFetch(uMask,ivec2(plain?f.x:f.x/2,row),0).r;
   if(room<.002)discard;
-  vec2 at=vec2((float(f.x)+uJitter.x)*.5,float(row)+(float(band)+uJitter.y)/3.);
-  vec3 c=max(scene(at*uCell.xy-vec2(0.,uView.z),ivec2(f.x,row*3+band),smoothstep(.55,1.,room)),0.);
+  vec2 at=plain?vec2(float(f.x)+.5,float(row)+.5):vec2((float(f.x)+uJitter.x)*.5,float(row)+(float(band)+uJitter.y)/3.);
+  vec3 c=max(scene(at*uCell.xy-vec2(0.,uView.z),plain?ivec2(f.x*2,row*3):ivec2(f.x,row*3+band),smoothstep(.55,1.,room)),0.);
   c=1.-exp(-c*exposure);
   c=pow(c,vec3(1./2.2));
-  outColor=vec4(mix(c,c*c*(3.-2.*c),.55*(1.-uDay)),spark);
+  c=mix(c,c*c*(3.-2.*c),.55*(1.-uDay));
+  if(plain){
+    vec3 paper=pow(c_paper,vec3(1./2.2));
+    if(uDay<.5)c=max(c*(.44+.4*lum(c)),paper*.5)*pow(1./(1.+pow(lum(c),2.2)*(1./(room*room)-1.)),1./2.2);
+    else c=mix(mix(paper,c,.62),paper,min(.92,(1.-room)/.9));
+    spark=1.;
+  }
+  outColor=vec4(c,spark);
 }
 `
   const PICK = LIB + `
@@ -134,7 +120,8 @@ void main(){
   ivec2 f=ivec2(gl_FragCoord.xy);
   int row=uGrid.z+((f.y-uGrid.z)%uGrid.y+uGrid.y)%uGrid.y;
   vec2 m=texelFetch(uMask,ivec2(f.x,row),0).rg;
-  if(m.r<.002||row<uRange.x||row>=uRange.y){outColor=vec4(0.,0.,0.,1.);return;}
+  if(row<uRange.x||row>=uRange.y)discard;
+  if(m.r<.002){outColor=vec4(0.,0.,0.,1.);return;}
   vec3 s[6];float l[6];float star=0.;vec3 sum=vec3(0.);float mean=0.,weight=0.;vec3 strong=vec3(0.);
   for(int i=0;i<6;i++){
     vec4 e=texelFetch(uScene,ivec2(f.x*2+(i&1),(i/2)*uGrid.y+f.y),0);
@@ -162,12 +149,17 @@ void main(){
   }
   if(uKeep>0.&&kept<best+uKeep)glyph=last;
   if(star>.05)glyph=uCount+(star>.75?2:star>.4?1:0);
-  if(uFall.x+uFall.y>.01&&m.r>.9){
+  if(uFall.x+uFall.y+uFall.z>.01&&m.r>.8){
     vec2 p=(vec2(f.x,row)+.5)*uCell.xy-vec2(0.,uCell.z);
     for(int i=0;i<3;i++){
       float fi=float(i);
       vec2 s=fall(p,30.+fi*20.,30.+fi*26.,5.+fi*6.,.62*uFall.x,fi+1.);
       if(s.x>0.){glyph=uCount+(i==0?0:s.y>.5?i:3);strong=mix(strong,uFlake,.55+.22*fi);}
+      s=fall(vec2(p.x,uCell.w-p.y),44.+fi*26.,26.+fi*24.,7.-fi*5.,uFall.z,fi+9.);
+      if(s.x>0.){
+        float left=clamp(p.y/uCell.w*1.15,0.,1.);
+        if(s.y<left){glyph=uCount+(i==0?0:s.y>.4?3:1);strong=mix(strong,uFlake*(.7+.3*sin(uTime*(2.+s.y*3.)+s.y*50.)),.6+.2*fi);}
+      }
       if(i<2){
         s=fall(p,58.+fi*44.,24.+fi*17.,20.+fi*14.,.42*uFall.y,fi+5.);
         if(s.x>0.){glyph=uCount+4+int(mod(s.y*4.+uTime*(.8+s.y),4.));strong=mix(strong,uFlake,.72+.28*fi);}
@@ -185,7 +177,7 @@ uniform ivec4 uPixel;
 uniform vec3 uPaper;
 uniform float uDay;
 uniform int uCount;
-uniform ivec2 uRange;
+uniform ivec2 uRange,uOwn;
 out vec4 outColor;
 void main(){
   ivec2 p=ivec2(int(gl_FragCoord.x),uPixel.z-1-int(gl_FragCoord.y));
@@ -194,6 +186,7 @@ void main(){
   float room=texelFetch(uMask,ivec2(c.x,row),0).r;
   vec4 s=texelFetch(uCells,ivec2(c.x,row%uGrid.y),0);
   float a=texelFetch(uAtlas,ivec2(int(s.a*255.+.5)*uPixel.x+q.x,q.y),0).r;
+  if(row<uOwn.x||row>=uOwn.y)discard;
   if(room<.002||row<uRange.x||row>=uRange.y){outColor=vec4(uPaper,1.);return;}
   vec3 ground,ink,under=s.rgb;
   if(int(s.a*255.+.5)>=uCount){
@@ -353,7 +346,11 @@ void main(){
     holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .4s ease'
     const canvas = document.createElement('canvas')
     canvas.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0'
-    holder.append(canvas)
+    const ground = document.createElement('canvas')
+    ground.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated'
+    ground.width = ground.height = 1
+    let bareGround = false
+    holder.append(ground, canvas)
 
     const sections = []
     let clear = []
@@ -369,9 +366,8 @@ void main(){
     let freshFrom = 0, freshTo = 0
     let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = options.time === undefined ? 40 : options.time, lastScroll = -1, settle = 0
     let dirtyLayout = true, dirtyMask = true, stillLeft = 0
-    let names = NIGHT[options.theme] ? options.theme : 'none'
-    let look = palette((light.matches ? DAY : NIGHT)[names])
-    let lookFrom = look, lookTo = look, lookAt = 1
+    let theme = options.theme || 'none'
+    let lookAt = 1
     let snowing = 0, snowTo = 0, snowCover = 0
     let paper = [0.05, 0.1, 0.09]
     const pointer = { x: -1, y: -1, tx: -1, ty: -1, on: 0 }
@@ -411,7 +407,7 @@ void main(){
 
     const kit = {
       get gl() { return gl },
-      texture, target, drop, bind, compile, VERT, LIB, NAMES,
+      texture, target, drop, bind, compile, VERT, LIB,
       paint(p, to, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); gl.useProgram(p.p); gl.drawArrays(gl.TRIANGLES, 0, 3) }
     }
 
@@ -420,9 +416,14 @@ void main(){
       paper = [c[0] / 255, c[1] / 255, c[2] / 255]
     }
 
+    let tall = 0, tallAt = 0
+    const tallest = () => {
+      if (tallAt !== innerWidth) { tallAt = innerWidth; tall = 0 }
+      return tall = innerWidth < 1000 ? Math.max(tall, innerHeight) : innerHeight
+    }
     const cellSize = () => {
       dpr = Math.min(DPR_MAX, devicePixelRatio || 1)
-      dpr = Math.min(dpr, Math.sqrt(PIXELS_MAX / (innerWidth * (innerHeight + SPARE * LEVELS[level].h))))
+      dpr = Math.min(dpr, Math.sqrt(PIXELS_MAX / (innerWidth * (tallest() + SPARE))))
       const small = innerWidth < 700 && dpr > 1.4 && level < 2 ? 0.75 : 1
       return [Math.max(4, Math.round(LEVELS[level].w * dpr * small)), Math.max(8, Math.round(LEVELS[level].h * dpr * small))]
     }
@@ -437,12 +438,12 @@ void main(){
     function measure() {
       dirtyLayout = false
       width = document.documentElement.clientWidth
-      vh = innerHeight
+      vh = tallest()
       height = Math.max(document.body.offsetHeight + document.body.offsetTop, vh)
       const [ncw, nch] = cellSize()
       const ncols = Math.ceil(width * dpr / ncw)
-      const nrows = Math.min(Math.ceil((vh * dpr) / nch) + SPARE, Math.ceil(height * dpr / nch))
       docRows = Math.ceil(height * dpr / nch)
+      const nrows = Math.min(Math.floor(PIXELS_MAX / (ncols * ncw * nch)), Math.ceil(vh * dpr / nch * 2.6), docRows)
       holder.style.height = height + 'px'
       if (ncw !== cw || nch !== ch || ncols !== cols || nrows !== rows) {
         cw = ncw; ch = nch; cols = ncols; rows = nrows
@@ -463,14 +464,28 @@ void main(){
         }
         base = -1
       }
+      if (base >= 0) base = Math.max(0, Math.min(docRows - rows, base))
+      if (ground.width !== cols || ground.height !== docRows) {
+        ground.width = cols; ground.height = docRows
+        ground.style.width = cols * cw / dpr + 'px'
+        ground.style.height = docRows * ch / dpr + 'px'
+        bareGround = true
+      }
       const scroll = scrollY
       for (const s of sections) { const r = s.el.getBoundingClientRect(); s.y0 = r.top + scroll; s.h0 = r.height }
       sections.sort((a, b) => a.y0 - b.y0)
       sections.forEach((s, i) => {
         s.top = i ? s.y0 : 0
-        s.bottom = i + 1 < sections.length ? sections[i + 1].y0 : (s.name === 'surface' && sections.length === 1 ? s.y0 + s.h0 : height)
-        s.stale = true
+        s.bottom = i + 1 < sections.length ? sections[i + 1].y0 : height
+        s.r0 = i ? Math.round(s.top * dpr / ch) : 0
+        s.r1 = i + 1 < sections.length ? Math.round(s.bottom * dpr / ch) : docRows
+        s.stale = s.repaint = s.bare = true
       })
+      if (bareGround) {
+        const g = ground.getContext('2d')
+        for (const s of sections) { g.fillStyle = `rgb(${color(s, 'paper').map((v) => Math.round(v * 255))})`; g.fillRect(0, s.r0, cols, s.r1 - s.r0) }
+        bareGround = false
+      }
       dirtyMask = true
       freshFrom = 0; freshTo = docRows
     }
@@ -494,17 +509,27 @@ void main(){
         if (style.visibility === 'hidden' || style.display === 'none') continue
         const fill = channels(style.backgroundColor)
         const solid = fill.length < 4 ? style.backgroundColor !== 'transparent' : fill[3] > 0.98
-        if (solid) {
+        if (solid && !el.matches('a,button')) {
           const r = el.getBoundingClientRect()
           const round = Math.max(...['TopLeft', 'BottomRight'].map((k) => parseFloat(style['border' + k + 'Radius']) || 0)) / 3
           boxes.push([r.left + round, r.top + scrollY + round, r.right - round, r.bottom + scrollY - round, 0])
           continue
         }
+        const buttons = [el, ...el.querySelectorAll('a,button')].filter((b) => {
+          if (b === el && !el.matches('a,button')) return false
+          const f = channels(getComputedStyle(b).backgroundColor)
+          return f.length === 3 || f[3] > 0.98
+        })
+        for (const b of buttons) {
+          const r = b.getBoundingClientRect(), l = luminance(...channels(getComputedStyle(b).backgroundColor))
+          const code = l > back ? Math.sqrt(Math.min(0.12, Math.max(back, (l + 0.05) / 3.4 - 0.05))) : 1 - Math.min(0.86, Math.max(0.5, (l + 0.05) * 3.6))
+          if (r.width) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255)])
+        }
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         const range = document.createRange()
         while (walk.nextNode()) {
           const node = walk.currentNode
-          if (!node.data.trim()) continue
+          if (!node.data.trim() || buttons.some((b) => b.contains(node))) continue
           const c = channels(getComputedStyle(node.parentElement).color)
           const lt = luminance(c[0], c[1], c[2])
           const code = light.matches ? 1 - Math.min(0.8, Math.max(0.42, (lt + 0.05) * 4.9 - 0.05)) : Math.sqrt(Math.min(0.062, Math.max(back, (lt + 0.05) / 4.6 - 0.05)))
@@ -547,10 +572,9 @@ void main(){
     function place(scroll, speed) {
       const chCss = ch / dpr
       const first = Math.floor(scroll / chCss), last = Math.ceil((scroll + vh) / chCss)
-      if (base >= 0 && first - 2 >= base && last + 2 <= base + rows) return false
-      const spare = rows - (last - first)
-      let next = Math.round(first - spare * (speed > 0 ? 0.25 : speed < 0 ? 0.75 : 0.5))
-      next = Math.max(0, Math.min(docRows - rows, next))
+      const spare = rows - (last - first), lead = Math.floor(spare * 0.3)
+      if (base >= 0 && (first - lead >= base || base === 0) && (last + lead <= base + rows || base + rows >= docRows) && first >= base && last <= Math.min(docRows, base + rows)) return false
+      const next = Math.max(0, Math.min(docRows - rows, Math.round(first - spare * (speed > 0 ? 0.3 : speed < 0 ? 0.7 : 0.5))))
       if (next === base) return false
       if (base < 0 || Math.abs(next - base) >= rows) { freshFrom = next; freshTo = next + rows }
       else if (next > base) { freshFrom = base + rows; freshTo = next + rows }
@@ -560,97 +584,104 @@ void main(){
       return true
     }
 
-    const inView = (scroll) => sections.filter((s) => s.scene && s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
+    const inView = (scroll) => sections.filter((s) => s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
 
     const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
-    function uniforms(p, s, scroll) {
-      gl.uniform1i(p.at('uMask'), 0)
+    const value = (s, name) => {
+      const i = s.scene.values.indexOf(name)
+      if (i < 0) return 0
+      const v = s.look[s.scene.names.length * 3 + i]
+      return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
+    }
+    const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
+    const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, day: light.matches, at: (n) => value(s, n) })
+
+    function ready4(s) {
+      const p = s.program
+      if (s.scene.before) s.scene.before(s, around(s))
+      s.stale = false
+      gl.useProgram(p.p)
+      bind(0, mask.t)
       bind(9, grains)
+      gl.uniform1i(p.at('uMask'), 0)
       gl.uniform1i(p.at('uNoise'), 9)
       gl.uniform4i(p.at('uGrid'), cols, rows, base, 0)
       gl.uniform4f(p.at('uCell'), cw / dpr, ch / dpr, 0, 0)
       gl.uniform4f(p.at('uView'), width, vh, s.top, s.bottom - s.top)
       gl.uniform1f(p.at('uTime'), clock)
       gl.uniform4f(p.at('uPointer'), pointer.x, pointer.y - s.top, pointer.on, 0)
-      gl.uniform3fv(p.at('P'), look.subarray(0, NAMES.length * 3))
-      const k = NAMES.length * 3
-      const flakes = Math.max(look[k + 7], snowing)
-      gl.uniform4f(p.at('uA'), look[k], Math.max(look[k + 1], snowCover * 0.85), look[k + 2], look[k + 3])
-      gl.uniform4f(p.at('uB'), look[k + 4], look[k + 5], look[k + 6], flakes)
+      const n = s.scene.names.length * 3
+      gl.uniform3fv(p.at('P'), s.look.subarray(0, n))
+      gl.uniform1fv(p.at('S'), s.scene.values.map((v) => value(s, v)))
       gl.uniform1f(p.at('uDay'), light.matches ? 1 : 0)
-      gl.uniform1f(p.at('uSnow'), snowing)
-      if (s.scene.uniforms) s.scene.uniforms(p, s, { gl, kit, clock, scroll, vh, width, look, pointer, ripples, day: light.matches, at: (n) => look[k + SCALARS.indexOf(n)] })
+      if (s.scene.uniforms) s.scene.uniforms(p, s, around(s))
+      return p
     }
 
-    function draw(moved) {
+    function draw() {
       const scroll = scrollY
-      const seen = inView(scroll)
-      if (!seen.length) return false
+      const chCss = ch / dpr
+      const on = sections.filter((s) => s.r1 > base && s.r0 < base + rows)
       let query = null
       if (meter.ext && !meter.query && meter.frames % 8 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
       gl.disable(gl.BLEND)
-      for (const s of seen) if (s.scene.before) s.scene.before(s, { gl, kit, clock, width, vh, look, stale: s.stale, day: light.matches, at: (n) => look[NAMES.length * 3 + SCALARS.indexOf(n)] })
-      for (const s of seen) s.stale = false
-      const quick = moved || lookAt < 1
-      const whole = quick || stillLeft > 0 || LEVELS[level].bands === 3
-      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.scene.f)
-      gl.viewport(0, 0, targets.scene.w, targets.scene.h)
-      const jx = halton(frame % 64 + 1, 2), jy = halton(frame % 64 + 1, 3)
-      const chCss = ch / dpr
-      for (const s of seen) {
-        const p = s.program
-        gl.useProgram(p.p)
-        bind(0, mask.t)
-        uniforms(p, s, scroll)
-        const r0 = Math.max(base, Math.round(s.top / chCss)), r1 = Math.min(base + rows, Math.round(s.bottom / chCss))
-        const f0 = Math.max(r0, freshFrom), f1 = Math.min(r1, freshTo)
-        const all = !targets.blend || (f0 <= r0 && f1 >= r1)
-        if (f1 > f0 || !targets.blend) {
-          gl.uniform2f(p.at('uJitter'), 0.5, 0.5)
-          gl.uniform2i(p.at('uRange'), all ? r0 : f0, all ? r1 : f1)
+      const quick = lookAt < 1
+      const jitter = [halton(frame % 64 + 1, 2), halton(frame % 64 + 1, 3)]
+      const near0 = Math.floor(scroll / chCss) - 6, near1 = Math.ceil((scroll + vh) / chCss) + 6
+      for (const s of on) {
+        if (!s.program) continue
+        const p = ready4(s)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targets.scene.f)
+        gl.viewport(0, 0, targets.scene.w, targets.scene.h)
+        const r0 = Math.max(base, s.r0), r1 = Math.min(base + rows, s.r1)
+        const f0 = s.repaint ? r0 : Math.max(r0, freshFrom), f1 = s.repaint ? r1 : Math.min(r1, freshTo)
+        s.repaint = false
+        const mix = (v) => { gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.blendColor(v, v, v, v) }
+        const paint = (a, b, x, y) => {
+          gl.uniform2f(p.at('uJitter'), x, y)
+          gl.uniform2i(p.at('uRange'), a, b)
           gl.drawArrays(gl.TRIANGLES, 0, 3)
         }
-        if (!all) {
-          gl.enable(gl.BLEND)
-          gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
-          const mixing = stillLeft > 0 ? 1 / (stillFrames - stillLeft + 2) : moved ? 0.55 : lookAt < 1 ? 0.45 : 0.3
-          gl.blendColor(mixing, mixing, mixing, mixing)
-          gl.uniform2f(p.at('uJitter'), jx, jy)
-          gl.uniform2i(p.at('uRange'), r0, r1)
-          if (whole) gl.drawArrays(gl.TRIANGLES, 0, 3)
-          else {
-            const band = frame % 3
-            gl.enable(gl.SCISSOR_TEST)
-            gl.scissor(0, band * rows, cols * 2, rows)
-            gl.drawArrays(gl.TRIANGLES, 0, 3)
-            gl.disable(gl.SCISSOR_TEST)
-          }
+        if (f1 > f0) {
+          paint(f0, f1, 0.5, 0.5)
+          if (s.scene.calm && targets.blend) for (let i = 1; i < 5; i++) { mix(1 / (i + 1)); paint(f0, f1, halton(i, 2), halton(i, 3)) }
           gl.disable(gl.BLEND)
         }
+        const a = Math.max(r0, near0), b = Math.min(r1, near1)
+        if (b <= a || (s.scene.calm && !quick && stillLeft <= 0) || (f0 <= a && f1 >= b)) continue
+        if (!targets.blend) { paint(a, b, 0.5, 0.5); continue }
+        mix(stillLeft > 0 ? 1 / (stillFrames - stillLeft + 2) : quick ? 0.45 : 0.3)
+        if (quick || stillLeft > 0 || LEVELS[level].bands === 3) paint(a, b, ...jitter)
+        else {
+          gl.enable(gl.SCISSOR_TEST)
+          gl.scissor(0, frame % 3 * rows, cols * 2, rows)
+          paint(a, b, ...jitter)
+          gl.disable(gl.SCISSOR_TEST)
+        }
+        gl.disable(gl.BLEND)
       }
       freshFrom = freshTo = 0
-      const chCssTop = Math.max(base, Math.round(seen[0].top / chCss)), end = Math.min(base + rows, Math.round(seen[seen.length - 1].bottom / chCss))
-      const pick = programs.pick
+      for (const s of sections) s.repaint = false
+      const pick = programs.pick, d = programs.draw
       gl.bindFramebuffer(gl.FRAMEBUFFER, targets.cells[1 - flip].f)
       gl.viewport(0, 0, cols, rows)
       gl.useProgram(pick.p)
       bind(0, mask.t); bind(1, targets.scene.t); bind(2, targets.cells[flip].t); bind(3, atlas.shapes)
       gl.uniform1i(pick.at('uMask'), 0); gl.uniform1i(pick.at('uScene'), 1); gl.uniform1i(pick.at('uLast'), 2); gl.uniform1i(pick.at('uShapes'), 3)
       gl.uniform4i(pick.at('uGrid'), cols, rows, base, 0)
-      gl.uniform2i(pick.at('uRange'), chCssTop, end)
       gl.uniform1i(pick.at('uCount'), atlas.count)
-      const open = seen.find((s) => s.scene.weather), k = NAMES.length * 3
-      gl.uniform4f(pick.at('uFall'), open ? Math.max(look[k + 7], snowing) : 0, open ? look[k + 2] : 0, 0, 0)
-      gl.uniform4f(pick.at('uCell'), cw / dpr, chCss, open ? open.top : 0, 0)
-      const flake = NAMES.indexOf('flake') * 3
-      gl.uniform3f(pick.at('uFlake'), ...[0, 1, 2].map((i) => look[flake + i] ** (1 / 2.2)))
       gl.uniform1f(pick.at('uDay'), light.matches ? 1 : 0)
       gl.uniform1f(pick.at('uTime'), clock)
       gl.uniform1f(pick.at('uKeep'), quick ? 0 : 0.035)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      for (const s of on) {
+        gl.uniform2i(pick.at('uRange'), s.r0, s.r1)
+        gl.uniform4f(pick.at('uFall'), value(s, 'flakes'), value(s, 'petals'), value(s, 'embers'), 0)
+        gl.uniform4f(pick.at('uCell'), cw / dpr, chCss, s.top, s.bottom - s.top)
+        gl.uniform3f(pick.at('uFlake'), ...color(s, 'flake'))
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      }
       flip = 1 - flip
-      const d = programs.draw
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.useProgram(d.p)
@@ -658,11 +689,14 @@ void main(){
       gl.uniform1i(d.at('uMask'), 0); gl.uniform1i(d.at('uCells'), 1); gl.uniform1i(d.at('uAtlas'), 2)
       gl.uniform4i(d.at('uGrid'), cols, rows, base, 0)
       gl.uniform1i(d.at('uCount'), atlas.count)
-      gl.uniform2i(d.at('uRange'), chCssTop, end)
       gl.uniform4i(d.at('uPixel'), cw, ch, canvas.height, 0)
-      gl.uniform3f(d.at('uPaper'), paper[0], paper[1], paper[2])
       gl.uniform1f(d.at('uDay'), light.matches ? 1 : 0)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      for (const s of on) {
+        gl.uniform2i(d.at('uRange'), s.r0, s.program ? s.r1 : s.r0)
+        gl.uniform2i(d.at('uOwn'), s.r0, s.r1)
+        gl.uniform3f(d.at('uPaper'), ...color(s, 'paper'))
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+      }
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
       frame++
       meter.frames++
@@ -670,8 +704,48 @@ void main(){
         holder.style.opacity = '1'
         setTimeout(() => arrive(!reduce.matches), 420)
       }
-      return true
     }
+
+    let laying = false
+    async function layGround() {
+      if (laying || !ready) return
+      laying = true
+      const g = ground.getContext('2d')
+      for (let s; (s = sections.find((x) => x.program && x.bare)) && ready;) {
+        s.bare = false
+        const h = s.r1 - s.r0, w = cols, r0 = s.r0
+        if (h < 1) continue
+        const t = target(gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE)
+        const p = ready4(s)
+        gl.disable(gl.BLEND)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.f)
+        gl.viewport(0, 0, w, h)
+        gl.uniform4i(p.at('uGrid'), cols, rows, base, 1)
+        gl.uniform2i(p.at('uRange'), s.r0, s.r1)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        const b = gl.createBuffer()
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b)
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ)
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        gl.flush()
+        do await new Promise((r) => setTimeout(r, 24))
+        while (ready && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED)
+        if (!ready) break
+        const out = new ImageData(w, h)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b)
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out.data)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+        gl.deleteSync(fence); gl.deleteBuffer(b); drop(t)
+        if (w === cols && r0 === s.r0 && h === s.r1 - s.r0) g.putImageData(out, 0, r0)
+        else s.bare = true
+        await new Promise((r) => setTimeout(r, 16))
+      }
+      laying = false
+    }
+    let later = 0
+    const groundSoon = (wait) => { clearTimeout(later); later = setTimeout(layGround, wait) }
 
     const note = (list, v) => { list.push(v); if (list.length > 240) list.shift() }
     const stillFrames = 36
@@ -701,7 +775,8 @@ void main(){
       if (lookAt < 1) {
         lookAt = Math.min(1, lookAt + dt / 0.9)
         const k = smooth(lookAt)
-        look = lookFrom.map((v, i) => v + (lookTo[i] - v) * k)
+        for (const s of sections) s.look = s.from.map((v, i) => v + (s.to[i] - v) * k)
+        if (lookAt === 1) { for (const s of sections) s.repaint = s.bare = true; groundSoon(60) }
       }
       snowing += (snowTo - snowing) * Math.min(1, dt * 1.6)
       if (Math.abs(snowTo - snowing) < 0.004) snowing = snowTo
@@ -721,32 +796,32 @@ void main(){
       lastTick = now
       const t0 = performance.now()
       if (dirtyLayout) measure()
-      if (dirtyMask) readMask()
+      if (dirtyMask) { readMask(); for (const s of sections) s.repaint = s.bare = true; groundSoon(200) }
       const scroll = scrollY
       const speed = scroll - (lastScroll < 0 ? scroll : lastScroll)
-      const moved = lastScroll !== scroll
       lastScroll = scroll
       const shifted = place(scroll, speed)
       readQuery()
+      const again = sections.some((s) => s.repaint)
       if (still()) {
-        if (shifted || moved || stillLeft === 0) stillLeft = stillFrames
+        if (shifted || again || stillLeft === 0) stillLeft = stillFrames
         step(10)
-        if (draw(shifted)) stillLeft--
-        else stillLeft = 0
-        if (stillLeft > 0) wake()
-        else { stillLeft = -1 }
+        draw()
+        if (--stillLeft > 0) wake()
+        else stillLeft = -1
         return
       }
-      govern(gap)
-      const L = LEVELS[level]
-      settle = moved ? 8 : Math.max(0, settle - 1)
-      const wait = 1000 / L.fps
-      if (!shifted && !moved && now - lastDraw < wait - 5) { wake(); return }
+      const seen = inView(scroll)
+      const live = seen.some((s) => !s.scene.calm) || lookAt < 1
+      if (live) govern(gap)
+      if (!shifted && !again && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
+      if (!shifted && !again && !live) return
       const dt = Math.min(0.1, (now - lastDraw) / 1000)
       lastDraw = now
       clock += dt
       step(dt)
-      if (draw(settle > 5)) wake()
+      draw()
+      if (live || lookAt < 1) wake()
       note(meter.cpu, performance.now() - t0)
     }
 
@@ -870,7 +945,8 @@ void main(){
       if (!gl) { holder.remove(); arrive(false); return }
       meter.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
       programs = { pick: compile(gl, VERT, PICK), draw: compile(gl, VERT, DRAW) }
-      const building = Promise.all([poll(gl, Object.values(programs)), ...sections.map(build), reduce.matches || sparks.canvas ? null : sparkSetup()])
+      const shown = sections.filter((s) => { const r = s.el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 })
+      const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas ? null : sparkSetup()])
       const pause = () => new Promise((r) => setTimeout(r, 8))
       await pause()
       readPaper()
@@ -887,24 +963,31 @@ void main(){
       ready = true
       refresh()
       if (!sections.some((s) => s.program)) arrive(false)
+      groundSoon(700)
+      for (const s of sections) {
+        if (s.program) continue
+        await new Promise((r) => setTimeout(r, 250))
+        await build(s)
+        groundSoon(0)
+        refresh()
+      }
     }
     async function build(s) {
-      s.scene = createWorld.scenes[s.name]
-      if (!s.scene) return
       const extra = s.scene.prepare ? s.scene.prepare(s, kit) : []
-      const program = compile(gl, VERT, HEAD + s.scene.frag)
+      const program = compile(gl, VERT, head(s.scene) + s.scene.frag)
       if (await poll(gl, [program, ...extra])) s.program = program
-      s.stale = true
+      s.stale = s.repaint = s.bare = true
     }
+    const tint = (s) => palette((light.matches ? s.scene.day : s.scene.night)[theme] || (light.matches ? s.scene.day : s.scene.night).none, s.scene)
 
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; holder.style.opacity = '0' })
-    canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = grains = null; meter.query = null; for (const s of sections) s.program = null; prepare().catch(() => arrive(false)) })
-    addEventListener('scroll', () => { if (still()) stillLeft = Math.max(stillLeft, 0); wake() }, { passive: true })
+    canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = grains = null; meter.query = null; for (const s of sections) { s.program = null; s.maps = null }; prepare().catch(() => arrive(false)) })
+    addEventListener('scroll', wake, { passive: true })
     addEventListener('resize', () => { dirtyLayout = true; refresh() })
     document.addEventListener('visibilitychange', refresh)
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
-    light.addEventListener('change', () => { readPaper(); look = lookFrom = lookTo = palette((light.matches ? DAY : NIGHT)[names]); lookAt = 1; dirtyLayout = true; refresh() })
+    light.addEventListener('change', () => { readPaper(); for (const s of sections) s.look = s.from = s.to = tint(s); lookAt = 1; dirtyLayout = true; bareGround = true; refresh() })
     const watcher = new ResizeObserver(() => { dirtyLayout = true; refresh() })
 
     const start = () => {
@@ -930,21 +1013,23 @@ void main(){
     return {
       ready: arrived,
       mount(el, name) {
-        const s = { el, name, top: 0, bottom: 0, stale: true }
+        const scene = createWorld.scenes[name]
+        scene.names = scene.names || [...COLORS, ...scene.colors]
+        scene.values = scene.values || [...VALUES, ...(scene.scalars || [])]
+        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, stale: true }
+        s.look = s.from = s.to = tint(s)
         sections.push(s)
         if (ready) build(s).then(() => { dirtyLayout = true; refresh() })
         return s
       },
       theme(id) {
-        const next = NIGHT[id] ? id : 'none'
-        if (next === names) return
-        names = next
-        lookFrom = look
-        lookTo = palette((light.matches ? DAY : NIGHT)[names])
+        if (id === theme) return
+        theme = id
+        for (const s of sections) { s.from = s.look; s.to = tint(s) }
         lookAt = still() ? 0.999 : 0
         refresh()
       },
-      snow(on) { snowTo = on ? 1 : 0; if (still()) { snowing = snowTo; snowCover = snowTo } refresh() },
+      snow(on) { snowTo = on ? 1 : 0; if (still()) { snowing = snowTo; snowCover = snowTo; for (const s of sections) s.repaint = true } refresh() },
       burst,
       keepClear(elements) { clear = [...elements]; dirtyMask = true; refresh() },
       ripple(x, y) { ripples.push({ x, y: y + scrollY, t: clock }); if (ripples.length > 4) ripples.shift(); refresh() },
@@ -954,9 +1039,9 @@ void main(){
         const mean = (l) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0
         const px = canvas.width * canvas.height * 4
         return {
-          level, fps: LEVELS[level].fps, still: still(), frames: meter.frames, cols, rows, cell: [cw, ch], samples: [cols * 2, rows * 3],
+          ground: laying ? -1 : sections.filter((s) => s.bare || !s.program).length, level, fps: LEVELS[level].fps, still: still(), frames: meter.frames, cols, rows, cell: [cw, ch], samples: [cols * 2, rows * 3],
           cpu: +mean(meter.cpu).toFixed(3), cpuMax: +Math.max(0, ...meter.cpu).toFixed(3), gpu: +mean(meter.gpu).toFixed(4), gpuMiddle: +middle(meter.gpu).toFixed(4), cpuMiddle: +middle(meter.cpu).toFixed(3), gap: +mean(meter.gap).toFixed(1), parts: meter.parts, gpuMax: +Math.max(0, ...meter.gpu).toFixed(4),
-          megabytes: +((px * 3 + cols * 2 * rows * 3 * 8 + cols * rows * 8 + cols * docRows * 2 + 524288) / 1048576).toFixed(1)
+          megabytes: +((px * 3 + cols * 2 * rows * 3 * 8 + cols * rows * 8 + cols * docRows * 10 + 524288) / 1048576).toFixed(1)
         }
       }
     }
