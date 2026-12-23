@@ -9,13 +9,14 @@ use windows_sys::Win32::System::LibraryLoader::{
 use windows_sys::core::HRESULT;
 
 use crate::com::{self, Handler, HandlerVtbl};
-use crate::log;
+use crate::{auto_update, log};
 
 pub static ORIG_GET_PROC_ADDRESS: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_ENV: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_CONTROLLER: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_CONTROLLER_WITH_OPTIONS: AtomicUsize = AtomicUsize::new(0);
 static CONTROLLER_CALL_DEPTH: AtomicU32 = AtomicU32::new(0);
+static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 static SCRIPT: OnceLock<Option<Vec<u16>>> = OnceLock::new();
 
 const CREATE_ENV_EXPORT: &[u8] = b"CreateWebViewEnvironmentWithOptionsInternal\0";
@@ -37,7 +38,7 @@ static ENV_HANDLER_VTBL: HandlerVtbl = HandlerVtbl::new(env_completed_invoke);
 static CONTROLLER_HANDLER_VTBL: HandlerVtbl = HandlerVtbl::new(controller_completed_invoke);
 static ADD_SCRIPT_HANDLER_VTBL: HandlerVtbl = HandlerVtbl::new(add_script_completed_invoke);
 
-fn wide_to_string(p: *const u16) -> String {
+pub fn wide_to_string(p: *const u16) -> String {
     if p.is_null() {
         return String::new();
     }
@@ -62,7 +63,7 @@ fn module_path(module: *mut c_void) -> String {
     String::from_utf16_lossy(buf.get(..n).unwrap_or_default())
 }
 
-unsafe fn original_get_proc_address(module: *mut c_void, name: *const u8) -> usize {
+pub unsafe fn original_get_proc_address(module: *mut c_void, name: *const u8) -> usize {
     match ORIG_GET_PROC_ADDRESS.load(Ordering::Acquire) {
         0 => 0,
         f => unsafe { std::mem::transmute::<usize, GetProcAddressFn>(f)(module, name) },
@@ -295,6 +296,7 @@ unsafe fn add_script(controller: *mut c_void) -> String {
         if hr < 0 || webview.is_null() {
             return format!("skipped: CoreWebView2 hr={:#010x}", hr as u32);
         }
+        auto_update::listen(webview);
         let add = com::slot(webview, com::SLOT_WEBVIEW_ADD_SCRIPT);
         let result = if add == 0 {
             format!("webview={webview:p} skipped: no AddScript slot")
@@ -359,12 +361,31 @@ fn script() -> Option<&'static [u16]> {
     SCRIPT.get_or_init(load_script).as_deref()
 }
 
+pub fn source() -> Option<&'static str> {
+    SOURCE.get_or_init(load_source).as_deref()
+}
+
+fn load_source() -> Option<String> {
+    let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
+    let source = String::from_utf8_lossy(&source).into_owned();
+    #[cfg(not(feature = "proto"))]
+    if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
+        log::step("script skipped: it belongs to another version of modranth");
+        return None;
+    }
+    Some(source)
+}
+
 fn load_script() -> Option<Vec<u16>> {
-    let path = log::folder()?.join(log::BUNDLE_FILE);
-    let source = std::fs::read(&path).ok()?;
+    let source = source()?;
     let app_version = app_version();
-    let facts = hook_core::facts_json(env!("CARGO_PKG_VERSION"), app_version.as_deref(), "windows");
-    let wrapped = hook_core::wrap_script(&String::from_utf8_lossy(&source), &facts)?;
+    let facts = hook_core::facts_json(
+        env!("CARGO_PKG_VERSION"),
+        app_version.as_deref(),
+        "windows",
+        log::folder().map(|folder| hook_core::auto_update_is_on(&folder)),
+    );
+    let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(
         "script_loaded bytes={} app_version={}",
         source.len(),

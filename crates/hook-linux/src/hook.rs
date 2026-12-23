@@ -3,13 +3,13 @@ use std::num::NonZeroUsize;
 use std::sync::OnceLock;
 
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME};
-use crate::{attach, log, version};
+use crate::{attach, auto_update, log, version};
 
 const APP_URIS: [&CStr; 2] = [c"tauri://localhost", c"tauri://localhost/"];
 const MARKER_KEY: &CStr = c"modranth-linux-script";
 
 static MARKER: u8 = 1;
-static SCRIPT: OnceLock<Option<CString>> = OnceLock::new();
+static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 
 pub unsafe fn before_load(
     entry: &str,
@@ -52,10 +52,9 @@ unsafe fn register(
         if !(api.get_data)(manager, MARKER_KEY.as_ptr()).is_null() {
             return Err("already registered");
         }
-        let source = SCRIPT
-            .get_or_init(load_script)
-            .as_ref()
-            .ok_or("bundle missing")?;
+        let source = source().ok_or("bundle missing")?;
+        let source = with_facts(source, auto_update::listen(&api, &webkit, view, manager))
+            .ok_or("bundle unusable")?;
         let script = (api.script_new)(
             source.as_ptr(),
             INJECT_TOP_FRAME,
@@ -77,19 +76,33 @@ unsafe fn register(
     }
 }
 
-fn load_script() -> Option<CString> {
+pub fn source() -> Option<&'static str> {
+    SOURCE.get_or_init(load_source).as_deref()
+}
+
+fn load_source() -> Option<String> {
     let source = std::fs::read(log::folder()?.join(log::BUNDLE_FILE)).ok()?;
-    let bytes = source.len();
+    let source = String::from_utf8(source).ok()?;
+    if !hook_core::is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
+        log::step("script skipped: it belongs to another version of modranth");
+        return None;
+    }
+    Some(source)
+}
+
+fn with_facts(source: &str, auto_update: Option<bool>) -> Option<CString> {
     let started = std::time::Instant::now();
     let app_version = version::app_version();
     let facts = hook_core::facts_json(
         env!("CARGO_PKG_VERSION"),
         app_version.as_ref().map(|v| v.text.as_str()),
         "linux",
+        auto_update,
     );
-    let wrapped = hook_core::wrap_script(&String::from_utf8(source).ok()?, &facts)?;
+    let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(
-        "script_loaded bytes={bytes} app_version={} source={} version_us={}",
+        "script_loaded bytes={} app_version={} source={} version_us={}",
+        source.len(),
         app_version.as_ref().map_or("null", |v| v.text.as_str()),
         app_version.as_ref().map_or("none", |v| v.source),
         started.elapsed().as_micros()
