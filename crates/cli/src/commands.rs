@@ -4,19 +4,22 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hook_core::{NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp};
+use hook_core::{
+    LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp,
+};
 
 use crate::Options;
+use crate::auto_update;
 use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
-    commit_temp, read_if_present, remove_if_present, replace_program, temp_path, write_atomic,
-    write_temp,
+    aside_path, read_if_present, remove_if_present, replace_in_use, replace_program, temp_path,
+    write_atomic, write_temp,
 };
 use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
 use crate::record::{self, Placed, Record};
-use crate::release::{BUNDLE, HOOK, VERSION, is_newer};
+use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::update;
 
 pub const BUNDLE_FILE: &str = "modranth.js";
@@ -84,6 +87,7 @@ struct Plan {
     app: AppInfo,
     old: Option<Record>,
     installed: Option<String>,
+    library: &'static [u8],
     first_preset: Option<Preset>,
     hook: Part,
     bundle: Part,
@@ -96,22 +100,28 @@ impl Plan {
     fn new(options: &Options, app: AppInfo) -> Result<Self, Failure> {
         let home = &options.home;
         let old = Record::read(home);
-        let hook_arch = platform::architecture(HOOK).ok_or_else(|| {
-            Failure::new(
+        let libraries: Vec<(&str, &'static [u8])> = HOOKS
+            .iter()
+            .filter_map(|library| Some((platform::architecture(library)?, *library)))
+            .collect();
+        if libraries.is_empty() {
+            return Err(Failure::new(
                 Code::ReleaseFiles,
                 "This program is incomplete: the parts to install are not in it. Download it again.",
-            )
-        })?;
+            ));
+        }
         let app_arch = platform::app_architecture(&app.path)?;
-        if app_arch != Some(hook_arch) {
+        let Some(&(_, library)) = libraries.iter().find(|(arch, _)| Some(*arch) == app_arch) else {
+            let known: Vec<&str> = libraries.iter().map(|(arch, _)| *arch).collect();
             return Err(Failure::new(
                 Code::Architecture,
                 format!(
-                    "This program is for {hook_arch}, the installed app is {}. Nothing was changed.",
+                    "This program is for {}, the installed app is {}. Nothing was changed.",
+                    known.join(" and "),
                     or_unknown(app_arch)
                 ),
             ));
-        }
+        };
         if let Some(old) = &old
             && !platform::same_path(&old.app, &app.path)
             && old.app.exists()
@@ -143,7 +153,8 @@ impl Plan {
             Action::Place
         };
         Ok(Self {
-            hook: Part::file("the file that loads modranth", &hook_path, HOOK)?,
+            hook: Part::file("the file that loads modranth", &hook_path, library)?,
+            library,
             bundle: Part::file("the file with the modules", &home.join(BUNDLE_FILE), BUNDLE)?,
             program: Part::file(
                 "the modranth program",
@@ -217,7 +228,11 @@ impl Plan {
             installed_at: now(),
             app: self.app.path.clone(),
             app_version: self.app.version.clone(),
-            hook: placed(&hook_path, HOOK, tagged(HOOK, HOOK_VERSION_TAG, b';'))?,
+            hook: placed(
+                &hook_path,
+                self.library,
+                tagged(self.library, HOOK_VERSION_TAG, b';'),
+            )?,
             bundle: placed(
                 &bundle_path,
                 BUNDLE,
@@ -260,18 +275,20 @@ impl Plan {
         if self.program.action != Action::Keep {
             replace_program(&home.join(PROGRAM_FILE), own_program()?)?;
         }
+        let bundle_path = home.join(BUNDLE_FILE);
+        let old_bundle = read_if_present(&bundle_path)?;
         let hook_temp = (self.hook.action != Action::Keep)
-            .then(|| write_temp(hook_path, HOOK))
+            .then(|| write_temp(hook_path, self.library))
             .transpose()?;
         let bundle = if self.bundle.action == Action::Keep {
             Ok(())
         } else {
-            write_atomic(&home.join(BUNDLE_FILE), BUNDLE)
+            write_atomic(&bundle_path, BUNDLE)
         };
         let written = bundle
             .and_then(|()| record.write(home))
             .and_then(|()| match &hook_temp {
-                Some(temp) => commit_temp(temp, hook_path),
+                Some(temp) => replace_in_use(temp, hook_path),
                 None => Ok(()),
             });
         if written.is_err() {
@@ -280,6 +297,9 @@ impl Plan {
             }
             if let Some(old) = &self.old {
                 let _ = old.write(home);
+                if let Some(data) = old_bundle {
+                    let _ = write_atomic(&bundle_path, &data);
+                }
             }
         }
         written?;
@@ -346,6 +366,17 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
         },
         notes: closing_notes(options, &plan),
     })
+}
+
+pub fn place_while_running(options: &Options) -> Result<(), Failure> {
+    let app = find_app(options, None)?;
+    platform::check_policy()?;
+    let plan = Plan::new(options, app)?;
+    if plan.installed_is_newer() {
+        return Ok(());
+    }
+    platform::sweep();
+    plan.apply(&options.home)
 }
 
 fn prepare(options: &Options, reporter: &mut dyn Reporter) -> Result<Plan, Failure> {
@@ -534,7 +565,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         && let Some(app) = &app
     {
         let hook_path = platform::hook_path(app, home);
-        remove.push(temp_path(&hook_path));
+        remove.extend([temp_path(&hook_path), aside_path(&hook_path)]);
         match hook_state(&hook_path, record.as_ref())? {
             HookState::Absent => {}
             HookState::Ours(_) => {
@@ -552,6 +583,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         SAFE_START_FILE,
         NO_AUTO_UPDATE_FILE,
         PRESET_FILE,
+        LAST_CHECK_FILE,
     ]) {
         let path = home.join(name);
         remove.extend([temp_path(&path), path]);
@@ -606,7 +638,9 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     if options.dry_run {
         say(format!("{} (when empty)", home.display()));
     } else {
-        let _ = fs::remove_dir_all(home.join(update::FOLDER));
+        for folder in [update::FOLDER, auto_update::FOLDER] {
+            let _ = fs::remove_dir_all(home.join(folder));
+        }
         if fs::remove_dir(home).is_ok() {
             say(home.display().to_string());
         } else if home.is_dir() {
@@ -895,7 +929,7 @@ pub fn or_unknown(value: Option<&str>) -> &str {
     value.unwrap_or("unknown")
 }
 
-fn now() -> String {
+pub fn now() -> String {
     utc_timestamp(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)

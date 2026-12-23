@@ -15,7 +15,7 @@ const CHECKSUM: &str = "X-Modranth-Checksum=";
 const ICON: &str = include_str!("../../../../../docs/images/icon.svg");
 const ICON_END: &str = "-->\n";
 const WINDOW_ID: &str = "modranth";
-const NEEDS_TERMINAL: bool = true;
+const NEEDS_TERMINAL: bool = false;
 
 pub struct Launch {
     preload: String,
@@ -47,7 +47,11 @@ impl Launch {
         })?;
         Ok(Self {
             preload: format!("LD_PRELOAD={hook_text}"),
-            app: quoted(app_text),
+            app: if understood_by_xdg_open(app_text) {
+                app_text.to_owned()
+            } else {
+                quoted(app_text)
+            },
         })
     }
 
@@ -161,6 +165,12 @@ fn startable(program: &Path) -> Option<&str> {
     program
         .to_str()
         .filter(|p| !p.contains(|c: char| c.is_control() || c == '='))
+}
+
+fn understood_by_xdg_open(argument: &str) -> bool {
+    argument
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"/._+-".contains(&b))
 }
 
 fn quoted(argument: &str) -> String {

@@ -29,6 +29,7 @@ use windows_sys::Win32::System::Threading::{
 
 use super::{AppIdentity, STOCK};
 use crate::failure::{Code, Failure, IoContext};
+use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
 pub use setup::{Links, clean_up, unlink};
@@ -36,7 +37,6 @@ pub use setup::{Links, clean_up, unlink};
 pub const HOOK_FILE: &str = "pdh.dll";
 pub const PROGRAM_FILE: &str = "modranth.exe";
 pub const ASSET: &str = "modranth-windows-x64.exe";
-pub const NO_OUTPUT: &str = "NUL";
 const APP_EXE: &str = "Modrinth App.exe";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App folder:";
@@ -139,9 +139,8 @@ pub fn hook_path(app: &Path, _home: &Path) -> PathBuf {
     app.join(HOOK_FILE)
 }
 
-pub fn curl() -> PathBuf {
-    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    PathBuf::from(system).join(r"System32\curl.exe")
+pub fn unpack(asset: &Path, program: &Path, _size_limit: u64) -> io::Result<()> {
+    fs::rename(asset, program)
 }
 
 pub fn allow_running(_program: &Path) -> io::Result<()> {
@@ -156,11 +155,24 @@ pub fn discard(program: &Path) -> io::Result<()> {
     let Err(error) = fs::remove_file(program) else {
         return Ok(());
     };
-    let folder = discard_folder().ok_or(error)?;
-    fs::create_dir_all(&folder)?;
-    let name = format!("{DISCARDED}{}.exe", std::process::id());
-    fs::rename(program, folder.join(name))
+    set_aside(program).map(|_| ()).map_err(|_| error)
 }
+
+pub fn set_aside(file: &Path) -> io::Result<PathBuf> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let name = format!("{DISCARDED}{}-{name}", std::process::id());
+    if let Some(folder) = discard_folder() {
+        let _ = fs::create_dir_all(&folder);
+        let place = folder.join(name);
+        if fs::rename(file, &place).is_ok() {
+            return Ok(place);
+        }
+    }
+    let place = aside_path(file);
+    fs::rename(file, &place).map(|()| place)
+}
+
+pub fn lower_priority() {}
 
 pub fn sweep() {
     let files = discard_folder().and_then(|folder| fs::read_dir(folder).ok());

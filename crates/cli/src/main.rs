@@ -1,3 +1,4 @@
+mod auto_update;
 mod commands;
 mod console;
 mod engine;
@@ -11,11 +12,13 @@ mod release;
 mod report;
 mod terminal;
 mod update;
+mod window;
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use hook_core::Preset;
 
@@ -61,6 +64,7 @@ Exit codes:
                              12 a path cannot be used in a menu entry (Linux)
 ";
 
+#[derive(Clone)]
 pub struct Options {
     pub app: Option<PathBuf>,
     pub home: PathBuf,
@@ -73,6 +77,7 @@ pub struct Options {
 
 enum Command {
     Menu,
+    Window(String),
     Help,
     Version,
     Install,
@@ -83,9 +88,14 @@ enum Command {
     SafeStart(bool),
     AutoUpdate(bool),
     Licenses,
+    #[cfg(target_os = "macos")]
+    AppUpdated,
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = auto_update::run_hidden_command() {
+        return code;
+    }
     let code = match parse(std::env::args_os().skip(1)).and_then(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
@@ -111,6 +121,10 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
             menu::run(&Installer::new(), &options);
             Ok(())
         }
+        Command::Window(scene) => {
+            options.wait_for_app = true;
+            window::run(Arc::new(window::Fake::new(&scene)?), options)
+        }
         Command::Help => {
             print!("{}", HELP.replace("{app}", platform::APP_HELP));
             Ok(())
@@ -130,6 +144,8 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
             let _ = std::io::stdout().write_all(LICENSES.as_bytes());
             Ok(())
         }
+        #[cfg(target_os = "macos")]
+        Command::AppUpdated => platform::app_updated(&options),
     }
 }
 
@@ -181,12 +197,15 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         _ if version => Command::Version,
         [] if console::is_interactive() => Command::Menu,
         [] => Command::Help,
+        ["window", scene] if TEST_BUILD => Command::Window((*scene).to_owned()),
         ["install"] => Command::Install,
         ["update"] => Command::Update,
         ["repair"] => Command::Repair,
         ["uninstall"] => Command::Uninstall,
         ["status"] => Command::Status,
         ["licenses"] => Command::Licenses,
+        #[cfg(target_os = "macos")]
+        ["app-updated"] => Command::AppUpdated,
         ["safe-start", "on"] => Command::SafeStart(true),
         ["safe-start", "off"] => Command::SafeStart(false),
         ["auto-update", "on"] => Command::AutoUpdate(true),
