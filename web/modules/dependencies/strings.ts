@@ -9,7 +9,7 @@ export const typeLabels: Record<DependencyType, string> = {
 
 export const strings = {
   title: 'Dependencies',
-  explore: 'Explore',
+  explore: 'Show graph',
   showAll: (count: number) => `Show all ${count}`,
   showLess: 'Show less',
   unknownProject: 'Unknown project',

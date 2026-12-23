@@ -84,7 +84,7 @@
   background-color: var(--surface-2);
 }
 .modranth-dependencies-side {
-  width: 18rem;
+  width: min(18rem, 40%);
   border-left: 1px solid var(--surface-5);
 }
 .modranth-dependencies-pick:hover {
@@ -106,6 +106,13 @@
 }
 .modranth-dependencies-legend {
   height: 2.25rem;
+}
+.modranth-dependencies-footer {
+  inset: auto 0.75rem 0.75rem;
+  pointer-events: none;
+}
+.modranth-dependencies-footer > * {
+  pointer-events: auto;
 }
 .modranth-dependencies-summary {
   max-width: calc(100% - 1.5rem);
@@ -158,27 +165,38 @@
 }
 .modranth-dependencies-node text {
   fill: var(--color-base);
-  font-size: var(--modranth-dependencies-label);
   font-weight: 500;
   text-anchor: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--surface-2);
-  stroke-width: 0.25em;
-  stroke-linejoin: round;
 }
-.modranth-dependencies-root text,
-.modranth-dependencies-selected text {
+.modranth-dependencies-node.modranth-dependencies-root text {
   fill: var(--color-contrast);
   font-weight: 600;
 }
-.modranth-dependencies-far .modranth-dependencies-node:not(.modranth-dependencies-root, .modranth-dependencies-selected, :hover) text {
+.modranth-dependencies-selected text {
+  fill: var(--color-contrast);
+}
+.modranth-dependencies-far .modranth-dependencies-node:not(.modranth-dependencies-root) text {
   display: none;
+}
+.modranth-dependencies-tag {
+  pointer-events: none;
+}
+.modranth-dependencies-tag rect {
+  fill: var(--surface-4);
+  stroke: var(--surface-5);
+}
+.modranth-dependencies-tag text {
+  fill: var(--color-contrast);
+  font-weight: 600;
+  text-anchor: middle;
 }
 .modranth-dependencies-edge {
   fill: none;
   stroke-width: 1.5;
   stroke-linecap: round;
+}
+.modranth-dependencies-dense .modranth-dependencies-edge:not(.modranth-dependencies-lit) {
+  opacity: 0.6;
 }
 .modranth-dependencies-edge.modranth-dependencies-required {
   stroke: var(--color-brand);
@@ -201,6 +219,7 @@
 .modranth-dependencies-arrow.modranth-dependencies-embedded {
   fill: var(--color-blue);
 }
-.modranth-dependencies-dim {
-  opacity: 0.25;
+.modranth-dependencies-dim,
+.modranth-dependencies-dense .modranth-dependencies-edge.modranth-dependencies-dim {
+  opacity: 0.2;
 }
