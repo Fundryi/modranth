@@ -1,5 +1,6 @@
 import type { PublicApi } from '../../loader/src/api.ts'
 import { onCdn } from '../shared/cdn.ts'
+import { modsrcUrl, primaryJar } from '../shared/jar.ts'
 
 export interface Project {
   id: string
@@ -56,11 +57,11 @@ export async function fetchDecompilerLinks(api: PublicApi, project: Project, rou
   if (!hasType(project, JAR_TYPES)) return null
   const base = `/v2/project/${encodeURIComponent(route)}/version`
   const [version] = versionId ? [await api.get<Version>(`${base}/${encodeURIComponent(versionId)}`)] : await api.get<Version[]>(`${base}?include_changelog=false&limit=1`)
-  const file = version?.files.find((f) => f.primary) ?? version?.files[0]
-  if (!file || !file.filename.toLowerCase().endsWith('.jar')) return null
+  const file = version && primaryJar(version.files)
+  if (!file) return null
   return {
     slicer: onCdn(file.url) ? `https://slicer.run/?url=${encodeURIComponent(file.url)}` : null,
-    modsrc: file.id ? `https://modsrc.dev/1/${encodeURIComponent(project.id)}/${encodeURIComponent(file.id)}` : null,
+    modsrc: file.id ? modsrcUrl(project.id, file.id) : null,
   }
 }
 

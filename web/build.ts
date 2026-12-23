@@ -154,7 +154,7 @@ function manifests(flavor: Flavor): Plugin {
   }
 }
 
-async function bundle(flavor: Flavor): Promise<string> {
+async function bundle(flavor: Flavor, pictureTexts: string): Promise<string> {
   const version = flavor === 'normal' ? pkg.version : `${pkg.version}-${flavor}`
   const result = await build({
     entryPoints: [join(root, 'loader', 'src', 'entry.ts')],
@@ -167,7 +167,7 @@ async function bundle(flavor: Flavor): Promise<string> {
     legalComments: 'none',
     sourcemap: false,
     loader: { '.css': 'text' },
-    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: JSON.stringify(pictures()) },
+    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: pictureTexts },
     plugins: [manifests(flavor)],
     logLevel: 'warning',
   })
@@ -185,9 +185,10 @@ async function bundle(flavor: Flavor): Promise<string> {
 
 const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'break-features', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
+const pictureTexts = JSON.stringify(pictures())
 mkdirSync(out, { recursive: true })
 for (const flavor of flavors) {
-  const source = await bundle(flavor)
+  const source = await bundle(flavor, pictureTexts)
   const name = flavor === 'normal' ? 'modranth.js' : `modranth-${flavor}.js`
   writeFileSync(join(out, name), source)
   console.log(`${name} ${source.length} bytes`)
