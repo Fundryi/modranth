@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
+    slint_build::compile("src/window/ui/window.slint").expect("the window does not compile");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=modranth.manifest");
     println!("cargo:rerun-if-changed=modranth.ico");
     println!("cargo:rerun-if-env-changed=MODRANTH_PARTS");
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is not set"));
@@ -31,8 +33,10 @@ fn add_resources(out: &Path) {
     let folder = env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is not set");
     let numbers = version.replace('.', ",");
     let icon = format!("{folder}/modranth.ico").replace('\\', "/");
+    let manifest = format!("{folder}/modranth.manifest").replace('\\', "/");
     let text = format!(
         r#"1 ICON "{icon}"
+1 24 "{manifest}"
 1 VERSIONINFO
 FILEVERSION {numbers},0
 PRODUCTVERSION {numbers},0

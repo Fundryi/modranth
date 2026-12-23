@@ -1,0 +1,43 @@
+import { Theme } from "theme.slint";
+
+export enum Symbol { search, missing, choose, install, update, good, broken, off, waiting, working, question, failed }
+
+export component SymbolBadge inherits Rectangle {
+    in property <Symbol> symbol;
+    property <color> tone:
+        symbol == Symbol.good ? Theme.colors.good
+        : symbol == Symbol.broken || symbol == Symbol.failed ? Theme.colors.bad
+        : symbol == Symbol.missing || symbol == Symbol.waiting || symbol == Symbol.question ? Theme.colors.careful
+        : symbol == Symbol.install || symbol == Symbol.update ? Theme.colors.accent
+        : Theme.colors.soft-text;
+
+    width: Theme.symbol-size;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: Theme.high-contrast ? transparent : root.tone.with-alpha(0.14);
+    border-width: Theme.high-contrast ? 2px : 0px;
+    border-color: root.tone;
+
+    Path {
+        width: 50%;
+        height: self.width;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.tone;
+        stroke-width: 2px;
+        stroke-line-cap: LineCap.round;
+        stroke-line-join: LineJoin.round;
+        commands:
+            root.symbol == Symbol.good ? "M4 13 L9.5 18.5 L20 6.5"
+            : root.symbol == Symbol.failed ? "M6 6 L18 18 M18 6 L6 18"
+            : root.symbol == Symbol.broken || root.symbol == Symbol.missing ? "M12 4 L12 14 M12 19 L12 19.1"
+            : root.symbol == Symbol.question ? "M8 8.5 A4 4 0 1 1 13.5 12.2 Q12 13 12 15 M12 19.4 L12 19.5"
+            : root.symbol == Symbol.install ? "M12 4 L12 15 M7 10.5 L12 15.5 L17 10.5 M5 20 L19 20"
+            : root.symbol == Symbol.update ? "M12 20 L12 5 M6 11 L12 5 L18 11"
+            : root.symbol == Symbol.off ? "M12 4 L12 11 M7.5 6.5 A7.5 7.5 0 1 0 16.5 6.5"
+            : root.symbol == Symbol.waiting ? "M9 6 L9 18 M15 6 L15 18"
+            : root.symbol == Symbol.choose ? "M5 7 L19 7 M5 12 L19 12 M5 17 L19 17"
+            : root.symbol == Symbol.search ? "M16 10.5 A5.5 5.5 0 1 1 5 10.5 A5.5 5.5 0 1 1 16 10.5 M14.8 14.8 L19.5 19.5"
+            : "M6 12 L6 12.1 M12 12 L12 12.1 M18 12 L18 12.1";
+    }
+}

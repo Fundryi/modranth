@@ -1,0 +1,72 @@
+import { Palette } from "std-widgets.slint";
+
+export struct Colors {
+    ground: color,
+    raised: color,
+    raised-hover: color,
+    line: color,
+    text: color,
+    soft-text: color,
+    accent: color,
+    accent-hover: color,
+    on-accent: color,
+    ring: color,
+    good: color,
+    careful: color,
+    bad: color,
+}
+
+export global Theme {
+    in property <bool> high-contrast;
+    in property <Colors> contrast;
+    in property <bool> motion: true;
+
+    property <Colors> light: {
+        ground: #f7f7f8,
+        raised: #ffffff,
+        raised-hover: #ececef,
+        line: #d3d4d9,
+        text: #1b1c1f,
+        soft-text: #565962,
+        accent: #2f5bd8,
+        accent-hover: #244bba,
+        on-accent: #ffffff,
+        ring: #1b1c1f,
+        good: #1d7a46,
+        careful: #8f5a00,
+        bad: #b3261e,
+    };
+    property <Colors> dark: {
+        ground: #1b1c20,
+        raised: #25272c,
+        raised-hover: #31343a,
+        line: #3b3e46,
+        text: #eeeef0,
+        soft-text: #aaadb6,
+        accent: #3f6ae0,
+        accent-hover: #4d78ec,
+        on-accent: #ffffff,
+        ring: #eeeef0,
+        good: #6fce97,
+        careful: #e8b45a,
+        bad: #ff9a90,
+    };
+    out property <Colors> colors: high-contrast ? contrast : Palette.color-scheme == ColorScheme.dark ? dark : light;
+
+    out property <string> font: "";
+    out property <length> headline-size: 22px;
+    out property <length> text-size: 14px;
+    out property <length> small-size: 12px;
+    out property <int> strong: 600;
+
+    out property <length> window-width: 460px;
+    out property <length> window-height: 560px;
+    out property <length> edge: 24px;
+    out property <length> gap: 16px;
+    out property <length> small-gap: 8px;
+    out property <length> round: 8px;
+    out property <length> main-height: 44px;
+    out property <length> quiet-height: 36px;
+    out property <length> symbol-size: 48px;
+    out property <duration> quick: motion ? 120ms : 0ms;
+}

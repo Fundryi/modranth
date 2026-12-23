@@ -10,11 +10,13 @@ mod platform;
 mod record;
 mod release;
 mod update;
+mod window;
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use failure::{Code, Failure};
 use release::{LICENSES, TEST_BUILD, VERSION};
@@ -53,6 +55,7 @@ Exit codes:
                              12 a path cannot be used in a menu entry (Linux)
 ";
 
+#[derive(Clone)]
 pub struct Options {
     pub app: Option<PathBuf>,
     pub home: PathBuf,
@@ -63,6 +66,7 @@ pub struct Options {
 
 enum Command {
     Menu,
+    Window(String),
     Help,
     Version,
     Install,
@@ -99,6 +103,7 @@ fn run((command, options): (Command, Options)) -> Result<(), Failure> {
             menu::run(&options);
             Ok(())
         }
+        Command::Window(scene) => window::run(Arc::new(window::Fake::new(&scene)?), options),
         Command::Help => {
             print!("{}", HELP.replace("{app}", platform::APP_HELP));
             Ok(())
@@ -157,6 +162,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         _ if version => Command::Version,
         [] if console::is_interactive() => Command::Menu,
         [] => Command::Help,
+        ["window", scene] if TEST_BUILD => Command::Window((*scene).to_owned()),
         ["install"] => Command::Install,
         ["update"] => Command::Update,
         ["repair"] => Command::Repair,
