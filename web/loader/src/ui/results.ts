@@ -26,7 +26,7 @@ export function createResults(doc: Document, { modules, features, open, toggle, 
     return {
       id: module.id,
       control,
-      words: [module.title, about?.short, about?.what, about?.where, about?.words, ...module.options.map((o) => o.spec.title)].join(' ').toLowerCase(),
+      words: [module.title, about?.short, about?.what, about?.where, about?.words, about?.login ? 'login account sign in' : '', ...module.options.map((o) => o.spec.title)].join(' ').toLowerCase(),
       element: el(doc, 'div', { class: 'hit' }, [el(doc, 'div', { class: 'words' }, [button(doc, module.title, () => open(module.id), 'open'), el(doc, 'p', { class: 'quiet', text: about?.what ?? '' })]), control]),
     }
   })
