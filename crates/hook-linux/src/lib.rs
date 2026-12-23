@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 
 mod attach;
+mod auto_update;
 mod ffi;
 mod hook;
 mod log;

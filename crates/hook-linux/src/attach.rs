@@ -8,7 +8,7 @@ use hook_core::{
     safe_start_requested,
 };
 
-use crate::log;
+use crate::{auto_update, log};
 
 const SYSTEM_APP: &str = "/usr/bin/ModrinthApp";
 const APP_IN_APPDIR: &str = "usr/bin/ModrinthApp";
@@ -74,6 +74,9 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
         Package::AppImage => ("appimage", "kept for relaunch"),
     };
     log::step(&format!("package={name} preload={preload}"));
+    if outcome == Outcome::Loaded {
+        auto_update::begin();
+    }
 }
 
 fn executable(buffer: &mut [u8]) -> Option<&OsStr> {

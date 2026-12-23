@@ -1,12 +1,17 @@
 use std::fmt;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
 pub const SAFE_START_ENV: &str = "MODRANTH_SAFE_START";
 pub const SAFE_START_FILE: &str = "safe-start";
 pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
+pub const LAST_CHECK_FILE: &str = "last-update-check";
+pub const SELF_UPDATE_COMMAND: &str = "self-update";
+pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(10);
+const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
 pub const LOG_LIMIT: u64 = 64 * 1024;
 
@@ -194,13 +199,71 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-pub fn facts_json(hook_version: &str, app_version: Option<&str>, os: &str) -> String {
+pub fn facts_json(
+    hook_version: &str,
+    app_version: Option<&str>,
+    os: &str,
+    auto_update: Option<bool>,
+    preset: Option<Preset>,
+) -> String {
     let app = app_version.map_or_else(|| "null".to_owned(), json_string);
-    format!(
-        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":{}}}",
+    let mut facts = format!(
+        "{{\"hookVersion\":{},\"appVersion\":{app},\"os\":{}",
         json_string(hook_version),
         json_string(os)
+    );
+    if let Some(on) = auto_update {
+        facts.push_str(&format!(",\"autoUpdate\":\"{}\"", on_or_off(on)));
+    }
+    if let Some(preset) = preset {
+        facts.push_str(&format!(",\"preset\":\"{}\"", preset.name()));
+    }
+    facts.push('}');
+    facts
+}
+
+pub fn read_preset(folder: &Path) -> Option<Preset> {
+    let mut name = String::new();
+    File::open(folder.join(PRESET_FILE))
+        .and_then(|file| file.take(16).read_to_string(&mut name))
+        .ok()?;
+    Preset::from_name(&name)
+}
+
+fn on_or_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
+pub fn auto_update_answer(on: bool) -> String {
+    format!(
+        "window.dispatchEvent(new CustomEvent('modranth:auto-update',{{detail:'{}'}}))",
+        on_or_off(on)
     )
+}
+
+pub fn auto_update_is_on(folder: &Path) -> bool {
+    !folder.join(NO_AUTO_UPDATE_FILE).exists()
+}
+
+pub fn set_auto_update(folder: &Path, on: bool) -> bool {
+    let marker = folder.join(NO_AUTO_UPDATE_FILE);
+    let _ = if on {
+        fs::remove_file(&marker)
+    } else {
+        fs::write(&marker, b"")
+    };
+    auto_update_is_on(folder)
+}
+
+pub fn self_update_is_due(folder: &Path) -> bool {
+    let day = |time: SystemTime| {
+        time.duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs() / 86_400)
+    };
+    auto_update_is_on(folder)
+        && fs::metadata(folder.join(LAST_CHECK_FILE))
+            .and_then(|file| file.modified())
+            .map_or(true, |last| day(last) != day(SystemTime::now()))
 }
 
 fn json_string(s: &str) -> String {
@@ -216,6 +279,13 @@ fn json_string(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+pub fn is_for_hook(source: &str, hook_version: &str) -> bool {
+    source
+        .split_once(BUNDLE_VERSION_TAG)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .is_some_and(|(version, _)| version.split('-').next() == Some(hook_version))
 }
 
 pub fn wrap_script(source: &str, facts: &str) -> Option<String> {

@@ -6,10 +6,19 @@ use crate::failure::{Failure, IoContext};
 use crate::platform;
 
 pub const TEMP_SUFFIX: &str = ".modranth-new";
+const ASIDE_SUFFIX: &str = ".modranth-old";
 
 pub fn temp_path(path: &Path) -> PathBuf {
+    with_suffix(path, TEMP_SUFFIX)
+}
+
+pub fn aside_path(path: &Path) -> PathBuf {
+    with_suffix(path, ASIDE_SUFFIX)
+}
+
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
-    name.push(TEMP_SUFFIX);
+    name.push(suffix);
     name.into()
 }
 
@@ -38,15 +47,20 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Failure> {
 pub fn replace_program(path: &Path, data: &[u8]) -> Result<(), Failure> {
     let temp = write_temp(path, data)?;
     platform::allow_running(&temp).at("write", &temp)?;
-    if fs::rename(&temp, path).is_ok() {
+    replace_in_use(&temp, path)
+}
+
+pub fn replace_in_use(temp: &Path, path: &Path) -> Result<(), Failure> {
+    let Err(error) = fs::rename(temp, path) else {
         return Ok(());
-    }
-    platform::discard(path)
-        .inspect_err(|_| {
-            let _ = fs::remove_file(&temp);
-        })
-        .at("replace", path)?;
-    commit_temp(&temp, path)
+    };
+    let Ok(aside) = platform::set_aside(path) else {
+        let _ = fs::remove_file(temp);
+        return Err(Failure::io("replace", path, error));
+    };
+    commit_temp(temp, path).inspect_err(|_| {
+        let _ = fs::rename(&aside, path);
+    })
 }
 
 pub fn read_if_present(path: &Path) -> Result<Option<Vec<u8>>, Failure> {

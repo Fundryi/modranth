@@ -2,6 +2,7 @@ use std::fmt::{self, Display};
 use std::path::PathBuf;
 
 use crate::Options;
+use crate::auto_update;
 use crate::commands;
 use crate::failure::Failure;
 use crate::report;
@@ -107,6 +108,7 @@ impl Engine for Installer {
     }
 
     fn install(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+        let _turn = auto_update::wait_for_turn(&options.home);
         commands::install(options, reporter)
     }
 
@@ -115,10 +117,12 @@ impl Engine for Installer {
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+        let _turn = auto_update::wait_for_turn(&options.home);
         commands::repair(options, reporter)
     }
 
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+        let _turn = auto_update::wait_for_turn(&options.home);
         commands::uninstall(options, reporter)
     }
 

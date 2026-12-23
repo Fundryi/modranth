@@ -1,3 +1,4 @@
+mod auto_update;
 mod commands;
 mod console;
 mod engine;
@@ -92,6 +93,9 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = auto_update::run_hidden_command() {
+        return code;
+    }
     let code = match parse(std::env::args_os().skip(1)).and_then(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
