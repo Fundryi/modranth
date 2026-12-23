@@ -6,7 +6,8 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use hook_core::{
-    LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp,
+    LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
+    utc_timestamp,
 };
 
 use crate::Options;
@@ -503,7 +504,7 @@ pub fn state(options: &Options) -> State {
     let home = &options.home;
     let record = Record::read(home);
     let turned_off = is_turned_off(home);
-    let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
+    let auto_update = auto_update_is_on(home);
     let preset = fs::read_to_string(home.join(PRESET_FILE))
         .ok()
         .and_then(|name| Preset::from_name(&name))
@@ -833,22 +834,23 @@ pub fn open_installed(options: &Options) -> Result<(), Failure> {
         .at("start", &program)
 }
 
-pub fn find_installed_app(
-    options: &Options,
-    reporter: &mut dyn Reporter,
-) -> Result<AppInfo, Failure> {
+pub fn find_installed_app(options: &Options, reporter: &mut dyn Reporter) -> Result<(), Failure> {
     let record = Record::read(&options.home);
     let app = look_at_app(options, record.as_ref())?;
     if !is_installed(&options.home, &app.path) {
         return Err(not_installed());
     }
-    if options.dry_run && is_unread(options, record.as_ref(), &app.path) {
-        return Ok(app);
+    if is_unread(options, record.as_ref(), &app.path) {
+        if !options.dry_run {
+            find_closed_app(options, record.as_ref(), reporter)?;
+        }
+    } else if wait_until_closed(options, Some(&app.path), reporter)? {
+        find_updated_app(options, record.as_ref(), reporter)?;
     }
-    find_closed_app(options, record.as_ref(), reporter)
+    Ok(())
 }
 
-fn is_turned_off(home: &Path) -> bool {
+pub fn is_turned_off(home: &Path) -> bool {
     home.join(SAFE_START_FILE).exists()
 }
 
@@ -918,11 +920,14 @@ pub fn look_at_app(options: &Options, record: Option<&Record>) -> Result<AppInfo
     if is_unread(options, record, &path) {
         return Ok(identify(path));
     }
-    find_app(options, record)
+    checked_app(options, path)
 }
 
-pub fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
-    let path = app_path(options, record)?;
+fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
+    checked_app(options, app_path(options, record)?)
+}
+
+fn checked_app(options: &Options, path: PathBuf) -> Result<AppInfo, Failure> {
     let identity = platform::app_identity(&path);
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
         return Err(Failure::new(
@@ -1002,7 +1007,7 @@ fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<Pa
     })
 }
 
-pub fn wait_until_closed(
+fn wait_until_closed(
     options: &Options,
     app: Option<&Path>,
     reporter: &mut dyn Reporter,
