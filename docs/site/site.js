@@ -52,7 +52,7 @@
   const none = () => {}
   const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, ready: false, keepClear: none, ripple: none }
   for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
-  world.keepClear(all('.say, .get, .stick, .stage, .status, .rail, .under p, .sec h2, .sec-body > p, .ways, .steps, .installer, .systems > div, .facts > div, .faq details, .last-mark, .last-say, .last-get, .foot'))
+  world.keepClear(all('.say, .get, .stick, .stage, .status, .rail, .under p, .sec h2, #keep .sec-body > p, .ways, #safe .sec-body > p, .facts > div, .foot'))
 
   const say = (text) => {
     status.textContent = text
@@ -77,6 +77,12 @@
     show()
     say(key === 'plus-upsell' && on && app.state().features.includes('ads') ? 'The upgrade link already went with the ad.' : says[key][on ? 0 : 1])
   }
+
+  const near = () => {
+    for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.removeEventListener(kind, near)
+    app.ahead()
+  }
+  for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.addEventListener(kind, near, { passive: true })
 
   for (const b of switches) {
     b.addEventListener('click', () => {
@@ -105,6 +111,8 @@
       show()
       say(b.dataset.theme === 'app' ? "The app's own colors. Themes are off until you pick one." : `${name}. The whole app changes color, and there are 39 themes.`)
     })
+    b.addEventListener('pointerenter', app.prepare)
+    b.addEventListener('focus', app.prepare)
     b.addEventListener('keydown', (e) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
       if (!step) return

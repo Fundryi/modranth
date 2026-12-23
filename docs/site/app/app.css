@@ -54,6 +54,7 @@
 
 .mapp .past {
   z-index: 1;
+  will-change: opacity;
   pointer-events: none;
 }
 

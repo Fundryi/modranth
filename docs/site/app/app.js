@@ -433,11 +433,11 @@
     let frame = 0
     let done = null
     let fitted = false
-    const ready = () => {
-      if (gl !== null) return gl
-      gl = false
+    let begun = null
+    const begin = () => {
+      if (begun || gl !== null || !ad.complete || !ad.naturalWidth) return
       const g = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' })
-      if (!g || !ad.complete || !ad.naturalWidth) return gl
+      if (!g) return
       const program = g.createProgram()
       for (const [type, source] of [[g.VERTEX_SHADER, `attribute vec2 a;attribute vec4 r;uniform float p,s;uniform vec2 full,home;varying vec2 cell;varying float q,kind;
 void main(){float wait=clamp((a.x*.25+(${rows}.-a.y)*.75+r.x*9.-4.)/36.,0.,1.);q=clamp(p*1.35-wait*.35,0.,1.);float m=q*q*(1.7-.7*q);
@@ -453,6 +453,14 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
         g.attachShader(program, shader)
       }
       g.linkProgram(program)
+      begun = { g, program, later: g.getExtension('KHR_parallel_shader_compile') }
+    }
+    const ready = () => {
+      if (gl !== null) return gl
+      begin()
+      gl = false
+      if (!begun) return gl
+      const { g, program } = begun
       if (!g.getProgramParameter(program, g.LINK_STATUS)) return gl
       g.useProgram(program)
       const signs = document.createElement('canvas')
@@ -533,9 +541,17 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     }
     return {
       warm() {
-        if (!ready()) return
-        fit()
-        paint()
+        begin()
+        const go = () => {
+          if (!begun || fitted) return
+          if (begun.later && !begun.g.getProgramParameter(begun.program, begun.later.COMPLETION_STATUS_KHR)) return setTimeout(go, 60)
+          if (ready()) setTimeout(() => {
+            if (fitted) return
+            fit()
+            paint()
+          }, 40)
+        }
+        setTimeout(go, 60)
       },
       run(away, end) {
         if (!ready()) return false
@@ -567,11 +583,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
   const snowfall = (box) => {
     const canvas = document.createElement('canvas')
     canvas.className = 'snow'
-    canvas.width = 2560
-    canvas.height = 1600
+    canvas.width = canvas.height = 1
     box.append(canvas)
-    const context = canvas.getContext('2d')
-    context.scale(2, 2)
+    let context = null
     const flakes = Array.from({ length: 73 }, () => ({ x: Math.random() * 1280, y: Math.random() * 800, depth: Math.random() ** 1.4, phase: Math.random() * 7, sway: 0.6 + Math.random() * 1.2 }))
     let seen = false
     let on = false
@@ -619,6 +633,12 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     still.addEventListener('change', update)
     return (next) => {
       on = next
+      if (on && !context) {
+        canvas.width = 2560
+        canvas.height = 1600
+        context = canvas.getContext('2d')
+        context.scale(2, 2)
+      }
       update()
     }
   }
@@ -682,6 +702,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     }
 
     const draw = (scroll = 0) => {
+      drop()
       const adGoes = wanted.has('ads') !== shown.has('ads')
       shown = new Set(wanted)
       box.dataset.on = [...shown].join(' ')
@@ -719,6 +740,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
 
     const setOpen = (next) => {
       if (open === next) return
+      drop()
       open = next
       box.dataset.open = next ?? ''
       delete box.dataset.typed
@@ -814,12 +836,29 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     }
 
     let past = []
-    const fadeFrom = () => {
+    let spare = null
+    const drop = () => {
+      spare?.remove()
+      spare = null
+    }
+    const prepare = () => {
+      if (spare || still.matches || past.length) return
+      spare = twin()
+      box.before(spare)
+    }
+    const twin = () => {
       const copy = box.cloneNode(true)
-      copy.classList.add('past')
       copy.querySelectorAll('.page:not([data-at="now"], .moving), .over, .ring, canvas').forEach((e) => e.remove())
-      follow(copy)
-      box.after(copy)
+      return copy
+    }
+    const fadeFrom = () => {
+      const copy = spare ?? twin()
+      spare = null
+      if (!copy.isConnected) {
+        follow(copy)
+        box.after(copy)
+      }
+      copy.classList.add('past')
       const fading = copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' })
       fading.onfinish = () => {
         copy.remove()
@@ -869,13 +908,10 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
     if (!still.matches) (window.requestIdleCallback ?? setTimeout)(warm)
     const early = find('.main .page[data-page="project"]')
-    const ahead = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      ahead.disconnect()
+    const ahead = () => {
       early.classList.add('early')
       setTimeout(() => early.classList.remove('early'), 1200)
-    })
-    ahead.observe(app)
+    }
 
     return {
       set(feature, on) {
@@ -892,6 +928,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
         tell()
       },
       show,
+      prepare,
+      ahead,
       point,
       graph: (on = true) => toggle('graph', on),
       search: (on = true) => toggle('search', on),
