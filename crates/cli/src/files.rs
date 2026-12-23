@@ -1,5 +1,5 @@
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::failure::{Failure, IoContext};
@@ -24,7 +24,11 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 
 pub fn write_temp(path: &Path, data: &[u8]) -> Result<PathBuf, Failure> {
     let temp = temp_path(path);
-    fs::write(&temp, data)
+    File::create(&temp)
+        .and_then(|mut file| {
+            file.write_all(data)?;
+            file.sync_all()
+        })
         .inspect_err(|_| {
             let _ = fs::remove_file(&temp);
         })

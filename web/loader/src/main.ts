@@ -412,7 +412,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startUi = () => {
     try {
       nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => openPage())
-      if (store.readable) updated = updatedTo(win.localStorage, BUNDLE_VERSION)
+      if (store.readable) updated = updatedTo(store, BUNDLE_VERSION)
       getPlace()
       step('navEntry', nav.present())
       refreshUi()

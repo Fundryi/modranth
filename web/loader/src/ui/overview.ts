@@ -18,6 +18,8 @@ const STARTS: Array<{ preset: Preset; title: string; text: string }> = [
   { preset: 'nothing', title: 'Everything off', text: 'The app as Modrinth ships it. You switch on what you want.' },
 ]
 
+const KEEP_ADS_ON_LINUX = 'The same for now. The app has no paid ads on Linux.'
+
 const switches = (count: number) => (count === 1 ? '1 switch' : `${count} switches`)
 
 export const isStopped = (model: PanelModel) => model.status.warn && !model.modules.some((m) => m.run.kind === 'skipped' || hasProblem(m.run))
@@ -34,11 +36,12 @@ export interface OverviewSpec {
   pictures: Record<string, string>
   startsOn: StartsOn
   note: string | null
+  os: string
   open(id: string): void
   refresh(): void
 }
 
-export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, note, open, refresh }: OverviewSpec): View {
+export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, note, os, open, refresh }: OverviewSpec): View {
   const first = actions.model()
   const heading = el(doc, 'h1', { text: 'modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
@@ -53,7 +56,8 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   let undo: { preset: Preset; before: Map<string, boolean> } | null = null
   const changed = (model: PanelModel) => model.modules.filter((m) => undo?.before.has(m.id) && undo.before.get(m.id) !== m.on)
   const starts = STARTS.map(({ preset, title, text }) => {
-    const picture = pictures[`start-${preset}`]
+    const hasNoAds = preset === 'keep-ads' && os === 'linux'
+    const picture = pictures[`start-${hasNoAds ? 'no-ads' : preset}`]
     const drawn = picture ? pictureOf(doc, picture) : null
     const node = el(doc, 'button', {
       class: 'start',
@@ -68,7 +72,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       ...(drawn ? [el(doc, 'span', { class: 'thumb' }, [drawn])] : []),
       el(doc, 'span', { class: 'words' }, [
         el(doc, 'span', { class: 'name' }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: title })]),
-        el(doc, 'span', { class: 'small quiet', text }),
+        el(doc, 'span', { class: 'small quiet', text: hasNoAds ? KEEP_ADS_ON_LINUX : text }),
       ]),
     ])
     return { preset, title, node }

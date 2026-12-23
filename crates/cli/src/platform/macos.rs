@@ -16,7 +16,7 @@ pub use links::{Links, app_updated, clean_up, status_lines, take_out};
 
 pub const HOOK_FILE: &str = "libmodranth.dylib";
 pub const PROGRAM_FILE: &str = "modranth";
-pub const ASSET: &str = "modranth-macos-universal.zip";
+pub const ASSET: &str = "modranth-macos.zip";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
