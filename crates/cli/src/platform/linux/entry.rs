@@ -15,7 +15,7 @@ const CHECKSUM: &str = "X-Modranth-Checksum=";
 const ICON: &str = include_str!("../../../../../docs/images/icon.svg");
 const ICON_END: &str = "-->\n";
 const WINDOW_ID: &str = "modranth";
-const NEEDS_TERMINAL: bool = true;
+const NEEDS_TERMINAL: bool = false;
 
 pub struct Launch {
     preload: String,

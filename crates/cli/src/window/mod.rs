@@ -21,6 +21,8 @@ use crate::failure::{Code, Failure};
 pub use fake::Fake;
 use ui::{Action, MainWindow};
 
+const APP_ID: &str = "modranth";
+
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
 pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
@@ -28,7 +30,9 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
     let ui = MainWindow::new().map_err(cannot_open)?;
     system::apply_look(&ui);
     ui.set_product(texts::product().into());
-    ui.set_disclaimer(texts::DISCLAIMER.into());
+    ui.set_report_label(texts::COPY_REPORT.into());
+    ui.set_copied_label(texts::COPIED.into());
+    slint::set_xdg_app_id(APP_ID).map_err(cannot_open)?;
     ui.set_switch_label(texts::AUTO_UPDATE.into());
 
     let installer = Installer {
@@ -103,7 +107,8 @@ impl Installer {
     }
 
     fn act(&self, action: Action) {
-        if self.session().working && action != Action::Cancel {
+        let always = matches!(action, Action::Cancel | Action::CopyReport);
+        if self.session().working && !always {
             return;
         }
         match action {
@@ -115,6 +120,7 @@ impl Installer {
                 self.session().cancelled.store(true, Ordering::Relaxed);
                 self.draw();
             }
+            Action::CopyReport => self.copy_report(),
             Action::OpenApp => self.open_app(),
             Action::Close => self.hide(),
             Action::Install
@@ -154,6 +160,18 @@ impl Installer {
                     Err(_) => Newer::Unreachable,
                 };
                 installer.draw();
+            },
+        );
+    }
+
+    fn copy_report(&self) {
+        let options = self.session().options.clone();
+        self.in_background(
+            move |engine| engine.report(&options),
+            |installer, report| {
+                if let Some(ui) = installer.ui.upgrade() {
+                    ui.invoke_copy(report.into());
+                }
             },
         );
     }

@@ -5,7 +5,6 @@ use crate::engine::Step;
 use crate::release::VERSION;
 
 pub const PRODUCT: &str = "modranth";
-pub const DISCLAIMER: &str = "Not affiliated with Modrinth";
 pub const AUTO_UPDATE: &str = "Update modranth automatically";
 
 pub const APP: &str = "Modrinth App";
@@ -56,10 +55,12 @@ pub const OPEN_SHORT: &str = "Open the app";
 pub const CANCEL: &str = "Cancel";
 pub const BACK: &str = "Back";
 pub const CLOSE: &str = "Close";
+pub const COPY_REPORT: &str = "Copy report";
+pub const COPIED: &str = "Copied";
 pub const TRY_AGAIN: &str = "Try again";
 
 pub fn product() -> String {
-    format!("{PRODUCT} {VERSION}")
+    format!("{PRODUCT} {VERSION}, not affiliated with Modrinth")
 }
 
 pub fn cannot_open(error: &dyn Display) -> String {

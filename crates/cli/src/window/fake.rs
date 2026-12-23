@@ -228,6 +228,10 @@ impl Engine for Fake {
         Ok(Done::default())
     }
 
+    fn report(&self, _options: &Options) -> String {
+        format!("modranth {VERSION}\n{:#?}", self.snapshot())
+    }
+
     fn start_app(&self, _options: &Options) -> Result<(), Failure> {
         if self.fails {
             return Err(Failure::new(Code::Io, "The program did not start."));

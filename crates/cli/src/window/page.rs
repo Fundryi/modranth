@@ -62,7 +62,8 @@ fn overview(state: &State, newer: &Newer) -> Page {
             text: texts::BROKEN_HELP.into(),
             notes: state.detail.as_str().into(),
             main: press(texts::REPAIR, Action::Repair),
-            quiet: list([UNINSTALL].map(quiet)),
+            quiet: list([COPY_REPORT, UNINSTALL].map(quiet)),
+            report_below: true,
             ..Page::default()
         },
         Health::Older | Health::Good | Health::Newer => installed(state, newer),
@@ -77,6 +78,7 @@ fn overview(state: &State, newer: &Newer) -> Page {
 
 type Label = (&'static str, Action);
 const UNINSTALL: Label = (texts::UNINSTALL, Action::AskUninstall);
+const COPY_REPORT: Label = (texts::COPY_REPORT, Action::CopyReport);
 const TURN_ON: Label = (texts::TURN_ON, Action::TurnOn);
 const TURN_OFF: Label = (texts::TURN_OFF, Action::TurnOff);
 const REPAIR: Label = (texts::REPAIR, Action::Repair);
@@ -208,7 +210,8 @@ fn failed(retry: Action, failure: &Failure) -> Page {
         headline: texts::FAILED.into(),
         notes: failure.message.as_str().into(),
         main: press(texts::TRY_AGAIN, retry),
-        quiet: list([press(texts::BACK, Action::Overview)]),
+        quiet: list([COPY_REPORT, (texts::BACK, Action::Overview)].map(quiet)),
+        report_below: true,
         escape: Action::Overview,
         ..Page::default()
     }
@@ -231,7 +234,7 @@ fn facts(state: &State) -> ModelRc<Fact> {
 
 fn choice(app: &AppInfo) -> Choice {
     Choice {
-        title: format!("{} {}", texts::APP, app_version(app)).into(),
+        title: format!("{}, {}", texts::APP, app_version(app)).into(),
         detail: app.path.display().to_string().into(),
     }
 }

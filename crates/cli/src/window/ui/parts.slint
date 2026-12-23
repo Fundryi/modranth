@@ -6,19 +6,23 @@ export global Keyboard {
 
 export component Ring inherits Rectangle {
     in property <length> around: Theme.round;
-    x: -3px;
-    y: -3px;
-    width: parent.width + 6px;
-    height: parent.height + 6px;
-    border-radius: root.around + 3px;
-    border-width: 2px;
-    border-color: Theme.colors.ring;
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: root.width + 6px;
+        height: root.height + 6px;
+        border-radius: root.around + 3px;
+        border-width: 2px;
+        border-color: Theme.colors.ring;
+    }
 }
 
 component Pressable inherits Rectangle {
     in property <string> label;
     in property <color> label-color;
     in property <int> label-weight: 400;
+    in property <length> label-size: Theme.text-size;
+    in property <length> label-edge: Theme.small-gap;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
@@ -54,12 +58,12 @@ component Pressable inherits Rectangle {
         }
     }
     HorizontalLayout {
-        padding-left: Theme.small-gap;
-        padding-right: Theme.small-gap;
+        padding-left: root.label-edge;
+        padding-right: root.label-edge;
         Text {
             text: root.label;
             color: root.label-color;
-            font-size: Theme.text-size;
+            font-size: root.label-size;
             font-weight: root.label-weight;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -79,11 +83,19 @@ export component MainButton inherits Pressable {
 
 export component QuietButton inherits Pressable {
     height: Theme.quiet-height;
+    preferred-width: 0px;
     horizontal-stretch: 1;
     background: self.hovered ? Theme.colors.raised-hover : Theme.colors.raised;
     border-width: 1px;
     border-color: Theme.colors.line;
     label-color: Theme.colors.text;
+}
+
+export component TextButton inherits Pressable {
+    height: Theme.footer-height;
+    label-color: self.hovered ? Theme.colors.text : Theme.colors.soft-text;
+    label-size: Theme.small-size;
+    label-edge: 0px;
 }
 
 export component QuietSwitch inherits Rectangle {

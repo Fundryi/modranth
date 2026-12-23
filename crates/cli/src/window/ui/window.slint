@@ -1,6 +1,6 @@
 import { Theme, Colors } from "theme.slint";
 import { Symbol, SymbolBadge } from "icons.slint";
-import { MainButton, QuietButton, QuietSwitch, Choice, ChoiceList, WorkingBar, Keyboard } from "parts.slint";
+import { MainButton, QuietButton, TextButton, QuietSwitch, Choice, ChoiceList, WorkingBar, Keyboard } from "parts.slint";
 
 export { Theme, Colors }
 
@@ -17,6 +17,7 @@ export enum Action {
     uninstall,
     open-app,
     cancel,
+    copy-report,
     overview,
     close,
 }
@@ -44,13 +45,16 @@ export struct Page {
     escape: Action,
     has-switch: bool,
     switch-on: bool,
+    report-below: bool,
 }
 
 export component MainWindow inherits Window {
     in property <Page> page;
     in property <string> product;
-    in property <string> disclaimer;
     in property <string> switch-label;
+    in property <string> report-label;
+    in property <string> copied-label;
+    property <bool> copied;
     in-out property <int> selected;
     callback act(Action);
     callback switch-auto-update();
@@ -72,10 +76,29 @@ export component MainWindow inherits Window {
         keys.focus();
     }
     public function show-top() {
-        scroll.viewport-y = 0px;
+        scroll.content-y = 0px;
+    }
+    public function copy(text: string) {
+        clipboard.text = text;
+        clipboard.select-all();
+        clipboard.copy();
+        clipboard.text = "";
+        root.copied = true;
+        copied-time.restart();
+    }
+    copied-time := Timer {
+        interval: 2.5s;
+        running: root.copied;
+        triggered => { root.copied = false; }
+    }
+    clipboard := TextInput {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        accessible-role: none;
     }
     function scroll-by(distance: length) {
-        scroll.viewport-y = min(0px, max(scroll.height - scroll.viewport-height, scroll.viewport-y - distance));
+        scroll.content-y = min(0px, max(scroll.height - scroll.content-height, scroll.content-y - distance));
     }
 
     keys := FocusScope {
@@ -85,10 +108,12 @@ export component MainWindow inherits Window {
                 return accept;
             }
             if (event.text == Key.DownArrow) {
+                root.selected = max(0, min(root.selected + 1, root.page.choices.length - 1));
                 root.scroll-by(40px);
                 return accept;
             }
             if (event.text == Key.UpArrow) {
+                root.selected = max(0, root.selected - 1);
                 root.scroll-by(-40px);
                 return accept;
             }
@@ -107,8 +132,8 @@ export component MainWindow inherits Window {
             Rectangle {
                 vertical-stretch: 1;
                 scroll := Flickable {
-                    viewport-width: self.width;
-                    viewport-height: content.preferred-height;
+                    content-width: self.width;
+                    content-height: content.preferred-height;
                     content := VerticalLayout {
                         padding: Theme.edge;
                         padding-bottom: Theme.gap;
@@ -179,11 +204,11 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                if scroll.viewport-height > scroll.height: Rectangle {
+                if scroll.content-height > scroll.height: Rectangle {
                     x: parent.width - 8px;
-                    y: -scroll.viewport-y / scroll.viewport-height * scroll.height;
+                    y: -scroll.content-y / scroll.content-height * scroll.height;
                     width: 4px;
-                    height: scroll.height / scroll.viewport-height * scroll.height;
+                    height: scroll.height / scroll.content-height * scroll.height;
                     border-radius: 2px;
                     background: Theme.colors.soft-text;
                 }
@@ -202,7 +227,7 @@ export component MainWindow inherits Window {
                     padding-top: root.page.main.label != "" ? 12px : 0px;
                     spacing: Theme.small-gap;
                     for press in root.page.quiet: QuietButton {
-                        label: press.label;
+                        label: press.action == Action.copy-report && root.copied ? root.copied-label : press.label;
                         clicked => { root.act(press.action); }
                     }
                 }
@@ -219,16 +244,19 @@ export component MainWindow inherits Window {
                 padding: Theme.gap;
                 padding-left: Theme.edge;
                 padding-right: Theme.edge;
+                spacing: Theme.gap;
                 Text {
                     text: root.product;
                     color: Theme.colors.soft-text;
                     font-size: Theme.small-size;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    height: Theme.footer-height;
                     horizontal-stretch: 1;
                 }
-                Text {
-                    text: root.disclaimer;
-                    color: Theme.colors.soft-text;
-                    font-size: Theme.small-size;
+                if !root.page.report-below: TextButton {
+                    label: root.copied ? root.copied-label : root.report-label;
+                    clicked => { root.act(Action.copy-report); }
                 }
             }
         }
