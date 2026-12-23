@@ -29,7 +29,7 @@ pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
 
 pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
     reporter.step(Step::Checking);
-    let app = commands::find_installed_app(options, reporter)?;
+    commands::find_installed_app(options, reporter)?;
     let installed =
         Record::read(&options.home).map_or_else(|| "0".to_owned(), |r| r.modranth_version);
     let current = newer_of(&installed, VERSION);
@@ -52,7 +52,7 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     fs::create_dir_all(&folder).at("create", &folder)?;
     let program = download(&newest, &folder, &|| reporter.cancelled());
     let result = program.and_then(|program| {
-        commands::wait_until_closed(options, Some(&app.path), reporter)?;
+        commands::find_installed_app(options, reporter)?;
         reporter.step(Step::Placing);
         start(&program, options)
     });

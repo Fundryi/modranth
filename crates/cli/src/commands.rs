@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::OnceLock;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use hook_core::{
     LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp,
@@ -28,6 +28,7 @@ pub const LOG_FILE: &str = "hook.log";
 pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const RUNNING_CHECK: Duration = Duration::from_millis(500);
+const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
 pub enum HookState {
     Absent,
@@ -857,9 +858,35 @@ fn find_closed_app(
 ) -> Result<AppInfo, Failure> {
     let app = find_app(options, record)?;
     if wait_until_closed(options, Some(&app.path), reporter)? {
-        return find_app(options, record);
+        return find_updated_app(options, record, reporter);
     }
     Ok(app)
+}
+
+fn find_updated_app(
+    options: &Options,
+    record: Option<&Record>,
+    reporter: &mut dyn Reporter,
+) -> Result<AppInfo, Failure> {
+    let end = Instant::now() + APP_UPDATE_LIMIT;
+    loop {
+        match find_app(options, record) {
+            Err(failure)
+                if matches!(failure.code, Code::AppNotFound | Code::NotModrinthApp)
+                    && Instant::now() < end =>
+            {
+                if reporter.cancelled() {
+                    return Err(cancelled());
+                }
+                thread::sleep(RUNNING_CHECK);
+            }
+            Ok(app) => {
+                wait_until_closed(options, Some(&app.path), reporter)?;
+                return Ok(app);
+            }
+            Err(failure) => return Err(failure),
+        }
+    }
 }
 
 fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<PathBuf>, Failure> {

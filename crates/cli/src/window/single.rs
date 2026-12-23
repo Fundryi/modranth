@@ -3,9 +3,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-use crate::release::TEST_BUILD;
-
-const NAME: &str = if TEST_BUILD {
+#[cfg(not(target_os = "macos"))]
+const NAME: &str = if crate::release::TEST_BUILD {
     "modranth-window-test"
 } else {
     "modranth-window"
