@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -56,13 +56,8 @@ pub fn wait_for_turn(home: &Path, cancelled: &dyn Fn() -> bool) -> Option<File> 
     }
 }
 
-fn home() -> Result<PathBuf, Failure> {
-    platform::default_home()
-        .ok_or_else(|| Failure::new(Code::Io, "Cannot find the user's local data folder."))
-}
-
 fn look() -> Result<(), Failure> {
-    let home = home()?;
+    let home = platform::home()?;
     let own = std::env::current_exe().at("find", Path::new("this program"))?;
     let stamp = home.join(LAST_CHECK_FILE);
     if !platform::same_path(&own, &home.join(PROGRAM_FILE)) || !self_update_is_due(&home) {
@@ -149,7 +144,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
 }
 
 fn place() -> Result<(), Failure> {
-    let home = home()?;
+    let home = platform::home()?;
     let turn = wait_for_turn(&home, &|| false).ok_or_else(stopped)?;
     let record = Record::read(&home)
         .filter(|_| auto_update_is_on(&home))
