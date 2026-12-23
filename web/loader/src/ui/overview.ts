@@ -56,7 +56,8 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   let undo: { preset: Preset; before: Map<string, boolean> } | null = null
   const changed = (model: PanelModel) => model.modules.filter((m) => undo?.before.has(m.id) && undo.before.get(m.id) !== m.on)
   const starts = STARTS.map(({ preset, title, text }) => {
-    const picture = pictures[`start-${preset}`]
+    const hasNoAds = preset === 'keep-ads' && os === 'linux'
+    const picture = pictures[`start-${hasNoAds ? 'no-ads' : preset}`]
     const drawn = picture ? pictureOf(doc, picture) : null
     const node = el(doc, 'button', {
       class: 'start',
@@ -71,7 +72,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       ...(drawn ? [el(doc, 'span', { class: 'thumb' }, [drawn])] : []),
       el(doc, 'span', { class: 'words' }, [
         el(doc, 'span', { class: 'name' }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: title })]),
-        el(doc, 'span', { class: 'small quiet', text: preset === 'keep-ads' && os === 'linux' ? KEEP_ADS_ON_LINUX : text }),
+        el(doc, 'span', { class: 'small quiet', text: hasNoAds ? KEEP_ADS_ON_LINUX : text }),
       ]),
     ])
     return { preset, title, node }
