@@ -136,6 +136,7 @@ impl Fake {
         Ok(Done {
             headline: format!("modranth {version} is installed"),
             notes: vec!["You find it in the sidebar of the Modrinth App.".into()],
+            ..Done::default()
         })
     }
 }
@@ -214,6 +215,7 @@ impl Engine for Fake {
         Ok(Done {
             headline: "modranth is removed".into(),
             notes: vec!["The Modrinth App is as it was before.".into()],
+            ..Done::default()
         })
     }
 
@@ -223,7 +225,7 @@ impl Engine for Fake {
         let word = if on { "on" } else { "off" };
         Ok(Done {
             headline: format!("modranth is turned {word}"),
-            notes: Vec::new(),
+            ..Done::default()
         })
     }
 
@@ -241,6 +243,14 @@ impl Engine for Fake {
         if self.fails {
             return Err(Failure::new(Code::Io, "The program did not start."));
         }
+        Ok(())
+    }
+
+    fn is_replaced(&self, _options: &Options) -> bool {
+        self.snapshot().health == Health::Newer
+    }
+
+    fn open_installed(&self, _options: &Options) -> Result<(), Failure> {
         Ok(())
     }
 }

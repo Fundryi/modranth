@@ -4,7 +4,6 @@ mod engine;
 mod failure;
 mod files;
 mod last_run;
-mod menu;
 mod platform;
 mod record;
 mod release;
@@ -31,7 +30,7 @@ modranth: adds optional modules to the installed Modrinth App.
 Not affiliated with or endorsed by Modrinth.
 
 Usage: modranth [command] [options]
-Without a command, modranth shows a menu.
+Without a command, modranth opens its window.
 
 Commands:
   install              Install modranth, or bring it to the version of this program
@@ -75,8 +74,11 @@ pub struct Options {
 }
 
 enum Command {
-    Menu,
-    Window(String),
+    Window {
+        ask_uninstall: bool,
+    },
+    #[cfg(test_build)]
+    Scene(String),
     Help,
     Version,
     Install,
@@ -90,15 +92,13 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    let code = match parse(std::env::args_os().skip(1)).and_then(run) {
+    match parse(std::env::args_os().skip(1)).and_then(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            eprintln!("{}", failure.message);
+            terminal::complain(&failure);
             ExitCode::from(failure.code as u8)
         }
-    };
-    console::hold_own_window();
-    code
+    }
 }
 
 fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
@@ -110,14 +110,14 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         platform::check_user()?;
     }
     match command {
-        Command::Menu => {
+        Command::Window { ask_uninstall } => {
             options.wait_for_app = true;
-            menu::run(&Installer::new(), &options);
-            Ok(())
+            window::run(Arc::new(Installer::new()), options, ask_uninstall)
         }
-        Command::Window(scene) => {
+        #[cfg(test_build)]
+        Command::Scene(scene) => {
             options.wait_for_app = true;
-            window::run(Arc::new(window::Fake::new(&scene)?), options)
+            window::run(Arc::new(window::Fake::new(&scene)?), options, false)
         }
         Command::Help => {
             print!("{}", HELP.replace("{app}", platform::APP_HELP));
@@ -142,7 +142,7 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
 }
 
 fn say(result: Result<Done, Failure>) -> Result<(), Failure> {
-    result.map(|done| println!("{done}"))
+    result.map(|done| terminal::say(&done))
 }
 
 fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Failure> {
@@ -155,8 +155,8 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     let mut words = Vec::new();
     let mut app = None;
     let mut preset = None;
-    let (mut dry_run, mut verbose, mut allow_unknown_app, mut help, mut version) =
-        (false, false, false, false, false);
+    let (mut dry_run, mut verbose, mut allow_unknown_app, mut help, mut version, mut in_window) =
+        (false, false, false, false, false, false);
     let mut args = args;
     while let Some(arg) = args.next() {
         let text = arg.to_string_lossy().into_owned();
@@ -177,6 +177,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
             "--dry-run" => dry_run = true,
             "--verbose" => verbose = true,
             "--allow-unknown-app" if TEST_BUILD => allow_unknown_app = true,
+            "--window" => in_window = true,
             "--help" | "-h" => help = true,
             "--version" | "-V" => version = true,
             _ if text.starts_with('-') => return Err(usage(format!("Unknown option {text}."))),
@@ -187,9 +188,15 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     let command = match words.as_slice() {
         _ if help => Command::Help,
         _ if version => Command::Version,
-        [] if console::is_interactive() => Command::Menu,
+        [] if window::has_display() => Command::Window {
+            ask_uninstall: false,
+        },
         [] => Command::Help,
-        ["window", scene] if TEST_BUILD => Command::Window((*scene).to_owned()),
+        #[cfg(test_build)]
+        ["window", scene] => Command::Scene((*scene).to_owned()),
+        ["uninstall"] if in_window => Command::Window {
+            ask_uninstall: true,
+        },
         ["install"] => Command::Install,
         ["update"] => Command::Update,
         ["repair"] => Command::Repair,
@@ -204,6 +211,9 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         ["safe-start", ..] => return Err(usage("safe-start needs \"on\" or \"off\".".into())),
         other => return Err(usage(format!("Unknown command \"{}\".", other.join(" ")))),
     };
+    if in_window && !matches!(command, Command::Window { .. }) {
+        return Err(usage("--window works only with uninstall.".into()));
+    }
     if preset.is_some() && !matches!(command, Command::Install) {
         return Err(usage("--preset works only with install.".into()));
     }

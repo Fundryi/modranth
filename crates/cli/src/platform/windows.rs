@@ -43,8 +43,8 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const LATER_HINT: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth\n\
-     from the Start menu, or type modranth in a new terminal.";
+pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth from the Start menu.";
+pub const LATER_HINT: &str = "Or type modranth in a new terminal.";
 pub const HOME_FILES: &[&str] = &[];
 
 const UNINSTALL_KEY: &str = if TEST_BUILD {
@@ -73,12 +73,10 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
         .into_iter()
         .chain(recorded.map(Path::to_path_buf))
         .find(|dir| dir.join(APP_EXE).is_file())
-    .ok_or_else(|| {
-        Failure::new(
-            Code::AppNotFound,
-            "The Modrinth App was not found. If it is installed, name its folder with --app <dir>.",
-        )
-    })
+        .ok_or_else(|| {
+            Failure::new(Code::AppNotFound, "The Modrinth App was not found.")
+                .with_hint("If it is installed, name its folder with --app <dir>.")
+        })
 }
 
 pub fn found_apps() -> Vec<PathBuf> {
@@ -174,13 +172,6 @@ pub fn has_own_window() -> bool {
     unsafe { GetConsoleProcessList(processes.as_mut_ptr(), 2) == 1 }
 }
 
-pub fn wait_for_key() {
-    unsafe extern "C" {
-        fn _getch() -> i32;
-    }
-    unsafe { _getch() };
-}
-
 fn local_app_data() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .filter(|v| !v.is_empty())
@@ -199,8 +190,8 @@ pub fn check_policy() -> Result<(), Failure> {
         Policy::Blocked(state) => Err(Failure::new(
             Code::SmartAppControl,
             format!(
-                "Smart App Control is {state}. It refuses unsigned program files, and the modranth hook\n\
-                 is not signed: the Modrinth App would not start at all. Nothing was changed."
+                "Smart App Control of Windows is {state}. It blocks programs without a signature, and\n\
+                 modranth has none: the Modrinth App would no longer start. Nothing was changed."
             ),
         )),
     }

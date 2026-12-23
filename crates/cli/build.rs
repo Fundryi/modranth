@@ -14,6 +14,11 @@ fn main() {
     println!("cargo:rerun-if-changed=modranth.manifest");
     println!("cargo:rerun-if-changed=modranth.ico");
     println!("cargo:rerun-if-env-changed=MODRANTH_PARTS");
+    println!("cargo:rerun-if-env-changed=MODRANTH_TEST_RELEASES");
+    println!("cargo:rustc-check-cfg=cfg(test_build)");
+    if env::var_os("MODRANTH_TEST_RELEASES").is_some() {
+        println!("cargo:rustc-cfg=test_build");
+    }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is not set"));
     let parts = env::var_os("MODRANTH_PARTS").map(PathBuf::from);
     for name in ["hook", "hook-arm64", "modranth.js", "LICENSES.txt"] {

@@ -10,6 +10,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
 use crate::release::{RELEASES, VERSION, is_newer, is_version};
+use crate::terminal::NO_HINTS;
 use http::Trouble;
 
 pub const FOLDER: &str = "update";
@@ -29,7 +30,8 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let installed =
         Record::read(&options.home).map_or_else(|| "0".to_owned(), |r| r.modranth_version);
     let current = newer_of(&installed, VERSION);
-    let newest = newest()?;
+    let cancelled = || reporter.cancelled();
+    let newest = http::unless_cancelled(&cancelled, newest).ok_or_else(commands::cancelled)??;
     if !is_newer(&newest, current) {
         if is_newer(VERSION, &installed) {
             return commands::install(options, reporter);
@@ -45,7 +47,8 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let folder = options.home.join(FOLDER);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).at("create", &folder)?;
-    let result = download(&newest, &folder).and_then(|program| {
+    let program = download(&newest, &folder, &|| reporter.cancelled());
+    let result = program.and_then(|program| {
         commands::wait_until_closed(options, Some(&app.path), reporter)?;
         reporter.step(Step::Placing);
         start(&program, options)
@@ -77,11 +80,15 @@ pub fn newest() -> Result<String, Failure> {
         })
 }
 
-pub fn download(version: &str, folder: &Path) -> Result<PathBuf, Failure> {
+pub fn download(
+    version: &str,
+    folder: &Path,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<PathBuf, Failure> {
     let asset = folder.join(ASSET);
     let program = folder.join(PROGRAM_FILE);
     let url = format!("{RELEASES}/download/v{version}/{ASSET}");
-    http::save(&url, &asset, SIZE_LIMIT).map_err(failure)?;
+    http::save(&url, &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
     platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
         Failure::new(
             Code::Io,
@@ -94,6 +101,7 @@ pub fn download(version: &str, folder: &Path) -> Result<PathBuf, Failure> {
 fn failure(trouble: Trouble) -> Failure {
     let text = match trouble {
         Trouble::Disk(failure) => return failure,
+        Trouble::Cancelled => return commands::cancelled(),
         Trouble::Refused => "The new version cannot be downloaded right now.",
         Trouble::Unreachable => "GitHub cannot be reached. Check your internet connection.",
     };
@@ -102,7 +110,7 @@ fn failure(trouble: Trouble) -> Failure {
 
 fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
     let mut command = platform::hidden_command(program);
-    command.arg("install");
+    command.arg("install").env(NO_HINTS, "1");
     if let Some(app) = &options.app {
         command.arg("--app").arg(app);
     }
@@ -125,5 +133,6 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
             .next()
             .unwrap_or_else(|| "modranth was updated.".to_owned()),
         notes: lines.collect(),
+        hints: Vec::new(),
     })
 }

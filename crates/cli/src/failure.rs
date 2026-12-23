@@ -26,6 +26,7 @@ pub enum Code {
 pub struct Failure {
     pub code: Code,
     pub message: String,
+    pub hint: Option<String>,
 }
 
 impl Failure {
@@ -33,7 +34,13 @@ impl Failure {
         Self {
             code,
             message: message.into(),
+            hint: None,
         }
+    }
+
+    pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
     }
 
     pub fn io(action: &str, path: &Path, error: impl Display) -> Self {

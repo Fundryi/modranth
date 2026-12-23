@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -197,7 +198,7 @@ impl Plan {
 
     fn lines(&self) -> Vec<String> {
         let mut lines: Vec<String> = self.parts().into_iter().map(Part::line).collect();
-        for (note, detail) in self.links.notes() {
+        for (note, detail) in self.links.notes().iter().chain(self.links.hints()) {
             lines.push(note.clone());
             if !detail.is_empty() {
                 lines.push(format!("  {detail}"));
@@ -307,18 +308,22 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
     apply(options, &plan, reporter)?;
     let complete = plan.faults().is_empty();
     let mut done = Done::new(match &plan.installed {
-        None => format!("modranth {VERSION} is installed. {START_HINT}"),
+        None => format!("modranth {VERSION} is installed."),
         Some(old) if is_newer(VERSION, old) => {
-            format!("modranth was updated from {old} to {VERSION}. {START_HINT}")
+            format!("modranth was updated from {old} to {VERSION}.")
         }
         Some(_) if complete => format!("modranth {VERSION} is already installed and complete."),
-        Some(_) => format!("modranth {VERSION} is installed again. {START_HINT}"),
+        Some(_) => format!("modranth {VERSION} is installed again."),
     });
+    if !complete {
+        done.hints.push(START_HINT.to_owned());
+    }
     if plan.installed.is_none() {
         done.notes.extend([
             "In the app, the modranth button is above the settings gear.".to_owned(),
-            platform::LATER_HINT.to_owned(),
+            platform::LATER_NOTE.to_owned(),
         ]);
+        done.hints.push(platform::LATER_HINT.to_owned());
     }
     if options.preset.is_some() && plan.first_preset.is_none() {
         done.notes.push(
@@ -326,7 +331,7 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
                 .to_owned(),
         );
     }
-    done.notes.extend(closing_notes(options, &plan));
+    add_closing_notes(&mut done, options, &plan);
     Ok(done)
 }
 
@@ -351,13 +356,17 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     if remove_if_present(&options.home.join(SAFE_START_FILE))? {
         repaired.push("the start with modranth (it was turned off)");
     }
-    Ok(Done {
-        headline: match repaired.as_slice() {
-            [] => "Everything is in place, nothing had to be repaired.".to_owned(),
-            list => format!("Repaired: {}.\n{START_HINT}", list.join(", ")),
-        },
-        notes: closing_notes(options, &plan),
-    })
+    let mut done;
+    if repaired.is_empty() {
+        done = Done::new("Everything is in place, nothing had to be repaired.");
+    } else {
+        done = Done::new("modranth is repaired.");
+        done.notes
+            .push(format!("Repaired: {}.", repaired.join(", ")));
+        done.hints.push(START_HINT.to_owned());
+    }
+    add_closing_notes(&mut done, options, &plan);
+    Ok(done)
 }
 
 fn prepare(options: &Options, reporter: &mut dyn Reporter) -> Result<Plan, Failure> {
@@ -375,32 +384,39 @@ fn apply(options: &Options, plan: &Plan, reporter: &mut dyn Reporter) -> Result<
 
 fn unchanged(options: &Options, plan: &Plan) -> Option<Done> {
     if plan.installed_is_newer() {
-        return Some(Done::new(format!(
-            "modranth {} is installed, this program is the older {VERSION}. Nothing was changed.\n\
-             To repair or update it, use the installed one: type modranth in a new terminal.",
+        let mut done = Done::new(format!(
+            "modranth {} is installed, this program is the older {VERSION}. Nothing was changed.",
             or_unknown(plan.installed.as_deref())
-        )));
+        ));
+        done.hints.push(
+            "To repair or update it, use the installed one: type modranth in a new terminal."
+                .to_owned(),
+        );
+        return Some(done);
     }
     options.dry_run.then(|| Done {
         headline: "Dry run, nothing is changed. It would:".to_owned(),
         notes: plan.lines(),
+        hints: Vec::new(),
     })
 }
 
-fn closing_notes(options: &Options, plan: &Plan) -> Vec<String> {
-    let mut notes = Vec::new();
+fn add_closing_notes(done: &mut Done, options: &Options, plan: &Plan) {
     if is_turned_off(&options.home) {
-        notes.push(
-            "modranth is turned off, so the app starts without it. To turn it on again: modranth safe-start off"
-                .to_owned(),
-        );
+        done.notes
+            .push("modranth is turned off, so the app starts without it.".to_owned());
+        done.hints
+            .push("To turn it on again: modranth safe-start off".to_owned());
     }
     if options.verbose {
-        notes.extend(plan.lines());
-    } else {
-        notes.extend(plan.links.notes().iter().map(|(note, _)| note.clone()));
+        done.notes.extend(plan.lines());
+        return;
     }
-    notes
+    let texts = |notes: &[(String, String)]| -> Vec<String> {
+        notes.iter().map(|(note, _)| note.clone()).collect()
+    };
+    done.notes.extend(texts(plan.links.notes()));
+    done.hints.extend(texts(plan.links.hints()));
 }
 
 pub fn state(options: &Options) -> State {
@@ -663,9 +679,14 @@ pub fn turn_auto_update(options: &Options, on: bool) -> Result<Done, Failure> {
     let said = if on {
         "modranth updates itself from now on."
     } else {
-        "modranth no longer updates itself. To look for a new version: modranth update"
+        "modranth no longer updates itself."
     };
-    set_marker(options, NO_AUTO_UPDATE_FILE, !on, said)
+    let mut done = set_marker(options, NO_AUTO_UPDATE_FILE, !on, said)?;
+    if !on {
+        done.hints
+            .push("To look for a new version: modranth update".to_owned());
+    }
+    Ok(done)
 }
 
 fn set_marker(options: &Options, file: &str, wanted: bool, said: &str) -> Result<Done, Failure> {
@@ -689,6 +710,24 @@ fn set_marker(options: &Options, file: &str, wanted: bool, said: &str) -> Result
 pub fn start_app(options: &Options) -> Result<(), Failure> {
     let app = app_path(options, Record::read(&options.home).as_ref())?;
     platform::start_app(&app, &options.home)
+}
+
+pub fn is_replaced(options: &Options) -> bool {
+    Record::read(&options.home).is_some_and(|record| is_newer(&record.modranth_version, VERSION))
+}
+
+pub fn open_installed(options: &Options) -> Result<(), Failure> {
+    let program = options.home.join(PROGRAM_FILE);
+    let mut command = platform::hidden_command(&program);
+    if options.allow_unknown_app {
+        command.arg("--allow-unknown-app");
+    }
+    command
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(drop)
+        .at("start", &program)
 }
 
 pub fn find_installed_app(
@@ -820,11 +859,8 @@ pub fn wait_until_closed(
 ) -> Result<bool, Failure> {
     let mut waited = false;
     loop {
-        if waited && reporter.cancelled() {
-            return Err(Failure::new(
-                Code::Cancelled,
-                "Cancelled. Nothing was changed.",
-            ));
+        if reporter.cancelled() {
+            return Err(cancelled());
         }
         let running = platform::running(app).at(
             "check for running programs of",
@@ -839,7 +875,7 @@ pub fn wait_until_closed(
         if !options.wait_for_app {
             return Err(Failure::new(
                 Code::AppRunning,
-                "The Modrinth App is running. Close it and run this again. Nothing was changed.",
+                "The Modrinth App is running. Close it and try again. Nothing was changed.",
             ));
         }
         if !waited {
@@ -882,17 +918,20 @@ fn other_install(folder: &Path) -> Failure {
     Failure::new(
         Code::OtherInstall,
         format!(
-            "modranth is installed for the app in {}. Run \"modranth uninstall\" for that one first.",
+            "modranth is installed for the Modrinth App in {}. Uninstall it first, then install it again.",
             folder.display()
         ),
     )
+    .with_hint("To uninstall it, run: modranth uninstall")
+}
+
+pub fn cancelled() -> Failure {
+    Failure::new(Code::Cancelled, "Cancelled. Nothing was changed.")
 }
 
 fn not_installed() -> Failure {
-    Failure::new(
-        Code::NotInstalled,
-        "modranth is not installed. To install it, run: modranth install",
-    )
+    Failure::new(Code::NotInstalled, "modranth is not installed.")
+        .with_hint("To install it, run: modranth install")
 }
 
 pub fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
