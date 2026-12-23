@@ -50,7 +50,11 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Failure> {
 
 pub fn replace_program(path: &Path, data: &[u8]) -> Result<(), Failure> {
     let temp = write_temp(path, data)?;
-    platform::allow_running(&temp).at("write", &temp)?;
+    platform::allow_running(&temp)
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&temp);
+        })
+        .at("write", &temp)?;
     replace_in_use(&temp, path)
 }
 

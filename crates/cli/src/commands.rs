@@ -357,11 +357,12 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     if let Some(done) = dry_run_unread(options)? {
         return Ok(done);
     }
-    let (plan, _turn) = prepare(options, reporter)?;
+    let (plan, turn) = prepare(options, reporter)?;
     if !is_installed(&options.home, &plan.app.path) {
         return Err(not_installed());
     }
     if plan.installed_is_older() {
+        drop(turn);
         return install(options, reporter);
     }
     if let Some(done) = unchanged(options, &plan) {
