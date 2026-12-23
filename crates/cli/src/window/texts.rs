@@ -15,7 +15,7 @@ pub const UNKNOWN_VERSION: &str = "unknown version";
 
 pub const LOADING: &str = "Looking for the Modrinth App";
 pub const NO_APP: &str = "Modrinth App not found";
-pub const NO_APP_HELP: &str = if cfg!(windows) {
+pub const NO_APP_HELP: &str = if cfg!(not(target_os = "linux")) {
     "modranth is an add-on for the Modrinth App. Install the app first, then check again."
 } else {
     "modranth is an add-on for the Modrinth App. Install the app first, then check again. An AppImage is found in your Downloads or Applications folder."
@@ -28,6 +28,8 @@ pub const NO_APP_BUT_INSTALLED: &str = "modranth is still installed. If you move
 pub const CHOOSE_APP: &str = "Choose the app";
 pub const CHOOSE_APP_TITLE: &str = if cfg!(windows) {
     "Choose the folder with Modrinth App.exe in it"
+} else if cfg!(target_os = "macos") {
+    "Choose the Modrinth App"
 } else {
     "Choose the AppImage of the Modrinth App"
 };
@@ -140,7 +142,7 @@ pub fn newer_help(downloaded: bool) -> String {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub const MISSING_LIBRARY: &str = "modranth cannot open its window: the system library libxkbcommon-x11 is missing.\nInstall the package libxkbcommon-x11-0 (Ubuntu, Debian) or libxkbcommon-x11 (Fedora, Arch), then start modranth again.";
 
 pub fn working(action: Action) -> &'static str {

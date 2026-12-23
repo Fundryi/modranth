@@ -1,4 +1,4 @@
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 use crate::failure::Code;
 use crate::failure::Failure;
 
@@ -13,22 +13,22 @@ pub fn apply_look(_ui: &super::ui::MainWindow) {}
 #[cfg(not(windows))]
 pub fn fit_screen(_ui: &super::ui::MainWindow) {}
 
-#[cfg(windows)]
+#[cfg(not(target_os = "linux"))]
 pub fn has_display() -> bool {
     true
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn has_display() -> bool {
     on_wayland() || is_set("DISPLAY")
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "linux"))]
 pub fn check_libraries() -> Result<(), Failure> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn check_libraries() -> Result<(), Failure> {
     const FOR_X11: &std::ffi::CStr = c"libxkbcommon-x11.so.0";
     const RTLD_LAZY: std::ffi::c_int = 1;
@@ -41,12 +41,12 @@ pub fn check_libraries() -> Result<(), Failure> {
     Err(Failure::new(Code::Io, texts::MISSING_LIBRARY))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn on_wayland() -> bool {
     is_set("WAYLAND_DISPLAY") || is_set("WAYLAND_SOCKET")
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn is_set(variable: &str) -> bool {
     std::env::var_os(variable).is_some_and(|value| !value.is_empty())
 }

@@ -107,6 +107,28 @@ mod system {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod system {
+    use std::convert::Infallible;
+    use std::io;
+
+    use super::Request;
+
+    pub struct Channel(Infallible);
+
+    impl Channel {
+        pub fn open() -> io::Result<Self> {
+            Err(io::ErrorKind::Unsupported.into())
+        }
+
+        pub fn receive(&self) -> Option<Request> {
+            match self.0 {}
+        }
+    }
+
+    pub fn send(_request: Request) {}
+}
+
 #[cfg(windows)]
 mod system {
     use std::ffi::OsStr;

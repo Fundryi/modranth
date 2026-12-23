@@ -3,19 +3,22 @@ mod http;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use minisign_verify::{PublicKey, Signature};
+
 use crate::Options;
 use crate::commands;
 use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{RELEASES, VERSION, is_newer, is_version};
+use crate::release::{RELEASES, UPDATE_KEYS, VERSION, is_newer, is_version};
 use crate::terminal::NO_HINTS;
 use http::Trouble;
 
 pub const FOLDER: &str = "update";
 const UNCHANGED: &str = "Nothing was changed.";
 const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
+const SIGNATURE_LIMIT: u64 = 4096;
 
 pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
     let record = Record::read(&options.home);
@@ -89,6 +92,24 @@ pub fn download(
     let program = folder.join(PROGRAM_FILE);
     let url = format!("{RELEASES}/download/v{version}/{ASSET}");
     http::save(&url, &asset, SIZE_LIMIT, cancelled).map_err(failure)?;
+    if !UPDATE_KEYS.is_empty() {
+        let signature = folder.join("signature");
+        http::save(
+            &format!("{url}.minisig"),
+            &signature,
+            SIGNATURE_LIMIT,
+            cancelled,
+        )
+        .map_err(failure)?;
+        if !is_signed(&asset, &signature, version)? {
+            return Err(Failure::new(
+                Code::ReleaseFiles,
+                format!(
+                    "The downloaded file is damaged or not from the makers of modranth. {UNCHANGED}"
+                ),
+            ));
+        }
+    }
     platform::unpack(&asset, &program, SIZE_LIMIT).map_err(|e| {
         Failure::new(
             Code::Io,
@@ -96,6 +117,20 @@ pub fn download(
         )
     })?;
     Ok(program)
+}
+
+fn is_signed(asset: &Path, signature: &Path, version: &str) -> Result<bool, Failure> {
+    let data = fs::read(asset).at("read", asset)?;
+    let signature = fs::read(signature).at("read", signature)?;
+    Ok(
+        Signature::decode(&String::from_utf8_lossy(&signature)).is_ok_and(|signature| {
+            signature.trusted_comment() == format!("modranth {version} {ASSET}")
+                && UPDATE_KEYS
+                    .split(' ')
+                    .filter_map(|key| PublicKey::from_base64(key).ok())
+                    .any(|key| key.verify(&data, &signature, false).is_ok())
+        }),
+    )
 }
 
 fn failure(trouble: Trouble) -> Failure {

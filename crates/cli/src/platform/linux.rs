@@ -30,7 +30,7 @@ pub const APP_HELP: &str = "\
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
 pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove modranth later, open modranth from the app menu.";
-pub const LATER_HINT: &str = "Or type modranth in a terminal.";
+pub const LATER_HINTS: &[&str] = &["You can also type modranth in a terminal."];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
 const APP_BINARY: &str = "ModrinthApp";
@@ -353,6 +353,17 @@ pub fn allow_running(program: &Path) -> io::Result<()> {
 
 pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
+}
+
+pub fn set_aside(_file: &Path) -> io::Result<PathBuf> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
+pub fn lower_priority() {
+    unsafe extern "C" {
+        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
+    }
+    unsafe { nice(10) };
 }
 
 pub fn sweep() {}
