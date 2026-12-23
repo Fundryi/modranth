@@ -91,9 +91,8 @@ function ready(api: ReadyApi): void {
 
   const draw = () => {
     if (!open || !view) return
-    const { place, phase, projectId, collections, account: owner } = open
+    const { phase, projectId, collections, account: owner } = open
     view.draw({
-      title: place.title,
       phase,
       busy: !!writing,
       followed: owner.follows ? owner.follows.has(projectId) : null,

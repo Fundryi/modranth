@@ -6,7 +6,7 @@ export const PARAMS = ['g', 'f', 'v', 'sc', 'sgv'] as const
 
 export type TypeId = (typeof TYPES)[number]
 export type ChipKind = (typeof KINDS)[number]
-export type Param = (typeof PARAMS)[number]
+type Param = (typeof PARAMS)[number]
 
 export interface Chip {
   kind: ChipKind
@@ -25,7 +25,8 @@ const SERVER = 'minecraft_java_server'
 export async function loadTags(api: PublicApi): Promise<Tags> {
   const [loaders, categories, versions] = await Promise.all([api.get<Tags['loaders']>('/v2/tag/loader'), api.get<Tags['categories']>('/v2/tag/category'), api.get<Tags['versions']>('/v2/tag/game_version')])
   if (![loaders, categories, versions].every(Array.isArray)) throw new Error('tags are not lists')
-  return { loaders, categories, versions }
+  const sorted = [...versions].sort((a, b) => Number(b.version_type === 'release') - Number(a.version_type === 'release') || a.version.length - b.version.length)
+  return { loaders, categories, versions: sorted }
 }
 
 export function chipsFor(tags: Tags, type: TypeId): Chip[] {
@@ -36,11 +37,10 @@ export function chipsFor(tags: Tags, type: TypeId): Chip[] {
   })
   const categoryType = type === 'server' ? SERVER : type === 'datapack' ? 'mod' : type
   const categories = tags.categories.filter((c) => c.project_type === categoryType)
-  const versions = [...tags.versions].sort((a, b) => Number(b.version_type === 'release') - Number(a.version_type === 'release') || a.version.length - b.version.length)
   return [
     ...loaders.map((l) => chip('loader', 'g', l.name)),
     ...categories.map((c) => chip('category', type === 'server' ? 'sc' : c.header === 'resolutions' ? 'g' : 'f', c.name)),
-    ...versions.map((v) => chip('version', type === 'server' ? 'sgv' : 'v', v.version)),
+    ...tags.versions.map((v) => chip('version', type === 'server' ? 'sgv' : 'v', v.version)),
   ]
 }
 

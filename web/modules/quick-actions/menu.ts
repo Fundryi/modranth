@@ -19,8 +19,7 @@ const EXTERNAL: Shapes = [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V
 const GAP = 8
 const TITLE_BAR = 48
 
-export interface MenuState {
-  title: string
+interface MenuState {
   phase: 'loading' | 'failed' | 'ready'
   busy: boolean
   followed: boolean | null
@@ -28,7 +27,7 @@ export interface MenuState {
   notes: string[]
 }
 
-export interface MenuActions {
+interface MenuActions {
   follow(): void
   toggle(collection: Collection): void
   openCollections(): void
@@ -104,7 +103,7 @@ export function createMenu(root: HTMLElement, opener: HTMLElement, title: string
   const followItem = (state: MenuState, followed: boolean) => {
     const heart = icon(document, 20, HEART)
     if (followed) heart.setAttribute('fill', 'currentColor')
-    return item('follow', followed ? strings.unfollowProject(state.title) : strings.followProject(state.title), state.busy, actions.follow, [heart, label(followed ? strings.unfollow : strings.follow)])
+    return item('follow', followed ? strings.unfollowProject(title) : strings.followProject(title), state.busy, actions.follow, [heart, label(followed ? strings.unfollow : strings.follow)])
   }
   const collectionItem = (state: MenuState, { collection, contains }: { collection: Collection; contains: boolean }) => {
     const mark = el(document, 'span', { class: 'ml-auto flex size-5 shrink-0 items-center justify-center pl-2 text-brand box-content' }, contains ? [icon(document, 20, CHECK)] : [])

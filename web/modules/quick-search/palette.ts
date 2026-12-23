@@ -1,4 +1,6 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
+import { message } from '../../loader/src/message.ts'
+import { onCdn } from '../shared/cdn.ts'
 import { openBrowse } from './browse.ts'
 import type { IconName } from './icons.ts'
 import { icon } from './icons.ts'
@@ -31,7 +33,7 @@ interface Row {
   isProject?: boolean
 }
 
-export interface PaletteContext {
+interface PaletteContext {
   app: ReadyApi
   loadTags(): Promise<Tags>
   blur: boolean
@@ -58,7 +60,7 @@ function iconButton(label: string, classes: string, onClick: () => void): HTMLBu
 
 function projectIcon(url: string | null | undefined): HTMLElement {
   const placeholder = () => el('span', 'modranth-quick-search-icon flex size-10 shrink-0 items-center justify-center text-secondary', {}, [icon('project', 'size-5')])
-  if (!url || !URL.canParse(url) || new URL(url).origin !== 'https://cdn.modrinth.com') return placeholder()
+  if (!onCdn(url)) return placeholder()
   const image = el('img', 'modranth-quick-search-icon size-10 shrink-0 object-cover', { src: url, alt: '' })
   image.addEventListener('error', () => image.replaceWith(placeholder()))
   return image
@@ -253,8 +255,8 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       selected = first && !(first.isProject && !settled) ? first.key : null
     }
     recentHead.hidden = !recents.length
-    const message = idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length ? strings.noResults : ''
-    if (status.textContent !== message) status.textContent = message
+    const line = idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length ? strings.noResults : ''
+    if (status.textContent !== line) status.textContent = line
     input.setAttribute('aria-expanded', String(rows.length > 0))
     list.replaceChildren(
       ...rows.map((row, index) => {
@@ -267,7 +269,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
           paintSelection(false)
         })
         if (!row.remove) return option
-        return el('div', 'modranth-quick-search-removable flex items-center', { role: 'presentation' }, [option, iconButton(row.removeLabel ?? '', 'modranth-quick-search-remove text-secondary hover:text-contrast', row.remove)])
+        return el('div', 'flex items-center', { role: 'presentation' }, [option, iconButton(row.removeLabel ?? '', 'modranth-quick-search-remove text-secondary hover:text-contrast', row.remove)])
       }),
     )
     paintSelection(false)
@@ -283,7 +285,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
       next = answer.hits
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = message(e)
       app.loadFailed('search results', e)
     }
     if (!alive || id !== search) return
@@ -368,7 +370,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       if (alive) drawRows()
     },
     (e: unknown) => {
-      onResults(null, e instanceof Error ? e.message : String(e))
+      onResults(null, message(e))
       app.loadFailed('filters', e)
     },
   )

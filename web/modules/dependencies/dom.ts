@@ -1,3 +1,5 @@
+import { onCdn } from '../shared/cdn.ts'
+
 type Attributes = Record<string, string | number | ((event: Event) => void)>
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -46,23 +48,13 @@ export const button = (label: string, run: () => void, lead?: Node) =>
 export const iconButton = (label: string, name: keyof typeof icons, run: () => void) =>
   h('button', { type: 'button', class: `modranth-dependencies-button custom-focus-indicator ${BUTTON} ${ICON_ONLY}`, 'aria-label': label, title: label, click: run }, icon(name))
 
-export function iconUrl(url: string | null | undefined): string | null {
-  try {
-    const parsed = new URL(url ?? '')
-    return parsed.protocol === 'https:' && parsed.host === 'cdn.modrinth.com' ? parsed.href : null
-  } catch {
-    return null
-  }
-}
-
 export const CUBE = 'M51.7 92.5V51.7L16.4 31.3l35.3 20.4L87 31.3 51.7 11 16.4 31.3v40.8l35.3 20.4L87 72V31.3L51.7 11'
 
 export function avatar(url: string | null | undefined, size: number): Element {
   const attributes = { class: 'modranth-dependencies-avatar shrink-0', style: `--modranth-dependencies-size:${size}px` }
   const blank = () => s('svg', { ...attributes, viewBox: '0 0 104 104', 'aria-hidden': 'true' }, s('path', { d: CUBE, fill: 'none', stroke: '#9a9a9a', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
-  const source = iconUrl(url)
-  if (!source) return blank()
-  const image = h('img', { ...attributes, src: source, alt: '', loading: 'lazy' })
+  if (!onCdn(url)) return blank()
+  const image = h('img', { ...attributes, src: url, alt: '', loading: 'lazy' })
   image.addEventListener('error', () => image.replaceWith(blank()))
   return image
 }
