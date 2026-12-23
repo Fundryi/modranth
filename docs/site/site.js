@@ -50,9 +50,20 @@
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, ready: false, keepClear: none, ripple: none }
+  const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
   for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
-  world.keepClear(all('.say, .get, .stick, .stage, .status, .rail, .under p, .sec h2, #keep .sec-body > p, .ways, #safe .sec-body > p, .facts > div, .foot'))
+  const stacked = matchMedia('(max-width: 1199px)')
+  const clear = () => world.keepClear(all(stacked.matches ? '.stick, .rail, .pane' : '.stage, .status, .rail, .pane'))
+  clear()
+  stacked.addEventListener('change', clear)
+
+  let flown = -Infinity
+  place.addEventListener('burst', ({ detail: { ad, away, colors } }) => {
+    if (phone.matches || (!away && performance.now() - flown > 1850)) return
+    if (away) flown = performance.now()
+    const { left, top, width, height } = ad.getBoundingClientRect()
+    world.burst({ left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away)
+  })
 
   const say = (text) => {
     status.textContent = text

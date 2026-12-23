@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>modranth: remove the ads from the Modrinth App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="modranth is a free add-on that removes the ads from the Modrinth App and adds themes, quick search and a dependency graph. For Windows, Linux and macOS.">
 <link rel="canonical" href="https://modranth.fundryi.de/">
 <meta name="color-scheme" content="dark light">
@@ -30,7 +30,10 @@
 <script src="flag.js"></script>
 <script src="app/app.js" defer></script>
 <script src="world/world.js" defer></script>
+<script src="world/fire.js" defer></script>
+<script src="world/calm.js" defer></script>
 <script src="world/surface.js" defer></script>
+<script src="world/void.js" defer></script>
 <script src="site.js" defer></script>
 <script type="application/ld+json">
 {
@@ -150,14 +153,14 @@
     </div>
   </div>
 
-  <div class="under">
+  <div class="under pane">
     <p>The app here is a copy, drawn for this page. Nothing you flip changes your PC. The real one is in <a href="demo.mp4">this film</a>, 12 seconds without sound.</p>
     <p>modranth has 16 switches. Also in the app: no surveys, more project details, reading and comparing code, arranging sidebar cards, a notification bell, follow and save.</p>
   </div>
 </div></section>
 
-<section class="band" id="keep" data-scene="basalt"><div class="sec frame">
-  <h2>You can keep the ads</h2>
+<section class="band calm" id="keep" data-scene="basalt"><div class="sec frame">
+  <div class="left"><h2>You can keep the ads</h2><div class="art"></div></div>
   <div class="sec-body">
     <p class="big">Mod authors earn money with them: Modrinth gives <a href="https://modrinth.com/legal/cmp-info">75% of its ad money</a> to the people who make the projects.</p>
     <p>If you want to keep supporting them that way, leave the ads on and use the rest of modranth. On Linux the app has no paid ads, only a picture for Modrinth's own servers in that place. Keeping it earns mod authors nothing.</p>
@@ -171,8 +174,8 @@
 </div></section>
 
 <section class="band open" id="install" data-scene="surface"><div class="sec frame">
-  <h2>Install</h2>
   <div class="pane sec-body">
+    <h2>Install</h2>
     <p class="big">You need the <a href="https://modrinth.com/app">Modrinth App</a>, installed the normal way.</p>
     <div class="install">
       <ol class="steps">
@@ -204,8 +207,8 @@
   </div>
 </div></section>
 
-<section class="band" id="safe" data-scene="stone"><div class="sec frame">
-  <h2>Is it safe?</h2>
+<section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
+  <div class="left"><h2>Is it safe?</h2><div class="art"></div></div>
   <div class="sec-body">
     <p class="big">modranth loads its own code into an app that knows your login, so you should ask.</p>
     <dl class="facts">
@@ -219,8 +222,8 @@
 
 <div class="band open end" data-scene="void">
 <section class="sec frame" id="questions">
-  <h2>Questions</h2>
   <div class="pane sec-body faq">
+    <h2>Questions</h2>
     <details><summary>Do I need another launcher?</summary><p>No. modranth works inside the Modrinth App you already have. Your account, your instances and the app's updates stay.</p></details>
     <details><summary>What happens when the Modrinth App updates?</summary><p>modranth checks the new version at the next start and carries on. If the update changed something a feature needs, only that feature switches off, and modranth tells you.</p></details>
     <details><summary>How do I get rid of modranth?</summary><p>Open modranth from the Start menu, the app menu on Linux, or Applications on macOS, and click Uninstall. Turn off keeps it installed, but the app starts without it.</p></details>
@@ -247,7 +250,7 @@
 </div>
 </main>
 
-<footer class="foot frame">
+<footer class="foot"><div class="frame">
   <p>modranth is not made by, connected to or endorsed by Modrinth.</p>
   <ul>
     <li><a href="https://github.com/Fundryi/modranth">Source</a></li>
@@ -258,6 +261,6 @@
     <li><a href="https://github.com/Fundryi/modranth/blob/main/LICENSE">License</a></li>
     <li><a href="NOTICE.txt">Used here</a></li>
   </ul>
-</footer>
+</div></footer>
 </body>
 </html>
