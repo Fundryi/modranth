@@ -51,9 +51,11 @@ You need the Modrinth App, installed the normal way.
 
 ### Windows
 
-1. Download **[modranth-windows.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe)** and double-click it. Windows may say "Windows protected your PC", because the program is not signed. Click **More info**, then **Run anyway**.
+1. Download **[modranth-windows.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe)** and double-click it. Windows may say "Windows protected your PC", because the program is not signed. Click **More info**, then **Run anyway**. Don't start it as administrator, it doesn't need that.
 2. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If the window says **Close the Modrinth App**, do that, and it goes on by itself.
 3. Click **Open the Modrinth App**. You can delete the downloaded file.
+
+<img src="docs/images/installer.webp" width="642" alt="The modranth window on Windows. A drawing of the Modrinth App marks the ad, the upgrade link and the hosting button in orange. Below it are the choices Default, Default, with ads and Everything off, and the Install button">
 
 ### Linux
 
@@ -149,9 +151,9 @@ These two need a Modrinth login.
 
 modranth loads its own code into an app that knows your login, so you should ask.
 
-**What it changes on your computer.** modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
+**What it changes on your computer.** modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
 
-**On macOS it does change the app.** It adds an entry to the app's program that loads modranth. That breaks Modrinth's signature, so modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If modranth can't find the app then, it keeps the original instead of deleting it.
+**On macOS it does change the app.** It adds an entry to the app's program that loads modranth. That breaks Modrinth's signature, so modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without modranth.
 
 **What it never touches.** Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
@@ -159,7 +161,7 @@ modranth loads its own code into an app that knows your login, so you should ask
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
-Updates are signed with a key of our own that is not on GitHub, and modranth refuses any update without that signature. Someone who steals our GitHub account can't send you a wrong update with it. Your first download has no such check, so take it from the right place.
+modranth compares every update with the SHA-256 checksum in the same GitHub release and refuses a file that does not match. That catches damaged downloads. It does not protect you if someone takes over our GitHub account, because the updates come from there. If you would rather decide each time, switch off "Update modranth automatically". Your first download is not checked for you, so take it from the right place.
 
 [SECURITY.md](.github/SECURITY.md) has the longer version, and tells you how to report a security problem privately.
 
