@@ -19,7 +19,7 @@
   const SHARED = `
 uniform vec4 uFrame;
 const float NEAR0=22.,NEAR1=78.,FAR0=112.,FAR1=184.,BLOCK=3.;
-const vec3 SUN=vec3(.70,.64,-.31);
+const vec3 SUN=vec3(-.70,.64,-.31);
 `
   const BAKE_NEAR = SHARED + `
 uniform float uRound;
@@ -177,7 +177,7 @@ void main(){
     vec2 e=vec2(dx/(h*.36),(y-.62)/.38);
     float ball=dot(e,e)<1.+.35*(hash(b+m)-.5)?sqrt(max(1.-e.y*e.y,.05))*h*.36:0.;
     w=max(mix(w,ball,step(.5,uRound)),y<.5?.5:0.);
-    if(abs(dx)<w&&h>best){best=h;lit=smoothstep(-.35,.95,dx/w)*(.55+.45*(1.-tier));snow=1.-tier;rise=y;}
+    if(abs(dx)<w&&h>best){best=h;lit=smoothstep(-.35,.95,-dx/w)*(.55+.45*(1.-tier));snow=1.-tier;rise=y;}
   }
   outColor=vec4(best>0.?.5+.5*min(rise,1.):b.y<hill?.3:0.,lit,snow,hill/48.);
 }
@@ -389,7 +389,7 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
   }
   if(n.y==0.){sh=mix(sh,1.,clamp((p.y-air)/7.,0.,1.));ao*=mix(.80,1.,clamp((p.y-air)*.8,0.,1.));}
   float diff=max(dot(n,SUN),.36*small);
-  vec3 light=c_amb*ao*(1.05+.30*n.y+(n.x<0.?.55:.10*n.x))+c_key*diff*sh*1.85+c_auA*aurora*.10*ao*(.5+.5*n.y);
+  vec3 light=c_amb*ao*(1.05+.30*n.y+(n.x>0.?.55:-.10*n.x))+c_key*diff*sh*1.85+c_auA*aurora*.10*ao*(.5+.5*n.y);
   return a*(light+lamps(p,n))*edge+glow;
 }
 vec3 shadeFar(vec3 p,vec3 n,vec2 cell,float z){
@@ -423,7 +423,7 @@ vec3 shadeFar(vec3 p,vec3 n,vec2 cell,float z){
   float sh=n.y>.5?L.r:mix(L.r,1.,clamp((p.y-air)/26.,0.,1.));
   float ao=n.y>.5?L.g:L.g*mix(.42,1.05,clamp((p.y-air)/max(min(top-air,9.),BLOCK),0.,1.));
   float diff=max(dot(n,SUN),0.);
-  vec3 light=c_amb*ao*(.80+.34*n.y+.12*n.x)+c_key*diff*sh*mix(.55,1.,ao)*2.5+c_auA*aurora*.09*ao;
+  vec3 light=c_amb*ao*(.80+.34*n.y-.12*n.x)+c_key*diff*sh*mix(.55,1.,ao)*2.5+c_auA*aurora*.09*ao;
   return a*light*edge;
 }
 vec3 air(vec3 c,vec3 d,float z,float y){
@@ -491,7 +491,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
   }
   if(uCam.z>0.){
     float soil=uView.w-p.y;
-    c=mix(vec3(1.3*uDay),c,smoothstep(-10.,uCam.z,soil));
+    c=mix(c_stone*.95*uDay,c,smoothstep(-10.,uCam.z,soil));
   }
   return c;
 }
@@ -516,7 +516,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
       const { gl, kit } = env
       const tall = s.bottom - s.top
       const phone = env.width < 700
-      const start = Math.max(300, tall - (phone ? 480 : 690))
+      const start = Math.max(300, tall - (phone ? 340 : 600))
       s.focal = phone ? 640 : 1000
       s.start = start
       const round = env.at('roundness')
@@ -561,9 +561,9 @@ vec3 scene(vec2 p,ivec2 id,float room){
       gl.uniform1i(p.at('uSteps'), 150)
       gl.uniform4f(p.at('uCam'), 5 * Math.sin(clock * 0.035), 14 + 0.25 * Math.sin(clock * 0.11), 46, horizon)
       const half = env.width / 2
-      const mx = Math.min(338, half * 0.6)
+      const mx = half * -0.5
       const phone = env.width < 700
-      gl.uniform4f(p.at('uMoon'), mx / s.focal, (s.start - (phone ? 66 : 112)) / s.focal, (phone ? 15 : 32) / s.focal, 0)
+      gl.uniform4f(p.at('uMoon'), mx / s.focal, (phone ? 250 : 425) / s.focal, (phone ? 15 : 32) / s.focal, 0)
       gl.uniform4f(p.at('uCabin'), Math.floor(-0.62 * half / s.focal * 54), 54, env.day ? 0.35 : 1, 0)
       ;[s.maps.near, s.maps.nearL, s.maps.far, s.maps.farL, s.maps.woods].forEach((t, i) => kit.bind(i + 1, t.t))
       ;['uNear', 'uNearL', 'uFarM', 'uFarL', 'uWoods'].forEach((n, i) => gl.uniform1i(p.at(n), i + 1))

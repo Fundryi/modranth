@@ -65,13 +65,13 @@ uniform vec2 uJitter;
 uniform vec4 uView;
 uniform float uTime;
 uniform vec4 uPointer;
-uniform vec3 P[${scene.names.length}];
-uniform float S[${scene.values.length}];
+uniform vec3 uColors[${scene.names.length}];
+uniform float uValues[${scene.values.length}];
 uniform float uDay;
 out vec4 outColor;
 float spark=0.;
-${scene.names.map((n, i) => `#define c_${n} P[${i}]`).join('\n')}
-${scene.values.map((n, i) => `#define ${n} S[${i}]`).join('\n')}
+${scene.names.map((n, i) => `#define c_${n} uColors[${i}]`).join('\n')}
+${scene.values.map((n, i) => `#define ${n} uValues[${i}]`).join('\n')}
 vec3 scene(vec2 p,ivec2 id,float room);
 void main(){
   ivec2 f=ivec2(gl_FragCoord.xy);
@@ -523,7 +523,7 @@ void main(){
         for (const b of buttons) {
           const r = b.getBoundingClientRect(), l = luminance(...channels(getComputedStyle(b).backgroundColor))
           const code = l > back ? Math.sqrt(Math.min(0.12, Math.max(back, (l + 0.05) / 3.4 - 0.05))) : 1 - Math.min(0.86, Math.max(0.5, (l + 0.05) * 3.6))
-          if (r.width) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255)])
+          if (r.width) boxes.push([r.left, r.top + scrollY, r.right, r.bottom + scrollY, Math.round(code * 255), 36])
         }
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         const range = document.createRange()
@@ -545,7 +545,7 @@ void main(){
       const cwCss = cw / dpr, chCss = ch / dpr
       const data = new Uint8Array(cols * docRows * 2)
       for (let i = 0; i < data.length; i += 2) data[i] = 255
-      for (const [x0, y0, x1, y1, cap] of boxes) {
+      for (const [x0, y0, x1, y1, cap, hold = 9] of boxes) {
         if (!cap) {
           const a = Math.max(0, Math.ceil(x0 / cwCss)), b = Math.min(cols, Math.floor(x1 / cwCss)), c = Math.max(0, Math.ceil(y0 / chCss)), d = Math.min(docRows, Math.floor(y1 / chCss))
           for (let y = c; y < d; y++) for (let x = a; x < b; x++) data[(y * cols + x) * 2] = 0
@@ -558,7 +558,7 @@ void main(){
           const dx = Math.max(x0 - mx, 0, mx - x1), dy = Math.max(y0 - my, 0, my - y1)
           const far = dx * dx + dy * dy
           if (far >= soft * soft) continue
-          const k = far < 81 ? 0 : smooth((Math.sqrt(far) - 9) / (soft - 9))
+          const k = far < hold * hold ? 0 : smooth((Math.sqrt(far) - hold) / (soft - hold))
           const v = Math.round(cap + (255 - cap) * k), at = (y * cols + x) * 2
           if (v < data[at]) data[at] = v
         }
@@ -612,8 +612,8 @@ void main(){
       gl.uniform1f(p.at('uTime'), clock)
       gl.uniform4f(p.at('uPointer'), pointer.x, pointer.y - s.top, pointer.on, 0)
       const n = s.scene.names.length * 3
-      gl.uniform3fv(p.at('P'), s.look.subarray(0, n))
-      gl.uniform1fv(p.at('S'), s.scene.values.map((v) => value(s, v)))
+      gl.uniform3fv(p.at('uColors'), s.look.subarray(0, n))
+      gl.uniform1fv(p.at('uValues'), s.scene.values.map((v) => value(s, v)))
       gl.uniform1f(p.at('uDay'), light.matches ? 1 : 0)
       if (s.scene.uniforms) s.scene.uniforms(p, s, around(s))
       return p
@@ -624,7 +624,7 @@ void main(){
       const chCss = ch / dpr
       const on = sections.filter((s) => s.r1 > base && s.r0 < base + rows)
       let query = null
-      if (meter.ext && !meter.query && meter.frames % 8 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
+      if (meter.ext && !meter.query && meter.frames % 4 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
       gl.disable(gl.BLEND)
       const quick = lookAt < 1
       const jitter = [halton(frame % 64 + 1, 2), halton(frame % 64 + 1, 3)]
@@ -763,9 +763,9 @@ void main(){
       if (options.fixed || document.hidden) return
       if (gap > 200) return
       note(meter.gap, gap)
-      const recent = meter.gpu.slice(-20)
-      const gpu = recent.length === 20 ? recent.reduce((a, b) => a + b, 0) / 20 : 0
-      slow += (gap > 27 || gpu > 9 ? 1 : 0)
+      const recent = meter.gpu.slice(-6)
+      const gpu = recent.length === 6 ? recent.reduce((a, b) => a + b, 0) / 6 : 0
+      slow += (gap > 27 || gpu * LEVELS[level].fps > 260 ? 1 : 0)
       if (++watched < 90) return
       if (slow > 40 && level < LEVELS.length - 1) { level++; dirtyLayout = true; meter.gpu.length = 0 }
       slow = watched = 0
@@ -945,7 +945,8 @@ void main(){
       if (!gl) { holder.remove(); arrive(false); return }
       meter.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
       programs = { pick: compile(gl, VERT, PICK), draw: compile(gl, VERT, DRAW) }
-      const shown = sections.filter((s) => { const r = s.el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 })
+      const inWindow = (s) => { const r = s.el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }
+      const shown = sections.filter(inWindow)
       const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas ? null : sparkSetup()])
       const pause = () => new Promise((r) => setTimeout(r, 8))
       await pause()
@@ -964,10 +965,10 @@ void main(){
       refresh()
       if (!sections.some((s) => s.program)) arrive(false)
       groundSoon(700)
-      for (const s of sections) {
-        if (s.program) continue
-        await new Promise((r) => setTimeout(r, 250))
-        await build(s)
+      for (const waiting = sections.filter((s) => !s.program); waiting.length;) {
+        if (!inWindow(waiting[0])) await new Promise((r) => setTimeout(r, 120))
+        const at = Math.max(0, waiting.findIndex(inWindow))
+        await build(waiting.splice(at, 1)[0])
         groundSoon(0)
         refresh()
       }
