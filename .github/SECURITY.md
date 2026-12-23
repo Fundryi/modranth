@@ -1,0 +1,70 @@
+# Security
+
+## Report a problem
+
+Report it privately: [open a security report](https://github.com/Fundryi/modranth/security/advisories/new). Only you and the maintainers can read it. Please don't open a public issue or pull request for it.
+
+Tell us what someone could do with it and how to reproduce it. Add the text from **Copy report**, on the modranth page in the app or in the modranth window. We answer in the report, fix the problem in a new release, and publish the report once that release is out. If you want to be credited, say how.
+
+Only the newest release gets fixes. Please check that the problem is still there in [that one](https://github.com/Fundryi/modranth/releases/latest).
+
+## What counts
+
+A security problem in any of these belongs in a private report:
+
+- the program that installs, repairs and removes modranth
+- the update: how a new version is found, downloaded, checked and put in place
+- the library that is loaded into the app (`pdh.dll` on Windows, `libmodranth.so` on Linux, `libmodranth.dylib` on macOS)
+- the script `modranth.js` and its features, for example when text from a project page is run as code, or when something gets at your Modrinth login
+
+A feature that stopped working after an app update is a [normal issue](https://github.com/Fundryi/modranth/issues/new/choose). Problems in the Modrinth App itself, without modranth, belong to [Modrinth](https://modrinth.com/legal/security).
+
+## What modranth changes on your computer
+
+| | Its own folder | Outside that folder |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\modranth` | `pdh.dll` in the app's folder, an entry in the Start menu, one in Installed apps, and its folder on your `PATH` |
+| Linux | `~/.local/share/modranth` | three menu entries (the Modrinth App with modranth, one for `.mrpack` files, and modranth itself) and the command `~/.local/bin/modranth`. It opens `modrinth://` links and `.mrpack` files if no other program is set for them |
+| macOS | `~/Library/Application Support/modranth` | the Modrinth App itself, see below |
+
+On Windows and Linux the app's own files are not changed.
+
+**On macOS the app is changed.** modranth adds an entry to the app's program that loads the library. That breaks Modrinth's signature, so the app is signed again, locally on your Mac and in nobody's name. When the app updates itself, modranth checks that the new version is signed by Modrinth and changes it again. The original is kept in modranth's folder and comes back when you uninstall.
+
+**Rights.** modranth works for your user only and does not ask for administrator rights. On Linux and macOS it refuses to run as root. macOS may ask you to allow modranth to change other apps.
+
+**Background.** There is no service, no scheduled task and nothing in autostart. The update check starts with the app and ends by itself.
+
+**Log.** Each start of the app adds a few lines to `hook.log` in modranth's folder: times, version numbers and the path of the app. The file is not sent anywhere.
+
+**Uninstall** removes all of this. Your modranth settings stay in the app until you click "Reset all settings" on the modranth page.
+
+## What it does in the app
+
+If you install it with "Default", 13 of the 16 features are on. Themes, Quick search and Snowfall are off. "Default, with ads" leaves "Remove ads" off too, and "Everything off" starts with none.
+
+**Your Modrinth account.** Two features need your login, and both are on with "Default": "Notification bell" and "Follow and save from the Discover page". They work through the app's own login. The bell loads your notifications by itself when you are logged in. Your account changes only when you click: "Mark as read", follow, or save to a collection.
+
+**Your instances and worlds.** modranth does not touch them, or the app's database.
+
+## What goes over the network
+
+- **GitHub:** once a day, when you start the app, modranth asks for the number of its newest version. GitHub sees your IP address, the time and the name "modranth", nothing about you, your computer or the app. If there is a newer version, it is downloaded from there. You can switch this off on the modranth page or in the modranth window. The window also looks when you open it.
+- **Modrinth:** some features load project data and pictures. What you type into Quick search is sent to Modrinth to search. Every feature on the modranth page says what it loads.
+- **Other websites** open in your browser, and only when you click a link.
+
+There is no telemetry.
+
+## Who controls the updates
+
+Updates are signed with our own key, which is not stored on GitHub. modranth checks the signature, the version number and the file name before it unpacks a download, and refuses anything that does not fit. So a stolen GitHub account is not enough to send you a wrong update. Someone who has the key as well could do it.
+
+Your first download has no such check. Take it from [this repository's releases](https://github.com/Fundryi/modranth/releases/latest).
+
+## What you have to trust
+
+- `modranth.js` runs inside the app's page, so it could reach whatever that page can reach, including your login. modranth's own code keeps its features away from the login, but nothing in the system enforces that.
+- Any program that runs as your user can replace the files in modranth's folder, and the app would load the replacement.
+- The programs are not signed with a paid certificate, so Windows and macOS cannot tell you who made them.
+
+[The design document](https://github.com/Fundryi/modranth/blob/main/docs/DESIGN.md) explains how all of this works.
