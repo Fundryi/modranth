@@ -29,9 +29,11 @@ A feature that stopped working after an app update is a [normal issue](https://g
 
 On Windows and Linux the app's own files are not changed.
 
-**On Linux an AppImage has to run to tell its version.** modranth lets the file unpack itself for that. It does so only with the AppImage it is installed for, with one you chose, or after you clicked Install. Finding a file by its name does not start it.
+**On Linux an AppImage has to run to tell its version.** modranth lets the file unpack itself for that. It does so only with the AppImage it is installed for, with one you chose, or after you clicked Install, Update or Repair, or typed one of these commands. Finding a file by its name does not start it, and `--dry-run` doesn't either.
 
 **On macOS the app is changed.** modranth adds an entry to the app's program that loads the library. That breaks Modrinth's signature, so the app is signed again, locally on your Mac and in nobody's name. When the app updates itself, modranth checks that the new version is signed by Modrinth and changes it again. The original is kept in modranth's folder and comes back when you uninstall.
+
+If the app is in the Applications folder of the Mac, all its users share it, so the others start the changed app too. For them it runs without modranth, because the library is in your own folder.
 
 **Rights.** modranth works for your user only and needs no administrator rights. If you start it as administrator on Windows, or as root on Linux and macOS, it says so and changes nothing. If User Account Control is switched off in Windows, every program has these rights, and modranth runs with them too. macOS may ask you to allow modranth to change other apps.
 
