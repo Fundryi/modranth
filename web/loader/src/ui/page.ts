@@ -13,7 +13,7 @@ import { createReport } from './report.ts'
 import { createResults } from './results.ts'
 import { fillContent, PAGE_PATH } from './place.ts'
 
-export interface PageSpec {
+interface PageSpec {
   actions: PanelActions
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]
@@ -42,7 +42,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
   let shownAs: 'route' | 'layer' | null = null
   let picked = OVERVIEW
   let target: string | null = null
-  let content: Pick<View, 'element' | 'heading' | 'update'> | null = null
+  let content: View | null = null
 
   const ordered = spec.groups.flatMap((g) => g.features).flatMap((id) => first.modules.find((m) => m.id === id) ?? [])
   const report = () => createReport(actions.model(), spec.os)
@@ -66,7 +66,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
     const info = spec.features[id]
     const common = { actions, openLink: spec.openLink, report, refresh: () => refresh() }
     const view = module && info ? createFeature(win, module, info, common)
-      : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate, os: spec.os })
+      : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate })
       : createOverview(doc, { ...spec, open: (feature) => go(feature), refresh: () => refresh() })
     views.set(id, view)
     return view
@@ -90,7 +90,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
   const remember = (id: string | null) => {
     if (win.location.pathname === PAGE_PATH) win.history.replaceState(win.history.state, '', id === null ? PAGE_PATH : `${PAGE_PATH}?show=${id}`)
   }
-  const put = (view: Pick<View, 'element' | 'heading' | 'update'>) => {
+  const put = (view: View) => {
     if (content === view) return
     content = view
     if (view !== results) view.element.prepend(allFeatures)

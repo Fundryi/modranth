@@ -1,4 +1,4 @@
-export const FADE_MS = 120
+const FADE_MS = 120
 
 const THEME = `
 :host{all:initial;
@@ -15,7 +15,6 @@ const THEME = `
 --m-on-brand:var(--color-accent-contrast,#000);
 --m-warn:var(--color-orange,#ffa347);
 --m-radius-s:var(--radius-sm,.5rem);
---m-radius-m:var(--radius-md,.75rem);
 --m-radius-l:var(--radius-lg,1rem);
 --m-shadow:var(--shadow-card,rgba(0,0,0,.25) 0 2px 4px 0);
 font-family:var(--font-standard,Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Oxygen,Ubuntu,Roboto,Cantarell,Fira Sans,Droid Sans,Helvetica Neue,sans-serif);
@@ -25,9 +24,9 @@ font-size:14px;line-height:1.4;color:var(--m-text)}
 `
 
 export const BASE_CSS = `
-h2,h3,p,ul{margin:0;padding:0}
+h2,p{margin:0;padding:0}
 button{font:inherit;margin:0;cursor:pointer;border:0;background:transparent;color:inherit}
-button:focus-visible,input:focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
 .btn{padding:6px 12px;border-radius:var(--m-radius-s);background:var(--m-control);color:var(--m-strong);font-weight:600}
 .btn:hover{filter:brightness(1.15)}
 .btn.primary{background:var(--m-brand);color:var(--m-on-brand)}
@@ -88,10 +87,6 @@ export function drawing(doc: Document, attrs: Record<string, string>, shapes: Sh
 
 export function icon(doc: Document, size: number, shapes: Shape[], grid = 24, stroke = 2): SVGSVGElement {
   return drawing(doc, { width: String(size), height: String(size), viewBox: `0 0 ${grid} ${grid}`, fill: 'none', stroke: 'currentColor', 'stroke-width': String(stroke), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, shapes)
-}
-
-export function closeIcon(doc: Document): SVGSVGElement {
-  return icon(doc, 16, [['path', { d: 'M6 6l12 12M18 6L6 18' }]])
 }
 
 export function titleBarBottom(doc: Document): number | null {

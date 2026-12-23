@@ -12,7 +12,7 @@ const APP_MODES: Record<string, TileColours> = {
   'retro-mode': ['#232421', '#e6e2d1', '#4d9227'],
 }
 
-export interface ThemeTile {
+interface ThemeTile {
   value: string
   button: HTMLButtonElement
 }
