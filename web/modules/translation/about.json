@@ -1,6 +1,0 @@
-{
-  "what": "Offers to translate a project description that is in another language than the app. The translation is made on this PC, and works only if the system's web view, the part that shows the app, has a translator.",
-  "where": "Above the description on a project page",
-  "network": "Language detection and language packs, downloaded by the web view after you click. modranth does not send the description anywhere.",
-  "login": false
-}

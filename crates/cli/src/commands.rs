@@ -1,34 +1,31 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use hook_core::{SAFE_START_ENV, SAFE_START_FILE, utc_timestamp};
+use hook_core::{NO_AUTO_UPDATE_FILE, PRESET_FILE, Preset, SAFE_START_FILE, utc_timestamp};
 
 use crate::Options;
-use crate::console;
+use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
     commit_temp, read_if_present, remove_if_present, replace_program, temp_path, write_atomic,
     write_temp,
 };
 use crate::last_run;
-use crate::platform::{self, APP_LABEL, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
+use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, PROGRAM_FILE, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOK, VERSION, is_newer};
 use crate::update;
 
-const BUNDLE_FILE: &str = "modranth.js";
-const LOG_FILE: &str = "hook.log";
+pub const BUNDLE_FILE: &str = "modranth.js";
+pub const LOG_FILE: &str = "hook.log";
+pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
-const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
+const RUNNING_CHECK: Duration = Duration::from_millis(500);
 
-pub struct App {
-    path: PathBuf,
-    version: Option<String>,
-}
-
-enum HookState {
+pub enum HookState {
     Absent,
     Ours(Option<String>),
     Foreign,
@@ -84,9 +81,10 @@ impl Part {
 }
 
 struct Plan {
-    app: App,
+    app: AppInfo,
     old: Option<Record>,
     installed: Option<String>,
+    first_preset: Option<Preset>,
     hook: Part,
     bundle: Part,
     program: Part,
@@ -95,7 +93,7 @@ struct Plan {
 }
 
 impl Plan {
-    fn new(options: &Options, app: App) -> Result<Self, Failure> {
+    fn new(options: &Options, app: AppInfo) -> Result<Self, Failure> {
         let home = &options.home;
         let old = Record::read(home);
         let hook_arch = platform::architecture(HOOK).ok_or_else(|| {
@@ -158,6 +156,8 @@ impl Plan {
                 home.join(record::FILE).display().to_string(),
             ),
             links,
+            first_preset: (!is_installed(home, &app.path))
+                .then(|| options.preset.unwrap_or_default()),
             app,
             old,
             installed,
@@ -187,16 +187,18 @@ impl Plan {
         self.parts().into_iter().filter_map(Part::fault).collect()
     }
 
-    fn print(&self) {
-        for part in self.parts() {
-            println!("{}", part.line());
-        }
+    fn lines(&self) -> Vec<String> {
+        let mut lines: Vec<String> = self.parts().into_iter().map(Part::line).collect();
         for (note, detail) in self.links.notes() {
-            println!("{note}");
+            lines.push(note.clone());
             if !detail.is_empty() {
-                println!("  {detail}");
+                lines.push(format!("  {detail}"));
             }
         }
+        if let Some(preset) = self.first_preset {
+            lines.push(format!("  The starting point is \"{}\".", preset.name()));
+        }
+        lines
     }
 
     fn apply(&self, home: &Path) -> Result<(), Failure> {
@@ -239,6 +241,7 @@ impl Plan {
                     &bundle_path,
                     &program_path,
                     &home.join(record::FILE),
+                    &home.join(PRESET_FILE),
                 ],
             )
         {
@@ -251,6 +254,9 @@ impl Plan {
 
     fn place(&self, home: &Path, record: &Record, hook_path: &Path) -> Result<(), Failure> {
         fs::create_dir_all(home).at("create", home)?;
+        if let Some(preset) = self.first_preset {
+            write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
+        }
         if self.program.action != Action::Keep {
             replace_program(&home.join(PROGRAM_FILE), own_program()?)?;
         }
@@ -281,52 +287,49 @@ impl Plan {
     }
 }
 
-pub fn install(options: &Options) -> Result<(), Failure> {
-    let app = find_app(options, Record::read(&options.home).as_ref())?;
-    refuse_if_running(Some(&app.path))?;
-    platform::check_policy()?;
-    let plan = Plan::new(options, app)?;
-    if refuse_older(&plan) || dry_run(options, &plan) {
-        return Ok(());
+pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    let plan = prepare(options, reporter)?;
+    if let Some(done) = unchanged(options, &plan) {
+        return Ok(done);
     }
-    platform::sweep();
-    plan.apply(&options.home)?;
+    apply(options, &plan, reporter)?;
     let complete = plan.faults().is_empty();
-    match &plan.installed {
-        None => println!("modranth {VERSION} is installed. {START_HINT}"),
+    let mut done = Done::new(match &plan.installed {
+        None => format!("modranth {VERSION} is installed. {START_HINT}"),
         Some(old) if is_newer(VERSION, old) => {
-            println!("modranth was updated from {old} to {VERSION}. {START_HINT}");
+            format!("modranth was updated from {old} to {VERSION}. {START_HINT}")
         }
-        Some(_) if complete => println!("modranth {VERSION} is already installed and complete."),
-        Some(_) => println!("modranth {VERSION} is installed again. {START_HINT}"),
-    }
+        Some(_) if complete => format!("modranth {VERSION} is already installed and complete."),
+        Some(_) => format!("modranth {VERSION} is installed again. {START_HINT}"),
+    });
     if plan.installed.is_none() {
-        println!(
-            "In the app, the modranth button is above the settings gear.\n{}",
-            platform::LATER_HINT
+        done.notes.extend([
+            "In the app, the modranth button is above the settings gear.".to_owned(),
+            platform::LATER_HINT.to_owned(),
+        ]);
+    }
+    if options.preset.is_some() && plan.first_preset.is_none() {
+        done.notes.push(
+            "The starting point is chosen only at the first install, so it was not changed."
+                .to_owned(),
         );
     }
-    finish(options, &plan);
-    Ok(())
+    done.notes.extend(closing_notes(options, &plan));
+    Ok(done)
 }
 
-pub fn repair(options: &Options) -> Result<(), Failure> {
-    let record = Record::read(&options.home);
-    let app = find_app(options, record.as_ref())?;
-    refuse_if_running(Some(&app.path))?;
-    platform::check_policy()?;
-    let plan = Plan::new(options, app)?;
+pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    let plan = prepare(options, reporter)?;
     if !is_installed(&options.home, &plan.app.path) {
         return Err(not_installed());
     }
     if plan.installed_is_older() {
-        return install(options);
+        return install(options, reporter);
     }
-    if refuse_older(&plan) || dry_run(options, &plan) {
-        return Ok(());
+    if let Some(done) = unchanged(options, &plan) {
+        return Ok(done);
     }
-    platform::sweep();
-    plan.apply(&options.home)?;
+    apply(options, &plan, reporter)?;
     let mut repaired: Vec<&str> = plan
         .parts()
         .into_iter()
@@ -336,264 +339,193 @@ pub fn repair(options: &Options) -> Result<(), Failure> {
     if remove_if_present(&options.home.join(SAFE_START_FILE))? {
         repaired.push("the start with modranth (it was turned off)");
     }
-    match repaired.as_slice() {
-        [] => println!("Everything is in place, nothing had to be repaired."),
-        list => println!("Repaired: {}.\n{START_HINT}", list.join(", ")),
-    }
-    finish(options, &plan);
-    Ok(())
+    Ok(Done {
+        headline: match repaired.as_slice() {
+            [] => "Everything is in place, nothing had to be repaired.".to_owned(),
+            list => format!("Repaired: {}.\n{START_HINT}", list.join(", ")),
+        },
+        notes: closing_notes(options, &plan),
+    })
 }
 
-fn refuse_older(plan: &Plan) -> bool {
-    let newer = plan.installed_is_newer();
-    if newer {
-        println!(
+fn prepare(options: &Options, reporter: &mut dyn Reporter) -> Result<Plan, Failure> {
+    reporter.step(Step::Checking);
+    let app = find_closed_app(options, Record::read(&options.home).as_ref(), reporter)?;
+    platform::check_policy()?;
+    Plan::new(options, app)
+}
+
+fn apply(options: &Options, plan: &Plan, reporter: &mut dyn Reporter) -> Result<(), Failure> {
+    reporter.step(Step::Placing);
+    platform::sweep();
+    plan.apply(&options.home)
+}
+
+fn unchanged(options: &Options, plan: &Plan) -> Option<Done> {
+    if plan.installed_is_newer() {
+        return Some(Done::new(format!(
             "modranth {} is installed, this program is the older {VERSION}. Nothing was changed.\n\
              To repair or update it, use the installed one: type modranth in a new terminal.",
             or_unknown(plan.installed.as_deref())
-        );
+        )));
     }
-    newer
+    options.dry_run.then(|| Done {
+        headline: "Dry run, nothing is changed. It would:".to_owned(),
+        notes: plan.lines(),
+    })
 }
 
-fn dry_run(options: &Options, plan: &Plan) -> bool {
-    if options.dry_run {
-        println!("Dry run, nothing is changed. It would:");
-        plan.print();
-    }
-    options.dry_run
-}
-
-fn finish(options: &Options, plan: &Plan) {
-    if options.home.join(SAFE_START_FILE).exists() {
-        println!(
+fn closing_notes(options: &Options, plan: &Plan) -> Vec<String> {
+    let mut notes = Vec::new();
+    if is_turned_off(&options.home) {
+        notes.push(
             "modranth is turned off, so the app starts without it. To turn it on again: modranth safe-start off"
+                .to_owned(),
         );
     }
     if options.verbose {
-        plan.print();
-        return;
+        notes.extend(plan.lines());
+    } else {
+        notes.extend(plan.links.notes().iter().map(|(note, _)| note.clone()));
     }
-    for (note, _) in plan.links.notes() {
-        println!("{note}");
-    }
-}
-
-pub enum Health {
-    NoApp,
-    Absent,
-    Older,
-    Newer,
-    Good,
-    Broken,
-}
-
-pub struct State {
-    pub app: String,
-    pub modranth: String,
-    pub health: Health,
-    pub installed: bool,
-    pub safe_start: bool,
+    notes
 }
 
 pub fn state(options: &Options) -> State {
     let home = &options.home;
     let record = Record::read(home);
-    let safe_start = home.join(SAFE_START_FILE).exists();
-    let found = find_app(options, record.as_ref());
-    let app = match &found {
-        Ok(app) => app_line(app),
-        Err(failure) if failure.code == Code::AppNotFound => "not found".to_owned(),
-        Err(failure) => failure.message.lines().next().unwrap_or("").to_owned(),
-    };
-    let (version, modranth, health) = match found {
-        Err(_) => {
-            let text = if home.exists() {
-                "installed, but the Modrinth App was not found"
-            } else {
-                "needs the Modrinth App; install that first, then start this again"
-            };
-            (
-                record.as_ref().map(|r| r.modranth_version.clone()),
-                text.to_owned(),
-                Health::NoApp,
-            )
-        }
-        Ok(app) if !is_installed(home, &app.path) => {
-            return State {
-                app: app_line(&app),
-                modranth: "not installed".to_owned(),
-                health: Health::Absent,
-                installed: false,
-                safe_start,
-            };
-        }
-        Ok(app) => match Plan::new(options, app) {
-            Err(failure) => (
-                record.as_ref().map(|r| r.modranth_version.clone()),
-                failure.message.lines().next().unwrap_or("").to_owned(),
-                Health::Broken,
-            ),
-            Ok(plan) => {
-                let (text, health) = judge(home, &plan, safe_start);
-                (plan.installed.clone(), text, health)
+    let turned_off = is_turned_off(home);
+    let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
+    let installed = installed_version(home, record.as_ref());
+    let app = match find_app(options, record.as_ref()) {
+        Ok(app) => app,
+        Err(failure) => {
+            let mut apps = Vec::new();
+            if options.app.is_none() && failure.code == Code::AppNotFound {
+                apps = platform::found_apps().into_iter().map(identify).collect();
             }
-        },
+            let (health, detail) = if apps.len() > 1 {
+                (
+                    Health::SeveralApps,
+                    "There is more than one Modrinth App on this computer. Choose the one to use with modranth."
+                        .to_owned(),
+                )
+            } else if failure.code != Code::AppNotFound || options.app.is_some() {
+                (Health::NoApp, first_line(&failure))
+            } else if installed.is_some() {
+                (
+                    Health::NoApp,
+                    "modranth is installed, but the Modrinth App was not found.".to_owned(),
+                )
+            } else {
+                (
+                    Health::NoApp,
+                    "The Modrinth App was not found. Install it first, then start this again."
+                        .to_owned(),
+                )
+            };
+            return State {
+                health,
+                apps,
+                app_running: false,
+                installed,
+                turned_off,
+                auto_update,
+                detail,
+            };
+        }
     };
-    let installed = !matches!(health, Health::NoApp) || home.exists();
+    let app_running = platform::running(Some(&app.path)).is_ok_and(|found| !found.is_empty());
+    let apps = vec![app.clone()];
+    let (health, installed, detail) = if is_installed(home, &app.path) {
+        match Plan::new(options, app) {
+            Err(failure) => (Health::Broken, installed, first_line(&failure)),
+            Ok(plan) => {
+                let (health, detail) = judge(home, &plan, turned_off);
+                (health, plan.installed.or(installed), detail)
+            }
+        }
+    } else {
+        let detail = "modranth is not installed.".to_owned();
+        (Health::Absent, None, detail)
+    };
     State {
-        app,
-        modranth: format!("{:<9}{modranth}", version.as_deref().unwrap_or(""))
-            .trim_start()
-            .to_owned(),
         health,
+        apps,
+        app_running,
         installed,
-        safe_start,
+        turned_off,
+        auto_update,
+        detail,
     }
 }
 
-fn app_line(app: &App) -> String {
-    format!("{:<9}found", app.version.as_deref().unwrap_or(""))
-        .trim_start()
-        .to_owned()
-}
-
-fn judge(home: &Path, plan: &Plan, safe_start: bool) -> (String, Health) {
+fn judge(home: &Path, plan: &Plan, turned_off: bool) -> (Health, String) {
+    let installed = or_unknown(plan.installed.as_deref());
     if plan.installed_is_newer() {
-        let text = format!("installed, newer than this program ({VERSION})");
-        return (text, Health::Newer);
+        return (
+            Health::Newer,
+            format!("modranth {installed} is installed, newer than this program ({VERSION})."),
+        );
     }
     if plan.installed_is_older() {
         return (
-            format!("installed, can be updated to {VERSION}"),
             Health::Older,
+            format!("modranth {installed} is installed and can be updated to {VERSION}."),
         );
     }
     let moved = plan
         .old
         .as_ref()
         .is_some_and(|old| !platform::same_path(&old.app, &plan.app.path));
-    let faults = plan.faults();
     if moved {
-        let text = "installed, but the Modrinth App is in a new place now";
-        return (text.to_owned(), Health::Broken);
+        return (
+            Health::Broken,
+            "modranth is installed, but the Modrinth App is in a new place now.".to_owned(),
+        );
     }
+    let faults = plan.faults();
     if let Some(first) = faults.first() {
         let more = match faults.len() {
             1 => String::new(),
             count => format!(" (and {} more)", count - 1),
         };
-        return (format!("installed, but {first}{more}"), Health::Broken);
+        return (
+            Health::Broken,
+            format!("modranth is installed, but {first}{more}."),
+        );
     }
-    if safe_start {
-        let text = "installed, but turned off: the app starts without modranth";
-        return (text.to_owned(), Health::Broken);
+    if turned_off {
+        return (
+            Health::Good,
+            "modranth is installed, but turned off: the app starts without it.".to_owned(),
+        );
     }
     let since = plan.old.as_ref().map_or("", |old| &old.installed_at);
     let log = fs::read(home.join(LOG_FILE)).unwrap_or_default();
     match last_run::loaded_since(&String::from_utf8_lossy(&log), since) {
-        Some(true) => ("installed, working".to_owned(), Health::Good),
+        Some(true) => (
+            Health::Good,
+            "modranth is installed and working.".to_owned(),
+        ),
         Some(false) => (
-            "installed, but the last start did not load modranth".to_owned(),
             Health::Broken,
+            "modranth is installed, but the last start of the app did not load it.".to_owned(),
         ),
         None => (
-            "installed, start the app once to check it".to_owned(),
             Health::Good,
+            "modranth is installed. Start the Modrinth App once to check it.".to_owned(),
         ),
     }
 }
 
-pub fn status(options: &Options) -> Result<(), Failure> {
-    if options.dry_run {
-        let app = find_app(options, None)?;
-        println!("{APP_LABEL:<19}{}", app.path.display());
-        println!("App version:       {}", or_unknown(app.version.as_deref()));
-        println!("Dry run: only looked up the app.");
-        return Ok(());
-    }
-
+pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
     let home = &options.home;
-    let record = Record::read(home);
-    println!("modranth           {VERSION}");
-    let app = find_app(options, record.as_ref());
-    match &app {
-        Ok(app) => {
-            println!("{APP_LABEL:<19}{}", app.path.display());
-            println!("App version:       {}", or_unknown(app.version.as_deref()));
-            let running = platform::running(Some(&app.path)).at("check", &app.path)?;
-            println!(
-                "App running:       {}",
-                if running.is_empty() { "no" } else { "yes" }
-            );
-            println!("State:             {}", state(options).modranth);
-            let hook_path = platform::hook_path(&app.path, home);
-            let hook = match hook_state(&hook_path, record.as_ref())? {
-                HookState::Absent => "not installed".to_owned(),
-                HookState::Foreign => {
-                    format!(
-                        "not installed; {} is not from modranth",
-                        hook_path.display()
-                    )
-                }
-                HookState::Ours(version) => match (version, &record) {
-                    (Some(version), _) => format!("installed, version {version}"),
-                    (None, Some(r)) => {
-                        format!("installed, placed by modranth {}", r.modranth_version)
-                    }
-                    (None, None) => "installed, version unknown".to_owned(),
-                },
-            };
-            println!("Loader:            {hook}");
-        }
-        Err(failure) => println!("App:               {}", failure.message),
-    }
-    let bundle = match read_if_present(&home.join(BUNDLE_FILE))? {
-        None => "not installed".to_owned(),
-        Some(data) => format!(
-            "installed, version {}",
-            or_unknown(tagged(&data, BUNDLE_VERSION_TAG, b'"').as_deref())
-        ),
-    };
-    println!("Modules:           {bundle}");
-    let safe_start = if home.join(SAFE_START_FILE).exists() {
-        "on, the app starts without modranth"
-    } else if std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1") {
-        "on through the environment variable MODRANTH_SAFE_START"
-    } else {
-        "off (switched on, the app starts without modranth)"
-    };
-    println!("Safe start:        {safe_start}");
-    for (label, value) in platform::status_lines(home, app.as_ref().ok().map(|a| a.path.as_path()))
-    {
-        println!("{label:<19}{value}");
-    }
-    println!("modranth folder:   {}", home.display());
-    if let Some(record) = &record {
-        println!("Installed at:      {}", record.installed_at);
-    }
-    match read_if_present(&home.join(LOG_FILE))? {
-        None => println!("Log:               empty, the app has not started with modranth yet"),
-        Some(data) => {
-            let last_run = last_run::describe(&String::from_utf8_lossy(&data));
-            println!(
-                "Last run:          {}",
-                last_run
-                    .as_deref()
-                    .unwrap_or("The log names no start of the app.")
-            );
-            println!("Log:               {}", home.join(LOG_FILE).display());
-        }
-    }
-    app.map(|_| ())
-        .map_err(|f| Failure::new(f.code, "The app check failed, see above."))
-}
-
-pub fn uninstall(options: &Options) -> Result<(), Failure> {
-    let home = &options.home;
+    reporter.step(Step::Checking);
     let record = Record::read(home);
     let app = installed_app(options, record.as_ref())?;
-    refuse_if_running(app.as_deref())?;
+    wait_until_closed(options, app.as_deref(), reporter)?;
+    reporter.step(Step::Removing);
     platform::sweep();
     let mut remove = Vec::new();
     let mut foreign = Vec::new();
@@ -614,10 +546,13 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     }
     let program_path = home.join(PROGRAM_FILE);
     let record_path = home.join(record::FILE);
-    for name in platform::HOME_FILES
-        .iter()
-        .chain(&[BUNDLE_FILE, LOG_FILE, SAFE_START_FILE])
-    {
+    for name in platform::HOME_FILES.iter().chain(&[
+        BUNDLE_FILE,
+        LOG_FILE,
+        SAFE_START_FILE,
+        NO_AUTO_UPDATE_FILE,
+        PRESET_FILE,
+    ]) {
         let path = home.join(name);
         remove.extend([temp_path(&path), path]);
     }
@@ -638,23 +573,26 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
         if !options.dry_run {
             let _ = fs::remove_dir(home);
         }
-        println!("modranth is not installed. Nothing was changed.");
-        return Ok(());
+        return Ok(Done::new("modranth is not installed. Nothing was changed."));
     }
     foreign.extend(unlinked.foreign);
-    let say = |line: String| {
+    let mut done = Done::new(if options.dry_run {
+        "Dry run, nothing is changed. It would delete:"
+    } else {
+        "modranth is removed."
+    });
+    let mut say = |line: String| {
         if options.dry_run || options.verbose {
-            println!("  {line}");
+            done.notes.push(format!("  {line}"));
         }
     };
-    if options.dry_run {
-        println!("Dry run, nothing is changed. It would delete:");
-    }
-    unlinked.lines.into_iter().for_each(&say);
+    unlinked.lines.into_iter().for_each(&mut say);
     for path in &remove {
         if !options.dry_run {
             if *path == record_path {
-                platform::clean_up(links, false).into_iter().for_each(&say);
+                platform::clean_up(links, false)
+                    .into_iter()
+                    .for_each(&mut say);
             }
             if *path == program_path {
                 platform::discard(path).at("delete", path)?;
@@ -680,62 +618,97 @@ pub fn uninstall(options: &Options) -> Result<(), Failure> {
     }
     platform::clean_up(links, options.dry_run)
         .into_iter()
-        .for_each(&say);
-    if !options.dry_run {
-        println!("modranth is removed.");
-    }
-    for line in kept {
-        println!("{line}");
-    }
+        .for_each(&mut say);
+    done.notes.extend(kept);
     if !foreign.is_empty() {
-        let kept: Vec<String> = foreign
-            .iter()
-            .map(|path| {
-                format!(
-                    "Kept {}: modranth cannot confirm that it placed this file. If you did not put it\n\
-                     there yourself, delete it by hand.",
-                    path.display()
-                )
-            })
-            .collect();
-        return Err(Failure::new(Code::ForeignFile, kept.join("\n")));
+        let kept = foreign.iter().map(|path| {
+            format!(
+                "Kept {}: modranth cannot confirm that it placed this file. If you did not put it\n\
+                 there yourself, delete it by hand.",
+                path.display()
+            )
+        });
+        done.notes.extend(kept);
+        return Err(Failure::new(Code::ForeignFile, done.to_string()));
     }
     if !options.dry_run {
-        println!("{}", platform::closing(app.as_deref(), hook_found));
+        done.notes
+            .push(platform::closing(app.as_deref(), hook_found));
     }
-    Ok(())
+    Ok(done)
 }
 
-pub fn safe_start(options: &Options, on: bool) -> Result<(), Failure> {
-    let marker = options.home.join(SAFE_START_FILE);
+pub fn turn(options: &Options, on: bool) -> Result<Done, Failure> {
+    let said = if on {
+        "modranth is turned on. From its next start the app runs with it again."
+    } else {
+        "modranth is turned off. From its next start the app runs without it."
+    };
+    set_marker(options, SAFE_START_FILE, !on, said)
+}
+
+pub fn turn_auto_update(options: &Options, on: bool) -> Result<Done, Failure> {
+    let said = if on {
+        "modranth updates itself from now on."
+    } else {
+        "modranth no longer updates itself. To look for a new version: modranth update"
+    };
+    set_marker(options, NO_AUTO_UPDATE_FILE, !on, said)
+}
+
+fn set_marker(options: &Options, file: &str, wanted: bool, said: &str) -> Result<Done, Failure> {
+    let marker = options.home.join(file);
     if options.dry_run {
-        println!(
+        return Ok(Done::new(format!(
             "Dry run, nothing is changed. It would {} {}",
-            if on { "create" } else { "delete" },
+            if wanted { "create" } else { "delete" },
             marker.display()
-        );
-        return Ok(());
+        )));
     }
-    if on {
+    if wanted {
         fs::create_dir_all(&options.home).at("create", &options.home)?;
         fs::write(&marker, b"").at("create", &marker)?;
-        println!("modranth is turned off. From its next start the app runs without it.");
     } else {
         remove_if_present(&marker)?;
-        println!("modranth is turned on. From its next start the app runs with it again.");
     }
-    Ok(())
+    Ok(Done::new(said))
 }
 
-pub fn ready_to_update(options: &Options) -> Result<String, Failure> {
-    let home = &options.home;
-    let record = Record::read(home);
+pub fn start_app(options: &Options) -> Result<(), Failure> {
+    let app = app_path(options, Record::read(&options.home).as_ref())?;
+    platform::start_app(&app, &options.home)
+}
+
+pub fn find_installed_app(
+    options: &Options,
+    reporter: &mut dyn Reporter,
+) -> Result<AppInfo, Failure> {
+    let record = Record::read(&options.home);
     let app = find_app(options, record.as_ref())?;
-    if !is_installed(home, &app.path) {
+    if !is_installed(&options.home, &app.path) {
         return Err(not_installed());
     }
-    refuse_if_running(Some(&app.path))?;
-    Ok(record.map_or_else(|| "0".to_owned(), |r| r.modranth_version))
+    find_closed_app(options, record.as_ref(), reporter)
+}
+
+fn is_turned_off(home: &Path) -> bool {
+    home.join(SAFE_START_FILE).exists()
+}
+
+fn installed_version(home: &Path, record: Option<&Record>) -> Option<String> {
+    record.map(|r| r.modranth_version.clone()).or_else(|| {
+        let bundle = fs::read(home.join(BUNDLE_FILE)).ok()?;
+        tagged(&bundle, BUNDLE_VERSION_TAG, b'"')
+    })
+}
+
+fn first_line(failure: &Failure) -> String {
+    failure
+        .message
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn is_installed(home: &Path, app: &Path) -> bool {
@@ -750,7 +723,7 @@ fn is_installed(home: &Path, app: &Path) -> bool {
         )
 }
 
-fn own_program() -> Result<&'static [u8], Failure> {
+pub fn own_program() -> Result<&'static [u8], Failure> {
     static PROGRAM: OnceLock<Vec<u8>> = OnceLock::new();
     if let Some(data) = PROGRAM.get() {
         return Ok(data);
@@ -760,12 +733,21 @@ fn own_program() -> Result<&'static [u8], Failure> {
     Ok(PROGRAM.get_or_init(|| data))
 }
 
-fn find_app(options: &Options, record: Option<&Record>) -> Result<App, Failure> {
+fn app_path(options: &Options, record: Option<&Record>) -> Result<PathBuf, Failure> {
     let path = match &options.app {
         Some(path) => path.clone(),
         None => platform::discover_app(record.map(|r| r.app.as_path()))?,
     };
-    let path = platform::named_app(&path)?;
+    platform::named_app(&path)
+}
+
+fn identify(path: PathBuf) -> AppInfo {
+    let version = platform::app_identity(&path).version;
+    AppInfo { path, version }
+}
+
+pub fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
+    let path = app_path(options, record)?;
     let identity = platform::app_identity(&path);
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
         return Err(Failure::new(
@@ -780,10 +762,22 @@ fn find_app(options: &Options, record: Option<&Record>) -> Result<App, Failure> 
     if !options.allow_unknown_app {
         platform::check_place(&path)?;
     }
-    Ok(App {
+    Ok(AppInfo {
         path,
         version: identity.version,
     })
+}
+
+fn find_closed_app(
+    options: &Options,
+    record: Option<&Record>,
+    reporter: &mut dyn Reporter,
+) -> Result<AppInfo, Failure> {
+    let app = find_app(options, record)?;
+    if wait_until_closed(options, Some(&app.path), reporter)? {
+        return find_app(options, record);
+    }
+    Ok(app)
 }
 
 fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<PathBuf>, Failure> {
@@ -807,31 +801,44 @@ fn installed_app(options: &Options, record: Option<&Record>) -> Result<Option<Pa
     })
 }
 
-fn refuse_if_running(app: Option<&Path>) -> Result<(), Failure> {
-    let mut told = false;
+pub fn wait_until_closed(
+    options: &Options,
+    app: Option<&Path>,
+    reporter: &mut dyn Reporter,
+) -> Result<bool, Failure> {
+    let mut waited = false;
     loop {
+        if waited && reporter.cancelled() {
+            return Err(Failure::new(
+                Code::Cancelled,
+                "Cancelled. Nothing was changed.",
+            ));
+        }
         let running = platform::running(app).at(
             "check for running programs of",
             app.unwrap_or(Path::new(PRODUCT_NAME)),
         )?;
         if running.is_empty() {
-            return Ok(());
+            if waited {
+                reporter.step(Step::Checking);
+            }
+            return Ok(waited);
         }
-        if !console::is_interactive() {
+        if !options.wait_for_app {
             return Err(Failure::new(
                 Code::AppRunning,
                 "The Modrinth App is running. Close it and run this again. Nothing was changed.",
             ));
         }
-        if !told {
-            println!("Close the Modrinth App to go on.");
-            told = true;
+        if !waited {
+            reporter.step(Step::WaitingForApp);
+            waited = true;
         }
-        std::thread::sleep(std::time::Duration::from_millis(500));
+        thread::sleep(RUNNING_CHECK);
     }
 }
 
-fn hook_state(path: &Path, record: Option<&Record>) -> Result<HookState, Failure> {
+pub fn hook_state(path: &Path, record: Option<&Record>) -> Result<HookState, Failure> {
     let Some(data) = read_if_present(path)? else {
         return Ok(HookState::Absent);
     };
@@ -876,7 +883,7 @@ fn not_installed() -> Failure {
     )
 }
 
-fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
+pub fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
     let start = data.windows(tag.len()).position(|w| w == tag.as_bytes())? + tag.len();
     let value = data[start..].split(|&b| b == end).next()?;
     (value.len() <= 64)
@@ -884,7 +891,7 @@ fn tagged(data: &[u8], tag: &str, end: u8) -> Option<String> {
         .flatten()
 }
 
-fn or_unknown(value: Option<&str>) -> &str {
+pub fn or_unknown(value: Option<&str>) -> &str {
     value.unwrap_or("unknown")
 }
 

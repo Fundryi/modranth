@@ -37,7 +37,7 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
     slint::set_xdg_app_id(APP_ID).map_err(cannot_open)?;
     ui.set_switch_label(texts::AUTO_UPDATE.into());
 
-    let installer = Installer {
+    let window = Window {
         ui: ui.as_weak(),
         engine,
         session: Arc::new(Mutex::new(Session {
@@ -51,18 +51,18 @@ pub fn run(engine: SharedEngine, options: Options) -> Result<(), Failure> {
         })),
     };
     ui.on_act({
-        let installer = installer.clone();
-        move |action| installer.act(action)
+        let window = window.clone();
+        move |action| window.act(action)
     });
     ui.on_switch_auto_update({
-        let installer = installer.clone();
-        move || installer.switch_auto_update()
+        let window = window.clone();
+        move || window.switch_auto_update()
     });
     ui.window().on_close_requested({
-        let installer = installer.clone();
-        move || installer.close_requested()
+        let window = window.clone();
+        move || window.close_requested()
     });
-    installer.load();
+    window.load();
     ui.run().map_err(cannot_open)
 }
 
@@ -107,7 +107,7 @@ impl Session {
 
     fn preselected(&self) -> i32 {
         if self.asks_for_preset() {
-            self.options.preset as i32
+            self.options.preset.unwrap_or_default() as i32
         } else {
             0
         }
@@ -115,13 +115,13 @@ impl Session {
 }
 
 #[derive(Clone)]
-struct Installer {
+struct Window {
     ui: Weak<MainWindow>,
     engine: SharedEngine,
     session: Arc<Mutex<Session>>,
 }
 
-impl Installer {
+impl Window {
     fn session(&self) -> MutexGuard<'_, Session> {
         self.session.lock().expect("the session lock is poisoned")
     }
@@ -161,13 +161,13 @@ impl Installer {
         let options = self.session().options.clone();
         self.in_background(
             move |engine| engine.state(&options),
-            |installer, state| {
+            |window, state| {
                 let installed = state.installed.is_some();
-                installer.session().state = Some(state);
+                window.session().state = Some(state);
                 if installed {
-                    installer.look_for_newer();
+                    window.look_for_newer();
                 }
-                installer.show(View::Overview);
+                window.show(View::Overview);
             },
         );
     }
@@ -177,12 +177,12 @@ impl Installer {
         let options = self.session().options.clone();
         self.in_background(
             move |engine| engine.newer_version(&options),
-            |installer, answer| {
-                installer.session().newer = match answer {
+            |window, answer| {
+                window.session().newer = match answer {
                     Ok(version) => Newer::Known(version),
                     Err(_) => Newer::Unreachable,
                 };
-                installer.draw();
+                window.draw();
             },
         );
     }
@@ -191,8 +191,8 @@ impl Installer {
         let options = self.session().options.clone();
         self.in_background(
             move |engine| engine.report(&options),
-            |installer, report| {
-                if let Some(ui) = installer.ui.upgrade() {
+            |window, report| {
+                if let Some(ui) = window.ui.upgrade() {
                     ui.invoke_copy(report.into());
                 }
             },
@@ -222,7 +222,7 @@ impl Installer {
                 .ok()
                 .and_then(|index| Preset::ALL.get(index))
         {
-            session.options.preset = *preset;
+            session.options.preset = Some(*preset);
         }
     }
 
@@ -230,11 +230,11 @@ impl Installer {
         let options = self.start_working();
         self.in_background(
             move |engine| engine.start_app(&options),
-            |installer, result| {
-                installer.session().working = false;
+            |window, result| {
+                window.session().working = false;
                 match result {
-                    Ok(()) => installer.hide(),
-                    Err(failure) => installer.fail(Action::OpenApp, failure),
+                    Ok(()) => window.hide(),
+                    Err(failure) => window.fail(Action::OpenApp, failure),
                 }
             },
         );
@@ -250,18 +250,18 @@ impl Installer {
         let options = self.start_working();
         self.in_background(
             move |engine| engine.turn_auto_update(&options, on),
-            move |installer, result| {
-                installer.session().working = false;
+            move |window, result| {
+                window.session().working = false;
                 match result {
                     Ok(_) => {
-                        if let Some(state) = &mut installer.session().state {
+                        if let Some(state) = &mut window.session().state {
                             state.auto_update = on;
                         }
-                        installer.draw();
+                        window.draw();
                     }
-                    Err(failure) => installer.fail(Action::Overview, failure),
+                    Err(failure) => window.fail(Action::Overview, failure),
                 }
-                installer.close_if_asked();
+                window.close_if_asked();
             },
         );
     }
@@ -269,7 +269,7 @@ impl Installer {
     fn work(&self, action: Action) {
         let options = self.start_working();
         let mut progress = Progress {
-            installer: self.clone(),
+            window: self.clone(),
             action,
             cancelled: self.session().cancelled.clone(),
         };
@@ -283,15 +283,15 @@ impl Installer {
                 Action::TurnOff => engine.turn(&options, false),
                 _ => engine.install(&options, &mut progress),
             },
-            move |installer, result| {
-                installer.session().working = false;
-                let cancelled = installer.session().cancelled.load(Ordering::Relaxed);
+            move |window, result| {
+                window.session().working = false;
+                let cancelled = window.session().cancelled.load(Ordering::Relaxed);
                 match result {
-                    Ok(done) => installer.show(View::Done(action, done)),
-                    Err(_) if cancelled => installer.load(),
-                    Err(failure) => installer.fail(action, failure),
+                    Ok(done) => window.show(View::Done(action, done)),
+                    Err(_) if cancelled => window.load(),
+                    Err(failure) => window.fail(action, failure),
                 }
-                installer.close_if_asked();
+                window.close_if_asked();
             },
         );
     }
@@ -354,30 +354,30 @@ impl Installer {
     fn in_background<T: Send + 'static>(
         &self,
         job: impl FnOnce(&dyn Engine) -> T + Send + 'static,
-        then: impl FnOnce(&Installer, T) + Send + 'static,
+        then: impl FnOnce(&Window, T) + Send + 'static,
     ) {
-        let installer = self.clone();
+        let window = self.clone();
         thread::spawn(move || {
-            let result = job(&*installer.engine);
-            let ui = installer.ui.clone();
-            let _ = ui.upgrade_in_event_loop(move |_| then(&installer, result));
+            let result = job(&*window.engine);
+            let ui = window.ui.clone();
+            let _ = ui.upgrade_in_event_loop(move |_| then(&window, result));
         });
     }
 }
 
 struct Progress {
-    installer: Installer,
+    window: Window,
     action: Action,
     cancelled: Arc<AtomicBool>,
 }
 
 impl Reporter for Progress {
     fn step(&mut self, step: Step) {
-        let installer = self.installer.clone();
+        let window = self.window.clone();
         let action = self.action;
-        let _ = self.installer.ui.upgrade_in_event_loop(move |_| {
-            installer.session().view = View::Working(action, step);
-            installer.draw();
+        let _ = self.window.ui.upgrade_in_event_loop(move |_| {
+            window.session().view = View::Working(action, step);
+            window.draw();
         });
     }
 

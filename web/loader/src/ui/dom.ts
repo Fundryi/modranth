@@ -53,10 +53,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K,
   return node
 }
 
-export function createHost(doc: Document, name: string, css: string): Host {
+export function createHost(doc: Document, name: string, css: string, mode: ShadowRootMode = 'closed'): Host {
   const element = doc.createElement('div')
   element.setAttribute(`data-modranth-${name}`, '')
-  const root = element.attachShadow({ mode: 'closed' })
+  const root = element.attachShadow({ mode })
   root.append(el(doc, 'style', { text: THEME + css }))
   return { element, root }
 }

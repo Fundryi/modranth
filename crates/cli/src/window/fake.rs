@@ -186,8 +186,10 @@ impl Engine for Fake {
             reporter,
         )?;
         let mut done = self.put(VERSION)?;
-        done.notes
-            .push(format!("Starting point: {}", options.preset.name()));
+        done.notes.push(format!(
+            "Starting point: {}",
+            options.preset.unwrap_or_default().name()
+        ));
         Ok(done)
     }
 

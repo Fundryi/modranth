@@ -1,4 +1,6 @@
+use std::ffi::OsStr;
 use std::path::PathBuf;
+use std::process::{Command, Stdio};
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -14,6 +16,17 @@ compile_error!("modranth supports Windows and Linux only so far; add this platfo
 
 const STOCK: &str =
     "The Modrinth App is stock again. Your modranth settings stay in the app and do nothing.";
+
+pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    command.stdin(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(
+        &mut command,
+        windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
+    );
+    command
+}
 
 pub struct AppIdentity {
     pub product: Option<String>,

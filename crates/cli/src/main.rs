@@ -1,6 +1,5 @@
 mod commands;
 mod console;
-#[allow(dead_code)]
 mod engine;
 mod failure;
 mod files;
@@ -9,6 +8,8 @@ mod menu;
 mod platform;
 mod record;
 mod release;
+mod report;
+mod terminal;
 mod update;
 mod window;
 
@@ -18,9 +19,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use failure::{Code, Failure};
 use hook_core::Preset;
+
+use engine::{Done, Engine, Installer};
+use failure::{Code, Failure};
 use release::{LICENSES, TEST_BUILD, VERSION};
+use terminal::Terminal;
 
 const HELP: &str = "\
 modranth: adds optional modules to the installed Modrinth App.
@@ -36,10 +40,13 @@ Commands:
   uninstall            Remove modranth; the Modrinth App is stock again
   status               Show every part and its state
   safe-start on|off    Start the app without modranth, or with it again
+  auto-update on|off   Let modranth update itself, or not (default: on)
   licenses             Show the licence and the third-party licences
 
 Options:
 {app}
+  --preset <name>  How the first install starts: no-ads (default), keep-ads,
+                 or nothing (the app looks as before)
   --dry-run      Print what would be done and change nothing;
                  with status: only show which app would be used
   --verbose      Name every file
@@ -63,7 +70,8 @@ pub struct Options {
     pub dry_run: bool,
     pub verbose: bool,
     pub allow_unknown_app: bool,
-    pub preset: Preset,
+    pub wait_for_app: bool,
+    pub preset: Option<Preset>,
 }
 
 enum Command {
@@ -77,6 +85,7 @@ enum Command {
     Uninstall,
     Status,
     SafeStart(bool),
+    AutoUpdate(bool),
     Licenses,
 }
 
@@ -92,7 +101,7 @@ fn main() -> ExitCode {
     code
 }
 
-fn run((command, options): (Command, Options)) -> Result<(), Failure> {
+fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
     let reads_only = matches!(
         command,
         Command::Help | Command::Version | Command::Status | Command::Licenses
@@ -102,10 +111,14 @@ fn run((command, options): (Command, Options)) -> Result<(), Failure> {
     }
     match command {
         Command::Menu => {
-            menu::run(&options);
+            options.wait_for_app = true;
+            menu::run(&Installer::new(), &options);
             Ok(())
         }
-        Command::Window(scene) => window::run(Arc::new(window::Fake::new(&scene)?), options),
+        Command::Window(scene) => {
+            options.wait_for_app = true;
+            window::run(Arc::new(window::Fake::new(&scene)?), options)
+        }
         Command::Help => {
             print!("{}", HELP.replace("{app}", platform::APP_HELP));
             Ok(())
@@ -114,17 +127,22 @@ fn run((command, options): (Command, Options)) -> Result<(), Failure> {
             println!("modranth {VERSION}");
             Ok(())
         }
-        Command::Install => commands::install(&options),
-        Command::Update => update::update(&options).map(|_| ()),
-        Command::Repair => commands::repair(&options),
-        Command::Uninstall => commands::uninstall(&options),
-        Command::Status => commands::status(&options),
-        Command::SafeStart(on) => commands::safe_start(&options, on),
+        Command::Install => say(Installer::new().install(&options, &mut Terminal)),
+        Command::Update => say(Installer::new().update(&options, &mut Terminal)),
+        Command::Repair => say(Installer::new().repair(&options, &mut Terminal)),
+        Command::Uninstall => say(Installer::new().uninstall(&options, &mut Terminal)),
+        Command::Status => terminal::status(&Installer::new(), &options),
+        Command::SafeStart(on) => say(Installer::new().turn(&options, !on)),
+        Command::AutoUpdate(on) => say(Installer::new().turn_auto_update(&options, on)),
         Command::Licenses => {
             let _ = std::io::stdout().write_all(LICENSES.as_bytes());
             Ok(())
         }
     }
+}
+
+fn say(result: Result<Done, Failure>) -> Result<(), Failure> {
+    result.map(|done| println!("{done}"))
 }
 
 fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Failure> {
@@ -136,6 +154,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     };
     let mut words = Vec::new();
     let mut app = None;
+    let mut preset = None;
     let (mut dry_run, mut verbose, mut allow_unknown_app, mut help, mut version) =
         (false, false, false, false, false);
     let mut args = args;
@@ -148,6 +167,12 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
                     .filter(|v| !v.is_empty() && !v.to_string_lossy().starts_with("--"))
                     .ok_or_else(|| usage(format!("--app needs a {}.", platform::APP_KEY)))?;
                 app = Some(std::path::absolute(&path).map_err(|e| usage(format!("--app: {e}")))?);
+            }
+            "--preset" => {
+                let name = args.next().unwrap_or_default();
+                preset = Some(Preset::from_name(&name.to_string_lossy()).ok_or_else(|| {
+                    usage("--preset needs \"no-ads\", \"keep-ads\" or \"nothing\".".into())
+                })?);
             }
             "--dry-run" => dry_run = true,
             "--verbose" => verbose = true,
@@ -173,9 +198,15 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
         ["licenses"] => Command::Licenses,
         ["safe-start", "on"] => Command::SafeStart(true),
         ["safe-start", "off"] => Command::SafeStart(false),
+        ["auto-update", "on"] => Command::AutoUpdate(true),
+        ["auto-update", "off"] => Command::AutoUpdate(false),
+        ["auto-update", ..] => return Err(usage("auto-update needs \"on\" or \"off\".".into())),
         ["safe-start", ..] => return Err(usage("safe-start needs \"on\" or \"off\".".into())),
         other => return Err(usage(format!("Unknown command \"{}\".", other.join(" ")))),
     };
+    if preset.is_some() && !matches!(command, Command::Install) {
+        return Err(usage("--preset works only with install.".into()));
+    }
     let home = platform::default_home()
         .ok_or_else(|| Failure::new(Code::Io, "Cannot find the user's local data folder."))?;
     Ok((
@@ -186,7 +217,8 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
             dry_run,
             verbose,
             allow_unknown_app,
-            preset: Preset::default(),
+            wait_for_app: console::is_interactive(),
+            preset,
         },
     ))
 }

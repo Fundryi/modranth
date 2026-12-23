@@ -2,7 +2,7 @@
   "id": "dependencies",
   "title": "Dependencies",
   "description": "Lists what a project depends on in its sidebar, and shows it as a graph.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

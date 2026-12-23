@@ -2,7 +2,7 @@
   "id": "activity",
   "title": "Release activity",
   "description": "A small chart of the versions a project released in the last 90 days.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {
