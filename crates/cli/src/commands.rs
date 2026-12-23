@@ -28,6 +28,9 @@ pub const LOG_FILE: &str = "hook.log";
 pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
 const RUNNING_CHECK: Duration = Duration::from_millis(500);
+const APP_MOVED: &str = "modranth is installed, but the Modrinth App is in a new place now.";
+const RECORD_MISSING: &str =
+    "modranth is installed, but the installation record is missing or damaged.";
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
 pub enum HookState {
@@ -446,7 +449,7 @@ pub fn state(options: &Options) -> State {
     let turned_off = is_turned_off(home);
     let auto_update = !home.join(NO_AUTO_UPDATE_FILE).exists();
     let installed = installed_version(home, record.as_ref());
-    let app = match find_app(options, record.as_ref()) {
+    let app = match look_at_app(options, record.as_ref()) {
         Ok(app) => app,
         Err(failure) => {
             let mut apps = Vec::new();
@@ -486,7 +489,14 @@ pub fn state(options: &Options) -> State {
     };
     let app_running = platform::running(Some(&app.path)).is_ok_and(|found| !found.is_empty());
     let apps = vec![app.clone()];
-    let (health, installed, detail) = if is_installed(home, &app.path) {
+    let is_unread = is_unread(options, record.as_ref(), &app.path);
+    let (health, installed, detail) = if !is_installed(home, &app.path) {
+        let detail = "modranth is not installed.".to_owned();
+        (Health::Absent, None, detail)
+    } else if is_unread {
+        let detail = record.map_or(RECORD_MISSING, |_| APP_MOVED).to_owned();
+        (Health::Broken, installed, detail)
+    } else {
         match Plan::new(options, app) {
             Err(failure) => (Health::Broken, installed, first_line(&failure)),
             Ok(plan) => {
@@ -494,9 +504,6 @@ pub fn state(options: &Options) -> State {
                 (health, plan.installed.or(installed), detail)
             }
         }
-    } else {
-        let detail = "modranth is not installed.".to_owned();
-        (Health::Absent, None, detail)
     };
     State {
         health,
@@ -528,10 +535,7 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Heal
         .as_ref()
         .is_some_and(|old| !platform::same_path(&old.app, &plan.app.path));
     if moved {
-        return (
-            Health::Broken,
-            "modranth is installed, but the Modrinth App is in a new place now.".to_owned(),
-        );
+        return (Health::Broken, APP_MOVED.to_owned());
     }
     let faults = plan.faults();
     if let Some(first) = faults.first() {
@@ -767,7 +771,7 @@ pub fn find_installed_app(
     reporter: &mut dyn Reporter,
 ) -> Result<AppInfo, Failure> {
     let record = Record::read(&options.home);
-    let app = find_app(options, record.as_ref())?;
+    let app = look_at_app(options, record.as_ref())?;
     if !is_installed(&options.home, &app.path) {
         return Err(not_installed());
     }
@@ -825,8 +829,26 @@ fn app_path(options: &Options, record: Option<&Record>) -> Result<PathBuf, Failu
 }
 
 fn identify(path: PathBuf) -> AppInfo {
-    let version = platform::app_identity(&path).version;
+    let version = if platform::runs_to_tell_version(&path) {
+        None
+    } else {
+        platform::app_identity(&path).version
+    };
     AppInfo { path, version }
+}
+
+fn is_unread(options: &Options, record: Option<&Record>, app: &Path) -> bool {
+    let is_known =
+        options.app.is_some() || record.is_some_and(|r| platform::same_path(&r.app, app));
+    !is_known && platform::runs_to_tell_version(app)
+}
+
+pub fn look_at_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {
+    let path = app_path(options, record)?;
+    if is_unread(options, record, &path) {
+        return Ok(identify(path));
+    }
+    find_app(options, record)
 }
 
 pub fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failure> {

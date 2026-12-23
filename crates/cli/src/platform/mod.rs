@@ -1,5 +1,5 @@
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 #[cfg(target_os = "linux")]
@@ -30,6 +30,16 @@ pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
         windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
     );
     command
+}
+
+#[cfg(target_os = "linux")]
+pub fn runs_to_tell_version(app: &Path) -> bool {
+    is_image(app)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn runs_to_tell_version(_app: &Path) -> bool {
+    false
 }
 
 pub struct AppIdentity {

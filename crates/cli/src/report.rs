@@ -4,8 +4,8 @@ use hook_core::{NO_AUTO_UPDATE_FILE, SAFE_START_ENV, SAFE_START_FILE};
 
 use crate::Options;
 use crate::commands::{
-    BUNDLE_FILE, BUNDLE_VERSION_TAG, HookState, LOG_FILE, find_app, hook_state, or_unknown, state,
-    tagged,
+    BUNDLE_FILE, BUNDLE_VERSION_TAG, HookState, LOG_FILE, hook_state, look_at_app, or_unknown,
+    state, tagged,
 };
 use crate::engine::AppInfo;
 use crate::files::read_if_present;
@@ -21,7 +21,7 @@ pub fn report(options: &Options) -> String {
     let home = &options.home;
     let record = Record::read(home);
     let mut lines = vec![("modranth", VERSION.to_owned())];
-    let app = find_app(options, record.as_ref());
+    let app = look_at_app(options, record.as_ref());
     match &app {
         Ok(app) => {
             lines.extend(app_lines(app));
