@@ -13,10 +13,11 @@ mod ui {
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::Duration;
 
 use hook_core::Preset;
 use slint::winit_030::{WinitWindowAccessor, winit};
-use slint::{CloseRequestResponse, ComponentHandle, Weak};
+use slint::{CloseRequestResponse, ComponentHandle, Timer, Weak};
 
 use crate::Options;
 use crate::engine::{Done, Engine, Health, Reporter, State, Step};
@@ -30,6 +31,7 @@ pub use system::has_display;
 use ui::{Action, MainWindow};
 
 const APP_ID: &str = "modranth";
+const HAND_OVER_TIME: Duration = Duration::from_secs(1);
 
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
@@ -262,7 +264,11 @@ impl Window {
         single::let_others_in_front();
         let result = self.engine.open_installed(&self.session().options);
         match result {
-            Ok(()) => self.hide(),
+            Ok(()) => {
+                self.session().working = true;
+                let window = self.clone();
+                Timer::single_shot(HAND_OVER_TIME, move || window.hide());
+            }
             Err(failure) => self.fail(Action::OpenInstalled, failure),
         }
     }

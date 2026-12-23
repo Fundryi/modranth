@@ -42,7 +42,7 @@ impl Launch {
             unusable(
                 app,
                 "a menu entry cannot start a file whose path has \"=\" or a control character.\n\
-                 Rename or move it, then run this again with --app <new file>.",
+                 Rename or move it, then try again.",
             )
         })?;
         Ok(Self {

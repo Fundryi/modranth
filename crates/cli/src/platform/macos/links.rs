@@ -116,7 +116,7 @@ impl Links {
 
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
-    let _turn = auto_update::wait_for_turn(home);
+    let _turn = auto_update::wait_for_turn(home, &|| false);
     let Some(record) = Record::read(home) else {
         return Ok(());
     };
