@@ -170,9 +170,11 @@ web/loader/src/backup.ts
   From: src/features/backup/backup.ts
   Changed 2026-12-23: checks every value against the module manifests; returns changes instead of a settings object; clipboard instead of a file
 
-The window of the installer uses the font Schibsted Grotesk
+The window of the installer and the website use the font Schibsted Grotesk
 (https://github.com/schibsted/schibsted-grotesk),
 Copyright 2023 The Schibsted-Grotesk Project Authors,
 licensed under the SIL Open Font License, version 1.1.
 The text of the licence: crates/cli/src/window/ui/fonts/OFL.txt
-Changed 2026-12-23: two fixed weights cut from the variable font.
+and docs/site/fonts/OFL.txt
+Changed 2026-12-23: two fixed weights cut from the variable font;
+for the website only the Latin letters, as WOFF2.
