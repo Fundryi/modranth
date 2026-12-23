@@ -1,9 +1,9 @@
 use crate::Options;
-use crate::commands::{self, Health, State};
 use crate::console;
+use crate::engine::{Engine, Health, State};
 use crate::failure::Failure;
 use crate::release::VERSION;
-use crate::update;
+use crate::terminal::Terminal;
 
 #[derive(Clone, Copy)]
 enum Choice {
@@ -11,18 +11,22 @@ enum Choice {
     Update,
     Repair,
     Uninstall,
-    SafeStart(bool),
+    Turn(bool),
     Exit,
 }
 
-pub fn run(options: &Options) {
+pub fn run(engine: &dyn Engine, options: &Options) {
     let title = format!("modranth {VERSION}");
     println!("{title:<36}not affiliated with Modrinth");
     loop {
-        let state = commands::state(options);
+        let state = engine.state(options);
         let entries = entries(&state);
-        println!("\n  {:<15}{}", "Modrinth App", state.app);
-        println!("  {:<15}{}\n", "modranth", state.modranth);
+        println!();
+        for app in &state.apps {
+            let version = app.version.as_deref().unwrap_or("found");
+            println!("  Modrinth App {version}: {}", app.path.display());
+        }
+        println!("  {}\n", state.detail);
         for (number, (_, label)) in entries.iter().enumerate() {
             println!("  {}  {label}", number + 1);
         }
@@ -30,7 +34,7 @@ pub fn run(options: &Options) {
             return;
         };
         println!();
-        match act(choice, options) {
+        match act(choice, engine, options) {
             Ok(true) => {}
             Ok(false) => return,
             Err(failure) => println!("{}", failure.message),
@@ -44,7 +48,7 @@ fn entries(state: &State) -> Vec<(Choice, String)> {
     let check = (Choice::Update, "Check for updates");
     let repair = (Choice::Repair, "Repair");
     match state.health {
-        Health::NoApp | Health::Newer => {}
+        Health::NoApp | Health::SeveralApps | Health::Newer => {}
         Health::Absent => add(Choice::Install, "Install"),
         Health::Older => add(Choice::Install, &format!("Update to {VERSION}")),
         Health::Good => {
@@ -56,14 +60,18 @@ fn entries(state: &State) -> Vec<(Choice, String)> {
             add(check.0, check.1);
         }
     }
-    if state.installed {
+    let missing = matches!(
+        state.health,
+        Health::NoApp | Health::SeveralApps | Health::Absent
+    );
+    if state.installed.is_some() || !missing {
         add(Choice::Uninstall, "Uninstall");
-        let label = if state.safe_start {
+        let label = if state.turned_off {
             "Turn modranth on again"
         } else {
             "Turn modranth off without uninstalling it"
         };
-        add(Choice::SafeStart(!state.safe_start), label);
+        add(Choice::Turn(state.turned_off), label);
     }
     add(Choice::Exit, "Exit");
     list
@@ -84,16 +92,19 @@ fn choose(entries: &[(Choice, String)]) -> Option<Choice> {
     }
 }
 
-fn act(choice: Choice, options: &Options) -> Result<bool, Failure> {
+fn act(choice: Choice, engine: &dyn Engine, options: &Options) -> Result<bool, Failure> {
     match choice {
-        Choice::Install => commands::install(options)?,
-        Choice::Repair => commands::repair(options)?,
-        Choice::SafeStart(on) => commands::safe_start(options, on)?,
-        Choice::Update => return Ok(!update::update(options)?),
+        Choice::Install => println!("{}", engine.install(options, &mut Terminal)?),
+        Choice::Repair => println!("{}", engine.repair(options, &mut Terminal)?),
+        Choice::Turn(on) => println!("{}", engine.turn(options, on)?),
+        Choice::Update => {
+            println!("{}", engine.update(options, &mut Terminal)?);
+            return Ok(engine.state(options).health != Health::Newer);
+        }
         Choice::Uninstall => {
             let answer = console::ask("Remove modranth from the Modrinth App? (y/n) ");
             if matches!(answer.as_deref(), Some("y" | "yes")) {
-                commands::uninstall(options)?;
+                println!("{}", engine.uninstall(options, &mut Terminal)?);
                 return Ok(false);
             }
             println!("Nothing was changed.");
