@@ -2,7 +2,9 @@ use std::env;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+#[path = "../windows-resources.rs"]
+mod windows_resources;
 
 fn main() {
     let window = slint_build::CompilerConfiguration::new()
@@ -11,6 +13,7 @@ fn main() {
     slint_build::compile_with_config("src/window/ui/window.slint", window)
         .expect("the window does not compile");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../windows-resources.rs");
     println!("cargo:rerun-if-changed=modranth.manifest");
     println!("cargo:rerun-if-changed=modranth.ico");
     println!("cargo:rerun-if-env-changed=MODRANTH_PARTS");
@@ -42,60 +45,10 @@ fn main() {
 }
 
 fn add_resources(out: &Path) {
-    let version = env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION is not set");
     let folder = env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is not set");
-    let numbers = version.replace('.', ",");
     let icon = format!("{folder}/modranth.ico").replace('\\', "/");
     let manifest = format!("{folder}/modranth.manifest").replace('\\', "/");
-    let text = format!(
-        r#"1 ICON "{icon}"
-1 24 "{manifest}"
-1 VERSIONINFO
-FILEVERSION {numbers},0
-PRODUCTVERSION {numbers},0
-FILEOS 0x40004
-FILETYPE 1
-BEGIN
-  BLOCK "StringFileInfo"
-  BEGIN
-    BLOCK "040904B0"
-    BEGIN
-      VALUE "FileDescription", "modranth"
-      VALUE "FileVersion", "{version}"
-      VALUE "LegalCopyright", "AGPL-3.0-or-later"
-      VALUE "OriginalFilename", "modranth.exe"
-      VALUE "ProductName", "modranth"
-      VALUE "ProductVersion", "{version}"
-    END
-  END
-  BLOCK "VarFileInfo"
-  BEGIN
-    VALUE "Translation", 0x409, 1200
-  END
-END
-"#
-    );
-    let script = out.join("modranth.rc");
-    let resources = out.join("modranth.res");
-    fs::write(&script, text).expect("cannot write modranth.rc");
-    let done = Command::new(resource_compiler())
-        .args(["/nologo", "/fo"])
-        .args([&resources, &script])
-        .status()
-        .expect("cannot start rc.exe");
-    assert!(done.success(), "rc.exe failed");
+    let extra = format!("1 ICON \"{icon}\"\n1 24 \"{manifest}\"");
+    let resources = windows_resources::compile(out, &extra, "1", "modranth.exe", "modranth");
     println!("cargo:rustc-link-arg-bins={}", resources.display());
-}
-
-fn resource_compiler() -> PathBuf {
-    let programs = env::var_os("ProgramFiles(x86)").expect("ProgramFiles(x86) is not set");
-    let kits = PathBuf::from(programs).join(r"Windows Kits\10\bin");
-    let mut found: Vec<PathBuf> = fs::read_dir(&kits)
-        .unwrap_or_else(|e| panic!("no Windows SDK in {}: {e}", kits.display()))
-        .flatten()
-        .map(|item| item.path().join(r"x64\rc.exe"))
-        .filter(|path| path.is_file())
-        .collect();
-    found.sort();
-    found.pop().expect("the Windows SDK has no rc.exe")
 }
