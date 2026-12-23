@@ -1,6 +1,6 @@
 {
   const NIGHT = {
-    none: 'paper 0b1013 top 040a14 hor 1b5560 moon f4fff9 key d6f0ec amb 2b4a68 auA 39e7ac auB 2a9fc4 grass 3a8f6a leafA 1a5f55 leafB 2c8a68 trunk 5a4330 stone 747f8c cap eefaf6 dirt 7a5439 sand 8f8a70 water 0a2f42 fog 143a4a lamp ffac48 flake e8fff8 halo 5fd8b8 | snowline .46 cover 0 petals 0 aurora 1 roundness 0 starlight 1 exposure 1.55 flakes 0',
+    none: 'paper 0b0c12 top 050716 hor 3a4796 moon fff4e0 key c4ccf4 amb 36427e auA 5f74f2 auB 9a62e0 grass 3d5590 leafA 1c2c5e leafB 34508e trunk 6a4436 stone 6e7698 cap dce2fa dirt 6e4a40 sand a08a86 water 0c1c48 fog 28346e lamp ffa03c flake f0f2ff halo 94a4f4 | snowline .46 cover 0 petals 0 aurora .75 roundness 0 starlight 1 exposure 1.55 flakes 0',
     nord: 'paper 0b1013 top 0b1220 hor 47648c moon ffffff key d6e6ff amb 47608a auA 88c0d0 auB 81a1c1 grass 6d8f8a leafA 2f5f66 leafB 44808a trunk 4c566a stone 8492ab cap f4f8ff dirt 5a5563 sand aab4c4 water 1b3a5c fog 3b5478 lamp ffc27a flake ffffff halo a8cdf0 | snowline .16 cover .92 petals 0 aurora .62 roundness 0 starlight .9 exposure 1.08 flakes .35',
     dracula: 'paper 0b1013 top 0c0716 hor 5b2a78 moon ffe9ff key e2c4ff amb 6a4aa4 auA b083f5 auB e0509c grass 7a68c8 leafA 6a48b8 leafB a068e8 trunk 3a2a4c stone 857eb4 cap e6d9ff dirt 6a4a78 sand 8f7fb0 water 23124a fog 3c2160 lamp ffb86c flake f0dcff halo c78cff | snowline .52 cover 0 petals 0 aurora .8 roundness 0 starlight 1 exposure 1.7 flakes 0',
     'gruvbox-dark': 'paper 0b1013 top 120d08 hor 8a4a1c moon ffeec2 key ffdca0 amb 6a4c30 auA d8a030 auB b85a24 grass 98932a leafA d65d0e leafB fabd2f trunk 5a3c28 stone 8f7f6a cap fbf1c7 dirt 7a5032 sand c0a468 water 2c2a20 fog 6a3e1e lamp ff9a30 flake ffb84a halo e08a34 | snowline .6 cover 0 petals .4 aurora .3 roundness 1 starlight .8 exposure 1.05 flakes 0',
@@ -8,7 +8,7 @@
     'cherry-grove': 'paper 0b1013 top 160a18 hor a0486e moon fff2f4 key ffdce6 amb 6a4468 auA ff9cc4 auB b478e0 grass 6fa564 leafA f27aa8 leafB ffc2d8 trunk 6a3c40 stone 8f7c90 cap fff0f4 dirt 74503e sand c8a498 water 3c2448 fog 7c3c62 lamp ffb870 flake ffb4d0 halo ff94b8 | snowline .56 cover 0 petals 1 aurora .35 roundness 1 starlight .85 exposure 1.06 flakes 0'
   }
   const DAY = {
-    none: 'paper eff5ee top 58b4dc hor ffd9a0 moon ffe08a key ffdca0 amb 8fc0e8 auA 39e7ac auB 2a9fc4 grass 62c25a leafA 1f8f5c leafB 58b84c trunk 8a5c3a stone 8496b4 cap ffffff dirt b0764a sand f0d890 water 3aa0c4 fog f4d8b8 lamp ffb458 flake ffffff halo ffcf80 | snowline .46 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.55 flakes 0',
+    none: 'paper eef0f8 top 86a8ec hor ffdcc4 moon ffe8a8 key ffe2c8 amb a4b4ec auA 5f74f2 auB 9a62e0 grass 8aa4e0 leafA 4a62b4 leafB 7088d4 trunk 9a6a54 stone 9aa2c8 cap ffffff dirt c08a70 sand f4d8bc water 6090e0 fog e4d4ec lamp ffb458 flake ffffff halo ffd8a8 | snowline .46 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.6 flakes 0',
     nord: 'paper eff5ee top a9c6e4 hor eef3f8 moon ffffff key ffffff amb b4c6de auA 88c0d0 auB 81a1c1 grass 8fb0b0 leafA 3a6f78 leafB 5f98a4 trunk 5f6a80 stone 8d9cb8 cap ffffff dirt 6e6a7c sand c4ccd8 water 6f9cc4 fog d6e2ef lamp ffc27a flake ffffff halo ffffff | snowline .16 cover .92 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.85 flakes .35',
     dracula: 'paper eff5ee top c3aef0 hor fbe6f4 moon fff4ff key fff0ff amb c4b4e4 auA bd93f9 auB ff5fb8 grass 8f7fd0 leafA 6a44b8 leafB 9a68e0 trunk 5c4470 stone 8f88ba cap ffffff dirt 78608c sand c4b6e0 water 9a7fdc fog e4d4f4 lamp ffb86c flake ffffff halo ffe0ff | snowline .52 cover 0 petals 0 aurora 0 roundness 0 starlight 0 exposure 1.85 flakes 0',
     'gruvbox-dark': 'paper eff5ee top ecc98a hor fdf2cf moon fff8dc key fff0c8 amb d8c098 auA d8a030 auB b85a24 grass a8a43a leafA d65d0e leafB f0a82a trunk 7a5236 stone a4947c cap fffaec dirt 96643e sand dcc48a water a8a070 fog f4e2b4 lamp ffc04a flake e8902a halo fff0b0 | snowline .6 cover 0 petals .4 aurora 0 roundness 1 starlight 0 exposure 1.85 flakes 0',
@@ -73,9 +73,9 @@ void main(){
     float roof=min(e.y,5.-e.y);
     base=2.;top=base+4.+roof;kind=4.;lo=hi=0.;
     if(e.x==3.&&e.y==4.)top=base+8.;
-  }else if(e.x>=5.&&e.x<=17.&&e.y>=1.&&e.y<=2.){
+  }else if(e.x>=5.&&e.x<=12.&&e.y>=1.&&e.y<=2.){
     top=1.;base=1.;kind=5.;lo=hi=0.;
-    if(e.x==17.&&e.y==1.){top=4.;kind=6.;base=1.;}
+    if(e.x==12.&&e.y==1.){top=4.;kind=6.;base=1.;}
   }else if(e.x>=-5.&&e.x<=7.&&e.y>=-4.&&e.y<=7.){if(kind==3.||hi>0.){kind=1.;top=g;base=g;}lo=hi=0.;if(e.x==5.&&e.y<=2.&&e.y>=0.){top=2.;kind=5.;}}
   outColor=vec4((top+16.)/255.,(lo+16.)/255.,(hi+16.)/255.,(kind*16.+clamp(top-base,0.,15.))/255.);
 }
@@ -128,7 +128,7 @@ float peak(vec2 p,float px,float z,float h,float s,float wide){
 void main(){
   vec2 c=floor(gl_FragCoord.xy);
   vec2 p=vec2((c.x-float(${FW / 2})+.5)*BLOCK,FAR0+(c.y+.5)*BLOCK);
-  float H=uFrame.x,main=min(232.,H*.42);
+  float H=uFrame.x,main=-H*.60;
   float k=uFrame.z;
   float h=4.+16.*fbm(p*.018+4.)*smoothstep(FAR0,FAR0+50.,p.y)+smoothstep(170.,330.,p.y)*24.*fbm(p*.012);
   float m=-99.;
@@ -265,7 +265,7 @@ bool woods(vec3 o,vec3 d,float T,out vec3 c){
   return false;
 }
 vec3 lamps(vec3 p,vec3 n){
-  vec3 a=vec3(uCabin.x+13.5,4.6,uCabin.y+1.5)-p,b=vec3(uCabin.x+.5,4.,uCabin.y-2.2)-p;
+  vec3 a=vec3(uCabin.x+12.5,4.6,uCabin.y+1.5)-p,b=vec3(uCabin.x+.5,4.,uCabin.y-2.2)-p;
   float ka=(.35+.65*max(dot(n,normalize(a)),0.))*7./(3.+dot(a,a)),kb=(.35+.65*max(dot(n,normalize(b)),0.))*9./(5.+dot(b,b));
   return c_lamp*(ka+kb)*uCabin.z;
 }
@@ -471,7 +471,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     c+=mix(c_hor,c_moon,.35)*crest*.16;
     float lane=(d.x-uMoon.x)/(.035+.05*(1.-far));
     c+=mix(c_moon,c_halo,.35)*exp(-lane*lane)*smoothstep(.02,.34,wave)*mix(1.1,.55,far)*mix(1.,.5,uDay);
-    c+=c_lamp*uCabin.z*.10*exp(-.02*dot(q.xz-uCabin.xy-vec2(13.5,-1.),q.xz-uCabin.xy-vec2(13.5,-1.)));
+    c+=c_lamp*uCabin.z*.10*exp(-.02*dot(q.xz-uCabin.xy-vec2(12.5,-1.),q.xz-uCabin.xy-vec2(12.5,-1.)));
     c=air(c,d,q.z*.8,20.);
   }
   vec2 smoke=vec2(uCabin.x+3.5,uCabin.y+4.5);
@@ -484,7 +484,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     c=mix(c,mix(c_fog,c_moon,.35)*mix(.5,1.,uDay),puff*.55);
   }
   {
-    vec2 la=vec2(uCabin.x+17.5,uCabin.y+1.5),lb=vec2(uCabin.x+.5,uCabin.y);
+    vec2 la=vec2(uCabin.x+12.5,uCabin.y+1.5),lb=vec2(uCabin.x+.5,uCabin.y);
     vec2 pa=vec2((la.x-o.x)/la.y*uFrame.y+uView.x*.5,uCam.w-(3.6-o.y)/la.y*uFrame.y),pb=vec2((lb.x-o.x)/lb.y*uFrame.y+uView.x*.5,uCam.w-(4.-o.y)/lb.y*uFrame.y);
     vec2 da=(p-pa)/uFrame.y*la.y,db=(p-pb)/uFrame.y*lb.y*vec2(.55,1.);
     c+=c_lamp*uCabin.z*(.34*exp(-dot(da,da)*.16)+.10*exp(-dot(da,da)*.022)+.11*exp(-dot(db,db)*.05));
@@ -503,6 +503,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     day: DAY,
     frag: FRAG,
     weather: true,
+    fade: [70, 0, 44, 0],
     prepare(s, kit) {
       const head = kit.LIB
       s.near = kit.compile(kit.gl, kit.VERT, head + BAKE_NEAR)
@@ -516,7 +517,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
       const { gl, kit } = env
       const tall = s.bottom - s.top
       const phone = env.width < 700
-      const start = Math.max(300, tall - (phone ? 340 : 600))
+      const start = Math.max(300, tall - (phone ? 300 : 470))
       s.focal = phone ? 640 : 1000
       s.start = start
       const round = env.at('roundness')
@@ -561,9 +562,9 @@ vec3 scene(vec2 p,ivec2 id,float room){
       gl.uniform1i(p.at('uSteps'), 150)
       gl.uniform4f(p.at('uCam'), 5 * Math.sin(clock * 0.035), 14 + 0.25 * Math.sin(clock * 0.11), 46, horizon)
       const half = env.width / 2
-      const mx = half * -0.5
       const phone = env.width < 700
-      gl.uniform4f(p.at('uMoon'), mx / s.focal, (phone ? 250 : 425) / s.focal, (phone ? 15 : 32) / s.focal, 0)
+      const mx = half * (phone ? 0.45 : -0.72)
+      gl.uniform4f(p.at('uMoon'), mx / s.focal, (phone ? 170 : 640) / s.focal, (phone ? 15 : 32) / s.focal, 0)
       gl.uniform4f(p.at('uCabin'), Math.floor(-0.62 * half / s.focal * 54), 54, env.day ? 0.35 : 1, 0)
       ;[s.maps.near, s.maps.nearL, s.maps.far, s.maps.farL, s.maps.woods].forEach((t, i) => kit.bind(i + 1, t.t))
       ;['uNear', 'uNearL', 'uFarM', 'uFarL', 'uWoods'].forEach((n, i) => gl.uniform1i(p.at(n), i + 1))

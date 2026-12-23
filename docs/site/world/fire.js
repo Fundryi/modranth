@@ -35,7 +35,7 @@ void main(){
     float h=1.+4.4*hash(k+2.)+5.5*smoothstep(.42,.95,a);
     land=max(land*.7,h*smoothstep(31.,25.,p.y+4.*noise(vec2(p.x*.11,1.))));
   }
-  if(p.y>285.)land=max(land,(p.y-285.)*2.);
+  if(p.y>334.)land=max(land,(p.y-334.)*2.);
   float roof=100.+16.*(noise(p*.05+11.)-.5)-52.*peaks(p,19.,40.)-22.*peaks(p,8.,60.)-26.*smoothstep(.85,1.4,a)-20.*smoothstep(150.,300.,p.y);
   roof=max(roof,30.);
   float cl=0.;
@@ -51,7 +51,7 @@ void main(){
   }
   if(cl>0.){roof-=3.+9.*cl;kind=1.;}
   for(int i=0;i<5;i++){
-    vec3 f=i==0?vec3(-uFrame.z*hf*64.,64.,2.6):i==1?vec3(uFrame.z*hf*58.,58.,2.3):i==2?vec3(-.34*hf*214.,214.,8.):i==3?vec3(.63*hf*196.,196.,6.5):vec3(.10*hf*270.,270.,10.);
+    vec3 f=i==0?vec3(-uFrame.z*hf*64.,64.,uFrame.w):i==1?vec3(uFrame.z*hf*58.,58.,uFrame.w*.9):i==2?vec3(-.34*hf*321.,321.,8.):i==3?vec3(.63*hf*318.,318.,6.5):vec3(.10*hf*327.,327.,10.);
     if(abs(p.x-f.x)<f.z&&abs(p.y-f.y)<(uFar>.5?3.:2.)){kind=2.;land=0.;}
     else if(p.y>f.y&&p.y<f.y+12.&&abs(p.x-f.x)<f.z+9.&&i<2)land=max(land,floor(30.+44.*hash(floor(p/3.)+5.)));
     else if(p.y<f.y&&p.y>28.&&i<2&&abs(p.x-f.x*p.y/f.y)<f.z+2.5+(f.y-p.y)*.22+2.*noise(p*.2))land=0.;
@@ -87,8 +87,8 @@ float fort(vec2 q,int i,out float glow){
     vec2 e=vec2(m/w,max(q.y-(deck-13.),0.)/11.);
     on=dot(e,e)>1.?1.:0.;
   }
-  float tx=(i==0?.40:-.52)*half0()*(i==0?176.:262.)+(i==0?0.:21.);
-  float d=abs(q.x-tx),top=i==0?50.:66.;
+  float tx=(i==0?.40:-.52)*half0()*(i==0?290.:334.)+(i==0?0.:21.);
+  float d=abs(q.x-tx),top=i==0?43.:58.;
   if(d<9.&&q.y<top)on=1.;
   if(d<11.&&q.y>=top-1.&&q.y<top+3.)on=1.;
   if(d<11.&&q.y>=top+3.&&q.y<top+6.&&mod(floor((q.x-tx+11.)/3.2),2.)<1.)on=1.;
@@ -145,21 +145,23 @@ vec3 scene(vec2 p,ivec2 id,float room){
     float a=noise(g+vec2(drift,-drift*.6)),b=noise(g*2.3+vec2(-drift*1.4,drift)+a*1.8);
     float ridge=1.-abs(2.*b-1.);
     float t=.13+.34*a*a+.62*pow(ridge,5.)*(1.-.55*far)+.16*far;
+    float streak=noise(vec2(d.x*34.+drift*3.,log(T)*17.-drift*2.));
+    t+=far*(.95*pow(streak,2.2)-.10);
     t+=.42*exp(-dot(da,da)*.010)+.42*exp(-dot(db,db)*.010);
     t+=.07*sin(uTime*.4+a*9.)+.10;
     vec2 plate=floor(g*3.2+a*1.5);
     t*=mix(1.,.52,step(.62,hash(plate+7.))*(1.-far));
     c=heat(t)*mix(.92,.80,far);
     for(int i=0;i<3;i++){
-      vec2 f=i==0?vec2(-.34,214.):i==1?vec2(.63,196.):vec2(.10,270.);
+      vec2 f=i==0?vec2(-.34,321.):i==1?vec2(.63,318.):vec2(.10,327.);
       float w=(d.x-f.x*hf)/(.045+.05*(1.-far));
       c+=c_hot*exp(-w*w)*smoothstep(.35,.8,b)*.55*far;
     }
-    c=mix(c,mix(c_haze*1.5,c_hot*1.1,.55),.55*far);
+    c=mix(c,mix(c_haze*1.5,c_hot*1.1,.55),.30*far);
   }else if(cell.w==4.){
     c=fog(q.y);
   }else if(cell.w==2.){
-    float w=cell.z<2.?3.1:9.,x=q.x-(cell.z<2.?(q.x<0.?fa.x:fb.x):q.x<-.1*hf*T?-.34*hf*214.:q.x>.3*hf*T?.63*hf*196.:.10*hf*270.);
+    float w=cell.z<2.?uFrame.w+.5:9.,x=q.x-(cell.z<2.?(q.x<0.?fa.x:fb.x):q.x<-.1*hf*T?-.34*hf*321.:q.x>.3*hf*T?.63*hf*318.:.10*hf*327.);
     c=stream(x,q.y,w);
     c=mix(c,fog(q.y)*1.3,1.-exp(-max(T-40.,0.)*.0034));
   }else{
@@ -186,7 +188,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     c=mix(c,fog(q.y),air);
   }
   for(int i=0;i<2;i++){
-    float Z=i==0?176.:262.;
+    float Z=i==0?290.:334.;
     if(T<Z)break;
     vec2 s=o.xy+d.xy*Z;
     if(s.y<0.||s.y>76.)continue;
@@ -204,8 +206,6 @@ vec3 scene(vec2 p,ivec2 id,float room){
   }
   float low=(p.y-uCam.w)/uFrame.y;
   
-  float calm=smoothstep(40.,420.,p.y+60.*(noise(vec2(p.x*.012,4.))-.5));
-  c=mix(mix(c*mix(.16,.45,smoothstep(.5,1.,abs(d.x)/hf)),mix(c,c_paper*1.6,.6),uDay),c,calm);
   float soil=uView.w-p.y;
   c=mix(c,mix(c_haze*.16+c_deep,c_crust*.55+c_rock*.35,uDay),1.-smoothstep(-6.,46.,soil));
   return c;
@@ -213,6 +213,8 @@ vec3 scene(vec2 p,ivec2 id,float room){
 `
   createWorld.scenes.fire = {
     weather: true,
+    below: '.intro',
+    fade: [120, 0, 44, 0],
     colors: ['deep', 'haze', 'rock', 'side', 'amb', 'crust', 'glow', 'hot', 'core', 'lamp', 'brick', 'ash'],
     scalars: ['cover'],
     night: {
@@ -240,24 +242,25 @@ vec3 scene(vec2 p,ivec2 id,float room){
     before(s, env) {
       const { gl, kit } = env
       const phone = env.width < 700
-      const box = s.el.getBoundingClientRect()
       s.focal = phone ? 640 : 1000
-      s.horizon = Math.max(300, s.bottom - s.top - (phone ? 250 : 400))
-      s.edge = 1 - Math.max(26, Math.min(box.left * 0.52, 260)) / (env.width / 2)
-      const key = [env.width, s.focal, s.edge.toFixed(3)].join()
+      s.horizon = s.bottom - s.top - Math.min(112, env.free.strip * 0.43)
+      const beside = Math.min(env.free.left, env.free.right)
+      s.edge = 1 - Math.max(12, Math.min(beside * 0.5, 260)) / (env.width / 2)
+      s.fall = Math.max(0.6, Math.min(2.6, beside * 0.0125))
+      const key = [env.width, s.focal, s.edge.toFixed(3), s.fall].join()
       if (s.maps && s.key === key) return
       s.key = key
       if (!s.maps) s.maps = [kit.target(gl.RGBA8, NW, ND, gl.RGBA, gl.UNSIGNED_BYTE), kit.target(gl.RGBA8, FW, FD, gl.RGBA, gl.UNSIGNED_BYTE)]
       gl.useProgram(s.bake.p)
-      gl.uniform4f(s.bake.at('uFrame'), env.width / 2, s.focal, s.edge, 0)
+      gl.uniform4f(s.bake.at('uFrame'), env.width / 2, s.focal, s.edge, s.fall)
       gl.uniform1f(s.bake.at('uFar'), 0)
       kit.paint(s.bake, s.maps[0].f, NW, ND)
       gl.uniform1f(s.bake.at('uFar'), 1)
       kit.paint(s.bake, s.maps[1].f, FW, FD)
     },
     uniforms(p, s, { gl, kit, width, clock }) {
-      gl.uniform4f(p.at('uFrame'), width / 2, s.focal, s.edge, 0)
-      gl.uniform4f(p.at('uCam'), 3 * Math.sin(clock * 0.04), 16, 0, s.horizon)
+      gl.uniform4f(p.at('uFrame'), width / 2, s.focal, s.edge, s.fall)
+      gl.uniform4f(p.at('uCam'), 3 * Math.sin(clock * 0.04), 11, 0, s.horizon)
       gl.uniform1i(p.at('uSteps'), 200)
       s.maps.forEach((t, i) => { kit.bind(i + 1, t.t); gl.uniform1i(p.at(['uNear', 'uFarM'][i]), i + 1) })
     }

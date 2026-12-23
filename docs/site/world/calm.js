@@ -1,298 +1,202 @@
 {
-  const WALL = `
-const float CELL=48.;
-float quiet=1.;
-float map(vec2 c);
-mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
-vec2 face(vec3 q,vec3 n){return n.z!=0.?q.xy:n.x!=0.?q.zy:q.xz;}
-float wall(vec2 p,vec2 eye,out vec3 q,out vec3 n,out vec2 c){
-  vec2 r=(p-eye)/900.;
-  r+=vec2(lessThan(abs(r),vec2(1e-4)))*2e-4;
-  vec2 go=sign(r),t;
-  float z=0.;
-  c=floor(p/CELL);n=vec3(0.,0.,-1.);
-  for(int i=0;i<min(16,uGrid.x);i++){
+  const PRISM = `
+float prism(vec3 o,vec3 d,float R,float len,vec3 tip,int sides,out float b,out vec3 n,out vec3 back,out float rim){
+  float a=-1e9,e=-1e9;b=1e9;
+  for(int i=0;i<min(sides,uGrid.x);i++){
+    float w=float(i)*1.0472+.5236;
+    vec3 N=vec3(cos(w),0,sin(w));
+    float D=R*.866;
+    if(i>5){N=normalize(vec3(N.x*tip.x+tip.y,1,N.z*tip.x+tip.z));D=N.y*len;}
+    float k=dot(d,N),t=(D-dot(o,N))/k;
+    if(k<0.){if(t>a){e=a;a=t;n=N;}else e=max(e,t);}
+    else if(t<b){b=t;back=N;}
+  }
+  rim=a-e;
+  return a<b?a:1e9;
+}
+float grit(vec2 p){return .82+.36*hash(floor(p));}
+`
+  const BASALT = PRISM + `
+vec3 heat(float v){v/=1.+.22*v;return mix(c_glow,c_core,clamp(v*.42-.1,0.,.66))*v;}
+float tall(vec2 c){
+  float h=hash(c*vec2(2,1.1547)+90.),a=abs(c.x);
+  if(c.y>5.)return -9.;
+  if(a<3.6-.35*c.y&&c.y<1.9)return hash(c*vec2(2,1.1547)+40.)>.80&&c.y<.5?.25+.5*h:-9.;
+  if(a<1.6&&c.y>1.9)return c.y<4.?2.9+.4*h:-9.;
+  float z=c.y+.42*a;
+  return z<-.4?.4+.7*h:z<1.7?1.3+1.5*h:3.3+2.3*h-.12*max(a-5.,0.);
+}
+vec2 cell(vec2 p){
+  vec2 s=vec2(3,1.7321),a=floor(p/s+.5)*s,b=(floor(p/s)+.5)*s;
+  return dot(p-a,p-a)<dot(p-b,p-b)?a:b;
+}
+vec3 scene(vec2 p,ivec2 id,float room){
+  float W=uView.x,s=min(uView.w/400.,(W-60.)/440.);
+  vec2 v=(p-vec2(max(.45*W,W-430.*s),0))/s;
+  vec3 o=vec3(0,9.5,-22),d=vec3(v.x,-v.y-114.,1000.)/1000.,n=vec3(0,1,0),c,m,bk;
+  float T=1e9,rim=0.,far,r,h=0.;
+  vec2 at=vec2(0);
+  for(int i=0;i<min(18,uGrid.x);i++){
+    float z=float(i-6)*.866,odd=float(i&1)*1.5,x=o.x+d.x*(z-o.z);
+    vec2 q=vec2(floor((x-odd)/3.+.5)*3.+odd,z);
+    float len=tall(q),e=hash(q*vec2(2,1.1547)+7.);
+    if(len<0.)continue;
+    vec3 tip=vec3(0,(hash(q+3.)-.5)*(e>.7?1.1:.12),e>.7?-.55:-.13);
+    float t=prism(o-vec3(q.x,0,q.y),d,.95,len,tip,7,far,m,bk,r);
+    if(t<T){T=t;n=m;rim=r;at=q;h=len;}
+  }
+  float F=(2.2-o.z)/d.z,pool=-o.y/d.y;
+  vec3 f=o+d*F;
+  float w=.72+.3*(noise(vec2(f.y*.7,3.))-.5)+.5*smoothstep(1.2,0.,f.y);
+  if(F<T&&f.y>0.&&f.y<3.1&&abs(f.x)<w){
+    float k=abs(f.x)/w,line=noise(vec2(f.x*4.6,f.y*.34+9.))*.65+noise(vec2(f.x*9.,f.y*.8))*.35;
+    return heat((1.1+3.4*smoothstep(.34,.74,line))*(1.-.62*k*k)+1.6*exp(-f.y*1.6)+.8*smoothstep(2.4,3.1,f.y));
+  }
+  if(pool<T&&pool>0.){
+    vec3 q=o+d*pool;
+    if(q.z<6.){
+      float a=noise(q.xz*vec2(.9,1.5)+5.),b=noise(q.xz*vec2(2.1,3.4)+a*2.),near=exp(-length((q.xz-vec2(0,2.7))*vec2(.55,.8))*.62);
+      float vein=smoothstep(.20,.02,abs(a*.6+b*.4-.5)),plate=smoothstep(.45,.75,b)*(1.-near);
+      return heat(.55+2.9*near+1.5*vein*(1.-.5*plate)-.35*plate);
+    }
+  }
+  if(T>1e8){
+    vec2 q=(v-vec2(0,118))/vec2(74,52);
+    float g=exp(-dot(q,q));
+    c=heat(1.25*g+.11*exp(-dot(q,q)*.07)*(.5+noise(v*vec2(.012,.03))));
+    c=mix(c,c_paper*.8+heat(.5*g),uDay);
+    if(hash(floor(vec2(id)/vec2(2,3))+5.)>.975&&g>.08){spark=.5;c+=c_core*.7;}
+    return c;
+  }
+  vec3 q=o+d*T,warm=vec3(0);
+  vec2 l=q.xz-at,u=n.y>.5?l*3.:vec2(dot(l,vec2(-n.z,n.x))*2.,q.y*1.6);
+  float e=hash(at*vec2(2,1.1547)+61.),joint=fract(q.y/2.7+e),up=step(.5,n.y);
+  for(int i=0;i<min(3,uGrid.x);i++){
+    vec3 to=(i==0?vec3(-1.4,.7,.6):i==1?vec3(1.4,.7,.9):vec3(0,2.4,2))-q;
+    float D=length(to),open=1.;
+    to/=D;
+    for(int j=1;j<min(12,uGrid.x);j++){
+      vec3 g=q+n*.08+to*D*float(j)/12.;
+      if(tall(cell(g.xz))>g.y)open-=.24;
+    }
+    warm+=heat(1.3)*max(dot(n,to)+.10,0.)*max(open,0.)*13./(12.+D*D);
+  }
+  vec3 a=c_rock*(.75+.5*e)*mix(1.,grit(u),.6);
+  float cool=.13+2.6*pow(max(dot(n,normalize(vec3(-.74,.60,-.16))),0.),1.2),low=exp(-q.y*.8)*exp(-max(length(q.xz*vec2(.8,1.))-4.,0.)*.7);
+  float side=(1.-up)*mix(1.,.3,smoothstep(-.75,-.05,l.y))*(1.-.45*smoothstep(.09,.03,joint))*(1.+.5*smoothstep(.09,.13,joint)*smoothstep(.22,.13,joint))+up;
+  float line=up*1.5*smoothstep(.42,0.,rim)+(1.-up)*smoothstep(.22,.08,at.y*0.+h-q.y);
+  c=a*(c_day*cool*mix(1.15,.72,up)*mix(1.,.72,uDay)+uDay*a*c_day*.25+warm*1.5)*side;
+  c+=(a*c_day*.7+warm*.22)*line+heat(low*.55)*(1.-up);
+  c*=mix(1.,.45+.55*smoothstep(-.2,2.6,q.y),(1.-up)*(1.-min(low*3.,1.))*(1.-uDay));
+  return mix(c,heat(.35)*exp(-abs(q.x)*.22),clamp((q.z-1.)*.035,0.,.3));
+}
+`
+  const STONE = PRISM + `
+const float CELL=42.;
+vec2 block(vec2 c){float r=floor(hash(vec2(c.y,3.))*2.);vec2 g=vec2(floor((c.x+r)/2.),c.y);return hash(g+50.)>.62?vec2(g.x*2.-r,c.y):c;}
+float map(vec2 c){
+  vec2 m=(c+.5)*CELL/vec2(196,150);
+  float v=length(m),h=hash(block(c)+17.);
+  float d=(1.12-v-.22*h)*430.;
+  if(d>24.)return min(ceil(d/44.)*44.,264.);
+  return v<1.35?-14.*h:h<.18?34.:h<.5?16.:h<.8?6.:-8.;
+}
+float wall(vec3 o,vec3 r,out vec3 n,out vec2 c){
+  r.xy+=vec2(lessThan(abs(r.xy),vec2(1e-4)))*2e-4;
+  vec2 go=sign(r.xy),t;
+  float z=-20.;
+  vec2 p=o.xy+r.xy*(z-o.z);
+  c=floor(p/CELL);n=vec3(0,0,-1);
+  for(int i=0;i<min(22,uGrid.x);i++){
     float d=map(c);
     if(d<=z)break;
-    t=((c+max(go,0.))*CELL-p)/r;
+    t=((c+max(go,0.))*CELL-o.xy)/r.xy+o.z;
     float e=min(t.x,t.y);
-    if(d<=e){z=d;n=vec3(0.,0.,-1.);break;}
-    if(d>9e4&&e>76.){z=1e4;break;}
+    if(d<=e){z=d;n=vec3(0,0,-1);break;}
     z=e;
-    if(t.x<t.y){c.x+=go.x;n=vec3(-go.x,0.,0.);}else{c.y+=go.y;n=vec3(0.,-go.y,0.);}
+    if(t.x<t.y){c.x+=go.x;n=vec3(-go.x,0,0);}else{c.y+=go.y;n=vec3(0,-go.y,0);}
   }
-  q=vec3(p+r*z,z);return z;
+  return z;
 }
-float open(vec3 q,vec3 to){
-  float s=0.;
-  for(int i=1;i<min(7,uGrid.x);i++){vec3 a=q+to*float(i)*11.;s+=map(floor(a.xy/CELL))<a.z-1.?1.:0.;}
-  return 1.-s/6.;
-}
-float grit(vec2 p){return .84+.32*hash(floor(p/8.));}
-`
-  const BASALT = WALL + `
-float map(vec2 c){
-  float h=hash(c+91.),e=c.y+1.;
-  if(e>=0.)return 1e5;
-  if(e>-1.5&&h>.3+.5*noise(vec2(c.x*.45,4.)))return h>.8?1e5:58.;
-  return h<.16?30.:h<.5?12.:h<.8?4.:0.;
-}
-#define c_fog mix(c_glow*.07,mix(c_glow,c_paper,.55),uDay)
-#define c_soil (c_clay*vec3(.78,.8,.8))
-vec4 pool(){float W=uView.x;return W<700.?vec4(.5*W,uView.w*.5,.5*W,0.):vec4(min(.17*W,300.),uView.w*.55,min(.2*W,350.),1.);}
-float gorge(float x){vec4 o=pool();return o.w*smoothstep(1.25,.45,abs(x-o.x)/o.z);}
-float roof(float x,float k,float h){
-  float n=noise(vec2(x*.006+k*7.,k*3.1)),g=gorge(x);
-  return uView.w*mix(.31+.17*n-.055*k,k<.5?.645:.59-.105*k,g)+(h-.5)*mix(110.,k<.5?24.:62.,g)*(1.-.1*k);
-}
-vec3 heat(float v){v*=mix(.4,1.,quiet);return mix(c_glow,c_core,clamp(v*.45+.06,0.,.62)*mix(.35,1.,quiet))*v;}
-float glare(vec2 d,float x,float r){d.x*=x;return exp(-length(d)/r/uView.w);}
-float roots(vec2 p){
-  float s=0.;
-  for(int i=0;i<3;i++){
-    float w=64.+31.*float(i),k=floor(p.x/w),h=hash(vec2(k,51.+float(i))),e=hash(vec2(k,61.+float(i)));
-    float t=(p.y-uView.w*.8)/(uView.w*.2-12.-96.*e);
-    if(h>.45&&t>0.&&t<1.)s=max(s,smoothstep(0.,1.6,mix(4.4,1.8,t)-abs(p.x-(k+.1+.4*e)*w-24.*noise(vec2(p.y*.04,k))))*(.6+.5*h));
-  }
-  return s;
-}
-vec3 earth(vec2 p,float ends){
-  vec3 q,n;vec2 c,s=p-vec2(0.,uView.w);
-  float z=wall(s,vec2(uView.x*.5,-430.),q,n,c),hair=roots(p);
-  vec3 root=c_clay*c_day*(2.6-uDay);
-  if(z>9e3)return mix(c_under*mix(smoothstep(-60.,0.,s.y),1.,uDay),root*.8,hair*(1.-.6*uDay));
-  float d=q.y+uView.w*.29+22.*(noise(vec2(q.x*.009,3.))-.5)+10.*(noise(vec2(q.x*.05,8.))-.5);
-  float r=hash(c+5.);
-  vec3 a=mix(c_ash*1.4,c_clay,smoothstep(22.,32.,d));
-  a=mix(a,c_soil,smoothstep(74.,86.,d));
-  a=mix(a,c_soil*.66,smoothstep(128.,140.,d));
-  a*=(1.+.9*smoothstep(6.,1.,abs(d-36.)))*(1.-.6*smoothstep(6.,2.,abs(d-82.)))*(1.-.5*smoothstep(5.,1.,abs(d-136.)));
-  vec2 f=face(q,n);
-  a*=(.8+.4*r)*grit(f);
-  if(n.z!=0.){
-    vec2 g=floor(f/58.),m=f-(g+.5)*58.-20.*(vec2(hash(g+3.),hash(g+9.))-.5);
-    float size=7.+12.*hash(g+14.),k=length(m*vec2(.75,1.15))/size;
-    if(hash(g+21.)>.52){
-      if(k<1.)a=mix(c_rock,c_ash,.35)*(.85-.6*dot(m,vec2(.5,.8))/size);
-      else a*=1.-.5*smoothstep(1.6,1.,k);
-    }
-  }
-  vec2 e=fract(q.xy/CELL)*CELL,b=min(e,CELL-e);
-  float low=smoothstep(-170.,-60.,q.y);
-  float edge=n.z!=0.?mix(1.,mix(.5,1.,smoothstep(0.,7.,min(b.x,b.y)))*(1.+.4*smoothstep(10.,3.,e.y)),.35+.65*low):1.;
-  float lit=n.z!=0.?.55+.45*open(q,vec3(-.6,-.8,-.5)):n.y>0.?.3:n.x>0.?.4:.8;
-  lit*=smoothstep(-14.,60.,p.y-ends)*(z>40.&&n.z!=0.?.42:1.)*(1.-.35*low);
-  return mix(a*edge*mix(lit,.62+.38*lit,uDay)*c_day*mix(2.1,1.25,uDay),root,hair*.75*smoothstep(0.,30.,p.y-ends));
-}
+const vec4 GEM[11]=vec4[11](vec4(4,.03,236,34),vec4(-40,-.30,180,27),vec4(48,.34,188,26),vec4(-74,-.62,134,20),vec4(86,.70,142,20),vec4(-12,-.14,118,19),vec4(26,.20,104,16),vec4(-86,-.95,84,13),vec4(100,1.02,78,12),vec4(-44,-.42,72,14),vec4(58,.50,66,13));
 vec3 scene(vec2 p,ivec2 id,float room){
-  quiet=max(room,uDay);
-  float W=uView.x,H=uView.w,ends=H,k=0.;
-  vec4 o=pool();
-  vec2 s1=vec2(W*.3,.03*H),s2=vec2(W*(W<700.?1.25:.97),.05*H);
-  vec3 c=vec3(-1);
-  for(int i=0;i<min(10,uGrid.x);i++){
-    k=float(i/2);
-    float odd=float(i%2),R=(W<700.?.8:1.)*mix(46.,23.,k/4.),tilt=R*.42,x=p.x+k*k*37.-odd*1.5*R;
-    float cell=floor(x/(3.*R)+.5),u=(x-cell*3.*R)/R;
-    if(abs(u)>1.)continue;
-    vec2 me=vec2(cell*2.+odd,k);
-    float mid=p.x-u*R,h=hash(me+vec2(0,40)),g=gorge(mid);
-    float top=roof(mid,k,h)-odd*tilt,low=tilt*min(1.,2.*(1.-abs(u))),y=p.y-top;
-    if(y<-low)continue;
-    float foot=H*.72+50.*(hash(me+vec2(0,70))-.5)+44.*(noise(vec2(mid*.006,20.))-.5)-odd*tilt;
-    if(k<.5)ends=min(ends,foot);
-    if(k>.5)foot=g>.45?o.y-8.+22.*(hash(me+vec2(0,30))-.5):foot-60.;
-    if(p.y>foot+low)continue;
-    float n1=glare(vec2(mid,top)-s1,.8,.17),n2=glare(vec2(mid,top)-s2,1.2,.15);
-    vec2 v=(p-o.xy-vec2(0,20))/vec2(o.z*.62,120.);
-    float up=o.w*exp(-dot(v,v))*(k<.5?.5:1.);
-    float near=n1+n2,side=abs(u)<.5?0.:sign(u);
-    vec3 a=c_rock*(.66+.6*h);
-    if(y<low){
-      float back=smoothstep(-low+6.,-low,y),front=smoothstep(low-6.,low,y);
-      a*=grit(p);
-      c=a*c_day*(1.08+.54*h)+lum(a)*heat(near*1.5+.75*up)*2.2+heat(near*back*.7+(near*.55+up*.35)*front);
-      if(near+up>.3&&hash(floor(vec2(id)/vec2(2,3))+3.)>.97)spark=.5;
-    }else{
-      float b=(y+h*400.)/90.,part=fract(b)*90.-low,r=hash(vec2(me.x+k*50.,b));
-      float cool=side==0.?.54:side<0.?.8:.14;
-      float w1=side==0.?.25:side==sign(s1.x-mid)?1.:.05,w2=side*.48+.5;
-      float wp=side==0.?(k<.5?0.:.42):side==sign(o.x-mid)?.95:.06;
-      c=(a*c_day*mix(cool,.45+.6*cool,uDay)*(.8+.4*r)*mix(1.62,.89,smoothstep(.2,.72,p.y/H))+lum(a)*heat((n1*w1+n2*w2)*exp((low-y)/110.)*1.3+up*wp*1.5)*2.2)*(1.-.5*smoothstep(4.5,1.,abs(part-3.)));
-      c*=1.-.4*smoothstep(.1,.0,abs(abs(u)-.5));
-      c+=(a*c_day*.6+heat(near*.6+up*.25))*smoothstep(low+7.,low+1.,y);
-      if(k<1.5){
-        b=(x/R+odd*1.5)/3.+.5;float t=(fract(b)*3.-1.5)*R,j=floor(b)*2.+step(0.,t);
-        float seam=abs(abs(t)-R)+3.*(noise(vec2(p.y*.09,j))-.5);
-        float hot=smoothstep(.55,.85,noise(vec2(j*5.3+k*9.,p.y*.013+j)))*step(.62,hash(vec2(j,77.+k)))*smoothstep(.7,.5,p.y/H)*smoothstep(30.,90.,y);
-        c+=heat(hot*(.62*smoothstep(4.5,.5,seam)+.13*exp(-abs(seam)/11.)));
-      }
-      c*=mix(1.,mix(.12,.6,uDay),smoothstep(foot-70.,foot,p.y)*step(k,.5));
-    }
-    c=mix(c,c_fog*.4+heat(near*.22+up*.2),k*.075);
-    break;
+  float W=uView.x,s=min(uView.w/430.,(W-60.)/440.);
+  vec2 v=(p-vec2(max(.45*W,W-430.*s),uView.w*.5))/s,cell;
+  vec3 o=vec3(0,-70,-800),d=vec3((v-o.xy)/800.,1),n,m,bk,best,back,col;
+  float z=wall(o,d,n,cell),T=z+800.,far,r,rim=0.,thick=0.,along=0.;
+  int gem=-1;
+  for(int i=0;i<min(11,uGrid.x);i++){
+    vec4 g=GEM[i];
+    float h=hash(vec2(i,70)),a=g.y,b=i<5?-.10:-.32-.2*h;
+    vec3 up=normalize(vec3(sin(a),-cos(a),b)),x=normalize(cross(up,vec3(0,0,1))),y=cross(up,x);
+    x=x*cos(h*2.)+y*sin(h*2.);y=cross(up,x);
+    mat3 M=mat3(x,up,y);
+    vec3 at=vec3(g.x,112,i<5?128.+20.*h:84.-20.*h),ro=(o-at)*M,rd=d*M;
+    float t=prism(ro,rd,g.w,g.z,vec3(1.5+.6*h,.5*h-.25,0),12,far,m,bk,r);
+    if(t<T){T=t;best=M*m;back=bk;rim=r;gem=i;thick=(far-t)/g.w;along=(ro.y+rd.y*t)/g.z;}
   }
-  if(c.r<0.){
-    if(p.y>H*.62)c=earth(p,ends);
-    else if(p.y>o.y-40.&&o.w>.5){
-      float w=noise(vec2(p.x*.018,p.y*.11+3.))*.6+noise(vec2(p.x*.05+7.,p.y*.23))*.4;
-      vec2 v=(p-o.xy)/vec2(o.z*.7,80.);
-      c=heat((.4+1.2*smoothstep(.42,.7,w))*exp(-dot(v,v)*.8))+c_fog*.3;
-    }else{
-      float g=glare(p-s1,.38,.09)+glare(p-s2,.7,.09);
-      c=c_fog*.45+heat(g*(.75+1.1*(noise(vec2(p.x*.01,p.y*.075))-.4)));
-    }
+  vec3 q=o+d*T,L=vec3(6,24,70);
+  if(gem>=0){
+    float blue=gem==2||gem==5||gem==8||gem==3?1.:0.;
+    vec3 tint=mix(c_oreB,c_oreA,blue);
+    float key=max(dot(best,normalize(vec3(-.62,-.45,-.64))),0.);
+    float in1=.5+.5*dot(back,vec3(.6,.2,.77));
+    col=tint*(.10+.75*key*key+.16*min(thick,1.6)*in1+.30*exp(-along*4.)+.16*smoothstep(.55,1.,along));
+    col+=mix(tint,vec3(1),.35)*(smoothstep(3.,.4,rim)*.45+.4*smoothstep(.84,1.,key));
+    return col*mix(1.,1.7,uDay);
   }
-  return c*mix(smoothstep(-20.,50.,p.y),1.,uDay);
-}
-`
-  const DEEP = WALL + `
-vec4 slab(vec2 c){
-  float y=c.y,top=y<4.?0.:y<7.?4.:7.;
-  vec2 s=y<4.?vec2(1):y<7.?vec2(2,1):vec2(3,2);
-  float j=floor((y-top)/s.y),o=floor(hash(vec2(j+top*9.,60.))*s.x);
-  if(s.x>1.&&hash(vec2(floor((c.x+o)/s.x),j+top*7.))>.72)s.x=1.;
-  if(s.x<2.)o=0.;
-  return vec4(floor((c.x+o)/s.x)*s.x-o,top+j*s.y,s);
-}
-vec3 hollow(int i){
-  float W=uView.x,H=uView.w;
-  if(W<700.)return i==0?vec3(.1*W,.6*H,86.):vec3(.96*W,.13*H,80.);
-  return i==0?vec3(min(.17*W,290.),.53*H,min(.105*W,168.)):vec3(W-min(.035*W,60.),.36*H,120.);
-}
-float map(vec2 c){
-  vec2 m=(c+.5)*CELL;
-  float d=0.;
-  for(int i=0;i<2;i++){
-    vec3 a=hollow(i);
-    vec2 v=(m-a.xy)/a.z*vec2(1.,1.35);
-    d=max(d,(1.18-length(v)-.3*hash(c+33.))*330.);
-  }
-  if(d>30.)return min(floor(d/48.)*48.+48.,240.);
-  vec4 s=slab(c);
-  float h=hash(s.xy+17.),y=m.y/uView.w;
-  if(hash(s.xy+44.)<smoothstep(.64,.97,y+.16*(noise(vec2(c.x*.16,2.))-.5)))return 1e5;
-  return h<.14?26.:h<.45?11.:h<.8?4.:0.;
-}
-vec3 sky(vec2 p,vec2 cell){
-  float y=p.y/uView.w,n=noise(p*.005+3.);
-  vec3 c=c_void+c_mist*(.1+.75*smoothstep(.34,.8,n))*smoothstep(.45,.8,y)*smoothstep(1.02,.84,y);
-  float h=hash(cell+11.);
-  if(h>.984){spark=h>.996?.8:h>.991?.5:.2;c+=c_star*(uDay>.5?-.3:.5);}
-  return c;
-}
-vec3 stone(vec2 f,float r,float y){
-  vec3 a=mix(c_stone,c_dark,smoothstep(.05,.62,y+.12*(r-.5)));
-  return a*(.66+.42*r)*(.72+.56*noise(f*.04+r*30.))*grit(f);
-}
-const vec4 GEM[6]=vec4[6](vec4(.16,.44,.7,.09),vec4(-.17,-.4,.58,.085),vec4(.01,.07,1.06,.125),vec4(.27,.66,.38,.075),vec4(-.25,-.66,.3,.07),vec4(.1,.2,.42,.09));
-vec3 ore(float i){return (i<.5?c_oreA:i<1.5?c_oreB:c_oreC)*mix(.35,1.,quiet);}
-vec3 scene(vec2 p,ivec2 id,float room){
-  quiet=max(room,uDay);
-  float W=uView.x,H=uView.w;
-  vec2 eye=vec2(W*.5,H*.4);
-  vec3 q,n;vec2 c;
-  float z=wall(p,eye,q,n,c),T=z;
-  vec3 dir=vec3((p-eye)/900.,1.);
-  vec2 best,o;
-  float seed=0.;
-  if(p.y>H*.62)for(int i=0;i<min(18,uGrid.x);i++){
-    float fi=float(i),a=hash(vec2(fi,80.)),b=hash(vec2(fi,81.)),e=hash(vec2(fi,82.));
-    vec3 at=vec3((fi+.2+.6*a)/18.*W,H*(.73+.22*b),20.+260.*e);
-    at.xy+=(at.xy-eye)*at.z/900.;
-    vec3 half0=vec3(30.+40.*e,18.+18.*a,24.+16.*b)*(1.3-.85*b)*(W<700.?.6:1.);
-    mat2 A=turn(.85-a*1.7),B=turn(e*1.5-.45);
-    mat3 m=mat3(A[0],0,A[1],0,0,0,1)*mat3(1,0,0,0,B[0],0,B[1]);
-    vec3 ro=(vec3(eye,-900.)-at)*m,rd=dir*m;
-    vec3 k=1./(rd+vec3(1e-5)),t1=-ro*k-abs(k)*half0,t2=-ro*k+abs(k)*half0;
-    float t=max(max(t1.x,t1.y),t1.z),l=min(min(t2.x,t2.y),t2.z);
-    if(t<l&&t-900.<T&&t>0.){T=t-900.;vec3 f=-sign(rd)*step(t1.yzx,t1)*step(t1.zxy,t1);n=m*f;o=face(ro+rd*t,f);best=face(half0,f);seed=fi+1.;}
-  }
-  vec3 col;
-  float y=p.y/H;
-  vec3 to=normalize(vec3(-.55,-.75,-.5));
-  if(T>9e3)col=sky(p,floor(vec2(id)/vec2(2,3)));
-  else if(seed>.5){
-    vec2 e=best-abs(o);
-    float edge=mix(.6,1.,smoothstep(0.,6.,min(e.x,e.y)));
-    float lit=.16+.95*max(dot(n,to),0.);
-    col=stone(o+seed*70.,hash(vec2(seed,5.)),.45)*edge*(c_day*lit*2.5*mix(1.,.45,smoothstep(.75,1.,y))+c_mist*2.*max(n.y*.8+.2,0.));
-    col=mix(col,c_void+c_mist*.12,clamp(T/900.,0.,.5));
-  }else{
-    vec4 s=slab(c);
-    float r=hash(s.xy+5.),edge=1.;
-    vec2 e=q.xy-s.xy*CELL,g=s.zw*CELL;
-    vec2 f=face(q,n);
-    vec3 a=stone(f,r,y);
-    if(n.z!=0.){
-      vec2 b=min(e,g-e);
-      edge=mix(.42,1.,smoothstep(0.,7.,min(b.x,b.y)))*(1.+.4*smoothstep(12.,5.,min(e.x,e.y)))*(1.12-.3*(e.y/g.y));
-    }
-    float lit=n.z!=0.?.3+.7*open(q,to):n.y<0.?1.05:n.y>0.?.16:n.x<0.?.75:.28;
-    col=a*edge*c_day*lit*mix(1.1,.85,smoothstep(.0,.7,y))*mix(exp(-z/120.),1.,.12);
-    col+=a*c_mist*(n.y>0.?2.4:n.x!=0.?.9:.25)*smoothstep(.5,.85,y);
+  vec2 b=block(cell),e=q.xy-b*CELL,g=vec2(b==cell&&block(cell+vec2(1,0))!=b?1.:2.,1)*CELL;
+  float h=hash(b+5.),front=step(.5,-n.z);
+  vec2 f=front>.5?q.xy:n.x!=0.?q.zy:q.xz;
+  vec3 a=mix(c_stone,c_dark,.55*hash(b+8.))*(.7+.45*h)*(.74+.52*noise(f*.045+h*40.))*grit(f/7.);
+  vec2 k=min(e,g-e);
+  float edge=mix(1.,mix(.40,1.,smoothstep(0.,6.,min(k.x,k.y)))*(1.+.55*smoothstep(11.,4.,min(e.x,e.y))),front);
+  float open=1.,cave=smoothstep(10.,60.,q.z);
+  vec3 to=L-q;
+  float D=length(to);
+  to/=D;
+  for(int i=1;i<min(9,uGrid.x);i++){vec3 w=q+n*3.+to*D*float(i)/9.;if(map(floor(w.xy/CELL))<w.z)open-=.3;}
+  vec3 tint=mix(c_oreB,c_oreA,smoothstep(-60.,150.,q.x));
+  float cool=front>.5?.72:n.y<0.?1.15:n.y>0.?.16:n.x<0.?.72:.30;
+  col=a*c_day*cool*edge*mix(1.5+.35*uDay-.5*smoothstep(-150.,240.,q.y),mix(.13,.36,uDay),cave);
+  col+=(a+.05)*tint*max(dot(n,to)+.08,0.)*max(open,0.)*edge*7.*exp(-D/105.);
+  vec2 w=q.xy/vec2(210,170);
+  col+=a*tint*.5*exp(-dot(w,w)*1.3)*(1.-cave)*edge;
+  if(front>.5&&cave<.5){
+    float vein=0.;
     for(int i=0;i<3;i++){
-      float fi=float(i);
-      vec2 b=i==0?vec2(W*.015,H*.14):i==1?vec2(W*.965,H*.6):vec2(W*(W<700.?.5:.33),H*.8);
-      vec2 d=turn(.5+fi*1.9)*(q.xy-b);
-      float line=d.y+34.*(noise(vec2(d.x*.014,fi*9.))-.5);
-      float v=exp(-line*line/700.)*smoothstep(190.,90.,abs(d.x));
-      if(v<.02)continue;
-      col+=ore(fi)*v*.035*lit;
-      vec2 k=floor(q.xy/22.),m=q.xy-(k+.5)*22.-5.*(vec2(hash(k+3.),hash(k+6.))-.5);
-      float h=hash(k+27.),in2;
-      m=turn(h*2.4-1.2)*m;
-      in2=abs(m.x)/5.5+abs(m.y)/11.;
-      if(h<v*.62){
-        col*=.45+.55*smoothstep(1.,1.7,in2);
-        col+=ore(fi)*.16*exp(-in2*1.4);
-        if(in2<1.)col=ore(fi)*(m.x<0.?.95:.34)*(1.-.35*m.y/11.);
-      }
+      vec2 x=q.xy-(i==0?vec2(-216,-84):i==1?vec2(212,-118):vec2(-196,150));
+      vein=max(vein,exp(-dot(x,x)/1300.));
     }
+    vec2 c1=floor(q.xy/15.),x=q.xy-(c1+.5)*15.-4.*(vec2(hash(c1+3.),hash(c1+6.))-.5);
+    float w2=abs(x.x)/6.5+abs(x.y)/8.;
+    col+=a*c_oreC*vein*.5;
+    if(hash(c1+27.)<vein*.62){col*=.4+.6*smoothstep(1.,1.6,w2);if(w2<1.)col=c_oreC*(x.x+x.y<0.?1.15:.42);}
   }
-  for(int i=0;i<2;i++){
-    vec3 a=hollow(i);
-    vec2 base=eye+(a.xy+vec2(0.,a.z*.52)-eye)*.92;
-    vec3 tint=ore(i==0?1.:0.);
-    vec2 d=(p-base+vec2(0.,30.))/a.z;
-    col+=tint*exp(-dot(d,d)*2.6)*(n.z==0.?.34:.12)*mix(.3,1.,smoothstep(0.,60.,z));
-    if(z<40.)continue;
-    for(int j=0;j<min(6,uGrid.x);j++){
-      vec4 g=GEM[j]*a.z;
-      float to=i==0?1.:-1.,tall=g.z;
-      vec2 m=(p-base-vec2(g.x*to,j>2?9.:0.))*vec2(1,-1)*turn(GEM[j].y*to);
-      float w=g.w*min(1.,(1.-m.y/tall)*3.6);
-      if(m.y>-10.&&m.y<tall+8.&&abs(m.x)<w+5.)col*=.35;
-      if(m.y>-10.&&abs(m.x)<w){
-        float t=m.y/tall;
-        col=tint*(m.x<-w*.25?1.:m.x<w*.4?.52:.24)*(.25+.95*t)*(.8+.4*hash(vec2(j,i)));
-      }
-    }
-  }
-  return col*mix(smoothstep(1.02,.86,y)*.75+.25,1.,uDay);
+  return col;
 }
 `
   const blend = (a, b, k) => [0, 2, 4].map((i) => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('')
   const scene = (name, colors, pale, frag, tones) => {
     const night = {}, day = {}
     tones.split('\n').forEach((tone) => {
-      const [id, exposure, paper, last, ...own] = tone.split(' ')
+      const [id, exposure, paper, ...own] = tone.split(' ')
       const line = (ground, light, list) => `paper ${ground} flake ffffff ${colors.map((c, i) => c + ' ' + list[i]).join(' ')} | exposure ${light}`
-      night[id] = line(blend(own[name === 'stone' ? 2 : 0], '000000', 0.87), exposure, own)
-      day[id] = line(paper, 1.7, own.map((c, i) => pale[i] < 0 ? last : blend(c, paper, pale[i])))
+      night[id] = line(blend(own[0], '000000', 0.87), exposure, own)
+      day[id] = line(paper, 1.5, own.map((c, i) => blend(c, paper, pale[i])))
     })
-    createWorld.scenes[name] = { calm: true, colors, night, day, frag }
+    createWorld.scenes[name] = { calm: true, fade: [60, 200, 60, 0], colors, night, day, frag }
   }
-  scene('basalt', ['rock', 'day', 'glow', 'core', 'ash', 'clay', 'under'], [0.7, 1, 0, 0, 0.7, 0.5, -1], BASALT, `none 1.4 f6e9da a8d8ec 6b6461 a89f9d ff4a14 ffa040 3a3436 74503a 040a14
-nord 1.4 eef2f8 c4d8ec 646e80 8fa4c4 2468e8 a8c0ff 343c48 505868 0b1220
-dracula 1.4 f4eefa d4c4f4 6c6480 9a90c8 c83cff ffb0f0 383246 6a4470 0c0716
-gruvbox-dark 1.35 f8eed8 f0d8a8 706456 a89878 ff7a10 ffa830 3c342a 80522c 120d08
-catppuccin-mocha 1.4 f6eef4 d0c8f4 6a6680 9a94c0 ff6a80 ffd0b0 38344a 70486a 100e20
-cherry-grove 1.4 faeef0 f8d0e0 70606c a890a8 ff4a88 ffc8d0 3c3038 80485a 160a18`)
-  scene('stone', ['stone', 'day', 'mist', 'dark', 'void', 'star', 'oreA', 'oreB', 'oreC'], [0.66, 1, 0.62, 0.62, -1, 0, 0.1, 0, 0], DEEP, `none 1.35 f0f2f8 ece8fa 747f8c a8b8d0 5a3a9c 444858 05040a e8e0ff 3a8cff b48cff ffa830
-nord 1.08 eef3fa e6eef8 8492ab b0c4e4 3a5a9c 465064 05070c e0f0ff 3c86ff a8b8ff ffc880
-dracula 1.12 f4eefa eee2fa 857eb4 b4a8e0 7a3cb4 4a4068 07040c f0dcff 6c70ff e080ff ffb06c
-gruvbox-dark 1.3 f8f0e0 f2e8d8 8f7c68 d4b496 74402c 564636 080604 fff0d0 5c88d8 d090c0 ffa020
-catppuccin-mocha 1.2 f3f0f8 eee8f6 7f7ca6 b8b0dc 6a4a94 484668 07060c f0e4ff 5c80ff cba6f7 fab387
-cherry-grove 1.3 f9eff4 f6e6f0 8f7c90 d0b4cc 8a3a74 54405a 09050a ffe4f0 a890f0 ff90c4 ffb070`)
+  scene('basalt', ['rock', 'day', 'glow', 'core'], [0.5, 1, 0, 0], BASALT, `none 1.4 f6ede4 6b6461 a89f9d ff4a14 ff9840
+nord 1.4 eef2f8 646e80 8fa4c4 2468e8 a8c0ff
+dracula 1.4 f4eefa 6c6480 9a90c8 c83cff ffb0f0
+gruvbox-dark 1.35 f8eed8 706456 a89878 ff7a10 ffc048
+catppuccin-mocha 1.4 f6eef4 6a6680 9a94c0 ff6a80 ffd0b0
+cherry-grove 1.4 faeef0 70606c a890a8 ff4a88 ffc8d0`)
+  scene('stone', ['stone', 'day', 'dark', 'oreA', 'oreB', 'oreC'], [0.5, 1, 0.5, 0.1, 0, 0], STONE, `none 1.35 f0f2f8 747f8c a8b8d0 444858 4a7cff b48cff ffa830
+nord 1.2 eef3fa 8492ab b0c4e4 465064 3c86ff a8b8ff ffc880
+dracula 1.25 f4eefa 857eb4 b4a8e0 4a4068 6c70ff e080ff ffb06c
+gruvbox-dark 1.3 f8f0e0 8f7c68 d4b496 564636 5c88d8 d090c0 ffa020
+catppuccin-mocha 1.25 f3f0f8 7f7ca6 b8b0dc 484668 5c80ff cba6f7 fab387
+cherry-grove 1.3 f9eff4 8f7c90 d0b4cc 54405a a890f0 ff90c4 ffb070`)
 }
