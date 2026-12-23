@@ -12,6 +12,7 @@
 
 - [ ] `npm run check --prefix web` and `npm test --prefix web` pass
 - [ ] `cargo fmt --check` passes
+- [ ] `python scripts/check-private.py` finds nothing
 - [ ] I tried it in the real app, with the feature on and off
 - [ ] Off means the app looks as shipped, and hidden things leave no gap and don't flicker
 - [ ] No files, logos or code of the Modrinth App, and no private data in files or pictures

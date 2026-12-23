@@ -6,35 +6,56 @@ What changed for people who use modranth, newest version first.
 
 Released: YYYY-MM-DD
 
-The first public version, for the Modrinth App 0.25 on Windows and Linux, x64.
+The first public version, for the Modrinth App 0.25.
 
-### Hidden from the start
+### Installing
 
-- Ads and the questions about ad consent. The sidebar gets its normal width.
-- Links that ask you to upgrade to Modrinth+.
-- Modrinth Hosting: the button, the server list and the offers. "Keep Hosting for my own servers" brings the button and the list back if you rent a server.
-- Surveys and fundraiser cards.
+- One window installs, updates, repairs and removes modranth, and can turn it off without removing it. You don't need a terminal.
+- You choose how to start. **Default** has no ads, offers or news and most extras on. **Default, with ads** is the same, but the ads stay. With **Everything off** you switch on what you want.
+- It runs on Windows 11 (x64 and ARM), on Linux with the deb, the rpm or the AppImage (x64 and ARM), and on macOS (Intel and Apple chip).
+- modranth looks for a new version once a day and uses it from the next start of the app. You can switch that off.
+- When the Modrinth App updates itself, modranth stays. If a feature no longer fits the new version, only that feature switches off, and modranth tells you.
 
-News cards can be hidden too. They stay until you switch them off.
+### The modranth page in the app
 
-### Extras, off until you switch them on
+- A full page with a switch and an explanation for every feature. The button is above the settings gear.
+- Export your settings as text and import them on another computer.
+- Copy a report for an issue. It has no file paths or account name in it.
+- Start the app once without modranth, to see where a problem comes from.
 
-- **Themes and accent color**: color schemes for the whole app, and an accent color of your choice.
-- **Quick search**: press `Ctrl+K` anywhere to search for projects.
-- **Dependencies**: what a project needs, as a list in the sidebar and as a graph.
-- **Gallery background**: a project's featured gallery image behind its header.
-- **Project cards**: whether a project is monetized, modpacks that include it, install commands for packwiz, Ferium and Pakku, and links to decompilers.
-- **Release activity**: the releases of the last 90 days as a small chart.
-- **Compare and decompile**: links on a version page to read the code of a jar or compare it with the version before.
-- **Follow and save**: follow a project or add it to a collection from the browse page.
-- **Notifications**: a bell in the title bar with your unread Modrinth notifications.
-- **Card order**: move or hide the cards that modranth adds to the project sidebar.
-- **Translation**: translates project descriptions on your device, where the system's web view can do that.
-- **Snowfall**: snow over the window.
+### Ads and offers
+
+- **Remove ads**, and the questions about ad consent.
+- **Remove Modrinth+ links** that ask you to upgrade.
+- **Remove Modrinth Hosting**: the button, the server list and the offers. You can keep the button and the list if you rent a server.
+- **Remove surveys and the Pride fundraiser**.
+- **Remove news**.
+
+### Look
+
+- **Themes and accent color**: 39 color themes for the whole app, an accent color, or both.
+- **Gallery image behind the project header**.
+
+### Project pages
+
+- **Dependencies**: what a project needs, can use, includes or does not work with, as a list and as a graph.
+- **More project details**: popular modpacks that include the project, whether it is monetized, and install commands to copy.
+- **Release activity**: a small chart of the versions from the last 90 days.
+- **Read and compare the code of versions** on modsrc.dev.
+- **Arrange sidebar cards**: move or hide the cards that "Dependencies" and "More project details" add.
+
+### Your account
+
+- **Notification bell**: your unread Modrinth notifications in the title bar.
+- **Follow and save from the Discover page**: a button on every project in the list.
+
+### Extras
+
+- **Quick search**: press `Ctrl+K` (`Cmd+K` on macOS) on any page.
+- **Snowfall**.
 
 ### Good to know
 
-- One program installs, updates, repairs and removes modranth, and can turn it off without removing it.
-- modranth stays when the Modrinth App updates itself. If a feature no longer fits the new version, only that feature switches off, and modranth tells you.
-- The programs are not signed. Windows may warn you, and modranth does not install while Smart App Control is on or in evaluation mode.
-- On Linux it works with the AppImage and the deb. Start the app from the menu; from a terminal or with a double-click on the AppImage it runs without modranth.
+- Windows and macOS warn you the first time you open modranth, because it is not signed with a paid certificate. The [readme](https://github.com/Fundryi/modranth#install) shows what to click.
+- modranth does not install while Smart App Control is on or in evaluation mode.
+- On Linux, start the app from the menu. From a terminal or with a double-click on the AppImage it runs without modranth.
