@@ -9,31 +9,18 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | Folder | What is in it |
 |---|---|
 | `web/modules/` | One folder per feature. Most changes happen here. |
-| `web/loader/` | Starts the modules, checks the app, shows the panel |
-| `crates/cli/` | The program people download: menu, install, update, repair, uninstall |
-| `crates/hook-windows/`, `crates/hook-linux/` | The small library that loads the script into the app |
-| `crates/hook-core/` | What both hooks share |
+| `web/loader/` | Starts the modules, checks the app, draws the modranth page |
+| `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
+| `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
+| `crates/hook-core/` | What the three libraries share |
 | `scripts/` | Building the program |
-| `docs/` | How it works inside, and the pictures of the readme |
+| `docs/` | [How it works inside](docs/DESIGN.md), and the pictures of the readme |
 
-Building creates three more folders. Git ignores them, and you can delete them at any time:
-
-| Folder | What is in it |
-|---|---|
-| `release/` | The finished program |
-| `target/` | Rust's build cache |
-| `web/node_modules/`, `web/dist/` | npm packages and the built script |
-
-## What you need
-
-- [Rust](https://rustup.rs), stable, 1.88 or newer
-- [Node.js](https://nodejs.org), the current LTS version
-- Windows: the C++ build tools and the Windows SDK of Visual Studio, and PowerShell 7
-- Linux: `gcc`
+Building creates more folders: `release/` with the finished program, and `target/`, `web/node_modules/` and `web/dist/`. Git ignores them, and you can delete them at any time.
 
 ## Change a feature
 
-You don't need Rust for this, only an installed modranth and Node.js.
+You don't need Rust for this, only an installed modranth and [Node.js](https://nodejs.org), the current LTS version.
 
 ```sh
 cd web
@@ -45,24 +32,67 @@ Copy `web/dist/modranth.js` over the installed one and restart the app:
 
 - Windows: `%LOCALAPPDATA%\modranth\modranth.js`
 - Linux: `~/.local/share/modranth/modranth.js`
+- macOS: `~/Library/Application Support/modranth/modranth.js`
+
+> [!IMPORTANT]
+> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the modranth page, under "modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v0.3.0`), or [build the program](#build-the-program) and install that.
 
 `modranth repair` puts the released file back.
 
-A new feature is a new folder in `web/modules/` plus a line in `web/loader/src/modules.ts`. [docs/DESIGN.md](docs/DESIGN.md#modules) explains the manifest and has an example, and also shows [how to fix a module after an app update](docs/DESIGN.md#fixing-a-module-after-an-app-update).
+If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-module-after-an-app-update) lead to the cause.
+
+## Add a feature
+
+1. Make a folder `web/modules/<id>/`. `web/modules/news` is a small one to start from.
+2. `manifest.json` says what the feature needs from the app, `about.json` what the modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
+3. `index.ts` has the code.
+4. Add the imports and one line to `web/loader/src/modules.ts`, and the id to a group in the list `ORDER` in the same file.
+5. `preview.svg` shows the feature: one drawing, 720 x 280, with a group `<id>-with` and a group `<id>-without`. Start every `id` in it with the name of the feature, use the colors of the page such as `var(--m-text)`, and draw everything yourself. You can leave the picture for last: without it the page shows none.
+
+`npm run build` checks these files and tells you what is missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
 
 ## Build the program
+
+You need [Rust](https://rustup.rs) (stable, 1.88 or newer), [Node.js](https://nodejs.org) and the tools of your system. The first build takes a few minutes.
+
+**Windows.** PowerShell 7 and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++", which includes the Windows SDK. Under "Individual components", also tick "MSVC Build Tools for ARM64/ARM64EC (Latest)": one program serves both kinds of PC. You don't need an ARM PC.
 
 ```powershell
 scripts/package-windows.ps1
 ```
 
+**Linux.** An x64 system with `gcc`, `curl` and `python3`. The first run loads zig and cargo-zigbuild into `target/`, so that the program also starts on older systems. In WSL, install Node.js inside Linux; the one from Windows does not work there.
+
 ```sh
 scripts/package-linux.sh
 ```
 
-On Linux the first run loads zig and cargo-zigbuild into `target/`, so that the program also starts on older systems.
+For ARM, on the same x64 system:
 
-The program is then in `release/`.
+```sh
+rustup target add aarch64-unknown-linux-gnu
+MODRANTH_ARCH=arm64 scripts/package-linux.sh
+```
+
+**macOS.** A Mac with Xcode's command line tools (`xcode-select --install`). The program works on Intel and Apple chips.
+
+```sh
+scripts/package-macos.sh
+```
+
+The program is then in `release/`. Start it like a downloaded one: it installs your build over the modranth you have, unless that one is newer.
+
+### Look at the installer window
+
+A test build shows every state of the window without touching your computer. In PowerShell:
+
+```powershell
+$env:MODRANTH_TEST_RELEASES = 'test'
+cargo run -p modranth-cli -- window absent
+Remove-Item Env:MODRANTH_TEST_RELEASES
+```
+
+On Linux and macOS: `MODRANTH_TEST_RELEASES=test cargo run -p modranth-cli -- window absent`. Other states are `good`, `older`, `update` and `off`; the full list is in `crates/cli/src/window/fake.rs`.
 
 ## Before you open a pull request
 
@@ -70,14 +100,19 @@ The program is then in `release/`.
 npm run check --prefix web
 npm test --prefix web
 cargo fmt --check
+python scripts/check-private.py
 ```
 
-GitHub runs the same checks on every pull request and builds the program for Windows and Linux, so you can download and try it from there.
+The last one looks for paths, mail addresses and keys that should not become public. On Linux and macOS the command may be `python3`.
+
+Try your change in the real app, with the feature on and off, and say in the pull request what you clicked. If one can see it, add a picture from before and after. If you took code from another project, add it to [NOTICE](NOTICE).
+
+GitHub runs the same checks and `cargo clippy` on every pull request, and builds the program for Windows and for Linux on x64. You can download and try it from there.
 
 A few rules keep modranth safe to use:
 
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data, fakes an account state or runs in the background.
+- Nothing changes the app's data, fakes an account state or stays running in the background.
 - No files, logos or code of the Modrinth App in this repository.
