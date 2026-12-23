@@ -61,7 +61,7 @@ impl Links {
                 return Err(Failure::new(
                     Code::NotModrinthApp,
                     "This Modrinth App was changed by another program. Nothing was changed.\n\
-                     Install it again from modrinth.com/app, start it once, and run this again.",
+                     Install it again from modrinth.com/app, start it once, and try again.",
                 ));
             }
         };
@@ -82,6 +82,10 @@ impl Links {
     }
 
     pub fn notes(&self) -> &[(String, String)] {
+        &[]
+    }
+
+    pub fn hints(&self) -> &[(String, String)] {
         &[]
     }
 
@@ -112,7 +116,7 @@ impl Links {
 
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
-    let _turn = auto_update::wait_for_turn(home);
+    let _turn = auto_update::wait_for_turn(home, &|| false);
     let Some(record) = Record::read(home) else {
         return Ok(());
     };
@@ -334,14 +338,14 @@ fn exchange(ours: &Path, theirs: &Path) -> Result<(), Failure> {
     let text = match error.raw_os_error() {
         Some(NOT_PERMITTED) => {
             "macOS did not let modranth change the Modrinth App. Allow it in System Settings,\n\
-             Privacy & Security, App Management, and run this again."
+             Privacy & Security, App Management, and try again."
         }
         Some(OTHER_OWNER) => {
             "The Modrinth App belongs to another user of this Mac. Run this as that user,\n\
              or put your own copy of the app into the Applications folder of your home folder."
         }
         Some(OTHER_DISK) => {
-            "The Modrinth App is on another disk. Move it to Applications and run this again."
+            "The Modrinth App is on another disk. Move it to Applications and try again."
         }
         _ => return Err(Failure::io("change", theirs, error)),
     };

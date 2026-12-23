@@ -19,7 +19,7 @@ pub use windows::*;
 compile_error!("modranth supports Windows, macOS and Linux; add this platform's module here");
 
 const STOCK: &str =
-    "The Modrinth App is stock again. Your modranth settings stay in the app and do nothing.";
+    "The Modrinth App is as it was before. Your modranth settings stay in it and do nothing.";
 
 pub fn hidden_command(program: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(program);

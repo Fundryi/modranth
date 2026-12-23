@@ -15,7 +15,7 @@ pub fn of(session: &Session) -> Page {
         (View::Done(action, done), _) => finished(*action, done),
         (View::Failed(retry, failure), _) => failed(*retry, failure),
         (View::AskUninstall, _) => ask_uninstall(),
-        (View::Overview, Some(state)) => overview(state, &session.newer),
+        (View::Overview, Some(state)) => overview(session, state),
         (View::Overview, None) | (View::Loading, _) => Page {
             symbol: Symbol::Search,
             headline: texts::LOADING.into(),
@@ -25,14 +25,23 @@ pub fn of(session: &Session) -> Page {
     }
 }
 
-fn overview(state: &State, newer: &Newer) -> Page {
+fn overview(session: &Session, state: &State) -> Page {
     let page = match state.health {
         Health::NoApp => {
+            let (headline, text) = if session.options.app.is_some() {
+                (texts::NOT_THE_APP, unwrapped(&state.detail))
+            } else if state.installed.is_some() {
+                (texts::NO_APP, texts::NO_APP_BUT_INSTALLED.to_owned())
+            } else {
+                (texts::NO_APP, texts::NO_APP_HELP.to_owned())
+            };
+            let uninstall = state.installed.as_ref().map(|_| UNINSTALL);
             return Page {
                 symbol: Symbol::Missing,
-                headline: texts::NO_APP.into(),
-                text: texts::NO_APP_HELP.into(),
+                headline: headline.into(),
+                text: text.into(),
                 main: press(texts::CHECK_AGAIN, Action::CheckAgain),
+                quiet: list(Some(CHOOSE_APP).into_iter().chain(uninstall).map(quiet)),
                 ..Page::default()
             };
         }
@@ -60,14 +69,25 @@ fn overview(state: &State, newer: &Newer) -> Page {
         Health::Broken => Page {
             symbol: Symbol::Broken,
             headline: texts::BROKEN.into(),
-            text: texts::BROKEN_HELP.into(),
-            notes: state.detail.as_str().into(),
+            text: texts::repair_help(&unwrapped(&state.detail)).into(),
             main: press(texts::REPAIR, Action::Repair),
             quiet: list([COPY_REPORT, UNINSTALL].map(quiet)),
             report_below: true,
             ..Page::default()
         },
-        Health::Older | Health::Good | Health::Newer => installed(state, newer),
+        Health::Newer => {
+            let version = state.installed.as_deref().unwrap_or_default();
+            return Page {
+                symbol: Symbol::Good,
+                headline: texts::newer_installed(version).into(),
+                text: texts::newer_help(session.downloaded).into(),
+                facts: facts(state),
+                main: press(texts::OPEN_INSTALLED, Action::OpenInstalled),
+                quiet: list([OPEN].map(quiet)),
+                ..Page::default()
+            };
+        }
+        Health::Older | Health::Good => installed(session, state),
     };
     Page {
         facts: facts(state),
@@ -78,6 +98,7 @@ fn overview(state: &State, newer: &Newer) -> Page {
 }
 
 type Label = (&'static str, Action);
+const CHOOSE_APP: Label = (texts::CHOOSE_APP, Action::ChooseApp);
 const UNINSTALL: Label = (texts::UNINSTALL, Action::AskUninstall);
 const COPY_REPORT: Label = (texts::COPY_REPORT, Action::CopyReport);
 const TURN_ON: Label = (texts::TURN_ON, Action::TurnOn);
@@ -85,7 +106,8 @@ const TURN_OFF: Label = (texts::TURN_OFF, Action::TurnOff);
 const REPAIR: Label = (texts::REPAIR, Action::Repair);
 const OPEN: Label = (texts::OPEN_SHORT, Action::OpenApp);
 
-fn installed(state: &State, newer: &Newer) -> Page {
+fn installed(session: &Session, state: &State) -> Page {
+    let newer = &session.newer;
     let version = state.installed.as_deref().unwrap_or(VERSION);
     let online = match newer {
         Newer::Known(Some(online)) if is_newer(online, version) => Some(online.as_str()),
@@ -98,12 +120,12 @@ fn installed(state: &State, newer: &Newer) -> Page {
         (None, Some(own)) => Some((own, Action::Install)),
         (None, None) => None,
     };
-    let switch = if state.turned_off { TURN_ON } else { TURN_OFF };
     if let Some((target, action)) = update {
+        let switch = if state.turned_off { TURN_ON } else { TURN_OFF };
         return Page {
             symbol: Symbol::Update,
             headline: texts::update_ready(target).into(),
-            text: texts::update_help(state.turned_off).into(),
+            text: texts::update_help(version, state.turned_off).into(),
             notes: texts::app_open_note(state.app_running).into(),
             main: press(&texts::update_to(target), action),
             quiet: list([OPEN, switch, UNINSTALL].map(quiet)),
@@ -120,22 +142,22 @@ fn installed(state: &State, newer: &Newer) -> Page {
             ..Page::default()
         };
     }
-    let (text, quiet_actions) = if state.health == Health::Newer {
-        (texts::newer_help(version), vec![switch, UNINSTALL])
-    } else {
-        let text = match newer {
-            Newer::Unknown | Newer::Checking => texts::GOOD_CHECKING,
-            Newer::Known(_) => texts::GOOD_LATEST,
-            Newer::Unreachable => texts::GOOD_UNREACHABLE,
-        };
-        (text.to_owned(), vec![REPAIR, switch, UNINSTALL])
+    let text = match newer {
+        Newer::Unknown | Newer::Checking => texts::GOOD_CHECKING,
+        Newer::Known(_) => texts::GOOD_LATEST,
+        Newer::Unreachable => texts::GOOD_UNREACHABLE,
     };
     Page {
         symbol: Symbol::Good,
         headline: texts::GOOD.into(),
         text: text.into(),
+        notes: if session.downloaded {
+            texts::DOWNLOADED.into()
+        } else {
+            SharedString::default()
+        },
         main: press(texts::OPEN_APP, Action::OpenApp),
-        quiet: list(quiet_actions.into_iter().map(quiet)),
+        quiet: list([REPAIR, TURN_OFF, UNINSTALL].map(quiet)),
         ..Page::default()
     }
 }
@@ -184,21 +206,18 @@ fn working(session: &Session, action: Action, step: Step) -> Page {
 }
 
 fn finished(action: Action, done: &Done) -> Page {
-    let (main, other) = match action {
-        Action::Uninstall => ((texts::CLOSE, Action::Close), OPEN),
-        Action::Update => (
-            (texts::OPEN_APP, Action::OpenApp),
-            (texts::CLOSE, Action::Close),
-        ),
-        _ => (
+    let (main, other) = if action == Action::Uninstall {
+        ((texts::CLOSE, Action::Close), OPEN)
+    } else {
+        (
             (texts::OPEN_APP, Action::OpenApp),
             (texts::BACK, Action::Overview),
-        ),
+        )
     };
     Page {
         symbol: Symbol::Good,
-        headline: done.headline.as_str().into(),
-        notes: done.notes.join("\n\n").into(),
+        headline: done.headline.trim_end_matches('.').into(),
+        notes: paragraphs(&done.notes).into(),
         main: quiet(main),
         quiet: list([quiet(other)]),
         ..Page::default()
@@ -209,7 +228,7 @@ fn failed(retry: Action, failure: &Failure) -> Page {
     Page {
         symbol: Symbol::Failed,
         headline: texts::FAILED.into(),
-        notes: failure.message.as_str().into(),
+        notes: unwrapped(&failure.message).into(),
         main: press(texts::TRY_AGAIN, retry),
         quiet: list([COPY_REPORT, (texts::BACK, Action::Overview)].map(quiet)),
         report_below: true,
@@ -267,4 +286,18 @@ fn quiet((label, action): Label) -> Press {
 
 fn list<T: Clone + 'static>(items: impl IntoIterator<Item = T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from_iter(items))
+}
+
+fn paragraphs(notes: &[String]) -> String {
+    let notes: Vec<String> = notes.iter().map(|note| unwrapped(note)).collect();
+    notes.join("\n\n")
+}
+
+fn unwrapped(text: &str) -> String {
+    text.lines().fold(String::new(), |mut joined, line| {
+        if !joined.is_empty() {
+            joined.push(if line.starts_with(' ') { '\n' } else { ' ' });
+        }
+        joined + line.trim()
+    })
 }

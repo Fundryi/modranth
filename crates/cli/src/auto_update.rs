@@ -1,4 +1,4 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
@@ -19,6 +19,7 @@ pub const FOLDER: &str = "self-update";
 const PLACE_COMMAND: &str = "self-update-place";
 const LOOK_LIMIT: Duration = Duration::from_secs(20 * 60);
 const PLACE_LIMIT: Duration = Duration::from_secs(2 * 60);
+const TURN_CHECK: Duration = Duration::from_millis(100);
 const UNFINISHED: SystemTime = UNIX_EPOCH;
 
 pub fn run_hidden_command() -> Option<ExitCode> {
@@ -41,13 +42,18 @@ pub fn run_hidden_command() -> Option<ExitCode> {
     })
 }
 
-pub fn wait_for_turn(home: &Path) -> Option<File> {
+pub fn wait_for_turn(home: &Path, cancelled: &dyn Fn() -> bool) -> Option<File> {
     let file = OpenOptions::new()
         .write(true)
         .open(home.join(LAST_CHECK_FILE))
         .ok()?;
-    file.lock().ok()?;
-    Some(file)
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Some(file),
+            Err(TryLockError::WouldBlock) if !cancelled() => thread::sleep(TURN_CHECK),
+            Err(_) => return None,
+        }
+    }
 }
 
 fn home() -> Result<PathBuf, Failure> {
@@ -123,7 +129,7 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
 }
 
 fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
-    let program = update::download(version, folder)?;
+    let program = update::download(version, folder, &|| false)?;
     let data = fs::read(&program).at("read", &program)?;
     if platform::architecture(&data) != platform::architecture(commands::own_program()?) {
         return Err(Failure::new(
@@ -150,7 +156,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
 
 fn place() -> Result<(), Failure> {
     let home = home()?;
-    let turn = wait_for_turn(&home).ok_or_else(stopped)?;
+    let turn = wait_for_turn(&home, &|| false).ok_or_else(stopped)?;
     let record = Record::read(&home)
         .filter(|_| auto_update_is_on(&home))
         .ok_or_else(stopped)?;

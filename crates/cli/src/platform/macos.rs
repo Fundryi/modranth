@@ -19,10 +19,10 @@ pub const ASSET: &str = "modranth-macos-universal.zip";
 pub const PRODUCT_NAME: &str = "Modrinth App";
 pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
-pub const APP_HELP: &str = "\
-  --app <app>    The Modrinth App, if it is not in Applications";
+pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
 pub const START_HINT: &str = "Start the Modrinth App as always.";
-pub const LATER_HINT: &str = "Keep modranth in Applications to update, repair or remove it later.";
+pub const LATER_NOTE: &str = "Keep modranth in Applications to update, repair or remove it later.";
+pub const LATER_HINTS: &[&str] = &[];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE];
 
 const APP_FOLDER: &str = "Modrinth App.app";
@@ -62,9 +62,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
         [app] => Ok(app.clone()),
         [] => Err(Failure::new(
             Code::AppNotFound,
-            "The Modrinth App was not found in Applications. Install it from modrinth.com/app first.\n\
-             If it is somewhere else, name it: --app <app>",
-        )),
+            "The Modrinth App was not found in Applications. Install it from modrinth.com/app first.",
+        )
+        .with_hint("If it is somewhere else, name it: --app <app>")),
         several => {
             let list: Vec<String> = several
                 .iter()
@@ -72,11 +72,9 @@ pub fn discover_app(recorded: Option<&Path>) -> Result<PathBuf, Failure> {
                 .collect();
             Err(Failure::new(
                 Code::AppNotFound,
-                format!(
-                    "There is more than one Modrinth App. Choose one with --app <app>:\n{}",
-                    list.join("\n")
-                ),
-            ))
+                format!("There is more than one Modrinth App:\n{}", list.join("\n")),
+            )
+            .with_hint("Choose one with --app <app>"))
         }
     }
 }
@@ -154,13 +152,13 @@ pub fn check_place(app: &Path) -> Result<(), Failure> {
     if app.starts_with("/Volumes") || app.starts_with("/private/var/folders") {
         return Err(Failure::new(
             Code::NotModrinthApp,
-            "The Modrinth App runs from its download. Drag it into Applications, start it once, and run this again.",
+            "The Modrinth App runs from its download. Drag it into Applications, start it once, and try again.",
         ));
     }
     if !links::was_opened(app) {
         return Err(Failure::new(
             Code::NotModrinthApp,
-            "macOS has not checked the Modrinth App yet. Start it once, close it, and run this again.",
+            "macOS has not checked the Modrinth App yet. Start it once, close it, and try again.",
         ));
     }
     Ok(())
@@ -246,12 +244,6 @@ pub fn lower_priority() {
 }
 
 pub fn sweep() {}
-
-pub fn has_own_window() -> bool {
-    false
-}
-
-pub fn wait_for_key() {}
 
 pub fn check_policy() -> Result<(), Failure> {
     Ok(())

@@ -102,6 +102,10 @@ impl Links {
         &self.notes
     }
 
+    pub fn hints(&self) -> &[(String, String)] {
+        &[]
+    }
+
     pub fn record(&self) -> Value {
         Value::Null
     }
@@ -157,7 +161,10 @@ fn entry_texts(home: &Path) -> [(&'static str, String); 8] {
         ("DisplayIcon", program.clone()),
         ("InstallLocation", home.display().to_string()),
         ("ModifyPath", format!("\"{program}\"")),
-        ("UninstallString", format!("\"{program}\" uninstall")),
+        (
+            "UninstallString",
+            format!("\"{program}\" uninstall --window"),
+        ),
         (
             "URLInfoAbout",
             "https://github.com/Fundryi/modranth".to_owned(),

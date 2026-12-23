@@ -102,7 +102,7 @@ impl Entry {
                     Code::ForeignFile,
                     format!(
                         "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and run this again to let modranth place its own file.",
+                         Move it to another folder and try again to let modranth place its own file.",
                         path.display()
                     ),
                 ));
@@ -116,8 +116,8 @@ impl Entry {
                 return Err(Failure::new(
                     Code::ForeignFile,
                     format!(
-                        "{} was changed by hand and starts something else than this app with this hook.\n\
-                         It is left alone, nothing was changed. Move it to another folder and run this again.",
+                        "{} was changed by hand and starts something else than this app with modranth.\n\
+                         It is left alone, nothing was changed. Move it to another folder and try again.",
                         path.display()
                     ),
                 ));
@@ -141,6 +141,7 @@ pub struct Links {
     add_defaults: Vec<String>,
     default_parts: Vec<Part>,
     notes: Vec<Note>,
+    hints: Vec<Note>,
     record: Value,
 }
 
@@ -202,12 +203,13 @@ impl Links {
                 )
             })
             .collect();
+        let mut hints: Vec<Note> = Vec::new();
         let command_target = home.join(PROGRAM_FILE);
         let command_action = match fs::read_link(&places.command) {
             Ok(target) if target == command_target => Action::Keep,
             _ if places.command.symlink_metadata().is_err() => Action::Place,
             _ => {
-                notes.push((
+                hints.push((
                     "The command modranth belongs to another program, so it was left alone."
                         .to_owned(),
                     places.command.display().to_string(),
@@ -221,7 +223,7 @@ impl Links {
             places.command.display().to_string(),
         );
         if !on_path(&places.command) {
-            notes.push((
+            hints.push((
                 "The command modranth works after you log out and in again, or once ~/.local/bin is in your PATH.".to_owned(),
                 String::new(),
             ));
@@ -295,7 +297,7 @@ impl Links {
             ));
         }
         if std::env::var_os("LD_PRELOAD").is_some_and(|v| !v.is_empty()) {
-            notes.push((
+            hints.push((
                 "LD_PRELOAD is set here. The menu entry replaces it for the Modrinth App."
                     .to_owned(),
                 String::new(),
@@ -354,6 +356,7 @@ impl Links {
             add_defaults,
             default_parts,
             notes,
+            hints,
             record,
         })
     }
@@ -371,6 +374,10 @@ impl Links {
 
     pub fn notes(&self) -> &[Note] {
         &self.notes
+    }
+
+    pub fn hints(&self) -> &[Note] {
+        &self.hints
     }
 
     pub fn record(&self) -> Value {
