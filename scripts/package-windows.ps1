@@ -10,14 +10,12 @@ function Assert-Success([string]$step) {
     if ($LASTEXITCODE -ne 0) { throw "$step failed with exit code $LASTEXITCODE" }
 }
 
-function Add-Notice([System.Text.StringBuilder]$notices, [string]$name, [string]$license, [string]$folder) {
-    $files = @(Get-ChildItem -LiteralPath $folder -File |
-        Where-Object { $_.Name -match '^(LICEN[SC]E|COPYRIGHT|NOTICE)' } | Sort-Object Name)
-    if ($files.Count -eq 0) { throw "no licence file found for $name" }
-    [void]$notices.AppendLine(('=' * 72)).AppendLine("$name ($license)").AppendLine()
-    foreach ($file in $files) {
-        [void]$notices.AppendLine("--- $($file.Name)").AppendLine([IO.File]::ReadAllText($file.FullName).Trim()).AppendLine()
-    }
+function Get-LicenseFiles($package) {
+    $folder = Split-Path -Parent $package.manifest_path
+    $files = @(Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -match '^(LICEN[SC]E|COPYRIGHT|NOTICE)' })
+    $collection = Join-Path $folder 'LICENSES'
+    if (Test-Path -LiteralPath $collection) { $files += Get-ChildItem -LiteralPath $collection -File }
+    $files | Sort-Object Name
 }
 
 foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
@@ -56,13 +54,41 @@ try {
     $notices = [System.Text.StringBuilder]::new()
     [void]$notices.AppendLine('The Windows program contains code from the projects below.').AppendLine()
     $shipped = $tree | Where-Object { $_ } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' } | Sort-Object -Unique
-    foreach ($package in $metadata.packages | Where-Object source | Sort-Object name) {
-        if ($shipped -contains "$($package.name) v$($package.version)") {
-            Add-Notice $notices "$($package.name) $($package.version)" $package.license (Split-Path -Parent $package.manifest_path)
+    $packages = @($metadata.packages | Where-Object { $_.source -and $shipped -contains "$($_.name) v$($_.version)" } | Sort-Object name)
+    $rustTexts = Join-Path (rustc --print sysroot) 'share\doc\rust'
+    $firstUse = @{}
+    $standardTexts = [ordered]@{}
+    foreach ($package in $packages) {
+        $name = "$($package.name) $($package.version)"
+        [void]$notices.AppendLine(('=' * 72)).AppendLine("$name ($($package.license))").AppendLine($package.repository).AppendLine()
+        $files = @(Get-LicenseFiles $package)
+        if ($files.Count -eq 0) {
+            $found = @('Apache-2.0', 'MIT' | Where-Object { ($package.license -split '[ /]+') -contains $_ })
+            foreach ($id in $found) { $standardTexts[$id] = Join-Path $rustTexts "licenses\$id.txt" }
+            if ($found.Count -eq 0) {
+                $file = $packages | Where-Object license -eq $package.license | ForEach-Object { Get-LicenseFiles $_ } | Select-Object -First 1
+                if (-not $file) { throw "no licence text found for $name ($($package.license))" }
+                $found = @($package.license)
+                $standardTexts[$package.license] = $file.FullName
+            }
+            [void]$notices.AppendLine("The text of the licence is at the end: $($found -join ' ')").AppendLine()
+        }
+        foreach ($file in $files) {
+            $text = [IO.File]::ReadAllText($file.FullName).Trim()
+            [void]$notices.AppendLine("--- $($file.Name)")
+            if ($firstUse.ContainsKey($text)) {
+                [void]$notices.AppendLine("The same text as in $($firstUse[$text]) above.").AppendLine()
+                continue
+            }
+            $firstUse[$text] = $name
+            [void]$notices.AppendLine($text).AppendLine()
         }
     }
+    foreach ($id in $standardTexts.Keys) {
+        [void]$notices.AppendLine(('=' * 72)).AppendLine($id).AppendLine().AppendLine([IO.File]::ReadAllText($standardTexts[$id]).Trim()).AppendLine()
+    }
     [void]$notices.AppendLine('The licences of the Rust standard library follow as HTML.')
-    $rustNotices = Join-Path (rustc --print sysroot) 'share\doc\rust\COPYRIGHT-library.html'
+    $rustNotices = Join-Path $rustTexts 'COPYRIGHT-library.html'
 
     $parts = [IO.Path]::GetFullPath((Join-Path $TargetDir 'parts'), $root)
     [void](New-Item -ItemType Directory -Force -Path $parts)
