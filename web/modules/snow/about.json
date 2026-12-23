@@ -1,6 +1,6 @@
 {
-  "what": "Lets light snow fall over the window. It pauses while the app is in the background.",
-  "where": "",
+  "what": "Light snow falls over the app and pauses while you use another window. If your system is set to reduce motion, it does not snow.",
+  "where": "Everywhere in the app",
   "network": null,
   "login": false
 }

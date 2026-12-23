@@ -8,6 +8,7 @@ mod menu;
 mod platform;
 mod record;
 mod release;
+mod report;
 mod terminal;
 mod update;
 
@@ -117,7 +118,7 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         Command::Update => say(Installer::new().update(&options, &mut Terminal)),
         Command::Repair => say(Installer::new().repair(&options, &mut Terminal)),
         Command::Uninstall => say(Installer::new().uninstall(&options, &mut Terminal)),
-        Command::Status => terminal::status(&options),
+        Command::Status => terminal::status(&Installer::new(), &options),
         Command::SafeStart(on) => say(Installer::new().turn(&options, !on)),
         Command::AutoUpdate(on) => say(Installer::new().turn_auto_update(&options, on)),
         Command::Licenses => {

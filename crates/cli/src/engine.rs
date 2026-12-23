@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use crate::Options;
 use crate::commands;
 use crate::failure::Failure;
+use crate::report;
 use crate::update;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +83,7 @@ pub trait Engine {
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
     fn turn(&self, options: &Options, on: bool) -> Result<Done, Failure>;
     fn turn_auto_update(&self, options: &Options, on: bool) -> Result<Done, Failure>;
+    fn report(&self, options: &Options) -> String;
     #[allow(dead_code)]
     fn start_app(&self, options: &Options) -> Result<(), Failure>;
 }
@@ -126,6 +128,10 @@ impl Engine for Installer {
 
     fn turn_auto_update(&self, options: &Options, on: bool) -> Result<Done, Failure> {
         commands::turn_auto_update(options, on)
+    }
+
+    fn report(&self, options: &Options) -> String {
+        report::report(options)
     }
 
     fn start_app(&self, options: &Options) -> Result<(), Failure> {

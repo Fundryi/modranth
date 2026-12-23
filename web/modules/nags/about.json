@@ -1,6 +1,6 @@
 {
-  "what": "No survey popups and no fundraiser cards. Announcements and server notices stay.",
-  "where": "",
+  "what": "No popups that ask you to take a survey, and no card for Modrinth's Pride fundraiser. Announcements and server notices stay.",
+  "where": "Surveys at the bottom of the window (the app shows them only on Windows), the fundraiser in the sidebar",
   "network": null,
   "login": false
 }

@@ -4,10 +4,11 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::SystemTime;
 
 use serde_json::{Value, json};
 
-use super::entry::{self, ID, LINK_TYPE, Launch, PACK_ID, PACK_TYPE};
+use super::entry::{self, ID, LINK_TYPE, Launch, OWN_ICON, OWN_ID, OwnLaunch, PACK_ID, PACK_TYPE};
 use super::{PROGRAM_FILE, absolute_variable, config_home, data_home, defaults, extract, is_image};
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
@@ -27,6 +28,9 @@ struct Places {
     applications: PathBuf,
     menu: PathBuf,
     pack: PathBuf,
+    own: PathBuf,
+    own_icon: PathBuf,
+    icon_theme: PathBuf,
     cache: PathBuf,
     defaults: PathBuf,
     command: PathBuf,
@@ -35,10 +39,15 @@ struct Places {
 impl Places {
     fn find() -> Result<Self, Failure> {
         let missing = || Failure::new(Code::Io, "Cannot find your home folder: HOME is not set.");
-        let applications = data_home().ok_or_else(missing)?.join("applications");
+        let data = data_home().ok_or_else(missing)?;
+        let applications = data.join("applications");
+        let icon_theme = data.join("icons/hicolor");
         Ok(Self {
             menu: applications.join(ID),
             pack: applications.join(PACK_ID),
+            own: applications.join(OWN_ID),
+            own_icon: icon_theme.join("scalable/apps").join(OWN_ICON),
+            icon_theme,
             cache: applications.join("mimeinfo.cache"),
             applications,
             defaults: config_home().ok_or_else(missing)?.join("mimeapps.list"),
@@ -83,7 +92,7 @@ impl Entry {
         path: &Path,
         kind: &'static str,
         text: String,
-        launch: &Launch,
+        is_used_by: impl Fn(&str) -> bool,
     ) -> Result<Self, Failure> {
         let state = entry_state(path)?;
         let (action, edited) = match state {
@@ -93,14 +102,14 @@ impl Entry {
                     Code::ForeignFile,
                     format!(
                         "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and run this again to let modranth place its own entry.",
+                         Move it to another folder and run this again to let modranth place its own file.",
                         path.display()
                     ),
                 ));
             }
             EntryState::Ours(data) if data == text.as_bytes() => (Action::Keep, false),
             EntryState::Ours(data) if entry::is_untouched(&data) => (Action::Replace, false),
-            EntryState::Ours(data) if launch.is_used_by(&String::from_utf8_lossy(&data)) => {
+            EntryState::Ours(data) if is_used_by(&String::from_utf8_lossy(&data)) => {
                 (Action::Keep, true)
             }
             EntryState::Ours(_) => {
@@ -125,7 +134,7 @@ impl Entry {
 
 pub struct Links {
     places: Places,
-    entries: [Entry; 2],
+    entries: [Entry; 4],
     icon: Option<(Part, PathBuf, Vec<u8>)>,
     command: Part,
     command_target: PathBuf,
@@ -144,6 +153,7 @@ impl Links {
     ) -> Result<Self, Failure> {
         let places = Places::find()?;
         let launch = Launch::new(hook, app)?;
+        let own_launch = OwnLaunch::new(&home.join(PROGRAM_FILE))?;
         let icon = is_image(app)
             .then(|| extract(app, ICON_IN_IMAGE))
             .flatten()
@@ -159,12 +169,26 @@ impl Links {
         let menu_text = launch.menu_entry(&icon_name)?;
         let pack_text = launch.pack_entry(&icon_name)?;
         let entries = [
-            Entry::plan(&places.menu, "the menu entry", menu_text, &launch)?,
+            Entry::plan(&places.menu, "the menu entry", menu_text, |entry| {
+                launch.is_used_by(entry)
+            })?,
             Entry::plan(
                 &places.pack,
                 "the entry for .mrpack files",
                 pack_text,
-                &launch,
+                |entry| launch.is_used_by(entry),
+            )?,
+            Entry::plan(
+                &places.own_icon,
+                "the icon of modranth",
+                entry::own_icon()?,
+                |_| true,
+            )?,
+            Entry::plan(
+                &places.own,
+                "modranth in the app menu",
+                own_launch.menu_entry()?,
+                |entry| own_launch.is_used_by(entry),
             )?,
         ];
 
@@ -297,7 +321,11 @@ impl Links {
             if !places.cache.exists() {
                 create(&places.cache);
             }
-            missing_folders(&places.applications).for_each(&mut create);
+            entries
+                .iter()
+                .filter_map(|entry| entry.path.parent())
+                .flat_map(missing_folders)
+                .for_each(&mut create);
         }
         if !add_defaults.is_empty() {
             if !places.defaults.exists() {
@@ -360,13 +388,14 @@ impl Links {
             }
             symlink(&self.command_target, path).at("create", path)?;
         }
-        let folder = &self.places.applications;
         for entry in self.entries.iter().filter(|entry| entry.is_written()) {
-            fs::create_dir_all(folder).at("create", folder)?;
+            if let Some(folder) = entry.path.parent() {
+                fs::create_dir_all(folder).at("create", folder)?;
+            }
             write_atomic(&entry.path, entry.text.as_bytes())?;
         }
         if self.entries.iter().any(Entry::is_written) {
-            refresh(folder);
+            refresh(&self.places);
         }
         if !self.add_defaults.is_empty() {
             let text = read_text(&self.places.defaults)?;
@@ -408,7 +437,8 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
     }
     let mut stale_cache = places.cache.exists()
         && strings(record, "created").any(|path| Path::new(&path) == places.cache);
-    for path in [&places.menu, &places.pack] {
+    let files = [&places.menu, &places.pack, &places.own, &places.own_icon];
+    for path in files {
         match entry_state(path)? {
             EntryState::Absent => {}
             EntryState::Foreign => done.foreign.push(path.clone()),
@@ -434,7 +464,7 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
         }
     }
     if stale_cache && !dry_run {
-        refresh(&places.applications);
+        refresh(&places);
     }
 
     let text = read_text(&places.defaults)?;
@@ -468,7 +498,7 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
         }
     }
 
-    for path in [&places.menu, &places.pack, &resolved(&places.defaults)] {
+    for path in files.into_iter().chain([&resolved(&places.defaults)]) {
         let temp = temp_path(path);
         if temp.exists() {
             if !dry_run {
@@ -687,9 +717,11 @@ fn pack_type_known() -> bool {
         })
 }
 
-fn refresh(applications: &Path) {
+fn refresh(places: &Places) {
+    let _ = fs::File::open(&places.icon_theme)
+        .and_then(|folder| folder.set_modified(SystemTime::now()));
     let _ = Command::new("update-desktop-database")
-        .arg(applications)
+        .arg(&places.applications)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

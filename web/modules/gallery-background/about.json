@@ -1,6 +1,6 @@
 {
-  "what": "Shows a project's featured gallery image, faded, behind the header of its page.",
-  "where": "",
-  "network": null,
+  "what": "Shows the featured gallery image of a project, faded, behind the top of its page. Projects without a featured image look as before.",
+  "where": "At the top of a project page",
+  "network": "The project's data and the image, from Modrinth.",
   "login": false
 }
