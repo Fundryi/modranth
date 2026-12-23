@@ -2,7 +2,7 @@ import type { Facts, Preset } from './api.ts'
 
 const PRESETS: readonly unknown[] = ['no-ads', 'keep-ads', 'nothing'] satisfies Preset[]
 
-export const APP_ORIGINS = ['http://tauri.localhost', 'tauri://localhost']
+const APP_ORIGINS = ['http://tauri.localhost', 'tauri://localhost']
 
 export function isAppDocument(win: Window): boolean {
   try {

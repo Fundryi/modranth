@@ -1,6 +1,6 @@
 import { savedLayout } from '../../modules/sidebar-layout/layout.ts'
 import type { ModuleOption, SavedSetting } from './api.ts'
-import { openStore, optionKey, type OptionValue, type Store } from './settings.ts'
+import { isRecord, openStore, optionKey, type OptionValue, type Store } from './settings.ts'
 import type { Mode, PanelActions, PanelModel } from './ui/panel.ts'
 
 const FORMAT = 1
@@ -11,16 +11,16 @@ export type BackupSource = Pick<PanelModel, 'mode' | 'readable'> & {
   modules: Pick<PanelModel['modules'][number], 'id' | 'on' | 'options'>[]
 }
 
-export type BackupTarget = Pick<PanelActions, 'setModule' | 'setOption' | 'setMode'>
+type BackupTarget = Pick<PanelActions, 'setModule' | 'setOption' | 'setMode'>
 
-export type Change =
+type Change =
   | { kind: 'mode'; mode: Mode }
   | { kind: 'module'; module: string; on: boolean }
   | { kind: 'option'; module: string; option: string; value: OptionValue }
 
-export type ImportError = 'empty' | 'too long' | 'invalid' | 'newer' | 'storage'
+type ImportError = 'empty' | 'too long' | 'invalid' | 'newer' | 'storage'
 
-export type ImportResult = { changes: Change[]; ignored: number } | { error: ImportError }
+type ImportResult = { changes: Change[]; ignored: number } | { error: ImportError }
 
 const ERROR_TEXT: Record<ImportError, string> = {
   empty: 'Paste your exported settings into the field first.',
@@ -28,10 +28,6 @@ const ERROR_TEXT: Record<ImportError, string> = {
   invalid: 'This is not a complete modranth settings text. Nothing was changed.',
   newer: 'These settings come from a newer version of modranth. Update modranth first. Nothing was changed.',
   storage: 'The app does not let modranth save settings right now. Nothing was changed.',
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 function fits(spec: ModuleOption, value: unknown): value is OptionValue {

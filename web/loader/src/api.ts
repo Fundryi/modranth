@@ -131,7 +131,7 @@ export interface Facts {
   hookVersion: string
   appVersion: string
   os: Os
-  preset?: Preset
+  preset: Preset
 }
 
 export interface IpcCall {

@@ -50,7 +50,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-function info(win: Window, summary: unknown): void {
+function info(summary: unknown): void {
   try {
     console.info('[modranth]', JSON.stringify(summary))
   } catch {
@@ -89,7 +89,7 @@ export function start(rawFacts: unknown): void {
   try {
     run(win, rawFacts)
   } catch (e) {
-    info(win, { bundle: BUNDLE_VERSION, stopped: 'loader error: ' + message(e) })
+    info({ bundle: BUNDLE_VERSION, stopped: 'loader error: ' + message(e) })
   }
 }
 
@@ -98,7 +98,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startedAt = now()
   const facts = readFacts(rawFacts, win)
   const store: Store = openStore(win)
-  const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset ?? 'no-ads')
+  const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset)
   const wanted = { mode: settings.mode, modules: { ...settings.modules }, options: { ...settings.options } }
   const update = readUpdate(settings, facts.appVersion)
   const stats: LoaderStats = {
@@ -169,7 +169,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (state.active) {
       const reports = ownReports(id)
       if (state.unavailable !== null && reports.length === 0) return { kind: 'unavailable', reason: state.unavailable }
-      return { kind: 'active', fallback: state.active !== state.entry.manifest.strategies[0]?.id, details: reports }
+      return { kind: 'active', details: reports }
     }
     if (!state.off) return { kind: 'checking' }
     const failed = (state.checks ?? []).filter((c) => !c.pass).map((c) => skipLine(id, c))
@@ -191,7 +191,6 @@ function run(win: Window, rawFacts: unknown): void {
   })
 
   const primaryLabel = (): string | null => {
-    if (life.stopped === 'ask mode') return 'Turn features on again'
     if (life.stopped) return 'Turn features on again'
     return dirty() ? 'Reload to apply' : null
   }
@@ -405,9 +404,6 @@ function run(win: Window, rawFacts: unknown): void {
   }
 
   life.stopped = stopReason()
-  const cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
-  const plans = new Map(states.filter((s) => s.enabled && !life.stopped).map((s) => [s, registrationPlan(s.entry.manifest, cache?.modules[s.entry.manifest.id])]))
-  const captureBeforeMount = [...plans].some(([s, plan]) => needsAppBeforeMount(s.entry.manifest, plan))
 
   const startUi = () => {
     try {
@@ -429,7 +425,7 @@ function run(win: Window, rawFacts: unknown): void {
       if (content) showNotice(content)
       if (afterMount) afterMount()
     })
-    info(win, summary())
+    info(summary())
   }
 
   let vue: ReturnType<typeof installVueCapture>
@@ -458,6 +454,10 @@ function run(win: Window, rawFacts: unknown): void {
     return
   }
   if (settings.approvedAppVersion !== facts.appVersion) store.set(KEY.approvedAppVersion, facts.appVersion)
+
+  const cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
+  const plans = new Map(states.filter((s) => s.enabled).map((s) => [s, registrationPlan(s.entry.manifest, cache?.modules[s.entry.manifest.id])]))
+  const captureBeforeMount = [...plans].some(([s, plan]) => needsAppBeforeMount(s.entry.manifest, plan))
 
   const filter = installFetchFilter(win, stats, report)
   step('fetchFilter', !!filter, filter ? undefined : 'window.fetch missing')
@@ -617,7 +617,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (wantReload.some((id) => !reloaded.includes(id))) {
       store.set(KEY.pendingStarts, '0')
       step('reload', true, `registrations without a passing strategy: ${wantReload.join(', ')}`)
-      info(win, { ...summary(), reload: true })
+      info({ ...summary(), reload: true })
       reload()
       return
     }
@@ -641,7 +641,7 @@ function run(win: Window, rawFacts: unknown): void {
     step('ready', true)
     showNotice(noticeContent())
     refreshUi()
-    info(win, summary())
+    info(summary())
   }
 
   vue.onMounted(() => {

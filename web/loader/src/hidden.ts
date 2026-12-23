@@ -30,7 +30,7 @@ export function markHidden(watch: DomWatch, styles: StyleService, find: () => El
   return markAttribute(watch, find, HIDDEN_ATTRIBUTE, tag)
 }
 
-export function dataAttributeName(name: string): string {
+function dataAttributeName(name: string): string {
   return 'data-modranth-' + name.replace(/[^a-z0-9-]/gi, '').toLowerCase()
 }
 
