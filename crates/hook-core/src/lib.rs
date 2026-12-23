@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
 pub const SAFE_START_ENV: &str = "MODRANTH_SAFE_START";
 pub const SAFE_START_FILE: &str = "safe-start";
+pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
 pub const LOG_LIMIT: u64 = 64 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

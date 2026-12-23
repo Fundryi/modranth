@@ -49,6 +49,7 @@ pub struct State {
     pub app_running: bool,
     pub installed: Option<String>,
     pub turned_off: bool,
+    pub auto_update: bool,
     pub detail: String,
 }
 
@@ -60,5 +61,6 @@ pub trait Engine {
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
     fn uninstall(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure>;
     fn turn(&self, options: &Options, on: bool) -> Result<Done, Failure>;
+    fn turn_auto_update(&self, options: &Options, on: bool) -> Result<Done, Failure>;
     fn start_app(&self, options: &Options) -> Result<(), Failure>;
 }
