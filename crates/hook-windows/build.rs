@@ -2,6 +2,9 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+#[path = "../windows-resources.rs"]
+mod windows_resources;
+
 const FORWARD_ROOT: &str = r"\\?\GLOBALROOT\SystemRoot\System32\";
 const PRIVATE_EXPORTS: [&str; 6] = [
     "DllCanUnloadNow",
@@ -21,6 +24,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=MODRANTH_PROXY");
     println!("cargo:rerun-if-env-changed=MODRANTH_PROXY_SOURCE");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../windows-resources.rs");
 
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
@@ -87,6 +91,14 @@ fn main() {
     );
     fs::write(out.join("forwarders.rs"), code).expect("cannot write forwarders.rs");
     println!("cargo:rustc-cdylib-link-arg=/IGNORE:4222");
+    let resources = windows_resources::compile(
+        &out,
+        "",
+        "2",
+        &format!("{proxy}.dll"),
+        "modranth, loads its modules into the Modrinth App",
+    );
+    println!("cargo:rustc-cdylib-link-arg={}", resources.display());
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
         && !env::var("CARGO_CFG_TARGET_FEATURE")
             .is_ok_and(|f| f.split(',').any(|x| x == "crt-static"))

@@ -38,6 +38,7 @@
           "path": "/hosting/manage"
         },
         {
+          "os": "linux",
           "kind": "text",
           "value": "ad-parent"
         },
@@ -123,6 +124,7 @@
           "value": "lucide-log-in"
         },
         {
+          "os": "linux",
           "kind": "text",
           "value": "ad-parent"
         },
