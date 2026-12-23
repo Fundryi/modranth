@@ -31,8 +31,6 @@ type CreateControllerWithOptionsFn =
     unsafe extern "system" fn(*mut c_void, usize, *mut c_void, *mut c_void) -> HRESULT;
 type GetCoreWebView2Fn = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT;
 type AddScriptFn = unsafe extern "system" fn(*mut c_void, *const u16, *mut c_void) -> HRESULT;
-type GetParentFn = unsafe extern "system" fn(usize) -> usize;
-type GetWindowTextWFn = unsafe extern "system" fn(usize, *mut u16, i32) -> i32;
 
 static ENV_HANDLER_VTBL: HandlerVtbl = HandlerVtbl::new(env_completed_invoke);
 static CONTROLLER_HANDLER_VTBL: HandlerVtbl = HandlerVtbl::new(controller_completed_invoke);
@@ -111,9 +109,8 @@ unsafe extern "system" fn hook_create_env_internal(
         }
         let orig: CreateEnvFn = std::mem::transmute(orig);
         log::step(&format!(
-            "create_env_call runtime_type={} user_data=\"{}\"",
-            runtime_type as u32,
-            wide_to_string(user_data_folder)
+            "create_env_call runtime_type={}",
+            runtime_type as u32
         ));
         if handler.is_null() {
             log::step("create_env skipped: no handler");
@@ -180,29 +177,6 @@ unsafe extern "system" fn env_completed_invoke(
     }
 }
 
-fn parent_title(hwnd: usize) -> String {
-    unsafe {
-        let user32 = GetModuleHandleW([117u16, 115, 101, 114, 51, 50, 0].as_ptr());
-        if user32.is_null() {
-            return String::new();
-        }
-        let get_parent = original_get_proc_address(user32, c"GetParent".as_ptr().cast());
-        let get_text = original_get_proc_address(user32, c"GetWindowTextW".as_ptr().cast());
-        if get_parent == 0 || get_text == 0 {
-            return String::new();
-        }
-        let get_parent: GetParentFn = std::mem::transmute(get_parent);
-        let get_text: GetWindowTextWFn = std::mem::transmute(get_text);
-        let parent = get_parent(hwnd);
-        if parent == 0 {
-            return String::new();
-        }
-        let mut buf = [0u16; 256];
-        let n = get_text(parent, buf.as_mut_ptr(), buf.len() as i32).max(0) as usize;
-        String::from_utf16_lossy(buf.get(..n).unwrap_or_default())
-    }
-}
-
 struct DepthGuard;
 
 impl DepthGuard {
@@ -236,10 +210,7 @@ unsafe extern "system" fn hook_create_controller(
         let Some(_guard) = DepthGuard::enter().filter(|_| !handler.is_null()) else {
             return orig(this, hwnd, handler);
         };
-        log::step(&format!(
-            "create_ctrl hwnd={hwnd:#x} parent_title=\"{}\"",
-            parent_title(hwnd)
-        ));
+        log::step("create_ctrl");
         let wrapper = Handler::create(
             &CONTROLLER_HANDLER_VTBL,
             &com::IID_CONTROLLER_COMPLETED,
@@ -266,10 +237,7 @@ unsafe extern "system" fn hook_create_controller_with_options(
         let Some(_guard) = DepthGuard::enter().filter(|_| !handler.is_null()) else {
             return orig(this, hwnd, options, handler);
         };
-        log::step(&format!(
-            "create_ctrl_with_opts hwnd={hwnd:#x} parent_title=\"{}\"",
-            parent_title(hwnd)
-        ));
+        log::step("create_ctrl_with_opts");
         let wrapper = Handler::create(
             &CONTROLLER_HANDLER_VTBL,
             &com::IID_CONTROLLER_COMPLETED,
