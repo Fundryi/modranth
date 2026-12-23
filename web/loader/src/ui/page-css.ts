@@ -3,7 +3,7 @@ export const PAGE_CSS = `
 --m-size-title:1.5rem;--m-line-title:2rem;--m-size-lead:1rem;--m-line-lead:1.5rem;--m-size-text:.875rem;--m-line-text:1.25rem;--m-size-small:.75rem;--m-line-small:1rem;
 --m-space-1:.25rem;--m-space-2:.5rem;--m-space-3:.75rem;--m-space-4:1rem;--m-space-5:1.25rem;--m-space-6:1.5rem;--m-space-8:2rem;--m-space-12:3rem;
 --m-list-width:17.5rem;--m-list-width-small:15.5rem;--m-inner-width:56.5rem;--m-inner-width-large:69rem;
---m-row:2.25rem;--m-row-small:2rem;--m-control-height:2.25rem;--m-field-height:2.5rem;--m-bar-height:3.5rem;--m-picture-height:17.5rem;--m-thumb-height:6rem;--m-icon:1rem;
+--m-row:2.25rem;--m-row-small:2rem;--m-control-height:2.25rem;--m-field-height:2.5rem;--m-bar-height:3.5rem;--m-picture-height:14.5833rem;--m-thumb-height:6rem;--m-icon:1rem;
 --m-switch-width:2.75rem;--m-switch-height:1.5rem;--m-switch-knob:1rem;--m-switch-small-width:2rem;--m-switch-small-height:1.25rem;--m-switch-small-knob:.75rem;
 --m-radius-xs:.25rem;--m-radius-s:.5rem;--m-radius-m:.75rem;--m-radius-l:1rem;
 --m-mono:var(--mono-font,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
@@ -117,6 +117,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 
 .show{display:grid;gap:var(--m-space-3);justify-items:start}
 .picture{width:100%;aspect-ratio:18/7;min-height:var(--m-picture-height);border-radius:var(--m-radius-l);overflow:hidden;background:var(--m-deep);box-shadow:0 0 0 1px var(--m-line)}
+.picture:not(:has([id$="-spot"])){min-height:0}
 .picture>svg{width:100%;height:100%}
 .picture.with [id$="-without"],.picture.without [id$="-with"]{display:none}
 .seg{display:flex;gap:var(--m-space-1);padding:var(--m-space-1);border-radius:var(--m-radius-m);background:var(--m-raised);box-shadow:inset 0 0 0 1px var(--m-line)}
