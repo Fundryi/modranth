@@ -7,12 +7,127 @@
     }
     element.append(...children);
   }
+  function h(tag, attributes = {}, ...children) {
+    const element = document.createElement(tag);
+    fill(element, attributes, children);
+    return element;
+  }
   function s(tag, attributes = {}, ...children) {
     const element = document.createElementNS(SVG, tag);
     fill(element, attributes, children);
     return element;
   }
   var CUBE = "M51.7 92.5V51.7L16.4 31.3l35.3 20.4L87 31.3 51.7 11 16.4 31.3v40.8l35.3 20.4L87 72V31.3L51.7 11";
+
+  var typeLabels = {
+    required: "Required",
+    optional: "Optional",
+    incompatible: "Incompatible",
+    embedded: "Embedded"
+  };
+  var strings = {
+    title: "Dependencies",
+    explore: "Show graph",
+    showAll: (count) => `Show all ${count}`,
+    showLess: "Show less",
+    unknownProject: "Unknown project",
+    dialogTitle: "Dependency graph",
+    close: "Close",
+    loading: "Loading dependencies",
+    failed: "The dependency graph could not be loaded.",
+    retry: "Try again",
+    graphLabel: "Dependency graph. The list next to it holds the same projects.",
+    listLabel: "Projects in the graph",
+    count: (count) => count === 1 ? "1 dependency" : `${count} dependencies`,
+    shownOf: (shown, count) => `${shown} of ${count} dependencies`,
+    filterLabel: "Dependency types shown",
+    lines: (count, type) => count === 0 ? `No ${type.toLowerCase()} dependencies in this graph` : count === 1 ? `1 ${type.toLowerCase()} line` : `${count} ${type.toLowerCase()} lines`,
+    only: "Only",
+    all: "All",
+    showOnly: (type) => `Show only ${type.toLowerCase()}`,
+    showEvery: "Show all types",
+    cut: (nodes2, depth) => `Not the whole tree: the graph stops at ${nodes2} dependencies or ${depth} levels.`,
+    thisProject: "This project",
+    typeAndLevel: (type, level) => level <= 1 ? type : `${type}, ${level} levels deep`,
+    open: "Open project",
+    openNamed: (name) => `Open project ${name}`,
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    fit: "Fit to view"
+  };
+
+  var TYPES = ["required", "optional", "embedded"];
+  var OUT = "modranth-dependencies-out";
+  var DIM = "modranth-dependencies-dim";
+  function createFilter({ tree: tree2, graph, rows, count, selected, select }) {
+    const root = tree2.nodes[0].key;
+    const total = (type) => tree2.edges.filter((edge) => edge.type === type).length;
+    const present = TYPES.filter((type) => total(type) > 0);
+    const switches = /* @__PURE__ */ new Map();
+    let on = new Set(present);
+    const apply = () => {
+      const lines = graph.querySelectorAll(".modranth-dependencies-edge");
+      const nodes2 = graph.querySelectorAll(".modranth-dependencies-node");
+      if (lines.length !== tree2.edges.length || nodes2.length !== tree2.nodes.length) return;
+      const shown = /* @__PURE__ */ new Set([root]);
+      tree2.edges.forEach((edge, i) => {
+        if (on.has(edge.type)) shown.add(edge.source).add(edge.target);
+        lines[i].classList.toggle(OUT, !on.has(edge.type));
+      });
+      tree2.nodes.forEach(({ key: key3 }, i) => {
+        nodes2[i].classList.toggle(OUT, !shown.has(key3));
+        rows.get(key3).hidden = !shown.has(key3);
+      });
+      for (const [type, [flip2, only2]] of switches) {
+        flip2.setAttribute("aria-pressed", String(on.has(type)));
+        only2.setAttribute("aria-pressed", String(on.size === 1 && on.has(type)));
+        only2.title = on.size === 1 && on.has(type) ? strings.showEvery : strings.showOnly(typeLabels[type]);
+      }
+      const all = tree2.nodes.length - 1;
+      count.textContent = shown.size > all ? strings.count(all) : strings.shownOf(shown.size - 1, all);
+      const key2 = selected();
+      select(key2 !== null && shown.has(key2) ? key2 : null);
+    };
+    const flip = (type) => {
+      if (!on.delete(type)) on.add(type);
+      if (on.size === 0) on = new Set(present);
+      apply();
+    };
+    const only = (type) => {
+      on = on.size === 1 && on.has(type) ? new Set(present) : /* @__PURE__ */ new Set([type]);
+      apply();
+    };
+    const entry = (type) => {
+      const lines = total(type);
+      const label = typeLabels[type];
+      const sample = s("svg", { class: "modranth-dependencies-sample", viewBox: "0 0 32 8", "aria-hidden": "true" }, s("path", { d: "M2 4H30", class: `modranth-dependencies-edge modranth-dependencies-${type}` }));
+      const main = h("button", { type: "button", class: "modranth-dependencies-switch", "aria-pressed": String(lines > 0), title: strings.lines(lines, label), click: () => flip(type) }, sample, label);
+      if (lines === 0 || present.length < 2) {
+        main.disabled = true;
+        return h("span", { class: "modranth-dependencies-type" }, main, h("span", { class: "modranth-dependencies-only", "aria-hidden": "true" }, h("span", {}, String(lines))));
+      }
+      const solo = h(
+        "button",
+        { type: "button", class: "modranth-dependencies-only", "aria-pressed": "false", "aria-label": strings.showOnly(label), title: strings.showOnly(label), click: () => only(type) },
+        h("span", {}, String(lines)),
+        h("span", {}, strings.only),
+        h("span", {}, strings.all)
+      );
+      switches.set(type, [main, solo]);
+      return h("span", { class: "modranth-dependencies-type" }, main, solo);
+    };
+    return {
+      element: h("div", { class: "modranth-dependencies-legend flex items-center rounded-xl text-sm", role: "group", "aria-label": strings.filterLabel }, ...TYPES.map(entry)),
+      shade(key2) {
+        if (key2 === null || on.size === present.length) return;
+        const near = /* @__PURE__ */ new Set([key2]);
+        for (const edge of tree2.edges) if (on.has(edge.type) && (edge.source === key2 || edge.target === key2)) near.add(edge.source).add(edge.target);
+        graph.querySelectorAll(".modranth-dependencies-node").forEach((node, i) => {
+          if (!near.has(tree2.nodes[i].key)) node.classList.add(DIM);
+        });
+      }
+    };
+  }
 
   var BEND_COST = 14;
   var TOUCH = 0.5;
@@ -207,10 +322,10 @@
     const leave = Math.max(0, ...parts.map((part) => spanInside(end, dx, dy, part)?.[1] ?? 0)) + gap;
     return leave < length ? { x: end.x + dx * leave, y: end.y + dy * leave } : next;
   }
-  function createGraphView(element, tree, footer, onSelect) {
+  function createGraphView(element, tree2, footer, onSelect) {
     const room = () => ({ width: Math.max(1, element.clientWidth - 2 * MARGIN), height: Math.max(1, element.clientHeight - MARGIN - footer() - MARGIN / 2) });
     const measure = createMeasure(getComputedStyle(element).fontFamily);
-    const placed = tree.nodes.map((node, i) => ({ node, vx: 0, vy: 0, ...window.modpack.placed[i] }));
+    const placed = tree2.nodes.map((node, i) => ({ node, vx: 0, vy: 0, ...window.modpack.placed[i] }));
     const indexOf = new Map(placed.map((p, i) => [p.node.key, i]));
     const groups = [];
     const lines = [];
@@ -229,11 +344,11 @@
       ),
       viewport
     );
-    element.classList.toggle("modranth-dependencies-dense", tree.edges.length > MANY_LINES);
+    element.classList.toggle("modranth-dependencies-dense", tree2.edges.length > MANY_LINES);
     const pairs = /* @__PURE__ */ new Map();
     const pairOf = (e) => [e.source, e.target].sort().join(" ");
-    for (const edge of tree.edges) pairs.set(pairOf(edge), [...pairs.get(pairOf(edge)) ?? [], edge]);
-    for (const edge of tree.edges) {
+    for (const edge of tree2.edges) pairs.set(pairOf(edge), [...pairs.get(pairOf(edge)) ?? [], edge]);
+    for (const edge of tree2.edges) {
       const pair = pairs.get(pairOf(edge));
       const path = s("path", { class: `modranth-dependencies-edge modranth-dependencies-${edge.type}`, "marker-end": `url(#modranth-dependencies-arrow-${edge.type})` });
       const offset = (pair.indexOf(edge) - (pair.length - 1) / 2) * PARALLEL_GAP * (edge.source < edge.target ? 1 : -1);
@@ -465,9 +580,10 @@
   var key = (n) => modpack_default.keys[n];
   var nodes = modpack_default.nodes.map(([name, type, depth, icon, parent], n) => ({ key: key(n), parent: parent < 0 ? null : key(parent), name, type, depth, project: { icon_url: icon } }));
   var edges = modpack_default.edges.map(([source, target, type]) => ({ source: key(source), target: key(target), type }));
+  var tree = { nodes, edges, cut: false };
   var pack = { nodes, edges, placed: modpack_default.placed, sheet: "", wheel: false, draw: (element, sheet, footer, onSelect) => {
     pack.sheet = sheet;
-    return createGraphView(element, { nodes, edges, cut: false }, footer, onSelect);
-  } };
+    return createGraphView(element, tree, footer, onSelect);
+  }, filter: (spec) => createFilter({ tree, ...spec }) };
   Object.assign(window, { modpack: pack });
 })();

@@ -159,7 +159,6 @@
 
   const graph = () => `<svg class="modranth-dependencies-graph"></svg>
 <div class="picked"></div>
-<div class="legend">${rank.map((k) => `<span><svg width="32" height="8" viewBox="0 0 32 8"><path class="modranth-dependencies-edge modranth-dependencies-${k}" d="M2 4H30"/></svg>${kind[k]}</span>`).join('')}</div>
 <div class="zoom">${['minus', 'plus', 'expand'].map((n) => `<span class="key" data-zoom="${n}">${icon(n)}</span>`).join('')}</div>`
 
   const bars = () => `
@@ -895,6 +894,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       change(() => draw())
       if (on && what === 'graph') {
         lay()
+        while (legend.querySelector('.modranth-dependencies-switch[aria-pressed="false"]')) legend.querySelector('.modranth-dependencies-only').click()
         pick(null)
         show('project')
       }
@@ -913,6 +913,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       rows.get(picked)?.classList.remove('on')
       picked = key
       map.select(key)
+      filter.shade(key)
       const node = pack.nodes.find((n) => n.key === key)
       summary.classList.toggle('on', !!node)
       if (!node) return
@@ -923,8 +924,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       if (r.top < f.top) list.scrollTop -= (f.top - r.top) / scale
       else if (r.bottom > f.bottom) list.scrollTop += (r.bottom - f.bottom) / scale
       const n = node.project.icon_url
-      summary.innerHTML = `${n < 0 ? mark(node) : `<i class="tile" style="background-position:${-(n % 8) * 40}px ${-Math.floor(n / 8) * 40}px"></i>`}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph rest">Open project</span>' : ''}`
+      summary.innerHTML = `${n < 0 ? mark(node) : '<i class="tile"></i>'}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph rest">Open project</span>' : ''}`
+      if (n >= 0) summary.firstElementChild.style.backgroundPosition = `${-(n % 8) * 40}px ${-Math.floor(n / 8) * 40}px`
     }
+    const filter = pack.filter({ graph: find('.modranth-dependencies-graph'), rows, count: find('.list b'), selected: () => picked, select: pick })
+    const legend = filter.element
+    for (const button of legend.querySelectorAll('button')) button.tabIndex = -1
+    find('.zoom').before(legend)
     const lay = () => (map ??= pack.draw(find('.modranth-dependencies-graph'), sheet, () => 36, pick))
     for (const [key, row] of rows) row.firstElementChild.addEventListener('click', () => {
       pick(key)

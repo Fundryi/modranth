@@ -1713,29 +1713,6 @@
   font-weight: 600;
 }
 
-.mapp .legend {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 36px;
-  padding-inline: 12px;
-  border: 1px solid var(--s5);
-  border-radius: 12px;
-  background: var(--s3);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--t3);
-}
-
-.mapp .legend span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .mapp .zoom {
   position: absolute;
   right: 12px;
@@ -2221,6 +2198,112 @@
 .mapp .modranth-dependencies-dense .modranth-dependencies-edge.modranth-dependencies-dim {
   opacity: 0.2;
 }
+.mapp .modranth-dependencies-graph .modranth-dependencies-out,
+.mapp .modranth-dependencies-dense .modranth-dependencies-edge.modranth-dependencies-out {
+  opacity: 0;
+  visibility: hidden;
+}
+.mapp .modranth-dependencies-graph .modranth-dependencies-node,
+.mapp .modranth-dependencies-graph .modranth-dependencies-edge {
+  transition: opacity 150ms, visibility 150ms;
+}
+.mapp .modranth-dependencies-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding-inline: 4px;
+  border: 1px solid var(--s5);
+  border-radius: 12px;
+  background: var(--s3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.mapp .modranth-dependencies-type {
+  display: flex;
+  align-items: center;
+}
+.mapp .modranth-dependencies-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  color: var(--t2);
+  white-space: nowrap;
+  transition: color 150ms, background-color 150ms;
+}
+.mapp .modranth-dependencies-switch:hover {
+  background: var(--s5);
+}
+.mapp .modranth-dependencies-switch[aria-pressed="false"] {
+  color: var(--t3);
+  text-decoration-line: line-through;
+}
+.mapp .modranth-dependencies-sample {
+  width: 32px;
+  height: 8px;
+  transition: opacity 150ms;
+}
+.mapp .modranth-dependencies-switch[aria-pressed="false"] > .modranth-dependencies-sample {
+  opacity: 0.4;
+}
+.mapp .modranth-dependencies-only {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 150ms;
+}
+.mapp .modranth-dependencies-only > * {
+  grid-area: 1 / 1;
+  transition: opacity 150ms;
+}
+.mapp .modranth-dependencies-only > :first-child {
+  justify-self: start;
+}
+.mapp .modranth-dependencies-only > :not(:first-child) {
+  opacity: 0;
+  color: var(--t1);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mapp .modranth-dependencies-only[aria-pressed="true"],
+.mapp .modranth-dependencies-type:hover > .modranth-dependencies-only {
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1px var(--s5);
+}
+.mapp .modranth-dependencies-type > .modranth-dependencies-only:hover {
+  background: var(--s5);
+}
+.mapp .modranth-dependencies-only[aria-pressed="true"] > :first-child,
+.mapp .modranth-dependencies-type:hover > .modranth-dependencies-only > :first-child {
+  opacity: 0;
+}
+.mapp .modranth-dependencies-only[aria-pressed="true"] > :nth-child(3),
+.mapp .modranth-dependencies-type:hover > .modranth-dependencies-only[aria-pressed="false"] > :nth-child(2) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mapp .modranth-dependencies-only {
+    background: var(--s4);
+    box-shadow: inset 0 0 0 1px var(--s5);
+  }
+  .mapp .modranth-dependencies-only > :first-child {
+    opacity: 0;
+  }
+  .mapp .modranth-dependencies-only[aria-pressed="false"] > :nth-child(2) {
+    opacity: 1;
+  }
+}
 .mapp .tile {
   flex: none;
   width: 32px;
@@ -2251,6 +2334,9 @@
   gap: 4px;
   height: 55.2px;
   padding: 0;
+}
+.mapp .list .rows .need[hidden] {
+  display: none;
 }
 .mapp .choice {
   display: flex;
