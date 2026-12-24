@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(test))]
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -6,9 +7,11 @@ use std::time::{Duration, Instant};
 use hook_core::Preset;
 
 use crate::Options;
+use crate::commands::LEFT_OUT;
 use crate::engine::{AppInfo, Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
 use crate::release::VERSION;
+use crate::unfinished::Unfinished;
 
 const OLD: &str = "0.0.9";
 const STEP_LENGTH: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1200 });
@@ -30,6 +33,9 @@ pub struct Fake {
     failure: Option<(Code, &'static str)>,
     note: Option<&'static str>,
     slow_start: bool,
+    needs_permission: AtomicBool,
+    changed: AtomicBool,
+    unfinished: Mutex<Option<Unfinished>>,
 }
 
 impl Fake {
@@ -41,6 +47,9 @@ impl Fake {
             failure: None,
             note: None,
             slow_start: false,
+            needs_permission: AtomicBool::new(false),
+            changed: AtomicBool::new(false),
+            unfinished: Mutex::new(None),
         };
         let absent = state(Health::Absent, None);
         let state = fake.state.get_mut().expect("nobody else has the state yet");
@@ -96,6 +105,15 @@ impl Fake {
                     Code::Io,
                     "Cannot write C:\\Users\\you\\AppData\\Local\\Modrinth App\\pdh.dll: Access is denied. (os error 5)\nThe files placed by this install were removed again. Another program may hold the file open, for example a virus scanner. Close it and try again. If that does not help, start the computer again and run this program once more.",
                 ));
+            }
+            "permission" | "left-out" => {
+                fake.needs_permission = AtomicBool::new(true);
+                if scene == "permission" {
+                    *state = absent;
+                } else {
+                    state.health = Health::Broken;
+                    state.detail = LEFT_OUT.into();
+                }
             }
             "note" => {
                 *state = absent;
@@ -163,10 +181,24 @@ impl Fake {
                 self.change(|state| state.app_running = false);
             }
         }
+        if self.asks_first() {
+            return Err(Failure::new(Code::NeedsPermission, "macOS said no."));
+        }
         match self.failure {
             Some((code, message)) => Err(Failure::new(code, message)),
             None => Ok(()),
         }
+    }
+
+    #[cfg(test)]
+    pub fn allow(&self) {
+        self.needs_permission.store(false, Ordering::Relaxed);
+        self.changed.store(true, Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    pub fn has_unfinished(&self) -> bool {
+        self.unfinished.lock().unwrap().is_some()
     }
 
     fn snapshot(&self) -> State {
@@ -340,5 +372,27 @@ impl Engine for Fake {
 
     fn open_installed(&self, _options: &Options) -> Result<(), Failure> {
         Ok(())
+    }
+
+    fn asks_first(&self) -> bool {
+        self.needs_permission.load(Ordering::Relaxed)
+    }
+
+    fn open_settings(&self) {}
+
+    fn settings_changed(&self) -> bool {
+        self.changed.swap(false, Ordering::Relaxed)
+    }
+
+    fn remember(&self, _options: &Options, work: &Unfinished) {
+        *self.unfinished.lock().expect("the lock is poisoned") = Some(work.clone());
+    }
+
+    fn recall(&self, _options: &Options) -> Option<Unfinished> {
+        self.unfinished.lock().expect("the lock is poisoned").take()
+    }
+
+    fn forget(&self, options: &Options) {
+        self.recall(options);
     }
 }

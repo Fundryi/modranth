@@ -69,6 +69,24 @@ pub fn silent_command(program: &Path) -> Command {
 #[cfg(not(target_os = "macos"))]
 pub fn continue_as_installed(_home: &Path, _ask_uninstall: bool) {}
 
+#[cfg(not(target_os = "macos"))]
+pub fn leave_terminal(_app: Option<&Path>, _ask_uninstall: bool) -> bool {
+    false
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn protects_apps() -> bool {
+    false
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn open_settings() {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn settings_changed() -> bool {
+    false
+}
+
 #[cfg(not(any(target_os = "macos", test)))]
 pub fn remember_own_program() {}
 

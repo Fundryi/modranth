@@ -45,6 +45,12 @@ pub const WAITING_HELP: &str = "It goes on by itself as soon as the app is close
 pub const STOPPING: &str = "Stopping.";
 pub const CLOSING: &str = "This window closes as soon as it is safe.";
 pub const FAILED: &str = "That did not work";
+pub const ASKS: &str = "macOS needs your OK";
+pub const ASKS_FIRST_HELP: &str =
+    "Modranth has to change the Modrinth App, and macOS protects your apps.";
+pub const ASKS_FIRST_NOTE: &str = "Click Continue. macOS may say that it stopped Modranth. That is normal the first time. Then the settings open, and you switch on Modranth there.";
+pub const SWITCH_ON_HELP: &str = "Switch on Modranth under Privacy & Security, App Management.";
+pub const SWITCH_ON_NOTE: &str = "Only then may Modranth change the Modrinth App. After the click this window goes on by itself. If macOS wants to quit and reopen Modranth, agree: it goes on after that too.";
 pub const BLOCKED: &str = "Smart App Control blocks Modranth";
 
 pub const FIRST_INSTALL_HELP: &str =
@@ -92,6 +98,7 @@ pub const CREDIT_END: &str = "by Lynter";
 pub const CREDIT_LABEL: &str = "With love by Lynter. Opens the project on GitHub";
 pub const COPY_REPORT: &str = "Copy report";
 pub const COPIED: &str = "Copied";
+pub const OPEN_SETTINGS: &str = "Open Settings";
 pub const TRY_AGAIN: &str = "Try again";
 
 pub const DRAWING_BEFORE: &str =

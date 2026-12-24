@@ -150,7 +150,11 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr);
         let message = format!("The update was not installed.\n{}", reason.trim());
-        return Err(Failure::new(Code::Io, message.trim_end()));
+        let code = match output.status.code() {
+            Some(code) if code == Code::NeedsPermission as i32 => Code::NeedsPermission,
+            _ => Code::Io,
+        };
+        return Err(Failure::new(code, message.trim_end()));
     }
     let said = String::from_utf8_lossy(&output.stdout);
     let mut lines = said.trim_end().lines().map(str::to_owned);

@@ -6,7 +6,9 @@ use hook_core::Preset;
 use crate::Options;
 use crate::commands;
 use crate::failure::Failure;
+use crate::platform;
 use crate::report;
+use crate::unfinished::{self, Unfinished};
 use crate::update;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +94,12 @@ pub trait Engine {
     fn start_app(&self, options: &Options) -> Result<(), Failure>;
     fn is_replaced(&self, options: &Options) -> bool;
     fn open_installed(&self, options: &Options) -> Result<(), Failure>;
+    fn asks_first(&self) -> bool;
+    fn open_settings(&self);
+    fn settings_changed(&self) -> bool;
+    fn remember(&self, options: &Options, work: &Unfinished);
+    fn recall(&self, options: &Options) -> Option<Unfinished>;
+    fn forget(&self, options: &Options);
 }
 
 pub struct Installer;
@@ -150,5 +158,29 @@ impl Engine for Installer {
 
     fn open_installed(&self, options: &Options) -> Result<(), Failure> {
         commands::open_installed(options)
+    }
+
+    fn asks_first(&self) -> bool {
+        platform::protects_apps()
+    }
+
+    fn open_settings(&self) {
+        platform::open_settings();
+    }
+
+    fn settings_changed(&self) -> bool {
+        platform::settings_changed()
+    }
+
+    fn remember(&self, options: &Options, work: &Unfinished) {
+        unfinished::remember(&options.home, work);
+    }
+
+    fn recall(&self, options: &Options) -> Option<Unfinished> {
+        unfinished::recall(&options.home)
+    }
+
+    fn forget(&self, options: &Options) {
+        unfinished::forget(&options.home);
     }
 }

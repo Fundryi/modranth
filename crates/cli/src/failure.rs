@@ -20,6 +20,7 @@ pub enum Code {
     #[cfg(target_os = "linux")]
     UnusablePath = 12,
     Cancelled = 13,
+    NeedsPermission = 14,
 }
 
 #[derive(Debug)]

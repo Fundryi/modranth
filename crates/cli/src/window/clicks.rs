@@ -1,24 +1,29 @@
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::mem;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
+use std::time::Duration;
 
+use hook_core::Preset;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use slint::platform::PointerEventButton;
 use slint::{ComponentHandle, Model, SharedString};
 
 use super::fake::Fake;
 use super::ui::{Action, MainWindow, Page, Zone};
-use super::{Newer, Session, View, Window, page, texts};
+use super::{Newer, SETTLE_TIME, Session, View, Window, page, texts};
 use crate::Options;
 use crate::engine::{Engine, Reporter, State, Step};
+use crate::failure::Code;
+use crate::unfinished::Task;
 
 const THREADS: usize = 8;
-const SCENES: [&str; 25] = [
+const SCENES: [&str; 27] = [
     "loading",
     "no-app",
     "lost-app",
@@ -32,6 +37,8 @@ const SCENES: [&str; 25] = [
     "failed",
     "failed-long",
     "note",
+    "permission",
+    "left-out",
     "good",
     "good-ads",
     "good-off",
@@ -74,6 +81,10 @@ fn session(state: Option<State>, newer: Newer, view: View) -> Session {
         newer,
         view,
         ask_uninstall: false,
+        unfinished: None,
+        settings_follow: false,
+        goes_on: false,
+        tries: 0,
         choosing: false,
         working: false,
         closing: false,
@@ -142,10 +153,15 @@ fn sessions(scene: &str) -> Vec<Session> {
                 ..working()
             });
         }
-        found.push(at(match result {
+        let view = match result {
             Ok(done) => View::Done(action, done),
+            Err(failure) if failure.code == Code::NeedsPermission => {
+                found.push(at(View::AsksFirst(action)));
+                View::Settings(action, Arc::default())
+            }
             Err(failure) => View::Failed(action, failure),
-        }));
+        };
+        found.push(at(view));
     }
     found
 }
@@ -246,4 +262,70 @@ fn silent_targets(turn: usize) -> Vec<String> {
         }
     }
     silent
+}
+
+fn wait_for(window: &Window, wanted: &'static str) {
+    for _ in 0..500 {
+        let (tell, told) = mpsc::channel();
+        window.in_window(move |window| {
+            let page = window.ui.upgrade().unwrap().get_page();
+            let _ = tell.send((page.headline, page.main.label));
+        });
+        let (headline, main) = told.recv().unwrap();
+        if headline == wanted || main == wanted {
+            return;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("no page with {wanted}");
+}
+
+#[test]
+fn a_refused_change_goes_on_once_macos_allows_it() {
+    i_slint_backend_testing::init_integration_test_with_system_time();
+    let open = |engine: &Arc<Fake>, unfinished: Option<Task>| {
+        let ui = MainWindow::new().expect("the window opens");
+        let mut session = session(None, Newer::Unknown, View::Loading);
+        session.unfinished = unfinished;
+        let window = Window {
+            ui: ui.as_weak(),
+            engine: engine.clone(),
+            session: Arc::new(Mutex::new(session)),
+        };
+        window.load();
+        (ui, window)
+    };
+    let engine = Arc::new(Fake::new("permission").expect("the scene is known"));
+    let (_first, window) = open(&engine, None);
+    let refused = Arc::new(Fake::new("permission").expect("the scene is known"));
+    let (_second, closed) = open(&refused, None);
+    let reopened = Arc::new(Fake::new("permission").expect("the scene is known"));
+    reopened.allow();
+    let (_third, resumed) = open(&reopened, Some(Task::Install));
+    let steps = thread::spawn(move || {
+        let done = catch_unwind(AssertUnwindSafe(|| {
+            for window in [&window, &closed] {
+                wait_for(window, texts::ABSENT);
+                window.in_window(|window| window.act(Action::Install));
+                wait_for(window, texts::CONTINUE);
+                window.in_window(|window| window.act(Action::Install));
+                wait_for(window, texts::OPEN_SETTINGS);
+            }
+            assert!(engine.has_unfinished() && refused.has_unfinished());
+            thread::sleep(SETTLE_TIME * 3);
+            engine.allow();
+            wait_for(&window, texts::first_install(Preset::NoAds));
+            assert!(!engine.has_unfinished());
+            closed.in_window(|window| window.act(Action::Overview));
+            wait_for(&closed, texts::ABSENT);
+            assert!(!refused.has_unfinished());
+            wait_for(&resumed, texts::first_install(Preset::NoAds));
+        }));
+        slint::quit_event_loop().unwrap();
+        done
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    if let Err(panic) = steps.join().unwrap() {
+        resume_unwind(panic);
+    }
 }

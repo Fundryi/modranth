@@ -5,7 +5,6 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::ui::{Action, AppButton, Choice, Drawing, Frame, Offer, Page, Press, StepLine, Zone};
 use super::{Newer, Session, View, texts};
-use crate::commands::LEFT_OUT;
 use crate::engine::{AppInfo, Done, Health, State, Step};
 use crate::failure::{Code, Failure};
 use crate::release::{VERSION, is_newer};
@@ -27,6 +26,8 @@ pub fn of(session: &Session) -> Page {
         (View::Working(action, steps), _) => working(session, *action, steps),
         (View::Done(action, done), _) => finished(session, *action, done),
         (View::Failed(retry, failure), _) => failed(session, *retry, failure),
+        (View::AsksFirst(action), _) => asks_first(session, *action),
+        (View::Settings(action, _), _) => switch_on(session, *action),
         (View::AskUninstall, Some(state)) => ask_uninstall(state),
         (View::Overview, Some(state)) => overview(session, state),
         (View::Overview | View::AskUninstall, None) | (View::Loading, _) => Page {
@@ -103,12 +104,7 @@ fn overview(session: &Session, state: &State) -> Page {
     let fault = texts::fault(&state.detail);
     if fault.chars().count() > LONGEST_ROW {
         return Page {
-            text: if state.detail == LEFT_OUT {
-                texts::BROKEN_HELP
-            } else {
-                texts::BROKEN_BY_OTHERS_HELP
-            }
-            .into(),
+            text: texts::BROKEN_BY_OTHERS_HELP.into(),
             zone: Zone::Note,
             note: format!("{fault}.").into(),
             ..page
@@ -406,6 +402,34 @@ fn failed(session: &Session, retry: Action, failure: &Failure) -> Page {
         note: one_line(&failure.message).into(),
         main: press((texts::TRY_AGAIN, retry)),
         quiet: presses([BACK]),
+        escape: Action::Overview,
+        ..Page::default()
+    }
+}
+
+fn asks_first(session: &Session, action: Action) -> Page {
+    Page {
+        drawing: current(session),
+        headline: texts::ASKS.into(),
+        text: texts::ASKS_FIRST_HELP.into(),
+        zone: Zone::Note,
+        note: texts::ASKS_FIRST_NOTE.into(),
+        main: press((texts::CONTINUE, action)),
+        quiet: presses([BACK]),
+        escape: Action::Overview,
+        ..Page::default()
+    }
+}
+
+fn switch_on(session: &Session, action: Action) -> Page {
+    Page {
+        drawing: current(session),
+        headline: texts::ASKS.into(),
+        text: texts::SWITCH_ON_HELP.into(),
+        zone: Zone::Note,
+        note: texts::SWITCH_ON_NOTE.into(),
+        main: press((texts::OPEN_SETTINGS, Action::OpenSettings)),
+        quiet: presses([(texts::TRY_AGAIN, action), BACK]),
         escape: Action::Overview,
         ..Page::default()
     }

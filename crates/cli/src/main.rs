@@ -11,6 +11,7 @@ mod report;
 mod terminal;
 #[cfg(test)]
 mod tests;
+mod unfinished;
 mod update;
 mod window;
 
@@ -62,6 +63,7 @@ Exit codes:
   4 not the Modrinth App     10 Modranth is not installed
   5 the app is running       11 Modranth is installed for another app
                              12 a path cannot be used in a menu entry (Linux)
+                             14 macOS does not allow Modranth to change the app
 ";
 
 #[derive(Clone)]

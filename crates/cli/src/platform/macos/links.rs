@@ -502,8 +502,14 @@ fn exchange(ours: &Path, app: &Path, home: &Path) -> Result<(), Failure> {
     };
     let text = match error.raw_os_error() {
         Some(NOT_PERMITTED) => {
-            "macOS did not let Modranth change the Modrinth App. Allow it in System Settings,\n\
-             Privacy & Security, App Management, and try again."
+            return Err(Failure::new(
+                Code::NeedsPermission,
+                "macOS did not let Modranth change the Modrinth App. Nothing was changed.",
+            )
+            .with_hint(
+                "Open System Settings, Privacy & Security, App Management. Switch on the app you typed\n\
+                 this in, for example Terminal, and run the command again.",
+            ));
         }
         Some(OTHER_OWNER) => {
             "The Modrinth App belongs to another user of this Mac. Run this as that user,\n\

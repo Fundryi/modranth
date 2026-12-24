@@ -1,10 +1,11 @@
 mod bundle;
 mod links;
 mod macho;
+mod permission;
 
 use std::ffi::c_void;
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,6 +17,7 @@ use hook_core::PROGRAM_BUNDLE;
 
 pub use bundle::unpack;
 pub use links::{Links, app_updated, finish_move, status_lines, take_out};
+pub use permission::{open_settings, protects_apps, settings_changed};
 
 pub const HOOK_FILE: &str = "libmodranth.dylib";
 pub const ASSET: &str = "modranth-macos.zip";
@@ -152,6 +154,20 @@ pub fn continue_as_installed(home: &Path, ask_uninstall: bool) {
     if command.status().is_ok_and(|status| status.success()) {
         std::process::exit(0);
     }
+}
+
+pub fn leave_terminal(app: Option<&Path>, ask_uninstall: bool) -> bool {
+    let Some(bundle) = bundle::own().filter(|_| io::stdout().is_terminal()) else {
+        return false;
+    };
+    let mut command = bundle::open(&bundle, &["-n"]);
+    if let Some(app) = app {
+        command.arg("--app").arg(app);
+    }
+    if ask_uninstall {
+        command.args(["uninstall", "--window"]);
+    }
+    command.status().is_ok_and(|status| status.success())
 }
 
 pub fn remember_own_program() {

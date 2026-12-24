@@ -22,6 +22,7 @@ use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::report;
+use crate::unfinished;
 use crate::update;
 
 const HOOK_VERSION_TAG: &str = "modranth-hook-version=";
@@ -29,7 +30,8 @@ const RUNNING_CHECK: Duration = Duration::from_millis(500);
 const APP_MOVED: &str = "Modranth is installed, but the Modrinth App is in a new place now.";
 const RECORD_MISSING: &str =
     "Modranth is installed, but the installation record is missing or damaged.";
-pub const LEFT_OUT: &str = "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in. If macOS does not allow the repair, switch on Modranth in System Settings, Privacy & Security, App Management, and try again.";
+pub const LEFT_OUT: &str =
+    "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in.";
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
 pub enum HookState {
@@ -677,6 +679,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         NO_AUTO_UPDATE_FILE,
         PRESET_FILE,
         LAST_CHECK_FILE,
+        unfinished::FILE,
     ]) {
         let path = home.join(name);
         remove.extend([temp_path(&path), path]);

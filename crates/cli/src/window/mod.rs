@@ -23,10 +23,12 @@ use slint::winit_030::{WinitWindowAccessor, winit};
 use slint::{CloseRequestResponse, ComponentHandle, Timer, Weak};
 
 use crate::Options;
+use crate::commands::LEFT_OUT;
 use crate::engine::{Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
 use crate::platform::{self, PROGRAM_FILE};
 use crate::report::without_home;
+use crate::unfinished::{Task, Unfinished};
 
 #[cfg(test_build)]
 pub use fake::Fake;
@@ -40,6 +42,9 @@ const APP_ID: &str = "modranth";
 const APP_PAGE: &str = "https://modrinth.com/app";
 const PROJECT_PAGE: &str = "https://github.com/Fundryi/modranth";
 const HAND_OVER_TIME: Duration = Duration::from_secs(1);
+const SETTLE_TIME: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 1000 });
+const CHANGE_CHECK: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 300 });
+const MOST_TRIES: u8 = 3;
 
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
 
@@ -47,6 +52,9 @@ pub fn run(engine: SharedEngine, options: Options, ask_uninstall: bool) -> Resul
     system::leave_own_console();
     if engine.is_replaced(&options) {
         platform::continue_as_installed(&options.home, ask_uninstall);
+    }
+    if platform::leave_terminal(options.app.as_deref(), ask_uninstall) {
+        return Ok(());
     }
     let request = if ask_uninstall {
         Request::AskUninstall
@@ -63,7 +71,7 @@ pub fn run(engine: SharedEngine, options: Options, ask_uninstall: bool) -> Resul
 
 fn open(
     engine: SharedEngine,
-    options: Options,
+    mut options: Options,
     ask_uninstall: bool,
     channel: Option<single::Channel>,
 ) -> Result<(), Failure> {
@@ -79,6 +87,11 @@ fn open(
     slint::set_xdg_app_id(APP_ID).map_err(cannot_open)?;
     ui.set_switch_label(texts::AUTO_UPDATE.into());
 
+    let unfinished = engine.recall(&options).filter(|_| !ask_uninstall);
+    if let Some(work) = &unfinished {
+        options.preset = options.preset.or(work.preset);
+        options.app = options.app.or_else(|| work.app.clone());
+    }
     let installed = options.home.join(PROGRAM_FILE);
     let window = Window {
         ui: ui.as_weak(),
@@ -92,6 +105,10 @@ fn open(
             newer: Newer::Unknown,
             view: View::Loading,
             ask_uninstall,
+            unfinished: unfinished.map(|work| work.task),
+            settings_follow: false,
+            goes_on: false,
+            tries: 0,
             choosing: false,
             working: false,
             closing: false,
@@ -120,7 +137,9 @@ fn open(
     });
     window.load();
     let _playing = world::play(&ui);
-    ui.run().map_err(cannot_open)
+    ui.run().map_err(cannot_open)?;
+    window.leave();
+    Ok(())
 }
 
 fn cannot_open(error: slint::PlatformError) -> Failure {
@@ -131,6 +150,8 @@ enum View {
     Loading,
     Overview,
     AskUninstall,
+    AsksFirst(Action),
+    Settings(Action, Arc<()>),
     Working(Action, Vec<Step>),
     Done(Action, Done),
     Failed(Action, Failure),
@@ -150,6 +171,10 @@ struct Session {
     newer: Newer,
     view: View,
     ask_uninstall: bool,
+    unfinished: Option<Task>,
+    settings_follow: bool,
+    goes_on: bool,
+    tries: u8,
     choosing: bool,
     working: bool,
     closing: bool,
@@ -201,7 +226,9 @@ impl Window {
                 self.session().options.app = None;
                 self.load();
             }
-            Action::Overview if matches!(self.session().view, View::AskUninstall) => {
+            Action::Overview
+                if matches!(self.session().view, View::AskUninstall | View::AsksFirst(_)) =>
+            {
                 self.show(View::Overview);
             }
             Action::Overview => self.back(),
@@ -217,16 +244,134 @@ impl Window {
             }
             Action::CopyReport => self.copy_report(),
             Action::OpenApp => self.open_app(),
+            Action::OpenSettings => self.open_settings(),
             Action::Close => self.hide(),
             Action::Install => {
                 self.take_preset();
-                self.work(action);
+                self.begin(action);
             }
             Action::Update
             | Action::Repair
             | Action::Uninstall
             | Action::TurnOn
-            | Action::TurnOff => self.work(action),
+            | Action::TurnOff => self.begin(action),
+        }
+    }
+
+    fn begin(&self, action: Action) {
+        if self.is_first_change(action) && self.engine.asks_first() {
+            return self.show(View::AsksFirst(action));
+        }
+        {
+            let mut session = self.session();
+            session.settings_follow = matches!(session.view, View::AsksFirst(_));
+            session.goes_on = false;
+            session.tries = 0;
+        }
+        self.work(action);
+    }
+
+    fn is_first_change(&self, action: Action) -> bool {
+        let session = self.session();
+        matches!(session.view, View::Overview)
+            && session.state.as_ref().is_some_and(|state| match action {
+                Action::Install => state.health == Health::Absent,
+                Action::Repair => state.detail == LEFT_OUT,
+                _ => false,
+            })
+    }
+
+    fn wait_for_permission(&self, action: Action) {
+        let waiting = Arc::new(());
+        self.show(View::Settings(action, waiting.clone()));
+        self.remember();
+        let follow = std::mem::take(&mut self.session().settings_follow);
+        if follow {
+            self.open_settings();
+        }
+        self.watch_settings(waiting);
+    }
+
+    fn remember(&self) {
+        let session = self.session();
+        let View::Settings(action, _) = session.view else {
+            return;
+        };
+        let work = Unfinished {
+            task: match action {
+                Action::Install => Task::Install,
+                Action::Uninstall => Task::Uninstall,
+                _ => Task::Repair,
+            },
+            preset: session.options.preset,
+            app: session.options.app.clone(),
+        };
+        self.engine.remember(&session.options, &work);
+    }
+
+    fn open_settings(&self) {
+        self.remember();
+        self.in_background(|engine| engine.open_settings(), |_, ()| {});
+    }
+
+    fn still_waits(&self, waiting: &Arc<()>) -> bool {
+        matches!(&self.session().view, View::Settings(_, known) if Arc::ptr_eq(known, waiting))
+    }
+
+    fn watch_settings(&self, waiting: Arc<()>) {
+        let window = self.clone();
+        thread::spawn(move || {
+            thread::sleep(SETTLE_TIME);
+            window.engine.settings_changed();
+            while window.still_waits(&waiting) {
+                thread::sleep(CHANGE_CHECK);
+                if window.engine.settings_changed() {
+                    return window.in_window(Self::go_on);
+                }
+            }
+        });
+    }
+
+    fn go_on(&self) {
+        let action = {
+            let mut session = self.session();
+            let View::Settings(action, _) = session.view else {
+                return;
+            };
+            if session.tries == MOST_TRIES {
+                return;
+            }
+            session.tries += 1;
+            session.goes_on = true;
+            action
+        };
+        self.work(action);
+    }
+
+    fn resume(&self, task: Task) -> bool {
+        let action = {
+            let session = self.session();
+            let Some(state) = &session.state else {
+                return false;
+            };
+            match task {
+                Task::Install if state.health == Health::Absent => Action::Install,
+                Task::Repair if state.health == Health::Broken => Action::Repair,
+                Task::Uninstall if state.installed.is_some() => Action::Uninstall,
+                _ => return false,
+            }
+        };
+        self.work(action);
+        true
+    }
+
+    fn forget(&self) {
+        self.engine.forget(&self.session().options);
+    }
+
+    fn leave(&self) {
+        if !self.engine.is_replaced(&self.session().options) {
+            self.forget();
         }
     }
 
@@ -253,6 +398,10 @@ impl Window {
                 if installed {
                     window.look_for_newer();
                 }
+                let unfinished = window.session().unfinished.take();
+                if unfinished.is_some_and(|task| window.resume(task)) {
+                    return;
+                }
                 window.show(if ask {
                     View::AskUninstall
                 } else {
@@ -263,6 +412,16 @@ impl Window {
     }
 
     fn answer(&self, request: Request) {
+        self.come_to_front();
+        if request == Request::AskUninstall && !self.session().working {
+            self.session().ask_uninstall = true;
+            self.load();
+        } else if cfg!(target_os = "macos") && self.is_idle() {
+            self.load();
+        }
+    }
+
+    fn come_to_front(&self) {
         if let Some(ui) = self.ui.upgrade() {
             ui.window().with_winit_window(|window| {
                 window.set_minimized(false);
@@ -270,12 +429,6 @@ impl Window {
                 window
                     .request_user_attention(Some(winit::window::UserAttentionType::Informational));
             });
-        }
-        if request == Request::AskUninstall && !self.session().working {
-            self.session().ask_uninstall = true;
-            self.load();
-        } else if cfg!(target_os = "macos") && self.is_idle() {
-            self.load();
         }
     }
 
@@ -289,6 +442,7 @@ impl Window {
         if is_replaced {
             self.hand_over();
         } else {
+            self.forget();
             self.load();
         }
     }
@@ -480,9 +634,21 @@ impl Window {
                     return window.close_if_asked();
                 };
                 let cancelled = window.session().cancelled.load(Ordering::Relaxed);
+                let needs_permission =
+                    matches!(&result, Err(failure) if failure.code == Code::NeedsPermission);
+                if !needs_permission || cancelled {
+                    window.forget();
+                }
+                let goes_on = std::mem::take(&mut window.session().goes_on);
                 match result {
-                    Ok(done) => window.show(View::Done(action, done)),
+                    Ok(done) => {
+                        window.show(View::Done(action, done));
+                        if goes_on {
+                            window.come_to_front();
+                        }
+                    }
                     Err(_) if cancelled => window.load(),
+                    Err(_) if needs_permission => window.wait_for_permission(action),
                     Err(failure) => window.fail(action, failure),
                 }
                 window.close_if_asked();
