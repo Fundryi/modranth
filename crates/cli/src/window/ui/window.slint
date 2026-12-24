@@ -1,8 +1,15 @@
 import { Theme, Colors } from "theme.slint";
 import { Stage, Drawing, Frame, Offer, AppButton } from "stage.slint";
-import { MainButton, QuietButton, ReportButton, Switch, Choice, Cards, Apps, StepLine, Steps, Note, Row, Label, SmallLabel, Keyboard } from "parts.slint";
+import { MainButton, QuietButton, ReportButton, Switch, Choice, Cards, Apps, StepLine, Steps, Note, Row, Label, SmallLabel, Credit, Keyboard } from "parts.slint";
 
 export { Theme, Colors, Drawing, Frame, Offer, AppButton }
+
+export global Scenery {
+    out property <image> night-isles: @image-url("../world/night-isles.png");
+    out property <image> night-glow: @image-url("../world/night-glow.png");
+    out property <image> day-isles: @image-url("../world/day-isles.png");
+    out property <image> day-glow: @image-url("../world/day-glow.png");
+}
 
 export enum Action {
     none,
@@ -21,6 +28,7 @@ export enum Action {
     open-app,
     cancel,
     copy-report,
+    open-project,
     overview,
     close,
 }
@@ -52,8 +60,12 @@ export struct Page {
 
 export component MainWindow inherits Window {
     in property <Page> page;
+    in property <image> world;
     in property <string> product;
     in property <string> switch-label;
+    in property <string> credit-start;
+    in property <string> credit-end;
+    in property <string> credit-label;
     in property <string> report-label;
     in property <string> copied-label;
     in-out property <int> selected;
@@ -61,11 +73,13 @@ export component MainWindow inherits Window {
     callback switch-auto-update();
 
     property <bool> copied;
+    property <bool> shows-result;
+    property <Drawing> drawing: root.page.zone == Zone.cards && (root.shows-result || !Theme.motion) ? root.page.choices[root.selected].drawing : root.page.drawing;
     property <bool> has-choices: root.page.zone == Zone.cards || root.page.zone == Zone.apps;
-    property <length> page-width: max(root.width, Theme.full-width);
+    out property <length> page-width: max(root.width, Theme.full-width);
     property <length> page-height: max(root.height, Theme.body-height + Theme.foot-height);
     property <length> free-height: root.page-height - Theme.body-height - Theme.foot-height;
-    property <length> stage-height: root.free-height < Theme.smallest-stage ? 0px : min(root.free-height, Theme.stage-height);
+    out property <length> stage-height: root.free-height < Theme.smallest-stage ? 0px : min(root.free-height, Theme.stage-height);
     property <length> body-height: root.page-height - root.stage-height - Theme.foot-height;
 
     title: "modranth";
@@ -98,6 +112,12 @@ export component MainWindow inherits Window {
     public function open-page(url: string) {
         Platform.open-url(url);
     }
+    Timer {
+        interval: 1.5s;
+        running: root.page.zone == Zone.cards && !root.shows-result;
+        triggered => { root.shows-result = true; }
+    }
+    changed selected => { root.shows-result = root.shows-result || root.page.zone == Zone.cards; }
     copied-time := Timer {
         interval: 2s;
         running: root.copied;
@@ -159,10 +179,17 @@ export component MainWindow inherits Window {
                 height: root.stage-height;
                 background: Theme.colors.stage;
                 clip: true;
+                if !Theme.high-contrast: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.world;
+                    image-fit: fill;
+                    accessible-role: none;
+                }
                 if root.stage-height > 0px: Stage {
-                    width: Theme.full-width * (root.stage-height / Theme.stage-height);
-                    height: root.stage-height;
-                    drawing: root.page.zone == Zone.cards ? root.page.choices[root.selected].drawing : root.page.drawing;
+                    width: Theme.full-width * (self.height / Theme.stage-height);
+                    height: root.stage-height * Theme.drawing-share;
+                    drawing: root.drawing;
                     parts-fall: root.page.parts-fall;
                 }
             }
@@ -278,6 +305,13 @@ export component MainWindow inherits Window {
                     width: self.preferred-width;
                     height: 100%;
                     text: root.product;
+                }
+                Credit {
+                    x: (parent.width - self.width) / 2;
+                    start: root.credit-start;
+                    end: root.credit-end;
+                    label: root.credit-label;
+                    clicked => { root.act(Action.open-project); }
                 }
                 ReportButton {
                     x: parent.width - Theme.edge - self.width;

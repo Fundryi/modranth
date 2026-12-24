@@ -18,3 +18,8 @@ lto = true
 codegen-units = 1
 strip = "symbols"
 panic = "abort"
+
+[profile.release.package]
+modranth-cli = { opt-level = 3 }
+i-slint-core = { opt-level = 3 }
+i-slint-renderer-software = { opt-level = 3 }

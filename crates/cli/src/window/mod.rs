@@ -4,6 +4,7 @@ mod page;
 mod single;
 mod system;
 mod texts;
+mod world;
 
 mod ui {
     #![allow(clippy::all)]
@@ -33,6 +34,7 @@ use ui::{Action, MainWindow};
 
 const APP_ID: &str = "modranth";
 const APP_PAGE: &str = "https://modrinth.com/app";
+const PROJECT_PAGE: &str = "https://github.com/Fundryi/modranth";
 const HAND_OVER_TIME: Duration = Duration::from_secs(1);
 
 type SharedEngine = Arc<dyn Engine + Send + Sync>;
@@ -66,6 +68,9 @@ fn open(
     system::fit_screen(&ui);
     system::use_sharp_icon(&ui);
     ui.set_product(texts::product().into());
+    ui.set_credit_start(texts::CREDIT_START.into());
+    ui.set_credit_end(texts::CREDIT_END.into());
+    ui.set_credit_label(texts::CREDIT_LABEL.into());
     ui.set_report_label(texts::COPY_REPORT.into());
     ui.set_copied_label(texts::COPIED.into());
     slint::set_xdg_app_id(APP_ID).map_err(cannot_open)?;
@@ -111,6 +116,7 @@ fn open(
         move || window.close_requested()
     });
     window.load();
+    let _playing = world::play(&ui);
     ui.run().map_err(cannot_open)
 }
 
@@ -179,7 +185,10 @@ impl Window {
     }
 
     fn act(&self, action: Action) {
-        let always = matches!(action, Action::Cancel | Action::CopyReport);
+        let always = matches!(
+            action,
+            Action::Cancel | Action::CopyReport | Action::OpenProject
+        );
         if self.session().working && !always {
             return;
         }
@@ -193,11 +202,8 @@ impl Window {
                 self.show(View::Overview);
             }
             Action::Overview => self.back(),
-            Action::GetApp => {
-                if let Some(ui) = self.ui.upgrade() {
-                    ui.invoke_open_page(APP_PAGE.into());
-                }
-            }
+            Action::GetApp => self.open_page(APP_PAGE),
+            Action::OpenProject => self.open_page(PROJECT_PAGE),
             Action::ChooseApp => self.choose_app(),
             Action::OpenInstalled => self.hand_over(),
             Action::Choose => self.choose(),
@@ -218,6 +224,12 @@ impl Window {
             | Action::Uninstall
             | Action::TurnOn
             | Action::TurnOff => self.work(action),
+        }
+    }
+
+    fn open_page(&self, page: &str) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.invoke_open_page(page.into());
         }
     }
 

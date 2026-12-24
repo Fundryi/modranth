@@ -87,15 +87,20 @@ pub const OPEN_SHORT: &str = "Open the app";
 pub const CANCEL: &str = "Cancel";
 pub const BACK: &str = "Back";
 pub const CLOSE: &str = "Close";
+pub const CREDIT_START: &str = "With";
+pub const CREDIT_END: &str = "by Lynter";
+pub const CREDIT_LABEL: &str = "With love by Lynter. Opens the project on GitHub";
 pub const COPY_REPORT: &str = "Copy report";
 pub const COPIED: &str = "Copied";
 pub const TRY_AGAIN: &str = "Try again";
 
+pub const DRAWING_BEFORE: &str =
+    "Drawing of the Modrinth App with an ad, an upgrade link and a hosting button, all in orange.";
 pub const DRAWING_LEAVING: &str =
     "Drawing of the Modrinth App. Dashed lines mark what comes back without modranth.";
 
 pub fn product() -> String {
-    format!("{PRODUCT} {VERSION} \u{b7} Not made by Modrinth")
+    format!("{PRODUCT} {VERSION}")
 }
 
 pub fn cannot_open(error: &dyn Display) -> String {
@@ -109,20 +114,6 @@ pub fn drawing_outline(frame: Frame) -> &'static str {
         Frame::None => "An empty dashed outline where the Modrinth App would be.",
         Frame::Two => "Drawing of two Modrinth App windows.",
         _ => "Drawing of an empty Modrinth App window.",
-    }
-}
-
-pub fn drawing_before(preset: Preset) -> &'static str {
-    match preset {
-        Preset::NoAds => {
-            "Drawing of the Modrinth App. An ad, an upgrade link and a hosting button stand out in orange."
-        }
-        Preset::KeepAds => {
-            "Drawing of the Modrinth App. An upgrade link and a hosting button stand out in orange, the ad is grey and stays."
-        }
-        Preset::Nothing => {
-            "Drawing of the Modrinth App. The ad, the upgrade link and the hosting button are grey and stay."
-        }
     }
 }
 

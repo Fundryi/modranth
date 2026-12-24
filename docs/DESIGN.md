@@ -216,6 +216,10 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 
 `src/window` draws the window with [Slint](https://slint.dev) and needs no graphics driver. `mod.rs` decides what happens, `page.rs` what each state shows, `texts.rs` holds every word, and `ui/` the layout, the colors and the drawing of the app at the top.
 
+The drawing shows what the picked starting point gives. The first page starts with the app as Modrinth ships it, and after 1.5 seconds everything the choice removes drops out.
+
+`world.rs` plays the world behind it, 20 pictures a second. The letters of the sky are a recording of `docs/site/world/void.js`: `world/*.bin` holds the letter shapes, 256 color pairs, the first picture and then only the characters that change. The islands and the light of the crystals are pictures that glide on top. Nothing moves when the system asks for less motion, and in high contrast the world is left out.
+
 Calls to the engine run on their own thread, and only one job at a time changes something. Closing the window cancels a job that still waits or downloads; any other job finishes first. A second start brings the open window to the front, where the system allows it.
 
 ## Updates

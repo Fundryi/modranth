@@ -114,6 +114,34 @@ export component QuietButton inherits Pressable {
     }
 }
 
+export component Credit inherits Pressable {
+    in property <string> start;
+    in property <string> end;
+    property <color> ink: root.hovered ? Theme.colors.text : Theme.colors.soft-text;
+    animate ink { duration: Motion.quick; easing: Motion.ease; }
+    width: line.preferred-width;
+    height: Theme.foot-height;
+    ringed-height: Theme.small-line;
+    line := HorizontalLayout {
+        spacing: 4px;
+        SmallLabel {
+            text: root.start;
+            color: root.ink;
+        }
+        Image {
+            width: 12px;
+            source: @image-url("heart.svg");
+            colorize: Theme.high-contrast ? Theme.colors.text : #ff4b5c;
+            image-fit: contain;
+            accessible-role: none;
+        }
+        SmallLabel {
+            text: root.end;
+            color: root.ink;
+        }
+    }
+}
+
 export component ReportButton inherits Pressable {
     in property <bool> done;
     width: words.preferred-width + (root.done ? 16px : 0px);

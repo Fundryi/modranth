@@ -1,7 +1,7 @@
 import { Theme, Motion } from "theme.slint";
 
 export enum Frame { empty, none, two, app }
-export enum Offer { gone, there, kept, back }
+export enum Offer { gone, there, back }
 export enum AppButton { absent, on, off, missing }
 
 export struct Drawing {
@@ -34,12 +34,14 @@ component Fading inherits Rectangle {
 
 component Layer inherits Fading {
     in property <image> source <=> picture.source;
+    y: 0px;
     width: 100%;
-    height: 100%;
+    height: 91.37931%;
+    clip: true;
     picture := Image {
         y: root.drop;
         width: 100%;
-        height: 100%;
+        height: root.height * 232 / 212;
         opacity: root.strength;
         accessible-role: none;
     }
@@ -122,11 +124,6 @@ export component Stage inherits Rectangle {
         source: Theme.is-dark ? @image-url("drawing/dark/ad.svg") : @image-url("drawing/light/ad.svg");
     }
     Layer {
-        shown: root.drawing.ad == Offer.kept;
-        falls: root.parts-fall;
-        source: Theme.is-dark ? @image-url("drawing/dark/ad-kept.svg") : @image-url("drawing/light/ad-kept.svg");
-    }
-    Layer {
         shown: root.drawing.ad == Offer.back;
         falls: root.parts-fall;
         source: Theme.is-dark ? @image-url("drawing/dark/ad-ghost.svg") : @image-url("drawing/light/ad-ghost.svg");
@@ -137,11 +134,6 @@ export component Stage inherits Rectangle {
         source: Theme.is-dark ? @image-url("drawing/dark/upgrade.svg") : @image-url("drawing/light/upgrade.svg");
     }
     Layer {
-        shown: root.drawing.upgrade == Offer.kept;
-        falls: root.parts-fall;
-        source: Theme.is-dark ? @image-url("drawing/dark/upgrade-kept.svg") : @image-url("drawing/light/upgrade-kept.svg");
-    }
-    Layer {
         shown: root.drawing.upgrade == Offer.back;
         falls: root.parts-fall;
         source: Theme.is-dark ? @image-url("drawing/dark/upgrade-ghost.svg") : @image-url("drawing/light/upgrade-ghost.svg");
@@ -150,11 +142,6 @@ export component Stage inherits Rectangle {
         shown: root.drawing.hosting == Offer.there;
         falls: root.parts-fall;
         source: Theme.is-dark ? @image-url("drawing/dark/hosting.svg") : @image-url("drawing/light/hosting.svg");
-    }
-    Layer {
-        shown: root.drawing.hosting == Offer.kept;
-        falls: root.parts-fall;
-        source: Theme.is-dark ? @image-url("drawing/dark/hosting-kept.svg") : @image-url("drawing/light/hosting-kept.svg");
     }
     Layer {
         shown: root.drawing.hosting == Offer.back;

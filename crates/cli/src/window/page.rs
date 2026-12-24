@@ -57,6 +57,7 @@ fn overview(session: &Session, state: &State) -> Page {
                 text: texts::ABSENT_HELP.into(),
                 zone: Zone::Cards,
                 choices: list(Preset::ALL.map(starting_point)),
+                parts_fall: true,
                 main: press((texts::INSTALL, Action::Install)),
                 ..Page::default()
             };
@@ -238,6 +239,7 @@ fn working(session: &Session, action: Action, steps: &[Step]) -> Page {
         );
     let picture = match &session.state {
         Some(state) if action == Action::Uninstall => leaving(state),
+        Some(state) if state.health == Health::Absent => after(preset_of(session), AppButton::On),
         _ => current(session),
     };
     let page = if last == Some(Step::WaitingForApp) && !stopping {
@@ -457,7 +459,7 @@ fn drawn_as(preset: Preset) -> Preset {
 
 fn before(preset: Preset, button: AppButton) -> Drawing {
     let preset = drawn_as(preset);
-    app(preset, Offer::There, button, texts::drawing_before(preset))
+    app(preset, Offer::There, button, texts::DRAWING_BEFORE)
 }
 
 fn after(preset: Preset, button: AppButton) -> Drawing {
@@ -468,8 +470,8 @@ fn after(preset: Preset, button: AppButton) -> Drawing {
 fn app(preset: Preset, taken_out: Offer, button: AppButton, words: &str) -> Drawing {
     let (ad, others) = match preset {
         Preset::NoAds => (taken_out, taken_out),
-        Preset::KeepAds => (Offer::Kept, taken_out),
-        Preset::Nothing => (Offer::Kept, Offer::Kept),
+        Preset::KeepAds => (Offer::There, taken_out),
+        Preset::Nothing => (Offer::There, Offer::There),
     };
     Drawing {
         frame: Frame::App,
@@ -512,7 +514,7 @@ fn starting_point(preset: Preset) -> Choice {
     Choice {
         title: title.into(),
         detail: detail.into(),
-        drawing: before(preset, AppButton::Absent),
+        drawing: after(preset, AppButton::On),
     }
 }
 

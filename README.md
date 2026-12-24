@@ -55,7 +55,7 @@ You need the Modrinth App, installed the normal way.
 2. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If the window says **Close the Modrinth App**, do that, and it goes on by itself.
 3. Click **Open the Modrinth App**. You can delete the downloaded file.
 
-<img src="docs/images/installer.webp" width="642" alt="The modranth window on Windows. A drawing of the Modrinth App marks the ad, the upgrade link and the hosting button in orange. Below it are the choices Default, Default, with ads and Everything off, and the Install button">
+<img src="docs/images/installer.webp" width="642" alt="The modranth window on Windows. At the top a drawing of the Modrinth App without ads, in front of floating islands in the End. Below it are the choices Default, Default, with ads and Everything off, and the Install button">
 
 ### Linux
 
