@@ -91,7 +91,7 @@ crates=$(cargo tree --locked --target aarch64-apple-darwin -e normal --prefix no
 } > "$parts/LICENSES.txt"
 
 export MODRANTH_PARTS=$parts
-app=$target_dir/modranth.app
+app=$target_dir/Modranth.app
 file=$app/Contents/MacOS/modranth
 archive=$root/release/modranth-macos.zip
 rm -rf "$app"

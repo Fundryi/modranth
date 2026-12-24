@@ -30,7 +30,7 @@ const APP_IDENTIFIER: &str = "ModrinthApp";
 const BINARY: &str = "Contents/MacOS/Modrinth App";
 const PROGRAM_IN_BUNDLE: &str = "Contents/MacOS/modranth";
 const OPENED_BUNDLE: &str = "MODRANTH_OPENED_APP";
-const PROGRAM_IN_ASSET: &str = "modranth.app/Contents/MacOS/modranth";
+const PROGRAM_IN_ASSET: &str = "Modranth.app/Contents/MacOS/modranth";
 
 pub fn check_user() -> Result<(), Failure> {
     unsafe extern "C" {
