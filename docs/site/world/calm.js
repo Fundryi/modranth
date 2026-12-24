@@ -30,7 +30,23 @@ vec2 cell(vec2 p){
   vec2 s=vec2(3,1.7321),a=floor(p/s+.5)*s,b=(floor(p/s)+.5)*s;
   return dot(p-a,p-a)<dot(p-b,p-b)?a:b;
 }
-vec3 scene(vec2 p,ivec2 id,float room){
+float ember(vec2 v,vec2 size){
+  float best=0.;
+  for(int k=0;k<min(3,uGrid.x);k++){
+    float side=k==0?26.:k==1?38.:52.,up=k==0?34.:k==1?25.:17.,seed=float(k)*57.;
+    vec2 q=v+vec2(0,uTime*up),c=floor(q/side);
+    float h=hash(c+seed+11.);
+    vec2 at=(c+.3+.4*vec2(hash(c+seed+3.),hash(c+seed+8.)))*side;
+    at-=vec2(0,uTime*up);
+    at.x+=side*.2*sin(uTime*(.7+h*1.6)+h*40.);
+    float lot=.40*smoothstep(10.,190.,at.y)*(1.-smoothstep(285.,330.,at.y)),wide=at.x/(58.+.42*max(280.-at.y,0.));
+    lot*=exp(-wide*wide)*(1.-.8*smoothstep(26.,14.,abs(at.x))*smoothstep(150.,170.,at.y));
+    vec2 d=abs(at-v)/size;
+    if(h<lot&&d.x<.5&&d.y<.5)best=max(best,smoothstep(0.,.1,lot-h)*(.62+.38*sin(uTime*(2.+h*3.)+h*90.)));
+  }
+  return best;
+}
+vec3 rock(vec2 p,ivec2 id){
   float W=uView.x,s=min(uView.w/400.,(W-60.)/440.);
   vec2 v=(p-vec2(max(.45*W,W-430.*s),0))/s;
   vec3 o=vec3(0,9.5,-22),d=vec3(v.x,-v.y-114.,1000.)/1000.,n=vec3(0,1,0),c,m,bk;
@@ -49,13 +65,13 @@ vec3 scene(vec2 p,ivec2 id,float room){
   vec3 f=o+d*F;
   float w=.72+.3*(noise(vec2(f.y*.7,3.))-.5)+.5*smoothstep(1.2,0.,f.y);
   if(F<T&&f.y>0.&&f.y<3.1&&abs(f.x)<w){
-    float k=abs(f.x)/w,line=noise(vec2(f.x*4.6,f.y*.34+9.))*.65+noise(vec2(f.x*9.,f.y*.8))*.35;
-    return heat((1.1+3.4*smoothstep(.34,.74,line))*(1.-.62*k*k)+1.6*exp(-f.y*1.6)+.8*smoothstep(2.4,3.1,f.y));
+    float k=abs(f.x)/w,line=noise(vec2(f.x*4.6,(f.y+uTime*.95)*.95+9.))*.62+noise(vec2(f.x*9.,(f.y+uTime*1.3)*1.7))*.38;
+    return heat((.45+4.*smoothstep(.36,.68,line))*(1.-.62*k*k)+1.6*exp(-f.y*1.6)+.8*smoothstep(2.4,3.1,f.y));
   }
   if(pool<T&&pool>0.){
     vec3 q=o+d*pool;
     if(q.z<6.){
-      float a=noise(q.xz*vec2(.9,1.5)+5.),b=noise(q.xz*vec2(2.1,3.4)+a*2.),near=exp(-length((q.xz-vec2(0,2.7))*vec2(.55,.8))*.62);
+      float a=noise(q.xz*vec2(.9,1.5)+vec2(5.,5.+uTime*.22)),b=noise(q.xz*vec2(2.1,3.4)+a*2.+vec2(0.,uTime*.4)),near=exp(-length((q.xz-vec2(0,2.7))*vec2(.55,.8))*.62);
       float vein=smoothstep(.20,.02,abs(a*.6+b*.4-.5)),plate=smoothstep(.45,.75,b)*(1.-near);
       return heat(.55+2.9*near+1.5*vein*(1.-.5*plate)-.35*plate);
     }
@@ -79,7 +95,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
       vec3 g=q+n*.08+to*D*float(j)/12.;
       if(tall(cell(g.xz))>g.y)open-=.24;
     }
-    warm+=heat(1.3)*max(dot(n,to)+.10,0.)*max(open,0.)*13./(12.+D*D);
+    warm+=heat(1.3+.16*sin(uTime*1.1+float(i)*2.)+.08*sin(uTime*2.3+float(i)))*max(dot(n,to)+.10,0.)*max(open,0.)*13./(12.+D*D);
   }
   vec3 a=c_rock*(.75+.5*e)*mix(1.,grit(u),.6);
   float cool=.13+2.6*pow(max(dot(n,normalize(vec3(-.74,.60,-.16))),0.),1.2),low=exp(-q.y*.8)*exp(-max(length(q.xz*vec2(.8,1.))-4.,0.)*.7);
@@ -89,6 +105,14 @@ vec3 scene(vec2 p,ivec2 id,float room){
   c+=(a*c_day*.7+warm*.22)*line+heat(low*.55)*(1.-up);
   c*=mix(1.,.45+.55*smoothstep(-.2,2.6,q.y),(1.-up)*(1.-min(low*3.,1.))*(1.-uDay));
   return mix(c,heat(.35)*exp(-abs(q.x)*.22),clamp((q.z-1.)*.035,0.,.3));
+}
+vec3 scene(vec2 p,ivec2 id,float room){
+  float W=uView.x,s=min(uView.w/400.,(W-60.)/440.);
+  vec2 mid=p+(vec2(id/ivec2(2,3))+.5-(vec2(id)+uJitter)/vec2(2,3))*uCell.xy;
+  vec3 c=rock(p,id);
+  float e=ember((mid-vec2(max(.45*W,W-430.*s),0))/s,uCell.xy/s);
+  if(e>.05){c=mix(c,mix(c_core*1.5,c_glow*.8,uDay),min(e*1.2,1.));spark=max(spark,.25+.75*e);}
+  return c;
 }
 `
   const STONE = PRISM + `
@@ -208,5 +232,5 @@ dracula 1.25 f4eefa 857eb4 b4a8e0 4a4068 6c70ff e080ff ffb06c
 gruvbox-dark 1.3 f8f0e0 8f7c68 d4b496 564636 5c88d8 d090c0 ffa020
 catppuccin-mocha 1.25 f3f0f8 7f7ca6 b8b0dc 484668 5c80ff cba6f7 fab387
 cherry-grove 1.3 f9eff4 8f7c90 d0b4cc 54405a a890f0 ff90c4 ffb070`)
-  createWorld.scenes.stone.sparkles = true
+  createWorld.scenes.basalt.sparkles = createWorld.scenes.stone.sparkles = true
 }
