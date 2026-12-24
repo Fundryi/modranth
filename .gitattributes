@@ -3,3 +3,5 @@
 *.webp binary
 *.ico binary
 *.icns binary
+*.woff2 binary
+*.mp4 binary

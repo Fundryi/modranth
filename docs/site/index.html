@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>modranth: remove the ads from the Modrinth App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="modranth is a free add-on that removes the ads from the Modrinth App. It also adds 39 themes, quick search and a dependency graph. For Windows and Linux.">
+<link rel="canonical" href="https://modranth.fundryi.de/">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="modranth">
+<meta property="og:url" content="https://modranth.fundryi.de/">
+<meta property="og:title" content="The Modrinth App without the ads">
+<meta property="og:description" content="modranth is an add-on, not a fork. You keep the Modrinth App you have, and every feature has its own switch.">
+<meta property="og:image" content="https://modranth.fundryi.de/images/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Modrinth App without the ads. Below it the app, whose ad is breaking into small characters.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="images/touch-icon.png">
+<link rel="preload" href="fonts/SchibstedGrotesk-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/SchibstedGrotesk-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app/app.css">
+<script src="flag.js"></script>
+<script src="app/app.js" defer></script>
+<script src="world/world.js" defer></script>
+<script src="world/fire.js" defer></script>
+<script src="world/calm.js" defer></script>
+<script src="world/surface.js" defer></script>
+<script src="world/void.js" defer></script>
+<script src="site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://modranth.fundryi.de/#site",
+      "url": "https://modranth.fundryi.de/",
+      "name": "modranth",
+      "alternateName": "modranth for the Modrinth App",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://modranth.fundryi.de/#app",
+      "name": "modranth",
+      "description": "An add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds themes, quick search and a dependency graph. Not made by Modrinth.",
+      "url": "https://modranth.fundryi.de/",
+      "image": "https://modranth.fundryi.de/images/share.png",
+      "screenshot": "https://modranth.fundryi.de/images/app.webp",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 11, Linux",
+      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell"],
+      "softwareRequirements": "Modrinth App",
+      "downloadUrl": "https://github.com/Fundryi/modranth/releases/latest",
+      "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": "https://github.com/Fundryi/modranth"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+
+<header class="top"><div class="frame">
+  <a class="brand" href="/" aria-label="modranth">
+    <svg class="brand-mark" viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="21.75"/><path d="M25.125 27.75H55.643a11.25 11.25 0 0 0 0 6.75H25.125a3.375 3.375 0 0 1 0-6.75zM58.5 31.125a7.875 7.875 0 1 1 15.75 0a7.875 7.875 0 1 1-15.75 0zM70.875 44.625H40.357a11.25 11.25 0 0 1 0 6.75H70.875a3.375 3.375 0 0 0 0-6.75zM21.75 48a7.875 7.875 0 1 1 15.75 0a7.875 7.875 0 1 1-15.75 0zM25.125 61.5H55.643a11.25 11.25 0 0 0 0 6.75H25.125a3.375 3.375 0 0 1 0-6.75zM58.5 64.875a7.875 7.875 0 1 1 15.75 0a7.875 7.875 0 1 1-15.75 0z"/></svg>
+    <span class="brand-name">modranth</span>
+  </a>
+  <nav aria-label="Page">
+    <a href="#install">Install</a>
+    <a href="#safe">Is it safe?</a>
+    <a href="#questions">Questions</a>
+    <a href="https://github.com/Fundryi/modranth">GitHub</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<section class="hero" data-scene="fire"><div class="frame">
+  <div class="intro">
+    <div class="say">
+      <h1>The Modrinth App without the ads</h1>
+      <p class="lead">modranth is an add-on, not a fork. You keep the app you have, and modranth stays when the app updates itself.</p>
+    </div>
+    <div class="get">
+      <ul id="get">
+        <li data-system="windows"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Windows</a></li>
+        <li data-system="linux"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux</a></li>
+        <li data-system="linux-arm"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux on ARM</a></li>
+      </ul>
+      <script src="system.js"></script>
+      <p class="fine">Free and open source. Not made by Modrinth.</p>
+    </div>
+  </div>
+
+  <h2 class="sr">Try the switches</h2>
+  <div class="console" id="try">
+    <div class="stick">
+    <div class="stage">
+      <img class="still" src="images/app.webp" width="1280" height="800" alt="The Modrinth App with modranth: no ad, and the filters use the whole sidebar.">
+      <div class="app" id="app" role="img" aria-label="A copy of the Modrinth App. The switches next to it change it the way modranth does."></div>
+    </div>
+
+    <p class="status" aria-live="polite"><span id="status">These are modranth's switches. Flip one and watch the app.</span></p>
+    </div>
+
+    <div class="rail" role="group" aria-label="The switches of modranth">
+      <div class="starts" role="group" aria-label="Starting points">
+        <button type="button" data-start="default" aria-pressed="false" title="Default">Default</button>
+        <button type="button" data-start="ads" aria-pressed="false" title="Default, with ads">With ads</button>
+        <button type="button" data-start="off" aria-pressed="true" title="Everything off">Everything off</button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-ads">
+        <p class="label" id="g-ads">Ads and offers</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="ads"><span>Remove ads</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="plus-upsell"><span>Remove Modrinth+</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="hosting-promo"><span>Remove Hosting</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="news"><span>Remove news</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-look">
+        <p class="label" id="g-look">Look</p>
+        <div class="themes" role="radiogroup" aria-label="Theme">
+          <button type="button" role="radio" aria-checked="true" data-theme="app" title="App theme"></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-theme="nord" title="Nord"></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-theme="dracula" title="Dracula"></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-theme="gruvbox-dark" title="Gruvbox Dark"></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-theme="catppuccin-mocha" title="Catppuccin Mocha"></button>
+          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-theme="cherry-grove" title="Cherry Grove"></button>
+        </div>
+        <p class="theme-name"><span id="theme-name">App theme</span><span>6 of 39 themes</span></p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="gallery-background"><span>Gallery image</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-project">
+        <p class="label" id="g-project">Project pages</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="dependencies"><span>Dependencies</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="activity"><span>Release activity</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-extras">
+        <p class="label" id="g-extras">Extras</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="quick-search"><span>Quick search</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="snow"><span>Snowfall</span><i></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="under pane">
+    <p>The app here is a copy, drawn for this page. Nothing you flip changes your PC. The real one is in <a href="demo.mp4">this film</a>, 12 seconds without sound.</p>
+    <p>modranth has 16 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod's code.</p>
+  </div>
+</div></section>
+
+<section class="band calm" id="keep" data-scene="basalt"><div class="sec frame">
+  <div class="left"><h2>You can keep the ads</h2><div class="art"></div></div>
+  <div class="sec-body">
+    <p class="big">Mod authors earn money with them: Modrinth gives <a href="https://modrinth.com/legal/cmp-info">75% of its ad money</a> to the people who make the projects.</p>
+    <p>If you want to keep supporting them that way, leave the ads on and use the rest of modranth. On Linux the app has no paid ads, only a picture for Modrinth's own servers in that place. Keeping it earns mod authors nothing.</p>
+    <p>modranth asks you once, when you install it. You can change your mind later, one feature at a time.</p>
+    <ul class="ways">
+      <li><button type="button" data-start="default"><svg class="way-mark way-all" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 11H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 18H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z"/></svg><b>Default</b><span>No ads, offers, surveys or news. Most extras are on.</span><em>Show it</em></button></li>
+      <li><button type="button" data-start="ads"><svg class="way-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="dim" d="M21 4H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0z"/><path d="M3 11H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 18H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z"/></svg><b>Default, with ads</b><span>The same, but the ads stay.</span><em>Show it</em></button></li>
+      <li><button type="button" data-start="off"><svg class="way-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="dim" d="M21 4H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM21 11H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM21 18H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z"/></svg><b>Everything off</b><span>The app stays as it is, plus one button for modranth. You switch on what you want.</span><em>Show it</em></button></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band open" id="install" data-scene="surface"><div class="sec frame">
+  <div class="pane sec-body">
+    <h2>Install modranth</h2>
+    <p class="big">You need the <a href="https://modrinth.com/app">Modrinth App</a>, installed the normal way.</p>
+    <div class="install">
+      <ol class="steps">
+        <li><b>Download and open it</b><span>Windows will warn you, because modranth is not signed. Below is what to click.</span></li>
+        <li><b>Pick how to start</b><span>Default, Default with ads, or Everything off. Then click Install.</span></li>
+        <li><b>Open the Modrinth App</b><span>The modranth button is above the settings gear.</span></li>
+      </ol>
+      <img class="installer" src="images/installer.webp" width="880" height="770" loading="lazy" alt="The window of modranth with the three starting points and the Install button.">
+    </div>
+    <div class="systems">
+      <div>
+        <h3>Windows</h3>
+        <p><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">modranth-windows.exe</a>, for x64 and ARM</p>
+        <p>When Windows says "Windows protected your PC", click More info, then Run anyway. Don't start it as administrator. With Smart App Control on, or in evaluation mode, modranth does not install. Windows 10 is not tested.</p>
+      </div>
+      <div>
+        <h3>Linux</h3>
+        <p><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz">modranth-linux-x64.tar.gz</a> or <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz">modranth-linux-arm64.tar.gz</a></p>
+        <p>Unpack it and double-click the program. From then on, start the app from the menu. Started from a terminal or by double-clicking the AppImage, it runs without modranth.</p>
+      </div>
+      <div>
+        <h3>macOS</h3>
+        <p>Not ready yet</p>
+        <p>modranth for Mac comes in a later version.</p>
+      </div>
+    </div>
+    <p class="more"><a href="https://github.com/Fundryi/modranth#install">Every step in detail</a> is in the readme on GitHub.</p>
+  </div>
+</div></section>
+
+<section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
+  <div class="left"><h2>Is modranth safe?</h2><div class="art"></div></div>
+  <div class="sec-body">
+    <p class="big">modranth loads its own code into an app that knows your login, so you should ask.</p>
+    <dl class="facts">
+      <div><dt>What it changes</dt><dd>On Windows and Linux the app's own files stay as they are, and modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app's folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command.</dd></div>
+      <div><dt>What it never touches</dt><dd>Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, the notification bell and "Follow and save", and only when you click.</dd></div>
+      <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new modranth and installs it. You can switch that off. Some features load project data and pictures from Modrinth, and Quick search sends what you type there. There is no telemetry.</dd></div>
+      <div><dt>What you have to trust</dt><dd>The script runs inside the app's page, so it could reach your login. modranth's code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<div class="band open end" data-scene="void">
+<section class="sec frame" id="questions">
+  <div class="pane sec-body faq">
+    <h2>Questions</h2>
+    <details><summary>How do I remove the ads from the Modrinth App?</summary><p>Install modranth and pick Default. The next time the app opens, the ads are gone and the sidebar uses the space. Modrinth's own paid plan, Modrinth+, removes them too.</p></details>
+    <details><summary>Can I change the theme of the Modrinth App?</summary><p>With modranth, yes. It has 39 themes, among them Nord, Dracula, Gruvbox, Catppuccin and Cherry Grove, and you can pick your own accent color.</p></details>
+    <details><summary>Do I need another launcher?</summary><p>No. modranth works inside the Modrinth App you already have. Your account, your instances and the app's updates stay.</p></details>
+    <details><summary>What happens when the Modrinth App updates?</summary><p>modranth checks the new version at the next start and carries on. If the update changed something a feature needs, only that feature switches off, and modranth tells you.</p></details>
+    <details><summary>How do I get rid of modranth?</summary><p>Open modranth from the Start menu, or the app menu on Linux, and click Uninstall. Turn off keeps it installed, but the app starts without it.</p></details>
+    <details><summary>Does it block the ads on the Modrinth website?</summary><p>No. It works only in the app.</p></details>
+    <details><summary>Is Modrinth okay with this?</summary><p>We don't know. Modrinth's <a href="https://modrinth.com/legal/terms">terms</a> forbid software that "interferes with the proper working of the Service", and they don't say whether hiding an ad in the app counts. modranth changes only what your own app shows you. It does not pretend that you have Modrinth+.</p></details>
+    <details><summary>The app does not start properly any more</summary><p>Open modranth and click Turn off. If the app is fine then, it was us: click Copy report and paste it into <a href="https://github.com/Fundryi/modranth/issues/new/choose">a new issue</a>. Please tell us, not Modrinth.</p></details>
+    <details><summary>Why is it called modranth?</summary><p>It is "mod rant" with an h on the end. The rant was about the ads.</p></details>
+  </div>
+</section>
+
+<section class="pane last frame">
+  <svg class="last-mark" viewBox="0 0 140 132" aria-hidden="true"><path d="M9 12H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 21a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM131 57H49.618a30 30 0 0 1 0 18H131a9 9 0 0 0 0-18zM0 66a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM9 102H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 111a21 21 0 1 1 42 0a21 21 0 1 1-42 0z"/></svg>
+  <div class="last-say">
+    <h2>The Modrinth App without the ads</h2>
+    <p>Free and open source. Not made by Modrinth.</p>
+  </div>
+  <ul class="last-get">
+    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">Windows</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz">Linux</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz">Linux on ARM</a></li>
+  </ul>
+</section>
+</div>
+</main>
+
+<footer class="foot"><div class="frame">
+  <p>modranth is not made by, connected to or endorsed by Modrinth.</p>
+  <ul>
+    <li><a href="https://github.com/Fundryi/modranth">Source</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/releases">Releases</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/blob/main/CHANGELOG.md">Changelog</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/issues">Issues</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">Security</a></li>
+    <li><a href="https://github.com/Fundryi/modranth/blob/main/LICENSE">License</a></li>
+    <li><a href="NOTICE.txt">Used here</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

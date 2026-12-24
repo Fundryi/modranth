@@ -9,14 +9,14 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 | `crates/` | Rust: the installer and the hook per platform |
 | `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/` |
 | `scripts/` | Building the program |
-| `docs/` | How it works (`DESIGN.md`) and the pictures of the readme |
+| `docs/` | How it works (`DESIGN.md`), the pictures of the readme (`images/`) and the website (`site/`) |
 | `.github/` | Issue forms, security policy and the pull request template. No workflows: every check and build runs locally |
 
 Not in Git: `release/` (only the finished programs, one file per system and processor, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
 
 ## What belongs in this repository
 
-Only what someone needs to use, build or change modranth: source, build scripts, README, contributor guide, design, issue forms, checks, pictures of the readme, licence texts. Research, plans, test records, prototypes, maintenance tools and notes stay local in `.local/`, which is never committed.
+Only what someone needs to use, build or change modranth: source, build scripts, README, contributor guide, design, issue forms, checks, pictures of the readme, the website, licence texts. Research, plans, test records, prototypes, maintenance tools and notes stay local in `.local/`, which is never committed.
 
 Treat every tracked file as published.
 

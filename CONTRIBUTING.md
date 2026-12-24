@@ -15,6 +15,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `crates/hook-core/` | What the three libraries share |
 | `scripts/` | Building the program |
 | `docs/` | [How it works inside](docs/DESIGN.md), and the pictures of the readme |
+| `docs/site/` | [The website](https://modranth.fundryi.de/), plain HTML and CSS |
 
 Building creates more folders: `release/` with the finished program, and `target/`, `web/node_modules/` and `web/dist/`. Git ignores them, and you can delete them at any time.
 

@@ -7,7 +7,7 @@
 
 <div align="center">
 
-**An add-on for the Modrinth App, the launcher for Minecraft mods. It takes out the ads and adds a few things that were missing.**
+**An add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds a few things that were missing.**
 
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
@@ -19,7 +19,7 @@ Not made by Modrinth.
 [![Release](https://img.shields.io/github/v/release/Fundryi/modranth)](https://github.com/Fundryi/modranth/releases/latest)
 [![License](https://img.shields.io/github/license/Fundryi/modranth)](LICENSE)
 
-[Keep the ads?](#you-can-keep-the-ads) · [Install](#install) · [Features](#features) · [Is it safe?](#is-it-safe) · [FAQ](#faq)
+[Website](https://modranth.fundryi.de/) · [Keep the ads?](#you-can-keep-the-ads) · [Install](#install) · [Features](#features) · [Is it safe?](#is-it-safe) · [FAQ](#faq)
 
 </div>
 
