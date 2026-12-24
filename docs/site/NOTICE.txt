@@ -11,10 +11,18 @@ and so is the ad.
 The projects shown in it are real, with their names, short descriptions,
 numbers and icons as on Modrinth in December 2026. They belong to their authors,
 who have nothing to do with modranth: Fabric API, Sodium, Iris Shaders,
-Entity Culling, Fabulously Optimized (also its gallery picture and the picture of
-its description), the 46 mods in its dependency graph, each named there, Create,
-Create: Steam 'n' Rails, Create Crafts & Additions, Create: Copycats+, Create
-Fabric and Create Aeronautics.
+Entity Culling, Fabulously Optimized, the 46 mods in its dependency graph, each
+named there, Create, Create: Steam 'n' Rails, Create Crafts & Additions, Create:
+Copycats+, Create Fabric and Create Aeronautics.
+
+Fabulously Optimized (https://modrinth.com/modpack/fabulously-optimized)
+  Description text: Copyright 2020-2026 Fabulously Optimized Authors,
+  BSD 3-Clause License: app/fabulously-optimized-LICENSE.txt
+  Gallery picture: by ThePumpkinPigs
+
+The film demo.mp4 shows the real app with BetterEnd
+(https://modrinth.com/mod/betterend, MIT License), the mods in its dependency
+graph and the projects in its search. They belong to their authors too.
 
 Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
   Copyright 2023 The Schibsted-Grotesk Project Authors
