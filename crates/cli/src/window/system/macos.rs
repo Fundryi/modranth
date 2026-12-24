@@ -23,6 +23,14 @@ pub fn apply_look(_ui: &MainWindow) {
     Timer::single_shot(Duration::ZERO, || unsafe { close_window_on_quit() });
 }
 
+pub fn leave_dock() {
+    const ACCESSORY: isize = 1;
+    unsafe {
+        let app = get(class(c"NSApplication"), c"sharedApplication");
+        at_index(app, c"setActivationPolicy:", ACCESSORY);
+    }
+}
+
 fn class(name: &CStr) -> Object {
     unsafe { objc_getClass(name.as_ptr()) }
 }

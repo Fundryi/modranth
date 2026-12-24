@@ -62,7 +62,25 @@ pub fn window_command(program: &Path) -> Command {
 }
 
 #[cfg(not(target_os = "macos"))]
+pub fn silent_command(program: &Path) -> Command {
+    hidden_command(program)
+}
+
+#[cfg(not(target_os = "macos"))]
 pub fn continue_as_installed(_home: &Path, _ask_uninstall: bool) {}
+
+#[cfg(not(any(target_os = "macos", test)))]
+pub fn remember_own_program() {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn program_is_whole(_program: &Path) -> bool {
+    true
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn place_program(program: &Path, data: &[u8]) -> Result<(), Failure> {
+    crate::files::replace_program(program, data)
+}
 
 #[cfg(not(target_os = "linux"))]
 pub fn clean_up(_record: Option<&serde_json::Value>, _dry_run: bool) -> Vec<String> {

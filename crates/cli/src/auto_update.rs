@@ -26,7 +26,11 @@ pub fn run_hidden_command() -> Option<ExitCode> {
     let command = std::env::args_os().nth(1)?;
     let (work, limit): (fn() -> Result<(), Failure>, _) = match command.to_str()? {
         SELF_UPDATE_COMMAND => (look, LOOK_LIMIT),
-        PLACE_COMMAND => (place, PLACE_LIMIT),
+        PLACE_COMMAND => {
+            #[cfg(target_os = "macos")]
+            crate::window::leave_dock();
+            (place, PLACE_LIMIT)
+        }
         _ => return None,
     };
     thread::spawn(move || {
@@ -129,7 +133,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
     if !auto_update_is_on(home) {
         return Err(stopped());
     }
-    let status = platform::hidden_command(&program)
+    let status = platform::silent_command(&program)
         .arg(PLACE_COMMAND)
         .status()
         .at("start", &program)?;

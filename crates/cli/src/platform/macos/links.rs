@@ -1,22 +1,21 @@
-use std::ffi::{CString, c_char, c_int};
 use std::fs::{self, File};
-use std::io;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use hook_core::PROGRAM_BUNDLE;
 use serde_json::{Value, json};
 
-use super::{BINARY, HOOK_FILE, found_apps, info, macho, running};
+use super::{BINARY, HOOK_FILE, bundle, found_apps, info, macho, running, window_command};
 use crate::Options;
 use crate::auto_update;
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
-use crate::platform::{Unlinked, hidden_command};
+use crate::platform::{PROGRAM_FILE, Unlinked, hidden_command};
 use crate::record::Record;
 
 const CONTENTS: &str = "Contents";
 const STAGE: &str = "stage";
+const ASIDE: &str = "aside";
 const NOT_FOUND: &str = "The app was not found. If you moved or renamed it, replace it with the one kept here.\n\
      If you deleted it, delete the one kept here too.";
 const OTHER_VERSION: &str = "Your app has another version than the one kept here. Install the app again from\n\
@@ -111,6 +110,10 @@ impl Links {
         &[]
     }
 
+    pub fn is_left_out(&self) -> bool {
+        self.part.action == Action::Place && self.unfinished.is_none()
+    }
+
     pub fn record(&self) -> Value {
         json!({ "app": self.app.to_string_lossy() })
     }
@@ -130,6 +133,7 @@ impl Links {
         for path in files {
             let _ = fs::remove_file(path);
         }
+        let _ = fs::remove_dir_all(home.join(PROGRAM_BUNDLE));
         let stage = home.join(STAGE);
         if is_genuine(&stage).is_ok_and(|genuine| !genuine) {
             let _ = fs::remove_dir_all(&stage);
@@ -140,6 +144,15 @@ impl Links {
 }
 
 pub fn app_updated(options: &Options) -> Result<(), Failure> {
+    link_updated(options).inspect_err(|failure| {
+        let home = &options.home;
+        let text = failure.message.replace('\n', " ");
+        hook_core::log_step(Some(home), "modranth", &format!("app_updated {text}"));
+        let _ = window_command(&home.join(PROGRAM_FILE)).status();
+    })
+}
+
+fn link_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
     let end = Instant::now() + TURN_LIMIT;
     let turn = auto_update::wait_for_turn(home, &|| Instant::now() >= end);
@@ -163,6 +176,23 @@ pub fn app_updated(options: &Options) -> Result<(), Failure> {
         link(&record.app, &record.app, home, &library)?;
     }
     Ok(())
+}
+
+pub fn finish_move(home: &Path) {
+    let aside = home.join(ASIDE);
+    if !aside.exists() {
+        return;
+    }
+    let stage = home.join(STAGE);
+    match Record::read(home) {
+        Some(record) if !record.app.exists() => {
+            let _ = fs::rename(&aside, &record.app);
+        }
+        _ if !stage.exists() => {
+            let _ = fs::rename(&aside, &stage);
+        }
+        _ => {}
+    }
 }
 
 pub fn take_out(
@@ -205,7 +235,7 @@ pub fn take_out(
             let fits = has_stock_of(app, home)?;
             if fits {
                 if !dry_run {
-                    exchange(&stock.join(CONTENTS), &app.join(CONTENTS))?;
+                    exchange(&stock, app, home)?;
                 }
                 done.lines.push(format!("the link in {}", app.display()));
             }
@@ -220,7 +250,7 @@ pub fn take_out(
     if let Some(why) = why {
         let has_stock = stock.exists() && is_genuine(&stock)?;
         if has_stock && !dry_run {
-            remove_folder(&original)?;
+            bundle::remove(&original)?;
             fs::rename(&stock, &original).at("write", &original)?;
         }
         if has_stock || original.exists() {
@@ -239,6 +269,7 @@ pub fn take_out(
         }
     }
     let mut unneeded = vec![home.join(STAGE)];
+    unneeded.extend(bundle::leftovers(home));
     if !done.keeps_original {
         unneeded.push(stock);
         if why.is_none() {
@@ -363,26 +394,25 @@ fn rescue_stock(home: &Path) -> Result<(), Failure> {
         return Ok(());
     }
     if !is_genuine(&stage)? {
-        return remove_folder(&stage);
+        return bundle::remove(&stage);
     }
     let stock = home.join(STOCK);
-    remove_folder(&stock)?;
+    bundle::remove(&stock)?;
     fs::rename(&stage, &stock).at("write", &stock)
 }
 
 fn link(source: &Path, app: &Path, home: &Path, library: &Path) -> Result<(), Failure> {
     rescue_stock(home)?;
     let stage = home.join(STAGE);
-    let result = prepare(source, &stage, library)
-        .and_then(|()| exchange(&stage.join(CONTENTS), &app.join(CONTENTS)));
+    let result = prepare(source, &stage, library).and_then(|()| exchange(&stage, app, home));
     if result.is_ok() && source == app {
         let stock = home.join(STOCK);
         let kept =
-            remove_folder(&stock).and_then(|()| fs::rename(&stage, &stock).at("write", &stock));
+            bundle::remove(&stock).and_then(|()| fs::rename(&stage, &stock).at("write", &stock));
         if kept.is_ok() {
             return kept;
         }
-        exchange(&stage.join(CONTENTS), &app.join(CONTENTS))?;
+        exchange(&stage, app, home)?;
         let _ = fs::remove_dir_all(&stage);
         return kept;
     }
@@ -392,6 +422,9 @@ fn link(source: &Path, app: &Path, home: &Path, library: &Path) -> Result<(), Fa
 
 fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
     fs::create_dir_all(stage).at("create", stage)?;
+    fs::metadata(source)
+        .and_then(|folder| fs::set_permissions(stage, folder.permissions()))
+        .at("write", stage)?;
     let copied = hidden_command("/bin/cp")
         .arg("-cRp")
         .args([source.join(CONTENTS), stage.join(CONTENTS)])
@@ -445,7 +478,7 @@ fn sync_files(folder: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn codesign(arguments: &[&str], bundle: &Path) -> Result<Result<(), String>, Failure> {
+pub(super) fn codesign(arguments: &[&str], bundle: &Path) -> Result<Result<(), String>, Failure> {
     let program = Path::new("/usr/bin/codesign");
     let output = hidden_command(program)
         .args(arguments)
@@ -459,28 +492,14 @@ fn codesign(arguments: &[&str], bundle: &Path) -> Result<Result<(), String>, Fai
     })
 }
 
-fn remove_folder(folder: &Path) -> Result<(), Failure> {
-    match fs::remove_dir_all(folder) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(Failure::io("delete", folder, e)),
-        _ => Ok(()),
-    }
-}
-
-fn exchange(ours: &Path, theirs: &Path) -> Result<(), Failure> {
-    unsafe extern "C" {
-        fn renamex_np(from: *const c_char, to: *const c_char, flags: u32) -> c_int;
-    }
-    const RENAME_SWAP: u32 = 2;
+fn exchange(ours: &Path, app: &Path, home: &Path) -> Result<(), Failure> {
     const NOT_PERMITTED: i32 = 1;
     const OTHER_OWNER: i32 = 13;
     const OTHER_DISK: i32 = 18;
-    let path = |path: &Path| CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other);
-    let from = path(ours).at("read", ours)?;
-    let to = path(theirs).at("read", theirs)?;
-    if unsafe { renamex_np(from.as_ptr(), to.as_ptr(), RENAME_SWAP) } == 0 {
+    let contents = (&*ours.join(CONTENTS), &*app.join(CONTENTS));
+    let Err(error) = bundle::trade(contents, (ours, app), &home.join(ASIDE)) else {
         return Ok(());
-    }
-    let error = io::Error::last_os_error();
+    };
     let text = match error.raw_os_error() {
         Some(NOT_PERMITTED) => {
             "macOS did not let Modranth change the Modrinth App. Allow it in System Settings,\n\
@@ -493,7 +512,7 @@ fn exchange(ours: &Path, theirs: &Path) -> Result<(), Failure> {
         Some(OTHER_DISK) => {
             "The Modrinth App is on another disk. Move it to Applications and try again."
         }
-        _ => return Err(Failure::io("change", theirs, error)),
+        _ => return Err(Failure::io("change", app, error)),
     };
     Err(Failure::new(
         Code::Io,

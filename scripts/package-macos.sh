@@ -33,7 +33,7 @@ build() {
     lipo -create "$target_dir"/{aarch64,x86_64}-apple-darwin/release/"$file" -output "$out"
 }
 sign() {
-    codesign --force --sign - --identifier io.github.fundryi.modranth "$1"
+    codesign --force --sign - --identifier io.github.fundryi.modranth "$@"
 }
 
 build hook-macos libhook_macos.dylib "$parts/hook"
@@ -128,12 +128,14 @@ cat > "$app/Contents/Info.plist" << END
 	<string>$version</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$MACOSX_DEPLOYMENT_TARGET</string>
+	<key>NSAppBundlesUsageDescription</key>
+	<string>Modranth adds itself to the Modrinth App.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>
 </plist>
 END
-sign "$app"
+sign --requirements '=designated => identifier "io.github.fundryi.modranth"' "$app"
 codesign --verify --strict "$app"
 rm -f "$archive"
 ditto -c -k --norsrc --noextattr --keepParent "$app" "$archive"

@@ -56,6 +56,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Failure> {
     commit_temp(&write_temp(path, data)?, path)
 }
 
+#[cfg(not(target_os = "macos"))]
 pub fn replace_program(path: &Path, data: &[u8]) -> Result<(), Failure> {
     let temp = write_temp(path, data)?;
     platform::allow_running(&temp)

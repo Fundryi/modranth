@@ -32,6 +32,8 @@ use crate::report::without_home;
 pub use fake::Fake;
 use single::{Claim, Listener, Request};
 pub use system::has_display;
+#[cfg(target_os = "macos")]
+pub use system::leave_dock;
 use ui::{Action, MainWindow};
 
 const APP_ID: &str = "modranth";
@@ -272,7 +274,14 @@ impl Window {
         if request == Request::AskUninstall && !self.session().working {
             self.session().ask_uninstall = true;
             self.load();
+        } else if cfg!(target_os = "macos") && self.is_idle() {
+            self.load();
         }
+    }
+
+    fn is_idle(&self) -> bool {
+        let session = self.session();
+        !session.working && matches!(session.view, View::Overview)
     }
 
     fn back(&self) {

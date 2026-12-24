@@ -122,6 +122,10 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         }
         return Err(failure);
     }
+    #[cfg(target_os = "macos")]
+    if !only_prints {
+        platform::finish_move(&options.home);
+    }
     match command {
         Command::Window { ask_uninstall } => {
             options.wait_for_app = true;
@@ -152,7 +156,10 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
             Ok(())
         }
         #[cfg(target_os = "macos")]
-        Command::AppUpdated => platform::app_updated(&options),
+        Command::AppUpdated => {
+            window::leave_dock();
+            platform::app_updated(&options)
+        }
     }
 }
 

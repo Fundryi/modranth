@@ -14,8 +14,8 @@ use crate::auto_update;
 use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
-    aside_path, read_if_present, remove_if_present, replace_in_use, replace_program, temp_path,
-    write_atomic, write_temp,
+    aside_path, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic,
+    write_temp,
 };
 use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
@@ -29,6 +29,7 @@ const RUNNING_CHECK: Duration = Duration::from_millis(500);
 const APP_MOVED: &str = "Modranth is installed, but the Modrinth App is in a new place now.";
 const RECORD_MISSING: &str =
     "Modranth is installed, but the installation record is missing or damaged.";
+pub const LEFT_OUT: &str = "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in. If macOS does not allow the repair, switch on Modranth in System Settings, Privacy & Security, App Management, and try again.";
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
 pub enum HookState {
@@ -155,15 +156,16 @@ impl Plan {
         } else {
             Action::Place
         };
+        let program_path = home.join(PROGRAM_FILE);
+        let mut program = Part::file("the Modranth program", &program_path, own_program()?)?;
+        if program.action == Action::Keep && !platform::program_is_whole(&program_path) {
+            program.action = Action::Replace;
+        }
         Ok(Self {
             hook: Part::file("the file that loads Modranth", &hook_path, library)?,
             library,
             bundle: Part::file("the file with the modules", &home.join(BUNDLE_FILE), BUNDLE)?,
-            program: Part::file(
-                "the Modranth program",
-                &home.join(PROGRAM_FILE),
-                own_program()?,
-            )?,
+            program,
             record: Part::new(
                 "the installation record",
                 record_action,
@@ -276,7 +278,7 @@ impl Plan {
             write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
         }
         if self.program.action != Action::Keep {
-            replace_program(&home.join(PROGRAM_FILE), own_program()?)?;
+            platform::place_program(&home.join(PROGRAM_FILE), own_program()?)?;
         }
         let bundle_path = home.join(BUNDLE_FILE);
         let old_bundle = read_if_present(&bundle_path)?;
@@ -597,6 +599,10 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Heal
     if moved {
         return (Health::Broken, APP_MOVED.to_owned());
     }
+    #[cfg(target_os = "macos")]
+    if plan.links.is_left_out() {
+        return (Health::Broken, LEFT_OUT.to_owned());
+    }
     let faults = plan.faults();
     if let Some(first) = faults.first() {
         let more = match faults.len() {
@@ -890,6 +896,7 @@ pub fn own_program() -> Result<&'static [u8], Failure> {
     }
     let path = std::env::current_exe().at("find", Path::new("this program"))?;
     let data = fs::read(&path).at("read", &path)?;
+    platform::remember_own_program();
     Ok(PROGRAM.get_or_init(|| data))
 }
 

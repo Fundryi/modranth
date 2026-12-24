@@ -44,6 +44,7 @@ pub fn allow_running(program: &Path) -> io::Result<()> {
     fs::set_permissions(program, fs::Permissions::from_mode(0o755))
 }
 
+#[cfg(target_os = "linux")]
 pub fn discard(program: &Path) -> io::Result<()> {
     fs::remove_file(program)
 }

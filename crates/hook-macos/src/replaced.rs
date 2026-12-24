@@ -1,19 +1,24 @@
 use std::ffi::{c_char, c_int};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+use std::{fs, io};
 
-use hook_core::PROGRAM_FILE;
+use hook_core::PROGRAM_BUNDLE;
 
 use crate::log;
 
 const COMMAND: &str = "app-updated";
+const WAIT_LIMIT: Duration = Duration::from_secs(60);
+const WAIT_CHECK: Duration = Duration::from_millis(50);
 
 static APP: OnceLock<PathBuf> = OnceLock::new();
 static FILE_NUMBER: AtomicU64 = AtomicU64::new(0);
+static WATCHER: AtomicI32 = AtomicI32::new(0);
 
 type SpawnFn = unsafe extern "C" fn(
     *mut libc::pid_t,
@@ -77,15 +82,19 @@ pub fn watch(app: PathBuf) {
     };
     FILE_NUMBER.store(number, Ordering::Release);
     if APP.set(app).is_ok() {
+        WATCHER.store(unsafe { libc::getpid() }, Ordering::Release);
         unsafe { libc::atexit(at_exit) };
     }
 }
 
 fn file_number(file: &Path) -> Option<u64> {
-    std::fs::metadata(file).ok().map(|data| data.ino())
+    fs::metadata(file).ok().map(|data| data.ino())
 }
 
 fn link_again_if_replaced() {
+    if WATCHER.load(Ordering::Acquire) != unsafe { libc::getpid() } {
+        return;
+    }
     let Some(app) = APP.get() else {
         return;
     };
@@ -95,32 +104,41 @@ fn link_again_if_replaced() {
     if FILE_NUMBER.swap(number, Ordering::AcqRel) == number {
         return;
     }
-    let Some(program) = log::folder().map(|folder| folder.join(PROGRAM_FILE)) else {
+    let Some(modranth) = log::folder().map(|folder| folder.join(PROGRAM_BUNDLE)) else {
         return;
     };
     let started = Instant::now();
-    let result = Command::new(program)
-        .arg(COMMAND)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .output();
-    let result = match result {
-        Ok(output) if output.status.success() => "linked".to_owned(),
-        Ok(output) => format!(
-            "not linked: {} {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-                .trim()
-                .replace('\n', " ")
-        ),
+    let ended = run(&modranth, started + WAIT_LIMIT);
+    let now = file_number(app);
+    let result = match ended {
+        Ok(_) if now.is_some_and(|now| now != number) => "linked".to_owned(),
+        Ok(Some(status)) => format!("not linked: {status}"),
+        Ok(None) => "not linked: it takes too long".to_owned(),
         Err(error) => format!("not linked: {error}"),
     };
-    if let Some(number) = file_number(app) {
-        FILE_NUMBER.store(number, Ordering::Release);
+    if let Some(now) = now {
+        FILE_NUMBER.store(now, Ordering::Release);
     }
     log::step(&format!(
         "app_replaced {result} ms={}",
         started.elapsed().as_millis()
     ));
+}
+
+fn run(modranth: &Path, end: Instant) -> io::Result<Option<ExitStatus>> {
+    let mut program = Command::new("/usr/bin/open")
+        .args(["-g", "-n", "-W"])
+        .arg(modranth)
+        .args(["--args", COMMAND])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    loop {
+        let ended = program.try_wait()?;
+        if ended.is_some() || Instant::now() >= end {
+            return Ok(ended);
+        }
+        thread::sleep(WAIT_CHECK);
+    }
 }

@@ -20,8 +20,11 @@ pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
 pub const BUNDLE_FILE: &str = "modranth.js";
 pub const LOG_FILE: &str = "hook.log";
+pub const PROGRAM_BUNDLE: &str = "Modranth.app";
 pub const PROGRAM_FILE: &str = if cfg!(windows) {
     "modranth.exe"
+} else if cfg!(target_os = "macos") {
+    "Modranth.app/Contents/MacOS/modranth"
 } else {
     "modranth"
 };

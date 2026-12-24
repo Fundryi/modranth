@@ -5,6 +5,7 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::ui::{Action, AppButton, Choice, Drawing, Frame, Offer, Page, Press, StepLine, Zone};
 use super::{Newer, Session, View, texts};
+use crate::commands::LEFT_OUT;
 use crate::engine::{AppInfo, Done, Health, State, Step};
 use crate::failure::{Code, Failure};
 use crate::release::{VERSION, is_newer};
@@ -102,7 +103,12 @@ fn overview(session: &Session, state: &State) -> Page {
     let fault = texts::fault(&state.detail);
     if fault.chars().count() > LONGEST_ROW {
         return Page {
-            text: texts::BROKEN_BY_OTHERS_HELP.into(),
+            text: if state.detail == LEFT_OUT {
+                texts::BROKEN_HELP
+            } else {
+                texts::BROKEN_BY_OTHERS_HELP
+            }
+            .into(),
             zone: Zone::Note,
             note: format!("{fault}.").into(),
             ..page

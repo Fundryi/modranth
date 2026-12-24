@@ -62,7 +62,7 @@ pub fn tell(message: &str) {
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
-pub use macos::apply_look;
+pub use macos::{apply_look, leave_dock};
 
 #[cfg(windows)]
 pub use crate::platform::leave_own_console;
