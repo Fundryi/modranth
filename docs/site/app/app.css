@@ -1299,8 +1299,32 @@
 }
 
 .mapp .story img {
-  width: 100%;
-  height: 495px;
+  display: block;
+  width: 480px;
+  height: 360px;
+  margin-top: 16px;
+}
+.mapp .story p {
+  margin-top: 21px;
+}
+.mapp .badges {
+  display: flex;
+  gap: 4px;
+}
+.mapp .badges b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: #e6e6ee;
+  font-weight: 600;
+  color: #24242c;
+}
+.mapp .badges b:first-child {
+  background: #1a6fd8;
+  color: #fff;
 }
 
 .mapp .filters {
@@ -1668,55 +1692,15 @@
   background: var(--s2);
 }
 
-.mapp .map > svg {
-  display: block;
-}
 
-.mapp .edge {
-  fill: none;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
 
-.mapp .edge.required {
-  stroke: var(--brand);
-}
 
-.mapp .edge.optional {
-  stroke: var(--t3);
-  stroke-dasharray: 7 5;
-}
 
-.mapp .edge.embedded {
-  stroke: var(--blue);
-  stroke-width: 2;
-  stroke-dasharray: 0.1 5;
-}
 
-.mapp .tip.required {
-  fill: var(--brand);
-}
 
-.mapp .tip.optional {
-  fill: var(--t3);
-}
 
-.mapp .tip.embedded {
-  fill: var(--blue);
-}
 
-.mapp .node rect {
-  fill: var(--s4);
-  stroke: var(--s5);
-  stroke-width: 1.5;
-}
 
-.mapp .node text {
-  fill: var(--t2);
-  font-size: 14px;
-  font-weight: 500;
-  text-anchor: middle;
-}
 
 .mapp .root text {
   fill: var(--t1);
@@ -1977,7 +1961,7 @@
 
 .mapp h2 + .fact {
   align-items: flex-start;
-  height: 36.78px;
+  height: 18.39px;
   margin-top: 8px;
   line-height: 18.4px;
 }
@@ -2132,4 +2116,144 @@
     transition-duration: 0ms !important;
     transition-delay: 0ms !important;
   }
+}
+.mapp .modranth-dependencies-graph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.mapp .modranth-dependencies-dragging,
+.mapp .modranth-dependencies-dragging .modranth-dependencies-node {
+  cursor: grabbing;
+}
+.mapp .modranth-dependencies-node {
+  cursor: pointer;
+}
+.mapp .modranth-dependencies-tile {
+  fill: var(--s4);
+  stroke: var(--s5);
+  stroke-width: 1.5;
+}
+.mapp .modranth-dependencies-ring {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.mapp .modranth-dependencies-node:hover .modranth-dependencies-ring {
+  stroke: var(--t3);
+}
+.mapp .modranth-dependencies-node.modranth-dependencies-selected .modranth-dependencies-ring {
+  stroke: var(--brand);
+}
+.mapp .modranth-dependencies-blank {
+  fill: none;
+  stroke: var(--t3);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mapp .modranth-dependencies-node text {
+  fill: var(--t2);
+  font-weight: 500;
+  text-anchor: middle;
+}
+.mapp .modranth-dependencies-node.modranth-dependencies-root text {
+  fill: var(--t1);
+  font-weight: 600;
+}
+.mapp .modranth-dependencies-selected text {
+  fill: var(--t1);
+}
+.mapp .modranth-dependencies-far .modranth-dependencies-node:not(.modranth-dependencies-root) text {
+  display: none;
+}
+.mapp .modranth-dependencies-tag {
+  pointer-events: none;
+}
+.mapp .modranth-dependencies-tag rect {
+  fill: var(--s4);
+  stroke: var(--s5);
+}
+.mapp .modranth-dependencies-tag text {
+  fill: var(--t1);
+  font-weight: 600;
+  text-anchor: middle;
+}
+.mapp .modranth-dependencies-edge {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.mapp .modranth-dependencies-dense .modranth-dependencies-edge:not(.modranth-dependencies-lit) {
+  opacity: 0.6;
+}
+.mapp .modranth-dependencies-edge.modranth-dependencies-required {
+  stroke: var(--brand);
+}
+.mapp .modranth-dependencies-edge.modranth-dependencies-optional {
+  stroke: var(--t3);
+  stroke-dasharray: 7 5;
+}
+.mapp .modranth-dependencies-edge.modranth-dependencies-embedded {
+  stroke: var(--blue);
+  stroke-width: 2;
+  stroke-dasharray: 0.1 5;
+}
+.mapp .modranth-dependencies-arrow.modranth-dependencies-required {
+  fill: var(--brand);
+}
+.mapp .modranth-dependencies-arrow.modranth-dependencies-optional {
+  fill: var(--t3);
+}
+.mapp .modranth-dependencies-arrow.modranth-dependencies-embedded {
+  fill: var(--blue);
+}
+.mapp .modranth-dependencies-dim,
+.mapp .modranth-dependencies-dense .modranth-dependencies-edge.modranth-dependencies-dim {
+  opacity: 0.2;
+}
+.mapp .tile {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-top: 3.6px;
+  border-radius: 5.333px;
+  background: var(--sheet) 0 0 / 256px 192px;
+  outline: 1px solid var(--avatar);
+  outline-offset: -1px;
+}
+.mapp .rows .face {
+  border-radius: 5.333px;
+}
+.mapp .rows {
+  height: 541px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--s5) transparent;
+}
+.mapp .rows .need {
+  cursor: pointer;
+}
+.mapp .tile + div b {
+  display: block;
+}
+.mapp .cards .need > div,
+.mapp .cards .need b,
+.mapp .rows .need > div {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapp .rows .need:hover {
+  background: var(--s4);
+}
+.mapp .rows .need.on {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  color: var(--t1);
+}
+.mapp .key[data-zoom] {
+  cursor: pointer;
 }

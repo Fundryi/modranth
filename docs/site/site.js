@@ -188,6 +188,28 @@
       hand.classList.add('press')
       await wait(70)
     }
+    const pull = async (node, dx, dy, time) => {
+      const tile = node.children[1]
+      await go(tile)
+      if (over) return
+      const r = tile.getBoundingClientRect()
+      const from = [r.left + r.width / 2, r.top + r.height / 2]
+      const home = at
+      const send = (type, x, y) => node.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y }))
+      for (const move of hand.getAnimations()) move.cancel()
+      send('pointerdown', ...from)
+      const begun = performance.now()
+      for (let t = 0; t < 1 && !over;) {
+        t = Math.min(1, (performance.now() - begun) / time)
+        const k = t * t * (3 - 2 * t)
+        const [x, y] = [dx * k, dy * k - Math.sin(t * Math.PI) * 46]
+        at = [home[0] + x, home[1] + y]
+        hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
+        send('pointermove', from[0] + x, from[1] + y)
+        await new Promise(requestAnimationFrame)
+      }
+      send('pointerup', from[0] + dx, from[1] + dy)
+    }
     const turn = async (key, time, on = true) => {
       if (!over) await go(switches.find((b) => b.dataset.key === key))
       if (over) return
@@ -208,6 +230,7 @@
     }
     hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
     hand.classList.add('on')
+    app.lay()
     await wait(260)
     await turn('ads', 1250)
     await turn('plus-upsell', 420)
@@ -221,8 +244,10 @@
       await go(app.part('.show-graph'))
       if (!over) {
         app.graph()
-        say('What the project needs, drawn as a graph.')
-        await wait(2100)
+        say('All 46 mods in the pack, and what needs what. You can move them.')
+        await wait(1100)
+        if (!over) await pull(app.node('Sodium'), 150, 105, 850)
+        await wait(1000)
       }
       if (!over) await go(app.part('.graph .close'))
       if (app.state().graph) app.close()

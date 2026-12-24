@@ -11,10 +11,10 @@ and so is the ad.
 The projects shown in it are real, with their names, short descriptions,
 numbers and icons as on Modrinth in December 2026. They belong to their authors,
 who have nothing to do with modranth: Fabric API, Sodium, Iris Shaders,
-Entity Culling, Supplementaries (also its gallery picture and the picture of its
-description), Moonlight Lib, Create, Create: Steam 'n' Rails, Create Crafts &
-Additions, Create: Copycats+, Create Fabric, Create Aeronautics, and the modpacks
-Better MC, Prominence II, Create+ and Aged.
+Entity Culling, Fabulously Optimized (also its gallery picture and the picture of
+its description), the 46 mods in its dependency graph, each named there, Create,
+Create: Steam 'n' Rails, Create Crafts & Additions, Create: Copycats+, Create
+Fabric and Create Aeronautics.
 
 Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
   Copyright 2023 The Schibsted-Grotesk Project Authors
