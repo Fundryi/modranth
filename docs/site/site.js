@@ -51,7 +51,7 @@
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.({ first: () => still.matches || app.warm() }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none, rest: none }
+  const world = window.createWorld?.({ first: () => still.matches || app.warm() }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
   for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
   const stacked = matchMedia('(max-width: 1199px)')
   const clear = () => world.keepClear(all(stacked.matches ? '.stick, .rail, .pane' : '.stage, .status, .rail, .pane'))
@@ -242,7 +242,7 @@
   }
   const begin = async () => {
     await Promise.all([pause(1100), Promise.race([world.ready, pause(4000)])])
-    if (still.matches) return world.rest()
+    if (still.matches) return
     await pause(700)
     while (document.hidden) await new Promise((seen) => document.addEventListener('visibilitychange', seen, { once: true }))
     const r = panel.getBoundingClientRect()
@@ -251,7 +251,6 @@
       else if (wide.matches) await tour()
       else flip('ads', true)
     }
-    world.rest()
   }
   if (document.readyState === 'complete') begin()
   else addEventListener('load', begin, { once: true })

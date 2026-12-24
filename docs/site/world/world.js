@@ -340,7 +340,7 @@ void main(){
     const saving = navigator.connection && navigator.connection.saveData
     const holder = document.createElement('div')
     holder.setAttribute('aria-hidden', 'true')
-    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity 1.8s cubic-bezier(.35,0,.25,1)'
+    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .6s ease-out'
     const canvas = document.createElement('canvas')
     canvas.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0'
     const ground = document.createElement('canvas')
@@ -553,7 +553,7 @@ void main(){
 
     const inView = (scroll) => sections.filter((s) => s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
 
-    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.top < scroll + vh * 0.9 && s.bottom > scroll + vh * 0.1)
+    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.top < scroll + vh * 1.35 && s.bottom > scroll - vh * 0.35)
 
     const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
@@ -677,7 +677,7 @@ void main(){
       meter.frames++
       if (holder.style.opacity !== '1') {
         holder.style.opacity = '1'
-        setTimeout(() => arrive(!reduce.matches), 1000)
+        setTimeout(() => arrive(!reduce.matches), 500)
       }
     }
 
@@ -754,7 +754,7 @@ void main(){
         if (lookAt === 1) { for (const s of sections) s.repaint = s.bare = true; groundSoon(60) }
       }
       for (const s of coming(scrollY)) {
-        s.seen = Math.min(1, s.seen + dt / 1.3)
+        s.seen = Math.min(1, s.seen + dt / 0.4)
         if (s.seen === 1) groundSoon(60)
       }
       snowing += (snowTo - snowing) * Math.min(1, dt * 1.6)
@@ -794,7 +794,7 @@ void main(){
       const seen = inView(scroll)
       const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || coming(scroll).length > 0 || lookAt < 1
       if (live) govern(gap)
-      if (!shifted && !again && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
+      if (!shifted && !again && !coming(scroll).length && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
       if (!shifted && !again && !live) return
       const dt = Math.min(0.1, (now - lastDraw) / 1000)
       lastDraw = now
@@ -924,7 +924,6 @@ void main(){
       requestAnimationFrame(fly)
     }
 
-    let free = false
     async function prepare() {
       gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'low-power' })
       if (!gl) { holder.remove(); arrive(false); return }
@@ -951,8 +950,7 @@ void main(){
       groundSoon(700)
       for (const waiting = sections.filter((s) => !s.program); waiting.length;) {
         const near = (s) => { const r = s.el.getBoundingClientRect(), reach = innerHeight * (scrollY > 40 ? 1.8 : 1); return r.top < reach && r.bottom > innerHeight - reach }
-        while (!waiting.some(near) && !free) await new Promise((r) => setTimeout(r, 150))
-        if (!waiting.some(near)) await new Promise((r) => setTimeout(() => idle(r, { timeout: 1000 }), 700))
+        if (!waiting.some(near)) await new Promise((r) => setTimeout(() => idle(r, { timeout: 300 }), 60))
         const at = Math.max(0, waiting.findIndex(inWindow), waiting.findIndex(near))
         await build(waiting.splice(at, 1)[0])
         groundSoon(0)
@@ -998,7 +996,6 @@ void main(){
 
     return {
       ready: arrived,
-      rest() { free = true },
       mount(el, name) {
         const scene = createWorld.scenes[name]
         scene.names = scene.names || [...COLORS, ...scene.colors]
