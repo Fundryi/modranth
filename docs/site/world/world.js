@@ -340,7 +340,7 @@ void main(){
     const saving = navigator.connection && navigator.connection.saveData
     const holder = document.createElement('div')
     holder.setAttribute('aria-hidden', 'true')
-    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .4s ease'
+    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity 1.8s cubic-bezier(.35,0,.25,1)'
     const canvas = document.createElement('canvas')
     canvas.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0'
     const ground = document.createElement('canvas')
@@ -674,7 +674,7 @@ void main(){
       meter.frames++
       if (holder.style.opacity !== '1') {
         holder.style.opacity = '1'
-        setTimeout(() => arrive(!reduce.matches), 420)
+        setTimeout(() => arrive(!reduce.matches), 1000)
       }
     }
 

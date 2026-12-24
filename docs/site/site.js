@@ -40,6 +40,7 @@
   const switches = all('.sw')
   const tiles = all('.themes button')
   let touched = false
+  let touring = false
 
   const crop = () => {
     if (phone.matches) place.dataset.crop = 'sidebar'
@@ -100,8 +101,8 @@
       touched = true
       flip(b.dataset.key, b.getAttribute('aria-checked') !== 'true')
     })
-    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && app.point(b.dataset.key))
-    b.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && app.point(null))
+    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && !touring && app.point(b.dataset.key))
+    b.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && !touring && app.point(null))
   }
   for (const b of all('[data-start]')) b.addEventListener('click', () => {
     touched = true
@@ -147,7 +148,6 @@
   show()
 
   const pause = (ms) => new Promise((done) => setTimeout(done, ms))
-  const rail = panel.querySelector('.rail')
   const wide = matchMedia('(min-width: 1200px) and (hover: hover)')
   const tour = async () => {
     const hand = document.createElement('div')
@@ -168,13 +168,9 @@
       rest = done
       setTimeout(done, ms)
     })
-    let first = null
-    const moved = (e) => {
-      first ??= [e.clientX, e.clientY]
-      if (Math.hypot(e.clientX - first[0], e.clientY - first[1]) > 4) halt()
-    }
-    rail.addEventListener('pointermove', moved)
-    for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, halt, { passive: true })
+    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start]') && halt()
+    addEventListener('click', chosen)
+    touring = true
     const spot = (e) => {
       const from = panel.getBoundingClientRect()
       const r = (e.querySelector('i') ?? e).getBoundingClientRect()
@@ -197,6 +193,7 @@
       if (over) return
       flip(key, on)
       await wait(time)
+      return true
     }
     const wear = async (id, time) => {
       if (over) return
@@ -222,13 +219,13 @@
     await turn('gallery-background', 1050)
     await turn('dependencies', 900)
     await turn('activity', 900)
-    await turn('quick-search', 2300)
-    if (over && app.state().features.includes('quick-search')) {
+    const opened = await turn('quick-search', 2300)
+    if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)
       show()
     } else await turn('quick-search', 350, false)
-    rail.removeEventListener('pointermove', moved)
-    for (const kind of ['pointerdown', 'keydown', 'wheel']) removeEventListener(kind, halt)
+    removeEventListener('click', chosen)
+    touring = false
     hand.classList.remove('on')
     setTimeout(() => hand.remove(), 400)
     live.setAttribute('aria-live', 'polite')
@@ -241,7 +238,7 @@
     const r = panel.getBoundingClientRect()
     if (!touched) {
       if (r.bottom < 120 || r.top > innerHeight - 120) switches[0].classList.add('nudge')
-      else if (wide.matches && !rail.matches(':hover')) await tour()
+      else if (wide.matches) await tour()
       else flip('ads', true)
     }
     world.rest()
