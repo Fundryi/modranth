@@ -906,7 +906,6 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     paint(theme)
     draw()
     const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
-    if (!still.matches) (window.requestIdleCallback ?? setTimeout)(warm)
     const early = find('.main .page[data-page="project"]')
     const ahead = () => {
       early.classList.add('early')
@@ -930,6 +929,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       show,
       prepare,
       ahead,
+      warm,
       point,
       graph: (on = true) => toggle('graph', on),
       search: (on = true) => toggle('search', on),

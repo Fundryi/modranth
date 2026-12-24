@@ -50,7 +50,7 @@
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.() ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
+  const world = window.createWorld?.({ first: () => still.matches || app.warm() }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none, rest: none }
   for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
   const stacked = matchMedia('(max-width: 1199px)')
   const clear = () => world.keepClear(all(stacked.matches ? '.stick, .rail, .pane' : '.stage, .status, .rail, .pane'))
@@ -146,13 +146,105 @@
   })
   show()
 
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+  const rail = panel.querySelector('.rail')
+  const wide = matchMedia('(min-width: 1200px) and (hover: hover)')
+  const tour = async () => {
+    const hand = document.createElement('div')
+    hand.className = 'hand'
+    hand.setAttribute('aria-hidden', 'true')
+    hand.innerHTML = '<i></i><svg viewBox="0 0 22 30"><path d="M2 2v21.5l5.2-4.8 3.6 8.3 4.1-1.8-3.6-8.1h7.2z"/></svg>'
+    panel.append(hand)
+    const live = status.parentElement
+    live.setAttribute('aria-live', 'off')
+    let at = [panel.offsetWidth * 0.62, panel.offsetHeight * 0.55]
+    let over = false
+    let rest = null
+    const halt = () => {
+      over = true
+      rest?.()
+    }
+    const wait = (ms) => over || new Promise((done) => {
+      rest = done
+      setTimeout(done, ms)
+    })
+    let first = null
+    const moved = (e) => {
+      first ??= [e.clientX, e.clientY]
+      if (Math.hypot(e.clientX - first[0], e.clientY - first[1]) > 4) halt()
+    }
+    rail.addEventListener('pointermove', moved)
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, halt, { passive: true })
+    const spot = (e) => {
+      const from = panel.getBoundingClientRect()
+      const r = (e.querySelector('i') ?? e).getBoundingClientRect()
+      return [r.left - from.left + r.width * 0.55, r.top - from.top + r.height * 0.55]
+    }
+    const go = async (e) => {
+      const to = spot(e)
+      const time = Math.min(420, 190 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.45)
+      hand.animate([at, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: time, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' })
+      at = to
+      await wait(time)
+      if (over) return
+      hand.classList.remove('press')
+      void hand.offsetWidth
+      hand.classList.add('press')
+      await wait(70)
+    }
+    const turn = async (key, time, on = true) => {
+      if (!over) await go(switches.find((b) => b.dataset.key === key))
+      if (over) return
+      flip(key, on)
+      await wait(time)
+    }
+    const wear = async (id, time) => {
+      if (over) return
+      const tile = tiles.find((b) => b.dataset.theme === id)
+      app.prepare()
+      await go(tile)
+      if (over) return
+      app.theme(id)
+      show()
+      say(id === 'app' ? "Back to the app's own colors." : `${themes[id][0]}. There are 39 themes.`)
+      await wait(time)
+    }
+    hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
+    hand.classList.add('on')
+    await wait(260)
+    await turn('ads', 1250)
+    await turn('plus-upsell', 420)
+    await turn('hosting-promo', 750)
+    app.ahead()
+    await turn('news', 1050)
+    await wear('cherry-grove', 1050)
+    await wear('app', 750)
+    await turn('gallery-background', 1050)
+    await turn('dependencies', 900)
+    await turn('activity', 900)
+    await turn('quick-search', 2300)
+    if (over && app.state().features.includes('quick-search')) {
+      app.set('quick-search', false)
+      show()
+    } else await turn('quick-search', 350, false)
+    rail.removeEventListener('pointermove', moved)
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) removeEventListener(kind, halt)
+    hand.classList.remove('on')
+    setTimeout(() => hand.remove(), 400)
+    live.setAttribute('aria-live', 'polite')
+  }
   const begin = async () => {
-    const pause = (ms) => new Promise((done) => setTimeout(done, ms))
-    await Promise.all([pause(1500), Promise.race([world.ready, pause(4000)])])
-    if (touched || document.hidden || still.matches) return
+    await Promise.all([pause(1100), Promise.race([world.ready, pause(4000)])])
+    if (still.matches) return world.rest()
+    await pause(700)
+    while (document.hidden) await new Promise((seen) => document.addEventListener('visibilitychange', seen, { once: true }))
     const r = panel.getBoundingClientRect()
-    if (r.bottom < 120 || r.top > innerHeight - 120) return switches[0].classList.add('nudge')
-    flip('ads', true)
+    if (!touched) {
+      if (r.bottom < 120 || r.top > innerHeight - 120) switches[0].classList.add('nudge')
+      else if (wide.matches && !rail.matches(':hover')) await tour()
+      else flip('ads', true)
+    }
+    world.rest()
   }
   if (document.readyState === 'complete') begin()
   else addEventListener('load', begin, { once: true })

@@ -914,6 +914,7 @@ void main(){
       requestAnimationFrame(fly)
     }
 
+    let free = false
     async function prepare() {
       gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, desynchronized: false, powerPreference: 'low-power' })
       if (!gl) { holder.remove(); arrive(false); return }
@@ -938,8 +939,10 @@ void main(){
       if (!sections.some((s) => s.program)) arrive(false)
       groundSoon(700)
       for (const waiting = sections.filter((s) => !s.program); waiting.length;) {
-        if (!inWindow(waiting[0])) await new Promise((r) => setTimeout(r, 120))
-        const at = Math.max(0, waiting.findIndex(inWindow))
+        const near = (s) => { const r = s.el.getBoundingClientRect(), reach = innerHeight * (scrollY > 40 ? 1.8 : 1); return r.top < reach && r.bottom > innerHeight - reach }
+        while (!waiting.some(near) && !free) await new Promise((r) => setTimeout(r, 150))
+        if (!waiting.some(near)) await new Promise((r) => setTimeout(() => idle(r, { timeout: 1000 }), 700))
+        const at = Math.max(0, waiting.findIndex(inWindow), waiting.findIndex(near))
         await build(waiting.splice(at, 1)[0])
         groundSoon(0)
         refresh()
@@ -976,7 +979,7 @@ void main(){
       } catch { go() }
     })
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50))
-    const soon = () => requestAnimationFrame(() => warm.then(() => idle(start, { timeout: 300 })))
+    const soon = () => requestAnimationFrame(() => warm.then(() => { options.first?.(); idle(start, { timeout: 300 }) }))
     if (document.readyState === 'complete') soon()
     else addEventListener('load', soon, { once: true })
 
@@ -984,6 +987,7 @@ void main(){
 
     return {
       ready: arrived,
+      rest() { free = true },
       mount(el, name) {
         const scene = createWorld.scenes[name]
         scene.names = scene.names || [...COLORS, ...scene.colors]
