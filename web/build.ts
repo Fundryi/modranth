@@ -42,6 +42,7 @@ function validate(manifest: RawManifest, file: string): void {
   }
   for (const field of ['id', 'title', 'description']) if (typeof manifest[field] !== 'string') fail(`${field} must be a string`)
   if (manifest.default !== 'on' && manifest.default !== 'off') fail('default must be on or off')
+  if (manifest.startsLive !== undefined && typeof manifest.startsLive !== 'boolean') fail('startsLive must be true or false')
   if (!Array.isArray(manifest.verifiedOn) || !manifest.verifiedOn.every((v) => typeof v === 'string')) fail('verifiedOn must be a string list')
   const calls = manifest.clientCalls ?? []
   if (!Array.isArray(calls) || !calls.every((c) => typeof c === 'string' && /^\w+\.\w+$/.test(c))) fail('clientCalls must be a list of module.method')

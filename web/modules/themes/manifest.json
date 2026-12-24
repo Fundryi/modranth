@@ -3,6 +3,7 @@
   "title": "Themes and accent color",
   "description": "Color themes for the whole app and an accent color of your choice. The theme in the app's own settings is not changed.",
   "default": "off",
+  "startsLive": true,
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {

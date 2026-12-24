@@ -147,6 +147,7 @@ function run(win: Window, rawFacts: unknown): void {
   let services: Services | null = null
   let nav: NavEntry | null = null
   let signedOut = false
+  let startLive = (_state: ModuleState) => {}
 
   const reload = () => win.location.reload()
 
@@ -222,6 +223,8 @@ function run(win: Window, rawFacts: unknown): void {
     setModule(id, on) {
       wanted.modules[id] = on
       store.set(moduleKey(id), on ? 'on' : 'off')
+      const state = states.find((s) => s.entry.manifest.id === id)
+      if (on && state?.entry.manifest.startsLive && !state.enabled) startLive(state)
     },
     setOption(module, option, value) {
       const key = `${module}:${option}`
@@ -454,7 +457,7 @@ function run(win: Window, rawFacts: unknown): void {
   }
   if (settings.approvedAppVersion !== facts.appVersion) store.set(KEY.approvedAppVersion, facts.appVersion)
 
-  const cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
+  let cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
   const plans = new Map(states.filter((s) => s.enabled).map((s) => [s, registrationPlan(s.entry.manifest, cache?.modules[s.entry.manifest.id])]))
   const captureBeforeMount = [...plans].some(([s, plan]) => needsAppBeforeMount(s.entry.manifest, plan))
 
@@ -475,7 +478,7 @@ function run(win: Window, rawFacts: unknown): void {
   services = svc
   life.firstCheck = cache === null
 
-  for (const [state, plan] of plans) {
+  const register = (state: ModuleState, plan: string[]) => {
     const manifest = state.entry.manifest
     for (const id of plan) {
       const strategy = manifest.strategies.find((s) => s.id === id)
@@ -501,6 +504,7 @@ function run(win: Window, rawFacts: unknown): void {
       }
     }
   }
+  for (const [state, plan] of plans) register(state, plan)
   step('documentStart', true, life.firstCheck ? 'first check' : 'cached')
 
   const ipcHealthy = () => !!filter && stats.ipcSeen > 0 && !stats.fallbackWarningSeen
@@ -549,12 +553,8 @@ function run(win: Window, rawFacts: unknown): void {
 
   const followRoutes = () => globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged())
 
-  const checkAll = async () => {
-    await delay(win, 0)
-    followRoutes()
-    followUser()
+  const checkAnchors = async (live: ModuleState[]): Promise<string[]> => {
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
-    const live = states.filter((s) => s.enabled)
     const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>
       cache?.modules[s.entry.manifest.id]?.[strategy.id]?.pass === false
         ? []
@@ -621,19 +621,12 @@ function run(win: Window, rawFacts: unknown): void {
       if (decision.reload || (!decision.active && checks.some((c) => c.pass))) wantReload.push(id)
     }
     step('anchorCheck', true)
+    cache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, reloaded: [...new Set([...(cache?.reloaded ?? []), ...wantReload])], text, modules: cachedModules }
+    store.set(KEY.anchors, JSON.stringify(cache))
+    return wantReload
+  }
 
-    const reloaded = cache ? cache.reloaded : []
-    const next: AnchorCache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, reloaded: [...new Set([...reloaded, ...wantReload])], text, modules: cachedModules }
-    store.set(KEY.anchors, JSON.stringify(next))
-    if (wantReload.some((id) => !reloaded.includes(id))) {
-      store.set(KEY.pendingStarts, '0')
-      step('reload', true, `registrations without a passing strategy: ${wantReload.join(', ')}`)
-      info({ ...summary(), reload: true })
-      reload()
-      return
-    }
-    for (const id of wantReload) report(`${id}: reload skipped, already reloaded once for this app version`)
-
+  const makeReady = (live: ModuleState[]) => {
     for (const state of live) {
       if (!state.active) continue
       const hooks = state.entry.code[state.active]
@@ -646,6 +639,25 @@ function run(win: Window, rawFacts: unknown): void {
         turnOff(state, 'ready failed: ' + message(e), ERROR_TEXT)
       }
     }
+  }
+
+  const checkAll = async () => {
+    await delay(win, 0)
+    followRoutes()
+    followUser()
+    const live = states.filter((s) => s.enabled)
+    const reloaded = cache?.reloaded ?? []
+    const wantReload = await checkAnchors(live)
+    if (wantReload.some((id) => !reloaded.includes(id))) {
+      store.set(KEY.pendingStarts, '0')
+      step('reload', true, `registrations without a passing strategy: ${wantReload.join(', ')}`)
+      info({ ...summary(), reload: true })
+      reload()
+      return
+    }
+    for (const id of wantReload) report(`${id}: reload skipped, already reloaded once for this app version`)
+
+    makeReady(live)
 
     store.set(KEY.pendingStarts, '0')
     life.readyAt = now()
@@ -653,6 +665,14 @@ function run(win: Window, rawFacts: unknown): void {
     showNotice(noticeContent())
     refreshUi()
     info(summary())
+    startLive = (state) => {
+      state.enabled = true
+      register(state, registrationPlan(state.entry.manifest, cache?.modules[state.entry.manifest.id]))
+      checkAnchors([state])
+        .then(() => makeReady([state]))
+        .catch((e) => turnOff(state, 'live start failed: ' + message(e), ERROR_TEXT))
+        .finally(refreshUi)
+    }
   }
 
   vue.onMounted(() => {

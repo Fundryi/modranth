@@ -39,6 +39,7 @@ const rootVariables: StrategyHooks = {
     const update = () => show(chosenCss(LIVE_ROOT, api))
     api.onOption('theme', update)
     api.onOption('accent', update)
+    if (chosenCss(START_ROOT, api) !== startCss) update()
   },
   snapshot(api) {
     const style = getComputedStyle(document.documentElement)

@@ -50,6 +50,7 @@ export interface ModuleManifest {
   title: string
   description: string
   default: 'on' | 'off'
+  startsLive?: boolean
   verifiedOn: string[]
   strategies: StrategyManifest[]
   options?: ModuleOption[]
