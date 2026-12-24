@@ -477,7 +477,8 @@ void main(){
         s.r0 = Math.max(0, Math.ceil(s.top * dpr / ch)); s.r1 = Math.min(docRows, Math.ceil(s.bottom * dpr / ch))
         const on = boxes.filter((b) => b[3] > s.top && b[1] < s.bottom && b[2] > s.left && b[0] < s.left + s.wide)
         const main = on.reduce((a, b) => !a || b[3] - b[1] > a[3] - a[1] ? b : a, null)
-        s.free = main ? { left: main[0] - s.left, right: s.left + s.wide - main[2], strip: s.bottom - Math.max(...on.map((b) => b[3])) } : { left: s.wide, right: s.wide, strip: s.bottom - s.top }
+        const beside = main ? on.filter((b) => Math.min(b[3], main[3]) - Math.max(b[1], main[1]) > (main[3] - main[1]) / 2) : []
+        s.free = main ? { left: Math.min(...beside.map((b) => b[0])) - s.left, right: s.left + s.wide - Math.max(...beside.map((b) => b[2])), strip: s.bottom - Math.max(...on.map((b) => b[3])) } : { left: s.wide, right: s.wide, strip: s.bottom - s.top }
         s.stale = s.repaint = s.bare = true
       }
       sections.sort((a, b) => a.top - b.top)
@@ -558,7 +559,7 @@ void main(){
       const i = s.scene.values.indexOf(name)
       if (i < 0) return 0
       const v = s.look[s.scene.names.length * 3 + i]
-      return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
+      return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'petals' ? v * (1 - snowing) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
     }
     const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
     const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, free: s.free, day: light.matches, at: (n) => value(s, n) })
@@ -645,7 +646,8 @@ void main(){
         gl.uniform2i(pick.at('uRange'), s.r0, s.r1)
         gl.uniform4f(pick.at('uFall'), value(s, 'flakes'), value(s, 'petals'), value(s, 'embers'), 0)
         gl.uniform4f(pick.at('uCell'), cw / dpr, chCss, s.top, s.bottom - s.top)
-        gl.uniform3f(pick.at('uFlake'), ...color(s, 'flake'))
+        const white = s.look[s.scene.names.length * 3 + VALUES.indexOf('petals')] > 0 ? snowing : 0
+        gl.uniform3f(pick.at('uFlake'), ...color(s, 'flake').map((v) => v + (1 - v) * white))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
       flip = 1 - flip
@@ -750,7 +752,7 @@ void main(){
       }
       snowing += (snowTo - snowing) * Math.min(1, dt * 1.6)
       if (Math.abs(snowTo - snowing) < 0.004) snowing = snowTo
-      snowCover += ((snowTo ? 1 : 0) - snowCover) * Math.min(1, dt * (snowTo ? 0.16 : 0.5))
+      snowCover += ((snowTo ? 1 : 0) - snowCover) * Math.min(1, dt * (snowTo ? 0.4 : 0.5))
       if (pointer.tx >= 0) {
         if (pointer.x < 0) { pointer.x = pointer.tx; pointer.y = pointer.ty }
         pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 7)
