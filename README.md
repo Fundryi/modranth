@@ -48,53 +48,60 @@ You are not stuck with your answer. Everything can be switched on and off later 
 
 ## Install
 
-You need the Modrinth App, installed the normal way.
+You need the Modrinth App, installed the normal way. The same steps with pictures are on [the website](https://modranth.fundryi.de/#install).
 
 ### Windows
 
-1. Download **[modranth-windows.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe)** and double-click it. Windows may say "Windows protected your PC", because the program is not signed. Click **More info**, then **Run anyway**. Don't start it as administrator, it doesn't need that.
-2. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If the window says **Close the Modrinth App**, do that, and it goes on by itself.
-3. Click **Open the Modrinth App**. You can delete the downloaded file.
+1. Download **[modranth-windows.exe](https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe)**. It is the same file for x64 and ARM.
+2. Double-click the file. Start it the normal way, not as administrator.
+   - If Windows says "Windows protected your PC": click **More info**, then **Run anyway**. Windows says that because Modranth is not signed.
+3. Pick how to start, then click **Install**. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
+   - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
+4. Click **Open the Modrinth App**. The Modranth button is above the settings gear. You can delete the downloaded file.
 
 <img src="docs/images/installer.webp" width="642" alt="The Modranth window on Windows. At the top a drawing of the Modrinth App without ads, in front of floating islands in the End. Below it are the choices Default, Default, with ads and Everything off, and the Install button">
 
 ### Linux
 
-1. Download **[modranth-linux-x64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz)**, or **[modranth-linux-arm64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz)** for ARM.
-2. Click it in your browser's download list. Your file manager unpacks it. If it only shows the archive, double-click that. On KDE, press **Extract** first.
-3. Double-click the program. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**.
-4. Click **Open the Modrinth App**. You can delete the downloaded files.
-
-> [!NOTE]
-> From then on, start the app from the menu, a `modrinth://` link or a `.mrpack` file. Started from a terminal or by double-clicking the AppImage, it runs without Modranth.
+1. Download **[modranth-linux-x64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz)**. On ARM, take **[modranth-linux-arm64.tar.gz](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz)**.
+2. Unpack it. Click it in your browser's download list. Your file manager unpacks it.
+   - If you only see the archive: double-click it. On KDE, click **Extract** first.
+3. Double-click the program. The Modranth window opens.
+4. Pick how to start, then click **Install**. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
+   - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
+5. Click **Open the Modrinth App**. The Modranth button is above the settings gear. You can delete the downloaded files.
+6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
 
 ### macOS
 
-Open the Modrinth App at least once before you begin.
-
-1. Open the Terminal: press `Cmd+Space`, type "Terminal" and press Return. Paste this line and press Return:
+1. Open the Modrinth App once. Then close it again.
+2. Open the Terminal. Press `Cmd+Space`, type "Terminal" and press Return. You see a window with a line of text. You type commands there.
+3. Paste this command into the Terminal. Copy it, click into the Terminal, press `Cmd+V`, then Return.
 
    ```sh
    curl -fsSL https://modranth.fundryi.de/mac.sh | bash
    ```
 
-   It downloads Modranth from the releases here, compares the checksum, puts Modranth into Applications and opens it. [This is the script](docs/site/mac.sh).
-
-   If you rarely use the Terminal, macOS stops you with "Possible malware, Paste blocked". It [does that](https://support.apple.com/en-us/127377) with commands copied from a website, because scammers use them too. If you trust this one, click **Paste Anyway**.
-2. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If the window says **Close the Modrinth App**, do that, and it goes on by itself.
-3. macOS asks for your OK, because Modranth has to change the Modrinth App. Click **Continue**. macOS says that Modranth was prevented from modifying apps, and the right page of the settings opens (**Privacy & Security**, **App Management**). Switch on **Modranth** there. If macOS wants to quit and reopen Modranth, agree. The install goes on by itself.
-4. Click **Open the Modrinth App**. Keep Modranth in Applications to update, repair or remove it later.
+   It downloads Modranth from GitHub, checks the download, puts Modranth into Applications and opens it. [Read the script](docs/site/mac.sh).
+   - If macOS says "Possible malware, Paste blocked": click **Paste Anyway**. macOS [says that](https://support.apple.com/en-us/127377) about commands copied from a website.
+4. Pick how to start, then click **Install**. The Modranth window opens by itself. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
+   - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
+5. Click **Continue**. The window says "macOS needs your OK", because macOS protects your apps.
+6. Wait for the settings to open. macOS says that it stopped Modranth. That is normal the first time.
+   - If the settings do not open: click **Open Settings** in the Modranth window.
+7. Switch on **Modranth**. It is in the list App Management, under Privacy & Security. The install goes on by itself.
+   - If macOS offers **Quit & Reopen**: click it. That works too.
+8. Click **Open the Modrinth App**. The Modranth button is above the settings gear. Keep Modranth in Applications. You update, repair or remove it there.
 
 <details>
-<summary>Without the Terminal: download it with the browser</summary>
+<summary>Without the Terminal</summary>
 
-> [!WARNING]
-> macOS refuses to open Modranth the first time. Don't press Return then. The blue button is **Move to Trash**, and Return clicks it.
-
-1. Download **[modranth-macos.zip](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip)**. If your browser does not unpack it, double-click it. Drag **Modranth** into Applications and open it there.
-2. macOS refuses, because Modranth is not signed with a paid Apple account. Click **Done** in that message.
-3. Open System Settings, then **Privacy & Security**. Scroll down to "Security" and click **Open Anyway** next to Modranth. The button is there for about an hour.
-4. Confirm it and enter your password. Then go on with step 2 above.
+1. Download **[modranth-macos.zip](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip)**. If your browser does not unpack it, double-click it.
+2. Drag **Modranth** into Applications and open it there.
+3. macOS refuses to open it. Click **Done**. Never press Return: it clicks **Move to Trash**.
+4. Open System Settings, then **Privacy & Security**. Scroll down to "Security" and click **Open Anyway** next to Modranth. The button is there for about an hour.
+5. Confirm it and enter your password.
+6. Go on with step 4 above.
 
 </details>
 

@@ -9,5 +9,6 @@ const system = tablet || /Android|iPhone|iPad|CrOS/.test(about)
         ? 'linux-arm'
         : 'linux'
       : 'windows'
+document.documentElement.dataset.guide = { '#windows': 'windows', '#linux': 'linux', '#mac': 'macos' }[location.hash] ?? system.replace('-arm', '')
 const list = document.getElementById('get')
 list.prepend(list.querySelector(`[data-system="${system}"]`))

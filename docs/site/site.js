@@ -140,6 +140,42 @@
       app.search(true)
     }
   })
+  const root = document.documentElement
+  const tabs = all('.tabs button')
+  const pick = (name) => {
+    root.dataset.guide = name
+    for (const t of tabs) {
+      const on = t.dataset.guide === name
+      t.setAttribute('aria-selected', on)
+      t.tabIndex = on ? 0 : -1
+    }
+  }
+  pick(root.dataset.guide ?? 'windows')
+  tabs.forEach((t, n) => {
+    t.addEventListener('click', () => pick(t.dataset.guide))
+    t.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!step) return
+      e.preventDefault()
+      const next = tabs[(n + step + tabs.length) % tabs.length]
+      next.focus()
+      next.click()
+    })
+  })
+  for (const a of all('a[href="#mac"]')) a.addEventListener('click', () => pick('macos'))
+  addEventListener('hashchange', () => {
+    const named = document.getElementById(location.hash.slice(1))
+    if (!named?.matches('.system')) return
+    pick(named.dataset.guide)
+    named.scrollIntoView()
+  })
+  for (const b of all('.copy')) b.addEventListener('click', async () => {
+    const code = b.previousElementSibling
+    const done = await navigator.clipboard.writeText(code.textContent).then(() => true, () => false)
+    if (!done) getSelection().selectAllChildren(code)
+    b.textContent = done ? 'Copied' : 'Press Cmd+C'
+    setTimeout(() => (b.textContent = 'Copy'), 2000)
+  })
   for (const d of all('.faq details')) d.addEventListener('toggle', () => {
     const r = d.getBoundingClientRect()
     if (d.open) world.ripple(r.left + 40, r.top + 24)

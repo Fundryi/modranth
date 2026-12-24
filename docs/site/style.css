@@ -159,21 +159,46 @@ html:not(.js) .console{display:block}
 .ways span{color:var(--muted);font-size:15.5px;line-height:1.45}
 .ways em{font-style:normal;font-size:14px;color:var(--accent);white-space:nowrap}
 .ways em::after{content:" \2191"}
-.install{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:start;margin-top:34px}
-.steps{counter-reset:s;border-top:1px solid var(--line)}
-.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);padding:18px 0;border-bottom:1px solid var(--line)}
-.steps li::before{content:counter(s);grid-row:1/3;font-weight:600;font-size:30px;line-height:30px;color:var(--accent);letter-spacing:-.02em}
+.tabs{display:flex;max-width:420px;margin-top:30px;padding:3px;border-radius:10px;background:var(--bg);font-size:15px;line-height:20px}
+.tabs button{flex:1 1 0;padding:9px 6px;border-radius:7px;text-align:center;color:var(--muted);transition:background .16s,color .16s}
+.tabs button:hover{color:var(--text)}
+.tabs button:active{transform:scale(.97)}
+.tabs button[aria-selected=true]{background:var(--panel-2);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+html:not(.js) .tabs,html:not(.js) .copy,.js .system h3{display:none}
+.js[data-guide=windows] .system:not(#windows),.js[data-guide=linux] .system:not(#linux),.js[data-guide=macos] .system:not(#mac){display:none}
+.system{scroll-margin-top:60px}
+.system h3{margin-top:34px;font-weight:600;font-size:22px;line-height:28px}
+.steps{counter-reset:s;margin-top:18px;border-top:1px solid var(--line)}
+.steps>li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);padding:16px 0;border-bottom:1px solid var(--line)}
+.steps>li::before{content:counter(s);font-weight:600;font-size:30px;line-height:27px;color:var(--accent);letter-spacing:-.02em}
+.steps>li>*{grid-column:2}
 .steps b{font-weight:600}
-.steps span{grid-column:2;color:var(--muted);font-size:15.5px;line-height:1.5}
-.installer{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px var(--line-2)}
-.systems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 36px;margin-top:44px}
-.systems h3,.facts dt{font-weight:600;font-size:17px;line-height:24px;margin-bottom:6px}
-.systems p,.facts dd{font-size:15px;line-height:1.55;color:var(--muted)}
-.systems p+p{margin-top:.7em}
-.systems p:first-of-type{color:var(--text);overflow-wrap:anywhere}
-.systems h3{scroll-margin-top:84px}
-.systems code{display:block;margin:10px 0;padding:10px 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
-.more{margin-top:28px!important;font-size:15px}
+.steps p,.note,.other{max-width:40em;font-size:15.5px;line-height:1.5;color:var(--muted)}
+.steps p+p,.steps .draw+p,.steps .cmd+p{margin-top:6px}
+.steps em{font-style:normal;color:var(--text)}
+.steps img,.draw,.cmd{max-width:560px;margin-top:12px}
+.steps img{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px var(--line-2)}
+.cmd{display:flex;gap:8px}
+.cmd code{flex:1 1 auto;min-width:0;padding:10px 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;user-select:all;-webkit-user-select:all}
+.cmd code span{white-space:nowrap}
+.copy{flex:none;min-width:7.4em;padding:0 14px;border-radius:10px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-2);font-weight:600;font-size:14.5px;text-align:center;transition:filter .16s}
+.copy:hover{filter:brightness(1.12)}
+.draw{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:10px 22px;width:fit-content;padding:14px 16px;border-radius:10px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:14.5px;line-height:20px}
+.draw b,.draw small,.draw .row{grid-column:1/-1}
+.draw small{font-size:12.5px;line-height:16px;color:var(--muted)}
+.draw>span{display:flex;align-items:center;gap:8px}
+.draw .n{width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:12.5px;line-height:20px;text-align:center}
+.draw .key{padding:5px 14px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line-2)}
+.draw .row{justify-content:space-between;gap:40px;min-width:220px;padding:8px 12px;border-radius:8px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.tog{position:relative;width:36px;height:20px;border-radius:10px;background:var(--accent)}
+.tog::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--on-accent)}
+.note{margin-top:16px}
+.other{margin-top:14px}
+.other summary{width:fit-content;color:var(--text);cursor:pointer}
+.other ol{margin-top:8px;padding-left:1.5em;list-style:decimal}
+.other li+li{margin-top:4px}
+.facts dt{font-weight:600;font-size:17px;line-height:24px;margin-bottom:6px}
+.facts dd{font-size:15px;line-height:1.55;color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:34px}
 .facts div{padding:20px 0 22px;border-top:1px solid var(--line)}
 .faq{padding-block:clamp(6px,1vw,14px)}
@@ -258,8 +283,12 @@ html:not(.js) .console{display:block}
   .rail{grid-template-columns:minmax(0,1fr)}
   .sw{min-height:50px}
   .under{grid-template-columns:minmax(0,1fr)}
-  .install{grid-template-columns:minmax(0,1fr)}
-  .systems,.facts{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:minmax(0,1fr)}
+  .steps img,.steps .cmd{grid-column:1/-1}
+  .cmd{flex-direction:column}
+  .cmd code{font-size:12.5px}
+  .copy{padding:9px 14px}
+  .tabs button{padding-block:12px}
   .ways button{grid-template-columns:28px minmax(0,1fr) auto}
   .ways span{grid-column:2/-1;grid-row:2}
   .ways em{grid-column:3;grid-row:1}
@@ -273,9 +302,6 @@ html:not(.js) .console{display:block}
 }
 @media (min-width:900px) and (max-width:1199px){
   .intro{grid-template-columns:minmax(0,1fr) var(--rail);align-items:end}
-}
-@media (min-width:700px) and (max-width:1199px){
-  .install{grid-template-columns:minmax(0,1fr) minmax(0,360px)}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
