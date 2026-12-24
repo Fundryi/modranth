@@ -17,8 +17,7 @@ Copycats+, Create Fabric and Create Aeronautics.
 
 Fabulously Optimized (https://modrinth.com/modpack/fabulously-optimized)
   Description text: Copyright 2020-2026 Fabulously Optimized Authors,
-  BSD 3-Clause License
-  https://github.com/Fabulously-Optimized/fabulously-optimized/blob/main/LICENSE.md
+  BSD 3-Clause License: app/fabulously-optimized-LICENSE.txt
   Gallery picture: by ThePumpkinPigs
 
 The film demo.mp4 shows the real app with BetterEnd
