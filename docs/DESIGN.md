@@ -2,6 +2,8 @@
 
 modranth changes the installed Modrinth App while it runs. The app is a Tauri program: a Rust process that shows a Vue page in the system's web view. A small native **hook** adds one script to that page before the page's own code runs. The script holds the **loader** and all **modules**, and is the same on every system.
 
+Releases are for Windows and Linux. macOS is not ready yet and comes in a later version; what this document says about it describes the code that is already here.
+
 ```text
 installer ──places──> hook + modranth.js
                         │

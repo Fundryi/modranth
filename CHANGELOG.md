@@ -12,7 +12,7 @@ The first public version, for the Modrinth App 0.25.
 
 - One window installs, updates, repairs and removes modranth, and can turn it off without removing it. You don't need a terminal.
 - You choose how to start. **Default** has no ads, offers or news and most extras on. **Default, with ads** is the same, but the ads stay. With **Everything off** you switch on what you want.
-- It runs on Windows 11 (x64 and ARM), on Linux with the deb, the rpm or the AppImage (x64 and ARM), and on macOS (Intel and Apple chip).
+- It runs on Windows 11 (x64 and ARM) and on Linux with the deb, the rpm or the AppImage (x64 and ARM). macOS is not ready yet and comes in a later version.
 - modranth looks for a new version once a day and uses it from the next start of the app. It compares every download with the checksum of the release. You can switch the automatic update off.
 - When the Modrinth App updates itself, modranth stays. If a feature no longer fits the new version, only that feature switches off, and modranth tells you.
 
@@ -51,11 +51,11 @@ The first public version, for the Modrinth App 0.25.
 
 ### Extras
 
-- **Quick search**: press `Ctrl+K` (`Cmd+K` on macOS) on any page.
+- **Quick search**: press `Ctrl+K` on any page.
 - **Snowfall**.
 
 ### Good to know
 
-- Windows and macOS warn you the first time you open modranth, because it is not signed with a paid certificate. The [readme](https://github.com/Fundryi/modranth#install) shows what to click.
+- Windows warns you the first time you open modranth, because it is not signed with a paid certificate. The [readme](https://github.com/Fundryi/modranth#install) shows what to click.
 - modranth does not install while Smart App Control is on or in evaluation mode.
 - On Linux, start the app from the menu. From a terminal or with a double-click on the AppImage it runs without modranth.

@@ -1,6 +1,6 @@
 # modranth
 
-Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. It runs on Windows and Linux (x64 and ARM) and on macOS.
+Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. It runs on Windows and Linux (x64 and ARM). The code for macOS is here, but macOS is not ready yet and comes in a later version.
 
 ## Layout
 
@@ -10,7 +10,7 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 | `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/` |
 | `scripts/` | Building the program |
 | `docs/` | How it works (`DESIGN.md`) and the pictures of the readme |
-| `.github/` | Issue forms, security policy, the check of every pull request, the macOS package, and the daily look for new upstream versions |
+| `.github/` | Issue forms, security policy and the pull request template. No workflows: every check and build runs locally |
 
 Not in Git: `release/` (only the finished programs, one file per system and processor, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
 

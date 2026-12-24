@@ -21,6 +21,8 @@ A feature that stopped working after an app update is a [normal issue](https://g
 
 ## What modranth changes on your computer
 
+Releases are for Windows and Linux. macOS is not ready yet and comes in a later version; what this page says about it describes the code that is already here.
+
 | | Its own folder | Outside that folder |
 |---|---|---|
 | Windows | `%LOCALAPPDATA%\modranth` | `pdh.dll` in the app's folder, an entry in the Start menu, one in Installed apps, and its folder on your `PATH` |

@@ -74,7 +74,7 @@ rustup target add aarch64-unknown-linux-gnu
 MODRANTH_ARCH=arm64 scripts/package-linux.sh
 ```
 
-**macOS.** A Mac with Xcode's command line tools (`xcode-select --install`). The program works on Intel and Apple chips.
+**macOS.** Not ready yet, so there is no download for it, but you can build it. A Mac with Xcode's command line tools (`xcode-select --install`). The program works on Intel and Apple chips.
 
 ```sh
 scripts/package-macos.sh
@@ -107,7 +107,7 @@ The last one looks for paths, mail addresses and keys that should not become pub
 
 Try your change in the real app, with the feature on and off, and say in the pull request what you clicked. If one can see it, add a picture from before and after. If you took code from another project, add it to [NOTICE](NOTICE).
 
-GitHub runs the same checks and `cargo clippy` on every pull request, and builds the program for Windows and for Linux on x64. You can download and try it from there.
+Nothing runs by itself on GitHub. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
 
 A few rules keep modranth safe to use:
 
