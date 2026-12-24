@@ -2667,6 +2667,7 @@ version = "1.0.0"
 dependencies = [
  "fontique",
  "hook-core",
+ "i-slint-backend-testing",
  "rfd",
  "rustls",
  "serde_json",

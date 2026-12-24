@@ -37,4 +37,5 @@ Treat every tracked file as published.
 - The patcher never modifies user data of the Modrinth App: profiles, worlds, accounts, the database, files in the app data folder, and the app's own `localStorage` keys and feature flags. Our own settings live in the webview's `localStorage` under the `modranth:` prefix; what the hook or the installer has to know is a file in Modranth's own folder.
 - Removing something also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and no flicker where it appears first and vanishes after. The surrounding layout must look as if the element never existed; where the app has its own layout for that case (a Modrinth+ account sees no ads), that layout is the target. A strategy that cannot reach this is not a complete result and is not used.
 - Promotion modules change local display only. They never fake an account state and never call anything that writes to Modrinth's servers.
-- Prefer a real run over test code. Add a test only for anchor matching and for parsing of formats owned by upstream.
+- Quick tests cover the installer and every button of its window; keep them green. Elsewhere add a test only for anchor matching and for parsing of formats owned by upstream.
+- A real run still decides if something works. No test that copies the code or only records its output.

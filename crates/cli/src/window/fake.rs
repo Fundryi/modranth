@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+#[cfg(not(test))]
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -10,8 +11,11 @@ use crate::failure::{Code, Failure};
 use crate::release::VERSION;
 
 const OLD: &str = "0.0.9";
-const STEP_LENGTH: Duration = Duration::from_millis(1200);
-const HELD: Duration = Duration::from_secs(3600);
+const STEP_LENGTH: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1200 });
+const HELD: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 3600 });
+
+#[cfg(test)]
+fn sleep(_: Duration) {}
 
 enum Online {
     Same,

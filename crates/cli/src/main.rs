@@ -9,6 +9,8 @@ mod record;
 mod release;
 mod report;
 mod terminal;
+#[cfg(test)]
+mod tests;
 mod update;
 mod window;
 

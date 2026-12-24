@@ -9,7 +9,8 @@ mod windows_resources;
 fn main() {
     let window = slint_build::CompilerConfiguration::new()
         .with_edition((1, 19))
-        .with_style("fluent".into());
+        .with_style("fluent".into())
+        .with_debug_info(env::var("PROFILE").as_deref() == Ok("debug"));
     slint_build::compile_with_config("src/window/ui/window.slint", window)
         .expect("the window does not compile");
     println!("cargo:rerun-if-changed=build.rs");

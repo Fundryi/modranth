@@ -1,4 +1,6 @@
-#[cfg(test_build)]
+#[cfg(test)]
+mod clicks;
+#[cfg(any(test, test_build))]
 mod fake;
 mod page;
 mod single;

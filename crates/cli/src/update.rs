@@ -9,7 +9,7 @@ use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{RELEASES, VERSION, is_newer, is_version};
+use crate::release::{VERSION, is_newer, is_version, releases};
 use crate::terminal::NO_HINTS;
 use http::Trouble;
 
@@ -77,7 +77,7 @@ pub fn newest() -> Result<String, Failure> {
 }
 
 fn published() -> Result<Option<String>, Failure> {
-    let target = http::redirect_target(&format!("{RELEASES}/latest"))
+    let target = http::redirect_target(&format!("{}/latest", releases()))
         .map_err(failure)?
         .ok_or_else(|| failure(Trouble::Refused))?;
     Ok(target
@@ -91,7 +91,7 @@ pub fn download(
     folder: &Path,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, Failure> {
-    let release = format!("{RELEASES}/download/v{version}");
+    let release = format!("{}/download/v{version}", releases());
     let sums = folder.join(SUMS);
     http::save(&format!("{release}/{SUMS}"), &sums, SUMS_LIMIT, cancelled).map_err(failure)?;
     let asset = folder.join(ASSET);

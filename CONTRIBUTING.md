@@ -101,10 +101,13 @@ On Linux and macOS: `MODRANTH_TEST_RELEASES=test cargo run -p modranth-cli -- wi
 npm run check --prefix web
 npm test --prefix web
 cargo fmt --check
+cargo test -p modranth-cli
 python scripts/check-private.py
 ```
 
-The last one looks for paths, mail addresses and keys that should not become public. On Linux and macOS the command may be `python3`.
+The tests work in temporary folders of their own. They open no window and do not touch your Modrinth App or your Modranth.
+
+`check-private.py` looks for paths, mail addresses and keys that should not become public. On Linux and macOS the command may be `python3`.
 
 Try your change in the real app, with the feature on and off, and say in the pull request what you clicked. If one can see it, add a picture from before and after. If you took code from another project, add it to [NOTICE](NOTICE).
 

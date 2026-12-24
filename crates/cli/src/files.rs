@@ -27,6 +27,8 @@ pub fn write_temp(path: &Path, data: &[u8]) -> Result<PathBuf, Failure> {
     File::create(&temp)
         .and_then(|mut file| {
             file.write_all(data)?;
+            #[cfg(test)]
+            crate::tests::interrupt()?;
             file.sync_all()
         })
         .inspect_err(|_| {
@@ -37,11 +39,17 @@ pub fn write_temp(path: &Path, data: &[u8]) -> Result<PathBuf, Failure> {
 }
 
 pub fn commit_temp(temp: &Path, path: &Path) -> Result<(), Failure> {
-    fs::rename(temp, path)
+    rename(temp, path)
         .inspect_err(|_| {
             let _ = fs::remove_file(temp);
         })
         .at("write", path)
+}
+
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    crate::tests::interrupt()?;
+    fs::rename(from, to)
 }
 
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), Failure> {
@@ -59,7 +67,7 @@ pub fn replace_program(path: &Path, data: &[u8]) -> Result<(), Failure> {
 }
 
 pub fn replace_in_use(temp: &Path, path: &Path) -> Result<(), Failure> {
-    let Err(error) = fs::rename(temp, path) else {
+    let Err(error) = rename(temp, path) else {
         return Ok(());
     };
     let Ok(aside) = platform::set_aside(path) else {

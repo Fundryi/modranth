@@ -1,7 +1,6 @@
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -880,8 +879,12 @@ fn is_installed(home: &Path, app: &Path) -> bool {
         )
 }
 
+#[cfg(test)]
+pub use crate::tests::own_program;
+
+#[cfg(not(test))]
 pub fn own_program() -> Result<&'static [u8], Failure> {
-    static PROGRAM: OnceLock<Vec<u8>> = OnceLock::new();
+    static PROGRAM: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     if let Some(data) = PROGRAM.get() {
         return Ok(data);
     }

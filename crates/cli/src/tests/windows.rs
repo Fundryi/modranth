@@ -1,0 +1,232 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::ptr::null_mut;
+
+use hook_core::PROGRAM_FILE;
+use windows_sys::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS, RegOpenKeyExW,
+    RegOverridePredefKey,
+};
+
+use super::cases::{self, cases};
+use super::library;
+use super::place::{Place, Snapshot, close};
+use crate::commands;
+use crate::engine::Done;
+use crate::failure::Code;
+use crate::platform::wide;
+
+pub const USER: &str = "Jörg Müller";
+pub const SHELL: &str = r"C:\Windows\System32\cmd.exe";
+pub const INTERRUPT_EVERY: usize = 3;
+pub const CACHE: &str = "Microsoft";
+const APP_EXE: &str = "Modrinth App.exe";
+const TEST_KEY: &str = r"Software\modranth-cli-test";
+const USER_PATH: &str = r"%USERPROFILE%\Eigene Werkzeuge;C:\Übung";
+
+fn key(root: &Path) -> String {
+    let outer = root.parent().unwrap().file_name().unwrap();
+    format!(r"HKCU\{TEST_KEY}\{}", outer.display())
+}
+
+fn reg(arguments: &[&str]) -> String {
+    let output = Command::new("reg").args(arguments).output().unwrap();
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn set(root: &Path, sub: &str, name: &str, kind: &str, text: &str) {
+    let key = format!(r"{}\{sub}", key(root));
+    reg(&["add", &key, "/v", name, "/t", kind, "/d", text, "/f"]);
+}
+
+fn redirect(from: HKEY, root: &Path) {
+    let key = key(root);
+    let mut opened = null_mut();
+    unsafe {
+        let name = wide(key.trim_start_matches(r"HKCU\"));
+        let found = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            name.as_ptr(),
+            0,
+            KEY_ALL_ACCESS,
+            &mut opened,
+        );
+        assert_eq!(found, 0);
+        assert_eq!(RegOverridePredefKey(from, opened), 0);
+    }
+}
+
+pub fn confine(command: &mut Command, root: &Path) {
+    command.env("LOCALAPPDATA", root);
+}
+
+pub fn prepare(root: &Path) -> PathBuf {
+    let app = root.join("Modrinth App");
+    for folder in [
+        app.clone(),
+        root.join("Temp"),
+        root.join(r"modranth-cli-test\Programs"),
+    ] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    place_app(&app);
+    let environment = format!(r"{TEST_KEY}\Environment");
+    set(root, &environment, "Path", "REG_EXPAND_SZ", USER_PATH);
+    redirect(HKEY_CURRENT_USER, root);
+    app
+}
+
+pub fn place_app(app: &Path) {
+    fs::create_dir_all(app).unwrap();
+    fs::write(app.join(APP_EXE), library("")).unwrap();
+}
+
+pub fn app_program(app: &Path) -> PathBuf {
+    app.join(APP_EXE)
+}
+
+pub fn running_program(app: &Path) -> PathBuf {
+    app.join("running.exe")
+}
+
+pub fn clean_up(root: &Path) {
+    reg(&["delete", &key(root), "/f"]);
+}
+
+pub fn registry(root: &Path) -> Snapshot {
+    let text = reg(&["query", &format!(r"{}\{TEST_KEY}", key(root)), "/s"]);
+    let mut key = "";
+    let mut values = Snapshot::new();
+    for line in text.lines().filter(|line| !line.is_empty()) {
+        if line.starts_with("HKEY") {
+            key = line;
+        } else {
+            values.insert(format!("{key}{line}"), String::new());
+        }
+    }
+    values
+}
+
+pub fn pack(program: &[u8]) -> Vec<u8> {
+    program.to_vec()
+}
+
+pub fn check_started(done: &Done) {
+    assert_ne!(done.headline, "Modranth was updated.");
+}
+
+pub fn shortcut(place: &Place) -> PathBuf {
+    place.root.join(r"modranth-cli-test\Programs\Modranth.lnk")
+}
+
+pub fn damages(place: &Place) -> Vec<(&'static str, cases::Damage)> {
+    let link = shortcut(place);
+    let environment = format!(r"{}\{TEST_KEY}\Environment", key(&place.root));
+    let entry = format!(r"{}\{TEST_KEY}\Uninstall\modranth", key(&place.root));
+    let root = place.root.clone();
+    vec![
+        (
+            "Start menu entry missing",
+            Box::new(move || fs::remove_file(&link).unwrap()),
+        ),
+        (
+            "not on the PATH",
+            Box::new(move || {
+                let text = ["/v", "Path", "/t", "REG_EXPAND_SZ", "/d", USER_PATH, "/f"];
+                reg(&[&["add", environment.as_str()][..], &text].concat());
+            }),
+        ),
+        (
+            "entry in Installed apps missing",
+            Box::new(move || {
+                reg(&["delete", &entry, "/f"]);
+            }),
+        ),
+        (
+            "entry in Installed apps damaged",
+            Box::new(move || {
+                let sub = format!(r"{TEST_KEY}\Uninstall\modranth");
+                set(&root, &sub, "UninstallString", "REG_SZ", "gone");
+            }),
+        ),
+    ]
+}
+
+pub fn wrong_apps(place: &Place) -> Vec<(PathBuf, Code)> {
+    let other = place.root.join("other program");
+    fs::create_dir_all(&other).unwrap();
+    fs::copy(SHELL, other.join(APP_EXE)).unwrap();
+    let unnamed = place.root.join("program without a name");
+    place_app(&unnamed);
+    vec![
+        (unnamed, Code::NotModrinthApp),
+        (place.root.join("no such folder"), Code::AppNotFound),
+        (place.root.join("Temp"), Code::AppNotFound),
+        (other, Code::NotModrinthApp),
+    ]
+}
+
+cases! {
+    a_library_of_another_program_is_never_touched(place) {
+        let stock = place.snapshot();
+        fs::write(place.hook(), "a library of somebody else").unwrap();
+        for job in [commands::install, commands::uninstall] {
+            place.refuses(&place.options(), job, Code::ForeignFile);
+        }
+        fs::remove_file(place.hook()).unwrap();
+        place.install();
+        fs::write(place.hook(), &library("")[..90]).unwrap();
+        assert_eq!(place.run(commands::uninstall).unwrap_err().code, Code::ForeignFile);
+        assert!(place.hook().exists());
+        fs::remove_file(place.hook()).unwrap();
+        place.expect(&stock, "");
+    }
+
+    a_start_menu_entry_of_another_program_stays(place) {
+        fs::write(shortcut(place), "not ours").unwrap();
+        let stock = place.snapshot();
+        assert_eq!(place.run(commands::install).unwrap().notes.len(), 2);
+        assert_eq!(fs::read(shortcut(place)).unwrap(), b"not ours");
+        place.uninstall();
+        place.expect(&stock, "");
+        assert_eq!(fs::read(shortcut(place)).unwrap(), b"not ours");
+    }
+
+    the_installed_program_can_remove_itself(place) {
+        let stock = place.snapshot();
+        place.install();
+        let program = place.home.join(PROGRAM_FILE);
+        fs::copy(SHELL, &program).unwrap();
+        let running = place.start(&program);
+        place.uninstall();
+        assert!(!place.home.exists());
+        close(running);
+        place.install();
+        place.uninstall();
+        place.expect(&stock, "");
+    }
+
+    the_app_is_found_where_its_installer_registered_it(place) {
+        let moved = place.root.join("Spiele für alle");
+        fs::rename(&place.app, &moved).unwrap();
+        let sub = format!(r"{TEST_KEY}\Uninstall\Modrinth App");
+        let quoted = format!("\"{}\"", moved.display());
+        set(&place.root, &sub, "InstallLocation", "REG_SZ", &quoted);
+        place.install();
+        assert!(moved.join("pdh.dll").exists());
+    }
+
+    smart_app_control_stops_the_install(place) {
+        let policy = r"SYSTEM\CurrentControlSet\Control\CI\Policy";
+        set(&place.root, policy, "VerifiedAndReputablePolicyState", "REG_DWORD", "1");
+        redirect_machine(place);
+        place.refuses(&place.options(), commands::install, Code::SmartAppControl);
+    }
+}
+
+fn redirect_machine(place: &Place) {
+    unsafe { assert_eq!(RegOverridePredefKey(HKEY_CURRENT_USER, null_mut()), 0) };
+    redirect(HKEY_LOCAL_MACHINE, &place.root);
+    redirect(HKEY_CURRENT_USER, &place.root);
+}
