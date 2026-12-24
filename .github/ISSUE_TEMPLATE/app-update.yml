@@ -1,13 +1,13 @@
 name: Broken since the Modrinth App updated
-description: The app updated itself, and now modranth says a feature is off, or a feature does nothing.
+description: The app updated itself, and now Modranth says a feature is off, or a feature does nothing.
 labels: [bug, app update]
 body:
   - type: markdown
     attributes:
       value: |
-        When an app update changes something a feature needs, modranth switches that feature off and the rest keeps running. It comes back with a new version of modranth.
+        When an app update changes something a feature needs, Modranth switches that feature off and the rest keeps running. It comes back with a new version of Modranth.
 
-        1. Open modranth from the Start menu, the app menu or Applications. It tells you if there is a newer version, and the fix may be in it.
+        1. Open Modranth from the Start menu, the app menu or Applications. It tells you if there is a newer version, and the fix may be in it.
         2. Look for your app version in the [issues about app updates](https://github.com/Fundryi/modranth/issues?q=is%3Aissue+label%3A%22app+update%22). If someone reported it, add a thumbs up there.
   - type: dropdown
     id: features
@@ -39,9 +39,9 @@ body:
     attributes:
       label: Report
       description: |
-        In the app, click the modranth button (three sliders, above the settings gear), go to "modranth itself" and click **Copy report**. Paste it here. It names what modranth could not find, and that is what we need most.
+        In the app, click the Modranth button (three sliders, above the settings gear), go to "Modranth itself" and click **Copy report**. Paste it here. It names what Modranth could not find, and that is what we need most.
 
-        No modranth button in the app? Open modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom.
+        No Modranth button in the app? Open Modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom.
       render: text
     validations:
       required: true

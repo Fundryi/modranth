@@ -1,6 +1,6 @@
 # Design
 
-modranth changes the installed Modrinth App while it runs. The app is a Tauri program: a Rust process that shows a Vue page in the system's web view. A small native **hook** adds one script to that page before the page's own code runs. The script holds the **loader** and all **modules**, and is the same on every system.
+Modranth changes the installed Modrinth App while it runs. The app is a Tauri program: a Rust process that shows a Vue page in the system's web view. A small native **hook** adds one script to that page before the page's own code runs. The script holds the **loader** and all **modules**, and is the same on every system.
 
 Releases are for Windows and Linux. macOS is not ready yet and comes in a later version; what this document says about it describes the code that is already here.
 
@@ -14,7 +14,7 @@ Modrinth App starts ──> hook ──adds modranth.js──> page
 | Part | Where | Job |
 |---|---|---|
 | Hook | `crates/hook-windows`, `crates/hook-linux`, `crates/hook-macos`, shared code in `crates/hook-core` | Gets the script into the page. Knows no features |
-| Loader | `web/loader` | Settings, checks after an app update, notice, the modranth page, the API for modules |
+| Loader | `web/loader` | Settings, checks after an app update, notice, the Modranth page, the API for modules |
 | Modules | `web/modules` | One feature each, with its own switch |
 | Installer | `crates/cli` | Places the files, updates them and removes them again |
 
@@ -34,7 +34,7 @@ The hook reads `modranth.js` from our folder and passes it the hook version, the
 
 **Linux.** The hook is `libmodranth.so`, loaded through `LD_PRELOAD` by a menu entry of the user. It stands in front of WebKitGTK's `webkit_web_view_load_uri` and `webkit_web_view_load_request`, and adds a user script just before the app's page loads. It is active only in the app itself. With the deb or rpm it removes itself from `LD_PRELOAD` at start, so other programs do not inherit it. With the AppImage it stays, because the app would restart without the hook after an update; in other processes the library does nothing.
 
-**macOS.** The hook is `libmodranth.dylib`, for Intel and Apple chips in one file. Here the installer does change the app: it adds one load command to the app's program and signs the app again, locally. The command is weak: without the library the app starts as shipped. The library replaces `-[WKWebView loadRequest:]` and adds a user script when the app's page loads. An update of the app brings an unchanged program. The library notices that before the app starts another process or ends, and `modranth app-updated` adds the command again, so the restarted app already has modranth.
+**macOS.** The hook is `libmodranth.dylib`, for Intel and Apple chips in one file. Here the installer does change the app: it adds one load command to the app's program and signs the app again, locally. The command is weak: without the library the app starts as shipped. The library replaces `-[WKWebView loadRequest:]` and adds a user script when the app's page loads. An update of the app brings an unchanged program. The library notices that before the app starts another process or ends, and `modranth app-updated` adds the command again, so the restarted app already has Modranth.
 
 On Windows the script lands in every web view of the app, also in those for ads and sign-in. The loader therefore stops at once unless it is in the top frame of the app's own page (`facts.ts`).
 
@@ -44,7 +44,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 1. **Settings.** Read all `modranth:` keys (`settings.ts`). A module without a stored switch follows the starting point chosen at the first install: `no-ads` uses the defaults of the manifests, `keep-ads` the same without `ads`, `nothing` leaves everything off.
 2. **Reasons to stop.** Three cases run no module and show why:
-   - The user chose "Start without modranth".
+   - The user chose "Start without Modranth".
    - The last two starts did not finish. A counter goes up at each start and back to 0 when the loader is ready; at 2 the modules stay off until the user turns them on again.
    - The app version changed and the user chose "Ask me first". The page stays as shipped until "Re-apply". By default modules carry on by themselves.
 3. **Shared services.** Wrap `fetch` and `matchMedia`, watch the page for changes, get hold of the Vue app.
@@ -58,7 +58,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 **Notice.** A card appears only when something needs the user, for example "Remove ads is off for this app version."
 
-## The modranth page
+## The Modranth page
 
 The button above the settings gear opens a page at `/modranth`, a route that the loader adds to the app's own router (`ui/place.ts`). If that does not work, the same content opens as a layer above the app's page.
 
@@ -67,7 +67,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
 - **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
-- **Update modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
+- **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
 
 ## Modules
 
@@ -183,7 +183,7 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 ## Fixing a module after an app update
 
-1. Open the feature on the modranth page and click "Copy report": it names the anchor that was not found. `window.__modranth.snapshot()` in the page's developer tools gives the full state.
+1. Open the feature on the Modranth page and click "Copy report": it names the anchor that was not found. `window.__modranth.snapshot()` in the page's developer tools gives the full state.
 2. Find what the app uses now, and change the anchor and the code that relies on it.
 3. [Build the script and try it in the app](../CONTRIBUTING.md#change-a-feature).
 4. Remove the key `modranth:anchors` from `localStorage` in the developer tools and reload. Otherwise the stored result of the old check still counts, because the version of `modranth.js` is the same.
@@ -200,13 +200,13 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 | `pdh.dll` in the app's folder | nothing in the app | the load command and a local signature in the app |
 | our folder with the program | our folder with the program, the hook and, for an AppImage, its icon | our folder with the program, the hook and `stock`, the original app (about 112 MB) |
 | our folder on the user's `PATH` | the link `~/.local/bin/modranth` | |
-| entries in the Start menu and in Installed apps | menu entries for the app and for modranth, one for `.mrpack` files, our icon, and lines in `mimeapps.list` where no other program opens links or `.mrpack` files | |
+| entries in the Start menu and in Installed apps | menu entries for the app and for Modranth, one for `.mrpack` files, our icon, and lines in `mimeapps.list` where no other program opens links or `.mrpack` files | |
 
 Our folder also holds `modranth.js`, the record `install.json`, and small files such as `preset` (the starting point, written once), `safe-start` and `no-auto-update`.
 
 - **One engine.** The terminal and the window both call `engine.rs`; `commands.rs` and `update.rs` do the work. What differs per system is in `platform/`.
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
-- **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the modranth of another user.
+- **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the Modranth of another user.
 - **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
 - **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user asks for an install, an update or a repair. A dry run does not start it.
 - **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
@@ -244,7 +244,7 @@ An update that breaks off is finished at the next start, or leaves the old versi
 
 - The Windows files are not signed, so Smart App Control would stop the app from starting with the DLL.
 - On Linux a start from a terminal, or a double-click on the AppImage, bypasses the hook. Our menu entry replaces an `LD_PRELOAD` set for the session, for example by MangoHud.
-- On macOS the app does not carry Modrinth's signature while modranth is installed, so macOS may ask again for permissions it had. An app replaced by hand runs as shipped until `modranth repair`.
+- On macOS the app does not carry Modrinth's signature while Modranth is installed, so macOS may ask again for permissions it had. An app replaced by hand runs as shipped until `modranth repair`.
 - With "Remove ads" off, the ad can cover part of the quick search and of the dependency graph: it is a separate window above the page.
 - A hide rule without an anchor fails silently: when the app renames its target, the item shows again.
 - A new version whose hook crashes the app at start cannot repair itself. Uninstall it, or install another version by hand.

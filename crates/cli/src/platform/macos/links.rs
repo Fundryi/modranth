@@ -68,7 +68,7 @@ impl Links {
             Linked::ByAnotherUser => {
                 return Err(Failure::new(
                     Code::OtherInstall,
-                    "Another user of this Mac has installed modranth in this Modrinth App. Nothing was changed.",
+                    "Another user of this Mac has installed Modranth in this Modrinth App. Nothing was changed.",
                 ));
             }
             Linked::No | Linked::Damaged => {
@@ -146,7 +146,7 @@ pub fn app_updated(options: &Options) -> Result<(), Failure> {
     if turn.is_none() && Instant::now() >= end {
         return Err(Failure::new(
             Code::Io,
-            "Another modranth is still at work. Nothing was changed.",
+            "Another Modranth is still at work. Nothing was changed.",
         ));
     }
     let Some(record) = Record::read(home) else {
@@ -226,7 +226,7 @@ pub fn take_out(
         if has_stock || original.exists() {
             done.keeps_original = true;
             done.kept = Some(format!(
-                "modranth could not put the original Modrinth App back. It is kept here:\n  {}\n\
+                "Modranth could not put the original Modrinth App back. It is kept here:\n  {}\n\
                  To get there: in the Finder open the menu Go, then Go to Folder, and paste this line.\n{why}",
                 original.display()
             ));
@@ -281,10 +281,10 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     let text = match app.map(|app| linked(app, &library)) {
         None => "unknown, the app was not found",
         Some(Err(_)) => "unknown, the app cannot be read",
-        Some(Ok(Linked::Yes)) if library.is_file() => "with modranth",
-        Some(Ok(Linked::No | Linked::Yes)) => "without modranth, run \"modranth repair\"",
+        Some(Ok(Linked::Yes)) if library.is_file() => "with Modranth",
+        Some(Ok(Linked::No | Linked::Yes)) => "without Modranth, run \"modranth repair\"",
         Some(Ok(Linked::Damaged)) => "the app is damaged, run \"modranth repair\"",
-        Some(Ok(Linked::ByAnotherUser)) => "with the modranth of another user of this Mac",
+        Some(Ok(Linked::ByAnotherUser)) => "with the Modranth of another user of this Mac",
     };
     vec![("App starts:", text.to_owned())]
 }
@@ -483,7 +483,7 @@ fn exchange(ours: &Path, theirs: &Path) -> Result<(), Failure> {
     let error = io::Error::last_os_error();
     let text = match error.raw_os_error() {
         Some(NOT_PERMITTED) => {
-            "macOS did not let modranth change the Modrinth App. Allow it in System Settings,\n\
+            "macOS did not let Modranth change the Modrinth App. Allow it in System Settings,\n\
              Privacy & Security, App Management, and try again."
         }
         Some(OTHER_OWNER) => {

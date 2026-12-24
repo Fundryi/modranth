@@ -9,7 +9,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | Folder | What is in it |
 |---|---|
 | `web/modules/` | One folder per feature. Most changes happen here. |
-| `web/loader/` | Starts the modules, checks the app, draws the modranth page |
+| `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
@@ -21,7 +21,7 @@ Building creates more folders: `release/` with the finished program, and `target
 
 ## Change a feature
 
-You don't need Rust for this, only an installed modranth and [Node.js](https://nodejs.org), the current LTS version.
+You don't need Rust for this, only an installed Modranth and [Node.js](https://nodejs.org), the current LTS version.
 
 ```sh
 cd web
@@ -36,7 +36,7 @@ Copy `web/dist/modranth.js` over the installed one and restart the app:
 - macOS: `~/Library/Application Support/modranth/modranth.js`
 
 > [!IMPORTANT]
-> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the modranth page, under "modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v1.0.0`), or [build the program](#build-the-program) and install that.
+> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without Modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the Modranth page, under "Modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v1.0.0`), or [build the program](#build-the-program) and install that.
 
 `modranth repair` puts the released file back.
 
@@ -45,7 +45,7 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
 ## Add a feature
 
 1. Make a folder `web/modules/<id>/`. `web/modules/news` is a small one to start from.
-2. `manifest.json` says what the feature needs from the app, `about.json` what the modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
+2. `manifest.json` says what the feature needs from the app, `about.json` what the Modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
 3. `index.ts` has the code.
 4. Add the imports and one line to `web/loader/src/modules.ts`, and the id to a group in the list `ORDER` in the same file.
 5. `preview.svg` shows the feature: one drawing, 720 x 280, with a group `<id>-with` and a group `<id>-without`. Start every `id` in it with the name of the feature, use the colors of the page such as `var(--m-text)`, and draw everything yourself. You can leave the picture for last: without it the page shows none.
@@ -81,7 +81,7 @@ MODRANTH_ARCH=arm64 scripts/package-linux.sh
 scripts/package-macos.sh
 ```
 
-The program is then in `release/`. Start it like a downloaded one: it installs your build over the modranth you have, unless that one is newer.
+The program is then in `release/`. Start it like a downloaded one: it installs your build over the Modranth you have, unless that one is newer.
 
 ### Look at the installer window
 
@@ -110,7 +110,7 @@ Try your change in the real app, with the feature on and off, and say in the pul
 
 GitHub only publishes the website. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
 
-A few rules keep modranth safe to use:
+A few rules keep Modranth safe to use:
 
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.

@@ -11,7 +11,7 @@ import { REPORT_COPIED } from './report.ts'
 
 const APP_CHANGED = {
   title: 'This version of the Modrinth App changed something this feature needs',
-  text: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of modranth usually brings the fix. With automatic updates on, it arrives by itself.',
+  text: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of Modranth usually brings the fix. With automatic updates on, it arrives by itself.',
 }
 
 interface FeatureSpec {

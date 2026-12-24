@@ -96,7 +96,7 @@ impl Fake {
             "note" => {
                 *state = absent;
                 fake.note = Some(
-                    "The Start menu has a modranth entry that is not from this program, so it was left alone.",
+                    "The Start menu has a Modranth entry that is not from this program, so it was left alone.",
                 );
             }
             "good" => {}
@@ -112,14 +112,14 @@ impl Fake {
             "broken-missing" => {
                 state.health = Health::Broken;
                 state.detail =
-                    "modranth is installed, but the file with the modules is missing.".into();
+                    "Modranth is installed, but the file with the modules is missing.".into();
             }
             "broken-idle" => state.health = Health::NotLoaded,
             "off" => state.turned_off = true,
             "newer" => state.make(Health::Newer, later(2)),
             "broken-foreign" => {
                 state.health = Health::Broken;
-                state.detail = r"C:\Users\you\AppData\Local\Modrinth App\pdh.dll exists already and is not from modranth. It is left alone, nothing was changed.".into();
+                state.detail = r"C:\Users\you\AppData\Local\Modrinth App\pdh.dll exists already and is not from Modranth. It is left alone, nothing was changed.".into();
             }
             other => {
                 return Err(Failure::new(
@@ -271,7 +271,7 @@ impl Engine for Fake {
             }
             state.make(Health::Good, VERSION.into());
         });
-        Ok(self.done(format!("modranth {VERSION} is installed.")))
+        Ok(self.done(format!("Modranth {VERSION} is installed.")))
     }
 
     fn update(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
@@ -283,7 +283,7 @@ impl Engine for Fake {
         ];
         self.walk(&steps, reporter)?;
         self.change(|state| state.make(Health::Newer, later(1)));
-        Ok(self.done(format!("modranth {} is installed.", later(1))))
+        Ok(self.done(format!("Modranth {} is installed.", later(1))))
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
@@ -303,14 +303,14 @@ impl Engine for Fake {
             reporter,
         )?;
         self.change(|known| *known = state(Health::Absent, None));
-        Ok(self.done("modranth is removed.".into()))
+        Ok(self.done("Modranth is removed.".into()))
     }
 
     fn turn(&self, _options: &Options, on: bool) -> Result<Done, Failure> {
         sleep(Duration::from_millis(300));
         self.change(|state| state.turned_off = !on);
         let word = if on { "on" } else { "off" };
-        Ok(self.done(format!("modranth is turned {word}.")))
+        Ok(self.done(format!("Modranth is turned {word}.")))
     }
 
     fn turn_auto_update(&self, _options: &Options, on: bool) -> Result<Done, Failure> {
@@ -320,7 +320,7 @@ impl Engine for Fake {
     }
 
     fn report(&self, _options: &Options) -> String {
-        format!("modranth {VERSION}\n{:#?}", self.snapshot())
+        format!("Modranth {VERSION}\n{:#?}", self.snapshot())
     }
 
     fn start_app(&self, _options: &Options) -> Result<(), Failure> {

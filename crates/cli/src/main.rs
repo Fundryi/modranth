@@ -26,20 +26,20 @@ use release::{LICENSES, TEST_BUILD, VERSION};
 use terminal::Terminal;
 
 const HELP: &str = "\
-modranth: adds optional modules to the installed Modrinth App.
+Modranth: adds optional modules to the installed Modrinth App.
 Not affiliated with or endorsed by Modrinth.
 
 Usage: modranth [command] [options]
-Without a command, modranth opens its window.
+Without a command, Modranth opens its window.
 
 Commands:
-  install              Install modranth, or bring it to the version of this program
+  install              Install Modranth, or bring it to the version of this program
   update               Look for a newer version and install it
   repair               Put missing or damaged parts back in place
-  uninstall            Remove modranth; the Modrinth App is stock again
+  uninstall            Remove Modranth; the Modrinth App is stock again
   status               Show every part and its state
-  safe-start on|off    Start the app without modranth, or with it again
-  auto-update on|off   Let modranth update itself, or not (default: on)
+  safe-start on|off    Start the app without Modranth, or with it again
+  auto-update on|off   Let Modranth update itself, or not (default: on)
   licenses             Show the licence and the third-party licences
 
 Options:
@@ -53,12 +53,12 @@ Options:
   --version      Show the version
 
 Exit codes:
-  0 done                      6 Smart App Control would block modranth
-  1 file or system error      7 a file with the name of ours is not from modranth
+  0 done                      6 Smart App Control would block Modranth
+  1 file or system error      7 a file with the name of ours is not from Modranth
   2 wrong usage               8 wrong processor architecture
   3 app not found, or several 9 this program is damaged
-  4 not the Modrinth App     10 modranth is not installed
-  5 the app is running       11 modranth is installed for another app
+  4 not the Modrinth App     10 Modranth is not installed
+  5 the app is running       11 Modranth is installed for another app
                              12 a path cannot be used in a menu entry (Linux)
 ";
 

@@ -119,7 +119,7 @@ cat > "$app/Contents/Info.plist" << END
 	<key>CFBundleIdentifier</key>
 	<string>io.github.fundryi.modranth</string>
 	<key>CFBundleName</key>
-	<string>modranth</string>
+	<string>Modranth</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

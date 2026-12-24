@@ -19,7 +19,7 @@ const HOME_SIGN: &str = if cfg!(windows) { "%USERPROFILE%" } else { "~" };
 pub fn report(options: &Options) -> String {
     let home = &options.home;
     let record = Record::read(home);
-    let mut lines = vec![("modranth", VERSION.to_owned())];
+    let mut lines = vec![("Modranth", VERSION.to_owned())];
     let app = look_at_app(options, record.as_ref());
     match &app {
         Ok(app) => {
@@ -45,11 +45,11 @@ pub fn report(options: &Options) -> String {
     };
     lines.push(("Modules:", bundle));
     let safe_start = if is_turned_off(home) {
-        "on, the app starts without modranth"
+        "on, the app starts without Modranth"
     } else if std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1") {
         "on through the environment variable MODRANTH_SAFE_START"
     } else {
-        "off (switched on, the app starts without modranth)"
+        "off (switched on, the app starts without Modranth)"
     };
     lines.push(("Safe start:", safe_start.to_owned()));
     let auto_update = if auto_update_is_on(home) { "on" } else { "off" };
@@ -58,7 +58,7 @@ pub fn report(options: &Options) -> String {
         home,
         app.as_ref().ok().map(|a| a.path.as_path()),
     ));
-    lines.push(("modranth folder:", home.display().to_string()));
+    lines.push(("Modranth folder:", home.display().to_string()));
     if let Some(record) = record {
         lines.push(("Installed at:", record.installed_at));
     }
@@ -66,7 +66,7 @@ pub fn report(options: &Options) -> String {
         Err(failure) => lines.push(("Log:", failure.message)),
         Ok(None) => lines.push((
             "Log:",
-            "empty, the app has not started with modranth yet".to_owned(),
+            "empty, the app has not started with Modranth yet".to_owned(),
         )),
         Ok(Some(data)) => {
             let last_run = last_run::describe(&String::from_utf8_lossy(&data))
@@ -100,11 +100,11 @@ fn loader(options: &Options, app: &AppInfo, record: Option<&Record>) -> String {
         (Err(failure), _) => failure.message,
         (Ok(HookState::Absent), _) => "not installed".to_owned(),
         (Ok(HookState::Foreign), _) => {
-            format!("not installed; {} is not from modranth", path.display())
+            format!("not installed; {} is not from Modranth", path.display())
         }
         (Ok(HookState::Ours(Some(version))), _) => format!("installed, version {version}"),
         (Ok(HookState::Ours(None)), Some(record)) => {
-            format!("installed, placed by modranth {}", record.modranth_version)
+            format!("installed, placed by Modranth {}", record.modranth_version)
         }
         (Ok(HookState::Ours(None)), None) => "installed, version unknown".to_owned(),
     }

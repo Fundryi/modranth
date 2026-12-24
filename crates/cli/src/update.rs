@@ -38,11 +38,11 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
         if is_newer(VERSION, &installed) {
             return commands::install(options, reporter);
         }
-        return Ok(Done::new(format!("modranth is up to date ({current}).")));
+        return Ok(Done::new(format!("Modranth is up to date ({current}).")));
     }
     if options.dry_run {
         return Ok(Done::new(format!(
-            "modranth {newest} is available. Dry run, nothing is changed."
+            "Modranth {newest} is available. Dry run, nothing is changed."
         )));
     }
     reporter.step(Step::Downloading);
@@ -71,7 +71,7 @@ pub fn newest() -> Result<String, Failure> {
     published()?.ok_or_else(|| {
         Failure::new(
             Code::Io,
-            format!("There is no published version of modranth to download. {UNCHANGED}"),
+            format!("There is no published version of Modranth to download. {UNCHANGED}"),
         )
     })
 }
@@ -157,7 +157,7 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
     Ok(Done {
         headline: lines
             .next()
-            .unwrap_or_else(|| "modranth was updated.".to_owned()),
+            .unwrap_or_else(|| "Modranth was updated.".to_owned()),
         notes: lines.collect(),
         hints: Vec::new(),
         unchanged: false,

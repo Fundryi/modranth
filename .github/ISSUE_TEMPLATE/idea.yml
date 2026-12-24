@@ -1,11 +1,11 @@
 name: Idea
-description: Something modranth should add, hide or do better.
+description: Something Modranth should add, hide or do better.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        modranth only changes what your own app shows and does. Ideas that need a faked account or paid status, or a program running in the background, won't be built.
+        Modranth only changes what your own app shows and does. Ideas that need a faked account or paid status, or a program running in the background, won't be built.
   - type: textarea
     id: idea
     attributes:

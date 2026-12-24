@@ -1,5 +1,5 @@
 name: Something is broken
-description: A feature does not work, the app looks wrong or does not start, or modranth does not install.
+description: A feature does not work, the app looks wrong or does not start, or Modranth does not install.
 labels: [bug]
 body:
   - type: markdown
@@ -20,9 +20,9 @@ body:
     attributes:
       label: Where is the problem?
       options:
-        - Installing, updating, repairing or removing modranth
+        - Installing, updating, repairing or removing Modranth
         - The app does not start, or looks wrong in general
-        - The modranth page in the app
+        - The Modranth page in the app
         - Remove ads
         - Remove Modrinth+ links
         - Remove Modrinth Hosting
@@ -65,20 +65,20 @@ body:
     attributes:
       label: Report
       description: |
-        In the app, click the modranth button (three sliders, above the settings gear), go to "modranth itself" and click **Copy report**. Paste it here.
+        In the app, click the Modranth button (three sliders, above the settings gear), go to "Modranth itself" and click **Copy report**. Paste it here.
 
-        Can't get there? Open modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom. If that does not work either, write what you see instead.
+        Can't get there? Open Modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom. If that does not work either, write what you see instead.
       render: text
     validations:
       required: true
   - type: dropdown
     id: without
     attributes:
-      label: Is it gone without modranth?
-      description: Click "Start without modranth" in the same place. If the app does not start, open modranth and click "Turn off".
+      label: Is it gone without Modranth?
+      description: Click "Start without Modranth" in the same place. If the app does not start, open Modranth and click "Turn off".
       options:
-        - Yes, it only happens with modranth
-        - No, it happens without modranth too
+        - Yes, it only happens with Modranth
+        - No, it happens without Modranth too
         - I have not tried
     validations:
       required: true

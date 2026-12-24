@@ -24,14 +24,14 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use super::until_nul;
 use crate::failure::{Code, Failure, IoContext};
 
-const TITLE: &str = "modranth";
-const NOT_NEEDED: &str = "modranth was started as administrator. It does not need these rights, and with them the Modrinth App and every mod would get them too.";
+const TITLE: &str = "Modranth";
+const NOT_NEEDED: &str = "Modranth was started as administrator. It does not need these rights, and with them the Modrinth App and every mod would get them too.";
 
 pub fn check_user() -> Result<(), Failure> {
     if is_administrator().at("read the rights of", Path::new("this program"))? {
         return Err(Failure::new(
             Code::Usage,
-            "modranth belongs to one user and needs no administrator rights. Run it in a normal terminal.",
+            "Modranth belongs to one user and needs no administrator rights. Run it in a normal terminal.",
         ));
     }
     Ok(())
@@ -53,7 +53,7 @@ pub fn offer_normal_start() -> Result<(), Failure> {
     let answer = message
         .clone()
         .set_description(format!(
-            "{NOT_NEEDED}\n\nStart it normally now? \"No\" closes modranth, and nothing is changed."
+            "{NOT_NEEDED}\n\nStart it normally now? \"No\" closes Modranth, and nothing is changed."
         ))
         .set_buttons(MessageButtons::YesNo)
         .show();
@@ -63,7 +63,7 @@ pub fn offer_normal_start() -> Result<(), Failure> {
     start_through_explorer().inspect_err(|failure| {
         message
             .set_description(format!(
-                "{}\n\nStart modranth again with a double-click.",
+                "{}\n\nStart Modranth again with a double-click.",
                 failure.message
             ))
             .show();

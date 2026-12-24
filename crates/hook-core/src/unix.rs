@@ -55,7 +55,7 @@ pub fn read_script(folder: Option<&Path>, library: &str, version: &str) -> Optio
     let source = std::fs::read(folder?.join(BUNDLE_FILE)).ok()?;
     let source = String::from_utf8(source).ok()?;
     if !is_for_hook(&source, version) {
-        let text = "script skipped: it belongs to another version of modranth";
+        let text = "script skipped: it belongs to another version of Modranth";
         log_step(folder, library, text);
         return None;
     }

@@ -66,7 +66,7 @@ impl Links {
             Some(action) => Some(Part::new("the entry in the Start menu", action, place)),
             None => {
                 notes.push((
-                    "The Start menu has a modranth entry that is not from this program, so it was left alone."
+                    "The Start menu has a Modranth entry that is not from this program, so it was left alone."
                         .to_owned(),
                     place,
                 ));
@@ -155,7 +155,7 @@ impl Links {
 fn entry_texts(home: &Path) -> [(&'static str, String); 8] {
     let program = home.join(PROGRAM_FILE).display().to_string();
     [
-        ("DisplayName", "modranth".to_owned()),
+        ("DisplayName", "Modranth".to_owned()),
         ("DisplayVersion", VERSION.to_owned()),
         ("Publisher", "Fundryi".to_owned()),
         ("DisplayIcon", program.clone()),

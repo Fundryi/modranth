@@ -57,9 +57,9 @@ export function showCard(win: Window, content: CardContent): Card {
     lines.push(el(doc, 'p', {}, [before, el(doc, 'button', { class: 'link', text: label, attrs: { type: 'button' }, onClick: run })]))
   }
   const actions = (content.actions ?? []).map((a) => el(doc, 'button', { class: a.style === 'normal' ? 'btn' : `btn ${a.style}`, text: a.label, attrs: { type: 'button' }, onClick: a.run }))
-  const card = el(doc, 'section', { class: 'card fade', attrs: { role: 'status', 'aria-label': 'modranth' } }, [
+  const card = el(doc, 'section', { class: 'card fade', attrs: { role: 'status', 'aria-label': 'Modranth' } }, [
     el(doc, 'div', { class: 'head' }, [
-      el(doc, 'h2', { text: 'modranth' }),
+      el(doc, 'h2', { text: 'Modranth' }),
       el(doc, 'button', {
         class: 'x',
         attrs: { type: 'button', 'aria-label': 'Close' },

@@ -28,7 +28,7 @@ pub const APP_KEY: &str = "file";
 pub const APP_HELP: &str = "  --app <file>   Program file of the Modrinth App: the AppImage, or
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
-pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove modranth later, open modranth from the app menu.";
+pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove Modranth later, open Modranth from the app menu.";
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a terminal."];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 
@@ -54,7 +54,7 @@ pub fn check_user() -> Result<(), Failure> {
     if own_uid().at("read", Path::new("/proc/self"))? == 0 {
         return Err(Failure::new(
             Code::Usage,
-            "modranth belongs to one user and needs no root rights. Run it without sudo.",
+            "Modranth belongs to one user and needs no root rights. Run it without sudo.",
         ));
     }
     Ok(())
@@ -157,7 +157,7 @@ pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
         }
         Some(file) => done.notes.push(format!(
             "The Modrinth App was not found at {}.\n\
-             modranth never changes the app's own files, so nothing of modranth is left in it.",
+             Modranth never changes the app's own files, so nothing of Modranth is left in it.",
             file.display()
         )),
     }
@@ -236,7 +236,7 @@ pub fn check_place(app: &Path) -> Result<(), Failure> {
     Err(Failure::new(
         Code::NotModrinthApp,
         format!(
-            "{} is the Modrinth App, but modranth works only with its AppImage or with {PACKAGED_APP}.\n\
+            "{} is the Modrinth App, but Modranth works only with its AppImage or with {PACKAGED_APP}.\n\
              Install the official AppImage or package and try again.",
             app.display()
         ),

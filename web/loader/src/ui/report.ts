@@ -20,5 +20,5 @@ export function createReport(model: PanelModel, os: Os): string {
     const details = run.kind === 'active' || run.kind === 'skipped' ? run.details : run.kind === 'unavailable' ? [run.reason] : []
     return [`- ${module.title}: ${stateLine(module.on, run).text}`, ...(module.on ? details.map((line) => `    ${withoutPrivate(line)}`) : [])]
   })
-  return [`modranth: ${model.versions}`, `System: ${SYSTEM[os]}`, `Status: ${model.status.text}`, ...(model.checked ? [model.checked] : []), '', ...features].join('\n')
+  return [`Modranth: ${model.versions}`, `System: ${SYSTEM[os]}`, `Status: ${model.status.text}`, ...(model.checked ? [model.checked] : []), '', ...features].join('\n')
 }

@@ -20,8 +20,8 @@ use crate::files::remove_if_present;
 use crate::platform::PROGRAM_FILE;
 use crate::release::TEST_BUILD;
 
-const FILE: &str = "modranth.lnk";
-const OWNER_MARK: &str = "Update, repair or uninstall modranth";
+const FILE: &str = "Modranth.lnk";
+const OWNER_MARK: &str = "Update, repair or uninstall Modranth";
 const START_FOLDER: &str = "%USERPROFILE%";
 const TEXT_LEN: usize = 1024;
 
@@ -103,7 +103,11 @@ pub fn find(path: &Path, home: &Path) -> Result<Found, Failure> {
         found => found.at("read", path)?,
     };
     let link = ShellLink::new().at("read", path)?;
-    if link.load(path).is_err() || link.text(LINK_GET_DESCRIPTION) != OWNER_MARK {
+    if link.load(path).is_err()
+        || !link
+            .text(LINK_GET_DESCRIPTION)
+            .eq_ignore_ascii_case(OWNER_MARK)
+    {
         return Ok(Found::Foreign);
     }
     let current = same_path(&link.target(), &home.join(PROGRAM_FILE))

@@ -1,8 +1,8 @@
 What this website uses from others
 
-The website is part of modranth (https://github.com/Fundryi/modranth),
+The website is part of Modranth (https://github.com/Fundryi/modranth),
 licensed under the GNU Affero General Public License, version 3 or later.
-modranth is not made by, connected to or endorsed by Modrinth.
+Modranth is not made by, connected to or endorsed by Modrinth.
 
 The app on the page is drawn by us. It contains no files, code, styles or logos
 of the Modrinth App. Accounts, friends, instances and news in it are invented,
@@ -10,7 +10,7 @@ and so is the ad.
 
 The projects shown in it are real, with their names, short descriptions,
 numbers and icons as on Modrinth in December 2026. They belong to their authors,
-who have nothing to do with modranth: Fabric API, Sodium, Iris Shaders,
+who have nothing to do with Modranth: Fabric API, Sodium, Iris Shaders,
 Entity Culling, Fabulously Optimized, the 46 mods in its dependency graph, each
 named there, Create, Create: Steam 'n' Rails, Create Crafts & Additions, Create:
 Copycats+, Create Fabric and Create Aeronautics.
@@ -40,7 +40,7 @@ Feather (https://feathericons.com), MIT License
 Heroicons 1 (https://github.com/tailwindlabs/heroicons), MIT License
   Icons in the drawn app: app/icons-LICENSE.txt
 
-The colors of the themes come from modranth itself. Most of them are based on
+The colors of the themes come from Modranth itself. Most of them are based on
 modrinth-extras by creeperkatze (https://github.com/creeperkatze/modrinth-extras).
-The NOTICE of modranth has the details:
+The NOTICE of Modranth has the details:
 https://github.com/Fundryi/modranth/blob/main/NOTICE

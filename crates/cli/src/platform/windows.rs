@@ -47,7 +47,7 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
-pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove modranth later, open modranth from the Start menu.";
+pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove Modranth later, open Modranth from the Start menu.";
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a new terminal."];
 pub const HOME_FILES: &[&str] = &[];
 
@@ -121,7 +121,7 @@ pub fn add_closing(done: &mut Done, app: Option<&Path>, hook_found: bool) {
     } else {
         format!(
             "The Modrinth App was not found{place}.\n\
-             If you moved or renamed its folder, one file of modranth, {HOOK_FILE}, may still be in it.\n\
+             If you moved or renamed its folder, one file of Modranth, {HOOK_FILE}, may still be in it.\n\
              It does nothing there, and you can delete it."
         )
     });
@@ -204,7 +204,7 @@ pub fn check_policy() -> Result<(), Failure> {
             Code::SmartAppControl,
             format!(
                 "Smart App Control of Windows is {state}. It blocks programs without a signature, and\n\
-                 modranth has none: the Modrinth App would no longer start. Nothing was changed."
+                 Modranth has none: the Modrinth App would no longer start. Nothing was changed."
             ),
         )),
     }

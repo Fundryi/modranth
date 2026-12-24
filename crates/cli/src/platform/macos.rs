@@ -21,7 +21,7 @@ pub const APP_LABEL: &str = "App:";
 pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
 pub const START_HINT: &str = "Start the Modrinth App as always.";
-pub const LATER_NOTE: &str = "Keep modranth in Applications to update, repair or remove it later.";
+pub const LATER_NOTE: &str = "Keep Modranth in Applications to update, repair or remove it later.";
 pub const LATER_HINTS: &[&str] = &[];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE];
 
@@ -39,7 +39,7 @@ pub fn check_user() -> Result<(), Failure> {
     if unsafe { geteuid() } == 0 {
         return Err(Failure::new(
             Code::Usage,
-            "modranth belongs to one user and needs no root rights. Run it without sudo.",
+            "Modranth belongs to one user and needs no root rights. Run it without sudo.",
         ));
     }
     Ok(())
@@ -99,7 +99,7 @@ pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
     let app = app.filter(|app| app.join(BINARY).is_file());
     if let Some(app) = app {
         done.hints.push(if links::is_changed(app) {
-            "The Modrinth App starts without modranth.".to_owned()
+            "The Modrinth App starts without Modranth.".to_owned()
         } else {
             STOCK.to_owned()
         });
@@ -107,11 +107,11 @@ pub fn add_closing(done: &mut Done, app: Option<&Path>, _hook_found: bool) {
     done.notes.push(if app.is_some() {
         SETTINGS_STAY.to_owned()
     } else {
-        "Your modranth settings stay in the data of the Modrinth App and do nothing.".to_owned()
+        "Your Modranth settings stay in the data of the Modrinth App and do nothing.".to_owned()
     });
     if own_bundle().is_some() {
         done.notes
-            .push("You can move modranth to the Trash now.".to_owned());
+            .push("You can move Modranth to the Trash now.".to_owned());
     }
 }
 

@@ -17,7 +17,7 @@
   const startSays = {
     default: 'Default: no ads, offers or news. Most extras are on.',
     ads: 'Default, with ads: the same, but the ads stay. They pay mod authors too.',
-    off: 'Everything off: the app as Modrinth ships it, plus one button for modranth.',
+    off: 'Everything off: the app as Modrinth ships it, plus one button for Modranth.',
   }
   const says = {
     ads: ['The ad is gone, and the sidebar uses the space.', 'The ad is back.'],

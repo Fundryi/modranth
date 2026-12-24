@@ -43,7 +43,7 @@ interface OverviewSpec {
 
 export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, note, os, open, refresh }: OverviewSpec): View {
   const first = actions.model()
-  const heading = el(doc, 'h1', { text: 'modranth', attrs: { tabindex: '-1' } })
+  const heading = el(doc, 'h1', { text: 'Modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
   const statusText = el(doc, 'span')
   const dot = el(doc, 'span', { class: 'dot' })

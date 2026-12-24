@@ -24,7 +24,7 @@ BEGIN
       VALUE "InternalName", "modranth"
       VALUE "LegalCopyright", "AGPL-3.0-or-later"
       VALUE "OriginalFilename", "{file}"
-      VALUE "ProductName", "modranth"
+      VALUE "ProductName", "Modranth"
       VALUE "ProductVersion", "{version}"
       VALUE "Comments", "https://github.com/Fundryi/modranth"
     END

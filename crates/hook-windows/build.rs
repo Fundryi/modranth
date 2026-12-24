@@ -83,7 +83,7 @@ fn main() {
         "",
         "2",
         &format!("{PROXY}.dll"),
-        "modranth, loads its modules into the Modrinth App",
+        "Modranth, loads its modules into the Modrinth App",
     );
     println!("cargo:rustc-cdylib-link-arg={}", resources.display());
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")

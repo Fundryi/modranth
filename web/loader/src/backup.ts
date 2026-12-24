@@ -24,10 +24,10 @@ type ImportResult = { changes: Change[]; ignored: number } | { error: ImportErro
 
 const ERROR_TEXT: Record<ImportError, string> = {
   empty: 'Paste your exported settings into the field first.',
-  'too long': 'This text is too long to be modranth settings. Nothing was changed.',
-  invalid: 'This is not a complete modranth settings text. Nothing was changed.',
-  newer: 'These settings come from a newer version of modranth. Update modranth first. Nothing was changed.',
-  storage: 'The app does not let modranth save settings right now. Nothing was changed.',
+  'too long': 'This text is too long to be Modranth settings. Nothing was changed.',
+  invalid: 'This is not a complete Modranth settings text. Nothing was changed.',
+  newer: 'These settings come from a newer version of Modranth. Update Modranth first. Nothing was changed.',
+  storage: 'The app does not let Modranth save settings right now. Nothing was changed.',
 }
 
 function fits(spec: ModuleOption, value: unknown): value is OptionValue {

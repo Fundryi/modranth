@@ -178,7 +178,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   const checkedLine = (): string | null => {
     if (olderCheck === null) return null
-    return `This version of modranth was tested with the Modrinth App up to ${olderCheck}. You have ${facts.appVersion}.`
+    return `This version of Modranth was tested with the Modrinth App up to ${olderCheck}. You have ${facts.appVersion}.`
   }
 
   const dirty = () => states.some((s) => {
@@ -279,7 +279,7 @@ function run(win: Window, rawFacts: unknown): void {
   const getPlace = () => place ??= createPlace(win, watch, globalProperties(vue).$router as Partial<AppRouter> | undefined, stats.errors, {
     element: () => getPage().element,
     shown(as) {
-      if (as === 'route') vue.rootProvide<{ reset?: (entry: object) => void }>('modrinth:breadcrumbManager')?.reset?.({ slot: 'modranth', id: 'modranth', label: 'modranth', to: PAGE_PATH })
+      if (as === 'route') vue.rootProvide<{ reset?: (entry: object) => void }>('modrinth:breadcrumbManager')?.reset?.({ slot: 'modranth', id: 'modranth', label: 'Modranth', to: PAGE_PATH })
       getPage().shown(as)
     },
     hidden: () => getPage().hidden(),
@@ -429,7 +429,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   if (life.stopped === 'run stock once') {
     store.remove(KEY.runStockOnce)
-    stopRun({ lines: ['Running without modranth for this start.'], alwaysShow: true })
+    stopRun({ lines: ['Running without Modranth for this start.'], alwaysShow: true })
     return
   }
 
@@ -518,7 +518,7 @@ function run(win: Window, rawFacts: unknown): void {
       if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
       else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
     }
-    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this modranth version. Run "modranth update" or download the newest version.' } : {}) }
+    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this Modranth version. Run "modranth update" or download the newest version.' } : {}) }
   }
 
   if (health) {

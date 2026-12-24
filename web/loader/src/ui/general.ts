@@ -36,7 +36,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
     let on = source.on
     const failed = el(doc, 'p', { class: 'small', text: 'This could not be changed.', attrs: { role: 'status' } })
     failed.hidden = true
-    const title = 'Update modranth automatically'
+    const title = 'Update Modranth automatically'
     const toggle = switchButton(doc, title, async (wanted) => {
       toggle.disabled = true
       try {
@@ -50,7 +50,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       failed.hidden = on === wanted
     })
     setSwitch(toggle, on)
-    return line(title, 'Looks for a new modranth version once a day and uses it from the next start of the app.', toggle, [failed])
+    return line(title, 'Looks for a new Modranth version once a day and uses it from the next start of the app.', toggle, [failed])
   }
 
   const modes = MODES.map(({ mode, title, text }) => ({
@@ -118,10 +118,10 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       event.stopPropagation()
       show(false)
     })
-    return line('Reset all settings', 'Sets every switch and option of modranth back to how it came. Your instances, accounts and app settings are not touched.', box)
+    return line('Reset all settings', 'Sets every switch and option of Modranth back to how it came. Your instances, accounts and app settings are not touched.', box)
   }
 
-  const start = button(doc, 'Start without modranth', () => actions.runStockOnce())
+  const start = button(doc, 'Start without Modranth', () => actions.runStockOnce())
   const problem = () => {
     const { line: result, field, copy } = copier(win, 'Report', REPORT_COPIED)
     return line(
@@ -131,17 +131,17 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       [result, field],
     )
   }
-  const about = line('modranth', 'Free and open source. It is not made by Modrinth.', row(linkButton(doc, 'Project page', PROJECT, open), linkButton(doc, 'Newest version', NEWEST_VERSION, open)))
+  const about = line('Modranth', 'Free and open source. It is not made by Modrinth.', row(linkButton(doc, 'Project page', PROJECT, open), linkButton(doc, 'Newest version', NEWEST_VERSION, open)))
   const aboutTitle = about.querySelector('b')
 
-  const heading = el(doc, 'h1', { text: 'modranth itself', attrs: { tabindex: '-1' } })
+  const heading = el(doc, 'h1', { text: 'Modranth itself', attrs: { tabindex: '-1' } })
   return {
     element: el(doc, 'div', { class: 'inner' }, [
       el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: 'Updates, moving your settings, and help when something is wrong.' })])]),
       set('Updates', [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
       ...(first.readable ? [set('Your settings', [backup(), reset()])] : []),
       set('When something is wrong', [
-        line('See the app without modranth', 'Reloads the app once without any feature, to find out where a problem comes from. The next start has everything back.', row(start)),
+        line('See the app without Modranth', 'Reloads the app once without any feature, to find out where a problem comes from. The next start has everything back.', row(start)),
         problem(),
       ]),
       set('About', [about]),
@@ -150,7 +150,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
     update(model) {
       setChosen(modes.map((m) => m.node), modes.find((m) => m.mode === model.mode)?.node)
       start.disabled = !model.canRunStock
-      if (aboutTitle) setText(aboutTitle, `modranth ${model.versions}`)
+      if (aboutTitle) setText(aboutTitle, `Modranth ${model.versions}`)
     },
   }
 }

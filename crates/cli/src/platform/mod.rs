@@ -24,11 +24,11 @@ mod windows;
 pub use windows::*;
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-compile_error!("modranth supports Windows, macOS and Linux; add this platform's module here");
+compile_error!("Modranth supports Windows, macOS and Linux; add this platform's module here");
 
 pub const PRODUCT_NAME: &str = "Modrinth App";
 const STOCK: &str = "The Modrinth App is as it was before.";
-const SETTINGS_STAY: &str = "Your modranth settings stay in the app and do nothing.";
+const SETTINGS_STAY: &str = "Your Modranth settings stay in the app and do nothing.";
 
 pub fn home() -> Result<PathBuf, Failure> {
     default_home()

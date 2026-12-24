@@ -101,8 +101,8 @@ impl Entry {
                 return Err(Failure::new(
                     Code::ForeignFile,
                     format!(
-                        "{} exists already and is not from modranth. It is left alone, nothing was changed.\n\
-                         Move it to another folder and try again to let modranth place its own file.",
+                        "{} exists already and is not from Modranth. It is left alone, nothing was changed.\n\
+                         Move it to another folder and try again to let Modranth place its own file.",
                         path.display()
                     ),
                 ));
@@ -116,7 +116,7 @@ impl Entry {
                 return Err(Failure::new(
                     Code::ForeignFile,
                     format!(
-                        "{} was changed by hand and starts something else than this app with modranth.\n\
+                        "{} was changed by hand and starts something else than this app with Modranth.\n\
                          It is left alone, nothing was changed. Move it to another folder and try again.",
                         path.display()
                     ),
@@ -181,13 +181,13 @@ impl Links {
             )?,
             Entry::plan(
                 &places.own_icon,
-                "the icon of modranth",
+                "the icon of Modranth",
                 entry::own_icon()?,
                 |_| true,
             )?,
             Entry::plan(
                 &places.own,
-                "modranth in the app menu",
+                "Modranth in the app menu",
                 own_launch.menu_entry()?,
                 |entry| own_launch.is_used_by(entry),
             )?,
@@ -265,7 +265,7 @@ impl Links {
                     notes.push((
                         format!("This system does not tell which program opens {label}, so that was not set."),
                         format!(
-                            "To open them with modranth, add this line below [Default Applications] in\n  {place}:\n  {}",
+                            "To open them with Modranth, add this line below [Default Applications] in\n  {place}:\n  {}",
                             defaults::our_line(kind)
                         ),
                     ));
@@ -278,7 +278,7 @@ impl Links {
                 notes.push((
                     format!("{label} still open with {program}, as set on this system."),
                     format!(
-                        "To open them with modranth: xdg-mime default \"{}\" {kind}",
+                        "To open them with Modranth: xdg-mime default \"{}\" {kind}",
                         entry::handler_for(kind)
                     ),
                 ));
@@ -292,7 +292,7 @@ impl Links {
         }
         if let Some(why) = blocked.filter(|_| !unset.is_empty()) {
             notes.push((
-                "Links and packs do not open with modranth: the settings file for that cannot be changed.".to_owned(),
+                "Links and packs do not open with Modranth: the settings file for that cannot be changed.".to_owned(),
                 unset_note(&places.defaults, why, &unset),
             ));
         }
@@ -540,9 +540,9 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     let launch = app.map(|app| Launch::new(&home.join(super::HOOK_FILE), app));
     let start = |path: &Path| match (entry_state(path), &launch) {
         (Err(_), _) => Err("unknown, the menu entry cannot be read"),
-        (Ok(EntryState::Absent), _) => Err("without modranth, there is no modranth menu entry"),
+        (Ok(EntryState::Absent), _) => Err("without Modranth, there is no Modranth menu entry"),
         (Ok(EntryState::Foreign), _) => {
-            Err("without modranth, the menu entry is not from modranth")
+            Err("without Modranth, the menu entry is not from Modranth")
         }
         (_, None) => Err("unknown, the app file was not found; name it with --app <file>"),
         (_, Some(Err(_))) => Err("unknown, a path cannot be used; \"modranth install\" says which"),
@@ -551,7 +551,7 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
         {
             Ok(())
         }
-        _ => Err("without modranth, the menu entry starts another file; run \"modranth install\""),
+        _ => Err("without Modranth, the menu entry starts another file; run \"modranth install\""),
     };
     let menu = start(&places.menu);
     let route = |kind: &str| match current_handler(kind) {
@@ -564,7 +564,7 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
                 menu
             };
             match result {
-                Ok(()) => "with modranth",
+                Ok(()) => "with Modranth",
                 Err(why) => why.split(',').next().unwrap_or(why),
             }
             .to_owned()
@@ -579,11 +579,11 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     let mut lines = vec![
         (
             "Start from menu:",
-            menu.err().unwrap_or("with modranth").to_owned(),
+            menu.err().unwrap_or("with Modranth").to_owned(),
         ),
         ("modrinth:// links:", route(LINK_TYPE)),
         (".mrpack files:", packs),
-        ("From a terminal:", "without modranth".to_owned()),
+        ("From a terminal:", "without Modranth".to_owned()),
     ];
     if let (Ok(()), Some(why)) = (menu, blocked(&places.defaults)) {
         let text = read_text(&places.defaults).unwrap_or_default();
@@ -604,7 +604,7 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     if app.is_some_and(is_image) {
         lines.push((
             "AppImage itself:",
-            "without modranth (double-click on the file)".to_owned(),
+            "without Modranth (double-click on the file)".to_owned(),
         ));
     }
     lines

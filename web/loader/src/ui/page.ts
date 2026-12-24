@@ -85,7 +85,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
   const bar = el(doc, 'div', { class: 'bar', attrs: { role: 'status' } }, [el(doc, 'span', { text: 'Saved. A reload of the app applies your changes.' }), barButton])
   const close = el(doc, 'div', { class: 'close' }, [button(doc, 'Close', () => spec.leave())])
   list.element.append(close)
-  host.root.append(el(doc, 'div', { class: 'page', attrs: { role: 'region', 'aria-label': 'modranth' } }, [split, bar]))
+  host.root.append(el(doc, 'div', { class: 'page', attrs: { role: 'region', 'aria-label': 'Modranth' } }, [split, bar]))
 
   const remember = (id: string | null) => {
     if (win.location.pathname === PAGE_PATH) win.history.replaceState(win.history.state, '', id === null ? PAGE_PATH : `${PAGE_PATH}?show=${id}`)

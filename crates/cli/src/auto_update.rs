@@ -104,7 +104,7 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
     }
     let newest = update::newest()?;
     if !is_newer(&newest, VERSION) {
-        return Ok(format!("modranth is up to date ({VERSION})."));
+        return Ok(format!("Modranth is up to date ({VERSION})."));
     }
     let folder = home.join(FOLDER);
     let _ = fs::remove_dir_all(&folder);
@@ -114,7 +114,7 @@ fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
     if !home.join(PROGRAM_FILE).exists() {
         let _ = fs::remove_dir(home);
     }
-    result.map(|()| format!("modranth was updated to {newest}."))
+    result.map(|()| format!("Modranth was updated to {newest}."))
 }
 
 fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
@@ -123,7 +123,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
     if platform::architecture(&data) != platform::architecture(commands::own_program()?) {
         return Err(Failure::new(
             Code::Architecture,
-            format!("modranth {version} is not made for this computer. Nothing was changed."),
+            format!("Modranth {version} is not made for this computer. Nothing was changed."),
         ));
     }
     if !auto_update_is_on(home) {
@@ -139,7 +139,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
     }
     Err(Failure::new(
         Code::Io,
-        format!("modranth {version} was not installed ({status})."),
+        format!("Modranth {version} was not installed ({status})."),
     ))
 }
 
@@ -167,6 +167,6 @@ fn place() -> Result<(), Failure> {
 fn stopped() -> Failure {
     Failure::new(
         Code::NotInstalled,
-        "modranth was removed or no longer updates itself. Nothing was changed.",
+        "Modranth was removed or no longer updates itself. Nothing was changed.",
     )
 }

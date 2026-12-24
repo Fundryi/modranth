@@ -1,6 +1,6 @@
 # Changelog
 
-What changed for people who use modranth, newest version first.
+What changed for people who use Modranth, newest version first.
 
 ## 1.0.0
 
@@ -10,18 +10,18 @@ The first public version, for the Modrinth App 0.25.
 
 ### Installing
 
-- One window installs, updates, repairs and removes modranth, and can turn it off without removing it. You don't need a terminal.
+- One window installs, updates, repairs and removes Modranth, and can turn it off without removing it. You don't need a terminal.
 - You choose how to start. **Default** has no ads, offers or news and most extras on. **Default, with ads** is the same, but the ads stay. With **Everything off** you switch on what you want.
 - It runs on Windows 11 (x64 and ARM) and on Linux with the deb, the rpm or the AppImage (x64 and ARM). macOS is not ready yet and comes in a later version.
-- modranth looks for a new version once a day and uses it from the next start of the app. It compares every download with the checksum of the release. You can switch the automatic update off.
-- When the Modrinth App updates itself, modranth stays. If a feature no longer fits the new version, only that feature switches off, and modranth tells you.
+- Modranth looks for a new version once a day and uses it from the next start of the app. It compares every download with the checksum of the release. You can switch the automatic update off.
+- When the Modrinth App updates itself, Modranth stays. If a feature no longer fits the new version, only that feature switches off, and Modranth tells you.
 
-### The modranth page in the app
+### The Modranth page in the app
 
 - A full page with a switch and an explanation for every feature. The button is above the settings gear.
 - Export your settings as text and import them on another computer.
 - Copy a report for an issue. It has no file paths or account name in it.
-- Start the app once without modranth, to see where a problem comes from.
+- Start the app once without Modranth, to see where a problem comes from.
 
 ### Ads and offers
 
@@ -56,6 +56,6 @@ The first public version, for the Modrinth App 0.25.
 
 ### Good to know
 
-- Windows warns you the first time you open modranth, because it is not signed with a paid certificate. The [readme](https://github.com/Fundryi/modranth#install) shows what to click.
-- modranth does not install while Smart App Control is on or in evaluation mode.
-- On Linux, start the app from the menu. From a terminal or with a double-click on the AppImage it runs without modranth.
+- Windows warns you the first time you open Modranth, because it is not signed with a paid certificate. The [readme](https://github.com/Fundryi/modranth#install) shows what to click.
+- Modranth does not install while Smart App Control is on or in evaluation mode.
+- On Linux, start the app from the menu. From a terminal or with a double-click on the AppImage it runs without Modranth.

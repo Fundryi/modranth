@@ -79,14 +79,14 @@ pub fn describe(log: &str) -> Option<String> {
     let when = last.when();
     Some(if last.loaded() {
         format!(
-            "modranth last ran on {when} for app version {}, and the modules were loaded.",
+            "Modranth last ran on {when} for app version {}, and the modules were loaded.",
             last.version()
         )
     } else if last.start.contains(" skipped: safe start ") {
-        format!("modranth last ran on {when} with safe start on, so the modules were not loaded.")
+        format!("Modranth last ran on {when} with safe start on, so the modules were not loaded.")
     } else if last.stopped() {
         format!(
-            "modranth last ran on {when} for app version {}, but the modules were not loaded.",
+            "Modranth last ran on {when} for app version {}, but the modules were not loaded.",
             last.version()
         )
     } else {
@@ -101,7 +101,7 @@ pub fn describe(log: &str) -> Option<String> {
             },
         );
         format!(
-            "modranth last ran on {when} without loading the modules, which is normal if the app was already open; they were {before}."
+            "Modranth last ran on {when} without loading the modules, which is normal if the app was already open; they were {before}."
         )
     })
 }

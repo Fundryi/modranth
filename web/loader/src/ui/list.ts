@@ -61,7 +61,7 @@ export function createList(doc: Document, spec: ListSpec): List {
     },
   }, [glyph(doc, 'clear')])
   const overview = single(OVERVIEW, 'Overview', 'single')
-  const itself = single(ITSELF, 'modranth itself', 'single last')
+  const itself = single(ITSELF, 'Modranth itself', 'single last')
   const scroll = el(doc, 'div', { class: 'scroll' }, [overview, ...groups.map((g) => g.element), itself])
 
   const column = (kind: string) => [...scroll.querySelectorAll<HTMLElement>(kind)].filter((n) => n.getClientRects().length > 0)

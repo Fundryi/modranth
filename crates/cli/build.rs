@@ -52,6 +52,6 @@ fn add_resources(out: &Path) {
     let icon = format!("{folder}/modranth.ico").replace('\\', "/");
     let manifest = format!("{folder}/modranth.manifest").replace('\\', "/");
     let extra = format!("1 ICON \"{icon}\"\n1 24 \"{manifest}\"");
-    let resources = windows_resources::compile(out, &extra, "1", "modranth.exe", "modranth");
+    let resources = windows_resources::compile(out, &extra, "1", "modranth.exe", "Modranth");
     println!("cargo:rustc-link-arg-bins={}", resources.display());
 }

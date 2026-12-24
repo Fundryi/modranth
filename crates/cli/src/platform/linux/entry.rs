@@ -105,8 +105,8 @@ impl OwnLaunch {
         marked(&format!(
             "[Desktop Entry]\n\
              Type=Application\n\
-             Name=modranth\n\
-             Comment=Update, repair or remove modranth, the add-on for the Modrinth App\n\
+             Name=Modranth\n\
+             Comment=Update, repair or remove Modranth, the add-on for the Modrinth App\n\
              {}\n\
              Terminal=false\n\
              Icon=modranth\n\

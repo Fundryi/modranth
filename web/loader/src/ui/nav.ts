@@ -37,7 +37,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
     hideTooltip()
     const box = button.getBoundingClientRect()
     tooltip = createHost(doc, 'tooltip', TOOLTIP_CSS)
-    const tip = el(doc, 'div', { class: 'tip', text: 'modranth', attrs: { role: 'tooltip' } })
+    const tip = el(doc, 'div', { class: 'tip', text: 'Modranth', attrs: { role: 'tooltip' } })
     tip.style.left = `${box.right + TOOLTIP_GAP}px`
     tip.style.top = `${box.top + box.height / 2}px`
     tooltip.root.append(tip)
@@ -55,7 +55,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
   ])
   glyph.style.cssText = 'position:relative;display:flex'
   const button = el(doc, 'button', {
-    attrs: { type: 'button', 'aria-label': 'modranth', 'data-modranth-nav': '' },
+    attrs: { type: 'button', 'aria-label': 'Modranth', 'data-modranth-nav': '' },
     onClick() {
       hideTooltip()
       open()

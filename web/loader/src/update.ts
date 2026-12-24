@@ -28,7 +28,7 @@ export function showUpdatePrompt(win: Window, update: UpdateState, modules: numb
     name: 'prompt',
     lines: [`Modrinth App updated to ${update.current}.`, `Re-apply ${moduleCount(modules)}?`],
     strongFirstLine: true,
-    meta: 'You can switch to automatic in modranth settings.',
+    meta: 'You can switch to automatic in Modranth settings.',
     actions: [
       {
         label: 'Re-apply',

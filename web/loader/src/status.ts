@@ -21,7 +21,7 @@ interface StateLine {
 }
 
 const STOPPED_TEXT: Record<StopReason, string> = {
-  'run stock once': 'The app runs without modranth this time. Your features come back with the next start.',
+  'run stock once': 'The app runs without Modranth this time. Your features come back with the next start.',
   'crash-loop guard': 'All features are off, because the app did not finish starting twice in a row. If it happens again, turn off the feature you turned on last.',
   'ask mode': 'The Modrinth App was updated. Your features stay off until you agree.',
 }
