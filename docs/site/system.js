@@ -1,7 +1,10 @@
 const about = navigator.userAgent
-const system = /Android|iPhone|iPad|CrOS/.test(about)
+const tablet = /Macintosh/.test(about) && navigator.maxTouchPoints > 1
+const system = tablet || /Android|iPhone|iPad|CrOS/.test(about)
   ? 'windows'
-  : /Linux/.test(about)
+  : /Macintosh/.test(about)
+    ? 'macos'
+    : /Linux/.test(about)
       ? /aarch64|arm/i.test(about)
         ? 'linux-arm'
         : 'linux'

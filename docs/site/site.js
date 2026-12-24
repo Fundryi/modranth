@@ -1,8 +1,7 @@
 {
-  const about = navigator.userAgent
-  const system = /Android|iPhone|iPad|CrOS/.test(about) ? 'windows' : /Linux/.test(about) ? (/aarch64|arm/i.test(about) ? 'linux-arm' : 'linux') : 'windows'
-  document.querySelectorAll('.last-get li')[['windows', 'linux', 'linux-arm'].indexOf(system)].classList.add('mine')
-  document.querySelector('.last-get .mine a').prepend('Download for ')
+  const first = document.querySelector('#get a').getAttribute('href')
+  document.querySelector(`.last-get a[href="${first}"]`).parentElement.classList.add('mine')
+  document.querySelector('.last-get .mine a').prepend(document.querySelector('#get .pre').textContent)
 
   const themes = {
     app: ['App theme', '#27292e', '#ffffff', '#1bd96a'],
@@ -27,7 +26,7 @@
     'gallery-background': ["The project's picture, faded, behind the header.", 'The header is plain again.'],
     dependencies: ['What the project needs, in the sidebar. Click Show graph to see it drawn.', 'The Dependencies card is gone.'],
     activity: ['A small chart of the releases of the last 90 days.', 'The chart is gone.'],
-    'quick-search': ['Quick search. In the app, Ctrl K opens it on any page.', 'Quick search is off.'],
+    'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
     snow: ['It snows.', 'It stopped snowing.'],
   }
 
