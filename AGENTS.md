@@ -10,7 +10,7 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 | `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/` |
 | `scripts/` | Building the program |
 | `docs/` | How it works (`DESIGN.md`), the pictures of the readme (`images/`) and the website (`site/`) |
-| `.github/` | Issue forms, security policy and the pull request template. No workflows: every check and build runs locally |
+| `.github/` | Issue forms, security policy, the pull request template and one workflow that puts `docs/site/` online. Every check and build runs locally |
 
 Not in Git: `release/` (only the finished programs, one file per system and processor, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
 
