@@ -44,6 +44,8 @@
   }
   const light = ["github-light", "catppuccin-latte", "rose-pine-dawn", "tokyo-night-day", "gruvbox-light", "everforest-light", "solarized-light", "cherry-grove", "pale-garden", "desert", "frozen-peaks", "windows-98", "hot-dog-stand"]
   const icons = {
+    warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
     right: "<path d=\"m9 18 6-6-6-6\"/>",
     left: "<path d=\"m15 18-6-6 6-6\"/>",
     down: "<path d=\"m6 9 6 6 6-6\"/>",
@@ -131,8 +133,6 @@
     ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be<br>compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago'],
     ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago'],
   ]
-  const needs = [['r-moonlight', 'Moonlight Lib', 'Required']]
-  const packs = ['Better MC [FABRIC] - BMC2', 'Better MC [FORGE] - BMC4', 'Prominence II: Hasturian Era', 'Create+', 'Aged']
   const found = [
     ['c-create', 'Create', '29.26M'],
     ['c-steam', "Create: Steam 'n' Rails", '13.93M'],
@@ -142,25 +142,25 @@
     ['c-aero', 'Create Aeronautics', '10.28M'],
   ]
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
-  const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'] }
+  const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'], own: ['monitor', 'Client-side'] }
   const plate = '<i class="p"></i>'
   const tag = (name) => (loaders[name] ? `<span class="tag as-${name}">${icon(name, 16)}${loaders[name]}</span>` : places[name] ? `<span class="tag">${icon(places[name][0], 16)}${places[name][1]}</span>` : `<span class="tag flat">${name}</span>`)
   const chip = (name, sign, ban = true) => `<span class="chip">${plate}<span class="sign as-${sign}">${icon(sign, 16)}</span><span class="name">${name}${ban ? `<i>${icon('ban', 16)}</i>` : ''}</span></span>`
   const field = (text, more = '') => `<span class="field ${more}">${plate}${icon('search')}${text}</span>`
 
-  const edges = [['required', 'M-44.1 1.1L58.2 1.1']]
-  const nodes = [['r-supplementaries', 'Supplementaries', -76.1, 1.1, 32], ['r-moonlight', 'Moonlight Lib', 84.3, 1.1, 22]]
-  const tree = [['r-supplementaries', 'Supplementaries', 'This project'], ...needs]
+  const pack = window.modpack
+  const kind = { required: 'Required', optional: 'Optional', embedded: 'Embedded' }
+  const rank = Object.keys(kind)
+  const sheet = picture('f-icons.webp')
+  const mark = ({ project: { icon_url: n } }) => (n < 0 ? `<span class="face">${icon('box', 24)}</span>` : `<i class="tile" data-n="${n}"></i>`)
+  const deep = (n) => (n.type ? kind[n.type] + (n.depth > 1 ? `, ${n.depth} levels deep` : '') : 'This project')
+  const needs = pack.nodes.filter((n) => n.depth === 1)
+  const tree = [...pack.nodes].sort((a, b) => a.depth - b.depth || rank.indexOf(a.type) - rank.indexOf(b.type) || a.name.localeCompare(b.name))
 
-  let count = 0
-  const graph = () => {
-    const id = `mapp-${++count}`
-    const kinds = ['required', 'optional', 'embedded']
-    return `<svg width="894" height="617" viewBox="0 0 894 617"><defs>${kinds.map((k) => `<marker id="${id}-${k}" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path class="tip ${k}" d="M0 0 9 4 0 8Z"/></marker>`).join('')}${[32, 22].map((r) => `<clipPath id="${id}-${r}"><rect x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" rx="${r / 3}"/></clipPath>`).join('')}</defs>
-<g transform="translate(449.134 282.681) scale(1.15)">${edges.map(([k, d]) => `<path class="edge ${k}" marker-end="url(#${id}-${k})" d="${d}"/>`).join('')}${nodes.map(([p, name, x, y, r]) => `<g class="node${r === 32 ? ' root' : ''}" transform="translate(${x} ${y})"><rect x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" rx="${r / 3}"/><image href="${picture(`${p}.webp`)}" x="-${r}" y="-${r}" width="${r * 2}" height="${r * 2}" clip-path="url(#${id}-${r})"/><text y="${r + 19.3}">${name}</text></g>`).join('')}</g></svg>
-<div class="legend">${kinds.map((k) => `<span><svg width="32" height="8" viewBox="0 0 32 8"><path class="edge ${k}" d="M2 4H30"/></svg>${k[0].toUpperCase()}${k.slice(1)}</span>`).join('')}</div>
-<div class="zoom">${['minus', 'plus', 'expand'].map((n) => `<span class="key">${icon(n)}</span>`).join('')}</div>`
-  }
+  const graph = () => `<svg class="modranth-dependencies-graph"></svg>
+<div class="picked"></div>
+<div class="legend">${rank.map((k) => `<span><svg width="32" height="8" viewBox="0 0 32 8"><path class="modranth-dependencies-edge modranth-dependencies-${k}" d="M2 4H30"/></svg>${kind[k]}</span>`).join('')}</div>
+<div class="zoom">${['minus', 'plus', 'expand'].map((n) => `<span class="key" data-zoom="${n}">${icon(n)}</span>`).join('')}</div>`
 
   const bars = () => `
 <div class="bar">
@@ -169,7 +169,7 @@
   <div class="crumbs">
     <span data-page="home">${icon('play')}<b>Home</b></span>
     <span data-page="discover">${icon('compass')}<b>Discover mods</b></span>
-    <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('r-supplementaries.webp')}<b>Supplementaries</b></span>
+    <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('f-pack.webp')}<b>Fabulously Optimized</b></span>
   </div>
   <span class="bell">${icon('bell')}</span>
   <span class="state"><i></i>No instances running</span>
@@ -207,18 +207,18 @@
 
   const project = () => `
 <div class="page" data-page="project">
-  <div class="banner">${image('g-banner.webp', 'width="350" height="197"')}</div>
+  <div class="banner">${image('f-banner.webp', 'width="349" height="185"')}</div>
   <div class="head">
-    ${image('r-supplementaries.webp')}
-    <div class="about"><h2>Supplementaries</h2><p>Vanilla+ additions: Jars, signposts, faucets, weather vanes spring<br>launchers, sconces, planters, lights, decoration and automation</p>
-      <div class="counts">${icon('download')}<span>30.5M downloads</span><i></i>${icon('heart')}<span>5K followers</span></div>
-      <div class="tags">${['Decoration', 'Game Mechanics', 'Utility'].map(tag).join('')}</div></div>
+    ${image('f-pack.webp')}
+    <div class="about"><h2>Fabulously Optimized</h2><p>Beautiful graphics, speedy performance and familiar features in a<br>simple package. Deep Freeze alpha!</p>
+      <div class="counts">${icon('download')}<span>20.4M downloads</span><i></i>${icon('heart')}<span>5.2K followers</span></div>
+      <div class="tags">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div></div>
     <span class="go huge">${icon('download', 24)}Install</span><span class="dots huge">${icon('more', 24)}</span>
-    <svg class="chart" width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 36L25.7 36L27.7 36L29.7 34.4L31.6 19.5L33.6 0L35.6 19.5L37.6 34.4L39.5 35.4L41.5 30.5L43.5 24L45.5 30.5L47.5 35.5L49.4 36L51.4 36L91 36L92.9 36L94.9 34.9L96.9 24L98.9 1L100.8 1L102.8 23.4L104.8 29.4L106.8 24L108.8 30L110.7 30L112.7 24L114.7 30.5L116.7 35.5L118.7 36L120.6 36L122.6 36L124.6 34.9L126.6 24.5L128.5 6.5L130.5 13L132.5 28.9L134.5 30L136.4 24L138.4 30.5L140.4 35.5L142.4 35.5L144.4 30.5L146.3 23.5L148.3 24.5L150.3 18L152.3 18.5L154.2 30L156.2 35.5L158.2 36L160.2 36L162.2 35.5L164.1 30.5L166.1 23.5L168.1 25L170.1 23.5L172 30.5L174 35.5L176 36V36H0Z"/><path class="line" d="M0 36L25.7 36L27.7 36L29.7 34.4L31.6 19.5L33.6 0L35.6 19.5L37.6 34.4L39.5 35.4L41.5 30.5L43.5 24L45.5 30.5L47.5 35.5L49.4 36L51.4 36L91 36L92.9 36L94.9 34.9L96.9 24L98.9 1L100.8 1L102.8 23.4L104.8 29.4L106.8 24L108.8 30L110.7 30L112.7 24L114.7 30.5L116.7 35.5L118.7 36L120.6 36L122.6 36L124.6 34.9L126.6 24.5L128.5 6.5L130.5 13L132.5 28.9L134.5 30L136.4 24L138.4 30.5L140.4 35.5L142.4 35.5L144.4 30.5L146.3 23.5L148.3 24.5L150.3 18L152.3 18.5L154.2 30L156.2 35.5L158.2 36L160.2 36L162.2 35.5L164.1 30.5L166.1 23.5L168.1 25L170.1 23.5L172 30.5L174 35.5L176 36"/></svg>
+    <svg class="chart" width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36V36H0Z"/><path class="line" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36"/></svg>
     <hr>
   </div>
   <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
-  <div class="story">${plate}${image('g-story.webp')}</div>
+  <div class="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>${image('f-video.webp', 'width="480" height="360"')}</div>
 </div>`
 
   const homeSide = () => `
@@ -257,19 +257,18 @@
   const card = (inside, of = '') => `<section ${of && `class="off-able" data-of="${of}"`}>${inside}<hr></section>`
   const projectSide = () => `
 <div class="page" data-page="project"><div class="roll cards">
-  ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.1.2', '1.21&ndash;1.21.1', '1.20&ndash;1.20.1', '1.19.4', '1.19&ndash;1.19.2', '1.18.x', '1.17.1', '1.16.3&ndash;1.16.5', '1.15.2'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${['fabric', 'forge', 'neoforge'].map(tag).join('')}</div><p>Supported environments</p><div class="tags">${tag('both')}</div>`)}
-  ${card(`<h2>Dependencies</h2>${needs.map(([p, name, kind]) => `<div class="need">${image(`${p}.webp`)}<div><b>${name}</b><span>${kind}</span></div></div>`).join('')}<span class="show-graph">${icon('network', 16)}Show graph</span>`, 'dependencies')}
-  ${card(`<h2>Links</h2>${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
-  ${card(`<h2>Tags</h2><div class="tags loose">${['Decoration', 'Game Mechanics', 'Utility', 'Storage'].map(tag).join('')}</div>`)}
-  ${card(`<h2>Creators</h2>${[['MehVahdJukaar', 'Owner'], ['Plantkillable', 'Artist']].map(([name, role], n) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}${n ? '' : icon('crown', 16)}</b><span>${role}</span></div></div>`).join('')}`)}
-  ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>Supplementaries<br>Team License</a></p></div><div class="fact">${icon('calendar', 16)}Published 3 years ago</div><div class="fact">${icon('commit', 16)}Updated 3 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
-  ${card(`<h2>In modpacks</h2>${packs.map((name, n) => `<div class="pack">${image(`m-${n}.webp`)}${name}</div>`).join('')}<div class="all">Show 15 more</div>`, 'project-cards')}
-  ${card(`<h2>Tools</h2>${['packwiz', 'Ferium', 'Pakku'].map((n) => link('terminal', `Copy ${n} command`, 'copy')).join('')}${link('filecode', 'Decompile with slicer')}${link('filecode', 'Decompile with modsrc')}${link('code', 'Create embed with Modfolio')}`, 'project-cards')}
+  ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '26.2', '26.1.x', '1.21.x', '1.20.x', '1.19.x', '1.18.1&ndash;1.18.2', '1.17.1', '1.16.5'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${tag('fabric')}</div><p>Supported environments</p><div class="tags">${tag('own')}</div>`)}
+  ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="pair"><span class="show-graph">${icon('network', 16)}Show graph</span><span class="show-graph rest">Show all ${needs.length}</span></div>`, 'dependencies')}
+  ${card(`<h2>Links</h2>${link('warn', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
+  ${card(`<h2>Tags</h2><div class="tags loose">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div>`)}
+  ${card(`<h2>Creators</h2>${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role], n) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}${n ? '' : icon('crown', 16)}</b><span>${role}</span></div></div>`).join('')}`)}
+  ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>BSD-3-Clause</a></p></div><div class="fact">${icon('calendar', 16)}Published 4 years ago</div><div class="fact">${icon('commit', 16)}Updated 5 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
+  ${card(`<h2>Tools</h2>${link('terminal', 'Copy Ferium command', 'copy')}${link('code', 'Create embed with Modfolio')}`, 'project-cards')}
   <div class="edit off-able" data-of="sidebar-layout">Edit cards</div>
 </div></div>`
 
   const over = () => `
-<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>1 dependency</b>${tree.map(([p, name, kind]) => `<div class="need">${image(`${p}.webp`)}<div>${name}<span>${kind}</span></div></div>`).join('')}</div></div></div>
+<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}"><div class="choice">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>${n.depth ? `<span class="key">${icon('arrow')}</span>` : ''}</div>`).join('')}</div></div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
   <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for "create" in Mods</b></div></div></div></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
@@ -891,12 +890,48 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     const toggle = (what, on) => {
       calmDown()
       change(() => draw())
-      if (on && what === 'graph') show('project')
+      if (on && what === 'graph') {
+        lay()
+        pick(null)
+        show('project')
+      }
       setOpen(on ? what : open === what ? null : open)
       if (on) look(what === 'search' ? 'quick-search' : what)
       tell()
     }
-    find('.show-graph').addEventListener('click', () => toggle('graph', true))
+    app.style.setProperty('--sheet', `url("${sheet}")`)
+    for (const e of all('.tile')) e.style.backgroundPosition = `${-(e.dataset.n % 8) * 32}px ${-Math.floor(e.dataset.n / 8) * 32}px`
+    let map = null
+    let picked = null
+    const summary = find('.picked')
+    const list = find('.rows')
+    const rows = new Map(all('.rows .need').map((row) => [row.dataset.key, row]))
+    const pick = (key) => {
+      rows.get(picked)?.classList.remove('on')
+      picked = key
+      map.select(key)
+      const node = pack.nodes.find((n) => n.key === key)
+      summary.classList.toggle('on', !!node)
+      if (!node) return
+      const row = rows.get(key)
+      row.classList.add('on')
+      const [r, f] = [row.getBoundingClientRect(), list.getBoundingClientRect()]
+      const scale = f.width / list.offsetWidth
+      if (r.top < f.top) list.scrollTop -= (f.top - r.top) / scale
+      else if (r.bottom > f.bottom) list.scrollTop += (r.bottom - f.bottom) / scale
+      const n = node.project.icon_url
+      summary.innerHTML = `${n < 0 ? mark(node) : `<i class="tile" style="background-position:${-(n % 8) * 40}px ${-Math.floor(n / 8) * 40}px"></i>`}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph rest">Open project</span>' : ''}`
+    }
+    const lay = () => (map ??= pack.draw(find('.modranth-dependencies-graph'), sheet, () => 36, pick))
+    for (const [key, row] of rows) row.firstElementChild.addEventListener('click', () => {
+      pick(key)
+      map.reveal(key)
+    })
+    for (const key of all('[data-zoom]')) key.addEventListener('click', () => (key.dataset.zoom === 'expand' ? map.fit() : map.zoomBy(key.dataset.zoom === 'plus' ? 1.3 : 1 / 1.3)))
+    find('.show-graph').addEventListener('click', ({ isTrusted }) => {
+      pack.wheel = isTrusted
+      toggle('graph', true)
+    })
     for (const part of box.querySelectorAll('.close, .shade, .clear')) part.addEventListener('click', () => toggle(open, false))
     for (const part of all('[data-to]')) part.addEventListener('click', () => show(part.dataset.to))
 
@@ -906,7 +941,6 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     paint(theme)
     draw()
     const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
-    if (!still.matches) (window.requestIdleCallback ?? setTimeout)(warm)
     const early = find('.main .page[data-page="project"]')
     const ahead = () => {
       early.classList.add('early')
@@ -930,8 +964,15 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       show,
       prepare,
       ahead,
+      warm,
+      lay,
+      part: find,
+      node: (name) => all('.modranth-dependencies-node')[pack.nodes.findIndex((n) => n.name === name)],
       point,
-      graph: (on = true) => toggle('graph', on),
+      graph: (on = true) => {
+        pack.wheel = false
+        toggle('graph', on)
+      },
       search: (on = true) => toggle('search', on),
       close: () => open && toggle(open, false),
       state,

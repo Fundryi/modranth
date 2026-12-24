@@ -178,7 +178,7 @@ uniform sampler2D uCells,uMask,uAtlas;
 uniform ivec4 uGrid;
 uniform ivec4 uPixel;
 uniform vec3 uPaper,uPage;
-uniform float uDay;
+uniform float uDay,uSeen;
 uniform int uCount;
 uniform ivec2 uRange,uOwn;
 out vec4 outColor;
@@ -209,7 +209,7 @@ void main(){
     ink=clamp(mix(vec3(grey),s.rgb,1.35),0.,1.);
     ink=ink*(.30+.34*ink);
   }
-  outColor=vec4(mix(uPage,mix(ground,ink,a),room),1.);
+  outColor=vec4(mix(uPage,mix(ground,ink,a),room*uSeen),1.);
 }
 `
   const SPARK_VERT = `#version 300 es
@@ -340,7 +340,7 @@ void main(){
     const saving = navigator.connection && navigator.connection.saveData
     const holder = document.createElement('div')
     holder.setAttribute('aria-hidden', 'true')
-    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .4s ease'
+    holder.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict;opacity:0;transition:opacity .6s ease-out'
     const canvas = document.createElement('canvas')
     canvas.style.cssText = 'position:absolute;left:0;top:0;transform-origin:0 0'
     const ground = document.createElement('canvas')
@@ -477,7 +477,8 @@ void main(){
         s.r0 = Math.max(0, Math.ceil(s.top * dpr / ch)); s.r1 = Math.min(docRows, Math.ceil(s.bottom * dpr / ch))
         const on = boxes.filter((b) => b[3] > s.top && b[1] < s.bottom && b[2] > s.left && b[0] < s.left + s.wide)
         const main = on.reduce((a, b) => !a || b[3] - b[1] > a[3] - a[1] ? b : a, null)
-        s.free = main ? { left: main[0] - s.left, right: s.left + s.wide - main[2], strip: s.bottom - Math.max(...on.map((b) => b[3])) } : { left: s.wide, right: s.wide, strip: s.bottom - s.top }
+        const beside = main ? on.filter((b) => Math.min(b[3], main[3]) - Math.max(b[1], main[1]) > (main[3] - main[1]) / 2) : []
+        s.free = main ? { left: Math.min(...beside.map((b) => b[0])) - s.left, right: s.left + s.wide - Math.max(...beside.map((b) => b[2])), strip: s.bottom - Math.max(...on.map((b) => b[3])) } : { left: s.wide, right: s.wide, strip: s.bottom - s.top }
         s.stale = s.repaint = s.bare = true
       }
       sections.sort((a, b) => a.top - b.top)
@@ -552,13 +553,15 @@ void main(){
 
     const inView = (scroll) => sections.filter((s) => s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
 
+    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.top < scroll + vh * 1.35 && s.bottom > scroll - vh * 0.35)
+
     const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
     const value = (s, name) => {
       const i = s.scene.values.indexOf(name)
       if (i < 0) return 0
       const v = s.look[s.scene.names.length * 3 + i]
-      return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
+      return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'petals' ? v * (1 - snowing) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
     }
     const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
     const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, free: s.free, day: light.matches, at: (n) => value(s, n) })
@@ -645,7 +648,8 @@ void main(){
         gl.uniform2i(pick.at('uRange'), s.r0, s.r1)
         gl.uniform4f(pick.at('uFall'), value(s, 'flakes'), value(s, 'petals'), value(s, 'embers'), 0)
         gl.uniform4f(pick.at('uCell'), cw / dpr, chCss, s.top, s.bottom - s.top)
-        gl.uniform3f(pick.at('uFlake'), ...color(s, 'flake'))
+        const white = s.look[s.scene.names.length * 3 + VALUES.indexOf('petals')] > 0 ? snowing : 0
+        gl.uniform3f(pick.at('uFlake'), ...color(s, 'flake').map((v) => v + (1 - v) * white))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
       flip = 1 - flip
@@ -665,6 +669,7 @@ void main(){
         gl.uniform2i(d.at('uRange'), s.r0, s.program ? s.r1 : s.r0)
         gl.uniform2i(d.at('uOwn'), s.r0, s.r1)
         gl.uniform3f(d.at('uPaper'), ...color(s, 'paper'))
+        gl.uniform1f(d.at('uSeen'), smooth(s.seen))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
@@ -672,7 +677,7 @@ void main(){
       meter.frames++
       if (holder.style.opacity !== '1') {
         holder.style.opacity = '1'
-        setTimeout(() => arrive(!reduce.matches), 420)
+        setTimeout(() => arrive(!reduce.matches), 500)
       }
     }
 
@@ -681,7 +686,7 @@ void main(){
       if (laying || !ready) return
       laying = true
       const g = ground.getContext('2d')
-      for (let s; (s = sections.find((x) => x.program && x.bare)) && ready;) {
+      for (let s; (s = sections.find((x) => x.program && x.bare && x.seen === 1)) && ready;) {
         s.bare = false
         const h = s.r1 - s.r0, w = cols, r0 = s.r0
         if (h < 1) continue
@@ -748,9 +753,13 @@ void main(){
         for (const s of sections) s.look = s.from.map((v, i) => v + (s.to[i] - v) * k)
         if (lookAt === 1) { for (const s of sections) s.repaint = s.bare = true; groundSoon(60) }
       }
+      for (const s of coming(scrollY)) {
+        s.seen = Math.min(1, s.seen + dt / 0.4)
+        if (s.seen === 1) groundSoon(60)
+      }
       snowing += (snowTo - snowing) * Math.min(1, dt * 1.6)
       if (Math.abs(snowTo - snowing) < 0.004) snowing = snowTo
-      snowCover += ((snowTo ? 1 : 0) - snowCover) * Math.min(1, dt * (snowTo ? 0.16 : 0.5))
+      snowCover += ((snowTo ? 1 : 0) - snowCover) * Math.min(1, dt * (snowTo ? 0.4 : 0.5))
       if (pointer.tx >= 0) {
         if (pointer.x < 0) { pointer.x = pointer.tx; pointer.y = pointer.ty }
         pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 7)
@@ -774,6 +783,7 @@ void main(){
       readQuery()
       const again = sections.some((s) => s.repaint)
       if (still()) {
+        for (const s of sections) s.seen = 1
         if (shifted || again || stillLeft === 0) stillLeft = stillFrames
         step(10)
         draw()
@@ -782,9 +792,9 @@ void main(){
         return
       }
       const seen = inView(scroll)
-      const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || lookAt < 1
+      const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || coming(scroll).length > 0 || lookAt < 1
       if (live) govern(gap)
-      if (!shifted && !again && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
+      if (!shifted && !again && !coming(scroll).length && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
       if (!shifted && !again && !live) return
       const dt = Math.min(0.1, (now - lastDraw) / 1000)
       lastDraw = now
@@ -933,13 +943,15 @@ void main(){
       await pause()
       readMask()
       if (!(await building)[0]) { holder.remove(); arrive(false); return }
+      for (const s of sections) if (still() || inWindow(s)) s.seen = 1
       ready = true
       refresh()
       if (!sections.some((s) => s.program)) arrive(false)
       groundSoon(700)
       for (const waiting = sections.filter((s) => !s.program); waiting.length;) {
-        if (!inWindow(waiting[0])) await new Promise((r) => setTimeout(r, 120))
-        const at = Math.max(0, waiting.findIndex(inWindow))
+        const near = (s) => { const r = s.el.getBoundingClientRect(), reach = innerHeight * (scrollY > 40 ? 1.8 : 1); return r.top < reach && r.bottom > innerHeight - reach }
+        if (!waiting.some(near)) await new Promise((r) => setTimeout(() => idle(r, { timeout: 300 }), 60))
+        const at = Math.max(0, waiting.findIndex(inWindow), waiting.findIndex(near))
         await build(waiting.splice(at, 1)[0])
         groundSoon(0)
         refresh()
@@ -976,7 +988,7 @@ void main(){
       } catch { go() }
     })
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 50))
-    const soon = () => requestAnimationFrame(() => warm.then(() => idle(start, { timeout: 300 })))
+    const soon = () => requestAnimationFrame(() => warm.then(() => { options.first?.(); idle(start, { timeout: 300 }) }))
     if (document.readyState === 'complete') soon()
     else addEventListener('load', soon, { once: true })
 
@@ -989,7 +1001,7 @@ void main(){
         scene.names = scene.names || [...COLORS, ...scene.colors]
         scene.values = scene.values || [...VALUES, ...(scene.scalars || [])]
         if (scene.calm) el = el.querySelector('.art') || el
-        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, stale: true }
+        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, seen: 0, stale: true }
         s.look = s.from = s.to = tint(s)
         sections.push(s)
         if (ready) build(s).then(() => { dirtyLayout = true; refresh() })

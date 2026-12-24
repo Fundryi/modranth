@@ -108,7 +108,7 @@ The last one looks for paths, mail addresses and keys that should not become pub
 
 Try your change in the real app, with the feature on and off, and say in the pull request what you clicked. If one can see it, add a picture from before and after. If you took code from another project, add it to [NOTICE](NOTICE).
 
-Nothing runs by itself on GitHub. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
+GitHub only publishes the website. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
 
 A few rules keep modranth safe to use:
 
