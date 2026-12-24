@@ -217,7 +217,17 @@
     await wear('cherry-grove', 1050)
     await wear('app', 750)
     await turn('gallery-background', 1050)
-    await turn('dependencies', 900)
+    if (await turn('dependencies', 950) && !over) {
+      await go(app.part('.show-graph'))
+      if (!over) {
+        app.graph()
+        say('What the project needs, drawn as a graph.')
+        await wait(2100)
+      }
+      if (!over) await go(app.part('.graph .close'))
+      if (app.state().graph) app.close()
+      await wait(450)
+    }
     await turn('activity', 900)
     const opened = await turn('quick-search', 2300)
     if (opened && over && app.state().features.includes('quick-search')) {

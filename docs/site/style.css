@@ -178,7 +178,10 @@ html:not(.js) .console{display:block}
 .faq details+details{border-top:1px solid var(--line)}
 .faq summary{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:17px 0;font-weight:600;cursor:pointer;list-style:none}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"";flex:none;width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .2s var(--ease)}
+.faq summary::after{content:"";flex:none;width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .32s var(--ease)}
+.faq{interpolate-size:allow-keywords}
+.faq details::details-content{height:0;overflow:clip;opacity:0;transition:height .32s var(--ease),opacity .32s var(--ease),content-visibility .32s allow-discrete}
+.faq details[open]::details-content{height:auto;opacity:1}
 .faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
 .faq details p{padding:0 0 20px;max-width:42em;color:var(--muted)}
 
@@ -187,7 +190,7 @@ html:not(.js) .console{display:block}
 .last h2{font-size:clamp(24px,2.5vw,36px)}
 .last p{margin-top:8px;color:var(--muted);font-size:15.5px}
 .last-get{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.last-get a{display:block;padding:11px 20px;border-radius:10px;text-align:center;text-decoration:none;font-weight:600;font-size:15.5px;box-shadow:inset 0 0 0 1px var(--line-2);white-space:nowrap}
+.last-get a{display:block;padding:11px 20px;border-radius:10px;text-align:center;text-decoration:none;font-weight:600;font-size:15.5px;box-shadow:inset 0 0 0 1px var(--line-2);white-space:nowrap;transition:background .16s,filter .16s}
 .last-get a:hover{background:var(--panel-2)}
 .last-get li.mine{order:-1;grid-column:1/-1}
 .last-get li.mine a{background:var(--accent);color:var(--on-accent);box-shadow:none}

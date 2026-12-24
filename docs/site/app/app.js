@@ -930,6 +930,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       prepare,
       ahead,
       warm,
+      part: find,
       point,
       graph: (on = true) => toggle('graph', on),
       search: (on = true) => toggle('search', on),

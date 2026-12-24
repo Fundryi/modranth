@@ -178,7 +178,7 @@ uniform sampler2D uCells,uMask,uAtlas;
 uniform ivec4 uGrid;
 uniform ivec4 uPixel;
 uniform vec3 uPaper,uPage;
-uniform float uDay;
+uniform float uDay,uSeen;
 uniform int uCount;
 uniform ivec2 uRange,uOwn;
 out vec4 outColor;
@@ -209,7 +209,7 @@ void main(){
     ink=clamp(mix(vec3(grey),s.rgb,1.35),0.,1.);
     ink=ink*(.30+.34*ink);
   }
-  outColor=vec4(mix(uPage,mix(ground,ink,a),room),1.);
+  outColor=vec4(mix(uPage,mix(ground,ink,a),room*uSeen),1.);
 }
 `
   const SPARK_VERT = `#version 300 es
@@ -553,6 +553,8 @@ void main(){
 
     const inView = (scroll) => sections.filter((s) => s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
 
+    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.top < scroll + vh * 0.9 && s.bottom > scroll + vh * 0.1)
+
     const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
     const value = (s, name) => {
@@ -667,6 +669,7 @@ void main(){
         gl.uniform2i(d.at('uRange'), s.r0, s.program ? s.r1 : s.r0)
         gl.uniform2i(d.at('uOwn'), s.r0, s.r1)
         gl.uniform3f(d.at('uPaper'), ...color(s, 'paper'))
+        gl.uniform1f(d.at('uSeen'), smooth(s.seen))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
@@ -683,7 +686,7 @@ void main(){
       if (laying || !ready) return
       laying = true
       const g = ground.getContext('2d')
-      for (let s; (s = sections.find((x) => x.program && x.bare)) && ready;) {
+      for (let s; (s = sections.find((x) => x.program && x.bare && x.seen === 1)) && ready;) {
         s.bare = false
         const h = s.r1 - s.r0, w = cols, r0 = s.r0
         if (h < 1) continue
@@ -750,6 +753,10 @@ void main(){
         for (const s of sections) s.look = s.from.map((v, i) => v + (s.to[i] - v) * k)
         if (lookAt === 1) { for (const s of sections) s.repaint = s.bare = true; groundSoon(60) }
       }
+      for (const s of coming(scrollY)) {
+        s.seen = Math.min(1, s.seen + dt / 1.3)
+        if (s.seen === 1) groundSoon(60)
+      }
       snowing += (snowTo - snowing) * Math.min(1, dt * 1.6)
       if (Math.abs(snowTo - snowing) < 0.004) snowing = snowTo
       snowCover += ((snowTo ? 1 : 0) - snowCover) * Math.min(1, dt * (snowTo ? 0.4 : 0.5))
@@ -776,6 +783,7 @@ void main(){
       readQuery()
       const again = sections.some((s) => s.repaint)
       if (still()) {
+        for (const s of sections) s.seen = 1
         if (shifted || again || stillLeft === 0) stillLeft = stillFrames
         step(10)
         draw()
@@ -784,7 +792,7 @@ void main(){
         return
       }
       const seen = inView(scroll)
-      const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || lookAt < 1
+      const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || coming(scroll).length > 0 || lookAt < 1
       if (live) govern(gap)
       if (!shifted && !again && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
       if (!shifted && !again && !live) return
@@ -936,6 +944,7 @@ void main(){
       await pause()
       readMask()
       if (!(await building)[0]) { holder.remove(); arrive(false); return }
+      for (const s of sections) if (still() || inWindow(s)) s.seen = 1
       ready = true
       refresh()
       if (!sections.some((s) => s.program)) arrive(false)
@@ -995,7 +1004,7 @@ void main(){
         scene.names = scene.names || [...COLORS, ...scene.colors]
         scene.values = scene.values || [...VALUES, ...(scene.scalars || [])]
         if (scene.calm) el = el.querySelector('.art') || el
-        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, stale: true }
+        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, seen: 0, stale: true }
         s.look = s.from = s.to = tint(s)
         sections.push(s)
         if (ready) build(s).then(() => { dirtyLayout = true; refresh() })
