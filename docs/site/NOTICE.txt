@@ -40,6 +40,10 @@ Feather (https://feathericons.com), MIT License
 Heroicons 1 (https://github.com/tailwindlabs/heroicons), MIT License
   Icons in the drawn app: app/icons-LICENSE.txt
 
+Octicons (https://github.com/primer/octicons), MIT License
+  Copyright GitHub Inc. The GitHub mark at the top of the page. It belongs to
+  GitHub and links to our project there: app/icons-LICENSE.txt
+
 The colors of the themes come from Modranth itself. Most of them are based on
 modrinth-extras by creeperkatze (https://github.com/creeperkatze/modrinth-extras).
 The NOTICE of Modranth has the details:

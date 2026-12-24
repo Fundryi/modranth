@@ -181,8 +181,8 @@
   const starsKept = 5 * 60e3
   const showStars = (count) => {
     if (!count) return
-    github.querySelector('b').textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count)
-    github.ariaLabel = `GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`
+    github.querySelector('b').textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count).toLowerCase()
+    github.ariaLabel = `Modranth on GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`
   }
   const countStars = async () => {
     try {
