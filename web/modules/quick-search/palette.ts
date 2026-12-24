@@ -245,7 +245,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     const recents = idle ? readRecent(app) : []
     const searchRow: Row = {
       key: 'search',
-      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [strings.searchIn(text(), typeNames[type ?? 'mod'].many)])],
+      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [type ? strings.searchIn(text(), typeNames[type].many) : strings.openPage(text(), typeNames.mod.many)])],
       run: runBrowse,
     }
     rows = idle ? recents.map(recentRow) : [...filterRows(), ...hits.map(projectRow), searchRow]
