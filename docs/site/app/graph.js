@@ -1,5 +1,4 @@
 (() => {
-  // web/modules/dependencies/dom.ts
   var SVG = "http://www.w3.org/2000/svg";
   function fill(element, attributes, children) {
     for (const [name, value] of Object.entries(attributes)) {
@@ -15,7 +14,6 @@
   }
   var CUBE = "M51.7 92.5V51.7L16.4 31.3l35.3 20.4L87 31.3 51.7 11 16.4 31.3v40.8l35.3 20.4L87 72V31.3L51.7 11";
 
-  // web/modules/dependencies/routes.ts
   var BEND_COST = 14;
   var TOUCH = 0.5;
   var CORNER = 14;
@@ -125,7 +123,6 @@
     }).join("");
   }
 
-  // web/modules/dependencies/layout.ts
   var GAP = 28;
   var SEPARATE_ROUNDS = 300;
   var boxOf = (p) => ({ left: p.x - p.wide, top: p.y - p.half, right: p.x + p.wide, bottom: p.y + p.low });
@@ -166,7 +163,6 @@
     }
   }
 
-  // web/modules/dependencies/names.ts
   var LINE_HEIGHT = 1.2;
   function createMeasure(family) {
     const context = document.createElement("canvas").getContext("2d");
@@ -177,7 +173,6 @@
     };
   }
 
-  // web/modules/dependencies/graph.ts
   var MIN_ZOOM = 0.15;
   var MAX_ZOOM = 4;
   var FIT_ZOOM = 1.15;
