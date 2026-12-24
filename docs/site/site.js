@@ -141,7 +141,7 @@
     }
   })
   const root = document.documentElement
-  const tabs = all('.tabs button')
+  const tabs = all('.which button')
   const pick = (name) => {
     root.dataset.guide = name
     for (const t of tabs) {
