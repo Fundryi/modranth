@@ -1,7 +1,7 @@
 {
   const about = navigator.userAgent
-  const system = /Android|iPhone|iPad|CrOS/.test(about) ? 'windows' : /Macintosh/.test(about) ? 'macos' : /Linux/.test(about) ? (/aarch64|arm/i.test(about) ? 'linux-arm' : 'linux') : 'windows'
-  document.querySelectorAll('.last-get li')[['windows', 'linux', 'linux-arm', 'macos'].indexOf(system)].classList.add('mine')
+  const system = /Android|iPhone|iPad|CrOS/.test(about) ? 'windows' : /Linux/.test(about) ? (/aarch64|arm/i.test(about) ? 'linux-arm' : 'linux') : 'windows'
+  document.querySelectorAll('.last-get li')[['windows', 'linux', 'linux-arm'].indexOf(system)].classList.add('mine')
   document.querySelector('.last-get .mine a').prepend('Download for ')
 
   const themes = {

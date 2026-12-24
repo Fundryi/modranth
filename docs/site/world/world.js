@@ -616,7 +616,7 @@ void main(){
           gl.disable(gl.BLEND)
         }
         const a = Math.max(r0, near0), b = Math.min(r1, near1)
-        if (b <= a || (s.scene.calm && !quick && stillLeft <= 0) || (f0 <= a && f1 >= b)) continue
+        if (b <= a || (s.scene.calm && !s.scene.sparkles && !quick && stillLeft <= 0) || (f0 <= a && f1 >= b)) continue
         if (!targets.blend) { paint(a, b, 0.5, 0.5); continue }
         mix(stillLeft > 0 ? 1 / (stillFrames - stillLeft + 2) : quick ? 0.45 : 0.3)
         if (quick || stillLeft > 0 || LEVELS[level].bands === 3) paint(a, b, ...jitter)
@@ -782,7 +782,7 @@ void main(){
         return
       }
       const seen = inView(scroll)
-      const live = seen.some((s) => !s.scene.calm) || lookAt < 1
+      const live = seen.some((s) => !s.scene.calm || s.scene.sparkles) || lookAt < 1
       if (live) govern(gap)
       if (!shifted && !again && now - lastDraw < 1000 / LEVELS[level].fps - 5) { if (live) wake(); return }
       if (!shifted && !again && !live) return

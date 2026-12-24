@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>modranth: remove the ads from the Modrinth App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="modranth is a free add-on that removes the ads from the Modrinth App and adds themes, quick search and a dependency graph. For Windows, Linux and macOS.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="modranth is a free add-on that removes the ads from the Modrinth App. It also adds 39 themes, quick search and a dependency graph. For Windows and Linux.">
 <link rel="canonical" href="https://modranth.fundryi.de/">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
@@ -56,7 +56,8 @@
       "image": "https://modranth.fundryi.de/images/share.png",
       "screenshot": "https://modranth.fundryi.de/images/app.webp",
       "applicationCategory": "UtilitiesApplication",
-      "operatingSystem": "Windows 11, Linux, macOS",
+      "operatingSystem": "Windows 11, Linux",
+      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell"],
       "softwareRequirements": "Modrinth App",
       "downloadUrl": "https://github.com/Fundryi/modranth/releases/latest",
       "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -96,7 +97,6 @@
         <li data-system="windows"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Windows</a></li>
         <li data-system="linux"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux</a></li>
         <li data-system="linux-arm"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux on ARM</a></li>
-        <li data-system="macos"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>macOS</a></li>
       </ul>
       <script src="system.js"></script>
       <p class="fine">Free and open source. Not made by Modrinth.</p>
@@ -155,7 +155,7 @@
 
   <div class="under pane">
     <p>The app here is a copy, drawn for this page. Nothing you flip changes your PC. The real one is in <a href="demo.mp4">this film</a>, 12 seconds without sound.</p>
-    <p>modranth has 16 switches. Also in the app: no surveys, more project details, reading and comparing code, arranging sidebar cards, a notification bell, follow and save.</p>
+    <p>modranth has 16 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod's code.</p>
   </div>
 </div></section>
 
@@ -175,11 +175,11 @@
 
 <section class="band open" id="install" data-scene="surface"><div class="sec frame">
   <div class="pane sec-body">
-    <h2>Install</h2>
+    <h2>Install modranth</h2>
     <p class="big">You need the <a href="https://modrinth.com/app">Modrinth App</a>, installed the normal way.</p>
     <div class="install">
       <ol class="steps">
-        <li><b>Download and open it</b><span>Windows and macOS will warn you, because modranth is not signed. Below is what to click.</span></li>
+        <li><b>Download and open it</b><span>Windows will warn you, because modranth is not signed. Below is what to click.</span></li>
         <li><b>Pick how to start</b><span>Default, Default with ads, or Everything off. Then click Install.</span></li>
         <li><b>Open the Modrinth App</b><span>The modranth button is above the settings gear.</span></li>
       </ol>
@@ -198,9 +198,8 @@
       </div>
       <div>
         <h3>macOS</h3>
-        <p><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip">modranth-macos.zip</a>, for Intel and Apple chips</p>
-        <p>Works on GitHub's test Macs, but nobody has tried it on a normal Mac yet. Open the Modrinth App once before you begin, and drag modranth into Applications.</p>
-        <p>macOS refuses to open it the first time. Click Done. Don't press Return, that moves it to the Trash. Then open System Settings, Privacy &amp; Security, and click Open Anyway. The button is there for about an hour.</p>
+        <p>Not ready yet</p>
+        <p>modranth for Mac comes in a later version.</p>
       </div>
     </div>
     <p class="more"><a href="https://github.com/Fundryi/modranth#install">Every step in detail</a> is in the readme on GitHub.</p>
@@ -208,11 +207,11 @@
 </div></section>
 
 <section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
-  <div class="left"><h2>Is it safe?</h2><div class="art"></div></div>
+  <div class="left"><h2>Is modranth safe?</h2><div class="art"></div></div>
   <div class="sec-body">
     <p class="big">modranth loads its own code into an app that knows your login, so you should ask.</p>
     <dl class="facts">
-      <div><dt>What it changes</dt><dd>On Windows and Linux the app's own files stay as they are, and modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app's folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
+      <div><dt>What it changes</dt><dd>On Windows and Linux the app's own files stay as they are, and modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app's folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command.</dd></div>
       <div><dt>What it never touches</dt><dd>Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, the notification bell and "Follow and save", and only when you click.</dd></div>
       <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new modranth and installs it. You can switch that off. Some features load project data and pictures from Modrinth, and Quick search sends what you type there. There is no telemetry.</dd></div>
       <div><dt>What you have to trust</dt><dd>The script runs inside the app's page, so it could reach your login. modranth's code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>
@@ -224,9 +223,11 @@
 <section class="sec frame" id="questions">
   <div class="pane sec-body faq">
     <h2>Questions</h2>
+    <details><summary>How do I remove the ads from the Modrinth App?</summary><p>Install modranth and pick Default. The next time the app opens, the ads are gone and the sidebar uses the space. Modrinth's own paid plan, Modrinth+, removes them too.</p></details>
+    <details><summary>Can I change the theme of the Modrinth App?</summary><p>With modranth, yes. It has 39 themes, among them Nord, Dracula, Gruvbox, Catppuccin and Cherry Grove, and you can pick your own accent color.</p></details>
     <details><summary>Do I need another launcher?</summary><p>No. modranth works inside the Modrinth App you already have. Your account, your instances and the app's updates stay.</p></details>
     <details><summary>What happens when the Modrinth App updates?</summary><p>modranth checks the new version at the next start and carries on. If the update changed something a feature needs, only that feature switches off, and modranth tells you.</p></details>
-    <details><summary>How do I get rid of modranth?</summary><p>Open modranth from the Start menu, the app menu on Linux, or Applications on macOS, and click Uninstall. Turn off keeps it installed, but the app starts without it.</p></details>
+    <details><summary>How do I get rid of modranth?</summary><p>Open modranth from the Start menu, or the app menu on Linux, and click Uninstall. Turn off keeps it installed, but the app starts without it.</p></details>
     <details><summary>Does it block the ads on the Modrinth website?</summary><p>No. It works only in the app.</p></details>
     <details><summary>Is Modrinth okay with this?</summary><p>We don't know. Modrinth's <a href="https://modrinth.com/legal/terms">terms</a> forbid software that "interferes with the proper working of the Service", and they don't say whether hiding an ad in the app counts. modranth changes only what your own app shows you. It does not pretend that you have Modrinth+.</p></details>
     <details><summary>The app does not start properly any more</summary><p>Open modranth and click Turn off. If the app is fine then, it was us: click Copy report and paste it into <a href="https://github.com/Fundryi/modranth/issues/new/choose">a new issue</a>. Please tell us, not Modrinth.</p></details>
@@ -244,7 +245,6 @@
     <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">Windows</a></li>
     <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz">Linux</a></li>
     <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz">Linux on ARM</a></li>
-    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip">macOS</a></li>
   </ul>
 </section>
 </div>

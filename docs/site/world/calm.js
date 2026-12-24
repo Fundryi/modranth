@@ -101,6 +101,7 @@ float map(vec2 c){
   if(d>24.)return min(ceil(d/44.)*44.,264.);
   return v<1.35?-14.*h:h<.18?34.:h<.5?16.:h<.8?6.:-8.;
 }
+float twinkle(vec2 c){float h=hash(c+91.);return h<.94?0.:pow(max(sin(uTime*(.7+.9*hash(c+13.))+h*400.),0.),16.);}
 float wall(vec3 o,vec3 r,out vec3 n,out vec2 c){
   r.xy+=vec2(lessThan(abs(r.xy),vec2(1e-4)))*2e-4;
   vec2 go=sign(r.xy),t;
@@ -143,6 +144,14 @@ vec3 scene(vec2 p,ivec2 id,float room){
     float in1=.5+.5*dot(back,vec3(.6,.2,.77));
     col=tint*(.10+.75*key*key+.16*min(thick,1.6)*in1+.30*exp(-along*4.)+.16*smoothstep(.55,1.,along));
     col+=mix(tint,vec3(1),.35)*(smoothstep(3.,.4,rim)*.45+.4*smoothstep(.84,1.,key));
+    float own=hash(vec2(gem,70)),sweep=(along-fract(uTime*.075+own*3.)*3.+1.)*6.;
+    col*=1.+.12*sin(uTime*.8+own*6.3);
+    col+=mix(tint,vec3(1),.12)*exp(-sweep*sweep)*(.12+.32*key);
+    vec2 at=floor(p/uCell.xy);
+    float star=twinkle(at);
+    star=max(star,.22*max(max(twinkle(at+vec2(1,0)),twinkle(at-vec2(1,0))),max(twinkle(at+vec2(0,1)),twinkle(at-vec2(0,1)))));
+    col+=mix(tint,vec3(1),.8)*star*1.5;
+    spark=star>.3?star:0.;
     return col*mix(1.,1.7,uDay);
   }
   vec2 b=block(cell),e=q.xy-b*CELL,g=vec2(b==cell&&block(cell+vec2(1,0))!=b?1.:2.,1)*CELL;
@@ -159,7 +168,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
   vec3 tint=mix(c_oreB,c_oreA,smoothstep(-60.,150.,q.x));
   float cool=front>.5?.72:n.y<0.?1.15:n.y>0.?.16:n.x<0.?.72:.30;
   col=a*c_day*cool*edge*mix(1.5+.35*uDay-.5*smoothstep(-150.,240.,q.y),mix(.13,.36,uDay),cave);
-  col+=(a+.05)*tint*max(dot(n,to)+.08,0.)*max(open,0.)*edge*7.*exp(-D/105.);
+  col+=(a+.05)*tint*max(dot(n,to)+.08,0.)*max(open,0.)*edge*7.*exp(-D/105.)*(1.+.13*sin(uTime*.8));
   vec2 w=q.xy/vec2(210,170);
   col+=a*tint*.5*exp(-dot(w,w)*1.3)*(1.-cave)*edge;
   if(front>.5&&cave<.5){
@@ -199,4 +208,5 @@ dracula 1.25 f4eefa 857eb4 b4a8e0 4a4068 6c70ff e080ff ffb06c
 gruvbox-dark 1.3 f8f0e0 8f7c68 d4b496 564636 5c88d8 d090c0 ffa020
 catppuccin-mocha 1.25 f3f0f8 7f7ca6 b8b0dc 484668 5c80ff cba6f7 fab387
 cherry-grove 1.3 f9eff4 8f7c90 d0b4cc 54405a a890f0 ff90c4 ffb070`)
+  createWorld.scenes.stone.sparkles = true
 }
