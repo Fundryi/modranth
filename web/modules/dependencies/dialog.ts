@@ -1,6 +1,6 @@
-import type { DependencyType } from './data.ts'
 import { typeRank } from './data.ts'
 import { avatar, button, h, icon, iconButton, s } from './dom.ts'
+import { createFilter } from './filter.ts'
 import { createGraphView } from './graph.ts'
 import type { GraphView } from './graph.ts'
 import { strings, typeLabels } from './strings.ts'
@@ -25,12 +25,6 @@ export interface Dialog {
 }
 
 const describe = (node: TreeNode) => (node.type ? strings.typeAndLevel(typeLabels[node.type], node.depth) : strings.thisProject)
-
-function legend(): Element {
-  const line = (type: DependencyType) =>
-    h('span', { class: 'flex items-center gap-2' }, s('svg', { class: 'modranth-dependencies-sample', viewBox: '0 0 32 8', 'aria-hidden': 'true' }, s('path', { d: 'M2 4H30', class: `modranth-dependencies-edge modranth-dependencies-${type}` })), typeLabels[type])
-  return h('div', { class: 'modranth-dependencies-legend flex items-center gap-3 rounded-xl px-3 text-sm text-secondary' }, line('required'), line('optional'), line('embedded'))
-}
 
 export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
   const others = () => [...document.querySelectorAll<HTMLElement>('[data-modal-root]')].filter((e) => e !== root).map((e) => Number(e.dataset.modalDepth) || 0)
@@ -89,6 +83,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       }
       selected = key
       view?.select(key)
+      filter.shade(key)
       const node = found.nodes.find((n) => n.key === key)
       summary.hidden = !node
       if (!node) return
@@ -130,13 +125,14 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
     }
     summary.hidden = true
     const graph = s('svg', { class: 'modranth-dependencies-graph', role: 'img', 'aria-label': strings.graphLabel })
+    const count = h('span', { class: 'font-semibold text-contrast' }, strings.count(found.nodes.length - 1))
+    const filter = createFilter({ tree: found, graph, rows, count, selected: () => selected, select })
     const footer = h(
       'div',
       { class: 'modranth-dependencies-footer absolute flex flex-wrap items-end justify-between gap-2' },
-      legend(),
+      filter.element,
       h('div', { class: 'ml-auto flex items-center gap-2' }, iconButton(strings.zoomOut, 'minus', () => view?.zoomBy(1 / ZOOM_STEP)), iconButton(strings.zoomIn, 'plus', () => view?.zoomBy(ZOOM_STEP)), iconButton(strings.fit, 'fit', () => view?.fit())),
     )
-    const count = h('span', { class: 'font-semibold text-contrast' }, strings.count(found.nodes.length - 1))
     show(
       'ready',
       h(
