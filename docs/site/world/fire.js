@@ -1,12 +1,13 @@
 {
-  const NW = 288, ND = 72, FW = 384, FD = 84
+  const NW = 288, ND = 72, FW = 384, FD = 84, LEFT = 96
   const SHARED = `
 uniform vec4 uFrame;
-const float NEAR0=20.,NEAR1=92.,BLOCK=3.;
-float half0(){return uFrame.x/uFrame.y;}
+const float NEAR0=36.,NEAR1=108.,BLOCK=3.,HL=.385;
+const vec2 BIG=vec2(-.60*HL*96.,96.);
+const vec3 FAR=vec3(-.02,.30,1.15)*320.;
 `
   const BAKE = SHARED + `
-uniform float uFar;
+uniform float uFar,uTall;
 out vec4 outColor;
 float peaks(vec2 p,float size,float seed){
   float top=0.;
@@ -21,22 +22,22 @@ float peaks(vec2 p,float size,float seed){
 void main(){
   vec2 c=floor(gl_FragCoord.xy);
   float S=uFar>.5?BLOCK:1.;
-  vec2 p=uFar>.5?vec2((c.x-float(${FW / 2})+.5)*S,NEAR1+(c.y+.5)*S):vec2(c.x-float(${NW / 2})+.5,NEAR0+c.y+.5);
-  float hf=half0(),v=p.x/(hf*p.y),a=abs(v),kind=0.;
+  vec2 p=uFar>.5?vec2((c.x-float(${LEFT})+.5)*S,NEAR1+(c.y+.5)*S):vec2(c.x-float(${LEFT})+.5,NEAR0+c.y+.5);
+  float v=p.x/p.y,xr=uFrame.z,a=v<0.?-v/HL:v/xr,kind=0.;
   float wob=noise(p*.045+3.);
-  float side=smoothstep(.60,1.12,a+.22*(wob-.5));
+  float side=v<0.?smoothstep(.70,1.15,a+.22*(wob-.5)):smoothstep(.62,1.02,a+.22*(wob-.5));
   float land=side*(12.+46.*noise(p*.028+7.)+30.*smoothstep(.95,1.5,a));
   float stepH=uFar>.5?12.:7.;
   land=land<2.5?0.:(floor(land/stepH+.35*noise(p*.11))+.35)*stepH+1.5*step(.7,hash(floor(p/3.)));
-  float isle=peaks(p,31.,5.)*smoothstep(46.,70.,p.y)*(1.-smoothstep(230.,280.,p.y));
-  if(side<.02&&isle>.12)land=floor(isle*9.);
-  if(p.y<30.){
+  float isle=peaks(p,31.,5.)*smoothstep(56.,74.,p.y)*(1.-smoothstep(230.,280.,p.y));
+  if(side<.02&&isle>.12)land=floor(isle*(p.y<108.?4.5:9.));
+  if(p.y<56.){
     vec2 k=floor(vec2(p.x/3.+step(1.,mod(floor(p.y/3.),2.))*.5,p.y/3.));
-    float h=1.+4.4*hash(k+2.)+5.5*smoothstep(.42,.95,a);
-    land=max(land*.7,h*smoothstep(31.,25.,p.y+4.*noise(vec2(p.x*.11,1.))));
+    float h=(1.+3.2*hash(k+2.))*smoothstep(.56,.74,noise(vec2(p.x*.11,4.)))+5.*smoothstep(.72,1.05,a);
+    land=max(land*.7,h*smoothstep(56.,49.,p.y+4.*noise(vec2(p.x*.11,1.))));
   }
   if(p.y>334.)land=max(land,(p.y-334.)*2.);
-  float roof=100.+16.*(noise(p*.05+11.)-.5)-52.*peaks(p,19.,40.)-22.*peaks(p,8.,60.)-26.*smoothstep(.85,1.4,a)-20.*smoothstep(150.,300.,p.y);
+  float roof=(66.+.36*p.y)*uTall+16.*(noise(p*.05+11.)-.5)-52.*peaks(p,19.,40.)-22.*peaks(p,8.,60.)-20.*smoothstep(.85,1.4,a);
   roof=max(roof,30.);
   float cl=0.;
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -44,16 +45,15 @@ void main(){
     float r=hash(q+71.);
     if(r<.52)continue;
     vec2 at=(q+.2+.6*vec2(hash(q+72.),hash(q+73.)))*26.;
-    float av=abs(at.x/(hf*at.y));
-    if(at.y<84.&&av<.84)continue;
+    if(at.y<70.||(at.x>.33*at.y&&at.x<.97*xr*at.y))continue;
     float R=3.2+4.*fract(r*17.);
     cl=max(cl,1.-(length(p-at)+2.2*hash(c+3.))/R);
   }
   if(cl>0.){roof-=3.+9.*cl;kind=1.;}
   for(int i=0;i<5;i++){
-    vec3 f=i==0?vec3(-uFrame.z*hf*64.,64.,uFrame.w):i==1?vec3(uFrame.z*hf*58.,58.,uFrame.w*.9):i==2?vec3(-.34*hf*321.,321.,8.):i==3?vec3(.63*hf*318.,318.,6.5):vec3(.10*hf*327.,327.,10.);
+    vec3 f=i==0?vec3(BIG,5.):i==1?vec3(xr*84.,84.,uFrame.w):vec3(FAR[i-2],321.,i==3?6.5:9.);
     if(abs(p.x-f.x)<f.z&&abs(p.y-f.y)<(uFar>.5?3.:2.)){kind=2.;land=0.;}
-    else if(p.y>f.y&&p.y<f.y+12.&&abs(p.x-f.x)<f.z+9.&&i<2)land=max(land,floor(30.+44.*hash(floor(p/3.)+5.)));
+    else if(i<2&&p.y>f.y&&p.y<f.y+12.&&p.x<f.x+(i<1?4.:f.z+9.)&&p.x>f.x-(i<1?34.:f.z+9.))land=max(land,floor(30.+44.*hash(floor(p/3.)+5.)));
     else if(p.y<f.y&&p.y>28.&&i<2&&abs(p.x-f.x*p.y/f.y)<f.z+2.5+(f.y-p.y)*.22+2.*noise(p*.2))land=0.;
   }
   outColor=vec4(clamp(floor(land/S+.5),0.,255.)/255.,clamp(floor(roof/S+.5),0.,255.)/255.,kind/4.,1.);
@@ -69,7 +69,7 @@ vec3 heat(float t){
   c=mix(c,c_hot,smoothstep(.38,.74,t));
   return mix(c,c_core,smoothstep(.72,1.05,t));
 }
-vec3 fog(float y){float h=max(y,0.);return c_deep*1.3+c_hot*.42*exp(-h*.11)*(1.-uDay)+c_haze*(1.9*exp(-h*.030)+.12*exp(-h*.009))+c_glow*.55*exp(-h*.085);}
+vec3 fog(float y){float h=max(y,0.)/(1.+uCam.z*.022);return c_deep*1.3+c_hot*.42*exp(-h*.11)*(1.-uDay)+c_haze*(1.9*exp(-h*.018)+.12*exp(-h*.006))+c_glow*.55*exp(-h*.085);}
 vec3 stream(float x,float y,float w){
   float u=abs(x)/w;
   float s=noise(vec2(x*1.7,y*.10+uTime*.9))*.62+noise(vec2(x*.7+9.,y*.045+uTime*.55))*.55;
@@ -77,8 +77,8 @@ vec3 stream(float x,float y,float w){
 }
 float fort(vec2 q,int i,out float glow){
   glow=0.;
-  float deck=i==0?25.:34.,span=i==0?44.:56.;
-  q.x+=i==0?0.:21.;
+  float deck=i==0?25.:34.,span=i==0?36.:56.;
+  q=i==0?vec2(q.x-.33*HL*170.,q.y-uCam.z)/1.3:q+vec2(70.,-uCam.z*1.5);
   float m=mod(q.x,span)-span*.5,w=span*.5-5.;
   float on=0.;
   if(q.y>deck&&q.y<deck+6.5)on=1.;
@@ -87,12 +87,11 @@ float fort(vec2 q,int i,out float glow){
     vec2 e=vec2(m/w,max(q.y-(deck-13.),0.)/11.);
     on=dot(e,e)>1.?1.:0.;
   }
-  float tx=(i==0?.40:-.52)*half0()*(i==0?290.:334.)+(i==0?0.:21.);
-  float d=abs(q.x-tx),top=i==0?43.:58.;
+  float d=abs(q.x),top=i==0?43.:58.;
   if(d<9.&&q.y<top)on=1.;
   if(d<11.&&q.y>=top-1.&&q.y<top+3.)on=1.;
-  if(d<11.&&q.y>=top+3.&&q.y<top+6.&&mod(floor((q.x-tx+11.)/3.2),2.)<1.)on=1.;
-  float d2=abs(q.x-tx+30.);
+  if(d<11.&&q.y>=top+3.&&q.y<top+6.&&mod(floor((q.x+11.)/3.2),2.)<1.)on=1.;
+  float d2=abs(q.x+(i==0?36.:30.));
   if(d2<5.&&q.y<top-12.)on=1.;
   if(d2<max(0.,6.5-(q.y-top+12.)*.5)&&q.y>=top-12.&&q.y<top)on=1.;
   if(d<9.&&q.y>deck+9.&&q.y<top-3.){vec2 k=vec2(mod(d+1.4,6.),mod(q.y-deck,9.));if(k.x<1.7&&k.y>2.&&k.y<6.)glow=1.;}
@@ -107,7 +106,7 @@ float trace(vec3 o,vec3 d,out vec3 n,out vec4 cell){
     if(t>=NEAR1&&S<2.){S=BLOCK;back=NEAR1;}
     if(t>=tw)break;
     c=floor((o.xz+dir*(t+2e-3)-vec2(0.,back))/S);
-    ivec2 k=ivec2(c)+ivec2(S<2.?NS.x/2:FS.x/2,0);
+    ivec2 k=ivec2(c)+ivec2(${LEFT},0);
     if(k.y>=(S<2.?NS.y+1:FS.y))break;
     m=S<2.?texelFetch(uNear,clamp(k,ivec2(0),NS-1),0):texelFetch(uFarM,clamp(k,ivec2(0),FS-1),0);
     vec2 tt=((c+ahead)*S+vec2(0.,back)-o.xz)*inv;
@@ -131,11 +130,11 @@ float trace(vec3 o,vec3 d,out vec3 n,out vec4 cell){
   return min(tw,340.);
 }
 vec3 scene(vec2 p,ivec2 id,float room){
-  vec3 d=vec3((p.x-uView.x*.5)/uFrame.y,(uCam.w-p.y)/uFrame.y,1.),o=vec3(uCam.x,uCam.y,0.),n;
+  vec3 d=vec3((p.x-uFrame.y)/uFrame.x,(uCam.w-p.y)/uFrame.x,1.),o=vec3(uCam.x,uCam.y,0.),n;
   vec4 cell;
-  float hf=half0(),T=trace(o,d,n,cell);
+  float T=trace(o,d,n,cell);
   vec3 q=o+d*T,c;
-  vec2 fa=vec2(-uFrame.z*hf*64.,64.),fb=vec2(uFrame.z*hf*58.,58.);
+  vec2 fa=BIG,fb=vec2(uFrame.z*84.,84.);
   vec2 da=fa-q.xz,db=fb-q.xz;
   float ka=1./(1.+dot(da,da)*.0042),kb=1./(1.+dot(db,db)*.0042);
   if(cell.w==3.){
@@ -153,15 +152,14 @@ vec3 scene(vec2 p,ivec2 id,float room){
     t*=mix(1.,.52,step(.62,hash(plate+7.))*(1.-far));
     c=heat(t)*mix(.92,.80,far);
     for(int i=0;i<3;i++){
-      vec2 f=i==0?vec2(-.34,321.):i==1?vec2(.63,318.):vec2(.10,327.);
-      float w=(d.x-f.x*hf)/(.045+.05*(1.-far));
+      float w=(d.x-FAR[i]/320.)/(.045+.05*(1.-far));
       c+=c_hot*exp(-w*w)*smoothstep(.35,.8,b)*.55*far;
     }
     c=mix(c,mix(c_haze*1.5,c_hot*1.1,.55),.30*far);
   }else if(cell.w==4.){
     c=fog(q.y);
   }else if(cell.w==2.){
-    float w=cell.z<2.?uFrame.w+.5:9.,x=q.x-(cell.z<2.?(q.x<0.?fa.x:fb.x):q.x<-.1*hf*T?-.34*hf*321.:q.x>.3*hf*T?.63*hf*318.:.10*hf*327.);
+    float w=cell.z>2.?9.:q.x<0.?5.5:uFrame.w+.5,x=q.x-(cell.z<2.?(q.x<0.?fa.x:fb.x):q.x<.15*T?FAR.x:q.x<.7*T?FAR.y:FAR.z);
     c=stream(x,q.y,w);
     c=mix(c,fog(q.y)*1.3,1.-exp(-max(T-40.,0.)*.0034));
   }else{
@@ -170,7 +168,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     float r=hash3(b),grit=hash(floor((n.y!=0.?q.xz:n.x!=0.?q.zy:q.xy)*(S<2.?3.:1.))+b.xy*3.);
     vec2 f=fract((n.y!=0.?q.xz:n.x!=0.?q.zy:q.xy)/S);
     vec2 e=min(f,1.-f);
-    float w=T/uFrame.y*2.8/S,line=mix(mix(.60,1.,smoothstep(0.,max(.12,w*1.1),min(e.x,e.y))),1.,smoothstep(.22,.5,w));
+    float w=T/uFrame.x*2.8/S,line=mix(mix(.60,1.,smoothstep(0.,max(.12,w*1.1),min(e.x,e.y))),1.,smoothstep(.22,.5,w));
     vec3 a=mix(c_rock,c_side,.55*r+.35*noise(q.xz*.06+q.y*.05))*(.80+.20*r+.12*grit);
     float up=max(n.y,0.),down=max(-n.y,0.);
     a=mix(a,c_ash,up*smoothstep(.05,.7,cover*1.2-.4*r));
@@ -188,10 +186,10 @@ vec3 scene(vec2 p,ivec2 id,float room){
     c=mix(c,fog(q.y),air);
   }
   for(int i=0;i<2;i++){
-    float Z=i==0?290.:334.;
+    float Z=i==0?170.:334.;
     if(T<Z)break;
     vec2 s=o.xy+d.xy*Z;
-    if(s.y<0.||s.y>76.)continue;
+    if(s.y<0.||s.y>80.+uCam.z*1.5)continue;
     float g,g2,a=fort(s,i,g),deep=0.;
     if(a<.5){s=o.xy+d.xy*(Z+9.);a=fort(s,i,g2);deep=1.;}
     if(a<.5)continue;
@@ -204,8 +202,6 @@ vec3 scene(vec2 p,ivec2 id,float room){
     c=f;
     break;
   }
-  float low=(p.y-uCam.w)/uFrame.y;
-  
   float soil=uView.w-p.y;
   c=mix(c,mix(c_haze*.16+c_deep,c_crust*.55+c_rock*.35,uDay),1.-smoothstep(-6.,46.,soil));
   return c;
@@ -213,8 +209,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
 `
   createWorld.scenes.fire = {
     weather: true,
-    below: '.intro',
-    fade: [120, 0, 44, 0],
+    fade: [90, 0, 44, 0],
     colors: ['deep', 'haze', 'rock', 'side', 'amb', 'crust', 'glow', 'hot', 'core', 'lamp', 'brick', 'ash'],
     scalars: ['cover'],
     night: {
@@ -242,26 +237,34 @@ vec3 scene(vec2 p,ivec2 id,float room){
     before(s, env) {
       const { gl, kit } = env
       const phone = env.width < 700
-      s.focal = phone ? 640 : 1000
-      s.horizon = s.bottom - s.top - Math.min(112, env.free.strip * 0.43)
-      const beside = Math.min(env.free.left, env.free.right)
-      s.edge = 1 - Math.max(12, Math.min(beside * 0.5, 260)) / (env.width / 2)
-      s.fall = Math.max(0.6, Math.min(2.6, beside * 0.0125))
-      const key = [env.width, s.focal, s.edge.toFixed(3), s.fall].join()
+      const left = phone ? env.width : Math.max(env.free.left, 320)
+      const right = Math.max(env.free.right, 40)
+      const sea = phone ? env.free.strip * 0.8 : env.free.strip + left * 0.09
+      s.focal = left * 1.3
+      s.middle = left / 2
+      s.horizon = s.bottom - s.top - sea
+      s.eye = 42 * sea / s.focal
+      const tall = s.horizon / s.focal
+      s.tall = Math.max(0.8, Math.min(1.9, tall / 0.93))
+      s.rise = Math.max(0, Math.min(60, (tall - 0.93) * 60))
+      s.edge = (env.width - right * 0.5 - s.middle) / s.focal
+      s.fall = Math.max(1.2, Math.min(5, right * 0.17 / s.focal * 84))
+      const key = [s.focal, s.middle, s.edge, s.fall, s.tall].join()
       if (s.maps && s.key === key) return
       s.key = key
       if (!s.maps) s.maps = [kit.target(gl.RGBA8, NW, ND, gl.RGBA, gl.UNSIGNED_BYTE), kit.target(gl.RGBA8, FW, FD, gl.RGBA, gl.UNSIGNED_BYTE)]
       gl.useProgram(s.bake.p)
-      gl.uniform4f(s.bake.at('uFrame'), env.width / 2, s.focal, s.edge, s.fall)
+      gl.uniform4f(s.bake.at('uFrame'), s.focal, s.middle, s.edge, s.fall)
+      gl.uniform1f(s.bake.at('uTall'), s.tall)
       gl.uniform1f(s.bake.at('uFar'), 0)
       kit.paint(s.bake, s.maps[0].f, NW, ND)
       gl.uniform1f(s.bake.at('uFar'), 1)
       kit.paint(s.bake, s.maps[1].f, FW, FD)
     },
-    uniforms(p, s, { gl, kit, width, clock }) {
-      gl.uniform4f(p.at('uFrame'), width / 2, s.focal, s.edge, s.fall)
-      gl.uniform4f(p.at('uCam'), 3 * Math.sin(clock * 0.04), 11, 0, s.horizon)
-      gl.uniform1i(p.at('uSteps'), 200)
+    uniforms(p, s, { gl, kit, clock }) {
+      gl.uniform4f(p.at('uFrame'), s.focal, s.middle, s.edge, s.fall)
+      gl.uniform4f(p.at('uCam'), 2 * Math.sin(clock * 0.04), s.eye, s.rise, s.horizon)
+      gl.uniform1i(p.at('uSteps'), 260)
       s.maps.forEach((t, i) => { kit.bind(i + 1, t.t); gl.uniform1i(p.at(['uNear', 'uFarM'][i]), i + 1) })
     }
   }
