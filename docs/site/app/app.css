@@ -1650,6 +1650,7 @@
 .mapp .graph .sheet {
   inset: 48px;
   scale: 0.97;
+  transition: scale 200ms ease-in-out;
 }
 
 .mapp .window[data-open="graph"] .graph .sheet {
@@ -1748,7 +1749,6 @@
 .mapp .list > b {
   display: block;
   height: 51.39px;
-  margin-bottom: 12px;
   padding: 16px;
   border-bottom: 1px solid var(--s5);
   line-height: 18.4px;
@@ -2225,34 +2225,114 @@
   outline: 1px solid var(--avatar);
   outline-offset: -1px;
 }
-.mapp .rows .face {
+.mapp .rows .face,
+.mapp .picked .face {
   border-radius: 5.333px;
 }
 .mapp .rows {
-  height: 541px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 565.6px;
+  padding: 12px;
   overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: var(--s5) transparent;
 }
-.mapp .rows .need {
+.mapp .list .rows .need {
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 55.2px;
+  padding: 0;
+}
+.mapp .choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 8px;
+  border-radius: 12px;
   cursor: pointer;
 }
-.mapp .tile + div b {
+.mapp .choice .tile,
+.mapp .choice .face,
+.mapp .picked .tile,
+.mapp .picked .face {
+  margin: 0;
+}
+.mapp .cards .tile + div b {
   display: block;
 }
 .mapp .cards .need > div,
 .mapp .cards .need b,
-.mapp .rows .need > div {
+.mapp .choice > div {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mapp .rows .need:hover {
+.mapp .choice:hover {
   background: var(--s4);
 }
-.mapp .rows .need.on {
-  background: color-mix(in srgb, var(--brand) 22%, transparent);
+.mapp .on > .choice {
+  background: color-mix(in srgb, var(--brand) 25%, transparent);
   color: var(--t1);
+}
+.mapp .rows .key {
+  display: none;
+  flex: none;
+  cursor: pointer;
+}
+.mapp .rows .on > .key {
+  display: grid;
+}
+.mapp .picked {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 12px;
+  border: 1px solid var(--s5);
+  border-radius: 16px;
+  background: var(--s3);
+}
+.mapp .picked.on {
+  display: flex;
+}
+.mapp .picked .tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 6.667px;
+  background-size: 320px 240px;
+}
+.mapp .picked b,
+.mapp .picked div span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapp .picked b {
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--t1);
+}
+.mapp .picked div span {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 17.5px;
+  color: var(--t3);
+}
+.mapp .picked .show-graph {
+  margin: 0;
+}
+.mapp .pair {
+  display: flex;
+  gap: 8px;
 }
 .mapp .key[data-zoom] {
   cursor: pointer;

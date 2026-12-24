@@ -44,6 +44,8 @@
   }
   const light = ["github-light", "catppuccin-latte", "rose-pine-dawn", "tokyo-night-day", "gruvbox-light", "everforest-light", "solarized-light", "cherry-grove", "pale-garden", "desert", "frozen-peaks", "windows-98", "hot-dog-stand"]
   const icons = {
+    warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
     right: "<path d=\"m9 18 6-6-6-6\"/>",
     left: "<path d=\"m15 18-6-6 6-6\"/>",
     down: "<path d=\"m6 9 6 6 6-6\"/>",
@@ -140,7 +142,7 @@
     ['c-aero', 'Create Aeronautics', '10.28M'],
   ]
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
-  const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'] }
+  const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'], own: ['monitor', 'Client-side'] }
   const plate = '<i class="p"></i>'
   const tag = (name) => (loaders[name] ? `<span class="tag as-${name}">${icon(name, 16)}${loaders[name]}</span>` : places[name] ? `<span class="tag">${icon(places[name][0], 16)}${places[name][1]}</span>` : `<span class="tag flat">${name}</span>`)
   const chip = (name, sign, ban = true) => `<span class="chip">${plate}<span class="sign as-${sign}">${icon(sign, 16)}</span><span class="name">${name}${ban ? `<i>${icon('ban', 16)}</i>` : ''}</span></span>`
@@ -156,6 +158,7 @@
   const tree = [...pack.nodes].sort((a, b) => a.depth - b.depth || rank.indexOf(a.type) - rank.indexOf(b.type) || a.name.localeCompare(b.name))
 
   const graph = () => `<svg class="modranth-dependencies-graph"></svg>
+<div class="picked"></div>
 <div class="legend">${rank.map((k) => `<span><svg width="32" height="8" viewBox="0 0 32 8"><path class="modranth-dependencies-edge modranth-dependencies-${k}" d="M2 4H30"/></svg>${kind[k]}</span>`).join('')}</div>
 <div class="zoom">${['minus', 'plus', 'expand'].map((n) => `<span class="key" data-zoom="${n}">${icon(n)}</span>`).join('')}</div>`
 
@@ -254,9 +257,9 @@
   const card = (inside, of = '') => `<section ${of && `class="off-able" data-of="${of}"`}>${inside}<hr></section>`
   const projectSide = () => `
 <div class="page" data-page="project"><div class="roll cards">
-  ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '26.2', '26.1.x', '1.21.x', '1.20.x', '1.19.x', '1.18.1&ndash;1.18.2', '1.17.1', '1.16.5'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${tag('fabric')}</div><p>Supported environments</p><div class="tags">${tag('client')}</div>`)}
-  ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="all">Show all ${needs.length}</div><span class="show-graph">${icon('network', 16)}Show graph</span>`, 'dependencies')}
-  ${card(`<h2>Links</h2>${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
+  ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '26.2', '26.1.x', '1.21.x', '1.20.x', '1.19.x', '1.18.1&ndash;1.18.2', '1.17.1', '1.16.5'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${tag('fabric')}</div><p>Supported environments</p><div class="tags">${tag('own')}</div>`)}
+  ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="pair"><span class="show-graph">${icon('network', 16)}Show graph</span><span class="show-graph rest">Show all ${needs.length}</span></div>`, 'dependencies')}
+  ${card(`<h2>Links</h2>${link('warn', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
   ${card(`<h2>Tags</h2><div class="tags loose">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div>`)}
   ${card(`<h2>Creators</h2>${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role], n) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}${n ? '' : icon('crown', 16)}</b><span>${role}</span></div></div>`).join('')}`)}
   ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>BSD-3-Clause</a></p></div><div class="fact">${icon('calendar', 16)}Published 4 years ago</div><div class="fact">${icon('commit', 16)}Updated 5 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
@@ -265,7 +268,7 @@
 </div></div>`
 
   const over = () => `
-<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>`).join('')}</div></div></div></div>
+<div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}"><div class="choice">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>${n.depth ? `<span class="key">${icon('arrow')}</span>` : ''}</div>`).join('')}</div></div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
   <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for "create" in Mods</b></div></div></div></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
@@ -889,7 +892,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       change(() => draw())
       if (on && what === 'graph') {
         lay()
-        if (picked) pick(picked)
+        pick(null)
         show('project')
       }
       setOpen(on ? what : open === what ? null : open)
@@ -900,18 +903,35 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     for (const e of all('.tile')) e.style.backgroundPosition = `${-(e.dataset.n % 8) * 32}px ${-Math.floor(e.dataset.n / 8) * 32}px`
     let map = null
     let picked = null
+    const summary = find('.picked')
+    const list = find('.rows')
+    const rows = new Map(all('.rows .need').map((row) => [row.dataset.key, row]))
     const pick = (key) => {
-      picked = key === picked ? null : key
-      map.select(picked)
-      for (const row of all('.rows .need')) row.classList.toggle('on', row.dataset.key === picked)
+      rows.get(picked)?.classList.remove('on')
+      picked = key
+      map.select(key)
+      const node = pack.nodes.find((n) => n.key === key)
+      summary.classList.toggle('on', !!node)
+      if (!node) return
+      const row = rows.get(key)
+      row.classList.add('on')
+      const [r, f] = [row.getBoundingClientRect(), list.getBoundingClientRect()]
+      const scale = f.width / list.offsetWidth
+      if (r.top < f.top) list.scrollTop -= (f.top - r.top) / scale
+      else if (r.bottom > f.bottom) list.scrollTop += (r.bottom - f.bottom) / scale
+      const n = node.project.icon_url
+      summary.innerHTML = `${n < 0 ? mark(node) : `<i class="tile" style="background-position:${-(n % 8) * 40}px ${-Math.floor(n / 8) * 40}px"></i>`}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph rest">Open project</span>' : ''}`
     }
-    const lay = () => (map ??= pack.draw(find('.modranth-dependencies-graph'), sheet, () => 48, (key) => pick(key ?? picked)))
-    for (const row of all('.rows .need')) row.addEventListener('click', () => {
-      pick(row.dataset.key)
-      map.reveal(row.dataset.key)
+    const lay = () => (map ??= pack.draw(find('.modranth-dependencies-graph'), sheet, () => 36, pick))
+    for (const [key, row] of rows) row.firstElementChild.addEventListener('click', () => {
+      pick(key)
+      map.reveal(key)
     })
     for (const key of all('[data-zoom]')) key.addEventListener('click', () => (key.dataset.zoom === 'expand' ? map.fit() : map.zoomBy(key.dataset.zoom === 'plus' ? 1.3 : 1 / 1.3)))
-    find('.show-graph').addEventListener('click', () => toggle('graph', true))
+    find('.show-graph').addEventListener('click', ({ isTrusted }) => {
+      pack.wheel = isTrusted
+      toggle('graph', true)
+    })
     for (const part of box.querySelectorAll('.close, .shade, .clear')) part.addEventListener('click', () => toggle(open, false))
     for (const part of all('[data-to]')) part.addEventListener('click', () => show(part.dataset.to))
 
@@ -949,7 +969,10 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       part: find,
       node: (name) => all('.modranth-dependencies-node')[pack.nodes.findIndex((n) => n.name === name)],
       point,
-      graph: (on = true) => toggle('graph', on),
+      graph: (on = true) => {
+        pack.wheel = false
+        toggle('graph', on)
+      },
       search: (on = true) => toggle('search', on),
       close: () => open && toggle(open, false),
       state,

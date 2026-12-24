@@ -126,24 +126,8 @@
   }
 
   // web/modules/dependencies/layout.ts
-  var ROOT_HALF = 32;
-  var NODE_HALF = 22;
-  var NAME_GAP = 6;
   var GAP = 28;
-  var LINE_ROOM = 14;
-  var LINK_LENGTH = 62;
-  var ALPHA_MIN = 0.01;
-  var ALPHA_DECAY = 0.03;
-  var VELOCITY_KEPT = 0.4;
-  var REPULSION = -1600;
-  var REPULSION_REACH = 700;
-  var CENTRE_PULL = 0.2;
-  var ROOT_PULL = 0.3;
-  var LINE_PUSH = 0.7;
   var SEPARATE_ROUNDS = 300;
-  var SIZE_WEIGHT = 4;
-  var TRIES = 24;
-  var WORK = 6e4;
   var boxOf = (p) => ({ left: p.x - p.wide, top: p.y - p.half, right: p.x + p.wide, bottom: p.y + p.low });
   function bounds(all) {
     const boxes = all.map(boxOf);
@@ -181,168 +165,9 @@
       edge = [...next];
     }
   }
-  function separate(all) {
-    for (let round = 0; round < SEPARATE_ROUNDS; round++) {
-      let moved = false;
-      for (let i = 0; i < all.length; i++) {
-        for (let j = i + 1; j < all.length; j++) {
-          const [a, b] = [all[i], all[j]];
-          const push = overlap(a, b, GAP);
-          if (!push || Math.abs(push.x + push.y) < 0.1) continue;
-          moved = true;
-          a.x -= push.x / 2;
-          a.y -= push.y / 2;
-          b.x += push.x / 2;
-          b.y += push.y / 2;
-        }
-      }
-      if (!moved) return;
-    }
-  }
-  function place(tree, sizes, run) {
-    const placed = /* @__PURE__ */ new Map();
-    const siblings = /* @__PURE__ */ new Map();
-    for (const node of tree.nodes) if (node.parent) siblings.set(node.parent, [...siblings.get(node.parent) ?? [], node]);
-    for (const node of tree.nodes) {
-      const parent = node.parent ? placed.get(node.parent) : void 0;
-      const row = siblings.get(node.parent ?? "") ?? [node];
-      const turn = (i) => run === 0 ? i : (i + 1) * run * 0.618 % 1;
-      const own = turn(row.indexOf(node));
-      const index = row.filter((_, i) => turn(i) < own).length;
-      const angle = index / row.length * 2 * Math.PI + run * 0.7;
-      const radius = parent ? 110 + 40 * Math.floor(index / 8) : 0;
-      placed.set(node.key, { node, x: (parent?.x ?? 0) + radius * Math.cos(angle), y: (parent?.y ?? 0) + radius * Math.sin(angle), vx: 0, vy: 0, ...sizes.get(node.key) });
-    }
-    return [...placed.values()];
-  }
-  function pushOffLines(all, links, alpha) {
-    const xs = all.map((p) => p.x);
-    const middles = all.map(middle);
-    for (const { s: s2, t } of links) {
-      const dx = t.x - s2.x;
-      const dy = t.y - s2.y;
-      const squared = dx * dx + dy * dy || 1;
-      const length = Math.sqrt(squared);
-      for (let i = 0; i < all.length; i++) {
-        const px = xs[i] - s2.x;
-        const py = middles[i] - s2.y;
-        const along = (px * dx + py * dy) / squared;
-        if (along <= 0 || along >= 1) continue;
-        const p = all[i];
-        if (p === s2 || p === t) continue;
-        const side = (px * -dy + py * dx) / length;
-        const need = (Math.abs(dy) * p.wide + Math.abs(dx) * (p.half + p.low) / 2) / length + LINE_ROOM;
-        const missing = need - Math.abs(side);
-        if (missing <= 0) continue;
-        const push = missing * LINE_PUSH * Math.min(1, alpha * 4) / length * (side < 0 ? -1 : 1);
-        p.vx += -dy * push;
-        p.vy += dx * push;
-        s2.vx -= -dy * push * (1 - along) * 0.5;
-        s2.vy -= dx * push * (1 - along) * 0.5;
-        t.vx -= -dy * push * along * 0.5;
-        t.vy -= dx * push * along * 0.5;
-      }
-    }
-  }
-  function settle(all, links, aspect) {
-    for (let alpha = 1; alpha > ALPHA_MIN; alpha *= 1 - ALPHA_DECAY) {
-      for (const { s: s2, t, strength, bias } of links) {
-        const dx = t.x + t.vx - s2.x - s2.vx || 0.01;
-        const dy = t.y + t.vy - s2.y - s2.vy || 0.01;
-        const length = Math.hypot(dx, dy);
-        const reach = Math.min((s2.wide + t.wide) / (Math.abs(dx) / length || 1e-6), (s2.half + s2.low + t.half + t.low) / 2 / (Math.abs(dy) / length || 1e-6));
-        const pull = (length - reach - LINK_LENGTH) / length * alpha * strength;
-        t.vx -= dx * pull * bias;
-        t.vy -= dy * pull * bias;
-        s2.vx += dx * pull * (1 - bias);
-        s2.vy += dy * pull * (1 - bias);
-      }
-      for (let i = 0; i < all.length; i++) {
-        const a = all[i];
-        for (let j = i + 1; j < all.length; j++) {
-          const b = all[j];
-          const dx = b.x - a.x || 0.01 * (j - i);
-          const dy = b.y - a.y || 0.01;
-          const squared = Math.max(dx * dx + dy * dy, 1);
-          if (squared < REPULSION_REACH * REPULSION_REACH) {
-            const push = REPULSION * alpha / squared;
-            a.vx += dx * push;
-            a.vy += dy * push;
-            b.vx -= dx * push;
-            b.vy -= dy * push;
-          }
-          const apart = overlap(a, b, GAP);
-          if (!apart) continue;
-          a.vx -= apart.x * 0.4;
-          a.vy -= apart.y * 0.4;
-          b.vx += apart.x * 0.4;
-          b.vy += apart.y * 0.4;
-        }
-        const pull = (a.node.depth === 0 ? ROOT_PULL : CENTRE_PULL) * alpha;
-        a.vx -= a.x * pull / aspect;
-        a.vy -= a.y * pull * aspect;
-      }
-      pushOffLines(all, links, alpha);
-      for (const p of all) {
-        p.vx *= VELOCITY_KEPT;
-        p.vy *= VELOCITY_KEPT;
-        p.x += p.vx;
-        p.y += p.vy;
-      }
-    }
-    separate(all);
-  }
-  function untidiness(all, links, room) {
-    let count = 0;
-    const boxes = all.map((p) => ({ p, box: grown(boxOf(p), LINE_ROOM / 2) }));
-    links.forEach(({ s: s2, t }, i) => {
-      for (const { p, box } of boxes) if (p !== s2 && p !== t && crosses(s2, t, box)) count += 2;
-      for (let j = i + 1; j < links.length; j++) {
-        const other = links[j];
-        if (other.s === s2 || other.s === t || other.t === s2 || other.t === t) continue;
-        const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-        if (side(s2, t, other.s) * side(s2, t, other.t) < 0 && side(other.s, other.t, s2) * side(other.s, other.t, t) < 0) count++;
-      }
-    });
-    return count / links.length + SIZE_WEIGHT / Math.min(1, zoomFor(bounds(all), room));
-  }
-  function createLayout(tree, nameOf, room) {
-    const degree = /* @__PURE__ */ new Map();
-    for (const { source, target } of tree.edges) for (const key of [source, target]) degree.set(key, (degree.get(key) ?? 0) + 1);
-    const aspect = Math.min(2, Math.max(0.6, room.width / room.height));
-    const sizesAt = (rootScale) => new Map(
-      tree.nodes.map((node) => {
-        const scale = node.depth === 0 ? rootScale : 1;
-        const half = Math.round((node.depth === 0 ? ROOT_HALF : NODE_HALF) * scale);
-        const name = nameOf(node, scale);
-        return [node.key, { half, name, wide: Math.max(half, name.width / 2), low: half + NAME_GAP * scale + name.height }];
-      })
-    );
-    const arrange = (sizes, run) => {
-      const all = place(tree, sizes, run);
-      const byKey = new Map(all.map((p) => [p.node.key, p]));
-      const links = tree.edges.map(({ source, target }) => {
-        const [a, b] = [degree.get(source), degree.get(target)];
-        return { s: byKey.get(source), t: byKey.get(target), strength: 1 / Math.min(a, b), bias: a / (a + b) };
-      });
-      settle(all, links, aspect);
-      return { all, score: untidiness(all, links, room) };
-    };
-    const runs = Math.max(1, Math.min(TRIES, Math.floor(WORK / (tree.nodes.length * (tree.edges.length + 1)))));
-    const plain = sizesAt(1);
-    let best = arrange(plain, 0);
-    let chosen = 0;
-    for (let run = 1; run < runs; run++) {
-      const next = arrange(plain, run);
-      if (next.score < best.score) [best, chosen] = [next, run];
-    }
-    const zoom = zoomFor(bounds(best.all), room);
-    return zoom < 0.85 ? arrange(sizesAt(Math.min(3, 0.85 / zoom)), chosen).all : best.all;
-  }
 
   // web/modules/dependencies/names.ts
   var LINE_HEIGHT = 1.2;
-  var MAX_LINES = 2;
   function createMeasure(family) {
     const context = document.createElement("canvas").getContext("2d");
     return (text, size, weight) => {
@@ -351,56 +176,12 @@
       return context.measureText(text).width;
     };
   }
-  function breakBefore(text, count) {
-    const last = (ends) => {
-      for (let i = count; i > 0; i--) if (ends(i)) return i;
-      return 0;
-    };
-    return last((i) => text[i] === " " || text[i - 1] === "-") || last((i) => /\p{Lu}/u.test(text[i]) && /\p{Ll}/u.test(text[i - 1])) || count;
-  }
-  function longestStart(text, fits) {
-    if (fits(text.length)) return text.length;
-    let low = 1;
-    let high = text.length - 1;
-    while (low < high) {
-      const middle2 = Math.ceil((low + high) / 2);
-      if (fits(middle2)) low = middle2;
-      else high = middle2 - 1;
-    }
-    return low;
-  }
-  function wrapName(text, size, weight, room, measure) {
-    const start = (count) => rest.slice(0, count).join("").trimEnd();
-    const fits = (part) => measure(part, size, weight) <= room;
-    const lines = [];
-    let rest = Array.from(text.trim());
-    while (rest.length > 0 && lines.length < MAX_LINES) {
-      let count = longestStart(rest, (n) => fits(start(n)));
-      if (count < rest.length) {
-        if (lines.length === MAX_LINES - 1) {
-          while (count > 1 && !fits(`${start(count)}…`)) count--;
-          lines.push(`${start(count)}…`);
-          return finish(true);
-        }
-        count = breakBefore(rest, count);
-      }
-      lines.push(rest.slice(0, count).join("").trim());
-      rest = Array.from(rest.slice(count).join("").trimStart());
-    }
-    return finish(false);
-    function finish(cut) {
-      return { lines, cut, size, width: Math.max(0, ...lines.map((line) => measure(line, size, weight))), height: lines.length * size * LINE_HEIGHT };
-    }
-  }
 
   // web/modules/dependencies/graph.ts
   var MIN_ZOOM = 0.15;
   var MAX_ZOOM = 4;
   var FIT_ZOOM = 1.15;
   var NAME_ZOOM = 0.64;
-  var NAME_SIZE = 14;
-  var NAME_ROOM = 118;
-  var ROOT_NAME_ROOM = 160;
   var WHEEL_SPEED = 12e-4;
   var DRAG_START = 3;
   var PARALLEL_GAP = 9;
@@ -434,7 +215,7 @@
   function createGraphView(element, tree, footer, onSelect) {
     const room = () => ({ width: Math.max(1, element.clientWidth - 2 * MARGIN), height: Math.max(1, element.clientHeight - MARGIN - footer() - MARGIN / 2) });
     const measure = createMeasure(getComputedStyle(element).fontFamily);
-    const placed = createLayout(tree, ({ name, depth }, scale) => wrapName(name, NAME_SIZE * scale, depth === 0 ? 600 : 500, (depth === 0 ? ROOT_NAME_ROOM : NAME_ROOM) * scale, measure), room());
+    const placed = tree.nodes.map((node, i) => ({ node, vx: 0, vy: 0, ...window.modpack.placed[i] }));
     const indexOf = new Map(placed.map((p, i) => [p.node.key, i]));
     const groups = [];
     const lines = [];
@@ -561,7 +342,7 @@
       const p = placed[index];
       const homes = placed.map(({ x, y }) => ({ x, y }));
       const from = homes[index];
-      const place2 = (x, y) => {
+      const place = (x, y) => {
         const before = placed.map((q) => ({ x: q.x, y: q.y }));
         placed.forEach((q, i) => Object.assign(q, homes[i]));
         p.x = x;
@@ -577,7 +358,7 @@
           follow = false;
           dragging = true;
           cancelAnimationFrame(frame);
-          frame = requestAnimationFrame(() => place2(from.x + dx / zoom, from.y + dy / zoom));
+          frame = requestAnimationFrame(() => place(from.x + dx / zoom, from.y + dy / zoom));
         },
         (moved) => {
           dragging = false;
@@ -631,11 +412,12 @@
     element.addEventListener(
       "wheel",
       (event) => {
-        if (!event.ctrlKey) return;
+        if (!event.ctrlKey && !window.modpack.wheel) return;
         event.preventDefault();
         const box = element.getBoundingClientRect();
+        const scale = box.width / element.clientWidth;
         const unit = event.deltaMode === 1 ? 25 : event.deltaMode ? 500 : 1;
-        zoomAt(2 ** (-event.deltaY * unit * WHEEL_SPEED * (event.ctrlKey ? 8 : 1)), event.clientX - box.left, event.clientY - box.top);
+        zoomAt(2 ** (-event.deltaY * unit * WHEEL_SPEED * (event.ctrlKey ? 8 : 1)), (event.clientX - box.left) / scale, (event.clientY - box.top) / scale);
       },
       { passive: false }
     );
@@ -646,22 +428,22 @@
     fitView();
     resized.observe(element);
     return {
-      select(key) {
+      select(key2) {
         if (selected) groups[indexOf.get(selected)].classList.remove("modranth-dependencies-selected");
-        selected = key;
-        const near = /* @__PURE__ */ new Set([key]);
+        selected = key2;
+        const near = /* @__PURE__ */ new Set([key2]);
         for (const { edge, path } of lines) {
-          const touches = edge.source === key || edge.target === key;
+          const touches = edge.source === key2 || edge.target === key2;
           if (touches) near.add(edge.source).add(edge.target);
-          path.classList.toggle("modranth-dependencies-dim", key !== null && !touches);
+          path.classList.toggle("modranth-dependencies-dim", key2 !== null && !touches);
           path.classList.toggle("modranth-dependencies-lit", touches);
         }
-        placed.forEach(({ node }, i) => groups[i].classList.toggle("modranth-dependencies-dim", key !== null && !near.has(node.key)));
-        if (key) groups[indexOf.get(key)].classList.add("modranth-dependencies-selected");
+        placed.forEach(({ node }, i) => groups[i].classList.toggle("modranth-dependencies-dim", key2 !== null && !near.has(node.key)));
+        if (key2) groups[indexOf.get(key2)].classList.add("modranth-dependencies-selected");
         drawTag();
       },
-      reveal(key) {
-        const p = placed[indexOf.get(key) ?? -1];
+      reveal(key2) {
+        const p = placed[indexOf.get(key2) ?? -1];
         if (!p) return;
         const { clientWidth: width, clientHeight: height } = element;
         const [x, y] = [pan.x + p.x * zoom, pan.y + p.y * zoom];
@@ -683,11 +465,14 @@
     };
   }
 
-  var modpack_default = { nodes: [["Fabulously Optimized", null, 0, 0, -1], ["LambDynamicLights - Dynamic Lights", "embedded", 1, 1, 0], ["Zoomify (Zoom)", "embedded", 1, 2, 0], ["MixinTrace Reborn", "embedded", 1, 3, 0], ["Better Mount HUD", "embedded", 1, 4, 0], ["ModernFix-mVUS", "embedded", 1, 5, 0], ["BetterGrassify", "embedded", 1, 6, 0], ["Crash Assistant", "embedded", 1, 7, 0], ["Fabric Language Kotlin", "embedded", 1, 8, 0], ["Config Manager", "embedded", 1, 9, 0], ["Text Placeholder API", "embedded", 1, 10, 0], ["Cloth Config API", "embedded", 1, 11, 0], ["Dynamic FPS", "embedded", 1, 12, 0], ["FerriteCore", "embedded", 1, 13, 0], ["Animatica Refabricated", "embedded", 1, 14, 0], ["Sodium", "embedded", 1, 15, 0], ["Renice Shot", "embedded", 1, 16, 0], ["Forge Config API Port", "embedded", 1, 17, 0], ["Debugify", "embedded", 1, 18, 0], ["Lithium", "embedded", 1, 19, 0], ["Cubes Without Borders", "embedded", 1, 20, 0], ["Entity Culling", "embedded", 1, 21, 0], ["YetAnotherConfigLib (YACL)", "embedded", 1, 22, 0], ["Remove Reloading Screen", "embedded", 1, 23, 0], ["Skyboxify", "embedded", 1, 24, 0], ["Fabric API", "embedded", 1, 25, 0], ["Iris Shaders", "embedded", 1, 26, 0], ["Controlify (Controller support)", "embedded", 1, 27, 0], ["ModMenuHelper.zip", "embedded", 1, -1, 0], ["Mod Menu", "embedded", 1, 28, 0], ["Chat Reporting Helper", "embedded", 1, 29, 0], ["Sodium Shadowy Path Blocks (SSPB)", "embedded", 1, 30, 0], ["Reese's Sodium Options", "embedded", 1, 31, 0], ["Ixeris", "embedded", 1, 32, 0], ["Sodium Extra", "embedded", 1, 33, 0], ["More Culling", "embedded", 1, 34, 0], ["[EMF] Entity Model Features", "embedded", 1, 35, 0], ["[ETF] Entity Texture Features", "embedded", 1, 36, 0], ["Cape Provider", "embedded", 1, 37, 0], ["Main Menu Credits", "embedded", 1, 38, 0], ["Continuity", "embedded", 1, 39, 0], ["More Chat History", "embedded", 1, 40, 0], ["Translations for Sodium", "embedded", 1, 41, 0], ["ImmediatelyFast", "embedded", 1, 42, 0], ["Better Block Entities", "embedded", 1, 43, 0], ["KotlinLangForge", "required", 2, 44, 2], ["Greenlight", "optional", 2, 45, 34]], edges: [[0, 1, "embedded"], [0, 2, "embedded"], [0, 3, "embedded"], [0, 4, "embedded"], [0, 5, "embedded"], [0, 6, "embedded"], [0, 7, "embedded"], [0, 8, "embedded"], [0, 9, "embedded"], [0, 10, "embedded"], [0, 11, "embedded"], [0, 12, "embedded"], [0, 13, "embedded"], [0, 14, "embedded"], [0, 15, "embedded"], [0, 16, "embedded"], [0, 17, "embedded"], [0, 18, "embedded"], [0, 19, "embedded"], [0, 20, "embedded"], [0, 21, "embedded"], [0, 22, "embedded"], [0, 23, "embedded"], [0, 24, "embedded"], [0, 25, "embedded"], [0, 26, "embedded"], [0, 27, "embedded"], [0, 28, "embedded"], [0, 29, "embedded"], [0, 30, "embedded"], [0, 31, "embedded"], [0, 32, "embedded"], [0, 33, "embedded"], [0, 34, "embedded"], [0, 35, "embedded"], [0, 36, "embedded"], [0, 37, "embedded"], [0, 38, "embedded"], [0, 39, "embedded"], [0, 40, "embedded"], [0, 41, "embedded"], [0, 42, "embedded"], [0, 43, "embedded"], [0, 44, "embedded"], [1, 25, "required"], [2, 8, "required"], [2, 45, "required"], [2, 25, "required"], [2, 29, "optional"], [2, 22, "required"], [5, 25, "required"], [6, 11, "optional"], [6, 25, "required"], [9, 29, "required"], [12, 25, "required"], [12, 11, "optional"], [12, 29, "optional"], [14, 25, "required"], [16, 29, "optional"], [16, 25, "required"], [16, 11, "optional"], [17, 25, "required"], [17, 29, "optional"], [20, 29, "optional"], [20, 25, "optional"], [20, 11, "optional"], [20, 22, "optional"], [21, 25, "required"], [22, 25, "required"], [23, 17, "optional"], [24, 25, "required"], [24, 22, "required"], [24, 29, "optional"], [26, 15, "required"], [27, 25, "required"], [27, 29, "optional"], [27, 22, "required"], [29, 10, "required"], [29, 25, "required"], [31, 15, "required"], [32, 15, "required"], [32, 34, "optional"], [32, 26, "optional"], [34, 32, "optional"], [34, 15, "required"], [34, 46, "optional"], [34, 26, "optional"], [35, 11, "required"], [36, 37, "required"], [38, 29, "optional"], [38, 25, "required"], [40, 25, "required"], [42, 15, "required"], [44, 15, "required"]] };
+  var modpack_default = { nodes: [["Fabulously Optimized", null, 0, 0, -1], ["LambDynamicLights - Dynamic Lights", "embedded", 1, 1, 0], ["Zoomify (Zoom)", "embedded", 1, 2, 0], ["MixinTrace Reborn", "embedded", 1, 3, 0], ["Better Mount HUD", "embedded", 1, 4, 0], ["ModernFix-mVUS", "embedded", 1, 5, 0], ["BetterGrassify", "embedded", 1, 6, 0], ["Crash Assistant", "embedded", 1, 7, 0], ["Fabric Language Kotlin", "embedded", 1, 8, 0], ["Config Manager", "embedded", 1, 9, 0], ["Text Placeholder API", "embedded", 1, 10, 0], ["Cloth Config API", "embedded", 1, 11, 0], ["Dynamic FPS", "embedded", 1, 12, 0], ["FerriteCore", "embedded", 1, 13, 0], ["Animatica Refabricated", "embedded", 1, 14, 0], ["Sodium", "embedded", 1, 15, 0], ["Renice Shot", "embedded", 1, 16, 0], ["Forge Config API Port", "embedded", 1, 17, 0], ["Debugify", "embedded", 1, 18, 0], ["Lithium", "embedded", 1, 19, 0], ["Cubes Without Borders", "embedded", 1, 20, 0], ["Entity Culling", "embedded", 1, 21, 0], ["YetAnotherConfigLib (YACL)", "embedded", 1, 22, 0], ["Remove Reloading Screen", "embedded", 1, 23, 0], ["Skyboxify", "embedded", 1, 24, 0], ["Fabric API", "embedded", 1, 25, 0], ["Iris Shaders", "embedded", 1, 26, 0], ["Controlify (Controller support)", "embedded", 1, 27, 0], ["ModMenuHelper.zip", "embedded", 1, -1, 0], ["Mod Menu", "embedded", 1, 28, 0], ["Chat Reporting Helper", "embedded", 1, 29, 0], ["Sodium Shadowy Path Blocks (SSPB)", "embedded", 1, 30, 0], ["Reese's Sodium Options", "embedded", 1, 31, 0], ["Ixeris", "embedded", 1, 32, 0], ["Sodium Extra", "embedded", 1, 33, 0], ["More Culling", "embedded", 1, 34, 0], ["[EMF] Entity Model Features", "embedded", 1, 35, 0], ["[ETF] Entity Texture Features", "embedded", 1, 36, 0], ["Cape Provider", "embedded", 1, 37, 0], ["Main Menu Credits", "embedded", 1, 38, 0], ["Continuity", "embedded", 1, 39, 0], ["More Chat History", "embedded", 1, 40, 0], ["Translations for Sodium", "embedded", 1, 41, 0], ["ImmediatelyFast", "embedded", 1, 42, 0], ["Better Block Entities", "embedded", 1, 43, 0], ["KotlinLangForge", "required", 2, 44, 2], ["Greenlight", "optional", 2, 45, 34]], edges: [[0, 1, "embedded"], [0, 2, "embedded"], [0, 3, "embedded"], [0, 4, "embedded"], [0, 5, "embedded"], [0, 6, "embedded"], [0, 7, "embedded"], [0, 8, "embedded"], [0, 9, "embedded"], [0, 10, "embedded"], [0, 11, "embedded"], [0, 12, "embedded"], [0, 13, "embedded"], [0, 14, "embedded"], [0, 15, "embedded"], [0, 16, "embedded"], [0, 17, "embedded"], [0, 18, "embedded"], [0, 19, "embedded"], [0, 20, "embedded"], [0, 21, "embedded"], [0, 22, "embedded"], [0, 23, "embedded"], [0, 24, "embedded"], [0, 25, "embedded"], [0, 26, "embedded"], [0, 27, "embedded"], [0, 28, "embedded"], [0, 29, "embedded"], [0, 30, "embedded"], [0, 31, "embedded"], [0, 32, "embedded"], [0, 33, "embedded"], [0, 34, "embedded"], [0, 35, "embedded"], [0, 36, "embedded"], [0, 37, "embedded"], [0, 38, "embedded"], [0, 39, "embedded"], [0, 40, "embedded"], [0, 41, "embedded"], [0, 42, "embedded"], [0, 43, "embedded"], [0, 44, "embedded"], [1, 25, "required"], [2, 8, "required"], [2, 45, "required"], [2, 25, "required"], [2, 29, "optional"], [2, 22, "required"], [5, 25, "required"], [6, 11, "optional"], [6, 25, "required"], [9, 29, "required"], [12, 25, "required"], [12, 11, "optional"], [12, 29, "optional"], [14, 25, "required"], [16, 11, "optional"], [16, 29, "optional"], [16, 25, "required"], [17, 25, "required"], [17, 29, "optional"], [20, 29, "optional"], [20, 25, "optional"], [20, 11, "optional"], [20, 22, "optional"], [21, 25, "required"], [22, 25, "required"], [23, 17, "optional"], [24, 29, "optional"], [24, 25, "required"], [24, 22, "required"], [26, 15, "required"], [27, 25, "required"], [27, 29, "optional"], [27, 22, "required"], [29, 10, "required"], [29, 25, "required"], [31, 15, "required"], [32, 15, "required"], [32, 34, "optional"], [32, 26, "optional"], [34, 32, "optional"], [34, 15, "required"], [34, 46, "optional"], [34, 26, "optional"], [35, 11, "required"], [36, 37, "required"], [38, 29, "optional"], [38, 25, "required"], [40, 25, "required"], [42, 15, "required"], [44, 15, "required"]], keys: ["1KVo5zza", "yBW8D80W", "w7ThoJFB", "Ok6FyXJ9", "kqJFAPU9", "TjSm1wrD", "m5T5xmUy", "ix1qq8Ux", "Ha28R6CL", "jlNms3Jp", "eXts2L7r", "9s6osm5g", "LQ3K71Q1", "uXXizFIs", "xEyZuswh", "AANobbMI", "ZDCwiIc3", "ohNO6lps", "QwxR6Gcd", "gvQqBUqZ", "ETlrkaYF", "NNAgCjsB", "1eAoo2KR", "ZP7xHXtw", "DWuwk8aA", "P7dR8mSH", "YL57xq9U", "DOUdJVEm", "ModMenuHelper.zip", "mOgUt4GM", "tN4E9NfV", "EIa1eiMm", "Bh37bMuy", "p8RJPJIC", "PtjYWJkn", "51shyZVL", "4I1XuqiY", "BVzZfTc1", "orXAsira", "qJDfP7WN", "1IjD5062", "8qkXwOnk", "yfDziwn1", "5ZwdcRci", "ONZm0H7Y", "1vrSzlao", "EE4vxUHj"], placed: [{ x: -9.807357915337866, y: -156.30851402616483, half: 40, low: 68.73229773540137, wide: 92.36875915527344, name: { lines: ["Fabulously Optimized"], cut: false, size: 17.64263896033418, width: 184.73751831054688, height: 21.171166752401017 } }, { x: 112.59514592055756, y: 151.89298573919643, half: 22, low: 61.6, wide: 58.26947784423828, name: { lines: ["LambDynamic", "Lights - Dynami…"], cut: true, size: 14, width: 116.53895568847656, height: 33.6 } }, { x: -27.285423537450264, y: 151.84235029791407, half: 22, low: 44.8, wide: 53.61109161376953, name: { lines: ["Zoomify (Zoom)"], cut: false, size: 14, width: 107.22218322753906, height: 16.8 } }, { x: 292.7113444910565, y: -108.13140053321808, half: 22, low: 61.6, wide: 36.374610900878906, name: { lines: ["MixinTrace", "Reborn"], cut: false, size: 14, width: 72.74922180175781, height: 33.6 } }, { x: 379.42588572933505, y: 115.29672773925886, half: 22, low: 61.6, wide: 43.95628356933594, name: { lines: ["Better Mount", "HUD"], cut: false, size: 14, width: 87.91256713867188, height: 33.6 } }, { x: -184.64766096447923, y: -81.97773395744215, half: 22, low: 61.6, wide: 38.646629333496094, name: { lines: ["ModernFix-", "mVUS"], cut: false, size: 14, width: 77.29325866699219, height: 33.6 } }, { x: 50.61515051941587, y: 358.17513707053894, half: 22, low: 44.8, wide: 48.33128356933594, name: { lines: ["BetterGrassify"], cut: false, size: 14, width: 96.66256713867188, height: 16.8 } }, { x: 251.6199605102669, y: 114.99941934825353, half: 22, low: 44.8, wide: 52.842979431152344, name: { lines: ["Crash Assistant"], cut: false, size: 14, width: 105.68595886230469, height: 16.8 } }, { x: 196.4664183905075, y: 304.4630613069194, half: 22, low: 61.6, wide: 55.726524353027344, name: { lines: ["Fabric Language", "Kotlin"], cut: false, size: 14, width: 111.45304870605469, height: 33.6 } }, { x: 32.02165916481792, y: 57.09298573919645, half: 22, low: 44.8, wide: 53.601173400878906, name: { lines: ["Config Manager"], cut: false, size: 14, width: 107.20234680175781, height: 16.8 } }, { x: -81.41037665955992, y: 246.5903069549026, half: 22, low: 61.6, wide: 55.98004913330078, name: { lines: ["Text Placeholder", "API"], cut: false, size: 14, width: 111.96009826660156, height: 33.6 } }, { x: 57.65330320797399, y: 263.43082407952204, half: 22, low: 44.8, wide: 55.1622314453125, name: { lines: ["Cloth Config API"], cut: false, size: 14, width: 110.324462890625, height: 16.8 } }, { x: -209.33584305024937, y: 213.71931837286866, half: 22, low: 44.8, wide: 44.0184326171875, name: { lines: ["Dynamic FPS"], cut: false, size: 14, width: 88.036865234375, height: 16.8 } }, { x: -146.5604549912806, y: 118.91931837286867, half: 22, low: 44.8, wide: 37.7567138671875, name: { lines: ["FerriteCore"], cut: false, size: 14, width: 75.513427734375, height: 16.8 } }, { x: -324.1453393771484, y: 181.0973663277204, half: 22, low: 61.6, wide: 42.85258483886719, name: { lines: ["Animatica", "Refabricated"], cut: false, size: 14, width: 85.70516967773438, height: 33.6 } }, { x: 22.43041814957669, y: -269.02175476781144, half: 22, low: 44.8, wide: 25.18853759765625, name: { lines: ["Sodium"], cut: false, size: 14, width: 50.3770751953125, height: 16.8 } }, { x: -291.2596083829079, y: -116.77848104347487, half: 22, low: 44.8, wide: 39.97900390625, name: { lines: ["Renice Shot"], cut: false, size: 14, width: 79.9580078125, height: 16.8 } }, { x: -451.17934358857417, y: 152.76245352446162, half: 22, low: 61.6, wide: 56.181419372558594, name: { lines: ["Forge Config API", "Port"], cut: false, size: 14, width: 112.36283874511719, height: 33.6 } }, { x: -242.53637692680667, y: 86.29736632772043, half: 22, low: 44.8, wide: 30.314254760742188, name: { lines: ["Debugify"], cut: false, size: 14, width: 60.628509521484375, height: 16.8 } }, { x: -325.43711761374243, y: 80.34545497862456, half: 22, low: 44.8, wide: 24.67646026611328, name: { lines: ["Lithium"], cut: false, size: 14, width: 49.35292053222656, height: 16.8 } }, { x: -585.1518109509752, y: 79.66714034759676, half: 22, low: 61.6, wide: 49.869972229003906, name: { lines: ["Cubes Without", "Borders"], cut: false, size: 14, width: 99.73994445800781, height: 33.6 } }, { x: -579.5065858871528, y: 191.16845667051516, half: 22, low: 44.8, wide: 44.20734405517578, name: { lines: ["Entity Culling"], cut: false, size: 14, width: 88.41468811035156, height: 16.8 } }, { x: -573.1067256436289, y: -31.93285965240323, half: 22, low: 61.6, wide: 57.44171142578125, name: { lines: ["YetAnother", "ConfigLib (YACL)"], cut: false, size: 14, width: 114.8834228515625, height: 33.6 } }, { x: -650.6557292372213, y: -145.4577711121597, half: 22, low: 61.6, wide: 58.43354034423828, name: { lines: ["Remove", "Reloading Screen"], cut: false, size: 14, width: 116.86708068847656, height: 33.6 } }, { x: -392.15449121721787, y: -116.84269792140145, half: 22, low: 44.8, wide: 32.97405242919922, name: { lines: ["Skyboxify"], cut: false, size: 14, width: 65.94810485839844, height: 16.8 } }, { x: -354.64260709024495, y: -14.914818208937596, half: 22, low: 44.8, wide: 33.97333526611328, name: { lines: ["Fabric API"], cut: false, size: 14, width: 67.94667053222656, height: 16.8 } }, { x: -360.81670713634105, y: -323.17152313306826, half: 22, low: 44.8, wide: 39.55890655517578, name: { lines: ["Iris Shaders"], cut: false, size: 14, width: 79.11781311035156, height: 16.8 } }, { x: -508.68375951927294, y: -143.43417597532164, half: 22, low: 61.6, wide: 55.6270751953125, name: { lines: ["Controlify", "(Controller sup…"], cut: true, size: 14, width: 111.254150390625, height: 33.6 } }, { x: -354.91206754278403, y: -228.44269792140148, half: 22, low: 61.6, wide: 33.63776397705078, name: { lines: ["ModMenu", "Helper.zip"], cut: false, size: 14, width: 67.27552795410156, height: 33.6 } }, { x: -187.80832969638448, y: -176.72052163805967, half: 22, low: 44.8, wide: 35.47227478027344, name: { lines: ["Mod Menu"], cut: false, size: 14, width: 70.94454956054688, height: 16.8 } }, { x: -97.68844011781012, y: -357.5062751228743, half: 22, low: 61.6, wide: 50.67786407470703, name: { lines: ["Chat Reporting", "Helper"], cut: false, size: 14, width: 101.35572814941406, height: 33.6 } }, { x: -234.8136476638823, y: -288.3205216380597, half: 22, low: 61.6, wide: 58.53545379638672, name: { lines: ["Sodium Shadowy", "Path Blocks (SS…"], cut: true, size: 14, width: 117.07090759277344, height: 33.6 } }, { x: 156.59609770537108, y: -312.49387170836405, half: 22, low: 61.6, wide: 52.867835998535156, name: { lines: ["Reese's Sodium", "Options"], cut: false, size: 14, width: 105.73567199707031, height: 33.6 } }, { x: -198.27709323640147, y: -383.06330931867717, half: 22, low: 44.8, wide: 22, name: { lines: ["Ixeris"], cut: false, size: 14, width: 35.77055358886719, height: 16.8 } }, { x: -47.31519145716923, y: -458.4501946675733, half: 22, low: 44.8, wide: 44.36394500732422, name: { lines: ["Sodium Extra"], cut: false, size: 14, width: 88.72789001464844, height: 16.8 } }, { x: 173.39491253140386, y: -29.623886200755784, half: 22, low: 44.8, wide: 42.054649353027344, name: { lines: ["More Culling"], cut: false, size: 14, width: 84.10929870605469, height: 16.8 } }, { x: 289.0603204951283, y: -364.2894440277823, half: 22, low: 61.6, wide: 51.684608459472656, name: { lines: ["[EMF] Entity", "Model Features"], cut: false, size: 14, width: 103.36921691894531, height: 33.6 } }, { x: 424.9160462295214, y: -331.1821977001799, half: 22, low: 61.6, wide: 56.258460998535156, name: { lines: ["[ETF] Entity", "Texture Features"], cut: false, size: 14, width: 112.51692199707031, height: 33.6 } }, { x: 28.40344830992425, y: -363.74291040407394, half: 22, low: 44.8, wide: 47.414024353027344, name: { lines: ["Cape Provider"], cut: false, size: 14, width: 94.82804870605469, height: 16.8 } }, { x: 274.14929987883926, y: -252.75666511426903, half: 22, low: 61.6, wide: 36.78477478027344, name: { lines: ["Main Menu", "Credits"], cut: false, size: 14, width: 73.56954956054688, height: 33.6 } }, { x: 61.575002303491, y: -37.644852601129145, half: 22, low: 44.8, wide: 34.542579650878906, name: { lines: ["Continuity"], cut: false, size: 14, width: 69.08515930175781, height: 16.8 } }, { x: 373.899238843683, y: -219.660218218967, half: 22, low: 61.6, wide: 34.96516418457031, name: { lines: ["More Chat", "History"], cut: false, size: 14, width: 69.93032836914062, height: 33.6 } }, { x: 176.19474292855648, y: -141.15666511426903, half: 22, low: 61.6, wide: 52.141990661621094, name: { lines: ["Translations for", "Sodium"], cut: false, size: 14, width: 104.28398132324219, height: 33.6 } }, { x: 412.30268088028214, y: -79.99304284226685, half: 22, low: 44.8, wide: 55.28155517578125, name: { lines: ["ImmediatelyFast"], cut: false, size: 14, width: 110.5631103515625, height: 16.8 } }, { x: 284.3682096505445, y: 3.3994193482535273, half: 22, low: 61.6, wide: 40.91864776611328, name: { lines: ["Better Block", "Entities"], cut: false, size: 14, width: 81.83729553222656, height: 33.6 } }, { x: 253.165976629759, y: 209.73023922972513, half: 22, low: 44.8, wide: 54.394126892089844, name: { lines: ["KotlinLangForge"], cut: false, size: 14, width: 108.78825378417969, height: 16.8 } }, { x: 114.67458561826263, y: -458.4718984738866, half: 22, low: 44.8, wide: 34.818504333496094, name: { lines: ["Greenlight"], cut: false, size: 14, width: 69.63700866699219, height: 16.8 } }] };
 
-  var kinds = { nodes: modpack_default.nodes.map(([name, type, depth, icon, parent], key) => ({ key: String(key), parent: parent < 0 ? null : String(parent), name, type, depth, project: { icon_url: icon } })), edges: modpack_default.edges.map(([source, target, type]) => ({ source: String(source), target: String(target), type })), cut: false };
-  Object.assign(window, { modpack: { ...kinds, draw: (element, sheet, footer, onSelect) => {
-    window.modpack.sheet = sheet;
-    return createGraphView(element, kinds, footer, onSelect);
-  } } });
+  var key = (n) => modpack_default.keys[n];
+  var nodes = modpack_default.nodes.map(([name, type, depth, icon, parent], n) => ({ key: key(n), parent: parent < 0 ? null : key(parent), name, type, depth, project: { icon_url: icon } }));
+  var edges = modpack_default.edges.map(([source, target, type]) => ({ source: key(source), target: key(target), type }));
+  var pack = { nodes, edges, placed: modpack_default.placed, sheet: "", wheel: false, draw: (element, sheet, footer, onSelect) => {
+    pack.sheet = sheet;
+    return createGraphView(element, { nodes, edges, cut: false }, footer, onSelect);
+  } };
+  Object.assign(window, { modpack: pack });
 })();
