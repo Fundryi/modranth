@@ -2,6 +2,23 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.0.1
+
+Released: 2026-12-24
+
+### New
+
+- **Filter in the dependency graph**: click "Required", "Optional" or "Embedded" below the graph to hide or show those lines. Point at the number next to a name and click "Only" to see just that type. The list on the right follows.
+
+### Fixed
+
+- The first theme you pick shows at once. Before, the app had to reload.
+- "Notification bell" and "Follow and save" now say that you need to sign in to Modrinth. Before, they said "On and working" while you were signed out.
+- Quick search with "All" says which page it opens.
+- After an update, the Modranth window shows the new version at the bottom.
+- If you choose a wrong file as the Modrinth App, the message no longer ends with "(product name: unknown)".
+- On Linux, an install that was stopped very early no longer leaves empty folders behind.
+
 ## 1.0.0
 
 Released: 2026-12-24
