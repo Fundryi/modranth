@@ -39,6 +39,9 @@ fn main() {
         };
         fs::write(out.join(name), data).unwrap_or_else(|e| panic!("cannot write {name}: {e}"));
     }
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rustc-link-arg-bins=-Wl,-weak_framework,UniformTypeIdentifiers");
+    }
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         add_resources(&out);
         println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");

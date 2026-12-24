@@ -20,6 +20,6 @@ strip = "symbols"
 panic = "abort"
 
 [profile.release.package]
-modranth-cli = { opt-level = 3 }
+modranth-cli = { opt-level = 3, strip = "symbols" }
 i-slint-core = { opt-level = 3 }
 i-slint-renderer-software = { opt-level = 3 }
