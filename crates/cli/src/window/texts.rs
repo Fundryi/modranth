@@ -99,8 +99,8 @@ pub const DRAWING_BEFORE: &str =
 pub const DRAWING_LEAVING: &str =
     "Drawing of the Modrinth App. Dashed lines mark what comes back without Modranth.";
 
-pub fn product() -> String {
-    format!("{PRODUCT} {VERSION}")
+pub fn product(version: &str) -> String {
+    format!("{PRODUCT} {version}")
 }
 
 pub fn cannot_open(error: &dyn Display) -> String {
@@ -148,7 +148,7 @@ pub fn app_name(version: Option<&str>) -> String {
 }
 
 pub fn installed_in(version: &str, app_version: Option<&str>) -> String {
-    format!("{PRODUCT} {version} in {}", app_name(app_version))
+    format!("{} in {}", product(version), app_name(app_version))
 }
 
 pub fn fault(detail: &str) -> String {
@@ -189,7 +189,7 @@ pub fn first_install(preset: Preset) -> &'static str {
 }
 
 pub fn updated(version: &str) -> String {
-    format!("{PRODUCT} {version} is installed")
+    format!("{} is installed", product(version))
 }
 
 pub fn ask_uninstall_help(removed: Option<Preset>) -> &'static str {

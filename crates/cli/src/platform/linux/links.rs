@@ -340,6 +340,10 @@ impl Links {
                 .flat_map(missing_folders)
                 .for_each(&mut create);
         }
+        if old.is_none() && home.exists() {
+            folders_above_home().iter().for_each(|path| create(path));
+        }
+        created.sort();
         let added_section = old.is_some_and(|v| v["addedSection"] == true)
             || (!add_defaults.is_empty() && !defaults::has_section(&text));
         let record = json!({
@@ -518,7 +522,10 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
 }
 
 pub fn clean_up(record: Option<&Value>, dry_run: bool) -> Vec<String> {
-    let mut created: Vec<PathBuf> = strings(record, "created").map(PathBuf::from).collect();
+    let mut created: Vec<PathBuf> = match record {
+        Some(_) => strings(record, "created").map(PathBuf::from).collect(),
+        None => folders_above_home(),
+    };
     created.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
     created
         .into_iter()
@@ -733,6 +740,16 @@ fn refresh(places: &Places) {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
+}
+
+fn folders_above_home() -> Vec<PathBuf> {
+    let (Some(data), Some(user)) = (data_home(), absolute_variable("HOME")) else {
+        return Vec::new();
+    };
+    data.ancestors()
+        .take_while(|folder| folder.starts_with(&user) && **folder != user)
+        .map(Path::to_path_buf)
+        .collect()
 }
 
 fn missing_folders(folder: &Path) -> impl Iterator<Item = &Path> {

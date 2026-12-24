@@ -690,8 +690,8 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         if let Some(path) = foreign.first() {
             return Err(foreign_hook(path));
         }
-        if !options.dry_run {
-            let _ = fs::remove_dir(home);
+        if !options.dry_run && fs::remove_dir(home).is_ok() {
+            platform::clean_up(links, false);
         }
         return Ok(Done::new("Modranth is not installed. Nothing was changed."));
     }
@@ -928,13 +928,12 @@ fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failu
 fn checked_app(options: &Options, path: PathBuf) -> Result<AppInfo, Failure> {
     let identity = platform::app_identity(&path);
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
+        let product = identity
+            .product
+            .map_or_else(String::new, |name| format!(" (product name: {name})"));
         return Err(Failure::new(
             Code::NotModrinthApp,
-            format!(
-                "{} is not the Modrinth App (product name: {}).",
-                path.display(),
-                or_unknown(identity.product.as_deref())
-            ),
+            format!("{} is not the Modrinth App{product}.", path.display()),
         ));
     }
     if !options.allow_unknown_app {

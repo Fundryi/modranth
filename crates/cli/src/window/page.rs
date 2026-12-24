@@ -36,6 +36,16 @@ pub fn of(session: &Session) -> Page {
     }
 }
 
+pub fn version(session: &Session) -> &str {
+    let installed = session.state.as_ref().and_then(|s| s.installed.as_deref());
+    match (&session.view, &session.newer) {
+        (View::Done(Action::Update, _), Newer::Known(Some(online))) => online,
+        (View::Done(Action::TurnOn | Action::TurnOff, _), _) => installed.unwrap_or(VERSION),
+        (View::Done(..), _) => VERSION,
+        _ => installed.unwrap_or(VERSION),
+    }
+}
+
 fn overview(session: &Session, state: &State) -> Page {
     let page = match state.health {
         Health::NoApp => return no_app(session, state),
@@ -346,16 +356,12 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
             OPEN,
         ),
         _ => {
-            let version = match &session.newer {
-                Newer::Known(Some(online)) if action == Action::Update => online,
-                _ => VERSION,
-            };
             let (drawing, text) = if off {
                 (idle, texts::UPDATED_BUT_OFF_HELP)
             } else {
                 (running, texts::UPDATED_HELP)
             };
-            (drawing, texts::updated(version), text, CLOSE, OPEN)
+            (drawing, texts::updated(version(session)), text, CLOSE, OPEN)
         }
     };
     let note = one_line(&done.notes.join(" "));

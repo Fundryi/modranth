@@ -67,7 +67,6 @@ fn open(
     system::apply_look(&ui);
     system::fit_screen(&ui);
     system::use_sharp_icon(&ui);
-    ui.set_product(texts::product().into());
     ui.set_credit_start(texts::CREDIT_START.into());
     ui.set_credit_end(texts::CREDIT_END.into());
     ui.set_credit_label(texts::CREDIT_LABEL.into());
@@ -533,10 +532,12 @@ impl Window {
         if let Some(ui) = self.ui.upgrade() {
             let session = self.session();
             let mut page = page::of(&session);
+            let product = texts::product(page::version(&session));
             if matches!(session.view, View::Loading) && session.state.is_some() {
                 page.drawing = ui.get_page().drawing;
             }
             drop(session);
+            ui.set_product(product.into());
             ui.set_page(page);
         }
     }
