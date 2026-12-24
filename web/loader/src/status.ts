@@ -4,6 +4,7 @@ export type RunState =
   | { kind: 'active'; details: string[] }
   | { kind: 'skipped'; text: string; details: string[] }
   | { kind: 'unavailable'; reason: string }
+  | { kind: 'signedOut' }
   | { kind: 'off' }
   | { kind: 'checking' }
   | { kind: 'stopped'; reason: StopReason }
@@ -31,11 +32,12 @@ export const hasProblem = (run: RunState) => run.kind === 'active' && run.detail
 const featureCount = (count: number) => (count === 1 ? '1 feature' : `${count} features`)
 
 export function stateLine(on: boolean, run: RunState): StateLine {
-  if (!on) return { text: run.kind === 'active' ? 'Off after a reload' : 'Off', tone: 'quiet' }
+  if (!on) return { text: run.kind === 'active' || run.kind === 'signedOut' ? 'Off after a reload' : 'Off', tone: 'quiet' }
   if (run.kind === 'off') return { text: 'Starts after a reload', tone: 'quiet' }
   if (run.kind === 'checking') return { text: 'Starting', tone: 'quiet' }
   if (run.kind === 'stopped') return { text: 'On, but paused', tone: 'quiet' }
   if (run.kind === 'unavailable') return { text: 'On, but not available here', tone: 'quiet' }
+  if (run.kind === 'signedOut') return { text: 'On, needs you to sign in to Modrinth', tone: 'quiet' }
   if (run.kind === 'skipped') return { text: 'On, but not running', tone: 'warn' }
   return hasProblem(run) ? { text: 'On, with a problem', tone: 'warn' } : { text: 'On and working', tone: 'good' }
 }
@@ -52,7 +54,12 @@ export function statusLine(stopped: StopReason | null, runs: RunState[]): Status
   if (parts.length > 0) return { text: `${parts.join(', ')}.`, warn: true }
   const active = runs.filter((r) => r.kind === 'active').length
   const unavailable = runs.filter((r) => r.kind === 'unavailable').length
-  if (active + unavailable === 0) return { text: 'All features are turned off.', warn: false }
-  if (unavailable > 0) return { text: `${featureCount(active)} running, ${unavailable} not available on this computer.`, warn: false }
+  const signedOut = runs.filter((r) => r.kind === 'signedOut').length
+  if (active + unavailable + signedOut === 0) return { text: 'All features are turned off.', warn: false }
+  const waiting = [
+    ...(signedOut > 0 ? [`${signedOut} ${signedOut === 1 ? 'needs' : 'need'} you to sign in`] : []),
+    ...(unavailable > 0 ? [`${unavailable} not available on this computer`] : []),
+  ]
+  if (waiting.length > 0) return { text: `${featureCount(active)} running, ${waiting.join(', ')}.`, warn: false }
   return { text: `Everything works. ${featureCount(active)} running.`, warn: false }
 }

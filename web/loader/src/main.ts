@@ -1,5 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
-import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
+import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { installFetchFilter } from './fetch-filter.ts'
@@ -146,6 +146,7 @@ function run(win: Window, rawFacts: unknown): void {
   }))
   let services: Services | null = null
   let nav: NavEntry | null = null
+  let signedOut = false
 
   const reload = () => win.location.reload()
 
@@ -166,6 +167,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (state.active) {
       const reports = ownReports(id)
       if (state.unavailable !== null && reports.length === 0) return { kind: 'unavailable', reason: state.unavailable }
+      if (reports.length === 0 && signedOut && features[id]?.about.login) return { kind: 'signedOut' }
       return { kind: 'active', details: reports }
     }
     if (!state.off) return { kind: 'checking' }
@@ -534,11 +536,23 @@ function run(win: Window, rawFacts: unknown): void {
     })
   }
 
+  const followUser = () => {
+    const look = () => {
+      const now = readUser(vue) === null
+      if (now === signedOut) return
+      signedOut = now
+      refreshUi()
+    }
+    watch.onChange(look)
+    look()
+  }
+
   const followRoutes = () => globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged())
 
   const checkAll = async () => {
     await delay(win, 0)
     followRoutes()
+    followUser()
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
     const live = states.filter((s) => s.enabled)
     const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>

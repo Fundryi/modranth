@@ -256,7 +256,7 @@ export function readRoute(vue: VueCapture): AppRoute {
   return { path: raw.path ?? '', params, query }
 }
 
-function readUser(vue: VueCapture): AppUser | null | undefined {
+export function readUser(vue: VueCapture): AppUser | null | undefined {
   const auth = vue.rootProvide<Auth>(AUTH_KEY)
   if (!auth?.isReady?.value) return undefined
   const raw = auth.user?.value
