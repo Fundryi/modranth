@@ -1298,14 +1298,19 @@
   isolation: isolate;
 }
 
-.mapp .story img {
-  display: block;
-  width: 480px;
-  height: 360px;
-  margin-top: 16px;
-}
 .mapp .story p {
   margin-top: 21px;
+}
+.mapp .story h3 {
+  display: block;
+  margin: 16px 0 12px;
+  font-size: 18.72px;
+  line-height: 21.53px;
+}
+.mapp .story h3 + p {
+  margin-top: 0;
+  line-height: 24px;
+  white-space: normal;
 }
 .mapp .badges {
   display: flex;
@@ -1974,7 +1979,8 @@
   left: 16px;
 }
 
-.mapp .fact a {
+.mapp .fact a,
+.mapp .story a {
   color: var(--link);
 }
 

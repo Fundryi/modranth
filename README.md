@@ -113,7 +113,7 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
-![A project page with gallery image, release activity, dependencies and the modpacks it is in](docs/images/project.webp)
+![The page of the modpack Fabulously Optimized with gallery image, release activity and dependencies](docs/images/project.webp)
 
 ![The dependency graph of a project](docs/images/dependencies.webp)
 
@@ -230,5 +230,7 @@ Bug reports, fixes and new features are welcome. [CONTRIBUTING.md](CONTRIBUTING.
 ## Credits and license
 
 Several extras are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
+
+The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with modranth.
 
 modranth is licensed under [AGPL-3.0-or-later](LICENSE). It is not affiliated with or endorsed by Modrinth.
