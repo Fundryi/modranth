@@ -176,6 +176,29 @@
     b.textContent = done ? 'Copied' : 'Press Cmd+C'
     setTimeout(() => (b.textContent = 'Copy'), 2000)
   })
+  const github = document.querySelector('.gh')
+  const starsKey = 'modranth:stars'
+  const starsKept = 5 * 60e3
+  const showStars = (count) => {
+    if (!count) return
+    github.querySelector('b').textContent = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(count)
+    github.ariaLabel = `GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`
+  }
+  const countStars = async () => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(starsKey))
+      if (kept) showStars(kept.count)
+      if (kept && Date.now() - kept.at < starsKept) return
+      const answer = await fetch('https://api.github.com/repos/Fundryi/modranth')
+      if (!answer.ok) return
+      const count = (await answer.json()).stargazers_count
+      showStars(count)
+      sessionStorage.setItem(starsKey, JSON.stringify({ count, at: Date.now() }))
+    } catch {}
+  }
+  countStars()
+  setInterval(() => document.hidden || countStars(), starsKept)
+  document.addEventListener('visibilitychange', () => document.hidden || countStars())
   for (const d of all('.faq details')) d.addEventListener('toggle', () => {
     const r = d.getBoundingClientRect()
     if (d.open) world.ripple(r.left + 40, r.top + 24)
