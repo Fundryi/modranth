@@ -4,7 +4,7 @@ What changed for people who use modranth, newest version first.
 
 ## 1.0.0
 
-Released: YYYY-MM-DD
+Released: 2026-12-24
 
 The first public version, for the Modrinth App 0.25.
 
