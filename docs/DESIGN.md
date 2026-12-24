@@ -2,8 +2,6 @@
 
 Modranth changes the installed Modrinth App while it runs. The app is a Tauri program: a Rust process that shows a Vue page in the system's web view. A small native **hook** adds one script to that page before the page's own code runs. The script holds the **loader** and all **modules**, and is the same on every system.
 
-Releases are for Windows and Linux. macOS is not ready yet and comes in a later version; what this document says about it describes the code that is already here.
-
 ```text
 installer ──places──> hook + modranth.js
                         │
@@ -35,6 +33,10 @@ The hook reads `modranth.js` from our folder and passes it the hook version, the
 **Linux.** The hook is `libmodranth.so`, loaded through `LD_PRELOAD` by a menu entry of the user. It stands in front of WebKitGTK's `webkit_web_view_load_uri` and `webkit_web_view_load_request`, and adds a user script just before the app's page loads. It is active only in the app itself. With the deb or rpm it removes itself from `LD_PRELOAD` at start, so other programs do not inherit it. With the AppImage it stays, because the app would restart without the hook after an update; in other processes the library does nothing.
 
 **macOS.** The hook is `libmodranth.dylib`, for Intel and Apple chips in one file. Here the installer does change the app: it adds one load command to the app's program and signs the app again, locally. The command is weak: without the library the app starts as shipped. The library replaces `-[WKWebView loadRequest:]` and adds a user script when the app's page loads. An update of the app brings an unchanged program. The library notices that before the app starts another process or ends, and `modranth app-updated` adds the command again, so the restarted app already has Modranth.
+
+macOS lets a program change another app only with permission (App Management) and gives that permission to an app. So Modranth keeps a whole `Modranth.app` in its folder, always signed with the same identity, and the library starts it with `open`: the one yes of the user counts after every update of the app and of Modranth. If macOS refuses to swap the two versions of the app, Modranth moves them one after the other. If it refuses that too, the app starts as shipped and the Modranth window opens and says so.
+
+macOS puts an app on the App Management list only after its first refused try. So the window explains the step first, then tries, and opens the list. It does not try again in a loop, because each refused try can show a message of macOS: it waits for the system's notice that a permission changed, and tries at most three times. What was under way is kept in `unfinished.json` for ten minutes, for the case that macOS quits and reopens Modranth.
 
 On Windows the script lands in every web view of the app, also in those for ads and sign-in. The loader therefore stops at once unless it is in the top frame of the app's own page (`facts.ts`).
 
@@ -240,6 +242,8 @@ An update that breaks off is finished at the next start, or leaves the old versi
 ## Building
 
 `scripts/package-windows.ps1`, `scripts/package-linux.sh` and `scripts/package-macos.sh` build the release files. A plain `cargo build` gives a program with nothing in it to install. The scripts also collect the licence texts of everything in the program; `modranth licenses` shows them.
+
+`docs/site/mac.sh` is the command that installs on macOS. It loads `modranth-macos.zip` and `SHA256SUMS` from the newest release and expects `Modranth.app` at the top of the zip. All of it is one function, called in the last line, so a script that arrives incomplete does nothing.
 
 ## Known limits
 

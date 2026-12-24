@@ -2,6 +2,16 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.1.0
+
+Released: 2026-12-24
+
+### New: macOS
+
+- Modranth now runs on macOS, on Macs with an Apple chip or an Intel processor. Every feature is there, and it stays when the Modrinth App updates itself.
+- One command in the Terminal installs it. If you download it with the browser instead, macOS refuses to open it the first time. The [readme](https://github.com/Fundryi/modranth#macos) shows both ways.
+- On a Mac, Modranth has to change the Modrinth App itself. macOS allows that once you switch on Modranth under App Management. The window opens that page for you and goes on by itself. Modranth keeps the original and puts it back when you uninstall.
+
 ## 1.0.1
 
 Released: 2026-12-24

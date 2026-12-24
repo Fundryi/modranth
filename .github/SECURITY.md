@@ -21,8 +21,6 @@ A feature that stopped working after an app update is a [normal issue](https://g
 
 ## What Modranth changes on your computer
 
-Releases are for Windows and Linux. macOS is not ready yet and comes in a later version; what this page says about it describes the code that is already here.
-
 | | Its own folder | Outside that folder |
 |---|---|---|
 | Windows | `%LOCALAPPDATA%\modranth` | `pdh.dll` in the app's folder, an entry in the Start menu, one in Installed apps, and its folder on your `PATH` |
@@ -37,13 +35,13 @@ On Windows and Linux the app's own files are not changed.
 
 If the app is in the Applications folder of the Mac, all its users share it, so the others start the changed app too. For them it runs without Modranth, because the library is in your own folder.
 
-**Rights.** Modranth works for your user only and needs no administrator rights. If you start it as administrator on Windows, or as root on Linux and macOS, it says so and changes nothing. If User Account Control is switched off in Windows, every program has these rights, and Modranth runs with them too. macOS may ask you to allow Modranth to change other apps.
+**Rights.** Modranth works for your user only and needs no administrator rights. If you start it as administrator on Windows, or as root on Linux and macOS, it says so and changes nothing. If User Account Control is switched off in Windows, every program has these rights, and Modranth runs with them too. On macOS you have to allow Modranth to change other apps (System Settings, Privacy & Security, App Management). macOS has no permission for a single app, so this one covers all your apps. Modranth changes only the Modrinth App. You can switch it off after the install, but then Modranth cannot get back in after an update of the app, and you need it again to repair or uninstall.
 
 **Background.** There is no service, no scheduled task and nothing in autostart. The update check starts with the app and ends by itself.
 
 **Log.** Each start of the app adds a few lines to `hook.log` in Modranth's folder: times, version numbers, the paths of the app and of the system's web view, and details for finding a fault, such as process numbers, memory addresses and error codes. A path can contain your user name. The file is not sent anywhere.
 
-**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page.
+**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. On macOS you move Modranth from Applications to the Trash yourself. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page.
 
 ## What it does in the app
 
@@ -71,8 +69,9 @@ Modranth installs updates by itself. If you would rather decide each time, switc
 
 - `modranth.js` runs inside the app's page, so it could reach whatever that page can reach, including your login. Modranth's own code keeps its features away from the login, but nothing in the system enforces that.
 - Any program that runs as your user can replace the files in Modranth's folder, and the app would load the replacement.
-- On macOS, permissions you give the Modrinth App, for example for the microphone or a folder, also count for what is loaded into it: Modranth, and whatever replaces Modranth's library. With Modranth's local signature, another program that signs itself with the app's identifier may count as the app too. The app as Modrinth ships it also allows other libraries to be loaded, so some of this may be possible without Modranth. We have not tested either.
+- On macOS, permissions you give the Modrinth App, for example for the microphone or a folder, also count for what is loaded into it: Modranth, and whatever replaces Modranth's library. With Modranth's local signature, another program that signs itself with the app's identifier may count as the app too. The app as Modrinth ships it also allows other libraries to be loaded, so some of this may be possible without Modranth. The permission to change other apps, which you may give Modranth, is tied to its name in the same way. We have not tested any of this.
 - An update can change everything Modranth does, and it comes from whoever controls the project's GitHub account.
 - The programs are not signed with a paid certificate, so Windows and macOS cannot tell you who made them.
+- The command that installs Modranth on macOS skips Apple's check of downloaded programs, which Modranth cannot pass without a paid Apple account. Browsers mark a download for that check, `curl` does not. [The script](https://github.com/Fundryi/modranth/blob/main/docs/site/mac.sh) compares the program with the SHA-256 checksum in the same release, with the same limits as for updates. The script itself comes from our website, which is published from this repository.
 
 [The design document](https://github.com/Fundryi/modranth/blob/main/docs/DESIGN.md) explains how all of this works.

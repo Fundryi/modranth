@@ -1,6 +1,6 @@
 # Modranth
 
-Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. It runs on Windows and Linux (x64 and ARM). The code for macOS is here, but macOS is not ready yet and comes in a later version.
+Optional modules for the installed Modrinth App (the Tauri desktop app from `modrinth/code`). They stay in place when the app updates itself. It runs on Windows and Linux (x64 and ARM) and on macOS (Intel and Apple chip).
 
 ## Layout
 

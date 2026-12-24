@@ -75,7 +75,7 @@ rustup target add aarch64-unknown-linux-gnu
 MODRANTH_ARCH=arm64 scripts/package-linux.sh
 ```
 
-**macOS.** Not ready yet, so there is no download for it, but you can build it. A Mac with Xcode's command line tools (`xcode-select --install`). The program works on Intel and Apple chips.
+**macOS.** A Mac with Xcode's command line tools (`xcode-select --install`). The program works on Intel and Apple chips.
 
 ```sh
 scripts/package-macos.sh
