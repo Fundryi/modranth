@@ -12,7 +12,7 @@
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
 
-Also for [macOS](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip) and [Linux on ARM](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz).
+Also for [Linux on ARM](https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz). macOS is not ready yet and comes in a later version.
 
 Not made by Modrinth.
 
@@ -69,19 +69,7 @@ You need the Modrinth App, installed the normal way.
 
 ### macOS
 
-Open the Modrinth App at least once before you begin.
-
-> [!WARNING]
-> macOS refuses to open modranth the first time (step 2). Don't press Return then. The blue button is **Move to Trash**, and Return clicks it.
-
-1. Download **[modranth-macos.zip](https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip)**, open it, drag **modranth** into Applications and open it there.
-2. macOS refuses, because modranth is not signed with a paid Apple account. To open it anyway:
-   1. Click **Done** in that message.
-   2. Open System Settings, then **Privacy & Security**.
-   3. Scroll down and click **Open Anyway** next to modranth. The button is there for about an hour.
-   4. Enter your password.
-3. Pick **Default**, **Default, with ads** or **Everything off** and click **Install**. If macOS asks, allow modranth to change other apps.
-4. Click **Open the Modrinth App**. Keep modranth in Applications to update, repair or remove it later.
+Not ready yet. macOS comes in a later version, so there is no download for it.
 
 ## Features
 
@@ -142,7 +130,7 @@ These two need a Modrinth login.
 
 | Feature | What it does |
 |---|---|
-| **Quick search** | Press `Ctrl+K` (`Cmd+K` on macOS) on any page to search for projects |
+| **Quick search** | Press `Ctrl+K` on any page to search for projects |
 | **Snowfall** | It snows. |
 
 ![Quick search with results](docs/images/search.webp)
@@ -151,9 +139,7 @@ These two need a Modrinth login.
 
 modranth loads its own code into an app that knows your login, so you should ask.
 
-**What it changes on your computer.** modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
-
-**On macOS it does change the app.** It adds an entry to the app's program that loads modranth. That breaks Modrinth's signature, so modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without modranth.
+**What it changes on your computer.** modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows and `~/.local/share/modranth` on Linux. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. The app's own files are not changed, and modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
 
 **What it never touches.** Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
@@ -169,11 +155,11 @@ modranth compares every update with the SHA-256 checksum in the same GitHub rele
 
 modranth updates itself. When it finds a new version, it uses it from the next start of the app.
 
-For everything else, open **modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps.
+For everything else, open **modranth** from the Start menu, or from the app menu on Linux. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps.
 
 Uninstalling leaves your modranth settings in the app. To remove them too, click "Reset all settings" on the modranth page before you uninstall.
 
-When the **Modrinth App** updates itself, you don't have to do anything. modranth checks the new version at the next start and carries on. If an update changed something a feature needs, only that feature switches off, and modranth tells you. Only if you replace the app by hand on a Mac, open modranth and click **Repair**.
+When the **Modrinth App** updates itself, you don't have to do anything. modranth checks the new version at the next start and carries on. If an update changed something a feature needs, only that feature switches off, and modranth tells you.
 
 <details>
 <summary>Commands, if you prefer a terminal</summary>
@@ -187,7 +173,7 @@ When the **Modrinth App** updates itself, you don't have to do anything. modrant
 | `modranth auto-update off` | Stop modranth from updating itself; `on` allows it again |
 | `modranth status` | Show versions and the state of every part |
 
-`modranth --help` shows the rest. If Linux does not know the command yet, log out and in again once. On macOS there is no short command: type `~/Library/Application\ Support/modranth/modranth` instead of `modranth`.
+`modranth --help` shows the rest. If Linux does not know the command yet, log out and in again once.
 
 </details>
 
@@ -196,7 +182,7 @@ When the **Modrinth App** updates itself, you don't have to do anything. modrant
 <details>
 <summary><b>The app does not start properly any more</b></summary>
 
-Open modranth from the Start menu, the app menu or Applications and click **Turn off**. If the app is fine then, it was us: click **Copy report** and paste it into [a new issue](https://github.com/Fundryi/modranth/issues/new/choose). Please tell us, not Modrinth. Their support can't fix modranth.
+Open modranth from the Start menu or the app menu and click **Turn off**. If the app is fine then, it was us: click **Copy report** and paste it into [a new issue](https://github.com/Fundryi/modranth/issues/new/choose). Please tell us, not Modrinth. Their support can't fix modranth.
 </details>
 
 <details>
@@ -230,10 +216,10 @@ The app draws the ad in a window of its own, above the page. modranth can't put 
 | Windows 11, x64 and ARM | Works, same download for both |
 | Linux x64: AppImage, deb and rpm | Works |
 | Linux on ARM: AppImage, deb and rpm | Works, own download |
-| macOS, Intel and Apple chip | Works on GitHub's test Macs. Not tried on a normal Mac yet |
+| macOS, Intel and Apple chip | Not ready yet, comes in a later version |
 | Windows 10 | Not tested |
 
-The ARM versions were tested on GitHub's machines too. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
+The ARM versions were tested on GitHub's machines. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
 
 Tested with the Modrinth App 0.25.0 and 0.25.1, on Linux on ARM only with 0.25.1, and always signed out. The parts that need a Modrinth login (Notification bell, Follow and save, Hosting for your own servers) still need testers.
 

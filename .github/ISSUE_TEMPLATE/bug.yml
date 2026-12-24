@@ -57,8 +57,6 @@ body:
         - Linux on ARM, deb
         - Linux on ARM, rpm
         - Linux on ARM, AppImage
-        - macOS, Apple chip
-        - macOS, Intel
         - Something else
     validations:
       required: true
