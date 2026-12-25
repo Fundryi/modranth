@@ -555,9 +555,9 @@ void main(){
       return true
     }
 
-    const inView = (scroll) => sections.filter((s) => s.program && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
+    const inView = (scroll) => sections.filter((s) => s.program && s.bottom > s.top && s.bottom > scroll - 4 && s.top < scroll + vh + 4)
 
-    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.top < scroll + vh * 1.35 && s.bottom > scroll - vh * 0.35)
+    const coming = (scroll) => sections.filter((s) => s.program && s.seen < 1 && s.bottom > s.top && s.top < scroll + vh * 1.35 && s.bottom > scroll - vh * 0.35)
 
     const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
@@ -596,7 +596,7 @@ void main(){
     function draw() {
       const scroll = scrollY
       const chCss = ch / dpr
-      const on = sections.filter((s) => s.r1 > base && s.r0 < base + rows)
+      const on = sections.filter((s) => s.r1 > s.r0 && s.r1 > base && s.r0 < base + rows)
       let query = null
       if (meter.ext && !meter.query && meter.frames % 4 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
       gl.disable(gl.BLEND)
@@ -940,7 +940,7 @@ void main(){
       programs = { pick: compile(gl, VERT, PICK), draw: compile(gl, VERT, DRAW) }
       const inWindow = (s) => { const r = s.el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }
       const shown = sections.filter(inWindow)
-      const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas || options.bursts?.() === false ? null : sparkSetup()])
+      const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas || (handheld && options.bursts?.() === false) ? null : sparkSetup()])
       const pause = () => new Promise((r) => setTimeout(r, 8))
       await pause()
       readPaper()
@@ -977,7 +977,7 @@ void main(){
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; holder.style.opacity = '0' })
     canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = grains = null; meter.query = null; for (const s of sections) { s.program = null; s.maps = null }; prepare().catch(() => arrive(false)) })
     addEventListener('scroll', wake, { passive: true })
-    addEventListener('resize', () => { if (handheld && document.documentElement.clientWidth === width) return; dirtyLayout = true; refresh() })
+    addEventListener('resize', () => { if (handheld && document.documentElement.clientWidth === width && largest.offsetHeight <= vh) return; dirtyLayout = true; refresh() })
     document.addEventListener('visibilitychange', refresh)
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
@@ -991,7 +991,7 @@ void main(){
     }
     const warm = new Promise((go) => {
       setTimeout(go, 900)
-      if (handheld) return go()
+      if (handheld) return
       try {
         const w = new Worker(own)
         w.onmessage = w.onerror = () => { go(); setTimeout(() => w.terminate(), 3000) }

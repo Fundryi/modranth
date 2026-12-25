@@ -276,6 +276,10 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .frame{--side:calc((100vw - min(100vw - 2*var(--pad),980px))/2)}
   .sec{gap:28px 32px}
   .sec .pane{grid-column:1/-1}
+  .facts{grid-template-columns:minmax(0,1fr)}
+  .ways button{grid-template-columns:28px minmax(0,1fr) auto}
+  .ways span{grid-column:2/-1;grid-row:2}
+  .ways em{grid-column:3;grid-row:1}
   .last{grid-template-columns:auto minmax(0,1fr)}
   .last-get{grid-column:1/-1}
   .top nav a{padding-block:12px}
@@ -303,7 +307,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .rail .label,.rail .group{display:none}
   .rail[data-tab=ads] .group[data-tab=ads],.rail[data-tab=look] .group[data-tab=look],.rail[data-tab=more] .group[data-tab=more]{display:flex}
   .themes{grid-template-columns:repeat(3,1fr);padding-top:8px}
-  .starts{order:1;margin-top:auto}
+  .starts{margin-top:auto}
 }
 @media (min-width:700px) and (max-width:1199px) and (orientation:landscape){
   .console{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto;gap:0 26px;align-items:start}
@@ -330,21 +334,21 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .sec{grid-template-columns:minmax(0,1fr);gap:16px}
   .art,.steps img{display:none}
   .ways{margin-top:22px}
-  .facts{grid-template-columns:minmax(0,1fr);margin-top:22px}
+  .facts{margin-top:22px}
   .steps .cmd{grid-column:1/-1}
   .cmd{flex-direction:column}
   .cmd code{font-size:13px}
   .copy{padding:12px 14px}
   .draw{gap:10px 14px}
-  .ways button{grid-template-columns:28px minmax(0,1fr) auto}
-  .ways span{grid-column:2/-1;grid-row:2}
-  .ways em{grid-column:3;grid-row:1}
   .last{grid-template-columns:minmax(0,1fr)}
   .sec .pane{margin-inline:-9px}
   .last-mark{width:56px}
   .last-get :is(a,button){padding:12px 9px;font-size:15px;white-space:normal}
   .foot .frame{grid-template-columns:1fr;justify-items:start;gap:4px}
   .foot ul{justify-content:flex-start}
+}
+@media (max-width:359px){
+  .draw{grid-template-columns:auto}
 }
 @media (min-width:900px) and (max-width:1199px){
   .intro{grid-template-columns:minmax(0,1fr) var(--rail);align-items:end}

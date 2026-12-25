@@ -48,8 +48,14 @@
   let touring = false
 
   const crop = () => {
-    if (small.matches) place.dataset.crop = 'zoom'
-    else delete place.dataset.crop
+    const presets = document.querySelector('.starts')
+    if (small.matches) {
+      place.dataset.crop = 'zoom'
+      document.querySelector('.rail').append(presets)
+    } else {
+      delete place.dataset.crop
+      document.querySelector('.kinds').after(presets)
+    }
   }
   crop()
   const app = createApp(place, { marker: true, page: 'discover' })
@@ -81,7 +87,7 @@
   })
 
   const say = (text) => {
-    status.textContent = text
+    status.textContent = small.matches ? text.replace(' Click Show graph to see it drawn.', '') : text
     status.classList.remove('new')
     requestAnimationFrame(() => status.classList.add('new'))
   }
@@ -199,7 +205,7 @@
   })
   for (const b of all('.copy')) b.addEventListener('click', async () => {
     const code = b.previousElementSibling
-    const done = await navigator.clipboard.writeText(code.textContent).then(() => true, () => false)
+    const done = await Promise.resolve(navigator.clipboard?.writeText(code.textContent)).then(() => !!navigator.clipboard, () => false)
     if (!done) getSelection().selectAllChildren(code)
     b.textContent = done ? 'Copied' : 'Press Cmd+C'
     setTimeout(() => (b.textContent = 'Copy'), 2000)
@@ -274,7 +280,7 @@
       rest = done
       setTimeout(done, ms)
     })
-    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start]') && halt()
+    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph') && halt()
     addEventListener('click', chosen)
     touring = true
     const spot = (e) => {
