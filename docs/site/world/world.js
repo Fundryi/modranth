@@ -242,7 +242,7 @@ void main(){
 }`
   const SPARK_FRAG = `#version 300 es
 precision highp float;
-uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform vec2 uStep;uniform vec4 uScreen;
+uniform sampler2D uAtlas,uMask;uniform vec4 uCellPx;uniform vec2 uStep;uniform vec4 uScreen,uKeep;
 flat in float vGlyph;in vec2 vAt;in vec4 vTint;out vec4 outColor;
 void main(){
   ivec2 q=ivec2(clamp(vAt*uCellPx.xy,vec2(0.),uCellPx.xy-1.));
@@ -251,6 +251,8 @@ void main(){
   float page=(uCellPx.w-gl_FragCoord.y)+uScreen.z*uCellPx.z;
   float room=texelFetch(uMask,min(ivec2(int(gl_FragCoord.x/uStep.x),int(page/uStep.y)),textureSize(uMask,0)-1),0).r;
   if(room<.002)a=0.;
+  vec2 at=vec2(gl_FragCoord.x,page)/uCellPx.z;
+  a*=smoothstep(0.,20.,length(max(max(uKeep.xy-at,at-uKeep.zw),0.)));
   outColor=vec4(vTint.rgb*a,a);
 }`
 
@@ -837,7 +839,7 @@ void main(){
       const p = compile(g, SPARK_VERT, SPARK_FRAG)
       return poll(g, [p]).then((fine) => { if (fine) sparks.program = p })
     }
-    function burst(rect, colors, back) {
+    function burst(rect, colors, back, keep) {
       if (still() || !ready || !gl || document.hidden) return false
       if (!sparks.canvas) sparkSetup()
       const g = sparks.gl, flying = sparks.live, way = back ? -1 : 1
@@ -879,7 +881,7 @@ void main(){
         const cx = i % nx, cy = Math.floor(i / nx), r = Math.random()
         const x = rect.left + cx * cwCss, y = rect.top + top + cy * chCss
         const spot = i % every === 0 ? spots[Math.floor(i / every)] : null
-        const tx = spot ? spot[0] * cwCss : x + (Math.random() - 0.5) * 520, ty = spot ? spot[1] * chCss : y - 160 - Math.random() * 420
+        const tx = spot ? spot[0] * cwCss : x + (Math.random() - 0.65) * 520, ty = spot ? spot[1] * chCss : y - 160 - Math.random() * 420
         let tint
         if (picture) { const k = (Math.floor((cy + 0.5) / ny * picture.height) * picture.width + Math.floor((cx + 0.5) / nx * picture.width)) * 4; tint = [picture.data[k] / 255, picture.data[k + 1] / 255, picture.data[k + 2] / 255] }
         else tint = list[Math.floor(Math.pow(r, 2.2) * list.length)]
@@ -897,7 +899,7 @@ void main(){
       }
       sparks.canvas.style.display = 'block'
       if (back) setStars([])
-      sparks.live = { n, spots, way, center: [rect.left + rect.width / 2, rect.top + top + rect.height / 2], last: performance.now(), age: back ? 1.9 : 0, length: 1.9 }
+      sparks.live = { n, spots, way, keep: keep ? [keep[0], keep[1] + top, keep[2], keep[3] + top] : [0, 0, 0, 0], center: [rect.left + rect.width / 2, rect.top + top + rect.height / 2], last: performance.now(), age: back ? 1.9 : 0, length: 1.9 }
       requestAnimationFrame(fly)
       return true
     }
@@ -928,6 +930,7 @@ void main(){
       g.uniform1i(p.at('uAtlas'), 0)
       g.uniform1i(p.at('uMask'), 1)
       g.uniform3f(p.at('uCenter'), s.center[0], s.center[1], 0)
+      g.uniform4f(p.at('uKeep'), ...s.keep)
       g.uniform1f(p.at('uAge'), s.age)
       g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, s.n)
       requestAnimationFrame(fly)

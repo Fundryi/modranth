@@ -442,12 +442,12 @@
       const program = g.createProgram()
       for (const [type, source] of [[g.VERTEX_SHADER, `attribute vec2 a;attribute vec4 r;uniform float p,s;uniform vec2 full,home;varying vec2 cell;varying float q,kind;
 void main(){float wait=clamp((a.x*.25+(${rows}.-a.y)*.75+r.x*9.-4.)/36.,0.,1.);q=clamp(p*1.35-wait*.35,0.,1.);float m=q*q*(1.7-.7*q);
-vec2 way=vec2((a.x-22.)/15.+(r.y-.5)*1.5,-.55-r.z*.9+a.y*.012);
+vec2 way=vec2((a.x-28.)/16.+(r.y-.65)*1.15,-.55-r.z*.9+a.y*.012);
 vec2 at=home+(a+.5)*10.*s+s*(way*m*(230.+190.*r.w)+vec2(sin(q*5.+r.x*6.3)*16.*q,cos(q*4.+r.y*6.3)*9.*q));
-gl_Position=vec4(at/full*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);gl_PointSize=10.*s*(1.+.35*smoothstep(.04,.3,q));cell=a;kind=r.x;}`], [g.FRAGMENT_SHADER, `precision mediump float;uniform sampler2D ad,signs;varying vec2 cell;varying float q,kind;
+gl_Position=vec4(at/full*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);gl_PointSize=10.*s*(1.+.35*smoothstep(.04,.3,q));cell=a;kind=r.x;}`], [g.FRAGMENT_SHADER, `precision mediump float;uniform sampler2D ad,signs;uniform vec2 edge;varying vec2 cell;varying float q,kind;
 void main(){vec2 c=gl_PointCoord,g=vec2(${columns}.,${rows}.);vec4 whole=texture2D(ad,(cell+c)/g);vec3 flat3=texture2D(ad,(cell+.5)/g).rgb;
 float light=dot(flat3,vec3(.3,.59,.11));float n=floor(clamp(light*5.+kind*4.,0.,8.));float sign=texture2D(signs,vec2((n+c.x)/9.,c.y)).a;
-float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));vec3 color=mix(whole.rgb,flat3*1.1+.06,t);gl_FragColor=vec4(color*seen,seen);}`]]) {
+float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*(1.-smoothstep(edge.x,edge.y,gl_FragCoord.x));vec3 color=mix(whole.rgb,flat3*1.1+.06,t);gl_FragColor=vec4(color*seen,seen);}`]]) {
         const shader = g.createShader(type)
         g.shaderSource(shader, source)
         g.compileShader(shader)
@@ -493,7 +493,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       }
       g.enable(g.BLEND)
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA)
-      for (const name of ['p', 's', 'full', 'home', 'ad', 'signs']) at[name] = g.getUniformLocation(program, name)
+      for (const name of ['p', 's', 'full', 'home', 'edge', 'ad', 'signs']) at[name] = g.getUniformLocation(program, name)
       g.uniform1i(at.ad, 0)
       g.uniform1i(at.signs, 1)
       canvas.addEventListener('webglcontextlost', () => (gl = false))
@@ -517,6 +517,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       gl.uniform2f(at.full, canvas.width, canvas.height)
       gl.uniform2f(at.home, left * dense, top * dense)
       gl.uniform1f(at.s, scale * dense)
+      const edge = (outer.right - slot.left + left) * dense
+      gl.uniform2f(at.edge, edge, edge + 20 * dense)
     }
     const paint = () => {
       gl.clearColor(0, 0, 0, 0)

@@ -83,7 +83,8 @@
     if (small.matches || (!away && performance.now() - flown > 1850)) return
     if (away) flown = performance.now()
     const { left, top, width, height } = ad.getBoundingClientRect()
-    world.burst({ left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away)
+    const [a, b] = [document.querySelector('.rail'), status].map((e) => e.getBoundingClientRect())
+    world.burst({ left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away, [Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)])
   })
 
   const say = (text) => {
