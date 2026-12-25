@@ -96,10 +96,9 @@
     </div>
     <div class="get">
       <ul id="get">
-        <li data-system="windows"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Windows</a></li>
-        <li data-system="linux"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux</a></li>
-        <li data-system="linux-arm"><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Download for </span>Linux on ARM</a></li>
-        <li data-system="macos"><a href="#mac"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5M3 16h12"/></svg><span class="pre">Install on </span>macOS</a></li>
+        <li data-system="windows"><a href="#windows"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg><span class="pre">Install on </span>Windows</a></li>
+        <li data-system="linux"><a href="#linux"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg><span class="pre">Install on </span>Linux</a></li>
+        <li data-system="macos"><a href="#mac"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg><span class="pre">Install on </span>macOS</a></li>
       </ul>
       <p class="fine">Open source. Not made by Modrinth.</p>
       <script src="system.js"></script>
@@ -195,10 +194,15 @@
 
       <div class="system" id="windows" role="tabpanel" aria-labelledby="tab-windows" data-guide="windows">
         <h3>Windows</h3>
+        <fieldset class="way">
+          <legend class="sr">How do you want to install?</legend>
+          <label><input type="radio" name="way-windows" value="file" checked><b>Download the file</b><span>Get the program and double-click it.</span></label>
+          <label><input type="radio" name="way-windows" value="cmd"><b>Run a command</b><span>Paste one line into PowerShell.</span></label>
+        </fieldset>
         <ol class="steps">
-          <li><b>Download <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">modranth-windows.exe</a></b>
-            <p>It is the same file for x64 and ARM.</p></li>
-          <li><b>Double-click the file</b>
+          <li data-way="file"><b>Download the file</b>
+            <a class="file" href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5"/><path d="M3 16h12"/></svg><span><b>modranth-windows.exe</b><small>For every Windows PC, x64 and ARM</small></span></a></li>
+          <li data-way="file"><b>Double-click the file</b>
             <p>Start it the normal way, not as administrator.</p>
             <p><em>If Windows says “Windows protected your PC”:</em> click More info, then Run anyway. Windows says that because Modranth is not signed.</p>
             <div class="draw" role="img" aria-label="The message of Windows. First the link More info, then the button Run anyway.">
@@ -206,32 +210,54 @@
               <span><span class="n">1</span><u>More info</u></span>
               <span><span class="n">2</span><span class="key">Run anyway</span></span>
             </div></li>
+          <li data-way="cmd"><b>Open PowerShell</b>
+            <p>Open the Start menu, type PowerShell and press Enter. Open it the normal way, not as administrator.</p>
+            <p><em>You see:</em> a window with a line of text. You type commands there.</p></li>
+          <li data-way="cmd"><b>Paste this command into PowerShell</b>
+            <div class="cmd"><code><span>irm</span> <span>https://modranth.fundryi.de/windows.ps1</span> <span>| iex</span></code><button type="button" class="copy" aria-live="polite">Copy</button></div>
+            <p>Copy it, click into PowerShell, press Ctrl+V, then Enter.</p>
+            <p>It downloads Modranth from GitHub, checks the download and opens it. <a href="https://github.com/Fundryi/modranth/blob/main/docs/site/windows.ps1">Read the script</a>.</p>
+            <p>Leave PowerShell open until you are done in the Modranth window. Then you can close it.</p></li>
           <li><b>Pick how to start, then click Install</b>
-            <p>“Default”, “Default, with ads” or “Everything off”. You can change it later in the app.</p>
+            <p><span data-way="cmd">The Modranth window opens by itself. </span>“Default”, “Default, with ads” or “Everything off”. You can change it later in the app.</p>
             <p><em>If the window says “Close the Modrinth App”:</em> close the app. Modranth goes on by itself.</p>
             <picture><source srcset="images/pick-light.webp" media="(prefers-color-scheme: light)"><img src="images/pick.webp" width="958" height="360" loading="lazy" alt="The Modranth window with three choices: Default; Default, with ads; Everything off. Below them the Install button."></picture></li>
           <li><b>Click Open the Modrinth App</b>
-            <p>The Modranth button is above the settings gear. You can delete the downloaded file.</p></li>
+            <p>The Modranth button is above the settings gear.<span data-way="file"> You can delete the downloaded file.</span></p></li>
         </ol>
         <p class="note">With Smart App Control on, or in evaluation mode, Modranth does not install. Windows 10 is not tested.</p>
       </div>
 
       <div class="system" id="linux" role="tabpanel" aria-labelledby="tab-linux" data-guide="linux">
         <h3>Linux</h3>
+        <fieldset class="way">
+          <legend class="sr">How do you want to install?</legend>
+          <label><input type="radio" name="way-linux" value="file" checked><b>Download the file</b><span>Download, unpack, double-click.</span></label>
+          <label><input type="radio" name="way-linux" value="cmd"><b>Run a command</b><span>Paste one line into a terminal.</span></label>
+        </fieldset>
         <ol class="steps">
-          <li><b>Download <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz">modranth-linux-x64.tar.gz</a></b>
-            <p>On ARM, take <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz">modranth-linux-arm64.tar.gz</a>.</p></li>
-          <li><b>Unpack it</b>
+          <li data-way="file"><b>Download the file</b>
+            <div class="files"><a class="file x64" href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5"/><path d="M3 16h12"/></svg><span><b>modranth-linux-x64.tar.gz</b><small>For most computers (x64)</small></span></a><a class="file arm64" href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5"/><path d="M3 16h12"/></svg><span><b>modranth-linux-arm64.tar.gz</b><small>For ARM, like a Raspberry Pi</small></span></a></div></li>
+          <li data-way="file"><b>Unpack it</b>
             <p>Click it in your browser’s download list. Your file manager unpacks it.</p>
             <p><em>If you only see the archive:</em> double-click it. On KDE, click Extract first.</p></li>
-          <li><b>Double-click the program</b>
+          <li data-way="file"><b>Double-click the program</b>
             <p><em>You see:</em> the Modranth window.</p></li>
+          <li data-way="cmd"><b>Open a terminal</b>
+            <p>Press Ctrl+Alt+T, or look for Terminal in the app menu.</p>
+            <p><em>You see:</em> a window with a line of text. You type commands there.</p></li>
+          <li data-way="cmd"><b>Paste this command into the terminal</b>
+            <div class="cmd"><code><span>curl -fsSL</span> <span>https://modranth.fundryi.de/linux.sh</span> <span>| bash</span></code><button type="button" class="copy" aria-live="polite">Copy</button></div>
+            <p>Copy it, click into the terminal, press Ctrl+Shift+V, then Enter.</p>
+            <p><em>If the terminal does not know curl:</em> <code class="or">wget -qO- https://modranth.fundryi.de/linux.sh | bash</code></p>
+            <p>It downloads Modranth from GitHub, checks the download and opens it. <a href="https://github.com/Fundryi/modranth/blob/main/docs/site/linux.sh">Read the script</a>.</p>
+            <p>You can close the terminal as soon as the Modranth window is open.</p></li>
           <li><b>Pick how to start, then click Install</b>
-            <p>“Default”, “Default, with ads” or “Everything off”. You can change it later in the app.</p>
+            <p><span data-way="cmd">The Modranth window opens by itself. </span>“Default”, “Default, with ads” or “Everything off”. You can change it later in the app.</p>
             <p><em>If the window says “Close the Modrinth App”:</em> close the app. Modranth goes on by itself.</p>
             <picture><source srcset="images/pick-linux-light.webp" media="(prefers-color-scheme: light)"><img src="images/pick-linux.webp" width="958" height="360" loading="lazy" alt="The Modranth window with three choices: Default; Default, with ads; Everything off. Below them the Install button."></picture></li>
           <li><b>Click Open the Modrinth App</b>
-            <p>The Modranth button is above the settings gear. You can delete the downloaded files.</p></li>
+            <p>The Modranth button is above the settings gear.<span data-way="file"> You can delete the downloaded files.</span></p></li>
           <li><b>From now on, start the app from the menu</b>
             <p>A modrinth:// link or a .mrpack file works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.</p></li>
         </ol>
@@ -239,13 +265,29 @@
 
       <div class="system" id="mac" role="tabpanel" aria-labelledby="tab-mac" data-guide="macos">
         <h3>macOS</h3>
+        <fieldset class="way">
+          <legend class="sr">How do you want to install?</legend>
+          <label><input type="radio" name="way-mac" value="cmd" checked><b>Run a command</b><span>One line in the Terminal. Fewer steps.</span></label>
+          <label><input type="radio" name="way-mac" value="file"><b>Download the file</b><span>No Terminal, but more steps.</span></label>
+        </fieldset>
         <ol class="steps">
           <li><b>Open the Modrinth App once</b>
             <p>Then close it again.</p></li>
-          <li><b>Open the Terminal</b>
+          <li data-way="cmd"><b>Open the Terminal</b>
             <p>Press Cmd+Space, type Terminal and press Return.</p>
             <p><em>You see:</em> a window with a line of text. You type commands there.</p></li>
-          <li><b>Paste this command into the Terminal</b>
+          <li data-way="file"><b>Download the file</b>
+            <a class="file" href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v9M4.5 7.5 9 12l4.5-4.5"/><path d="M3 16h12"/></svg><span><b>modranth-macos.zip</b><small>For Intel and Apple chips</small></span></a>
+            <p><em>If your browser does not unpack it:</em> double-click it.</p></li>
+          <li data-way="file"><b>Drag Modranth into Applications</b>
+            <p>Then open it there.</p></li>
+          <li data-way="file"><b>Click Done</b>
+            <p>macOS refuses to open it. Never press Return: it clicks Move to Trash.</p></li>
+          <li data-way="file"><b>Click Open Anyway</b>
+            <p>Open System Settings, then Privacy &amp; Security. Scroll down to Security. The button is next to Modranth, and it is there for about an hour.</p></li>
+          <li data-way="file"><b>Confirm it</b>
+            <p>Enter your password.</p></li>
+          <li data-way="cmd"><b>Paste this command into the Terminal</b>
             <div class="cmd"><code><span>curl -fsSL</span> <span>https://modranth.fundryi.de/mac.sh</span> <span>| bash</span></code><button type="button" class="copy" aria-live="polite">Copy</button></div>
             <p>Copy it, click into the Terminal, press Cmd+V, then Return.</p>
             <p>It downloads Modranth from GitHub, checks the download, puts Modranth into Applications and opens it. <a href="https://github.com/Fundryi/modranth/blob/main/docs/site/mac.sh">Read the script</a>.</p>
@@ -273,17 +315,6 @@
             <p>The Modranth button is above the settings gear. Keep Modranth in Applications. You update, repair or remove it there.</p></li>
         </ol>
         <p class="note">For Intel and Apple chips. macOS 15 and older are not tested.</p>
-        <details class="other">
-          <summary>Without the Terminal</summary>
-          <ol>
-            <li>Download <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-macos.zip">modranth-macos.zip</a>. If your browser does not unpack it, double-click it.</li>
-            <li>Drag Modranth into Applications and open it there.</li>
-            <li>macOS refuses to open it. Click Done. Never press Return: it clicks Move to Trash.</li>
-            <li>Open System Settings, then Privacy &amp; Security. Scroll down to Security and click Open Anyway next to Modranth. The button is there for about an hour.</li>
-            <li>Confirm it and enter your password.</li>
-            <li>Go on with step 4 above.</li>
-          </ol>
-        </details>
       </div>
     </div>
   </div>
@@ -326,9 +357,8 @@
     <p class="where">Modranth is for Windows, Linux and macOS.</p>
   </div>
   <ul class="last-get">
-    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">Windows</a></li>
-    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz">Linux</a></li>
-    <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-arm64.tar.gz">Linux on ARM</a></li>
+    <li><a href="#windows">Windows</a></li>
+    <li><a href="#linux">Linux</a></li>
     <li><a href="#mac">macOS</a></li>
   </ul>
 </section>

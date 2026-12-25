@@ -198,13 +198,27 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .system{scroll-margin-top:60px}
 .js .system{animation:say .24s var(--ease)}
 .system h3{margin-top:34px;font-weight:600;font-size:22px;line-height:28px}
+.way{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:604px;min-width:0;margin:14px 0 0;padding:0;border:0}
+.way label{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;align-items:center;gap:2px 9px;padding:10px 12px 11px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer;transition:background .16s,box-shadow .16s,transform .16s var(--ease)}
+@media (hover:hover){.way label:hover{background:var(--panel-2)}}
+.way label:active{transform:scale(.985)}
+.way label:has(:checked){background:var(--panel-2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.way label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.way input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;border-radius:50%;outline:0;box-shadow:inset 0 0 0 1.5px var(--muted);transition:box-shadow .3s var(--ease)}
+.way input:checked{box-shadow:inset 0 0 0 1.5px var(--accent),inset 0 0 0 4px var(--panel-2),inset 0 0 0 8px var(--accent)}
+.way b{font-weight:600;font-size:15.5px;line-height:22px}
+.way span{grid-column:1/-1;font-size:14px;line-height:19px;color:var(--muted)}
+.system:has([value=file]:checked) [data-way=cmd],.system:has([value=cmd]:checked) [data-way=file]{display:none}
 .steps{counter-reset:s;margin-top:18px;border-top:1px solid var(--line)}
 .steps>li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);padding:16px 0;border-bottom:1px solid var(--line)}
 .steps>li::before{content:counter(s);font-weight:600;font-size:30px;line-height:27px;color:var(--accent);letter-spacing:-.02em}
 .steps>li>*{grid-column:2}
+.steps>li{position:relative}
+.steps>li>.hey{grid-column:auto}
+.steps>li[data-way]{animation:say .24s var(--ease)}
 .steps b{font-weight:600}
-.steps p,.note,.other{max-width:40em;font-size:15.5px;line-height:1.5;color:var(--muted)}
-.steps p+p,.steps .draw+p,.steps .cmd+p{margin-top:6px}
+.steps p,.note{max-width:40em;font-size:15.5px;line-height:1.5;color:var(--muted)}
+.steps p+p,.steps .draw+p,.steps .cmd+p,.steps .file+p{margin-top:6px}
 .steps em{font-style:normal;color:var(--text)}
 .steps img,.draw,.cmd{max-width:560px;margin-top:12px}
 .steps img{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px var(--line-2)}
@@ -225,13 +239,29 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .tog{position:relative;width:36px;height:20px;border-radius:10px;background:var(--accent)}
 .tog::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--on-accent)}
 .note{margin-top:16px}
-.other{margin-top:14px}
-.other summary{width:fit-content;color:var(--text);cursor:pointer;list-style:none}
-.other summary::-webkit-details-marker{display:none}
-.other summary::after{content:"";display:inline-block;width:8px;height:8px;margin-left:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .32s var(--ease),border-color .16s}
-.other[open] summary::after{transform:translateY(1px) rotate(225deg)}
-.other ol{margin-top:8px;padding-left:1.5em;list-style:decimal}
-.other li+li{margin-top:4px}
+.files{display:grid;gap:8px;width:fit-content;max-width:100%;margin-top:12px}
+.files .file{display:flex;justify-self:stretch;margin-top:0}
+.file{--sub:currentColor;display:inline-flex;justify-self:start;align-items:center;gap:14px;max-width:100%;margin-top:12px;padding:9px 44px 9px 16px;border-radius:12px;background:var(--accent);color:var(--on-accent);text-decoration:none;transition:transform .16s var(--ease),filter .16s,background .16s}
+.file svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.file path:first-child{transition:transform .5s var(--spring)}
+.file span{display:grid;min-width:0}
+.file b{font-size:16px;line-height:22px;overflow-wrap:anywhere}
+.file small{font-size:13px;line-height:18px;color:var(--sub)}
+.files .arm64,.arm .files .x64{--sub:var(--muted);background:none;color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.arm .files .arm64{--sub:currentColor;order:-1;background:var(--accent);color:var(--on-accent);box-shadow:none}
+@media (hover:hover){
+  .file:hover{filter:brightness(1.07)}
+  .file:hover path:first-child{transform:translateY(2px)}
+  .files .arm64:hover,.arm .files .x64:hover{filter:none;background:var(--panel-2)}
+  .arm .files .arm64:hover{filter:brightness(1.07);background:var(--accent)}
+}
+.file:active{transform:translateY(1px)}
+.or{display:block;color:var(--text);font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.hey b{position:absolute;left:var(--x);top:var(--y);padding:4px 11px;border-radius:99px;background:var(--text);color:var(--bg);font-size:14px;line-height:20px;white-space:nowrap;box-shadow:0 4px 14px -4px rgba(0,0,0,.5);opacity:0;scale:.6;transform-origin:var(--from) 50%;transition:opacity .2s,scale .5s var(--spring)}
+.hey.press b{opacity:1;scale:1}
+.hey.press i{animation:hey 1.7s var(--ease) 2}
+.hey.dark i{background:var(--on-accent)}
+@keyframes hey{from{opacity:.55;transform:scale(.3)}26%,to{opacity:0;transform:scale(1.25)}}
 .facts dt{font-weight:600;font-size:17px;line-height:24px;margin-bottom:6px}
 .facts dd{font-size:15px;line-height:1.55;color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:34px}
@@ -246,8 +276,8 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .faq details[open]::details-content{height:auto;opacity:1}
 .faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
 .faq details p{padding:0 0 20px;max-width:42em;color:var(--muted)}
-@media (hover:hover){:is(.faq,.other) summary:hover::after{border-color:var(--text)}}
-:is(.faq,.other) summary:active::after{border-color:var(--accent)}
+@media (hover:hover){.faq summary:hover::after{border-color:var(--text)}}
+.faq summary:active::after{border-color:var(--accent)}
 
 .last{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px 36px;align-items:center;margin-top:calc(var(--strip)/2);padding:clamp(28px,4vw,52px)}
 .last-mark{width:84px;height:auto;fill:var(--accent)}
@@ -258,14 +288,12 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .last-get :is(a,button){display:block;width:100%;padding:11px 20px;border-radius:10px;text-align:center;text-decoration:none;font-weight:600;font-size:15.5px;box-shadow:inset 0 0 0 1px var(--line-2);white-space:nowrap;transition:background .16s,filter .16s,transform .16s var(--ease)}
 @media (hover:hover){.last-get :is(a,button):hover{background:var(--panel-2)}}
 .last-get li.mine{order:-1;grid-column:1/-1}
-.last-get li.mine~li:last-child,.last-get li:has(+li.mine:last-child){grid-column:1/-1}
-@media (min-width:1200px){html:not(.phone) .last-get:has(.mine){grid-template-columns:repeat(3,auto)}html:not(.phone) .last-get li:not(.mine){grid-column:auto}}
 .last-get li.mine :is(a,button){background:var(--accent);color:var(--on-accent);box-shadow:none}
 @media (hover:hover){.last-get li.mine :is(a,button):hover{filter:brightness(1.07)}}
 .last-get :is(a,button):active{transform:translateY(1px)}
 .last-get svg{display:inline-block;vertical-align:-3px;margin-right:10px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .phone #get li:nth-child(2)::before{content:"Runs on "}
-.phone .last-get li.mine~li:last-child{grid-column:auto}
+.phone .last-get{grid-template-columns:repeat(3,1fr)}
 .where,.kinds{display:none}
 .phone .where{display:block}
 .foot{position:relative;padding:14px 0;background:var(--bg);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
@@ -325,7 +353,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   #get li:nth-child(n+2) a{padding-block:13px}
   .starts button{min-height:44px;white-space:normal}
   .which button{padding-block:12px}
-  .foot ul a,.foot .by a,.other summary{display:inline-block;padding-block:12px}
+  .foot ul a,.foot .by a{display:inline-block;padding-block:12px}
   .fine,.draw small,.draw .n{font-size:13px}
   .draw{max-width:100%}
   .draw .key{white-space:nowrap}
@@ -371,7 +399,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .art,.steps img{display:none}
   .ways{margin-top:22px}
   .facts{margin-top:22px}
-  .steps .cmd{grid-column:1/-1}
+  .steps :is(.cmd,.file,.files){grid-column:1/-1}
+  .phone .file{padding-right:16px}
+  .way{grid-template-columns:minmax(0,1fr)}
   .cmd{flex-direction:column}
   .cmd code{font-size:13px}
   .copy{padding:12px 14px}

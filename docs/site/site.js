@@ -40,6 +40,8 @@
   const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
 
   const all = (selector) => [...document.querySelectorAll(selector)]
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+  const pointer = '<i></i><svg viewBox="0 0 22 30"><path d="M2 2v21.5l5.2-4.8 3.6 8.3 4.1-1.8-3.6-8.1h7.2z"/></svg>'
   const place = document.getElementById('app')
   const panel = document.getElementById('try')
   const status = document.getElementById('status')
@@ -225,7 +227,69 @@
       next.click()
     })
   })
-  for (const a of all('a[href="#mac"]')) a.addEventListener('click', () => pick('macos'))
+  const guide = document.querySelector('.guide')
+  let arrival = 0
+  let leave = none
+  const settled = (top) => new Promise((done) => {
+    const began = performance.now()
+    let [last, same] = [scrollY, 0]
+    const look = () => {
+      same = scrollY === last ? same + 1 : 0
+      last = scrollY
+      if (Math.abs(scrollY - top) < 2 || same > 12 || performance.now() - began > 2500) done()
+      else requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  const arrive = async (name) => {
+    const mine = ++arrival
+    leave()
+    pick(name)
+    const part = document.querySelector(`.system[data-guide=${name}]`)
+    const aim = [...(root.classList.contains('arm') ? all('.arm64') : []), ...all('.file, .copy')].find((e) => part.contains(e) && e.offsetParent)
+    const step = aim.closest('li')
+    const edge = (e, side) => e.getBoundingClientRect()[side] + scrollY
+    const low = edge(step, 'bottom') + 16
+    const top = Math.min([guide.closest('.pane'), guide].map((e) => edge(e, 'top') - 24).find((from) => low - from <= innerHeight) ?? low - innerHeight, root.scrollHeight - innerHeight)
+    aim.focus({ preventScroll: true })
+    scrollTo({ top, behavior: still.matches ? 'auto' : 'smooth' })
+    await settled(top)
+    if (mine !== arrival || root.classList.contains('phone')) return
+    const hey = document.createElement('div')
+    hey.className = 'hand hey'
+    hey.classList.toggle('dark', aim.matches('.file'))
+    hey.setAttribute('aria-hidden', 'true')
+    hey.innerHTML = `${pointer}<b>Hey, here.</b>`
+    step.append(hey)
+    const [box, r, chip] = [step.getBoundingClientRect(), aim.getBoundingClientRect(), hey.lastChild]
+    const [w, h] = [chip.offsetWidth, chip.offsetHeight]
+    const beside = box.right - r.right >= w + 22
+    const inside = !beside && aim.matches('.copy') && r.width > 280
+    hey.style.cssText = `left:${r.right - box.left - 20}px;top:${r.top - box.top + r.height * 0.6}px;--x:${beside ? 34 : inside ? -w - 14 : 20 - w}px;--y:${beside || inside ? -r.height * 0.1 - h / 2 : -r.height * 0.6 - h - 7}px;--from:${beside ? 0 : '100%'}`
+    const kinds = ['pointerdown', 'keydown', 'wheel', 'touchmove', 'resize', 'scroll']
+    const from = scrollY
+    leave = (e) => {
+      if (e?.type === 'scroll' && Math.abs(scrollY - from) < 48) return
+      for (const kind of kinds) removeEventListener(kind, leave)
+      leave = none
+      hey.classList.remove('on')
+      setTimeout(() => hey.remove(), 300)
+    }
+    for (const kind of kinds) addEventListener(kind, leave, { passive: true })
+    hey.classList.add('on')
+    const time = still.matches ? 0 : 460
+    if (time) hey.animate([{ transform: 'translate(64px,46px)' }, { transform: 'none' }], { duration: time, easing: 'cubic-bezier(.3,.7,.2,1)' })
+    await pause(time)
+    if (!hey.classList.contains('on')) return
+    hey.classList.add('press')
+    world.ripple(r.right - 20, r.top + r.height * 0.6)
+  }
+  for (const a of all('#get a, .last-get a')) a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    if (location.hash !== a.hash) history.pushState(null, '', a.hash)
+    arrive(document.getElementById(a.hash.slice(1)).dataset.guide)
+  })
   addEventListener('hashchange', () => {
     const named = document.getElementById(location.hash.slice(1))
     if (!named?.matches('.system')) return
@@ -236,7 +300,7 @@
     const code = b.previousElementSibling
     const done = await Promise.resolve(navigator.clipboard?.writeText(code.textContent)).then(() => !!navigator.clipboard, () => false)
     if (!done) getSelection().selectAllChildren(code)
-    b.textContent = done ? 'Copied' : 'Press Cmd+C'
+    b.textContent = done ? 'Copied' : b.closest('#mac') ? 'Press Cmd+C' : 'Press Ctrl+C'
     setTimeout(() => (b.textContent = 'Copy'), 2000)
   })
   const rail = document.querySelector('.rail')
@@ -291,13 +355,12 @@
   })
   show()
 
-  const pause = (ms) => new Promise((done) => setTimeout(done, ms))
   const wide = matchMedia('(min-width: 1200px) and (hover: hover)')
   const tour = async () => {
     const hand = document.createElement('div')
     hand.className = 'hand'
     hand.setAttribute('aria-hidden', 'true')
-    hand.innerHTML = '<i></i><svg viewBox="0 0 22 30"><path d="M2 2v21.5l5.2-4.8 3.6 8.3 4.1-1.8-3.6-8.1h7.2z"/></svg>'
+    hand.innerHTML = pointer
     panel.append(hand)
     const live = status
     live.setAttribute('aria-live', 'off')
