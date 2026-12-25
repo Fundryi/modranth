@@ -1,6 +1,6 @@
 import { build, type Plugin } from 'esbuild'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
@@ -17,6 +17,7 @@ const ANCHOR_KINDS: Record<string, string[]> = {
   provide: ['key', 'fields'],
   media: ['query'],
 }
+const MODULE_PLACES = ['own', 'extras']
 const PICTURE_COLOURS = ['deep', 'page', 'raised', 'control', 'line', 'strong', 'text', 'quiet', 'brand', 'on-brand'].map((name) => `--m-${name}`)
 const CHUNK_KINDS = ['ipc', 'component', 'text']
 const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
@@ -41,6 +42,7 @@ function validate(manifest: RawManifest, file: string): void {
     throw new Error(`${file}: ${why}`)
   }
   for (const field of ['id', 'title', 'description']) if (typeof manifest[field] !== 'string') fail(`${field} must be a string`)
+  if (manifest.id !== basename(dirname(file))) fail('id must be the name of the folder')
   if (manifest.default !== 'on' && manifest.default !== 'off') fail('default must be on or off')
   if (manifest.startsLive !== undefined && typeof manifest.startsLive !== 'boolean') fail('startsLive must be true or false')
   if (!Array.isArray(manifest.verifiedOn) || !manifest.verifiedOn.every((v) => typeof v === 'string')) fail('verifiedOn must be a string list')
@@ -97,11 +99,28 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
   return [name, svg]
 }
 
-function pictures(): Record<string, string> {
+function checkImports(): void {
   const folder = join(root, 'modules')
+  for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
+    const file = join(folder, name)
+    for (const [, target] of readFileSync(file, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+      const place = relative(folder, resolve(dirname(file), target ?? '')).split(sep)[0] ?? ''
+      if (MODULE_PLACES.includes(place) && place !== name.split(sep)[0]) throw new Error(`${file}: must not import from web/modules/${place}. Our own modules and those from modrinth-extras stay apart; what both need goes into web/modules/shared`)
+    }
+  }
+}
+
+function moduleFolders(): Array<{ id: string; folder: string }> {
+  const found = MODULE_PLACES.flatMap((place) => readdirSync(join(root, 'modules', place)).map((id) => ({ id, folder: join(root, 'modules', place, id) }))).filter(({ folder }) => existsSync(join(folder, 'manifest.json')))
+  const twice = found.find(({ id }, i) => found.findIndex((m) => m.id === id) !== i)
+  if (twice) throw new Error(`The module "${twice.id}" is in web/modules/own and in web/modules/extras. Give one of them another id`)
+  return found.sort((a, b) => (a.id < b.id ? -1 : 1))
+}
+
+function pictures(): Record<string, string> {
   const starts = join(root, 'loader', 'pictures')
   return Object.fromEntries([
-    ...readdirSync(folder).filter((id) => existsSync(join(folder, id, 'preview.svg'))).map((id) => picture(id, join(folder, id, 'preview.svg'), '0 0 720 280', ['with', 'without'])),
+    ...moduleFolders().filter(({ folder }) => existsSync(join(folder, 'preview.svg'))).map(({ id, folder }) => picture(id, join(folder, 'preview.svg'), '0 0 720 280', ['with', 'without'])),
     ...readdirSync(starts).map((file) => picture(file.replace('.svg', ''), join(starts, file), '0 0 272 96', [])),
   ])
 }
@@ -140,13 +159,13 @@ function manifests(flavor: Flavor): Plugin {
   return {
     name: 'manifests',
     setup(b) {
-      b.onLoad({ filter: /[\\/]modules[\\/][^\\/]+[\\/]manifest\.json$/ }, (args) => {
+      b.onLoad({ filter: /[\\/]modules[\\/].+[\\/]manifest\.json$/ }, (args) => {
         const manifest = JSON.parse(readFileSync(args.path, 'utf8')) as RawManifest
         validate(manifest, args.path)
         breakManifest(manifest, flavor)
         return { contents: JSON.stringify(manifest), loader: 'json' }
       })
-      b.onLoad({ filter: /[\\/]modules[\\/][^\\/]+[\\/]about\.json$/ }, (args) => {
+      b.onLoad({ filter: /[\\/]modules[\\/].+[\\/]about\.json$/ }, (args) => {
         const contents = readFileSync(args.path, 'utf8')
         validateAbout(JSON.parse(contents) as Record<string, unknown>, args.path)
         return { contents, loader: 'json' }
@@ -186,6 +205,7 @@ async function bundle(flavor: Flavor, pictureTexts: string): Promise<string> {
 
 const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'break-features', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
+checkImports()
 const pictureTexts = JSON.stringify(pictures())
 mkdirSync(out, { recursive: true })
 for (const flavor of flavors) {
