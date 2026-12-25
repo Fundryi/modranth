@@ -178,6 +178,7 @@ html:not(.js) .console{display:block}
 html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .js[data-guide=windows] .system:not(#windows),.js[data-guide=linux] .system:not(#linux),.js[data-guide=macos] .system:not(#mac){display:none}
 .system{scroll-margin-top:60px}
+.js .system{animation:say .24s var(--ease)}
 .system h3{margin-top:34px;font-weight:600;font-size:22px;line-height:28px}
 .steps{counter-reset:s;margin-top:18px;border-top:1px solid var(--line)}
 .steps>li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);padding:16px 0;border-bottom:1px solid var(--line)}
