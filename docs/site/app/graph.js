@@ -492,7 +492,8 @@
         event.stopPropagation();
         dragNode(event, index);
       });
-      group.addEventListener("pointerenter", () => {
+      group.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "mouse") return;
         hovered = node.key;
         drawTag();
       });

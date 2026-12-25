@@ -47,6 +47,10 @@
   overflow: hidden;
 }
 
+[data-crop] .modranth-dependencies-only {
+  display: none;
+}
+
 .mapp .window[data-base="light"] {
   --lift: 0 1px 3px #3232641a, 0 1px 2px #32326433;
   --hint: 80%;
@@ -81,7 +85,7 @@
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
-  transition: translate 520ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: translate 380ms cubic-bezier(0.4, 0, 0.2, 1), scale 380ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .mapp img {
@@ -1552,9 +1556,11 @@
   color: var(--t2);
 }
 
-.mapp .show-graph:hover,
-.mapp .key:hover {
-  filter: brightness(1.15);
+@media (hover: hover) {
+  .mapp .show-graph:hover,
+  .mapp .key:hover {
+    filter: brightness(1.15);
+  }
 }
 
 .mapp .link {
@@ -2105,7 +2111,7 @@
   width: 100%;
   height: 100%;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: pinch-zoom;
   user-select: none;
 }
 .mapp .modranth-dependencies-dragging,
@@ -2125,8 +2131,10 @@
   stroke: transparent;
   stroke-width: 2;
 }
-.mapp .modranth-dependencies-node:hover .modranth-dependencies-ring {
-  stroke: var(--t3);
+@media (hover: hover) {
+  .mapp .modranth-dependencies-node:hover .modranth-dependencies-ring {
+    stroke: var(--t3);
+  }
 }
 .mapp .modranth-dependencies-node.modranth-dependencies-selected .modranth-dependencies-ring {
   stroke: var(--brand);
@@ -2237,8 +2245,10 @@
   white-space: nowrap;
   transition: color 150ms, background-color 150ms;
 }
-.mapp .modranth-dependencies-switch:hover {
-  background: var(--s5);
+@media (hover: hover) {
+  .mapp .modranth-dependencies-switch:hover {
+    background: var(--s5);
+  }
 }
 .mapp .modranth-dependencies-switch[aria-pressed="false"] {
   color: var(--t3);
@@ -2281,8 +2291,10 @@
   background: var(--s4);
   box-shadow: inset 0 0 0 1px var(--s5);
 }
-.mapp .modranth-dependencies-type > .modranth-dependencies-only:hover {
-  background: var(--s5);
+@media (hover: hover) {
+  .mapp .modranth-dependencies-type > .modranth-dependencies-only:hover {
+    background: var(--s5);
+  }
 }
 .mapp .modranth-dependencies-only[aria-pressed="true"] > :first-child,
 .mapp .modranth-dependencies-type:hover > .modranth-dependencies-only > :first-child {
@@ -2365,8 +2377,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mapp .choice:hover {
-  background: var(--s4);
+@media (hover: hover) {
+  .mapp .choice:hover {
+    background: var(--s4);
+  }
 }
 .mapp .on > .choice {
   background: color-mix(in srgb, var(--brand) 25%, transparent);

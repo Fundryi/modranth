@@ -635,10 +635,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     return (next) => {
       on = next
       if (on && !context) {
-        canvas.width = 2560
-        canvas.height = 1600
+        const dense = box.closest('[data-crop]') ? 1 : 2
+        canvas.width = 1280 * dense
+        canvas.height = 800 * dense
         context = canvas.getContext('2d')
-        context.scale(2, 2)
+        context.scale(dense, dense)
       }
       update()
     }
@@ -668,6 +669,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
     let timers = []
     let fading = 0
     let camera = null
+    let back = 0
 
     const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search' })
     const tell = () => element.dispatchEvent(new CustomEvent('change', { detail: state() }))
@@ -772,13 +774,23 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       tell()
     }
 
-    const look = (name) => {
-      if (!element.dataset.crop) return
-      const [w, h] = [374, element.clientHeight / (element.clientWidth / 374)]
-      const spots = { ads: [1280 - w, 800 - h], 'plus-upsell': [1280 - w, 800 - h], 'hosting-promo': [0, 36], news: [1280 - w, 290], 'gallery-background': [52, 40], dependencies: [1280 - w, 250], activity: [edge - w + 6, 60], 'quick-search': [(1280 - w) / 2, 96], graph: [250, 330] }
-      const to = spots[name] ?? camera ?? spots.ads
-      camera = [Math.max(0, Math.min(to[0], 1280 - w)), Math.max(0, Math.min(to[1], 800 - h))]
-      box.style.translate = `calc(${-camera[0]}px * var(--scale)) calc(${-camera[1]}px * var(--scale))`
+    const spots = { ads: [760, 475, 520], 'plus-upsell': [760, 475, 520], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [760, 200, 520], activity: [520, 60, 440], 'quick-search': [260, 60, 760], graph: [48, 30, 1184] }
+    const aim = (to) => {
+      clearTimeout(back)
+      if (String(to) === String(camera)) return false
+      camera = to
+      rest()
+      const [x, y, w] = to ?? [0, 0, 1280]
+      const zoom = 1280 / w
+      box.style.scale = to ? zoom : ''
+      box.style.translate = to ? `calc(${-x * zoom}px * var(--scale)) calc(${-y * zoom}px * var(--scale))` : ''
+      return true
+    }
+    const look = (name, stay) => {
+      if (!element.dataset.crop) return false
+      const moved = aim(spots[name] ?? null)
+      if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
+      return moved
     }
 
     const settle = () => {
@@ -788,7 +800,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       clearTimeout(fading)
       if (only !== 'quick-search') setOpen(null)
       if (!only) frame.classList.remove('on')
-      else look(only)
+      const arrive = only && look(only, only === 'quick-search' && wanted.has(only)) ? 380 : 0
       const apply = () => {
         const before = marker && only ? boxOf(only) : null
         if (!before) frame.classList.remove('on')
@@ -830,8 +842,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
         show(target)
         wanted.clear()
         keep.forEach((name) => wanted.add(name))
-        later(apply, 200)
-      } else apply()
+        later(apply, Math.max(200, arrive))
+      } else if (arrive) later(apply, arrive)
+      else apply()
       if (only === 'quick-search') setOpen(wanted.has(only) ? 'search' : null)
       tell()
     }
@@ -875,19 +888,16 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       colors.forEach((name, n) => box.style.setProperty(`--${name}`, `#${values[n]}`))
     }
 
-    const fit = () => {
-      app.style.setProperty('--scale', element.clientWidth / (element.dataset.crop ? 374 : 1280))
-      if (element.dataset.crop) look()
-      else {
-        camera = null
-        box.style.translate = ''
-      }
-      forget()
+    const rest = () => {
       const busy = shards.busy
       shards.end()
-      if (busy) {
-        slot.classList.toggle('gone', shown.has('ads'))
-      }
+      if (busy) slot.classList.toggle('gone', shown.has('ads'))
+    }
+    const fit = () => {
+      app.style.setProperty('--scale', element.clientWidth / 1280)
+      if (!element.dataset.crop) aim(null)
+      forget()
+      rest()
     }
     const toggle = (what, on) => {
       calmDown()
@@ -899,7 +909,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
         show('project')
       }
       setOpen(on ? what : open === what ? null : open)
-      if (on) look(what === 'search' ? 'quick-search' : what)
+      look(on ? (what === 'search' ? 'quick-search' : what) : null, true)
       tell()
     }
     app.style.setProperty('--sheet', `url("${sheet}")`)
@@ -978,6 +988,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q));
       part: find,
       node: (name) => all('.modranth-dependencies-node')[pack.nodes.findIndex((n) => n.name === name)],
       point,
+      fit,
+      look: (name) => look(name, true),
       graph: (on = true) => {
         pack.wheel = false
         toggle('graph', on)
