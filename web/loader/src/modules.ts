@@ -63,7 +63,6 @@ import layoutCss from '../../modules/sidebar-layout/sidebar-layout.css'
 import snowCode from '../../modules/snow/index.ts'
 import snowManifest from '../../modules/snow/manifest.json'
 import snowAbout from '../../modules/snow/about.json'
-import snowCss from '../../modules/snow/snow.css'
 
 declare const MODRANTH_PICTURES: Record<string, string> | undefined
 
@@ -95,7 +94,7 @@ export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
-  { about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: { 'snow.css': snowCss } },
+  { about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: {} },
 ]
 
 const ORDER: FeatureGroup[] = [

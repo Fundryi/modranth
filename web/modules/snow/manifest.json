@@ -3,6 +3,7 @@
   "title": "Snowfall",
   "description": "Light snow falls over the app. It pauses while you use another window.",
   "default": "off",
+  "startsLive": true,
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {
@@ -22,8 +23,7 @@
           "kind": "text",
           "value": "--color-blue"
         }
-      ],
-      "stylesheet": "snow.css"
+      ]
     }
   ]
 }

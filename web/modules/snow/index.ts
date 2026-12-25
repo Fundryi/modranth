@@ -2,6 +2,8 @@ import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
 import { startSnowfall, type Paint, type Snowfall } from './snowfall.ts'
 
 const CLASS = 'modranth-snow-canvas'
+const LOOK = 'position:fixed;inset:0;z-index:12;width:100%;height:100%;pointer-events:none'
+const FADE: KeyframeAnimationOptions = { duration: 600, easing: 'ease' }
 
 let probe: CanvasRenderingContext2D | null = null
 let snowfall: Snowfall | null = null
@@ -24,6 +26,19 @@ function readPaint(): Paint | null {
   return lightText ? { colour: text, alpha: 0.45 } : { colour: blue, alpha: 0.4 }
 }
 
+function fadeAway(): void {
+  const shown = document.querySelector<HTMLCanvasElement>(`.${CLASS}`)
+  if (!shown) return
+  const copy = document.createElement('canvas')
+  copy.width = shown.width
+  copy.height = shown.height
+  copy.style.cssText = LOOK
+  copy.setAttribute('aria-hidden', 'true')
+  copy.getContext('2d')?.drawImage(shown, 0, 0)
+  shown.after(copy)
+  copy.animate({ opacity: [getComputedStyle(shown).opacity, '0'] }, FADE).onfinish = () => copy.remove()
+}
+
 const canvas: StrategyHooks = {
   ready(api) {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -41,6 +56,8 @@ const canvas: StrategyHooks = {
       render(element, onUnmount) {
         if (!paint) return
         element.className = CLASS
+        element.style.cssText = LOOK
+        element.animate({ opacity: ['0', '1'] }, FADE)
         element.setAttribute('aria-hidden', 'true')
         const current = startSnowfall(element as HTMLCanvasElement, paint, readPaint, () => {
           paint = null
@@ -54,7 +71,10 @@ const canvas: StrategyHooks = {
       },
     })
     reducedMotion.addEventListener('change', island.refresh)
-    api.onDispose(() => reducedMotion.removeEventListener('change', island.refresh))
+    api.onDispose(() => {
+      reducedMotion.removeEventListener('change', island.refresh)
+      fadeAway()
+    })
   },
   snapshot() {
     return { canvases: document.querySelectorAll(`.${CLASS}`).length, running: snowfall?.running() ?? false, flakes: snowfall?.flakes() ?? 0 }

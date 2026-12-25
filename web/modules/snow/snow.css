@@ -1,8 +1,0 @@
-.modranth-snow-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 12;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
