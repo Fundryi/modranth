@@ -29,7 +29,7 @@
     'plus-upsell': ['The upgrade link is gone.', 'The upgrade link is back, above the ad.'],
     'hosting-promo': ['The Hosting button is gone, top left. The ones below moved up.', 'The Hosting button is back, top left.'],
     news: ['No news cards below your friends.', 'The news cards are back.'],
-    'gallery-background': ["The project's picture, faded, behind the header.", 'The header is plain again.'],
+    'gallery-background': ['The project’s picture, faded, behind the header.', 'The header is plain again.'],
     dependencies: ['What the project needs, in the sidebar. Click Show graph to see it drawn.', 'The Dependencies card is gone.'],
     activity: ['A small chart of the releases of the last 90 days.', 'The chart is gone.'],
     'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
@@ -157,7 +157,7 @@
       touched = true
       app.theme(b.dataset.theme)
       show()
-      say(b.dataset.theme === 'app' ? "The app's own colors. Themes are off until you pick one." : `${name}. The whole app changes color, and there are 39 themes.`)
+      say(b.dataset.theme === 'app' ? 'The app’s own colors. Themes are off until you pick one.' : `${name}. The whole app changes color, and there are 39 themes.`)
     })
     b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && app.prepare())
     b.addEventListener('focus', app.prepare)
@@ -346,7 +346,7 @@
       if (over) return
       app.theme(id)
       show()
-      say(id === 'app' ? "Back to the app's own colors." : `${themes[id]}. There are 39 themes.`)
+      say(id === 'app' ? 'Back to the app’s own colors.' : `${themes[id]}. There are 39 themes.`)
       await wait(time + more)
     }
     hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
