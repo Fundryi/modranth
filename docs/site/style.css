@@ -254,6 +254,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .status{min-height:50px;padding-block:6px}
   .themes button{height:26px}
 }
+@media (min-width:1200px) and (min-height:780px){
+  .label:not(#g-ads){flex-grow:3;display:flex;align-items:flex-end}
+}
 
 @media (max-width:1199px){
   .frame{width:min(100% - 2*var(--pad),980px)}
