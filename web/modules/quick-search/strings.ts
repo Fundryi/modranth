@@ -14,8 +14,8 @@ export const strings = {
   failed: 'Projects could not be loaded',
   projectType: 'Project type',
   remove: (label: string) => `Remove ${label}`,
-  searchIn: (text: string, type: string) => (text ? `Search for "${text}" in ${type}` : `Search in ${type}`),
-  openPage: (text: string, type: string) => (text ? `Open the ${type} page and search for "${text}"` : `Open the ${type} page`),
+  searchIn: (text: string, type: string) => (text ? `Search for “${text}” in ${type}` : `Search in ${type}`),
+  openPage: (type: string) => `Open the ${type} page`,
   downloads: (count: string) => `${count} downloads`,
 }
 
