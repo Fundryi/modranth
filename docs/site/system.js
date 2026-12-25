@@ -10,6 +10,7 @@ const system = phone || /CrOS/.test(about)
         ? 'linux-arm'
         : 'linux'
       : 'windows'
+document.documentElement.classList.toggle('linux', system.startsWith('linux'))
 document.documentElement.dataset.guide = { '#windows': 'windows', '#linux': 'linux', '#mac': 'macos' }[location.hash] ?? system.replace('-arm', '')
 const list = document.getElementById('get')
 if (phone) {

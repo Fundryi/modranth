@@ -21,9 +21,9 @@
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
-    default: 'Default: no ads, offers or news. Most extras are on.',
-    ads: 'Default, with ads: the same, but the ads stay.',
-    off: 'Everything off: the app as Modrinth ships it, plus one button for Modranth.',
+    default: 'Default: no ads, offers, surveys or news. Most extras are on.',
+    ads: document.documentElement.classList.contains('linux') ? 'Default, with ads: the same for now. The app has no paid ads on Linux.' : 'Default, with ads: the same, but the ads stay. They pay mod authors too.',
+    off: 'Everything off: the app stays as it is. You switch on what you want.',
   }
   const says = {
     ads: ['The ad is gone, and the sidebar uses the space.', 'The ad is back.'],
