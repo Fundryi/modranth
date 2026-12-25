@@ -142,8 +142,12 @@ html:not(.js) .console{display:block}
 @keyframes nudge{30%{transform:translateX(5px)}60%{transform:none}}
 .themes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:4px 8px 0}
 .themes button{position:relative;height:30px;border-radius:7px;background:var(--b);box-shadow:inset 0 0 0 1px var(--line-2);transition:transform .16s var(--ease)}
-.themes button::before{content:"";position:absolute;left:6px;top:8px;width:45%;height:3px;border-radius:2px;background:var(--f);opacity:.9}
-.themes button::after{content:"";position:absolute;right:5px;bottom:6px;width:11px;height:6px;border-radius:3px;background:var(--a)}
+.themes button{container-type:size}
+.themes :is(button,i)::before,.themes button::after{content:"";position:absolute;border-radius:99px;background:var(--f)}
+.themes button::before{left:42.9cqh;top:35.7cqh;width:33.3%;height:7.1cqh}
+.themes button::after{right:17.9cqh;bottom:10.7cqh;width:35.7cqh;height:14.3cqh;background:var(--a)}
+.themes i{position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 12.5cqh 35.7cqh,var(--a) calc(5.4cqh - .25px),transparent calc(5.4cqh + .25px)),linear-gradient(color-mix(in srgb,var(--f) 10%,transparent) 0 0) 0 0/100% 17.9cqh no-repeat,linear-gradient(color-mix(in srgb,var(--f) 10%,transparent) 0 0) 0 17.9cqh/25cqh 100% no-repeat}
+.themes i::before{left:42.9cqh;top:53.6cqh;width:50%;height:7.1cqh;opacity:.45}
 .themes [data-theme=app]{--b:#27292e;--f:#ffffff;--a:#1bd96a}
 .themes [data-theme=nord]{--b:#2e3440;--f:#eceff4;--a:#88c0d0}
 .themes [data-theme=dracula]{--b:#282a36;--f:#f8f8f2;--a:#bd93f9}
@@ -294,8 +298,6 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .rail{margin-inline:-9px;padding:12px;border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
   .stage{border-radius:8px}
   .stage .mapp .window{border-radius:calc(8px/var(--scale))}
-  .themes button::before{left:16%;top:26%;height:11%;border-radius:99px}
-  .themes button::after{right:14%;bottom:20%;width:28%;height:20%;border-radius:99px}
   .starts{grid-column:1/-1;font-size:14px}
   .starts button{padding:11px 6px}
   .group{display:flex;flex-direction:column}
