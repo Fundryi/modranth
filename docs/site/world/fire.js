@@ -239,13 +239,15 @@ vec3 scene(vec2 p,ivec2 id,float room){
       const phone = env.width < 700
       const left = phone ? env.width : Math.max(env.free.left, 320)
       const right = Math.max(env.free.right, 40)
-      const sea = phone ? env.free.strip * 0.8 : env.free.strip + left * 0.09
+      const shore = phone ? env.free.strip * 0.8 : env.free.strip + left * 0.09
       s.focal = left * 1.3
+      const deep = !phone && env.free.left >= 180 && s.bottom - s.top - shore > s.focal * 2.05
+      const sea = deep ? s.bottom - s.top - s.focal * 2.05 : shore
       s.middle = left / 2
       s.horizon = s.bottom - s.top - sea
-      s.eye = 42 * sea / s.focal
+      s.eye = Math.min(42 * sea / s.focal, deep ? 50 : Infinity)
       const tall = s.horizon / s.focal
-      s.tall = Math.max(0.8, Math.min(1.9, tall / 0.93))
+      s.tall = deep ? Math.min(2.35, tall / 0.93 + Math.max(0, s.eye - 14) / 90) : Math.max(0.8, Math.min(1.9, tall / 0.93))
       s.rise = Math.max(0, Math.min(60, (tall - 0.93) * 60))
       s.edge = (env.width - right * 0.5 - s.middle) / s.focal
       s.fall = Math.max(1.2, Math.min(5, right * 0.17 / s.focal * 84))
