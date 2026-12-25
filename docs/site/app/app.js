@@ -181,7 +181,7 @@
   ${instances.map(([id]) => `<span class="to">${image(`i-${id}.webp`)}</span>`).join('')}
   <i class="rule two"></i>
   <span class="to">${icon('plus', 24)}</span>
-  <div class="low"><span class="to">${sliders}</span><span class="to">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
+  <div class="low"><span class="to ours">${sliders}<span class="tip">Modranth</span></span><span class="to">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
 </div>`
 
   const home = () => `
@@ -213,7 +213,7 @@
       <div class="counts">${icon('download')}<span>20.4M downloads</span><i></i>${icon('heart')}<span>5.2K followers</span></div>
       <div class="tags">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div></div>
     <span class="go huge">${icon('download', 24)}Install</span><span class="dots huge">${icon('more', 24)}</span>
-    <svg class="chart" width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36V36H0Z"/><path class="line" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36"/></svg>
+    <div class="chart"><svg width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36V36H0Z"/><path class="line" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36"/></svg><span class="tip">18 releases in the last 90 days</span></div>
     <hr>
   </div>
   <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
@@ -274,7 +274,7 @@
   const over = () => `
 <div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}"><div class="choice">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>${n.depth ? `<span class="key">${icon('arrow')}</span>` : ''}</div>`).join('')}</div></div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
-  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for "create" in Mods</b></div></div></div></div></div>
+  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for “create” in Mods</b></div></div></div></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -628,9 +628,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const update = () => {
       cancelAnimationFrame(frame)
-      if (!on || !seen) return
-      if (still.matches) paint()
-      else frame = requestAnimationFrame(step)
+      if (still.matches) context?.clearRect(0, 0, 1280, 800)
+      else if (on && seen) frame = requestAnimationFrame(step)
     }
     new IntersectionObserver(([entry]) => {
       seen = entry.isIntersecting
@@ -766,6 +765,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (away !== undefined) adMoves(away)
     }
 
+    const answers = all('.answer')
+    const choose = (row) => answers.forEach((e) => e.classList.toggle('at', e === row))
+    for (const row of answers) row.addEventListener('pointermove', ({ pointerType }) => pointerType === 'mouse' && choose(row))
     const setOpen = (next) => {
       if (open === next) return
       drop()
@@ -773,6 +775,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.dataset.open = next ?? ''
       delete box.dataset.typed
       if (next !== 'search') return
+      choose(answers[0])
       const typed = find('.typed')
       typed.textContent = ''
       for (let n = 1; n <= word.length; n++) later(() => {
@@ -916,6 +919,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.dataset.base = light.includes(id) ? 'light' : 'dark'
       const values = themes[id].split(' ')
       colors.forEach((name, n) => box.style.setProperty(`--${name}`, `#${values[n]}`))
+      box.style.setProperty('--hint', id === 'app' ? '60%' : '80%')
     }
 
     const rest = () => {

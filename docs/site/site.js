@@ -138,6 +138,7 @@
   const flip = (key, on) => {
     app.set(key, on)
     show()
+    if (key === 'snow' && on && still.matches) return say('It snows, but not while your system asks for less motion.')
     say((key === 'plus-upsell' && app.state().features.includes('ads') ? linkSays : says[key])[on ? 0 : 1])
   }
 
