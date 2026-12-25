@@ -337,6 +337,9 @@ void main(){
   window.createWorld = function createWorld(options = {}) {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     const light = matchMedia('(prefers-color-scheme: light)')
+    const handheld = matchMedia('(hover: none) and (pointer: coarse)').matches
+    const largest = document.createElement('div')
+    largest.style.cssText = 'position:fixed;top:0;width:0;height:100lvh;visibility:hidden;pointer-events:none'
     const saving = navigator.connection && navigator.connection.saveData
     const holder = document.createElement('div')
     holder.setAttribute('aria-hidden', 'true')
@@ -348,6 +351,7 @@ void main(){
     ground.width = ground.height = 1
     let boxes = []
     holder.append(ground, canvas)
+    if (handheld) holder.append(largest)
 
     const sections = []
     let clear = []
@@ -416,7 +420,7 @@ void main(){
     let tall = 0, tallAt = 0
     const tallest = () => {
       if (tallAt !== innerWidth) { tallAt = innerWidth; tall = 0 }
-      return tall = innerWidth < 1000 ? Math.max(tall, innerHeight) : innerHeight
+      return tall = handheld ? Math.max(tall, innerHeight, largest.offsetHeight) : innerWidth < 1000 ? Math.max(tall, innerHeight) : innerHeight
     }
     const cellSize = () => {
       dpr = Math.min(DPR_MAX, devicePixelRatio || 1)
@@ -665,13 +669,17 @@ void main(){
       gl.uniform1i(d.at('uCount'), atlas.count)
       gl.uniform4i(d.at('uPixel'), cw, ch, canvas.height, 0)
       gl.uniform1f(d.at('uDay'), light.matches ? 1 : 0)
+      gl.enable(gl.SCISSOR_TEST)
       for (const s of on) {
+        const below = (Math.min(s.r1, base + rows) - base) * ch
+        gl.scissor(0, canvas.height - below, canvas.width, below - (Math.max(s.r0, base) - base) * ch)
         gl.uniform2i(d.at('uRange'), s.r0, s.program ? s.r1 : s.r0)
         gl.uniform2i(d.at('uOwn'), s.r0, s.r1)
         gl.uniform3f(d.at('uPaper'), ...color(s, 'paper'))
         gl.uniform1f(d.at('uSeen'), smooth(s.seen))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
       }
+      gl.disable(gl.SCISSOR_TEST)
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
       frame++
       meter.frames++
@@ -723,7 +731,7 @@ void main(){
     const groundSoon = (wait) => { clearTimeout(later); later = setTimeout(layGround, wait) }
 
     const note = (list, v) => { list.push(v); if (list.length > 240) list.shift() }
-    const stillFrames = 36
+    const stillFrames = handheld ? 1 : 36
 
     function readQuery() {
       if (!meter.query) return
@@ -831,6 +839,7 @@ void main(){
     }
     function burst(rect, colors, back) {
       if (still() || !ready || !gl || document.hidden) return false
+      if (!sparks.canvas) sparkSetup()
       const g = sparks.gl, flying = sparks.live, way = back ? -1 : 1
       if (!g || !sparks.program) return false
       if (flying) {
@@ -882,9 +891,9 @@ void main(){
       g.bufferData(g.ARRAY_BUFFER, data, g.STREAM_DRAW)
       for (let a = 0; a < 3; a++) { g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 4, g.FLOAT, false, 48, a * 16); g.vertexAttribDivisor(a, 1) }
       if (sparks.canvas.width === 1) {
-        sparks.scale = Math.min(dpr, Math.sqrt(2e6 / (width * vh)))
+        sparks.scale = Math.min(dpr, Math.sqrt(2e6 / (width * innerHeight)))
         sparks.canvas.width = Math.round(width * sparks.scale)
-        sparks.canvas.height = Math.round(vh * sparks.scale)
+        sparks.canvas.height = Math.round(innerHeight * sparks.scale)
       }
       sparks.canvas.style.display = 'block'
       if (back) setStars([])
@@ -912,7 +921,7 @@ void main(){
       g.useProgram(p.p)
       g.enable(g.BLEND)
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA)
-      g.uniform4f(p.at('uScreen'), width, vh, scrollY, 0)
+      g.uniform4f(p.at('uScreen'), width, innerHeight, scrollY, 0)
       g.uniform4f(p.at('uSize'), cw / dpr, ch / dpr, atlas.count, 0)
       g.uniform4f(p.at('uCellPx'), cw, ch, sparks.scale, sparks.canvas.height)
       g.uniform2f(p.at('uStep'), cw / dpr * sparks.scale, ch / dpr * sparks.scale)
@@ -931,7 +940,7 @@ void main(){
       programs = { pick: compile(gl, VERT, PICK), draw: compile(gl, VERT, DRAW) }
       const inWindow = (s) => { const r = s.el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 }
       const shown = sections.filter(inWindow)
-      const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas ? null : sparkSetup()])
+      const building = Promise.all([poll(gl, Object.values(programs)), ...shown.map(build), reduce.matches || sparks.canvas || options.bursts?.() === false ? null : sparkSetup()])
       const pause = () => new Promise((r) => setTimeout(r, 8))
       await pause()
       readPaper()
@@ -968,7 +977,7 @@ void main(){
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = false; holder.style.opacity = '0' })
     canvas.addEventListener('webglcontextrestored', () => { cw = ch = cols = rows = 0; atlas = targets = mask = grains = null; meter.query = null; for (const s of sections) { s.program = null; s.maps = null }; prepare().catch(() => arrive(false)) })
     addEventListener('scroll', wake, { passive: true })
-    addEventListener('resize', () => { dirtyLayout = true; refresh() })
+    addEventListener('resize', () => { if (handheld && document.documentElement.clientWidth === width) return; dirtyLayout = true; refresh() })
     document.addEventListener('visibilitychange', refresh)
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
@@ -982,6 +991,7 @@ void main(){
     }
     const warm = new Promise((go) => {
       setTimeout(go, 900)
+      if (handheld) return go()
       try {
         const w = new Worker(own)
         w.onmessage = w.onerror = () => { go(); setTimeout(() => w.terminate(), 3000) }
