@@ -1467,35 +1467,6 @@
   line-height: 24px;
   white-space: normal;
 }
-.mapp .video {
-  position: relative;
-  width: 480px;
-  height: 360px;
-  margin-top: 16px;
-  padding-block: 45px;
-  background: #000;
-}
-.mapp .video img {
-  width: 480px;
-  height: 270px;
-  object-fit: cover;
-  opacity: 0.6;
-}
-.mapp .video .i {
-  position: absolute;
-  inset: calc(50% - 32px) auto auto calc(50% - 32px);
-  box-sizing: border-box;
-  width: 64px;
-  height: 64px;
-  padding: 18px 16px 18px 20px;
-  border-radius: 50%;
-  background: #000000a6;
-  fill: #fff;
-  stroke: none;
-}
-.mapp .story .video + p {
-  margin-top: 16px;
-}
 .mapp .badges {
   display: flex;
   gap: 4px;

@@ -218,7 +218,7 @@
   </div>
   <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
   <div class="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>
-    <div class="video">${image('n1.webp')}${icon('play', 28)}</div><p><em>By using this modpack, <a>you agree to the following disclaimers</a>.</em></p>
+    <p><em>By using this modpack, <a>you agree to the following disclaimers</a>.</em></p>
     <h3>Performance</h3><p>Fabulously Optimized is faster than competing game clients, thanks to <a>modern performance mods</a> like Sodium, Lithium, and others. The bundled mods have been carefully selected to be safe in your worlds and provide noticeable speed benefits on any device.</p>
     <h3>OptiFine parity</h3><p>Fabulously Optimized <a>supports most OptiFine features</a>, including shaders, connected textures, and zoom. If your resource pack states "OptiFine required," it will probably function here as well. <a>You can even get your own free cape!</a></p>
     <h3>Feels familiar</h3><p>Fabulously Optimized includes features that allow you to experience Minecraft just as you remember it, no matter what version you've used before. This means you can <a>use game controllers, play local worlds with friends, view advancements in a large window, and much more</a>.</p></div>
