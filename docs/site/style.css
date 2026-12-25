@@ -287,12 +287,11 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .get{max-width:420px}
   .console{display:block}
   .stage{width:100%;box-shadow:none}
-  .stick{display:block;position:relative;z-index:3;margin:0 -9px 8px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+  .stick{display:block;position:relative;z-index:3;margin:0 -9px 8px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
   .status{min-height:48px;margin-top:4px;padding:2px 2px 0 8px;gap:10px;border:0;background:none;font-size:14px;line-height:19px}
   #graph-key{display:none}
   .status button{flex:none;margin-left:auto;min-height:44px;padding:0 14px;border-radius:10px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text);font-weight:600;white-space:nowrap}
-  .rail{margin-inline:-9px;padding:12px;border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
-  .stick,.rail{border-radius:16px}
+  .rail{margin-inline:-9px;padding:12px;border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 20px}
   .stage{border-radius:8px}
   .stage .mapp .window{border-radius:calc(8px/var(--scale))}
   .themes button::before{left:16%;top:26%;height:11%;border-radius:99px}

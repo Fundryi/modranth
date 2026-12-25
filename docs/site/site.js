@@ -110,6 +110,7 @@
   deskKey.addEventListener('click', () => {
     const { graph } = app.state()
     app.graph(!graph)
+    say(graph ? says.dependencies[0] : graphSays)
     if (graph) deskKey.previousElementSibling.focus()
   })
   small.addEventListener('change', () => {
@@ -187,7 +188,11 @@
     return bottom > 120 && top < innerHeight - 120
   }
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') app.close()
+    if (e.key === 'Escape') {
+      const { graph } = app.state()
+      app.close()
+      if (graph) say(says.dependencies[0])
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && app.state().features.includes('quick-search') && seen()) {
       e.preventDefault()
       app.search(true)
@@ -416,6 +421,7 @@
       }
       if (!over) await go(graphKey.hidden ? app.part('.graph .close') : graphKey)
       if (app.state().graph) app.close()
+      if (over && status.textContent === graphSays) say(says.dependencies[0])
       await wait(450)
     }
     await turn('activity', 900)
@@ -423,6 +429,7 @@
     if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)
       show()
+      if (status.textContent === tells['quick-search']) say(says['quick-search'][1])
     } else await turn('quick-search', 180, false)
     removeEventListener('click', chosen)
     left.disconnect()

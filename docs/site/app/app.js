@@ -801,7 +801,10 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       calmDown()
       clearTimeout(fading)
       if (only !== 'quick-search') setOpen(null)
-      if (!only) frame.classList.remove('on')
+      if (!only) {
+        frame.classList.remove('on')
+        aim(null)
+      }
       const arrive = only && look(only, only === 'quick-search' && wanted.has(only)) ? 380 : 0
       const apply = () => {
         const before = marker && only ? boxOf(only) : null
