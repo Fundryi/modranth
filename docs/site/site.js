@@ -10,12 +10,12 @@
   }
 
   const themes = {
-    app: ['App theme', '#27292e', '#ffffff', '#1bd96a'],
-    nord: ['Nord', '#2e3440', '#eceff4', '#88c0d0'],
-    dracula: ['Dracula', '#282a36', '#f8f8f2', '#bd93f9'],
-    'gruvbox-dark': ['Gruvbox Dark', '#282828', '#fbf1c7', '#fabd2f'],
-    'catppuccin-mocha': ['Catppuccin Mocha', '#1e1e2e', '#cdd6f4', '#cba6f7'],
-    'cherry-grove': ['Cherry Grove', '#fdf2f5', '#3d1f2b', '#d94f82'],
+    app: 'App theme',
+    nord: 'Nord',
+    dracula: 'Dracula',
+    'gruvbox-dark': 'Gruvbox Dark',
+    'catppuccin-mocha': 'Catppuccin Mocha',
+    'cherry-grove': 'Cherry Grove',
   }
   const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity']
   const starts = { default: ['ads', ...most], ads: most, off: [] }
@@ -114,7 +114,7 @@
       b.setAttribute('aria-checked', on)
       b.tabIndex = on ? 0 : -1
     }
-    document.getElementById('theme-name').textContent = themes[theme][0]
+    document.getElementById('theme-name').textContent = themes[theme]
     world.theme(theme)
     world.snow(features.includes('snow'))
   }
@@ -146,10 +146,7 @@
     if (!b.closest('.rail')) panel.scrollIntoView({ block: panel.offsetHeight > innerHeight - 48 ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' })
   })
   tiles.forEach((b, n) => {
-    const [name, back, front, accent] = themes[b.dataset.theme]
-    b.style.setProperty('--b', back)
-    b.style.setProperty('--f', front)
-    b.style.setProperty('--a', accent)
+    const name = themes[b.dataset.theme]
     b.setAttribute('aria-label', name)
     b.addEventListener('click', () => {
       touched = true
@@ -344,7 +341,7 @@
       if (over) return
       app.theme(id)
       show()
-      say(id === 'app' ? "Back to the app's own colors." : `${themes[id][0]}. There are 39 themes.`)
+      say(id === 'app' ? "Back to the app's own colors." : `${themes[id]}. There are 39 themes.`)
       await wait(time + more)
     }
     hand.style.transform = `translate(${at[0]}px,${at[1]}px)`

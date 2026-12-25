@@ -141,6 +141,12 @@ html:not(.js) .console{display:block}
 .themes button{position:relative;height:30px;border-radius:7px;background:var(--b);box-shadow:inset 0 0 0 1px var(--line-2);transition:transform .16s var(--ease)}
 .themes button::before{content:"";position:absolute;left:6px;top:8px;width:45%;height:3px;border-radius:2px;background:var(--f);opacity:.9}
 .themes button::after{content:"";position:absolute;right:5px;bottom:6px;width:11px;height:6px;border-radius:3px;background:var(--a)}
+.themes [data-theme=app]{--b:#27292e;--f:#ffffff;--a:#1bd96a}
+.themes [data-theme=nord]{--b:#2e3440;--f:#eceff4;--a:#88c0d0}
+.themes [data-theme=dracula]{--b:#282a36;--f:#f8f8f2;--a:#bd93f9}
+.themes [data-theme=gruvbox-dark]{--b:#282828;--f:#fbf1c7;--a:#fabd2f}
+.themes [data-theme=catppuccin-mocha]{--b:#1e1e2e;--f:#cdd6f4;--a:#cba6f7}
+.themes [data-theme=cherry-grove]{--b:#fdf2f5;--f:#3d1f2b;--a:#d94f82}
 @media (hover:hover){.themes button:hover{transform:translateY(-1px)}}
 .themes button:active{transform:scale(.93)}
 .themes button[aria-checked=true]{outline:2px solid var(--accent);outline-offset:2px}
@@ -325,7 +331,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .rail .label,.rail .group{display:none}
   .rail[data-tab=ads] .group[data-tab=ads],.rail[data-tab=look] .group[data-tab=look],.rail[data-tab=more] .group[data-tab=more]{display:flex}
   .themes{grid-template-columns:repeat(3,1fr);padding-top:8px}
-  .starts{margin-top:auto}
+  .starts{order:1;margin-top:auto}
 }
 @media (min-width:700px) and (max-width:1199px) and (orientation:landscape){
   .console{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto;gap:0 26px;align-items:start}
