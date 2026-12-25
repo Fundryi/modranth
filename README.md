@@ -7,7 +7,7 @@
 
 <div align="center">
 
-**An add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds a few things that were missing.**
+**A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds a few things that were missing. Nothing to pay, no subscription.**
 
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
