@@ -123,6 +123,8 @@ html:not(.js) .console{display:block}
 .sw:active i::after{scale:1.14 .9;transition-duration:.5s,.09s,.16s}
 .sw[aria-checked=true] i{background:var(--accent)}
 .sw[aria-checked=true] i::after{transform:translateX(16px);background:var(--on-accent)}
+.rail{--track:#70707b}
+@media (prefers-color-scheme:light){.rail{--track:#85858f}}
 .console{position:relative}
 .hand{position:absolute;z-index:6;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;transition:opacity .25s;will-change:transform}
 .hand.on{opacity:1}
