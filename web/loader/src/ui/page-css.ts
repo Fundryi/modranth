@@ -109,6 +109,8 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .tile:hover span{color:var(--m-strong)}
 .tile[aria-checked="true"] svg{box-shadow:0 0 0 2px var(--m-page),0 0 0 4px var(--m-brand)}
 .tile[aria-checked="true"] span{color:var(--m-strong);font-weight:600}
+.tile:focus-visible{outline:none}
+.tile:focus-visible svg{outline:2px solid var(--m-strong);outline-offset:2px;box-shadow:none}
 .also{max-width:72ch;color:var(--m-quiet)}
 .also button{color:var(--m-text);font-weight:500}
 .also span{display:inline-block;white-space:nowrap}
