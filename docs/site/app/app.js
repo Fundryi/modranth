@@ -776,7 +776,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       tell()
     }
 
-    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [760, 200, 520], activity: [520, 60, 440], 'quick-search': [260, 60, 760], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [720, 54, 560], activity: [520, 60, 440], 'quick-search': [210, 98, 860], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
       if (String(to) === String(camera)) return false
@@ -790,7 +790,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const look = (name, stay) => {
       if (!element.dataset.crop) return false
-      const moved = aim(spots[name] ?? null)
+      const moved = aim(name === 'dependencies' && wanted.has('ads') ? [720, 337, 560] : spots[name] ?? null)
       if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
       return moved
     }

@@ -235,7 +235,10 @@
     rail.dataset.tab = name
     for (const k of kinds) k.setAttribute('aria-pressed', k.dataset.tab === name)
   }
-  for (const b of kinds) b.addEventListener('click', () => kind(b.dataset.tab))
+  for (const b of kinds) b.addEventListener('click', () => {
+    touched = true
+    kind(b.dataset.tab)
+  })
   const address = document.querySelector('link[rel=canonical]').href
   for (const b of all('.send button')) {
     const label = b.lastChild
@@ -286,7 +289,7 @@
     hand.setAttribute('aria-hidden', 'true')
     hand.innerHTML = '<i></i><svg viewBox="0 0 22 30"><path d="M2 2v21.5l5.2-4.8 3.6 8.3 4.1-1.8-3.6-8.1h7.2z"/></svg>'
     panel.append(hand)
-    const live = status.parentElement
+    const live = status
     live.setAttribute('aria-live', 'off')
     let at = [panel.offsetWidth * 0.62, panel.offsetHeight * 0.55]
     let over = false
@@ -308,7 +311,7 @@
       if (app.state().theme === 'app') return
       app.theme('app')
       show()
-      say("Back to the app's own colors.")
+      say('Back to the app’s own colors.')
     })
     left.observe(panel)
     touring = true
@@ -361,7 +364,7 @@
       ads: 'And the ad is gone.',
       'plus-upsell': 'No upgrade link.',
       'hosting-promo': 'No Hosting button.',
-      'gallery-background': "The project's picture, faded.",
+      'gallery-background': 'The project’s picture, faded.',
       dependencies: 'What the project needs.',
       activity: 'A chart of its releases.',
       'quick-search': 'Quick search. Ctrl K or Cmd K opens it.',
@@ -394,7 +397,7 @@
       app.look('ads')
       await wait(1500)
     }
-    await turn('plus-upsell', 700)
+    if (!(await turn('plus-upsell', 700)) && !app.state().features.length && !app.state().graph && !app.state().search) app.look(null)
     await turn('ads', 1250)
     await turn('hosting-promo', 750)
     app.ahead()
@@ -403,7 +406,7 @@
     await wear('app', 750)
     await turn('gallery-background', 1050)
     if (await turn('dependencies', 950) && !over) {
-      await go(app.part('.show-graph'))
+      await go(graphKey.hidden ? app.part('.show-graph') : graphKey)
       if (!over) {
         app.graph()
         say(graphSays)
@@ -411,7 +414,7 @@
         if (!over) await pull(app.node('Sodium'), 150, 105, 850)
         await wait(1000)
       }
-      if (!over) await go(app.part('.graph .close'))
+      if (!over) await go(graphKey.hidden ? app.part('.graph .close') : graphKey)
       if (app.state().graph) app.close()
       await wait(450)
     }
@@ -428,16 +431,18 @@
     setTimeout(() => hand.remove(), 400)
     live.setAttribute('aria-live', 'polite')
   }
-  const watched = (element, time) => new Promise((done) => {
+  const watched = (parts, time) => new Promise((done) => {
     let timer = 0
-    const eye = new IntersectionObserver(([entry]) => {
+    const seen = new Map()
+    const eye = new IntersectionObserver((entries) => {
+      for (const entry of entries) seen.set(entry.target, entry.intersectionRatio)
       clearTimeout(timer)
-      if (entry.intersectionRatio >= 0.75) timer = setTimeout(() => {
+      if (parts.every(([element, part]) => seen.get(element) >= part)) timer = setTimeout(() => {
         eye.disconnect()
         done()
       }, time)
-    }, { threshold: 0.75 })
-    eye.observe(element)
+    }, { threshold: parts.map(([, part]) => part) })
+    for (const [element] of parts) eye.observe(element)
   })
   const begin = async () => {
     await Promise.all([pause(1100), Promise.race([world.ready, pause(4000)])])
@@ -447,7 +452,9 @@
     const r = panel.getBoundingClientRect()
     if (touched) return
     if (!wide.matches) {
-      await watched(place, 1200)
+      const [view, keys] = [place.getBoundingClientRect(), rail.getBoundingClientRect()]
+      const part = small.matches ? 0.85 : 0.98
+      await watched(keys.top + keys.height * part - view.bottom + view.height * 0.6 > innerHeight ? [[place, 0.75]] : [[rail, part], [place, 0.6]], 1200)
       if (!touched && !still.matches) await tour()
     } else if (r.bottom < 120 || r.top > innerHeight - 120) switches[0].classList.add('nudge')
     else await tour()
