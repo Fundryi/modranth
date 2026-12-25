@@ -209,7 +209,7 @@
   <div class="banner">${image('f-banner.webp', 'width="349" height="185"')}</div>
   <div class="head">
     ${image('f-pack.webp')}
-    <div class="about"><h2>Fabulously Optimized</h2><p>Beautiful graphics, speedy performance and familiar features in a<br>simple package. Deep Freeze alpha!</p>
+    <div class="about"><h2>Fabulously Optimized</h2><p>Beautiful graphics, speedy performance and familiar features in a simple package. Deep Freeze alpha!</p>
       <div class="counts">${icon('download')}<span>20.4M downloads</span><i></i>${icon('heart')}<span>5.2K followers</span></div>
       <div class="tags">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div></div>
     <span class="go huge">${icon('download', 24)}Install</span><span class="dots huge">${icon('more', 24)}</span>
@@ -279,7 +279,6 @@
   const order = ['home', 'discover', 'project']
   const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover' }
   const word = 'create'
-  const edge = 944
 
   const swing = (d, v, t, z, w) => {
     if (z === 1) {
@@ -304,14 +303,16 @@
   const lively = spring(0.74, 15)
 
   const inPage = '.roll, .roll > *, .roll section > .fact, .roll section > hr'
+  const inMain = '.p, hr, .mod > :not(.p), .tools > :not(.field), .row > .go, .row > .dots, .head > .go, .head > .dots, .chart, .banner img'
+  const growth = (e) => (e.matches('.fade, .edge') ? 'both' : e.matches('.p, hr') ? 'wide' : e.matches('.mod > img, .banner img') ? 'whole' : null)
 
   const motion = (box) => {
     const parts = new Map()
-    const add = (e, page) => parts.set(e, { page, stretch: e.matches('.fade, .edge'), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
-    box.querySelectorAll('.to, .rule, .fade.ad, .ring > *').forEach((e) => add(e, null))
+    const add = (e, page) => parts.set(e, { page, grows: e.closest('.roll') ? null : growth(e), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
+    box.querySelectorAll('.to, .rule, .side, .fade.ad, .ring > *').forEach((e) => add(e, null))
     for (const page of box.querySelectorAll('.page')) {
       add(page, page)
-      page.querySelectorAll(inPage).forEach((e) => add(e, page))
+      page.querySelectorAll(page.closest('.main') ? inMain : inPage).forEach((e) => add(e, page))
     }
     for (const [e, part] of parts) for (let up = e.parentElement; up && up !== box; up = up.parentElement) if (parts.has(up)) {
       part.up = up
@@ -339,7 +340,7 @@
     }
     const frame = (part, o, fold) => {
       const f = { translate: `${o[0].toFixed(2)}px ${o[1].toFixed(2)}px` }
-      if (part.stretch) f.scale = `${1 + o[2]} ${1 + o[3]}`
+      if (part.grows) f.scale = `${1 + o[2]} ${1 + (part.grows === 'both' ? o[3] : part.grows === 'whole' ? o[2] : 0)}`
       if (part.folds) f.clipPath = `inset(0 -20px ${(Math.max(0, Math.min(1, fold + o[4])) * 100).toFixed(2)}% -20px)`
       return f
     }
@@ -403,7 +404,7 @@
           const pb = part.up && fresh.get(part.up)
           const dx = a[0] - b[0] - (pa && pb ? pa[0] - pb[0] : 0)
           const dy = a[1] - b[1] - (pa && pb ? pa[1] - pb[1] : 0)
-          const size = (n) => (!part.stretch || !b[n + 2] ? zero : [(a[n + 2] * (1 + c[n + 2][0])) / b[n + 2] - 1, (c[n + 2][1] * a[n + 2]) / b[n + 2]])
+          const size = (n) => (!part.grows || !b[n + 2] ? zero : [(a[n + 2] * (1 + c[n + 2][0])) / b[n + 2] - 1, (c[n + 2][1] * a[n + 2]) / b[n + 2]])
           const start = [[c[0][0] + dx, c[0][1]], [c[1][0] + dy, c[1][1]], size(0), size(1), [c[4][0] + a[4] - b[4], c[4][1]]]
           if (Math.abs(start[0][0]) + Math.abs(start[1][0]) < 0.08 && Math.abs(start[2][0]) + Math.abs(start[3][0]) + Math.abs(start[4][0]) < 0.002 && start.every(([, v]) => Math.abs(v) < 0.5)) continue
           jobs.push([e, part, start, b[4]])
@@ -681,7 +682,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       timers = []
     }
 
+    const edgeOf = () => (shown.has('ads') ? 980 : 944)
     const boxOf = (name) => {
+      const edge = edgeOf()
       const right = 1279 - edge
       if (name === 'ads') return [edge + 8, 528, right - 14, 264]
       if (name === 'plus-upsell') return shown.has('ads') ? null : [1004, 480, 220, 36]
@@ -706,9 +709,22 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       frame.classList.add('on')
     }
 
+    let old = []
+    const leave = () => {
+      old.forEach((e) => e.remove())
+      old = [find('.side .page[data-at="now"]'), ...(page === 'project' ? [find('.story'), find('.about p')] : [])].map((e) => {
+        const copy = e.cloneNode(true)
+        copy.classList.add('old', shown.has('ads') ? 'narrow' : 'wide')
+        if (!e.matches('.page')) Object.assign(copy.style, { left: `${e.offsetLeft}px`, top: `${e.offsetTop}px`, width: `${e.offsetWidth}px` })
+        e.parentElement.append(copy)
+        copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => copy.remove()
+        return copy
+      })
+    }
     const draw = (scroll = 0) => {
       drop()
       const adGoes = wanted.has('ads') !== shown.has('ads')
+      if (adGoes && !still.matches) leave()
       shown = new Set(wanted)
       box.dataset.on = [...shown].join(' ')
       for (const e of all('[data-of]')) {
@@ -776,7 +792,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       tell()
     }
 
-    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [720, 54, 560], activity: [520, 60, 440], 'quick-search': [210, 98, 860], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
       if (String(to) === String(camera)) return false
@@ -790,7 +806,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const look = (name, stay) => {
       if (!element.dataset.crop) return false
-      const moved = aim(name === 'dependencies' && wanted.has('ads') ? [720, 337, 560] : spots[name] ?? null)
+      const edge = edgeOf()
+      const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [720, 337, 560] : null }
+      const moved = aim(wide[name] ?? spots[name] ?? null)
       if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
       return moved
     }
