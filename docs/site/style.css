@@ -234,6 +234,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 @media (hover:hover){.last-get :is(a,button):hover{background:var(--panel-2)}}
 .last-get li.mine{order:-1;grid-column:1/-1}
 .last-get li.mine~li:last-child,.last-get li:has(+li.mine:last-child){grid-column:1/-1}
+@media (min-width:1200px){html:not(.phone) .last-get:has(.mine){grid-template-columns:repeat(3,auto)}html:not(.phone) .last-get li:not(.mine){grid-column:auto}}
 .last-get li.mine :is(a,button){background:var(--accent);color:var(--on-accent);box-shadow:none}
 .last-get svg{display:inline-block;vertical-align:-3px;margin-right:10px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .phone #get li:nth-child(2)::before{content:"Runs on "}

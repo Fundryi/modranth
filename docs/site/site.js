@@ -6,7 +6,7 @@
   } else {
     const first = document.querySelector('#get a').getAttribute('href')
     document.querySelector(`.last-get a[href="${first}"]`).parentElement.classList.add('mine')
-    document.querySelector('.last-get .mine a').prepend(document.querySelector('#get .pre').textContent)
+    document.querySelector('.last-get .mine a').prepend(document.querySelector('#get svg').cloneNode(true), document.querySelector('#get .pre').textContent)
   }
 
   const themes = {
