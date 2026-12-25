@@ -108,7 +108,7 @@
   const show = () => {
     const { features, theme } = app.state()
     for (const b of switches) b.setAttribute('aria-checked', features.includes(b.dataset.key))
-    for (const b of all('.rail [data-start]')) b.setAttribute('aria-pressed', switches.every((s) => features.includes(s.dataset.key) === starts[b.dataset.start].includes(s.dataset.key)))
+    for (const b of all('.rail [data-start]')) b.setAttribute('aria-pressed', (b.dataset.start !== 'off' || theme === 'app') && switches.every((s) => features.includes(s.dataset.key) === starts[b.dataset.start].includes(s.dataset.key)))
     for (const b of tiles) {
       const on = b.dataset.theme === theme
       b.setAttribute('aria-checked', on)
@@ -140,10 +140,15 @@
   }
   for (const b of all('[data-start]')) b.addEventListener('click', () => {
     touched = true
+    if (b.dataset.start === 'off') app.theme('app')
     for (const s of switches) app.set(s.dataset.key, starts[b.dataset.start].includes(s.dataset.key))
     show()
     say(startSays[b.dataset.start])
-    if (!b.closest('.rail')) panel.scrollIntoView({ block: panel.offsetHeight > innerHeight - 48 ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' })
+    if (b.closest('.rail')) return
+    document.querySelector(`.rail [data-start=${b.dataset.start}]`).focus({ preventScroll: true })
+    const behavior = still.matches ? 'auto' : 'smooth'
+    if (panel.getBoundingClientRect().bottom + scrollY <= innerHeight) scrollTo({ top: 0, behavior })
+    else panel.scrollIntoView({ block: panel.offsetHeight > innerHeight - 48 ? 'start' : 'center', behavior })
   })
   tiles.forEach((b, n) => {
     const name = themes[b.dataset.theme]
