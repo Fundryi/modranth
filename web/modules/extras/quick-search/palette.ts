@@ -1,0 +1,378 @@
+import type { ReadyApi } from '../../../loader/src/api.ts'
+import { message } from '../../../loader/src/message.ts'
+import { onCdn } from '../../shared/cdn.ts'
+import { openBrowse } from './browse.ts'
+import type { IconName } from './icons.ts'
+import { icon } from './icons.ts'
+import type { RecentSearch } from './recent.ts'
+import { addRecent, readRecent, removeRecent } from './recent.ts'
+import { kindNames, pluginName, strings, typeNames } from './strings.ts'
+import type { Chip, Tags, TypeId } from './tags.ts'
+import { TYPES, browseQuery, chipsFor, hitType, sameChip, searchPath } from './tags.ts'
+
+const DEBOUNCE_MS = 250
+const MIN_LENGTH = 2
+const MAX_PROJECTS = 6
+const MAX_FILTERS = 4
+
+interface Hit {
+  project_id: string
+  project_type: string
+  all_project_types?: string[]
+  title: string
+  icon_url?: string | null
+  downloads?: number
+}
+
+interface Row {
+  key: string
+  content: Array<Node | string>
+  run(): void
+  remove?: () => void
+  removeLabel?: string
+  isProject?: boolean
+}
+
+interface PaletteContext {
+  app: ReadyApi
+  loadTags(): Promise<Tags>
+  blur: boolean
+  close(): void
+  onResults(count: number | null, error: string | null): void
+}
+
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
+const full = new Intl.NumberFormat('en-US')
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, classes = '', attributes: Record<string, string> = {}, children: Array<Node | string> = []): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  if (classes) node.className = classes
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+  node.append(...children)
+  return node
+}
+
+function iconButton(label: string, classes: string, onClick: () => void): HTMLButtonElement {
+  const button = el('button', `modranth-quick-search-button ${classes}`, { type: 'button', 'aria-label': label }, [icon('close', 'size-4')])
+  button.addEventListener('click', onClick)
+  return button
+}
+
+function projectIcon(url: string | null | undefined): HTMLElement {
+  const placeholder = () => el('span', 'modranth-quick-search-icon flex size-10 shrink-0 items-center justify-center text-secondary', {}, [icon('project', 'size-5')])
+  if (!onCdn(url)) return placeholder()
+  const image = el('img', 'modranth-quick-search-icon size-10 shrink-0 object-cover', { src: url, alt: '' })
+  image.addEventListener('error', () => image.replaceWith(placeholder()))
+  return image
+}
+
+export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, loadTags, blur, close, onResults }: PaletteContext): HTMLInputElement {
+  let type: TypeId | null = null
+  let chips: Chip[] = []
+  let tags: Tags | null = null
+  let hits: Hit[] = []
+  let settled = true
+  let failed = false
+  let rows: Row[] = []
+  let selected: string | null = null
+  let moved = false
+  let search = 0
+  let timer = 0
+  let alive = true
+
+  const text = () => input.value.trim()
+  const tagName = (chip: Chip) => {
+    if (chip.kind === 'version') return chip.value
+    const id = `tag.${chip.kind}.${chip.value}`
+    const name = app.t(id)
+    return name === id ? chip.value.replace(/(^|-)(\w)/g, (_, dash: string, letter: string) => (dash && ' ') + letter.toUpperCase()) : name
+  }
+  const typeName = (id: string) => typeNames[id as TypeId]?.one ?? (id === 'plugin' ? pluginName : '')
+
+  const input = el('input', 'min-w-0 appearance-none !min-h-0 !border-0 !bg-transparent !p-0 font-medium text-primary !shadow-none !outline-none placeholder:text-secondary focus:text-contrast focus:ring-0 flex-1 text-base', {
+    type: 'text',
+    role: 'combobox',
+    placeholder: strings.placeholder,
+    'aria-label': strings.title,
+    'aria-autocomplete': 'list',
+    'aria-expanded': 'false',
+    'aria-controls': 'modranth-quick-search-list',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    maxlength: '256',
+  })
+  const clearText = iconButton(strings.clearText, 'text-secondary hover:text-contrast', () => {
+    input.value = ''
+    changed()
+  })
+  const chipSlot = el('span', 'modranth-quick-search-chips')
+  const field = el(
+    'div',
+    'modranth-quick-search-field group/input min-w-0 touch-manipulation border font-medium text-primary transition-[background-color,border-color,box-shadow,color] focus-within:text-contrast focus-within:ring-4 focus-within:ring-brand-shadow flex flex-wrap items-center gap-2 rounded-[14px] px-4 border-surface-5 bg-surface-4 shadow-[0_1px_1px_rgba(0,0,0,0.12)]',
+    {},
+    [icon('search', 'size-5 shrink-0 text-secondary'), chipSlot, input, clearText],
+  )
+  const typeButtons = [null, ...TYPES].map((id) => {
+    const button = el('button', 'modranth-quick-search-button modranth-quick-search-type flex shrink-0 items-center justify-center whitespace-nowrap text-sm font-semibold', { type: 'button' }, [id ? typeNames[id].many : strings.allTypes])
+    button.addEventListener('click', () => setType(id))
+    return { id, button }
+  })
+  const typeSwitch = el('div', 'modranth-quick-search-types flex max-w-full self-start overflow-x-auto border border-surface-5 gap-1 rounded-[14px] p-[3px]', { role: 'group', 'aria-label': strings.types }, typeButtons.map((t) => t.button))
+  const clearRecent = el('button', 'modranth-quick-search-button text-sm font-medium text-secondary hover:text-contrast', { type: 'button' }, [strings.clear])
+  clearRecent.addEventListener('click', () => {
+    removeRecent(app)
+    drawRows()
+    input.focus()
+  })
+  const recentHead = el('div', 'modranth-quick-search-head flex items-center justify-between gap-2 px-3', {}, [el('span', 'text-sm font-semibold text-secondary', {}, [strings.recent]), clearRecent])
+  const status = el('p', 'modranth-quick-search-status m-0 px-3 py-2 text-sm text-secondary', { role: 'status' })
+  const list = el('div', 'flex flex-col', { id: 'modranth-quick-search-list', role: 'listbox', 'aria-label': strings.results })
+  const panel = el('div', 'modranth-quick-search-panel flex flex-col gap-3 bg-bg-raised rounded-2xl border border-surface-5 p-4', { role: 'dialog', 'aria-modal': 'true', 'aria-label': strings.title }, [
+    field,
+    typeSwitch,
+    el('div', 'modranth-quick-search-body flex flex-col min-h-0 flex-1 overflow-y-auto', {}, [recentHead, status, list]),
+  ])
+  root.className = 'modranth-quick-search'
+  root.append(el('div', `modranth-quick-search-overlay${blur ? ' modranth-quick-search-blur' : ''}`), el('div', 'modranth-quick-search-drag', { 'data-tauri-drag-region': '' }), panel)
+
+  const remember = () => addRecent(app, { text: text(), type, chips })
+  const runBrowse = () => {
+    remember()
+    const target = type ?? 'mod'
+    const query = browseQuery(text(), chips)
+    close()
+    openBrowse(app, target, query)
+  }
+  const runProject = (hit: Hit) => {
+    remember()
+    close()
+    app.push({ path: `/project/${encodeURIComponent(hit.project_id)}` })
+  }
+
+  function setType(next: TypeId | null) {
+    if (tags) {
+      const options = chipsFor(tags, next ?? 'mod')
+      chips = chips.flatMap((chip) => options.find((o) => sameChip(o, chip)) ?? [])
+    }
+    type = next
+    changed()
+  }
+
+  function restore(recent: RecentSearch) {
+    input.value = recent.text
+    type = recent.type
+    chips = [...recent.chips]
+    changed()
+  }
+
+  function filterRows(): Row[] {
+    const wanted = text().toLowerCase()
+    if (wanted.length < MIN_LENGTH) return []
+    const filterRow = (key: string, name: IconName, label: string, kind: string, run: () => void): Row => ({
+      key,
+      content: [
+        el('span', 'modranth-quick-search-lead', {}, [icon(name, 'size-5 shrink-0 text-secondary')]),
+        el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [label]),
+        el('span', 'shrink-0 text-sm text-secondary', {}, [kind]),
+      ],
+      run() {
+        input.value = ''
+        run()
+      },
+    })
+    const types = TYPES.filter((id) => id !== type && [id, typeNames[id].many.toLowerCase()].some((name) => name.startsWith(wanted)))
+    const options = tags ? chipsFor(tags, type ?? 'mod').filter((o) => !chips.some((c) => sameChip(c, o)) && [o.value.toLowerCase(), tagName(o).toLowerCase()].some((name) => name.startsWith(wanted))) : []
+    return [
+      ...types.map((id) => filterRow(`type:${id}`, 'project', typeNames[id].many, strings.projectType, () => setType(id))),
+      ...options.map((chip) =>
+        filterRow(`${chip.kind}:${chip.value}`, 'tag', tagName(chip), kindNames[chip.kind], () => {
+          chips = [...chips, chip]
+          changed()
+        }),
+      ),
+    ].slice(0, MAX_FILTERS)
+  }
+
+  function projectRow(hit: Hit): Row {
+    const kind = hitType(hit, type)
+    const downloads = hit.downloads && kind !== 'server' ? [el('span', 'flex shrink-0 items-center gap-2 text-primary', { 'aria-label': strings.downloads(full.format(hit.downloads)) }, [icon('download', 'size-5 shrink-0'), el('span', 'font-medium', {}, [compact.format(hit.downloads)])])] : []
+    return {
+      key: `project:${hit.project_id}`,
+      isProject: true,
+      content: [
+        projectIcon(hit.icon_url),
+        el('span', 'flex min-w-0 flex-1 flex-col', {}, [el('span', 'truncate font-semibold text-contrast', {}, [hit.title]), el('span', 'text-sm text-secondary', {}, [typeName(kind)])]),
+        ...downloads,
+      ],
+      run: () => runProject(hit),
+    }
+  }
+
+  function recentRow(recent: RecentSearch, index: number): Row {
+    const names = [...(recent.type ? [typeNames[recent.type].many] : []), ...recent.chips.map(tagName)]
+    const label = recent.text || names.join(', ')
+    return {
+      key: `recent:${index}`,
+      content: [
+        el('span', 'modranth-quick-search-lead', {}, [icon('recent', 'size-5 shrink-0 text-secondary')]),
+        el('span', 'min-w-0 truncate font-semibold text-contrast', {}, [label]),
+        ...(recent.text && names.length ? [el('span', 'modranth-quick-search-names truncate text-sm text-secondary', {}, [names.join(', ')])] : []),
+      ],
+      run: () => restore(recent),
+      removeLabel: strings.remove(label),
+      remove() {
+        removeRecent(app, recent)
+        drawRows()
+        input.focus()
+      },
+    }
+  }
+
+  function paintSelection(scroll: boolean) {
+    let active: Element | null = null
+    for (const option of list.querySelectorAll('[role=option]')) {
+      const on = option.getAttribute('data-key') === selected
+      option.setAttribute('aria-selected', String(on))
+      if (on) active = option
+    }
+    if (active) input.setAttribute('aria-activedescendant', active.id)
+    else input.removeAttribute('aria-activedescendant')
+    if (scroll) active?.scrollIntoView({ block: 'nearest' })
+  }
+
+  function drawRows() {
+    const idle = !text() && !chips.length && !type
+    const recents = idle ? readRecent(app) : []
+    const searchRow: Row = {
+      key: 'search',
+      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [type || text() ? strings.searchIn(text(), typeNames[type ?? 'mod'].many) : strings.openPage(typeNames.mod.many)])],
+      run: runBrowse,
+    }
+    rows = idle ? recents.map(recentRow) : [...filterRows(), ...hits.map(projectRow), searchRow]
+    if (!moved || !rows.some((r) => r.key === selected)) {
+      moved = false
+      const first = rows[0]
+      selected = first && !(first.isProject && !settled) ? first.key : null
+    }
+    recentHead.hidden = !recents.length
+    const line = idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length ? strings.noResults : ''
+    if (status.textContent !== line) status.textContent = line
+    input.setAttribute('aria-expanded', String(rows.length > 0))
+    list.replaceChildren(
+      ...rows.map((row, index) => {
+        const option = el('div', 'modranth-quick-search-option flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-3 py-2', { role: 'option', id: `modranth-quick-search-option-${index}`, 'data-key': row.key }, row.content)
+        option.addEventListener('click', row.run)
+        option.addEventListener('pointermove', () => {
+          if (selected === row.key) return
+          selected = row.key
+          moved = true
+          paintSelection(false)
+        })
+        if (!row.remove) return option
+        return el('div', 'flex items-center', { role: 'presentation' }, [option, iconButton(row.removeLabel ?? '', 'modranth-quick-search-remove text-secondary hover:text-contrast', row.remove)])
+      }),
+    )
+    paintSelection(false)
+  }
+
+  async function load() {
+    const id = ++search
+    const wanted = text()
+    let next: Hit[] = []
+    let error: string | null = null
+    try {
+      const answer = await app.publicApi.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))
+      if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
+      next = answer.hits
+    } catch (e) {
+      error = message(e)
+      app.loadFailed('search results', e)
+    }
+    if (!alive || id !== search) return
+    hits = next
+    settled = true
+    failed = error !== null
+    onResults(failed ? null : hits.length, error)
+    drawRows()
+  }
+
+  function changed() {
+    window.clearTimeout(timer)
+    search++
+    moved = false
+    failed = false
+    settled = text().length < MIN_LENGTH
+    if (settled) hits = []
+    else timer = window.setTimeout(() => void load(), DEBOUNCE_MS)
+    clearText.hidden = !input.value
+    chipSlot.replaceChildren(
+      ...chips.map((chip) =>
+        el('span', 'inline-flex h-7 max-w-full items-center overflow-hidden rounded-lg border text-sm font-semibold border-brand bg-brand-highlight text-brand', { 'data-chip': chip.kind }, [
+          el('span', 'truncate pl-2', {}, [tagName(chip)]),
+          iconButton(strings.remove(tagName(chip)), 'modranth-quick-search-chip-remove', () => {
+            chips = chips.filter((c) => c !== chip)
+            changed()
+          }),
+        ]),
+      ),
+    )
+    for (const { id, button } of typeButtons) button.setAttribute('aria-pressed', String(id === type))
+    drawRows()
+    input.focus()
+  }
+
+  function move(step: number) {
+    if (!rows.length) return
+    const at = rows.findIndex((r) => r.key === selected)
+    const next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length
+    selected = rows[next]!.key
+    moved = true
+    paintSelection(true)
+    input.focus()
+  }
+
+  function onKeydown(event: KeyboardEvent) {
+    event.stopPropagation()
+    if (event.isComposing) return
+    if (event.key === 'Escape') close()
+    else if (event.key === 'ArrowDown') move(1)
+    else if (event.key === 'ArrowUp') move(-1)
+    else if (event.key === 'Tab') {
+      const stops = [...panel.querySelectorAll<HTMLElement>('input,button')].filter((e) => e.getClientRects().length)
+      const at = stops.indexOf(document.activeElement as HTMLElement)
+      stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus()
+    } else if (event.key === 'Enter' && event.target === input) {
+      const row = rows.find((r) => r.key === selected)
+      if (row) row.run()
+      else if (rows.length) runBrowse()
+    } else if (event.key === 'Backspace' && event.target === input && !input.value && !event.repeat && (chips.length || type)) {
+      if (chips.length) chips = chips.slice(0, -1)
+      else type = null
+      changed()
+    } else return
+    event.preventDefault()
+  }
+
+  root.addEventListener('keydown', onKeydown)
+  root.addEventListener('mousedown', (event) => {
+    if (event.target !== input) event.preventDefault()
+    if (!panel.contains(event.target as Node)) close()
+  })
+  input.addEventListener('input', changed)
+  onUnmount(() => {
+    alive = false
+    window.clearTimeout(timer)
+  })
+  changed()
+  loadTags().then(
+    (loaded) => {
+      tags = loaded
+      if (alive) drawRows()
+    },
+    (e: unknown) => {
+      onResults(null, message(e))
+      app.loadFailed('filters', e)
+    },
+  )
+  return input
+}

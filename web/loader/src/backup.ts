@@ -1,4 +1,4 @@
-import { savedLayout } from '../../modules/sidebar-layout/layout.ts'
+import { savedLayout } from '../../modules/extras/sidebar-layout/layout.ts'
 import type { ModuleOption, SavedSetting } from './api.ts'
 import { isRecord, openStore, optionKey, type OptionValue, type Store } from './settings.ts'
 import type { Mode, PanelActions, PanelModel } from './ui/panel.ts'
