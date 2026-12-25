@@ -221,7 +221,7 @@ impl Fake {
 fn smart_app_control() -> (Code, &'static str) {
     (
         Code::SmartAppControl,
-        "Smart App Control of Windows is on. It blocks programs without a signature, and\nmodranth has none: the Modrinth App would no longer start. Nothing was changed.",
+        "Smart App Control of Windows is on. It blocks programs without a signature, and\nModranth has none: the Modrinth App would no longer start. Nothing was changed.",
     )
 }
 
