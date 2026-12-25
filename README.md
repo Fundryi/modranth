@@ -7,7 +7,7 @@
 
 <div align="center">
 
-**A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds a few things that were missing. Nothing to pay, no subscription.**
+**A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds a few things that were missing. No payment, no subscription.**
 
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
@@ -41,8 +41,8 @@ Modranth asks you once, when you install it:
 | Start with | What you get |
 |---|---|
 | **Default** | No ads, offers, surveys or news. Most extras are on. This one is preselected |
-| **Default, with ads** | The same, but the ads stay |
-| **Everything off** | The app stays as it is, plus one button for Modranth. You switch on what you want |
+| **Default, with ads** | The same, but the ads stay. They pay mod authors too |
+| **Everything off** | The app stays as it is. You switch on what you want |
 
 You are not stuck with your answer. Everything can be switched on and off later inside the app, one feature at a time.
 
@@ -267,7 +267,7 @@ Bug reports, fixes and new features are welcome. [CONTRIBUTING.md](CONTRIBUTING.
 
 ## Credits and license
 
-Several extras are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
+Several extras and the color themes are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
 
 The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth.
 
