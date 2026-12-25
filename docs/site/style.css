@@ -247,8 +247,8 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 @media (min-width:1200px) and (max-height:779px){
   .top .frame{height:52px}
   .hero{padding-top:53px}
-  .intro{padding:8px 0 18px}
-  :root{--stage-h:clamp(500px,calc(100svh - 190px),780px)}
+  .intro{padding:clamp(8px,calc(100svh - 682px),16px) 0 18px}
+  :root{--stage-h:clamp(500px,calc(100svh - 198px),780px)}
   .sw{flex-basis:27px;min-height:27px}
   .label{padding-top:7px}
   .status{min-height:50px;padding-block:6px}
@@ -355,8 +355,8 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 @media (max-width:359px){
   .draw{grid-template-columns:auto}
 }
-@media (min-width:900px) and (max-width:1199px){
-  .intro{grid-template-columns:minmax(0,1fr) var(--rail);align-items:end}
+@media (min-width:700px) and (max-width:1199px){
+  .intro{grid-template-columns:minmax(0,1fr) 300px;align-items:end}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
