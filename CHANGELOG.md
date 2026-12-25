@@ -4,6 +4,8 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.1.1
 
+Released: 2026-12-25
+
 ### Better
 
 - **Themes come off at once.** "Everything off" also takes the color theme off, and switching themes off no longer needs a reload. Snowfall switches without a reload too.
