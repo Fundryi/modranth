@@ -22,7 +22,7 @@ pub const CHOOSE_APP_TITLE: &str = if cfg!(windows) {
     "Choose the AppImage of the Modrinth App"
 };
 pub const SEVERAL_APPS: &str = "Which Modrinth App?";
-pub const ABSENT: &str = "The Modrinth App, without the ads";
+pub const ABSENT: &str = "The Modrinth App without the ads";
 pub const ABSENT_HELP: &str =
     "Pick how to start. You can change every single thing later in the app.";
 pub const BROKEN: &str = "Modranth needs a repair";
@@ -171,7 +171,10 @@ pub fn fault(detail: &str) -> String {
 
 pub fn starting_point(preset: Preset) -> (&'static str, &'static str) {
     match preset {
-        Preset::NoAds => ("Default", "No ads, offers or news. Most extras are on."),
+        Preset::NoAds => (
+            "Default",
+            "No ads, offers, surveys or news. Most extras are on.",
+        ),
         Preset::KeepAds => (
             "Default, with ads",
             if cfg!(target_os = "linux") {
