@@ -93,7 +93,7 @@ def main():
     for title, body in found:
         print(f'{title}\n\n{body}\n')
         if '--create' in sys.argv[1:]:
-            print(gh('issue', 'create', '--repo', REPO, '--title', title, '--label', LABEL, '--body-file', '-', text=body))
+            print(gh('issue', 'create', '--repo', REPO, '--title', title, '--label', LABEL, '--assignee', REPO.split('/')[0], '--body-file', '-', text=body))
     if not found:
         print('Nothing new.')
 
