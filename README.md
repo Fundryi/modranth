@@ -116,7 +116,7 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
   <img src="docs/images/demo.webp" alt="Modranth in use, sped up: picking a theme recolors the app, Quick search finds a project, and its dependencies open as a graph">
 </picture>
 
-<sub>The demo is sped up, waiting times are cut. Themes and Quick search were already switched on.</sub>
+<sub>The demo is sped up, waiting times are cut. Quick search was already switched on.</sub>
 
 ### Ads and offers
 
