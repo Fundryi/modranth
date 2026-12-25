@@ -268,9 +268,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .phone .last-get li.mine~li:last-child{grid-column:auto}
 .where,.kinds{display:none}
 .phone .where{display:block}
-.foot{position:relative;padding:32px 0 40px;background:var(--bg);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
-.foot .frame{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:12px 32px}
-.foot ul{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 22px}
+.foot{position:relative;padding:14px 0;background:var(--bg);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.foot .frame{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 32px}
+.foot ul{display:flex;flex-wrap:wrap;gap:0 22px}
 .heart{color:#ff4b5c;font-size:1.15em}
 
 @media (min-width:1200px) and (max-height:779px){
@@ -326,12 +326,11 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .starts button{min-height:44px;white-space:normal}
   .which button{padding-block:12px}
   .foot ul a,.foot .by a,.other summary{display:inline-block;padding-block:12px}
-  .foot ul{gap:0 22px}
   .fine,.draw small,.draw .n{font-size:13px}
   .draw{max-width:100%}
   .draw .key{white-space:nowrap}
   .draw .row{min-width:min(220px,100%)}
-  .foot{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  .foot{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 }
 @media (max-width:699px),(max-width:1199px) and (orientation:landscape){
   .app[data-crop] .mapp{border-radius:8px}
@@ -381,8 +380,8 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .sec .pane{margin-inline:-9px}
   .last-mark{width:56px}
   .last-get :is(a,button){padding:12px 9px;font-size:15px;white-space:normal}
-  .foot .frame{grid-template-columns:1fr;justify-items:start;gap:4px}
-  .foot ul{justify-content:flex-start}
+  .foot{padding-top:14px}
+  .foot ul{gap:0 16px}
 }
 @media (max-width:359px){
   .draw{grid-template-columns:auto}
