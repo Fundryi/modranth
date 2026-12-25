@@ -19,6 +19,7 @@ interface DialogSpec {
 }
 
 export interface Dialog {
+  parts: HTMLElement[]
   start(): void
   destroy(): void
   facts(): Record<string, unknown>
@@ -46,8 +47,9 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
     ),
     content,
   )
+  const backdrop = h('div', { class: `modranth-dependencies-backdrop${spec.blur ? ' modranth-dependencies-blur' : ''}`, click: spec.close })
   root.append(
-    h('div', { class: `modranth-dependencies-backdrop${spec.blur ? ' modranth-dependencies-blur' : ''}`, click: spec.close }),
+    backdrop,
     h('div', { class: 'modranth-dependencies-grip', 'data-tauri-drag-region': '', click: spec.close }),
     h('div', { class: 'modranth-dependencies-frame' }, panel),
   )
@@ -187,6 +189,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
   window.addEventListener('keydown', onKey, true)
 
   return {
+    parts: [backdrop, panel],
     start() {
       panel.focus({ preventScroll: true })
       void load()

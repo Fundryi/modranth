@@ -6,7 +6,10 @@
   justify-content: center;
   align-items: flex-start;
   padding-top: max(4.5rem, 13vh);
-  animation: modranth-quick-search-in 120ms ease-out;
+}
+.modranth-quick-search-overlay,
+.modranth-quick-search-panel {
+  animation: modranth-quick-search-in 200ms ease;
 }
 .modranth-quick-search [hidden] {
   display: none !important;
@@ -120,11 +123,12 @@
 }
 @keyframes modranth-quick-search-in {
   from {
-    opacity: 0;
+    opacity: var(--modranth-quick-search-from, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .modranth-quick-search {
+  .modranth-quick-search-overlay,
+  .modranth-quick-search-panel {
     animation: none;
   }
 }

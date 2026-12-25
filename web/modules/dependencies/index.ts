@@ -5,6 +5,7 @@ import type { Dependency, Project } from './data.ts'
 import { createDialog } from './dialog.ts'
 import type { Dialog } from './dialog.ts'
 import { avatar, button, h, icon } from './dom.ts'
+import { fadeAway, lessMotion } from '../shared/motion.ts'
 import { strings, typeLabels } from './strings.ts'
 import { resolveTree } from './tree.ts'
 
@@ -60,6 +61,9 @@ function start(app: ReadyApi): void {
   let card: Card | null = null
   let dialog: Dialog | null = null
   let dialogOpen = false
+  let dialogLeaving = false
+  let dialogElement: HTMLElement | null = null
+  let stopLeaving = () => {}
   let lastError: string | null = null
   let cardIsland: Island | null = null
 
@@ -71,7 +75,7 @@ function start(app: ReadyApi): void {
 
   const dialogIsland = app.island({
     id: 'dependencies-dialog',
-    place: () => (dialogOpen ? { parent: document.body } : null),
+    place: () => (dialogOpen || dialogLeaving ? { parent: document.body } : null),
     render(element, onUnmount) {
       const { project, dependencies } = card!
       const opened = createDialog(element, {
@@ -85,20 +89,32 @@ function start(app: ReadyApi): void {
         report: fail,
       })
       dialog = opened
+      dialogElement = element
       onUnmount(() => {
+        if (dialog !== opened) return
         opened.destroy()
         dialog = null
       })
     },
   })
   const closeDialog = (returnFocus: boolean) => {
-    if (!dialogOpen) return
+    if (!dialogOpen || !dialog || !dialogElement) return
+    const closing = dialog
+    closing.destroy()
+    dialog = null
     dialogOpen = false
-    dialogIsland.refresh()
     if (returnFocus) document.querySelector<HTMLElement>('.modranth-dependencies-explore')?.focus({ preventScroll: true })
+    dialogLeaving = true
+    if (!lessMotion()) closing.parts[1]?.animate({ scale: ['1', '0.97'] }, { duration: 200, easing: 'ease-in-out' })
+    stopLeaving = fadeAway(app, dialogElement, closing.parts, () => {
+      dialogLeaving = false
+      dialogIsland.refresh()
+    })
   }
   const openDialog = () => {
     if (dialogOpen) return
+    stopLeaving()
+    dialogLeaving = false
     dialogOpen = true
     dialogIsland.refresh()
     if (dialog) (dialog as Dialog).start()

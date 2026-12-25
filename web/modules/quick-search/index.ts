@@ -1,10 +1,13 @@
 import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
+import { fadeAway } from '../shared/motion.ts'
 import { renderPalette } from './palette.ts'
 import type { Tags } from './tags.ts'
 import { loadTags } from './tags.ts'
 
 const APP_MODAL = '[data-modal-root],[aria-modal="true"]'
 const OWN_KEYS = '.ace_editor,.cm-editor,.xterm'
+
+const parts = (palette: HTMLElement) => [...palette.querySelectorAll<HTMLElement>(':scope>.modranth-quick-search-overlay,:scope>.modranth-quick-search-panel')]
 
 const facts = { opened: 0, results: null as number | null, lastError: null as string | null }
 
@@ -15,11 +18,17 @@ const palette: StrategyHooks = {
     let openedAt = ''
     let opener: Element | null = null
     let input: HTMLInputElement | null = null
+    let shown: HTMLElement | null = null
+    let leaving = false
+    let stopLeaving = () => {}
+    let from = '0'
 
     const island = api.island({
       id: 'quick-search',
-      place: () => (open ? { parent: document.body } : null),
+      place: () => (open || leaving ? { parent: document.body } : null),
       render(element, onUnmount) {
+        shown = element
+        element.style.setProperty('--modranth-quick-search-from', from)
         input = renderPalette(element, onUnmount, {
           app: api,
           loadTags: () =>
@@ -41,15 +50,24 @@ const palette: StrategyHooks = {
       if (!open) return
       open = false
       input = null
-      island.refresh()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
       opener = null
+      if (!shown) return
+      leaving = true
+      stopLeaving = fadeAway(api, shown, parts(shown), () => {
+        leaving = false
+        shown = null
+        island.refresh()
+      })
     }
 
     function show() {
       opener = document.activeElement
       openedAt = api.route().path
       open = true
+      from = leaving && shown ? getComputedStyle(parts(shown)[0]!).opacity : '0'
+      stopLeaving()
+      leaving = false
       island.refresh()
       if (input) facts.opened++
       else open = false

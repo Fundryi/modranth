@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../loader/src/api.ts'
 import { message } from '../../loader/src/message.ts'
 import { drawing } from '../../loader/src/ui/dom.ts'
 import { projectTitle } from '../shared/project-title.ts'
+import { lessMotion } from '../shared/motion.ts'
 import { type Activity, fetchActivity, linePath, TOO_MANY } from './releases.ts'
 import { strings } from './strings.ts'
 
@@ -9,6 +10,7 @@ interface View {
   route: string
   title: string | null
   activity: Activity | null
+  drawn: boolean
 }
 
 const DAYS = 90
@@ -29,6 +31,12 @@ function drawChart(activity: Activity): SVGSVGElement {
   ])
 }
 
+function drawIn(chart: SVGSVGElement): void {
+  if (lessMotion()) return
+  chart.animate({ clipPath: ['inset(-4px 100% -4px 0)', 'inset(-4px 0% -4px 0)'] }, { duration: 900, easing: 'cubic-bezier(.22,.9,.3,1)' })
+  chart.animate({ opacity: ['0', '1'] }, { duration: 200, easing: 'ease' })
+}
+
 function fitWidth(row: Element, actions: Element): number | null {
   const outer = row.getBoundingClientRect()
   const inner = actions.getBoundingClientRect()
@@ -39,7 +47,7 @@ function fitWidth(row: Element, actions: Element): number | null {
 
 const header: StrategyHooks = {
   ready(api) {
-    const emptyView = (route: string): View => ({ route, title: null, activity: null })
+    const emptyView = (route: string): View => ({ route, title: null, activity: null, drawn: false })
     let view = emptyView('')
     let row: Element | null = null
     let rowNumber = 0
@@ -67,7 +75,9 @@ const header: StrategyHooks = {
         element.hidden = true
         element.setAttribute('role', 'img')
         element.setAttribute('aria-label', text)
-        element.append(drawChart(view.activity))
+        const shown = view
+        const chart = drawChart(view.activity)
+        element.append(chart)
         api.tooltip(element, text, onUnmount, TOOLTIP)
         let removeTooltipStyle = () => {}
         let drawnWidth = 0
@@ -77,6 +87,8 @@ const header: StrategyHooks = {
           element.hidden = width === null
           report.shown = width !== null
           if (width === null || width === drawnWidth) return
+          if (!shown.drawn) drawIn(chart)
+          shown.drawn = true
           drawnWidth = width
           element.style.width = `${width}px`
           removeTooltipStyle()
