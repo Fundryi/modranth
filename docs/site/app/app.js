@@ -128,9 +128,9 @@
     ['n1', 'Ten modpacks for long evenings', 'Our picks for the holidays.', 'December 11, 2026'],
   ]
   const mods = [
-    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and<br>intercompatibility measures utilized by mods using the Fabric...', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago'],
-    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft,<br>which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago'],
-    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be<br>compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago'],
+    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago'],
+    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago'],
+    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago'],
     ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago'],
   ]
   const found = [
@@ -710,9 +710,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
 
     let old = []
-    const leave = () => {
+    const leave = (parts) => {
       old.forEach((e) => e.remove())
-      old = [find('.side .page[data-at="now"]'), ...(page === 'project' ? [find('.story'), find('.about p')] : [])].map((e) => {
+      old = parts.map((e) => {
         const copy = e.cloneNode(true)
         copy.classList.add('old', shown.has('ads') ? 'narrow' : 'wide')
         if (!e.matches('.page')) Object.assign(copy.style, { left: `${e.offsetLeft}px`, top: `${e.offsetTop}px`, width: `${e.offsetWidth}px` })
@@ -724,7 +724,12 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const draw = (scroll = 0) => {
       drop()
       const adGoes = wanted.has('ads') !== shown.has('ads')
-      if (adGoes && !still.matches) leave()
+      const marks = wanted.has('quick-actions') !== shown.has('quick-actions')
+      if ((adGoes || marks) && !still.matches) leave([
+        ...(adGoes ? [find('.side .page[data-at="now"]')] : []),
+        ...(adGoes && page === 'project' ? [find('.story'), find('.about p')] : []),
+        ...(marks && page === 'discover' ? all('.what p:not(.old)') : []),
+      ])
       shown = new Set(wanted)
       box.dataset.on = [...shown].join(' ')
       for (const e of all('[data-of]')) {

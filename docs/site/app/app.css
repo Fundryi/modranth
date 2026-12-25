@@ -1052,8 +1052,18 @@
 }
 
 .mapp .what p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 509.47px;
   margin-top: 8px;
   line-height: 18.4px;
+  white-space: normal;
+}
+
+.mapp .window[data-on~="quick-actions"] .what p {
+  width: 465.47px;
 }
 
 .mapp .tags {

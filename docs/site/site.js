@@ -18,7 +18,8 @@
     'cherry-grove': 'Cherry Grove',
   }
   const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity']
-  const starts = { default: ['ads', ...most], ads: most, off: [] }
+  const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout']
+  const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
     default: 'Default: no ads, offers or news. Most extras are on.',
     ads: 'Default, with ads: the same, but the ads stay.',
@@ -121,7 +122,7 @@
   const show = () => {
     const { features, theme } = app.state()
     for (const b of switches) b.setAttribute('aria-checked', features.includes(b.dataset.key))
-    for (const b of all('.rail [data-start]')) b.setAttribute('aria-pressed', (b.dataset.start !== 'off' || theme === 'app') && switches.every((s) => features.includes(s.dataset.key) === starts[b.dataset.start].includes(s.dataset.key)))
+    for (const b of all('.rail [data-start]')) b.setAttribute('aria-pressed', (b.dataset.start !== 'off' || theme === 'app') && [...switches.map((s) => s.dataset.key), ...quiet].every((key) => features.includes(key) === starts[b.dataset.start].includes(key)))
     for (const b of tiles) {
       const on = b.dataset.theme === theme
       b.setAttribute('aria-checked', on)
@@ -130,6 +131,9 @@
     document.getElementById('theme-name').textContent = themes[theme]
     world.theme(theme)
     world.snow(features.includes('snow'))
+  }
+  const start = (name) => {
+    for (const key of [...switches.map((s) => s.dataset.key), ...quiet]) app.set(key, starts[name].includes(key))
   }
   const flip = (key, on) => {
     app.set(key, on)
@@ -154,7 +158,7 @@
   for (const b of all('[data-start]')) b.addEventListener('click', () => {
     touched = true
     if (b.dataset.start === 'off') app.theme('app')
-    for (const s of switches) app.set(s.dataset.key, starts[b.dataset.start].includes(s.dataset.key))
+    start(b.dataset.start)
     show()
     say(startSays[b.dataset.start])
     if (b.closest('.rail')) return
@@ -430,7 +434,10 @@
       app.set('quick-search', false)
       show()
       if (status.textContent === tells['quick-search']) say(says['quick-search'][1])
-    } else await turn('quick-search', 180, false)
+    } else if (await turn('quick-search', 180, false) && !over) {
+      start('default')
+      show()
+    }
     removeEventListener('click', chosen)
     left.disconnect()
     touring = false
