@@ -259,16 +259,11 @@ export component MainWindow inherits Window {
                         label: root.page.row;
                         detail: root.page.row-detail;
                     }
-                    if root.page.has-switch: Row {
+                    if root.page.has-switch: Switch {
                         y: Theme.control-height;
                         label: root.switch-label;
-                        reserved: 60px;
-                        Switch {
-                            x: parent.width - self.width;
-                            label: root.switch-label;
-                            on: root.page.switch-on;
-                            toggled => { root.switch-auto-update(); }
-                        }
+                        on: root.page.switch-on;
+                        toggled => { root.switch-auto-update(); }
                     }
                 }
 

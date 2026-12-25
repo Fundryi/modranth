@@ -220,6 +220,8 @@ mod windows {
             accent_hover: highlight,
             on_accent: system_color(COLOR_HIGHLIGHTTEXT),
             ring: text,
+            track: text,
+            knob: system_color(COLOR_WINDOW),
         }
     }
 

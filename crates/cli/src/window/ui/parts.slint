@@ -171,21 +171,45 @@ export component Switch inherits Rectangle {
     in property <bool> on;
     callback toggled();
 
-    width: 36px;
-    height: 20px;
-    border-radius: 10px;
-    border-width: 1.5px;
-    border-color: root.on ? Theme.colors.accent : Theme.colors.soft-text;
-    background: root.on ? Theme.colors.accent : Theme.colors.accent.with-alpha(0);
+    property <length> reach: 8px;
+    property <float> squash;
+
+    height: Theme.control-height;
     forward-focus: scope;
     accessible-role: switch;
     accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.on;
     accessible-action-default => { root.toggled(); }
-    animate background { duration: Motion.quick; easing: Motion.ease; }
 
-    TouchArea {
+    states [
+        pressed when touch.pressed: {
+            root.squash: 1;
+            in {
+                animate root.squash { duration: Motion.press; easing: Motion.spring; }
+            }
+            out {
+                animate root.squash { duration: Motion.settle; easing: Motion.spring; }
+            }
+        }
+    ]
+
+    Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.colors.line;
+    }
+    ground := Rectangle {
+        x: -root.reach;
+        width: root.width + 2 * root.reach;
+        height: root.height - root.reach;
+        border-radius: Theme.round;
+        background: touch.has-hover || touch.pressed ? Theme.colors.raised : Theme.colors.raised.with-alpha(0);
+        animate background { duration: Motion.quick; easing: Motion.ease; }
+    }
+    touch := TouchArea {
+        x: ground.x;
+        width: ground.width;
         mouse-cursor: pointer;
         clicked => {
             Keyboard.used = false;
@@ -210,16 +234,35 @@ export component Switch inherits Rectangle {
             }
         }
     }
+    Label {
+        x: 0px;
+        width: root.width - 60px;
+        height: 100%;
+        text: root.label;
+    }
     Rectangle {
-        x: root.on ? 20px : 4px;
-        width: 12px;
-        height: 12px;
-        border-radius: 6px;
-        background: root.on ? Theme.colors.on-accent : Theme.colors.soft-text;
-        animate x { duration: Motion.quick; easing: Motion.ease; }
+        x: root.width - self.width;
+        width: 36px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.on ? Theme.colors.accent : Theme.colors.track;
+        animate background { duration: Motion.tint; easing: ease; }
+        Rectangle {
+            property <length> travel: root.on ? 16px : 0px;
+            x: 10px + self.travel - self.width / 2;
+            width: 14px * (1 + 0.14 * root.squash);
+            height: 14px * (1 - 0.1 * root.squash);
+            border-radius: self.height / 2;
+            background: root.on ? Theme.colors.on-accent : Theme.colors.knob;
+            animate travel { duration: Motion.settle; easing: Motion.spring; }
+            animate background { duration: Motion.tint; easing: ease; }
+        }
     }
     if scope.has-focus && Keyboard.used: Ring {
-        around: 10px;
+        x: ground.x;
+        width: ground.width;
+        height: ground.height;
+        around: Theme.round;
     }
 }
 
@@ -464,7 +507,6 @@ export component Note inherits Rectangle {
 export component Row inherits Rectangle {
     in property <string> label;
     in property <string> detail;
-    in property <length> reserved;
     height: Theme.control-height;
     Rectangle {
         y: 0px;
@@ -474,7 +516,7 @@ export component Row inherits Rectangle {
     name := Label {
         accessible-role: text;
         x: 0px;
-        width: min(self.preferred-width, root.width - root.reserved);
+        width: min(self.preferred-width, root.width);
         height: 100%;
         text: root.label;
     }

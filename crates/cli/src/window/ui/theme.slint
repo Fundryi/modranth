@@ -13,6 +13,8 @@ export struct Colors {
     accent-hover: color,
     on-accent: color,
     ring: color,
+    track: color,
+    knob: color,
 }
 
 export struct DrawingColors {
@@ -38,6 +40,8 @@ export global Theme {
         accent-hover: #005f47,
         on-accent: #ffffff,
         ring: #007658,
+        track: #85858f,
+        knob: #ffffff,
     };
     property <Colors> dark: {
         ground: #1e1f21,
@@ -50,6 +54,8 @@ export global Theme {
         accent-hover: #6df0c4,
         on-accent: #10201c,
         ring: #39e7ac,
+        track: #70707b,
+        knob: #f3f3f5,
     };
     out property <Colors> colors: high-contrast ? contrast : is-dark ? dark : light;
     out property <DrawingColors> drawing: is-dark
@@ -90,5 +96,9 @@ export global Motion {
     out property <duration> quick: Theme.motion ? 120ms : 0ms;
     out property <duration> fade: Theme.motion ? 200ms : 0ms;
     out property <duration> leave: Theme.motion ? 400ms : 0ms;
+    out property <duration> press: Theme.motion ? 90ms : 0ms;
+    out property <duration> tint: Theme.motion ? 160ms : 0ms;
+    out property <duration> settle: Theme.motion ? 500ms : 0ms;
     out property <easing> ease: cubic-bezier(0.22, 1, 0.36, 1);
+    out property <easing> spring: cubic-bezier(0.425, 1.65, 0.1, 0.9);
 }
