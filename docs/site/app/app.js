@@ -699,7 +699,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       const r = part.getBoundingClientRect()
       const scale = from.width / 1280
       const top = (r.top - from.top) / scale + 6
-      return [edge + 7, top, right - 13, Math.max(40, Math.min((r.height / scale) - 12, (shown.has('ads') ? 794 : 516) - top))]
+      const low = Math.min(shown.has('ads') ? 794 : 516, camera ? camera[1] + camera[2] * 0.625 - 8 : 800)
+      return [edge + 7, top, right - 13, Math.max(40, Math.min((r.height / scale) - 12, low - top))]
     }
     const put = (at) => Object.assign(frame.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: `${at[2]}px`, height: `${at[3]}px` })
     const point = (name) => {
@@ -733,7 +734,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       ])
       shown = new Set(wanted)
       box.dataset.on = [...shown].join(' ')
-      for (const e of all('[data-of]')) {
+      for (const e of all('[data-of]').filter((e) => !e.closest('.old'))) {
         const name = e.dataset.of
         e.classList.toggle('off', shown.has(name) === (name === 'news' || name === 'hosting-promo'))
       }
@@ -817,7 +818,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const look = (name, stay) => {
       if (!element.dataset.crop) return false
       const edge = edgeOf()
-      const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [720, 337, 560] : null }
+      const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [720, 337, 560] : null, news: wanted.has('ads') ? [760, wanted.has('news') ? 330 : 180, 520] : wanted.has('news') ? null : [760, 54, 520] }
       const moved = aim(wide[name] ?? spots[name] ?? null)
       if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
       return moved
@@ -862,10 +863,10 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
           return later(act, 420)
         }
         act(only)
-        if (box.classList.contains('scrolled')) later(() => {
+        if (box.classList.contains('scrolled')) timers.push(setTimeout(() => {
           frame.classList.remove('on')
           change(() => draw())
-        }, 2600)
+        }, 2600))
       }
       const target = place[only]
       if (target && target !== page) {
