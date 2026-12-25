@@ -1,6 +1,6 @@
 {
   "short": "Remove Hosting",
-  "what": "Removes the button, the server list and the offers for Modrinth's paid servers. The page of a single server still opens, for example from an invite. On Windows and macOS, the ad space stays as it is if you keep the ads.",
+  "what": "Removes the button, the server list and the offers for Modrinth’s paid servers. The page of a single server still opens, for example from an invite. On Windows and macOS, the ad space stays as it is if you keep the ads.",
   "where": "In the bar on the left and on server pages",
   "network": null,
   "login": false,

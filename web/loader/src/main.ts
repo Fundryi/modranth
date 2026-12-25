@@ -516,7 +516,7 @@ function run(win: Window, rawFacts: unknown): void {
       if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
       else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
     }
-    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this Modranth version. Run "modranth update" or download the newest version.' } : {}) }
+    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this Modranth version. Run “modranth update” or download the newest version.' } : {}) }
   }
 
   if (health) {

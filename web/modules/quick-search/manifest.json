@@ -1,7 +1,7 @@
 {
   "id": "quick-search",
   "title": "Quick search",
-  "description": "Press Ctrl+K on any page to search for projects.",
+  "description": "Press Ctrl+K (Cmd+K on a Mac) on any page to search for projects.",
   "default": "off",
   "verifiedOn": ["0.25.1"],
   "strategies": [
