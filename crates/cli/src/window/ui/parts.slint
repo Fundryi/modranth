@@ -356,19 +356,19 @@ export component Cards inherits Rectangle {
         index: index;
         fills-on-hover: true;
         selected <=> root.selected;
+        Radio {
+            x: Theme.choice-edge;
+            y: Theme.choice-edge + 2px;
+            checked: index == root.selected;
+        }
         Label {
             accessible-role: none;
-            x: Theme.choice-edge;
+            x: Theme.choice-edge + Theme.mark + 8px;
             y: Theme.choice-edge;
-            width: parent.width - 2 * Theme.choice-edge - Theme.mark - 8px;
+            width: parent.width - self.x - Theme.choice-edge;
             height: Theme.text-line;
             text: choice.title;
             font-weight: Theme.strong;
-        }
-        Radio {
-            x: parent.width - Theme.choice-edge - self.width;
-            y: Theme.choice-edge + 2px;
-            checked: index == root.selected;
         }
         SmallLabel {
             accessible-role: none;
