@@ -71,7 +71,7 @@
     sort: "<path d=\"m21 16-4 4-4-4\"/><path d=\"M17 20V4\"/><path d=\"m3 8 4-4 4 4\"/><path d=\"M7 4v16\"/>",
     history: "<path d=\"M3 3v5h5\"/><path d=\"M3.05 13A9 9 0 1 0 6 5.3L3 8\"/><path d=\"M12 7v5l4 2\"/>",
     more: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"5\" r=\"1\"/><circle cx=\"12\" cy=\"19\" r=\"1\"/>",
-    crown: "<path d=\"m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14\"/>",
+    building: "<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/><path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/><path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/><path d=\"M10 6h4M10 10h4M10 14h4M10 18h4\"/>",
     ban: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"4.93\" x2=\"19.07\" y1=\"4.93\" y2=\"19.07\"/>",
     drive: "<line x1=\"22\" x2=\"2\" y1=\"12\" y2=\"12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/><line x1=\"6\" x2=\"6.01\" y1=\"16\" y2=\"16\"/><line x1=\"10\" x2=\"10.01\" y1=\"16\" y2=\"16\"/>",
     dots: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>",
@@ -87,11 +87,11 @@
     server: "<rect x=\"2\" y=\"2\" width=\"20\" height=\"8\" rx=\"2\" ry=\"2\"></rect><rect x=\"2\" y=\"14\" width=\"20\" height=\"8\" rx=\"2\" ry=\"2\"></rect><line x1=\"6\" y1=\"6\" x2=\"6.01\" y2=\"6\"></line><line x1=\"6\" y1=\"18\" x2=\"6.01\" y2=\"18\"></line>",
     plus: "<line x1=\"12\" y1=\"5\" x2=\"12\" y2=\"19\"></line><line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line>",
     minus: "<line x1=\"5\" y1=\"12\" x2=\"19\" y2=\"12\"></line>",
-    square: "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"></rect>",
-    x: "<line x1=\"18\" y1=\"6\" x2=\"6\" y2=\"18\"></line><line x1=\"6\" y1=\"6\" x2=\"18\" y2=\"18\"></line>",
+    square: "<path d=\"M21 3H3v18h18V3Z\"/>",
+    x: "<path transform=\"scale(1.2)\" fill=\"currentcolor\" stroke=\"none\" d=\"M4.293 4.293a1 1 0 0 1 1.414 0L10 8.586l4.293-4.293a1 1 0 1 1 1.414 1.414L11.414 10l4.293 4.293a1 1 0 0 1-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L8.586 10 4.293 5.707a1 1 0 0 1 0-1.414z\"/>",
     globe: "<circle cx=\"12\" cy=\"12\" r=\"10\"></circle><line x1=\"2\" y1=\"12\" x2=\"22\" y2=\"12\"></line><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"></path>",
     house: "<path d=\"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"></path><polyline points=\"9 22 9 12 15 12 15 22\"></polyline>",
-    dollar: "<line x1=\"12\" y1=\"1\" x2=\"12\" y2=\"23\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path>",
+    dollar: "<line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"22\"></line><path d=\"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6\"></path>",
     sliders: "<line x1=\"4\" y1=\"21\" x2=\"4\" y2=\"14\"></line><line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"3\"></line><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"12\"></line><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"3\"></line><line x1=\"20\" y1=\"21\" x2=\"20\" y2=\"16\"></line><line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"3\"></line><line x1=\"1\" y1=\"14\" x2=\"7\" y2=\"14\"></line><line x1=\"9\" y1=\"8\" x2=\"15\" y2=\"8\"></line><line x1=\"17\" y1=\"16\" x2=\"23\" y2=\"16\"></line>",
     library: "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"></path><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z\"></path>",
     issues: "<path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"></path><line x1=\"12\" y1=\"9\" x2=\"12\" y2=\"13\"></line><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"></line>",
@@ -218,6 +218,7 @@
   </div>
   <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
   <div class="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>
+    <div class="video">${image('n1.webp')}${icon('play', 28)}</div><p><em>By using this modpack, <a>you agree to the following disclaimers</a>.</em></p>
     <h3>Performance</h3><p>Fabulously Optimized is faster than competing game clients, thanks to <a>modern performance mods</a> like Sodium, Lithium, and others. The bundled mods have been carefully selected to be safe in your worlds and provide noticeable speed benefits on any device.</p>
     <h3>OptiFine parity</h3><p>Fabulously Optimized <a>supports most OptiFine features</a>, including shaders, connected textures, and zoom. If your resource pack states "OptiFine required," it will probably function here as well. <a>You can even get your own free cape!</a></p>
     <h3>Feels familiar</h3><p>Fabulously Optimized includes features that allow you to experience Minecraft just as you remember it, no matter what version you've used before. This means you can <a>use game controllers, play local worlds with friends, view advancements in a large window, and much more</a>.</p></div>
@@ -234,6 +235,7 @@
   </section>
   <section class="off-able news" data-of="news"><hr><h3>News</h3>
     ${news.map(([id, title, text, date]) => `<article>${image(`${id}.webp`)}<div><b>${title}</b><p>${text}</p><span>${date}</span></div></article>`).join('')}
+    <span class="go">View all news${icon('external')}</span>
   </section>
 </div></div>`
 
@@ -261,9 +263,9 @@
 <div class="page" data-page="project"><div class="roll cards">
   ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '26.2', '26.1.x', '1.21.x', '1.20.x', '1.19.x', '1.18.1&ndash;1.18.2', '1.17.1', '1.16.5'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${tag('fabric')}</div><p>Supported environments</p><div class="tags">${tag('own')}</div>`)}
   ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="pair"><span class="show-graph">${icon('network', 16)}Show graph</span><span class="show-graph rest">Show all ${needs.length}</span></div>`, 'dependencies')}
-  ${card(`<h2>Links</h2>${link('warn', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}`)}
+  ${card(`<h2>Links</h2>${link('warn', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}<hr class="split">${link('dollar', 'Donate')}`)}
   ${card(`<h2>Tags</h2><div class="tags loose">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div>`)}
-  ${card(`<h2>Creators</h2>${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role], n) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}${n ? '' : icon('crown', 16)}</b><span>${role}</span></div></div>`).join('')}`)}
+  ${card(`<h2>Creators</h2><div class="need">${image('f-pack.webp')}<div><b class="group">Fabulously Optimized</b><span class="team">${icon('building', 14)}Organization</span></div></div><hr class="split">${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role]) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}</b><span>${role}</span></div></div>`).join('')}`)}
   ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>BSD-3-Clause</a></p></div><div class="fact">${icon('calendar', 16)}Published 4 years ago</div><div class="fact">${icon('commit', 16)}Updated 5 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
   ${card(`<h2>Tools</h2>${link('terminal', 'Copy Ferium command', 'copy')}${link('code', 'Create embed with Modfolio')}`, 'project-cards')}
   <div class="edit off-able" data-of="sidebar-layout">Edit cards</div>

@@ -369,6 +369,11 @@
   opacity: 1;
 }
 
+.mapp .window[data-page="home"] [data-to="home"] .i,
+.mapp .window:not([data-page="home"]) [data-to="discover"] .i {
+  filter: drop-shadow(0 0 8px #000);
+}
+
 .mapp .to::after {
   content: "";
   position: absolute;
@@ -649,6 +654,10 @@
   box-shadow: 0 5px 8px #00000008, 0 2px 4px #00000008;
 }
 
+.mapp .window[data-base="light"] .tabs {
+  box-shadow: none;
+}
+
 .mapp .tabs > * {
   padding-inline: 13px;
   border-radius: 10px;
@@ -891,6 +900,15 @@
   color: var(--t3);
 }
 
+.mapp .news .go {
+  width: fit-content;
+  height: 36px;
+  gap: 6px;
+  margin: 0 auto;
+  padding-inline: 10px;
+  border-radius: 12px;
+}
+
 .mapp .fade {
   position: absolute;
   inset: auto 0 0;
@@ -938,12 +956,14 @@
 .mapp .slot {
   position: absolute;
   inset: auto 0 -1px auto;
-  width: 336px;
+  width: 335px;
   height: 280px;
+  overflow: hidden;
 }
 
 .mapp .slot img {
   width: 336px;
+  margin-left: -0.5px;
   height: 280px;
 }
 
@@ -1372,6 +1392,35 @@
   line-height: 24px;
   white-space: normal;
 }
+.mapp .video {
+  position: relative;
+  width: 480px;
+  height: 360px;
+  margin-top: 16px;
+  padding-block: 45px;
+  background: #000;
+}
+.mapp .video img {
+  width: 480px;
+  height: 270px;
+  object-fit: cover;
+  opacity: 0.6;
+}
+.mapp .video .i {
+  position: absolute;
+  inset: calc(50% - 32px) auto auto calc(50% - 32px);
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  padding: 18px 16px 18px 20px;
+  border-radius: 50%;
+  background: #000000a6;
+  fill: #fff;
+  stroke: none;
+}
+.mapp .story .video + p {
+  margin-top: 16px;
+}
 .mapp .badges {
   display: flex;
   gap: 4px;
@@ -1514,11 +1563,11 @@
 .mapp .chip .name i {
   display: grid;
   place-items: center;
-  width: 29px;
+  width: 28px;
   height: 26px;
   border-left: 1px solid var(--line);
   color: var(--t3);
-  margin: 0 -9px 0 8px;
+  margin: 0 -8px 0 8px;
 }
 
 .mapp .cards section {
@@ -1528,6 +1577,11 @@
 
 .mapp .cards section > hr {
   inset: auto 0 0;
+}
+
+.mapp .cards .split {
+  position: static;
+  margin: 14px 0 2px;
 }
 
 .mapp .cards h2 {
@@ -1585,8 +1639,8 @@
   color: var(--t2);
 }
 
-.mapp .need b .i {
-  color: var(--orange);
+.mapp .need .group {
+  font-weight: 500;
 }
 
 .mapp .need span {
@@ -1594,6 +1648,12 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--t3);
+}
+
+.mapp .need .team {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .mapp .show-graph {
