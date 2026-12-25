@@ -359,6 +359,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .draw .key{white-space:nowrap}
   .draw .row{min-width:min(220px,100%)}
   .foot{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .foot .frame{flex-direction:column;align-items:center;text-align:center}
+  .foot ul{justify-content:center}
+  .foot p{text-wrap:balance}
 }
 @media (max-width:699px),(max-width:1199px) and (orientation:landscape){
   .app[data-crop] .mapp{border-radius:8px}
@@ -411,9 +414,10 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .last-mark{width:56px}
   .last-get :is(a,button){padding:12px 9px;font-size:15px;white-space:normal}
   .foot{padding-top:14px}
-  .foot ul{gap:0 16px}
+  .foot ul{gap:0 12px}
 }
 @media (max-width:359px){
+  .foot ul{gap:0 7px;font-size:13px}
   .draw{grid-template-columns:auto}
 }
 @media (min-width:700px) and (max-width:1199px){
