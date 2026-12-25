@@ -7,7 +7,7 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 | Path | Content |
 |---|---|
 | `crates/` | Rust: the installer and the hook per platform |
-| `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/` |
+| `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`) and `modules/`: `own/` (written by us), `extras/` (ported from `modrinth-extras`), `shared/` (our helpers for both) |
 | `scripts/` | Building the program |
 | `docs/` | How it works (`DESIGN.md`), the pictures of the readme (`images/`) and the website (`site/`) |
 | `.github/` | Issue forms, security policy, the pull request template and one workflow that puts `docs/site/` online. Every check and build runs locally |
@@ -31,6 +31,7 @@ Treat every tracked file as published.
 - No code comments, except one line where removing it would let someone break something critical that no name or test can express.
 - A module must fail closed: when its anchor in the app is missing or changed, it skips itself and reports that, and the app keeps running as shipped for that feature.
 - Every module is independent: its own on/off switch, its own anchors, no shared state with another module.
+- A feature of our own goes into `web/modules/own/<id>`, a port from `modrinth-extras` into `web/modules/extras/<id>` with its lines in `NOTICE`. The two never import from each other; the build stops when they do.
 - No resident process: no service, scheduled task, login item, file watcher or tray helper. Our code runs inside the app's own process, or as a short-lived process when the user starts the app or when an update is installed.
 - After the app updates itself, the next start detects that the copy is unpatched or changed and re-applies, automatically or after asking, as the user set it. This holds for every start route: shortcut, `modrinth://` link, `.mrpack` file, the updater's relaunch.
 - Modifying the app's own program files is allowed. The user can always return to the stock app.

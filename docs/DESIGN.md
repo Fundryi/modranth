@@ -74,7 +74,8 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 ## Modules
 
 ```text
-web/modules/<id>/
+web/modules/own/<id>/      written for Modranth
+web/modules/extras/<id>/   ported from modrinth-extras, listed in NOTICE
   manifest.json   what the module is and what it relies on
   about.json      what the page says about it
   preview.svg     the picture on the page, with and without the feature
@@ -82,7 +83,9 @@ web/modules/<id>/
   *.css           styles
 ```
 
-A new module also needs its imports and one line in `web/loader/src/modules.ts`, and a place in the list `ORDER` there, which holds the groups of the page. Without a place it appears at the end of "Extras". Shared helpers without state are in `web/modules/shared`. The build checks the first three files.
+A new module also needs its imports and one line in `web/loader/src/modules.ts`, and a place in the list `ORDER` there, which holds the groups of the page. Without a place it appears at the end of "Extras". The build checks the first three files.
+
+`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers without state for both are in `web/modules/shared`, helpers ported from modrinth-extras in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
 
 ### Manifest
 
@@ -124,7 +127,7 @@ Command names, text ids, component names, paths and readable class names survive
 
 ### Example
 
-`web/modules/news` hides the news cards by answering the request for the feed with an empty list. Shortened:
+`web/modules/own/news` hides the news cards by answering the request for the feed with an empty list. Shortened:
 
 ```json
 "strategies": [{

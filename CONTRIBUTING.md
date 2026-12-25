@@ -8,7 +8,9 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 
 | Folder | What is in it |
 |---|---|
-| `web/modules/` | One folder per feature. Most changes happen here. |
+| `web/modules/own/` | Features written for Modranth, one folder each |
+| `web/modules/extras/` | Features taken over from [modrinth-extras](https://github.com/creeperkatze/modrinth-extras), one folder each |
+| `web/modules/shared/` | Small helpers for both |
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
@@ -44,13 +46,17 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
 
 ## Add a feature
 
-1. Make a folder `web/modules/<id>/`. `web/modules/news` is a small one to start from.
+1. Make a folder `web/modules/own/<id>/`. `web/modules/own/news` is a small one to start from.
 2. `manifest.json` says what the feature needs from the app, `about.json` what the Modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
 3. `index.ts` has the code.
 4. Add the imports and one line to `web/loader/src/modules.ts`, and the id to a group in the list `ORDER` in the same file.
 5. `preview.svg` shows the feature: one drawing, 720 x 280, with a group `<id>-with` and a group `<id>-without`. Start every `id` in it with the name of the feature, use the colors of the page such as `var(--m-text)`, and draw everything yourself. You can leave the picture for last: without it the page shows none.
 
-`npm run build` checks these files and tells you what is missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
+**Taking something over from modrinth-extras?** Then the folder is `web/modules/extras/<id>/`, and every file with code from there gets an entry in [NOTICE](NOTICE): our file, the file it comes from, the date and what you changed. Helpers taken over from there go into `web/modules/extras/shared/`.
+
+`own` and `extras` never import from each other, so an update from modrinth-extras cannot break our own features. What both need goes into `web/modules/shared/`, written by us. An id can exist only once.
+
+`npm run build` checks all this and tells you what is wrong or missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
 
 ## Build the program
 
