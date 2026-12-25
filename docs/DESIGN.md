@@ -64,7 +64,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 The button above the settings gear opens a page at `/modranth`, a route that the loader adds to the app's own router (`ui/place.ts`). If that does not work, the same content opens as a layer above the app's page.
 
-`ui/panel.ts` is the contract between loader and page: a model to draw and the actions behind the controls. `ui/page.ts` is the frame, `ui/page-css.ts` all looks. Switches take effect after a reload, options marked `live` at once. A module with `startsLive` also switches on at once: it goes through steps 4 to 6 above by itself. If its check fails, it stays off, without a reload.
+`ui/panel.ts` is the contract between loader and page: a model to draw and the actions behind the controls. `ui/page.ts` is the frame, `ui/page-css.ts` all looks. Switches take effect after a reload, options marked `live` at once. A module with `startsLive` also switches on and off at once: on, it goes through steps 4 to 6 above by itself, and if its check fails, it stays off, without a reload; off, everything it set up is undone. The starting points "Default" and "Default, with ads" leave the module `themes` as it is, "Everything off" also sets its theme back to the one of the app.
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
@@ -91,7 +91,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `id`, `title` | `id` is the folder name; the title is the name on the page |
 | `description` | One sentence for readers of the source |
 | `default` | `on` or `off` |
-| `startsLive` | `true` when the module can be switched on in the running app: only for modules that need nothing before the page is drawn and that leave no trace when cleaned up |
+| `startsLive` | `true` when the module can be switched on and off in the running app: only for modules that need nothing before the page is drawn and that leave no trace when cleaned up |
 | `verifiedOn` | App versions the module was seen working on |
 | `options` | Settings of kind `toggle` (the default), `choice` or `colour`. All but `toggle` need an own `optionsView`, see `themes` |
 | `clientCalls`, `clientRequests` | Every request the module may make with the user's login |

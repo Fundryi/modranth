@@ -47,6 +47,10 @@ interface ModuleState {
   offText: string
 }
 
+function freshState(entry: ModuleEntry, enabled: boolean): ModuleState {
+  return { entry, enabled, registered: [], broken: new Map(), owners: new Map(), checks: null, active: null, unavailable: null, off: null, offText: SKIPPED_TEXT }
+}
+
 function info(summary: unknown): void {
   try {
     console.info('[modranth]', JSON.stringify(summary))
@@ -132,22 +136,11 @@ function run(win: Window, rawFacts: unknown): void {
       showNotice(noticeContent())
     }, LATE_NOTICE_MS)
   }
-  const states: ModuleState[] = modules.map((entry) => ({
-    entry: { ...entry, manifest: withChosenStrategies(entry.manifest, settings.options) },
-    enabled: settings.modules[entry.manifest.id] ?? false,
-    registered: [],
-    broken: new Map(),
-    owners: new Map(),
-    checks: null,
-    active: null,
-    unavailable: null,
-    off: null,
-    offText: SKIPPED_TEXT,
-  }))
+  const states = modules.map((entry) => freshState({ ...entry, manifest: withChosenStrategies(entry.manifest, settings.options) }, settings.modules[entry.manifest.id] ?? false))
   let services: Services | null = null
   let nav: NavEntry | null = null
   let signedOut = false
-  let startLive = (_state: ModuleState) => {}
+  let switchLive = () => {}
 
   const reload = () => win.location.reload()
 
@@ -223,8 +216,7 @@ function run(win: Window, rawFacts: unknown): void {
     setModule(id, on) {
       wanted.modules[id] = on
       store.set(moduleKey(id), on ? 'on' : 'off')
-      const state = states.find((s) => s.entry.manifest.id === id)
-      if (on && state?.entry.manifest.startsLive && !state.enabled) startLive(state)
+      switchLive()
     },
     setOption(module, option, value) {
       const key = `${module}:${option}`
@@ -665,7 +657,7 @@ function run(win: Window, rawFacts: unknown): void {
     showNotice(noticeContent())
     refreshUi()
     info(summary())
-    startLive = (state) => {
+    const startLive = (state: ModuleState) => {
       state.enabled = true
       register(state, registrationPlan(state.entry.manifest, cache?.modules[state.entry.manifest.id]))
       checkAnchors([state])
@@ -673,6 +665,19 @@ function run(win: Window, rawFacts: unknown): void {
         .catch((e) => turnOff(state, 'live start failed: ' + message(e), ERROR_TEXT))
         .finally(refreshUi)
     }
+    switchLive = () => {
+      for (const [at, state] of states.entries()) {
+        const { id, startsLive } = state.entry.manifest
+        if (!startsLive || wanted.modules[id] === state.enabled) continue
+        if (state.enabled) {
+          states[at] = freshState(state.entry, false)
+          for (const owner of state.owners.values()) dispose(owner)
+          state.owners.clear()
+          refreshUi()
+        } else startLive(state)
+      }
+    }
+    switchLive()
   }
 
   vue.onMounted(() => {

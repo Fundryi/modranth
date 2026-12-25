@@ -1,5 +1,6 @@
 import type { Preset } from '../api.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
+import type { OptionValue } from '../settings.ts'
 import { hasProblem, SKIPPED_TEXT } from '../status.ts'
 import { el } from './dom.ts'
 import type { PanelActions, PanelModel, PanelModule } from './panel.ts'
@@ -13,12 +14,14 @@ const FEW_THEMES = ['none', 'nord', 'dracula', 'gruvbox-dark', 'catppuccin-mocha
 const ALWAYS_SHOWN = 4
 
 const STARTS: Array<{ preset: Preset; title: string; text: string }> = [
-  { preset: 'no-ads', title: 'Default', text: 'No ads, offers or news. Most extras are on.' },
+  { preset: 'no-ads', title: 'Default', text: 'No ads, offers, surveys or news. Most extras are on.' },
   { preset: 'keep-ads', title: 'Default, with ads', text: 'The same, but the ads stay. They pay mod authors too.' },
-  { preset: 'nothing', title: 'Everything off', text: 'The app as Modrinth ships it. You switch on what you want.' },
+  { preset: 'nothing', title: 'Everything off', text: 'The app stays as it is. You switch on what you want.' },
 ]
 
 const KEEP_ADS_ON_LINUX = 'The same for now. The app has no paid ads on Linux.'
+
+const optionOf = (model: PanelModel, id: string) => model.modules.find((m) => m.id === THEMES)?.options.find((o) => o.spec.id === id)?.value
 
 const switches = (count: number) => (count === 1 ? '1 switch' : `${count} switches`)
 
@@ -53,7 +56,9 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   const notRunning = troubleCard(doc)
   const problems = troubleCard(doc)
 
-  let undo: { preset: Preset; before: Map<string, boolean> } | null = null
+  let undo: { preset: Preset; before: Map<string, boolean>; themeBefore: OptionValue | undefined; themeAfter: string } | null = null
+  const sets = (preset: Preset, id: string) => id !== THEMES || preset === 'nothing'
+  const themeState = (model: PanelModel) => `${model.modules.find((m) => m.id === THEMES)?.on} ${optionOf(model, 'theme')}`
   const changed = (model: PanelModel) => model.modules.filter((m) => undo?.before.has(m.id) && undo.before.get(m.id) !== m.on)
   const starts = STARTS.map(({ preset, title, text }) => {
     const hasNoAds = preset === 'keep-ads' && os === 'linux'
@@ -63,9 +68,12 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       class: 'start',
       attrs: { type: 'button', role: 'radio' },
       onClick() {
-        const before = undo?.before ?? new Map(actions.model().modules.map((m) => [m.id, m.on]))
-        for (const module of actions.model().modules) if (module.on !== startsOn(preset, module.id)) actions.setModule(module.id, !module.on)
-        undo = { preset, before }
+        const model = actions.model()
+        const before = undo?.before ?? new Map(model.modules.map((m) => [m.id, m.on]))
+        const themeBefore = undo ? undo.themeBefore : optionOf(model, 'theme')
+        for (const module of model.modules) if (sets(preset, module.id) && module.on !== startsOn(preset, module.id)) actions.setModule(module.id, !module.on)
+        if (preset === 'nothing') actions.setOption(THEMES, 'theme', 'none')
+        undo = { preset, before, themeBefore, themeAfter: themeState(actions.model()) }
         refresh()
       },
     }, [
@@ -81,8 +89,9 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   chooseWithArrows(startBox, starts.map((s) => s.node))
   const lineText = el(doc, 'span')
   const back = button(doc, 'Undo', () => {
-    const { before } = undo ?? {}
+    const { before, themeBefore } = undo ?? {}
     undo = null
+    if (themeBefore !== undefined && themeBefore !== optionOf(actions.model(), 'theme')) actions.setOption(THEMES, 'theme', themeBefore)
     for (const module of actions.model().modules) {
       const was = before?.get(module.id)
       if (was !== undefined && was !== module.on) actions.setModule(module.id, was)
@@ -95,7 +104,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   const choices = first.modules.find((m) => m.id === THEMES)?.options.flatMap((o) => (o.spec.id === 'theme' && o.spec.kind === 'choice' ? o.spec.choices : [])) ?? []
   const tiles = FEW_THEMES.flatMap((value) => choices.find((c) => c.value === value) ?? []).map((choice) => themeTile(doc, choice, () => {
     actions.setOption(THEMES, 'theme', choice.value)
-    actions.setModule(THEMES, true)
+    actions.setModule(THEMES, choice.value !== 'none' || optionOf(actions.model(), 'accent') !== '')
     refresh()
   }))
   const tileBox = el(doc, 'div', { class: 'tiles one', attrs: { role: 'radiogroup', 'aria-label': 'Theme' } }, tiles.map((t) => t.button))
@@ -156,15 +165,15 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       const parts = 'It is running, but something did not go as planned. Parts of it may be missing.'
       problems.show(trouble(model.modules.filter((m) => m.on && hasProblem(m.run)), (name) => `${name} on, with a problem`, parts, 'They are running, but something did not go as planned. Parts of them may be missing.'))
 
-      const now = starts.find((s) => model.modules.every((m) => m.on === startsOn(s.preset, m.id)))
-      if (undo && (undo.preset !== now?.preset || changed(model).length === 0)) undo = null
+      const now = starts.find((s) => model.modules.every((m) => !sets(s.preset, m.id) || m.on === startsOn(s.preset, m.id)))
+      if (undo && (undo.preset !== now?.preset || undo.themeAfter !== themeState(model) || changed(model).length === 0)) undo = null
       setChosen(starts.map((s) => s.node), now?.node)
       back.hidden = undo === null
-      setText(lineText, undo ? `“${now?.title}” changed ${switches(changed(model).length)}.` : now ? '' : `Your own setup. A starting point sets all ${model.modules.length} switches, and you can undo it.`)
+      setText(lineText, undo ? `“${now?.title}” changed ${switches(changed(model).length)}.` : now ? '' : 'Your own setup. A starting point sets the switches for you, and you can undo it.')
       line.hidden = lineText.textContent === ''
 
       const module = model.modules.find((m) => m.id === THEMES)
-      const theme = module?.options.find((o) => o.spec.id === 'theme')?.value
+      const theme = optionOf(model, 'theme')
       const at = tiles.findIndex((t) => t.value === theme)
       const buttons = tiles.map((t) => t.button)
       setChosen(buttons, buttons[at], at < ALWAYS_SHOWN ? buttons[at] : buttons[0])
