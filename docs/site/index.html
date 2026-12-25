@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Modranth - Modrinth App without ads</title>
+<title>Modranth - Modrinth App without ads, for free</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com/repos/Fundryi/modranth; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Modranth is a free add-on that removes the ads from the Modrinth App. It also adds 39 themes, quick search and a dependency graph. For Windows, Linux and macOS.">
@@ -13,8 +13,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Modranth">
 <meta property="og:url" content="https://modranth.fundryi.de/">
-<meta property="og:title" content="The Modrinth App without the ads">
-<meta property="og:description" content="Modranth is an add-on, not a fork. You keep the Modrinth App you have, and every feature has its own switch.">
+<meta property="og:title" content="The Modrinth App without the ads, for free">
+<meta property="og:description" content="Modranth is a free add-on, not a fork. No payment, no subscription, no account. You keep the Modrinth App you have, and every feature has its own switch.">
 <meta property="og:image" content="https://modranth.fundryi.de/images/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -52,7 +52,7 @@
       "@type": "SoftwareApplication",
       "@id": "https://modranth.fundryi.de/#app",
       "name": "Modranth",
-      "description": "An add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds themes, quick search and a dependency graph. Not made by Modrinth.",
+      "description": "A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds themes, quick search and a dependency graph. Not made by Modrinth.",
       "url": "https://modranth.fundryi.de/",
       "image": "https://modranth.fundryi.de/images/share.png",
       "screenshot": "https://modranth.fundryi.de/images/app.webp",
@@ -91,7 +91,7 @@
   <div class="intro">
     <div class="say">
       <h1>The Modrinth App without the ads</h1>
-      <p class="lead">Modranth is an add-on, not a fork. You keep the app you have, and Modranth stays when the app updates itself.</p>
+      <p class="lead"><b>Free: no payment, no subscription, no account.</b> An add-on, not a fork. You keep your app, and Modranth stays when it updates.</p>
     </div>
     <div class="get">
       <ul id="get">
@@ -113,23 +113,28 @@
       <div class="app" id="app" role="img" aria-label="A copy of the Modrinth App. The switches next to it change it the way Modranth does."></div>
     </div>
 
-    <p class="status" aria-live="polite"><span id="status">These are Modranth's switches. Flip one and watch the app.</span></p>
+    <p class="status" aria-live="polite"><span id="status">These are Modranth's switches. Flip one and watch the app.</span><button type="button" id="graph" hidden>Show the graph</button></p>
     </div>
 
-    <div class="rail" role="group" aria-label="The switches of Modranth">
+    <div class="rail" role="group" aria-label="The switches of Modranth" data-tab="ads">
+      <div class="kinds" role="group" aria-label="Kinds of switches">
+        <button type="button" data-tab="ads" aria-pressed="true">Ads</button>
+        <button type="button" data-tab="look" aria-pressed="false">Look</button>
+        <button type="button" data-tab="more" aria-pressed="false">Extras</button>
+      </div>
       <div class="starts" role="group" aria-label="Starting points">
         <button type="button" data-start="default" aria-pressed="false" title="Default">Default</button>
         <button type="button" data-start="ads" aria-pressed="false" title="Default, with ads">With ads</button>
         <button type="button" data-start="off" aria-pressed="true" title="Everything off">Everything off</button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-ads">
+      <div class="group" role="group" aria-labelledby="g-ads" data-tab="ads">
         <p class="label" id="g-ads">Ads and offers</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="ads"><span>Remove ads</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="plus-upsell"><span>Remove Modrinth+</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="hosting-promo"><span>Remove Hosting</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="news"><span>Remove news</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-look">
+      <div class="group" role="group" aria-labelledby="g-look" data-tab="look">
         <p class="label" id="g-look">Look</p>
         <div class="themes" role="radiogroup" aria-label="Theme">
           <button type="button" role="radio" aria-checked="true" data-theme="app" title="App theme"></button>
@@ -142,12 +147,12 @@
         <p class="theme-name"><span id="theme-name">App theme</span><span>6 of 39 themes</span></p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="gallery-background"><span>Gallery image</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-project">
+      <div class="group" role="group" aria-labelledby="g-project" data-tab="more">
         <p class="label" id="g-project">Project pages</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="dependencies"><span>Dependencies</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="activity"><span>Release activity</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-extras">
+      <div class="group" role="group" aria-labelledby="g-extras" data-tab="more">
         <p class="label" id="g-extras">Extras</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="quick-search"><span>Quick search</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="snow"><span>Snowfall</span><i></i></button>
@@ -157,7 +162,7 @@
 
   <div class="under pane">
     <p>The app here is a copy, drawn for this page (<a href="NOTICE.txt">credits</a>). Nothing you flip changes your computer. The real one is in <a href="demo.mp4">this film</a>, 12 seconds without sound.</p>
-    <p>Modranth has 16 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod's code.</p>
+    <p>Modranth has 16 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod's code. Several extras and most color themes are based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze, a browser extension for the Modrinth website. Thank you for it.</p>
   </div>
 </div></section>
 
@@ -315,7 +320,8 @@
   <svg class="last-mark" viewBox="0 0 140 132" aria-hidden="true"><path d="M9 12H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 21a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM131 57H49.618a30 30 0 0 1 0 18H131a9 9 0 0 0 0-18zM0 66a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM9 102H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 111a21 21 0 1 1 42 0a21 21 0 1 1-42 0z"/></svg>
   <div class="last-say">
     <h2>The Modrinth App without the ads</h2>
-    <p>Free and open source. Not made by Modrinth.</p>
+    <p><b>Free: no payment, no subscription, no account.</b> You do not need Modrinth+ for it. Open source, and not made by Modrinth.</p>
+    <p class="where">Modranth is for Windows, Linux and macOS.</p>
   </div>
   <ul class="last-get">
     <li><a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe">Windows</a></li>
@@ -328,7 +334,7 @@
 </main>
 
 <footer class="foot"><div class="frame">
-  <p>Modranth is not made by, connected to or endorsed by Modrinth.</p>
+  <p>Modranth is not made by, connected to or endorsed by Modrinth. Several extras and most color themes are based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze (AGPL-3.0).</p>
   <p class="by">With <span class="heart" role="img" aria-label="love">&#9829;&#65038;</span> by <a href="https://github.com/Fundryi" rel="author">Lynter</a></p>
   <ul>
     <li><a href="https://github.com/Fundryi/modranth">Source</a></li>

@@ -1,7 +1,13 @@
 {
-  const first = document.querySelector('#get a').getAttribute('href')
-  document.querySelector(`.last-get a[href="${first}"]`).parentElement.classList.add('mine')
-  document.querySelector('.last-get .mine a').prepend(document.querySelector('#get .pre').textContent)
+  const send = document.querySelector('#get .send')
+  if (send) {
+    document.querySelector('.last-get').prepend(send.cloneNode(true))
+    document.querySelector('.last-get .send').classList.add('mine')
+  } else {
+    const first = document.querySelector('#get a').getAttribute('href')
+    document.querySelector(`.last-get a[href="${first}"]`).parentElement.classList.add('mine')
+    document.querySelector('.last-get .mine a').prepend(document.querySelector('#get .pre').textContent)
+  }
 
   const themes = {
     app: ['App theme', '#27292e', '#ffffff', '#1bd96a'],
@@ -35,23 +41,32 @@
   const panel = document.getElementById('try')
   const status = document.getElementById('status')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const phone = matchMedia('(max-width: 699px)')
+  const small = matchMedia('(max-width: 699px), (max-width: 1199px) and (orientation: landscape)')
   const switches = all('.sw')
   const tiles = all('.themes button')
   let touched = false
   let touring = false
 
   const crop = () => {
-    if (phone.matches) place.dataset.crop = 'sidebar'
+    if (small.matches) place.dataset.crop = 'zoom'
     else delete place.dataset.crop
   }
   crop()
-  phone.addEventListener('change', crop)
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.({ first: () => still.matches || app.warm() }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
-  for (const part of all('[data-scene]')) if (window.createWorld?.scenes[part.dataset.scene]) world.mount(part, part.dataset.scene)
+  const world = window.createWorld?.({ first: () => still.matches || app.warm(), bursts: () => !small.matches }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
+  const mounted = new Set()
+  const mount = () => {
+    for (const part of all('[data-scene]')) {
+      const art = part.querySelector('.art')
+      if (mounted.has(part) || !window.createWorld?.scenes[part.dataset.scene] || (art && !art.offsetHeight)) continue
+      mounted.add(part)
+      world.mount(part, part.dataset.scene)
+    }
+  }
+  mount()
+  matchMedia('(max-width: 699px)').addEventListener('change', mount)
   const stacked = matchMedia('(max-width: 1199px)')
   const clear = () => world.keepClear(all(stacked.matches ? '.stick, .rail, .pane' : '.stage, .status, .rail, .pane'))
   clear()
@@ -59,7 +74,7 @@
 
   let flown = -Infinity
   place.addEventListener('burst', ({ detail: { ad, away, colors } }) => {
-    if (phone.matches || (!away && performance.now() - flown > 1850)) return
+    if (small.matches || (!away && performance.now() - flown > 1850)) return
     if (away) flown = performance.now()
     const { left, top, width, height } = ad.getBoundingClientRect()
     world.burst({ left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away)
@@ -70,6 +85,19 @@
     status.classList.remove('new')
     requestAnimationFrame(() => status.classList.add('new'))
   }
+  const graphKey = document.getElementById('graph')
+  const offer = () => {
+    const { features, graph } = app.state()
+    graphKey.hidden = !small.matches || !(graph || features.includes('dependencies'))
+    graphKey.textContent = graph ? 'Close the graph' : 'Show the graph'
+  }
+  place.addEventListener('change', offer)
+  graphKey.addEventListener('click', () => app.graph(!app.state().graph))
+  small.addEventListener('change', () => {
+    crop()
+    app.fit()
+    offer()
+  })
   const show = () => {
     const { features, theme } = app.state()
     for (const b of switches) b.setAttribute('aria-checked', features.includes(b.dataset.key))
@@ -108,7 +136,7 @@
     for (const s of switches) app.set(s.dataset.key, starts[b.dataset.start].includes(s.dataset.key))
     show()
     say(startSays[b.dataset.start])
-    if (!b.closest('.rail')) panel.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' })
+    if (!b.closest('.rail')) panel.scrollIntoView({ block: panel.offsetHeight > innerHeight - 48 ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' })
   })
   tiles.forEach((b, n) => {
     const [name, back, front, accent] = themes[b.dataset.theme]
@@ -122,7 +150,7 @@
       show()
       say(b.dataset.theme === 'app' ? "The app's own colors. Themes are off until you pick one." : `${name}. The whole app changes color, and there are 39 themes.`)
     })
-    b.addEventListener('pointerenter', app.prepare)
+    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && app.prepare())
     b.addEventListener('focus', app.prepare)
     b.addEventListener('keydown', (e) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
@@ -176,6 +204,26 @@
     b.textContent = done ? 'Copied' : 'Press Cmd+C'
     setTimeout(() => (b.textContent = 'Copy'), 2000)
   })
+  const rail = document.querySelector('.rail')
+  const kinds = all('.kinds button')
+  const kind = (name) => {
+    rail.dataset.tab = name
+    for (const k of kinds) k.setAttribute('aria-pressed', k.dataset.tab === name)
+  }
+  for (const b of kinds) b.addEventListener('click', () => kind(b.dataset.tab))
+  const address = document.querySelector('link[rel=canonical]').href
+  for (const b of all('.send button')) {
+    const label = b.lastChild
+    const said = label.data
+    let reset = 0
+    b.addEventListener('click', async () => {
+      if (navigator.share && await navigator.share({ title: document.title, url: address }).then(() => true, (e) => e.name === 'AbortError')) return
+      const done = await Promise.resolve(navigator.clipboard?.writeText(address)).then(() => !!navigator.clipboard, () => false)
+      label.data = done ? 'Copied' : new URL(address).host
+      clearTimeout(reset)
+      reset = setTimeout(() => (label.data = said), done ? 2000 : 8000)
+    })
+  }
   const github = document.querySelector('.gh')
   const starsKey = 'modranth:stars'
   const starsKept = 5 * 60e3
@@ -234,7 +282,10 @@
       const r = (e.querySelector('i') ?? e).getBoundingClientRect()
       return [r.left - from.left + r.width * 0.55, r.top - from.top + r.height * 0.55]
     }
+    const more = wide.matches ? 0 : 500
     const go = async (e) => {
+      const own = e.closest('.rail .group')?.dataset.tab
+      if (own && own !== rail.dataset.tab) kind(own)
       const to = spot(e)
       const time = Math.min(420, 190 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.45)
       hand.animate([at, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: time, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' })
@@ -252,6 +303,9 @@
       if (over) return
       const r = tile.getBoundingClientRect()
       const from = [r.left + r.width / 2, r.top + r.height / 2]
+      const reach = wide.matches ? 1 : place.clientWidth / 870
+      dx *= reach
+      dy *= reach
       const home = at
       const send = (type, x, y) => node.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y }))
       for (const move of hand.getAnimations()) move.cancel()
@@ -272,7 +326,7 @@
       if (!over) await go(switches.find((b) => b.dataset.key === key))
       if (over) return
       flip(key, on)
-      await wait(time)
+      await wait(time + more)
       return true
     }
     const wear = async (id, time) => {
@@ -284,12 +338,16 @@
       app.theme(id)
       show()
       say(id === 'app' ? "Back to the app's own colors." : `${themes[id][0]}. There are 39 themes.`)
-      await wait(time)
+      await wait(time + more)
     }
     hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
     hand.classList.add('on')
     app.lay()
     await wait(260)
+    if (more) {
+      app.look('ads')
+      await wait(1500)
+    }
     await turn('ads', 1250)
     await turn('plus-upsell', 420)
     await turn('hosting-promo', 750)
@@ -323,17 +381,29 @@
     setTimeout(() => hand.remove(), 400)
     live.setAttribute('aria-live', 'polite')
   }
+  const watched = (element, time) => new Promise((done) => {
+    let timer = 0
+    const eye = new IntersectionObserver(([entry]) => {
+      clearTimeout(timer)
+      if (entry.intersectionRatio >= 0.75) timer = setTimeout(() => {
+        eye.disconnect()
+        done()
+      }, time)
+    }, { threshold: 0.75 })
+    eye.observe(element)
+  })
   const begin = async () => {
     await Promise.all([pause(1100), Promise.race([world.ready, pause(4000)])])
     if (still.matches) return
     await pause(700)
     while (document.hidden) await new Promise((seen) => document.addEventListener('visibilitychange', seen, { once: true }))
     const r = panel.getBoundingClientRect()
-    if (!touched) {
-      if (r.bottom < 120 || r.top > innerHeight - 120) switches[0].classList.add('nudge')
-      else if (wide.matches) await tour()
-      else flip('ads', true)
-    }
+    if (touched) return
+    if (!wide.matches) {
+      await watched(place, 1200)
+      if (!touched && !still.matches) await tour()
+    } else if (r.bottom < 120 || r.top > innerHeight - 120) switches[0].classList.add('nudge')
+    else await tour()
   }
   if (document.readyState === 'complete') begin()
   else addEventListener('load', begin, { once: true })
