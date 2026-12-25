@@ -21,7 +21,7 @@
   const starts = { default: ['ads', ...most], ads: most, off: [] }
   const startSays = {
     default: 'Default: no ads, offers or news. Most extras are on.',
-    ads: 'Default, with ads: the same, but the ads stay. They pay mod authors too.',
+    ads: 'Default, with ads: the same, but the ads stay.',
     off: 'Everything off: the app as Modrinth ships it, plus one button for Modranth.',
   }
   const says = {
@@ -35,6 +35,8 @@
     'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
     snow: ['It snows.', 'It stopped snowing.'],
   }
+  const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
+  const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
 
   const all = (selector) => [...document.querySelectorAll(selector)]
   const place = document.getElementById('app')
@@ -99,7 +101,10 @@
     graphKey.textContent = graph ? 'Close the graph' : 'Show the graph'
   }
   place.addEventListener('change', offer)
-  graphKey.addEventListener('click', () => app.graph(!app.state().graph))
+  graphKey.addEventListener('click', () => {
+    app.graph(!app.state().graph)
+    say(app.state().graph ? graphSays : says.dependencies[0])
+  })
   small.addEventListener('change', () => {
     crop()
     app.fit()
@@ -121,7 +126,7 @@
   const flip = (key, on) => {
     app.set(key, on)
     show()
-    say(key === 'plus-upsell' && on && app.state().features.includes('ads') ? 'The upgrade link already went with the ad.' : says[key][on ? 0 : 1])
+    say((key === 'plus-upsell' && app.state().features.includes('ads') ? linkSays : says[key])[on ? 0 : 1])
   }
 
   const near = () => {
@@ -369,7 +374,7 @@
       await go(app.part('.show-graph'))
       if (!over) {
         app.graph()
-        say('All 46 mods in the pack, and what needs what. You can move them.')
+        say(graphSays)
         await wait(1100)
         if (!over) await pull(app.node('Sodium'), 150, 105, 850)
         await wait(1000)
