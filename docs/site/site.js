@@ -54,7 +54,7 @@
       document.querySelector('.rail').append(presets)
     } else {
       delete place.dataset.crop
-      document.querySelector('.kinds').after(presets)
+      document.querySelector('.rail .kinds').after(presets)
     }
   }
   crop()
