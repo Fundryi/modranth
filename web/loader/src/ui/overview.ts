@@ -11,7 +11,6 @@ export type StartsOn = (preset: Preset, module: string) => boolean
 
 const THEMES = 'themes'
 const FEW_THEMES = ['none', 'nord', 'dracula', 'gruvbox-dark', 'catppuccin-mocha', 'cherry-grove']
-const ALWAYS_SHOWN = 4
 
 const STARTS: Array<{ preset: Preset; title: string; text: string }> = [
   { preset: 'no-ads', title: 'Default', text: 'No ads, offers, surveys or news. Most extras are on.' },
@@ -103,8 +102,10 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
 
   const choices = first.modules.find((m) => m.id === THEMES)?.options.flatMap((o) => (o.spec.id === 'theme' && o.spec.kind === 'choice' ? o.spec.choices : [])) ?? []
   const tiles = FEW_THEMES.flatMap((value) => choices.find((c) => c.value === value) ?? []).map((choice) => themeTile(doc, choice, () => {
+    const model = actions.model()
+    const hasAccent = model.modules.find((m) => m.id === THEMES)?.on === true && optionOf(model, 'accent') !== ''
     actions.setOption(THEMES, 'theme', choice.value)
-    actions.setModule(THEMES, choice.value !== 'none' || optionOf(actions.model(), 'accent') !== '')
+    actions.setModule(THEMES, choice.value !== 'none' || hasAccent)
     refresh()
   }))
   const tileBox = el(doc, 'div', { class: 'tiles one', attrs: { role: 'radiogroup', 'aria-label': 'Theme' } }, tiles.map((t) => t.button))
@@ -173,10 +174,10 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       line.hidden = lineText.textContent === ''
 
       const module = model.modules.find((m) => m.id === THEMES)
-      const theme = optionOf(model, 'theme')
+      const theme = module?.on ? optionOf(model, 'theme') : 'none'
       const at = tiles.findIndex((t) => t.value === theme)
       const buttons = tiles.map((t) => t.button)
-      setChosen(buttons, buttons[at], at < ALWAYS_SHOWN ? buttons[at] : buttons[0])
+      setChosen(buttons, buttons[at])
       for (const tile of tiles) if (tile.value === 'none') colourAppTile(tile, theme !== 'none')
       themesOff.hidden = module?.on !== false
 

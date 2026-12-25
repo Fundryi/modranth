@@ -19,6 +19,8 @@ interface Results {
   update(model: PanelModel): void
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+
 export function createResults(doc: Document, { modules, features, open, toggle, clear }: ResultsSpec): Results {
   const rows = modules.map((module) => {
     const about = features[module.id]?.about
@@ -26,7 +28,7 @@ export function createResults(doc: Document, { modules, features, open, toggle, 
     return {
       id: module.id,
       control,
-      words: [module.title, about?.short, about?.what, about?.where, about?.words, about?.login ? 'login account sign in' : '', ...module.options.map((o) => o.spec.title)].join(' ').toLowerCase().replaceAll('’', "'"),
+      words: plain([module.title, about?.short, about?.what, about?.where, about?.words, about?.login ? 'login account sign in' : '', ...module.options.map((o) => o.spec.title)].join(' ')),
       element: el(doc, 'div', { class: 'hit' }, [el(doc, 'div', { class: 'words' }, [button(doc, module.title, () => open(module.id), 'open'), el(doc, 'p', { class: 'quiet', text: about?.what ?? '' })]), control]),
     }
   })
@@ -37,7 +39,7 @@ export function createResults(doc: Document, { modules, features, open, toggle, 
     element: el(doc, 'div', { class: 'inner' }, [el(doc, 'header', { class: 'head', attrs: { 'aria-live': 'polite' } }, [heading]), hits, none]),
     heading,
     find(query) {
-      const words = query.toLowerCase().replaceAll('’', "'").split(/\s+/)
+      const words = plain(query).split(/\s+/)
       const found = rows.filter((r) => words.every((w) => r.words.includes(w)))
       for (const row of rows) row.element.hidden = !found.includes(row)
       setText(heading, found.length === 0 ? `Nothing matches “${query}”` : `${found.length} ${found.length === 1 ? 'feature matches' : 'features match'} “${query}”`)
