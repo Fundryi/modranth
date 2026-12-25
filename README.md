@@ -205,7 +205,7 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
-Modranth compares every update with the SHA-256 checksum in the same GitHub release and refuses a file that does not match. That catches damaged downloads. It does not protect you if someone takes over our GitHub account, because the updates come from there. If you would rather decide each time, switch off "Update Modranth automatically". Only the command for macOS checks your first download too. With every other way, take it from the right place.
+Modranth compares every update with the SHA-256 checksum in the same GitHub release and refuses a file that does not match. That catches damaged downloads. It does not protect you if someone takes over our GitHub account, because the updates come from there. If you would rather decide each time, switch off "Update Modranth automatically". The install commands check your first download too. If you download the file yourself, take it from the right place.
 
 The command for macOS also skips Apple's check of downloaded programs, which Modranth cannot pass without a paid Apple account.
 

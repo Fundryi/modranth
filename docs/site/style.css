@@ -293,7 +293,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .last-get :is(a,button):active{transform:translateY(1px)}
 .last-get svg{display:inline-block;vertical-align:-3px;margin-right:10px;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .phone #get li:nth-child(2)::before{content:"Runs on "}
-.phone .last-get{grid-template-columns:repeat(3,1fr)}
+.phone .last-get,html:not(.js) .last-get{grid-template-columns:repeat(3,1fr)}
 .where,.kinds{display:none}
 .phone .where{display:block}
 .foot{position:relative;padding:14px 0;background:var(--bg);border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
@@ -358,7 +358,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .draw{max-width:100%}
   .draw .key{white-space:nowrap}
   .draw .row{min-width:min(220px,100%)}
-  .foot{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .foot{padding:14px 0 calc(6px + env(safe-area-inset-bottom))}
   .foot .frame{flex-direction:column;align-items:center;text-align:center}
   .foot ul{justify-content:center}
   .foot p{text-wrap:balance}
@@ -413,7 +413,6 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .sec .pane{margin-inline:-9px}
   .last-mark{width:56px}
   .last-get :is(a,button){padding:12px 9px;font-size:15px;white-space:normal}
-  .foot{padding-top:14px}
   .foot ul{gap:0 12px}
 }
 @media (max-width:359px){

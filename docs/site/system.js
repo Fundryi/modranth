@@ -12,8 +12,13 @@ const system = phone || /CrOS/.test(about)
 root.classList.toggle('linux', system === 'linux')
 if (system === 'linux') {
   root.classList.toggle('arm', /aarch64|arm/i.test(about))
-  navigator.userAgentData?.getHighEntropyValues(['architecture']).then(({ architecture }) => architecture === 'arm' && root.classList.add('arm'), () => {})
+  navigator.userAgentData?.getHighEntropyValues(['architecture']).then(({ architecture }) => {
+    if (architecture !== 'arm') return
+    root.classList.add('arm')
+    root.dispatchEvent(new Event('arm'))
+  }, () => {})
 }
+root.dataset.system = system
 root.dataset.guide = { '#windows': 'windows', '#linux': 'linux', '#mac': 'macos' }[location.hash] ?? system
 const list = document.getElementById('get')
 if (phone) {

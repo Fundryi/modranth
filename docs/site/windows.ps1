@@ -1,4 +1,5 @@
 & {
+  Set-StrictMode -Off
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   $from = 'https://github.com/Fundryi/modranth/releases/latest/download'

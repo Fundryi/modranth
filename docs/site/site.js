@@ -217,7 +217,10 @@
   }
   pick(root.dataset.guide ?? 'windows')
   tabs.forEach((t, n) => {
-    t.addEventListener('click', () => pick(t.dataset.guide))
+    t.addEventListener('click', () => {
+      cancel()
+      pick(t.dataset.guide)
+    })
     t.addEventListener('keydown', (e) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
       if (!step) return
@@ -228,8 +231,17 @@
     })
   })
   const guide = document.querySelector('.guide')
+  const files = document.querySelector('.files')
+  const armFirst = () => root.classList.contains('arm') && files.prepend(files.querySelector('.arm64'))
+  armFirst()
+  root.addEventListener('arm', armFirst)
   let arrival = 0
   let leave = none
+  const cancel = () => {
+    arrival++
+    leave()
+  }
+  guide.addEventListener('change', cancel)
   const settled = (top) => new Promise((done) => {
     const began = performance.now()
     let [last, same] = [scrollY, 0]
@@ -291,6 +303,8 @@
     arrive(document.getElementById(a.hash.slice(1)).dataset.guide)
   })
   addEventListener('hashchange', () => {
+    cancel()
+    if (!location.hash) return pick(root.dataset.system)
     const named = document.getElementById(location.hash.slice(1))
     if (!named?.matches('.system')) return
     pick(named.dataset.guide)
