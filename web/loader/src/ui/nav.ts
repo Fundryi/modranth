@@ -48,7 +48,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
   dot.style.cssText = 'position:absolute;top:-4px;right:-4px;width:6px;height:6px;border-radius:50%;background:var(--color-orange,#ffa347)'
   dot.hidden = true
   const glyph = el(doc, 'span', {}, [
-    icon(doc, 20, [
+    icon(doc, 24, [
       ['path', { fill: 'currentColor', stroke: 'none', d: 'M3 4H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM21 11H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 18H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z' }],
     ]),
     dot,
