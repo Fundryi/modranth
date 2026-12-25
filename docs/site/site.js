@@ -357,10 +357,21 @@
       }
       send('pointerup', from[0] + dx, from[1] + dy)
     }
+    const tells = {
+      ads: 'And the ad is gone.',
+      'plus-upsell': 'No upgrade link.',
+      'hosting-promo': 'No Hosting button.',
+      'gallery-background': "The project's picture, faded.",
+      dependencies: 'What the project needs.',
+      activity: 'A chart of its releases.',
+      'quick-search': 'Quick search. Ctrl K or Cmd K opens it.',
+    }
     const turn = async (key, time, on = true) => {
       if (!over) await go(switches.find((b) => b.dataset.key === key))
       if (over) return
       flip(key, on)
+      const line = on ? tells[key] : 'Your turn. Flip any switch.'
+      if (line) say(line)
       await wait(time + more)
       return true
     }
@@ -383,8 +394,8 @@
       app.look('ads')
       await wait(1500)
     }
+    await turn('plus-upsell', 700)
     await turn('ads', 1250)
-    await turn('plus-upsell', 420)
     await turn('hosting-promo', 750)
     app.ahead()
     await turn('news', 1050)
@@ -405,11 +416,11 @@
       await wait(450)
     }
     await turn('activity', 900)
-    const opened = await turn('quick-search', 2300)
+    const opened = await turn('quick-search', 2050)
     if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)
       show()
-    } else await turn('quick-search', 350, false)
+    } else await turn('quick-search', 180, false)
     removeEventListener('click', chosen)
     left.disconnect()
     touring = false

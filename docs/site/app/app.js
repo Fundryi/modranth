@@ -776,7 +776,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       tell()
     }
 
-    const spots = { ads: [760, 475, 520], 'plus-upsell': [760, 475, 520], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [760, 200, 520], activity: [520, 60, 440], 'quick-search': [260, 60, 760], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], 'gallery-background': [52, 36, 900], dependencies: [760, 200, 520], activity: [520, 60, 440], 'quick-search': [260, 60, 760], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
       if (String(to) === String(camera)) return false
