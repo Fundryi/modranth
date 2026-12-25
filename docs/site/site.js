@@ -95,15 +95,22 @@
     requestAnimationFrame(() => status.classList.add('new'))
   }
   const graphKey = document.getElementById('graph')
+  const deskKey = document.getElementById('graph-key')
   const offer = () => {
     const { features, graph } = app.state()
-    graphKey.hidden = !small.matches || !(graph || features.includes('dependencies'))
-    graphKey.textContent = graph ? 'Close the graph' : 'Show the graph'
+    deskKey.hidden = !(graph || features.includes('dependencies'))
+    graphKey.hidden = !small.matches || deskKey.hidden
+    graphKey.textContent = deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
   }
   place.addEventListener('change', offer)
   graphKey.addEventListener('click', () => {
     app.graph(!app.state().graph)
     say(app.state().graph ? graphSays : says.dependencies[0])
+  })
+  deskKey.addEventListener('click', () => {
+    const { graph } = app.state()
+    app.graph(!graph)
+    if (graph) deskKey.previousElementSibling.focus()
   })
   small.addEventListener('change', () => {
     crop()
@@ -175,9 +182,13 @@
       next.click()
     })
   })
+  const seen = () => {
+    const { top, bottom } = place.getBoundingClientRect()
+    return bottom > 120 && top < innerHeight - 120
+  }
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') app.close()
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && app.state().features.includes('quick-search')) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && app.state().features.includes('quick-search') && seen()) {
       e.preventDefault()
       app.search(true)
     }
@@ -288,7 +299,7 @@
       rest = done
       setTimeout(done, ms)
     })
-    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph') && halt()
+    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph, #graph-key') && halt()
     addEventListener('click', chosen)
     touring = true
     const spot = (e) => {
