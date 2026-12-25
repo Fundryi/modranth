@@ -2,6 +2,17 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.1.1
+
+### Better
+
+- **Themes come off at once.** "Everything off" also takes the color theme off, and switching themes off no longer needs a reload. Snowfall switches without a reload too.
+- **"Default" and "Default, with ads" keep the theme you picked.** Until now they switched it off.
+- **Switches that are off are easy to see**, in the app's own colors and in all 39 themes. They have the same shape as on the website, and the knob gives way when you press it.
+- **Quick search and the dependency graph close softly** instead of vanishing, and the release chart draws itself in. If your system is set to reduce motion, nothing moves.
+- With the keyboard you now see which theme tile you are on.
+- The Modranth window, the app and the website now use the same words for the three starting points.
+
 ## 1.1.0
 
 Released: 2026-12-24
