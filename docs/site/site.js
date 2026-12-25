@@ -301,6 +301,16 @@
     })
     const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph, #graph-key') && halt()
     addEventListener('click', chosen)
+    const left = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) return
+      halt()
+      app.look(null)
+      if (app.state().theme === 'app') return
+      app.theme('app')
+      show()
+      say("Back to the app's own colors.")
+    })
+    left.observe(panel)
     touring = true
     const spot = (e) => {
       const from = panel.getBoundingClientRect()
@@ -401,6 +411,7 @@
       show()
     } else await turn('quick-search', 350, false)
     removeEventListener('click', chosen)
+    left.disconnect()
     touring = false
     hand.classList.remove('on')
     setTimeout(() => hand.remove(), 400)
