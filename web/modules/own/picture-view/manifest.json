@@ -14,10 +14,11 @@
       "usesInternals": true,
       "stylesheet": "picture-view.css",
       "anchors": [
-        {
-          "kind": "route",
-          "path": "/browse/:projectType"
-        }
+        { "kind": "route", "path": "/browse/:projectType" },
+        { "kind": "i18n", "id": "browse.change-display-mode" },
+        { "kind": "text", "value": "search mt-2 [overflow-anchor:none]", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "grid grid-project-list", "chunk": "ProjectCardList" },
+        { "kind": "text", "value": "aspect-[2/1]", "chunk": "ProjectCardList" }
       ]
     }
   ]

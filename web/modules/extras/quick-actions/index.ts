@@ -7,7 +7,7 @@ import { strings } from './strings.ts'
 
 const CARDS = '.search .smart-clickable:has(> .project-card-container)'
 const CARD_BODIES = '.search .project-card-container'
-const ACTIONS = '.grid-project-card-list__actions > .flex.gap-2'
+const ACTIONS = '.grid-project-card-list__actions > .flex.gap-2, .p-4.grow > .shrink-0 > .flex.gap-2'
 const COLLECTIONS_PAGE = 'https://modrinth.com/dashboard/collections'
 
 interface Tip {
