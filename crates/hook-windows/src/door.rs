@@ -2,9 +2,10 @@ use std::ffi::c_void;
 use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 use std::{fs, io, mem, thread};
 
-use hook_core::FromPage;
+use hook_core::{FromPage, Keys, Place};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -17,6 +18,7 @@ use crate::pipe::{Pipe, Signal};
 use crate::{com, log};
 
 const WINDOW_CLASS: &str = "modranth-ai";
+const PAUSE_AFTER_FAILURE: Duration = Duration::from_secs(1);
 
 static DOOR: Mutex<Option<Door>> = Mutex::new(None);
 
@@ -91,12 +93,21 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
     match word {
         FromPage::Answer(ticket, answer) => hook_core::answered(ticket, answer),
         FromPage::Open => {
-            if hook_core::ai_is_on(&folder) && !unsafe { open(&folder, webview) } {
+            let on = hook_core::ai_is_on(&folder);
+            if !on || !unsafe { open(&folder, webview) } {
                 close(&folder);
             }
+            if !on {
+                unsafe { run_script(webview, &hook_core::ai_answer(false)) };
+            }
         }
-        FromPage::Turn(wanted) => {
-            let on = hook_core::turn_ai(&folder, wanted) && unsafe { open(&folder, webview) };
+        FromPage::Turn(false) => {
+            let on = hook_core::turn_ai(&folder, false);
+            close(&folder);
+            unsafe { run_script(webview, &hook_core::ai_answer(on)) };
+        }
+        FromPage::Turn(true) => {
+            let on = hook_core::turn_ai(&folder, true) && unsafe { open(&folder, webview) };
             if !on {
                 hook_core::turn_ai(&folder, false);
                 close(&folder);
@@ -107,12 +118,13 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
 }
 
 unsafe fn open(folder: &Path, webview: *mut c_void) -> bool {
-    hook_core::page_restarted();
     unsafe { com::add_ref(webview) };
     let page = Arc::new(Page(webview));
     let mut door = door();
     if let Some(door) = door.as_mut() {
         door.page = page;
+        door.scripts.clear();
+        hook_core::page_restarted();
         return true;
     }
     match listen(folder, page) {
@@ -131,30 +143,48 @@ fn listen(folder: &Path, page: Arc<Page>) -> io::Result<Door> {
     let closed = Arc::new(Signal::new()?);
     let window = Window::create()?;
     let name = format!(r"\\.\pipe\modranth-{}", hook_core::new_secret());
-    let secret = hook_core::new_secret();
+    let keys = Arc::new(Keys::new());
     let first = Pipe::create(&name, true, &closed)?;
-    fs::write(hook_core::door_file(folder), format!("{name}\n{secret}\n"))?;
+    fs::write(hook_core::door_file(folder), keys.door_text(&name))?;
     let door = Door {
         page,
         window,
         scripts: Vec::new(),
         closed: Arc::clone(&closed),
     };
-    thread::Builder::new().spawn(move || wait_for_guests(first, &name, &secret, &closed))?;
+    thread::Builder::new().spawn(move || wait_for_guests(first, &name, &keys, &closed))?;
     Ok(door)
 }
 
-fn wait_for_guests(mut waiting: Pipe, name: &str, secret: &str, closed: &Arc<Signal>) {
-    while let Ok(came) = waiting.wait_for_guest() {
-        let Ok(next) = Pipe::create(name, false, closed) else {
-            return;
+fn wait_for_guests(mut waiting: Pipe, name: &str, keys: &Arc<Keys>, closed: &Arc<Signal>) {
+    loop {
+        let came = waiting.wait_for_guest();
+        let pause = if came.is_ok() {
+            Duration::ZERO
+        } else {
+            PAUSE_AFTER_FAILURE
         };
-        let mut guest = mem::replace(&mut waiting, next);
-        if came {
-            let secret = secret.to_owned();
-            let _ = thread::Builder::new()
-                .spawn(move || hook_core::serve(&mut guest, &secret, &run_in_page));
+        if closed.comes_within(pause) {
+            return;
         }
+        let next = loop {
+            match Pipe::create(name, false, closed) {
+                Ok(next) => break next,
+                Err(_) if closed.comes_within(PAUSE_AFTER_FAILURE) => return,
+                Err(_) => {}
+            }
+        };
+        let guest = mem::replace(&mut waiting, next);
+        if !matches!(came, Ok(true)) {
+            continue;
+        }
+        let Some(place) = Place::take() else {
+            continue;
+        };
+        let (keys, closed) = (Arc::clone(keys), Arc::clone(closed));
+        let _ = thread::Builder::new().spawn(move || {
+            hook_core::serve(guest, place, &keys, &|script| run_in_page(&closed, script));
+        });
     }
 }
 
@@ -167,8 +197,11 @@ fn close(folder: &Path) {
     hook_core::page_restarted();
 }
 
-fn run_in_page(script: &str) {
+fn run_in_page(closed: &Arc<Signal>, script: &str) {
     let is_sent = door().as_mut().is_some_and(|door| {
+        if !Arc::ptr_eq(&door.closed, closed) {
+            return false;
+        }
         door.scripts.push(script.to_owned());
         unsafe { PostMessageW(door.window.0, WM_APP, 0, 0) != 0 }
     });

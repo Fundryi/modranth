@@ -24,8 +24,9 @@ pub unsafe fn listen(manager: Object, channel: &'static Channel) -> Option<()> {
     });
     let receiver = NonNull::new((*receiver)? as *mut c_void)?;
     unsafe {
+        let worlds = objc::class(c"WKContentWorld")?;
         let name = objc::string(OWN_WORLD)?;
-        let world = objc::call(objc::class(c"WKContentWorld")?, c"worldWithName:", name);
+        let world = objc::call(worlds, c"worldWithName:", name);
         objc::release(name);
         let world = world?;
         let source = objc::string(channel.forward)?;

@@ -1,6 +1,6 @@
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int};
 use std::fs::{self, OpenOptions, Permissions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -10,12 +10,12 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::{
-    AI_FOLDER, BUNDLE_FILE, FromPage, HELPER_ARG, Outcome, PROGRAM_FILE, SELF_UPDATE_COMMAND,
-    SELF_UPDATE_DELAY, SkipReason, ai_answer, ai_is_on, answered, door_file, from_page,
-    is_for_hook, log_start, log_step, new_secret, page_restarted, safe_start_requested,
+    AI_FOLDER, BUNDLE_FILE, FromPage, Guest, HELPER_ARG, Keys, Outcome, PROGRAM_FILE, Place,
+    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, ai_answer, ai_is_on, answered, door_file,
+    from_page, is_for_hook, log_start, log_step, page_restarted, safe_start_requested,
     self_update_is_due, serve, turn_ai,
 };
 
@@ -26,8 +26,47 @@ static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
 static DOOR: Mutex<Option<Door>> = Mutex::new(None);
 
 struct Door {
-    secret: String,
+    keys: Arc<Keys>,
     guests: Vec<Arc<UnixStream>>,
+}
+
+struct Visit {
+    stream: Arc<UnixStream>,
+    until: Instant,
+}
+
+impl Visit {
+    fn time_left(&self) -> io::Result<Option<Duration>> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        Ok(Some(left))
+    }
+}
+
+impl Guest for Visit {
+    fn give_up_after(&mut self, limit: Duration) {
+        self.until = Instant::now() + limit;
+    }
+}
+
+impl Read for Visit {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.stream.set_read_timeout(self.time_left()?)?;
+        (&*self.stream).read(buffer)
+    }
+}
+
+impl Write for Visit {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.stream.set_write_timeout(self.time_left()?)?;
+        (&*self.stream).write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 pub fn is_active() -> bool {
@@ -146,8 +185,15 @@ pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&
         Some(FromPage::Open) if ai_is_on(folder) => {
             open();
         }
+        Some(FromPage::Open) => {
+            close_door(folder);
+            run_in_page(&ai_answer(false));
+        }
         Some(FromPage::Turn(true)) => {
-            let on = turn_ai(folder, true) && (open() || turn_ai(folder, false));
+            let on = turn_ai(folder, true) && open();
+            if !on {
+                turn_ai(folder, false);
+            }
             run_in_page(&ai_answer(on));
         }
         Some(FromPage::Turn(false)) => {
@@ -156,7 +202,7 @@ pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&
             run_in_page(&ai_answer(on));
         }
         Some(FromPage::Answer(ticket, answer)) => answered(ticket, answer),
-        Some(FromPage::Open) | None => {}
+        None => {}
     }
 }
 
@@ -185,25 +231,25 @@ fn listen(folder: &Path, run_in_page: fn(&str)) -> io::Result<Door> {
     let _ = fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket)?;
     fs::set_permissions(&socket, Permissions::from_mode(0o600))?;
-    let secret = new_secret();
+    let keys = Arc::new(Keys::new());
     OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(&file)?
-        .write_all(format!("{}\n{secret}\n", socket.display()).as_bytes())?;
+        .write_all(keys.door_text(&socket.display().to_string()).as_bytes())?;
     let door = Door {
-        secret: secret.clone(),
+        keys: Arc::clone(&keys),
         guests: Vec::new(),
     };
-    thread::Builder::new().spawn(move || welcome(&listener, &secret, run_in_page))?;
+    thread::Builder::new().spawn(move || welcome(&listener, &keys, run_in_page))?;
     Ok(door)
 }
 
-fn welcome(listener: &UnixListener, secret: &str, run_in_page: fn(&str)) {
+fn welcome(listener: &UnixListener, keys: &Arc<Keys>, run_in_page: fn(&str)) {
     for guest in listener.incoming() {
         let mut door = door();
-        let Some(open) = door.as_mut().filter(|door| door.secret == secret) else {
+        let Some(open) = door.as_mut().filter(|door| Arc::ptr_eq(&door.keys, keys)) else {
             return;
         };
         let Ok(guest) = guest else {
@@ -211,11 +257,18 @@ fn welcome(listener: &UnixListener, secret: &str, run_in_page: fn(&str)) {
             thread::sleep(PAUSE_AFTER_FAILED_ACCEPT);
             continue;
         };
+        let Some(place) = Place::take() else {
+            continue;
+        };
         let guest = Arc::new(guest);
         open.guests.push(Arc::clone(&guest));
-        let secret = secret.to_owned();
+        let keys = Arc::clone(keys);
         let served = thread::Builder::new().spawn(move || {
-            serve(&mut &*guest, &secret, &run_in_page);
+            let visit = Visit {
+                stream: Arc::clone(&guest),
+                until: Instant::now(),
+            };
+            serve(visit, place, &keys, &run_in_page);
             if let Some(open) = self::door().as_mut() {
                 open.guests.retain(|one| !Arc::ptr_eq(one, &guest));
             }
@@ -233,7 +286,7 @@ fn close_door(folder: &Path) {
     if let Some(open) = open {
         let _ = UnixStream::connect(&socket);
         for guest in open.guests {
-            let _ = guest.shutdown(Shutdown::Read);
+            let _ = guest.shutdown(Shutdown::Both);
         }
     }
     let _ = fs::remove_file(socket);

@@ -3,7 +3,9 @@ use std::mem::{size_of, zeroed};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+use hook_core::Guest;
 use windows_sys::Win32::Foundation::{
     ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE, LocalFree,
     WAIT_OBJECT_0,
@@ -23,6 +25,7 @@ use windows_sys::Win32::System::Pipes::{
 };
 use windows_sys::Win32::System::Threading::{
     CreateEventW, GetCurrentProcess, INFINITE, OpenProcessToken, SetEvent, WaitForMultipleObjects,
+    WaitForSingleObject,
 };
 use windows_sys::core::BOOL;
 
@@ -45,12 +48,23 @@ impl Signal {
     pub fn give(&self) {
         unsafe { SetEvent(self.0.as_raw_handle()) };
     }
+
+    pub fn comes_within(&self, limit: Duration) -> bool {
+        unsafe { WaitForSingleObject(self.0.as_raw_handle(), millis(limit)) == WAIT_OBJECT_0 }
+    }
 }
 
 pub struct Pipe {
     handle: OwnedHandle,
     done: Signal,
     closed: Arc<Signal>,
+    until: Option<Instant>,
+}
+
+impl Guest for Pipe {
+    fn give_up_after(&mut self, limit: Duration) {
+        self.until = Some(Instant::now() + limit);
+    }
 }
 
 impl Pipe {
@@ -96,6 +110,7 @@ impl Pipe {
                 handle: OwnedHandle::from_raw_handle(handle),
                 done,
                 closed: Arc::clone(closed),
+                until: None,
             })
         }
     }
@@ -124,8 +139,10 @@ impl Pipe {
                     return Err(error);
                 }
             }
-            let is_done =
-                WaitForMultipleObjects(2, events.as_ptr(), 0, INFINITE) == WAIT_OBJECT_0 + 1;
+            let limit = self.until.map_or(INFINITE, |until| {
+                millis(until.saturating_duration_since(Instant::now()))
+            });
+            let is_done = WaitForMultipleObjects(2, events.as_ptr(), 0, limit) == WAIT_OBJECT_0 + 1;
             if !is_done {
                 CancelIoEx(pipe, &work);
             }
@@ -160,6 +177,10 @@ impl Write for Pipe {
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
+}
+
+fn millis(time: Duration) -> u32 {
+    u32::try_from(time.as_millis()).unwrap_or(INFINITE)
 }
 
 fn own_sid() -> io::Result<String> {

@@ -17,6 +17,9 @@ const MESSAGE_START: &str = r#"["modranth:ai","#;
 const QUESTION_LIMIT: u64 = 64 * 1024;
 const GUEST_LIMIT: usize = 16;
 const ANSWER_LIMIT: Duration = Duration::from_secs(120);
+const FIRST_LINE_LIMIT: Duration = Duration::from_secs(10);
+const IDLE_LIMIT: Duration = Duration::from_secs(300);
+const TAKE_LIMIT: Duration = Duration::from_secs(30);
 const NO_ANSWER: &str = r#"{"error":{"code":"LOST","message":"The Modrinth App did not answer."}}"#;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,6 +27,44 @@ pub enum FromPage<'a> {
     Open,
     Turn(bool),
     Answer(u64, &'a str),
+}
+
+pub trait Guest: Read + Write {
+    fn give_up_after(&mut self, limit: Duration);
+}
+
+pub struct Place;
+
+impl Place {
+    pub fn take() -> Option<Self> {
+        let place = Self;
+        (GUESTS.fetch_add(1, Ordering::AcqRel) < GUEST_LIMIT).then_some(place)
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        GUESTS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+pub struct Keys {
+    secret: String,
+    greeting: String,
+}
+
+impl Keys {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        Self {
+            secret: new_secret(),
+            greeting: new_secret(),
+        }
+    }
+
+    pub fn door_text(&self, address: &str) -> String {
+        format!("{address}\n{}\n{}\n", self.secret, self.greeting)
+    }
 }
 
 #[derive(Default)]
@@ -92,23 +133,22 @@ pub fn page_restarted() {
     questions().waiting.clear();
 }
 
-pub fn serve(guest: &mut (impl Read + Write), secret: &str, run_in_page: &dyn Fn(&str)) {
-    if GUESTS.fetch_add(1, Ordering::AcqRel) < GUEST_LIMIT {
-        let _ = talk(guest, secret, run_in_page);
-    }
-    GUESTS.fetch_sub(1, Ordering::AcqRel);
+pub fn serve(guest: impl Guest, _place: Place, keys: &Keys, run_in_page: &dyn Fn(&str)) {
+    let _ = talk(guest, keys, run_in_page);
 }
 
-fn talk(
-    guest: &mut (impl Read + Write),
-    secret: &str,
-    run_in_page: &dyn Fn(&str),
-) -> io::Result<()> {
+fn talk(mut guest: impl Guest, keys: &Keys, run_in_page: &dyn Fn(&str)) -> io::Result<()> {
+    guest.give_up_after(FIRST_LINE_LIMIT);
+    guest.write_all(format!("{}\n", keys.greeting).as_bytes())?;
     let mut guest = BufReader::new(guest);
-    if next_line(&mut guest)?.as_deref() != Some(secret) {
+    if next_line(&mut guest)?.as_ref() != Some(&keys.secret) {
         return Ok(());
     }
-    while let Some(question) = next_line(&mut guest)? {
+    loop {
+        guest.get_mut().give_up_after(IDLE_LIMIT);
+        let Some(question) = next_line(&mut guest)? else {
+            return Ok(());
+        };
         let (ticket, answer) = {
             let (sender, answer) = channel();
             let mut questions = questions();
@@ -124,11 +164,11 @@ fn talk(
         let answer = answer.recv_timeout(ANSWER_LIMIT);
         questions().waiting.remove(&ticket);
         let guest = guest.get_mut();
+        guest.give_up_after(TAKE_LIMIT);
         guest.write_all(answer.as_deref().unwrap_or(NO_ANSWER).as_bytes())?;
         guest.write_all(b"\n")?;
         guest.flush()?;
     }
-    Ok(())
 }
 
 fn next_line(guest: &mut impl BufRead) -> io::Result<Option<String>> {

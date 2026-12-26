@@ -10,6 +10,7 @@ use crate::com::{self, Handler, HandlerVtbl};
 use crate::{auto_update, door, hook};
 
 const APP_PAGE: &str = "http://tauri.localhost/";
+const OUR_WORDS: &str = r#"["modranth:"#;
 
 type MessageFn = unsafe extern "system" fn(*mut c_void, *mut c_void, *mut c_void) -> HRESULT;
 type AddMessageReceivedFn =
@@ -47,13 +48,15 @@ unsafe extern "system" fn message_received(
     message: *mut c_void,
 ) -> HRESULT {
     unsafe {
-        if webview.is_null()
-            || message.is_null()
+        if webview.is_null() || message.is_null() {
+            return S_OK;
+        }
+        let json = text(message, com::SLOT_MESSAGE_JSON);
+        if !json.starts_with(OUR_WORDS)
             || !text(message, com::SLOT_MESSAGE_SOURCE).starts_with(APP_PAGE)
         {
             return S_OK;
         }
-        let json = text(message, com::SLOT_MESSAGE_JSON);
         if let Some(from_page) = hook_core::from_page(&json) {
             door::heard(webview, from_page);
         } else {

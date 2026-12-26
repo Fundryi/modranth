@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
+use std::time::Duration;
 
 use hook_core::{BUNDLE_FILE, ai_is_on, door_file};
 use serde_json::{Value, json};
@@ -8,6 +9,7 @@ use serde_json::{Value, json};
 use crate::Trouble;
 
 const QUESTION_LIMIT: usize = 64 * 1024;
+const GREETING_LIMIT: Duration = Duration::from_secs(2);
 
 pub fn ask(home: &Path, what: &str, with: Value) -> Result<Value, Trouble> {
     let question = json!({"do": what, "with": with}).to_string();
@@ -54,10 +56,18 @@ fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
         });
     }
     let door = fs::read_to_string(door_file(home)).map_err(|_| closed())?;
-    let (address, secret) = door.split_once('\n').ok_or_else(closed)?;
+    let mut lines = door.split_inclusive('\n');
+    let (Some(address), Some(secret), Some(greeting)) = (lines.next(), lines.next(), lines.next())
+    else {
+        return Err(closed());
+    };
     let mut door = open(address.trim_end()).map_err(|_| closed())?;
-    door.write_all(format!("{}\n", secret.trim_end()).as_bytes())
-        .map_err(|_| closed())?;
+    let mut greeted = vec![0; greeting.len()];
+    read_greeting(&mut door, &mut greeted).map_err(|_| closed())?;
+    if greeted != greeting.as_bytes() {
+        return Err(closed());
+    }
+    door.write_all(secret.as_bytes()).map_err(|_| closed())?;
     Ok(BufReader::new(door))
 }
 
@@ -65,7 +75,6 @@ fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
 fn open(address: &str) -> io::Result<fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::thread::sleep;
-    use std::time::Duration;
 
     const PIPE_BUSY: i32 = 231;
     const ANONYMOUS: u32 = 0;
@@ -81,6 +90,43 @@ fn open(address: &str) -> io::Result<fs::File> {
         }
     }
     options.open(address)
+}
+
+#[cfg(windows)]
+fn read_greeting(door: &mut fs::File, greeting: &mut [u8]) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+    use std::thread::sleep;
+    use std::time::Instant;
+
+    use windows_sys::Win32::System::Pipes::PeekNamedPipe;
+
+    const PAUSE: Duration = Duration::from_millis(1);
+
+    let until = Instant::now() + GREETING_LIMIT;
+    loop {
+        let mut arrived = 0;
+        let pipe = door.as_raw_handle();
+        let is_there =
+            unsafe { PeekNamedPipe(pipe, null_mut(), 0, null_mut(), &mut arrived, null_mut()) };
+        if is_there == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if arrived as usize >= greeting.len() {
+            return door.read_exact(greeting);
+        }
+        if Instant::now() >= until {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        sleep(PAUSE);
+    }
+}
+
+#[cfg(unix)]
+fn read_greeting(door: &mut std::os::unix::net::UnixStream, greeting: &mut [u8]) -> io::Result<()> {
+    door.set_read_timeout(Some(GREETING_LIMIT))?;
+    door.read_exact(greeting)?;
+    door.set_read_timeout(None)
 }
 
 #[cfg(unix)]
