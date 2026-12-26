@@ -88,6 +88,8 @@ impl Host for Computer {
     fn open_app(&self) -> Result<(), String> {
         platform::check_user()
             .and_then(|()| commands::start_app(&self.options))
-            .map_err(|failure| failure.message)
+            .map_err(|failure| {
+                format!("{} Ask the user to open the Modrinth App.", failure.message)
+            })
     }
 }

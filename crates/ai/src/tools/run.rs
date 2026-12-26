@@ -172,7 +172,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
 
 fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {
     let mut say = if state == "menu" {
-        "The game reached the main menu and stays open."
+        "The game reached the main menu."
     } else {
         "The game runs and is quiet. No known sign of the main menu, so ask the user whether it is there."
     }
@@ -186,6 +186,8 @@ fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {
             }
             Err(trouble) => data["not_closed"] = json!(trouble.message),
         }
+    } else {
+        say.push_str(" It stays open.");
     }
     Ok(Answer { say, data })
 }
