@@ -27,7 +27,10 @@ export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
   if (!manager.managed?.value) return own
   if (manager.target.value.kind !== 'instance') return null
   const pack = api.contentQuery<Item[]>(['linkedModpackContent', manager.persistKey])
-  return Array.isArray(pack) ? [...own, ...pack] : null
+  const all = api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', manager.persistKey])?.contentItems
+  if (!Array.isArray(pack) || !Array.isArray(all)) return null
+  const listed = new Set(own.map((item) => item.file_name))
+  return [...own, ...all.filter((item) => !listed.has(item.file_name)), ...pack]
 }
 
 export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {

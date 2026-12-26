@@ -1,7 +1,7 @@
 {
   "short": "Unused libraries",
   "inText": "the check for unused libraries",
-  "what": "Shows how many of your mods need a library, and which libraries are left over from mods you removed.",
+  "what": "Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them.",
   "where": "In the mod list of an instance",
   "network": "What your mods need, from Modrinth.",
   "login": false,

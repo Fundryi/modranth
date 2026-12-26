@@ -1,0 +1,15 @@
+.modranth-tag.modranth-libraries-tag{flex:0 1 auto;min-width:0;margin-left:.25rem;line-height:1.25rem;cursor:default}
+:has(>.modranth-libraries-tag)>a{flex-shrink:100000;min-width:3rem}
+.modranth-dot.modranth-libraries-dot{background:var(--color-secondary)}
+.modranth-button.small.modranth-libraries-close{width:2rem;padding:0}
+.modranth-libraries-tip{max-width:24rem;overflow-wrap:anywhere;line-height:1.4}
+.modranth-libraries-intro{padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);line-height:1.5;overflow-wrap:anywhere}
+.modranth-libraries-intro p{margin:.5rem 0 0}
+.modranth-libraries-entry{cursor:pointer}
+.modranth-libraries-entry .grow{display:flex;flex-direction:column;line-height:1.4}
+.modranth-libraries-entry .grow>:last-child{font-size:.875rem}
+.modranth-window .modranth-libraries-entry input{display:flex;flex:none;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;min-height:0;margin:0;padding:0;border:1px solid var(--surface-5);border-radius:.375rem;background:var(--surface-4);box-shadow:none;appearance:none;cursor:pointer}
+.modranth-window .modranth-libraries-entry input:checked{border-color:var(--color-brand);background:var(--color-brand)}
+.modranth-libraries-entry input:checked::after{content:'';width:.3125rem;height:.625rem;margin-top:-.125rem;border:solid var(--color-accent-contrast);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.modranth-window .modranth-libraries-entry input:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
+.modranth-libraries-hint{line-height:1.4}
