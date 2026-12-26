@@ -19,7 +19,7 @@ export interface PanelOption {
 }
 
 export interface PanelModel {
-  versions: string
+  versions: { own: string; loader: string | null; app: string }
   status: StatusLine
   checked: string | null
   readable: boolean

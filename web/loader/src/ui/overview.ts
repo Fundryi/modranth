@@ -1,33 +1,65 @@
 import type { Preset } from '../api.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import type { OptionValue } from '../settings.ts'
-import { hasProblem, SKIPPED_TEXT } from '../status.ts'
+import { hasProblem, type OffReason } from '../status.ts'
+import { defineTexts, forIntl } from '../texts.ts'
 import { el } from './dom.ts'
 import type { PanelActions, PanelModel, PanelModule } from './panel.ts'
-import { button, chooseWithArrows, firstSentence, glyph, pictureOf, setChosen, setText, troubleCard, type Trouble, type View } from './parts.ts'
-import { colourAppTile, themeTile, THEMES_OFF } from './tile.ts'
+import { button, chooseWithArrows, glyph, pictureOf, setChosen, setText, troubleCard, type Trouble, type View } from './parts.ts'
+import { colourAppTile, themeTile, tileStrings } from './tile.ts'
 
 export type StartsOn = (preset: Preset, module: string) => boolean
 
 const THEMES = 'themes'
 const FEW_THEMES = ['none', 'nord', 'dracula', 'gruvbox-dark', 'catppuccin-mocha', 'cherry-grove']
 
-const STARTS: Array<{ preset: Preset; title: string; text: string }> = [
-  { preset: 'no-ads', title: 'Default', text: 'No ads, offers, surveys or news. Most extras are on.' },
-  { preset: 'keep-ads', title: 'Default, with ads', text: 'The same, but the ads stay. They pay mod authors too.' },
-  { preset: 'nothing', title: 'Everything off', text: 'The app stays as it is. You switch on what you want.' },
-]
+const strings = defineTexts('overview', {
+  versions: '{version} in Modrinth App {app}',
+  updatedTo: 'Updated to {version}',
+  notReadable: 'Settings cannot be read or saved right now. You see the defaults.',
+  startingPoint: 'Starting point',
+  startDefault: 'Default',
+  startDefaultText: 'No ads, offers, surveys or news. Most extras are on.',
+  startWithAds: 'Default, with ads',
+  startWithAdsText: 'The same, but the ads stay. They pay mod authors too.',
+  startWithAdsOnLinux: 'The same for now. The app has no paid ads on Linux.',
+  startNothing: 'Everything off',
+  startNothingText: 'The app stays as it is. You switch on what you want.',
+  startChanged: '“{start}” changed {count, plural, one {# switch} other {# switches}}.',
+  ownSetup: 'Your own setup. A starting point sets the switches for you, and you can undo it.',
+  undo: 'Undo',
+  theme: 'Theme',
+  chooseTheme: 'Worth setting first: a theme',
+  allThemes: 'All {count, plural, one {# theme} other {# themes}}',
+  oneNotRunning: '{feature} is on, but not running',
+  someNotRunning: '{count, plural, one {# feature is} other {# features are}} on, but not running',
+  oneAppChanged: 'This version of the Modrinth App changed something it needs. Everything else works.',
+  someAppChanged: 'This version of the Modrinth App changed something they need. Everything else works.',
+  oneRequestsHidden: 'This feature has to see the requests of the app, and that does not work right now. Restart the app to try again.',
+  oneStopped: 'This feature stopped after an error. The rest of the app is not affected.',
+  someStopped: 'Each of them says what happened. Everything else works.',
+  oneProblem: '{feature} is on, with a problem',
+  someProblems: '{count, plural, one {# feature is} other {# features are}} on, with a problem',
+  oneProblemText: 'It is running, but something did not go as planned. Parts of it may be missing.',
+  someProblemsText: 'They are running, but something did not go as planned. Parts of them may be missing.',
+  show: 'Show it',
+  alsoOn: 'Also on: {features}.',
+})
 
-const KEEP_ADS_ON_LINUX = 'The same for now. The app has no paid ads on Linux.'
+const STARTS = [
+  { preset: 'no-ads', title: 'startDefault', text: 'startDefaultText' },
+  { preset: 'keep-ads', title: 'startWithAds', text: 'startWithAdsText' },
+  { preset: 'nothing', title: 'startNothing', text: 'startNothingText' },
+] as const satisfies Array<{ preset: Preset; title: keyof typeof strings; text: keyof typeof strings }>
+
+const oneOff = { 'app changed': 'oneAppChanged', requests: 'oneRequestsHidden', error: 'oneStopped' } as const satisfies Record<OffReason, keyof typeof strings>
 
 const optionOf = (model: PanelModel, id: string) => model.modules.find((m) => m.id === THEMES)?.options.find((o) => o.spec.id === id)?.value
-
-const switches = (count: number) => (count === 1 ? '1 switch' : `${count} switches`)
 
 export const isStopped = (model: PanelModel) => model.status.warn && !model.modules.some((m) => m.run.kind === 'skipped' || hasProblem(m.run))
 
 export function stoppedTrouble(doc: Document, model: PanelModel, actions: PanelActions): Trouble {
-  const [title, text] = firstSentence(model.status.text)
+  const { text: title, more: text = '' } = model.status
   return { key: title, title, text, controls: () => (model.primary ? [button(doc, model.primary, () => actions.primary(), 'btn primary')] : []) }
 }
 
@@ -37,13 +69,13 @@ interface OverviewSpec {
   groups: FeatureGroup[]
   pictures: Record<string, string>
   startsOn: StartsOn
-  note: string | null
+  updatedTo: string | null
   os: string
   open(id: string): void
   refresh(): void
 }
 
-export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, note, os, open, refresh }: OverviewSpec): View {
+export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, updatedTo, os, open, refresh }: OverviewSpec): View {
   const first = actions.model()
   const heading = el(doc, 'h1', { text: 'Modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
@@ -78,16 +110,16 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
     }, [
       ...(drawn ? [el(doc, 'span', { class: 'thumb' }, [drawn])] : []),
       el(doc, 'span', { class: 'words' }, [
-        el(doc, 'span', { class: 'name' }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: title })]),
-        el(doc, 'span', { class: 'small quiet', text: hasNoAds ? KEEP_ADS_ON_LINUX : text }),
+        el(doc, 'span', { class: 'name' }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: strings[title] })]),
+        el(doc, 'span', { class: 'small quiet', text: hasNoAds ? strings.startWithAdsOnLinux : strings[text] }),
       ]),
     ])
     return { preset, title, node }
   })
-  const startBox = el(doc, 'div', { class: 'starts', attrs: { role: 'radiogroup', 'aria-label': 'Starting point' } }, starts.map((s) => s.node))
+  const startBox = el(doc, 'div', { class: 'starts', attrs: { role: 'radiogroup', 'aria-label': strings.startingPoint } }, starts.map((s) => s.node))
   chooseWithArrows(startBox, starts.map((s) => s.node))
   const lineText = el(doc, 'span')
-  const back = button(doc, 'Undo', () => {
+  const back = button(doc, strings.undo, () => {
     const { before, themeBefore } = undo ?? {}
     undo = null
     if (themeBefore !== undefined && themeBefore !== optionOf(actions.model(), 'theme')) actions.setOption(THEMES, 'theme', themeBefore)
@@ -108,11 +140,11 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
     actions.setModule(THEMES, choice.value !== 'none' || hasAccent)
     refresh()
   }))
-  const tileBox = el(doc, 'div', { class: 'tiles one', attrs: { role: 'radiogroup', 'aria-label': 'Theme' } }, tiles.map((t) => t.button))
+  const tileBox = el(doc, 'div', { class: 'tiles one', attrs: { role: 'radiogroup', 'aria-label': strings.theme } }, tiles.map((t) => t.button))
   chooseWithArrows(tileBox, tiles.map((t) => t.button))
-  const themesOff = el(doc, 'p', { class: 'quiet', text: THEMES_OFF })
+  const themesOff = el(doc, 'p', { class: 'quiet', text: tileStrings.themesOff })
   const themes = el(doc, 'section', { class: 'part' }, [
-    el(doc, 'div', { class: 'top' }, [el(doc, 'h2', { text: 'Worth setting first: a theme' }), button(doc, `All ${choices.length - 1} themes`, () => open(THEMES))]),
+    el(doc, 'div', { class: 'top' }, [el(doc, 'h2', { text: strings.chooseTheme }), button(doc, strings.allThemes({ count: choices.length - 1 }), () => open(THEMES))]),
     tileBox,
     themesOff,
   ])
@@ -121,17 +153,17 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   const also = el(doc, 'p', { class: 'also' })
   const named = groups.filter((g) => !g.major).flatMap((g) => g.features)
 
-  const trouble = (list: PanelModule[], title: (name: string) => string, one: string, more: string): Trouble | null => {
+  const trouble = (list: PanelModule[], oneTitle: 'oneNotRunning' | 'oneProblem', someTitle: 'someNotRunning' | 'someProblems', one: string, more: string): Trouble | null => {
     const [only] = list
     if (!only) return null
     const key = list.map((m) => m.id).join()
-    if (list.length === 1) return { key, title: title(`${only.title} is`), text: one, controls: () => [button(doc, 'Show it', () => open(only.id))] }
-    return { key, title: title(`${list.length} features are`), text: more, controls: () => list.map((m) => button(doc, m.title, () => open(m.id))) }
+    if (list.length === 1) return { key, title: strings[oneTitle]({ feature: only.title }), text: one, controls: () => [button(doc, strings.show, () => open(only.id))] }
+    return { key, title: strings[someTitle]({ count: list.length }), text: more, controls: () => list.map((m) => button(doc, m.title, () => open(m.id))) }
   }
 
   const element = el(doc, 'div', { class: 'inner' }, [
-    el(doc, 'header', { class: 'head main' }, [el(doc, 'div', { class: 'titles' }, [heading, versions, ...(note ? [el(doc, 'p', { class: 'small quiet', text: note })] : [])]), status]),
-    ...(first.readable ? [] : [el(doc, 'p', { class: 'quiet', text: 'Settings cannot be read or saved right now. You see the defaults.' })]),
+    el(doc, 'header', { class: 'head main' }, [el(doc, 'div', { class: 'titles' }, [heading, versions, ...(updatedTo !== null ? [el(doc, 'p', { class: 'small quiet', text: strings.updatedTo({ version: updatedTo }) })] : [])]), status]),
+    ...(first.readable ? [] : [el(doc, 'p', { class: 'quiet', text: strings.notReadable })]),
     checked,
     notRunning.element,
     problems.element,
@@ -145,7 +177,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
     heading,
     update(model) {
       const stopped = isStopped(model)
-      setText(versions, model.versions.replace(/, loader .*, in /, ' in '))
+      setText(versions, strings.versions({ version: model.versions.own, app: model.versions.app }))
       status.className = model.status.warn ? 'state warn' : 'status'
       status.hidden = stopped
       good.style.display = model.status.warn ? 'none' : ''
@@ -155,22 +187,22 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       setText(checked, model.checked ?? '')
 
       const skipped = model.modules.filter((m) => m.on && m.run.kind === 'skipped')
-      const appChanged = skipped.every((m) => m.run.kind === 'skipped' && m.run.text === SKIPPED_TEXT)
+      const appChanged = skipped.every((m) => m.run.kind === 'skipped' && m.run.why === 'app changed')
       const [only] = skipped
       notRunning.show(stopped ? stoppedTrouble(doc, model, actions) : trouble(
         skipped,
-        (name) => `${name} on, but not running`,
-        appChanged || only?.run.kind !== 'skipped' ? 'This version of the Modrinth App changed something it needs. Everything else works.' : only.run.text,
-        appChanged ? 'This version of the Modrinth App changed something they need. Everything else works.' : 'Each of them says what happened. Everything else works.',
+        'oneNotRunning',
+        'someNotRunning',
+        strings[oneOff[only?.run.kind === 'skipped' ? only.run.why : 'app changed']],
+        appChanged ? strings.someAppChanged : strings.someStopped,
       ))
-      const parts = 'It is running, but something did not go as planned. Parts of it may be missing.'
-      problems.show(trouble(model.modules.filter((m) => m.on && hasProblem(m.run)), (name) => `${name} on, with a problem`, parts, 'They are running, but something did not go as planned. Parts of them may be missing.'))
+      problems.show(trouble(model.modules.filter((m) => m.on && hasProblem(m.run)), 'oneProblem', 'someProblems', strings.oneProblemText, strings.someProblemsText))
 
       const now = starts.find((s) => model.modules.every((m) => !sets(s.preset, m.id) || m.on === startsOn(s.preset, m.id)))
       if (undo && (undo.preset !== now?.preset || undo.themeAfter !== themeState(model) || changed(model).length === 0)) undo = null
       setChosen(starts.map((s) => s.node), now?.node)
       back.hidden = undo === null
-      setText(lineText, undo ? `“${now?.title}” changed ${switches(changed(model).length)}.` : now ? '' : 'Your own setup. A starting point sets the switches for you, and you can undo it.')
+      setText(lineText, undo && now ? strings.startChanged({ start: strings[now.title], count: changed(model).length }) : now ? '' : strings.ownSetup)
       line.hidden = lineText.textContent === ''
 
       const module = model.modules.find((m) => m.id === THEMES)
@@ -187,9 +219,12 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       if (also.dataset.ids === key) return
       also.dataset.ids = key
       const links = running.map((m) => button(doc, features[m.id]?.about.inText ?? m.title, () => open(m.id), ''))
-      also.replaceChildren('Also on: ', ...links.flatMap((link, i) => {
-        const left = links.length - 1 - i
-        return [el(doc, 'span', {}, [link, left === 0 ? '.' : left > 1 ? ',' : '']), left === 0 ? '' : left === 1 ? ' and ' : ' ']
+      const list = new Intl.ListFormat(forIntl(), { type: 'conjunction' }).formatToParts(links.map((_link, i) => String(i)))
+      const pieces = strings.alsoOn.parts({ features: list.map(({ type, value }) => (type === 'element' ? links[Number(value)] ?? '' : value)) }).flat()
+      const punctuation = (piece: Node | string | undefined) => (typeof piece === 'string' ? /^\S*/.exec(piece)?.[0] ?? '' : '')
+      also.replaceChildren(...pieces.map((piece, i) => {
+        if (typeof piece !== 'string') return el(doc, 'span', {}, [piece, punctuation(pieces[i + 1])])
+        return typeof pieces[i - 1] === 'object' ? piece.slice(punctuation(piece).length) : piece
       }))
     },
   }

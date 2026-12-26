@@ -1,3 +1,4 @@
+import { words } from '../../../modules/shared/words.ts'
 import { BASE_CSS, createHost, el, icon, leave, titleBarBottom, type Host } from './dom.ts'
 
 const CSS = `${BASE_CSS}
@@ -23,11 +24,10 @@ export interface CardAction {
 }
 
 interface CardContent {
-  name: string
   lines: string[]
   strongFirstLine?: boolean
   meta?: string
-  link?: { before: string; label: string; run(): void }
+  link?: { label: string; run(): void; sentence?(link: HTMLElement): Array<string | HTMLElement> }
   actions?: CardAction[]
   onClose(): void
 }
@@ -36,25 +36,43 @@ export interface Card {
   close(): void
 }
 
-const openCards = new Set<HTMLElement>()
+const openCards = new Map<HTMLElement, () => void>()
 let covered = false
 
 export function coverCards(on: boolean): void {
   covered = on
-  for (const element of openCards) element.style.display = on ? 'none' : ''
+  for (const element of openCards.keys()) element.style.display = on ? 'none' : ''
 }
 
-export function showCard(win: Window, content: CardContent): Card {
+export function redrawCards(): void {
+  for (const redraw of openCards.values()) redraw()
+}
+
+export function showCard(win: Window, name: string, content: () => CardContent): Card {
   const doc = win.document
-  const host: Host = createHost(doc, content.name, CSS)
+  const host: Host = createHost(doc, name, CSS)
   const close = () => {
     openCards.delete(host.element)
     leave(win, host, card)
   }
+  let card = drawCard(doc, content(), close)
+  host.root.append(card)
+  if (covered) host.element.style.display = 'none'
+  openCards.set(host.element, () => {
+    const next = drawCard(doc, content(), close)
+    card.replaceWith(next)
+    card = next
+  })
+  doc.body.append(host.element)
+  return { close }
+}
+
+function drawCard(doc: Document, content: CardContent, close: () => void): HTMLElement {
   const lines = content.lines.map((line, i) => el(doc, 'p', { text: line, ...(i === 0 && content.strongFirstLine ? { class: 'strong' } : {}) }))
   if (content.link) {
-    const { before, label, run } = content.link
-    lines.push(el(doc, 'p', {}, [before, el(doc, 'button', { class: 'link', text: label, attrs: { type: 'button' }, onClick: run })]))
+    const { label, run, sentence } = content.link
+    const link = el(doc, 'button', { class: 'link', text: label, attrs: { type: 'button' }, onClick: run })
+    lines.push(el(doc, 'p', {}, sentence?.(link) ?? [link]))
   }
   const actions = (content.actions ?? []).map((a) => el(doc, 'button', { class: a.style === 'normal' ? 'btn' : `btn ${a.style}`, text: a.label, attrs: { type: 'button' }, onClick: a.run }))
   const card = el(doc, 'section', { class: 'card fade', attrs: { role: 'status', 'aria-label': 'Modranth' } }, [
@@ -62,7 +80,7 @@ export function showCard(win: Window, content: CardContent): Card {
       el(doc, 'h2', { text: 'Modranth' }),
       el(doc, 'button', {
         class: 'x',
-        attrs: { type: 'button', 'aria-label': 'Close' },
+        attrs: { type: 'button', 'aria-label': words.close },
         onClick() {
           close()
           content.onClose()
@@ -75,9 +93,5 @@ export function showCard(win: Window, content: CardContent): Card {
   ])
   const bottom = titleBarBottom(doc)
   card.style.top = `${bottom === null ? FALLBACK_TOP : bottom + GAP}px`
-  host.root.append(card)
-  if (covered) host.element.style.display = 'none'
-  openCards.add(host.element)
-  doc.body.append(host.element)
-  return { close }
+  return card
 }

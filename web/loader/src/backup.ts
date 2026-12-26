@@ -1,7 +1,20 @@
 import { savedLayout } from '../../modules/extras/sidebar-layout/layout.ts'
 import type { ModuleOption, SavedSetting } from './api.ts'
 import { isRecord, openStore, optionKey, type OptionValue, type Store } from './settings.ts'
+import { defineTexts } from './texts.ts'
 import type { Mode, PanelActions, PanelModel } from './ui/panel.ts'
+
+const strings = defineTexts('backup', {
+  nothingPasted: 'Paste your exported settings into the field first.',
+  tooLong: 'This text is too long to be Modranth settings. Nothing was changed.',
+  notSettings: 'This is not a complete Modranth settings text. Nothing was changed.',
+  fromNewerVersion: 'These settings come from a newer version of Modranth. Update Modranth first. Nothing was changed.',
+  cannotSave: 'The app does not let Modranth save settings right now. Nothing was changed.',
+  copied: 'Settings copied. Paste them into a text file to keep them.',
+  clipboardMissing: 'The clipboard is not available. Select the text below and copy it yourself.',
+  imported: '{changed, plural, =0 {Nothing to change.} one {# setting changed.} other {# settings changed.}}',
+  importedInPart: '{changed, plural, =0 {Nothing to change.} one {# setting changed.} other {# settings changed.}} {skipped, plural, one {# entry was skipped because this version does not know it or the value is not valid.} other {# entries were skipped because this version does not know them or the value is not valid.}}',
+})
 
 const FORMAT = 1
 const MAX_LENGTH = 64 * 1024
@@ -22,13 +35,13 @@ type ImportError = 'empty' | 'too long' | 'invalid' | 'newer' | 'storage'
 
 type ImportResult = { changes: Change[]; ignored: number } | { error: ImportError }
 
-const ERROR_TEXT: Record<ImportError, string> = {
-  empty: 'Paste your exported settings into the field first.',
-  'too long': 'This text is too long to be Modranth settings. Nothing was changed.',
-  invalid: 'This is not a complete Modranth settings text. Nothing was changed.',
-  newer: 'These settings come from a newer version of Modranth. Update Modranth first. Nothing was changed.',
-  storage: 'The app does not let Modranth save settings right now. Nothing was changed.',
-}
+const errorText = {
+  empty: 'nothingPasted',
+  'too long': 'tooLong',
+  invalid: 'notSettings',
+  newer: 'fromNewerVersion',
+  storage: 'cannotSave',
+} as const satisfies Record<ImportError, keyof typeof strings>
 
 function fits(spec: ModuleOption, value: unknown): value is OptionValue {
   if (spec.kind === 'choice') return spec.choices.some((c) => c.value === value)
@@ -126,15 +139,11 @@ export async function copyText(win: Window, text: string): Promise<boolean> {
 }
 
 export function exportMessage(copied: boolean): string {
-  return copied
-    ? 'Settings copied. Paste them into a text file to keep them.'
-    : 'The clipboard is not available. Select the text below and copy it yourself.'
+  return copied ? strings.copied : strings.clipboardMissing
 }
 
 export function importMessage(result: ImportResult): string {
-  if ('error' in result) return ERROR_TEXT[result.error]
-  const { length } = result.changes
-  const changed = length === 0 ? 'Nothing to change.' : `${length} ${length === 1 ? 'setting' : 'settings'} changed.`
-  if (result.ignored === 0) return changed
-  return `${changed} ${result.ignored} ${result.ignored === 1 ? 'entry was' : 'entries were'} skipped because this version does not know ${result.ignored === 1 ? 'it' : 'them'} or the value is not valid.`
+  if ('error' in result) return strings[errorText[result.error]]
+  const changed = result.changes.length
+  return result.ignored === 0 ? strings.imported({ changed }) : strings.importedInPart({ changed, skipped: result.ignored })
 }

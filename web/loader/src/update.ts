@@ -1,5 +1,14 @@
 import type { Settings } from './settings.ts'
+import { defineTexts } from './texts.ts'
 import { showCard } from './ui/card.ts'
+
+const strings = defineTexts('update', {
+  updated: 'Modrinth App updated to {version}.',
+  reapplyModules: 'Re-apply {count, plural, one {# module} other {# modules}}?',
+  switchToAutomatic: 'You can switch to automatic in Modranth settings.',
+  reapply: 'Re-apply',
+  notNow: 'Not now',
+})
 
 interface UpdateState {
   kind: 'first start' | 'same version' | 'changed, applied' | 'changed, asking'
@@ -15,23 +24,18 @@ export function readUpdate(settings: Settings, current: string): UpdateState {
   return { kind, approved, current, promptShown: false, answer: null }
 }
 
-function moduleCount(count: number): string {
-  return count === 1 ? '1 module' : `${count} modules`
-}
-
 export function showUpdatePrompt(win: Window, update: UpdateState, modules: number, reapply: () => void): void {
   update.promptShown = true
   const notNow = () => {
     update.answer = 'not now'
   }
-  const card = showCard(win, {
-    name: 'prompt',
-    lines: [`Modrinth App updated to ${update.current}.`, `Re-apply ${moduleCount(modules)}?`],
+  const card = showCard(win, 'prompt', () => ({
+    lines: [strings.updated({ version: update.current }), strings.reapplyModules({ count: modules })],
     strongFirstLine: true,
-    meta: 'You can switch to automatic in Modranth settings.',
+    meta: strings.switchToAutomatic,
     actions: [
       {
-        label: 'Re-apply',
+        label: strings.reapply,
         style: 'primary',
         run() {
           update.answer = 'reapply'
@@ -39,7 +43,7 @@ export function showUpdatePrompt(win: Window, update: UpdateState, modules: numb
         },
       },
       {
-        label: 'Not now',
+        label: strings.notNow,
         style: 'quiet',
         run() {
           notNow()
@@ -48,5 +52,5 @@ export function showUpdatePrompt(win: Window, update: UpdateState, modules: numb
       },
     ],
     onClose: notNow,
-  })
+  }))
 }

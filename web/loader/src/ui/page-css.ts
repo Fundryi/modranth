@@ -19,7 +19,7 @@ h1{font-size:var(--m-size-title);line-height:var(--m-line-title);font-weight:700
 h1:focus-visible{outline:none}
 h2{font-size:var(--m-size-lead);line-height:var(--m-line-lead);font-weight:600;color:var(--m-strong)}
 h3,b{font-size:var(--m-size-text);line-height:var(--m-line-text);font-weight:600;color:var(--m-strong)}
-p,dd{text-wrap:pretty}
+p,dd{text-wrap:pretty;overflow-wrap:break-word}
 .small{font-size:var(--m-size-small);line-height:var(--m-line-small)}
 .start .small,.pick .small,.tick span{text-wrap:balance}
 .quiet{color:var(--m-quiet)}
@@ -94,8 +94,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .start .thumb{align-self:stretch;aspect-ratio:17/6;margin:var(--m-space-2) var(--m-space-2) 0;border-radius:var(--m-radius-s);overflow:hidden}
 .start .thumb svg{width:100%;height:100%}
 .start .words{display:grid;gap:var(--m-space-1);padding:var(--m-space-3) var(--m-space-4) var(--m-space-4)}
-.start .name{display:flex;align-items:center;gap:var(--m-space-2);height:var(--m-line-text)}
-.start .name b{white-space:nowrap}
+.start .name{display:flex;align-items:center;gap:var(--m-space-2);min-height:var(--m-line-text)}
 .radio{flex:none;width:var(--m-icon);height:var(--m-icon);border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--m-quiet)}
 [aria-checked="true"]>.radio,[aria-checked="true"]>.words>.name>.radio{box-shadow:inset 0 0 0 .3125rem var(--m-brand)}
 
@@ -128,7 +127,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .lead{max-width:64ch;font-size:var(--m-size-lead);line-height:var(--m-line-lead);color:var(--m-strong)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--m-space-6) var(--m-space-12);align-items:start}
 .cols.one{grid-template-columns:minmax(0,1fr)}
-.facts{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:var(--m-space-2) var(--m-space-4)}
+.facts{display:grid;grid-template-columns:minmax(3.5rem,max-content) minmax(0,1fr);gap:var(--m-space-2) var(--m-space-4)}
 .facts dt{color:var(--m-quiet)}
 .facts dd{color:var(--m-strong)}
 .opts{display:grid;gap:var(--m-space-2)}

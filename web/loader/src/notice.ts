@@ -1,5 +1,11 @@
 import { KEY, type Store } from './settings.ts'
-import { showCard, type Card, type CardAction } from './ui/card.ts'
+import { defineTexts, inEnglish } from './texts.ts'
+import { showCard, type Card } from './ui/card.ts'
+
+const strings = defineTexts('notice', {
+  open: 'Open settings',
+  moreAndOpen: 'And {count} more. {open}',
+})
 
 const MAX_LINES = 3
 
@@ -11,7 +17,7 @@ export interface NoticeContent {
 }
 
 interface Notice {
-  show(content: NoticeContent): void
+  show(make: () => NoticeContent): void
   shown(): string[]
   dismissed(): boolean
 }
@@ -51,7 +57,8 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
   }
 
   return {
-    show(content) {
+    show(make) {
+      const content = inEnglish(make)
       const all = [...content.lines, ...(content.hint ? [content.hint] : [])]
       if (card && all.join('\n') === lines.join('\n')) return
       hide()
@@ -62,22 +69,23 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
         suppressed = true
         return
       }
-      const visible = visibleLines(content.lines)
-      const actions: CardAction[] = content.action ? [{ ...content.action, style: 'normal' }] : []
       lines = all
-      card = showCard(win, {
-        name: 'notice',
-        lines: visible.lines,
-        ...(content.hint ? { meta: content.hint } : {}),
-        link: { before: visible.more > 0 ? `And ${visible.more} more. ` : '', label: 'Open settings', run: openPanel },
-        actions,
-        onClose() {
-          card = null
-          lines = []
-          if (content.alwaysShow) return
-          dismissed.notices = [...new Set([...dismissed.notices, ...content.lines])]
-          store.set(KEY.noticeDismissed, JSON.stringify(dismissed))
-        },
+      card = showCard(win, 'notice', () => {
+        const shown = make()
+        const visible = visibleLines(shown.lines)
+        return {
+          lines: visible.lines,
+          ...(shown.hint ? { meta: shown.hint } : {}),
+          link: { label: strings.open, run: openPanel, ...(visible.more > 0 ? { sentence: (open: HTMLElement) => strings.moreAndOpen.parts({ count: visible.more, open }) } : {}) },
+          actions: shown.action ? [{ ...shown.action, style: 'normal' }] : [],
+          onClose() {
+            card = null
+            lines = []
+            if (content.alwaysShow) return
+            dismissed.notices = [...new Set([...dismissed.notices, ...content.lines])]
+            store.set(KEY.noticeDismissed, JSON.stringify(dismissed))
+          },
+        }
       })
     },
     shown: () => lines,

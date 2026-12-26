@@ -1,5 +1,8 @@
 import type { DomWatch } from '../observer.ts'
+import { defineTexts } from '../texts.ts'
 import { createHost, el, icon, type Host } from './dom.ts'
+
+const strings = defineTexts('nav', { notRunning: 'Some features are not running' })
 
 const TOOLTIP_CSS = `
 .tip{position:fixed;z-index:2147483200;transform:translateY(-50%);padding:.625rem .75rem;font-size:.9rem;font-weight:500;line-height:1;white-space:nowrap;pointer-events:none;
@@ -91,7 +94,7 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
     setAttention(on) {
       attention = on
       dot.hidden = !on
-      if (on) button.setAttribute('aria-description', 'Some features are not running')
+      if (on) button.setAttribute('aria-description', strings.notRunning)
       else button.removeAttribute('aria-description')
     },
     attention: () => attention,

@@ -1,8 +1,9 @@
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { stateLine } from '../status.ts'
+import { text } from '../texts.ts'
 import { el } from './dom.ts'
 import type { PanelModel, PanelModule } from './panel.ts'
-import { button, glyph, setSwitch, switchButton } from './parts.ts'
+import { button, glyph, pageStrings, setSwitch, switchButton } from './parts.ts'
 
 export const OVERVIEW = 'overview'
 export const ITSELF = 'itself'
@@ -44,24 +45,24 @@ export function createList(doc: Document, spec: ListSpec): List {
     const own = group.features.flatMap((id) => features.find((f) => f.id === id) ?? [])
     const heading = `list-${group.id}`
     const element = el(doc, 'section', { class: group.major ? 'group major' : 'group' }, [
-      el(doc, 'h2', { text: group.title, attrs: { id: heading } }),
+      el(doc, 'h2', { text: text(`group.${group.id}`), attrs: { id: heading } }),
       el(doc, 'ul', { attrs: { 'aria-labelledby': heading } }, own.map((f) => f.element)),
     ])
     return { element, own }
   })
 
-  const input = el(doc, 'input', { attrs: { type: 'search', placeholder: 'Search', 'aria-label': 'Search features and settings', autocomplete: 'off', spellcheck: 'false' } })
+  const input = el(doc, 'input', { attrs: { type: 'search', placeholder: pageStrings.search, 'aria-label': pageStrings.searchFeatures, autocomplete: 'off', spellcheck: 'false' } })
   const clear = el(doc, 'button', {
     class: 'x',
-    attrs: { type: 'button', 'aria-label': 'Clear search' },
+    attrs: { type: 'button', 'aria-label': pageStrings.clearSearch },
     onClick() {
       input.value = ''
       spec.search()
       input.focus()
     },
   }, [glyph(doc, 'clear')])
-  const overview = single(OVERVIEW, 'Overview', 'single')
-  const itself = single(ITSELF, 'Modranth itself', 'single last')
+  const overview = single(OVERVIEW, pageStrings.overview, 'single')
+  const itself = single(ITSELF, pageStrings.itself, 'single last')
   const scroll = el(doc, 'div', { class: 'scroll' }, [overview, ...groups.map((g) => g.element), itself])
 
   const column = (kind: string) => [...scroll.querySelectorAll<HTMLElement>(kind)].filter((n) => n.getClientRects().length > 0)
@@ -84,7 +85,7 @@ export function createList(doc: Document, spec: ListSpec): List {
   })
 
   return {
-    element: el(doc, 'nav', { class: 'index', attrs: { 'aria-label': 'Features' } }, [el(doc, 'label', { class: 'field' }, [glyph(doc, 'search'), input, clear]), scroll]),
+    element: el(doc, 'nav', { class: 'index', attrs: { 'aria-label': pageStrings.features } }, [el(doc, 'label', { class: 'field' }, [glyph(doc, 'search'), input, clear]), scroll]),
     input,
     update(model) {
       for (const { id, toggle, warn } of features) {

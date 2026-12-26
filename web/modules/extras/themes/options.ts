@@ -1,7 +1,7 @@
 import type { ModuleManifest } from '../../../loader/src/api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { chooseWithArrows, glyph, setChosen } from '../../../loader/src/ui/parts.ts'
-import { colourAppTile, themeTile, THEMES_OFF } from '../../../loader/src/ui/tile.ts'
+import { colourAppTile, themeTile, tileStrings } from '../../../loader/src/ui/tile.ts'
 import { contrast, MIN_CONTRAST, normalHex } from './colour.ts'
 import manifest from './manifest.json'
 import { PRESETS } from './presets.ts'
@@ -44,7 +44,7 @@ export function renderOptions(doc: Document, onChange: (option: keyof ThemeValue
     onChange('accent', '')
     hex.focus()
   } }, [glyph(doc, 'clear')])
-  const off = el(doc, 'p', { class: 'quiet', text: THEMES_OFF })
+  const off = el(doc, 'p', { class: 'quiet', text: tileStrings.themesOff })
   const note = el(doc, 'p', { attrs: { id: 'themes-note', role: 'status' } })
   const say = (text: string) => {
     note.textContent = text

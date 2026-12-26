@@ -1,5 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
-import { ENGLISH, setLanguage } from './texts.ts'
+import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
@@ -14,10 +14,10 @@ import { installObserver } from './observer.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
-import { hasProblem, SKIPPED_TEXT, statusLine, type RunState, type StopReason } from './status.ts'
+import { hasProblem, statusLine, type OffReason, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, withChosenStrategies, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
-import { coverCards } from './ui/card.ts'
+import { coverCards, redrawCards } from './ui/card.ts'
 import { installNavEntry, type NavEntry } from './ui/nav.ts'
 import { watchPageLoad } from './page-load.ts'
 import { createPage, type Page } from './ui/page.ts'
@@ -28,13 +28,23 @@ import { installVueCapture } from './vue-capture.ts'
 
 const BUNDLE_VERSION = MODRANTH_BUNDLE_VERSION
 const IPC_WAIT_MS = 2000
-const IPC_TEXT = 'This feature has to see the requests of the app, and that does not work right now. Restart the app to try again.'
-const ERROR_TEXT = 'This feature stopped after an error. The rest of the app is not affected.'
 const PAINT_WAIT_MS = 1000
 const IDLE_WAIT_MS = 1000
 const LANGUAGE_AFTER_MS = 3000
 const LATE_NOTICE_MS = 500
 const LAYOUT_WAIT_MS = 15000
+
+const strings = defineTexts('app', {
+  testedUpTo: 'This version of Modranth was tested with the Modrinth App up to {tested}. You have {current}.',
+  turnOnAgain: 'Turn features on again',
+  reload: 'Reload to apply',
+  withoutModranth: 'Running without Modranth for this start.',
+  didNotStart: 'All features are off because the app did not finish starting twice.',
+  requestsNotFiltered: 'Requests of the app cannot be filtered right now.',
+  featureOff: '{feature} is off for this app version.',
+  featureProblem: '{feature} reported a problem.',
+  appIsNewer: 'The Modrinth App is newer than this Modranth version. Run “modranth update” or download the newest version.',
+})
 
 interface ModuleState {
   entry: ModuleEntry
@@ -46,11 +56,11 @@ interface ModuleState {
   active: string | null
   unavailable: string | null
   off: string | null
-  offText: string
+  offReason: OffReason
 }
 
 function freshState(entry: ModuleEntry, enabled: boolean): ModuleState {
-  return { entry, enabled, registered: [], broken: new Map(), owners: new Map(), checks: null, active: null, unavailable: null, off: null, offText: SKIPPED_TEXT }
+  return { entry, enabled, registered: [], broken: new Map(), owners: new Map(), checks: null, active: null, unavailable: null, off: null, offReason: 'app changed' }
 }
 
 function info(summary: unknown): void {
@@ -136,7 +146,7 @@ function run(win: Window, rawFacts: unknown): void {
     refreshUi()
     if (!lateNotice) lateNotice = win.setTimeout(() => {
       lateNotice = 0
-      showNotice(noticeContent())
+      showNotice(noticeContent)
     }, LATE_NOTICE_MS)
   }
   const states = modules.map((entry) => freshState({ ...entry, manifest: withChosenStrategies(entry.manifest, settings.options) }, settings.modules[entry.manifest.id] ?? false))
@@ -170,14 +180,16 @@ function run(win: Window, rawFacts: unknown): void {
     if (!state.off) return { kind: 'checking' }
     const failed = (state.checks ?? []).filter((c) => !c.pass).map((c) => skipLine(id, c))
     const details = [...(failed.length > 0 ? failed : [`${id}: ${state.off}`]), ...ownReports(id)]
-    return { kind: 'skipped', text: state.offText, details }
+    return { kind: 'skipped', why: state.offReason, details }
   }
+
+  const titleOf = (id: string) => features[id]?.about.title ?? id
 
   const olderCheck = newerThanChecked(facts.appVersion, modules.flatMap((m) => m.manifest.verifiedOn))
 
   const checkedLine = (): string | null => {
     if (olderCheck === null) return null
-    return `This version of Modranth was tested with the Modrinth App up to ${olderCheck}. You have ${facts.appVersion}.`
+    return strings.testedUpTo({ tested: olderCheck, current: facts.appVersion })
   }
 
   const dirty = () => states.some((s) => {
@@ -187,8 +199,8 @@ function run(win: Window, rawFacts: unknown): void {
   })
 
   const primaryLabel = (): string | null => {
-    if (life.stopped) return 'Turn features on again'
-    return dirty() ? 'Reload to apply' : null
+    if (life.stopped) return strings.turnOnAgain
+    return dirty() ? strings.reload : null
   }
 
   let updated: string | null = null
@@ -197,15 +209,15 @@ function run(win: Window, rawFacts: unknown): void {
   const updates = autoUpdate(win, rawFacts)
   const actions: PanelActions = {
     model: () => ({
-      versions: `${BUNDLE_VERSION}${facts.hookVersion === BUNDLE_VERSION ? '' : `, loader ${facts.hookVersion},`} in Modrinth App ${facts.appVersion}`,
+      versions: { own: BUNDLE_VERSION, loader: facts.hookVersion === BUNDLE_VERSION ? null : facts.hookVersion, app: facts.appVersion },
       status: statusLine(life.stopped, states.map(runState)),
       checked: checkedLine(),
       readable: store.readable,
       modules: states.map((s) => {
-        const { id, title, options } = s.entry.manifest
+        const { id, options } = s.entry.manifest
         return {
           id,
-          title,
+          title: titleOf(id),
           on: wanted.modules[id] ?? false,
           run: life.stopped && wanted.modules[id] ? { kind: 'stopped', reason: life.stopped } : runState(s),
           options: (options ?? []).map((spec) => ({ spec, value: wanted.options[`${id}:${spec.id}`] ?? spec.default })),
@@ -268,7 +280,7 @@ function run(win: Window, rawFacts: unknown): void {
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: updates,
-    note: updated,
+    updatedTo: updated,
     openLink,
     os: facts.os,
     leave() {
@@ -379,6 +391,8 @@ function run(win: Window, rawFacts: unknown): void {
     toldLanguage = true
     if (!setLanguage(wanted)) return
     store.set(KEY.language, wanted)
+    page?.languageChanged()
+    redrawCards()
     refreshUi()
     watch.changed()
   }
@@ -404,7 +418,7 @@ function run(win: Window, rawFacts: unknown): void {
     const timer = win.setTimeout(finish, LAYOUT_WAIT_MS)
     look()
   }
-  const showNotice = (content: NoticeContent) => whenLayoutReady(() => notice.show(content))
+  const showNotice = (content: () => NoticeContent) => whenLayoutReady(() => notice.show(content))
 
   const stopReason = (): StopReason | null => {
     if (settings.runStockOnce) return 'run stock once'
@@ -426,7 +440,7 @@ function run(win: Window, rawFacts: unknown): void {
     }
   }
 
-  const stopRun = (content: NoticeContent | null, afterMount?: () => void) => {
+  const stopRun = (content: (() => NoticeContent) | null, afterMount?: () => void) => {
     step('stopped', true, life.stopped ?? '')
     vue = installVueCapture(win, watch, step, stats.errors, stats, false)
     vue.onMounted(() => {
@@ -441,16 +455,16 @@ function run(win: Window, rawFacts: unknown): void {
 
   if (life.stopped === 'run stock once') {
     store.remove(KEY.runStockOnce)
-    stopRun({ lines: ['Running without Modranth for this start.'], alwaysShow: true })
+    stopRun(() => ({ lines: [strings.withoutModranth], alwaysShow: true }))
     return
   }
 
   if (life.stopped === 'crash-loop guard') {
     store.set(KEY.safeMode, '1')
-    stopRun({
-      lines: ['All features are off because the app did not finish starting twice.'],
-      action: { label: 'Turn features on again', run: runModulesAgain },
-    })
+    stopRun(() => ({
+      lines: [strings.didNotStart],
+      action: { label: strings.turnOnAgain, run: runModulesAgain },
+    }))
     return
   }
   store.set(KEY.pendingStarts, String(settings.pendingStarts + 1))
@@ -516,22 +530,23 @@ function run(win: Window, rawFacts: unknown): void {
 
   const ipcHealthy = () => !!filter && stats.ipcSeen > 0 && !stats.fallbackWarningSeen
 
-  const turnOff = (state: ModuleState, why: string, text: string) => {
+  const turnOff = (state: ModuleState, why: string, reason: OffReason) => {
     for (const owner of state.owners.values()) dispose(owner)
     state.owners.clear()
     state.active = null
     state.off = why
-    state.offText = text
+    state.offReason = reason
   }
 
   const noticeContent = (): NoticeContent => {
     const lines: string[] = []
-    if (life.ipcInactive) lines.push('Requests of the app cannot be filtered right now.')
+    if (life.ipcInactive) lines.push(strings.requestsNotFiltered)
     for (const state of states) {
-      if (state.enabled && !state.active) lines.push(`${state.entry.manifest.title} is off for this app version.`)
-      else if (state.active && ownReports(state.entry.manifest.id).length > 0) lines.push(`${state.entry.manifest.title} reported a problem.`)
+      const { id } = state.entry.manifest
+      if (state.enabled && !state.active) lines.push(strings.featureOff({ feature: titleOf(id) }))
+      else if (state.active && ownReports(id).length > 0) lines.push(strings.featureProblem({ feature: titleOf(id) }))
     }
-    return { lines, ...(olderCheck !== null ? { hint: 'The Modrinth App is newer than this Modranth version. Run “modranth update” or download the newest version.' } : {}) }
+    return { lines, ...(olderCheck !== null ? { hint: strings.appIsNewer } : {}) }
   }
 
   if (health) {
@@ -540,9 +555,9 @@ function run(win: Window, rawFacts: unknown): void {
       if (life.readyAt === null) return
       for (const state of states) {
         const strategy = state.active ? state.entry.manifest.strategies.find((s) => s.id === state.active) : undefined
-        if (strategy && strategy.usesIpc) turnOff(state, 'IPC filter inactive', IPC_TEXT)
+        if (strategy && strategy.usesIpc) turnOff(state, 'IPC filter inactive', 'requests')
       }
-      showNotice(noticeContent())
+      showNotice(noticeContent)
       refreshUi()
     })
   }
@@ -622,7 +637,7 @@ function run(win: Window, rawFacts: unknown): void {
       state.active = decision.active
       if (!decision.active) {
         state.off = checks.some((c) => c.pass) ? 'passing strategy was not registered at document start' : 'no strategy passed'
-        state.offText = !healthy && state.entry.manifest.strategies.some((s) => s.usesIpc) ? IPC_TEXT : state.broken.size > 0 ? ERROR_TEXT : SKIPPED_TEXT
+        state.offReason = !healthy && state.entry.manifest.strategies.some((s) => s.usesIpc) ? 'requests' : state.broken.size > 0 ? 'error' : 'app changed'
       }
       cachedModules[id] = { ...(cachedModules[id] ?? {}), ...cacheResults(checks) }
       if (decision.reload || (!decision.active && checks.some((c) => c.pass))) wantReload.push(id)
@@ -643,7 +658,7 @@ function run(win: Window, rawFacts: unknown): void {
         hooks.ready(createReadyApi(svc, owner))
       } catch (e) {
         report(`${state.entry.manifest.id}: ready failed (${message(e)})`)
-        turnOff(state, 'ready failed: ' + message(e), ERROR_TEXT)
+        turnOff(state, 'ready failed: ' + message(e), 'error')
       }
     }
   }
@@ -669,7 +684,7 @@ function run(win: Window, rawFacts: unknown): void {
     store.set(KEY.pendingStarts, '0')
     life.readyAt = now()
     step('ready', true)
-    showNotice(noticeContent())
+    showNotice(noticeContent)
     refreshUi()
     info(summary())
     const startLive = (state: ModuleState) => {
@@ -677,7 +692,7 @@ function run(win: Window, rawFacts: unknown): void {
       register(state, registrationPlan(state.entry.manifest, cache?.modules[state.entry.manifest.id]))
       checkAnchors([state])
         .then(() => makeReady([state]))
-        .catch((e) => turnOff(state, 'live start failed: ' + message(e), ERROR_TEXT))
+        .catch((e) => turnOff(state, 'live start failed: ' + message(e), 'error'))
         .finally(refreshUi)
     }
     switchLive = () => {

@@ -1,4 +1,5 @@
 import type { ModuleEntry, ModuleManifest } from './api.ts'
+import { addEnglish, defineTexts } from './texts.ts'
 import adsCode from '../../modules/own/ads/index.ts'
 import adsManifest from '../../modules/own/ads/manifest.json'
 import adsAbout from '../../modules/own/ads/about.json'
@@ -107,18 +108,27 @@ import snowAbout from '../../modules/extras/snow/about.json'
 declare const MODRANTH_PICTURES: Record<string, string> | undefined
 
 export interface FeatureInfo {
-  about: { short: string; inText?: string; what: string; where: string; network: string | null; login: boolean; words: string }
+  about: { readonly title: string; readonly short: string; readonly inText?: string; readonly what: string; readonly where: string; readonly network?: string; readonly words: string; login: boolean }
   picture: string | null
+}
+
+interface AboutFile {
+  short: string
+  inText?: string
+  what: string
+  where: string
+  network: string | null
+  login: boolean
+  words: string
 }
 
 export interface FeatureGroup {
   id: string
-  title: string
   major: boolean
   features: string[]
 }
 
-export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
+export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: adsAbout, manifest: adsManifest as ModuleManifest, code: adsCode, stylesheets: { 'pin.css': adsPinCss, 'ipc-css.css': adsIpcCss } },
   { about: plusAbout, manifest: plusManifest as ModuleManifest, code: plusCode, stylesheets: { 'links.css': plusCss } },
   { about: hostingAbout, manifest: hostingManifest as ModuleManifest, code: hostingCode, stylesheets: { 'hosting.css': hostingCss } },
@@ -147,7 +157,7 @@ export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
   { about: snowAbout, manifest: snowManifest as ModuleManifest, code: snowCode, stylesheets: {} },
 ]
 
-const ORDER: FeatureGroup[] = [
+const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
@@ -162,4 +172,16 @@ export const groups: FeatureGroup[] = ORDER.map((g) => (g.id === 'extras' ? { ..
 
 export const pictures = typeof MODRANTH_PICTURES === 'undefined' ? {} : MODRANTH_PICTURES
 
-export const features: Record<string, FeatureInfo> = Object.fromEntries(modules.map(({ manifest, about }) => [manifest.id, { about, picture: pictures[manifest.id] ?? null }]))
+addEnglish('group', Object.fromEntries(ORDER.map(({ id, title }) => [id, title])))
+for (const { manifest } of modules) {
+  for (const option of manifest.options ?? []) {
+    addEnglish(`${manifest.id}.option.${option.id}`, { title: option.title, ...Object.fromEntries(option.kind === 'choice' ? option.choices.map(({ value, label }) => [`choice.${value}`, label]) : []) })
+  }
+}
+
+function aboutTexts({ manifest, about: { login, inText, network, ...rest } }: (typeof modules)[number]): FeatureInfo['about'] {
+  const texts = defineTexts(`${manifest.id}.about`, { title: manifest.title, ...rest, ...(inText ? { inText } : {}), ...(network ? { network } : {}) })
+  return Object.assign(texts, { login })
+}
+
+export const features: Record<string, FeatureInfo> = Object.fromEntries(modules.map((module) => [module.manifest.id, { about: aboutTexts(module), picture: pictures[module.manifest.id] ?? null }]))

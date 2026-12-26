@@ -1,17 +1,62 @@
 import type { AutoUpdate } from '../auto-update.ts'
+import { words } from '../../../modules/shared/words.ts'
 import { applyImport, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
+import { defineTexts } from '../texts.ts'
 import { el } from './dom.ts'
 import type { Mode, PanelActions } from './panel.ts'
-import { button, chooseWithArrows, copier, linkButton, setChosen, setSwitch, setText, switchButton, type OpenLink, type View } from './parts.ts'
-import { REPORT_COPIED } from './report.ts'
+import { button, chooseWithArrows, copier, linkButton, pageStrings, setChosen, setSwitch, setText, switchButton, type OpenLink, type View } from './parts.ts'
 
 const PROJECT = 'https://github.com/Fundryi/modranth'
 export const NEWEST_VERSION = `${PROJECT}/releases/latest`
+const TRANSLATE = `${PROJECT}/blob/main/CONTRIBUTING.md#translate`
 
-const MODES: Array<{ mode: Mode; title: string; text: string }> = [
-  { mode: 'auto', title: 'Carry on by itself', text: 'Every feature checks the new app version and starts if it fits.' },
-  { mode: 'ask', title: 'Ask me first', text: 'The app stays as Modrinth ships it until you agree.' },
-]
+const strings = defineTexts('itself', {
+  about: 'Updates, moving your settings, and help when something is wrong.',
+  updates: 'Updates',
+  autoUpdate: 'Update Modranth automatically',
+  autoUpdateText: 'Looks for a new Modranth version once a day and uses it from the next start of the app.',
+  notChanged: 'This could not be changed.',
+  appUpdates: 'When the Modrinth App updates',
+  appUpdatesText: 'An app update can change what a feature relies on.',
+  carryOn: 'Carry on by itself',
+  carryOnText: 'Every feature checks the new app version and starts if it fits.',
+  askFirst: 'Ask me first',
+  askFirstText: 'The app stays as Modrinth ships it until you agree.',
+  settings: 'Your settings',
+  language: 'Language',
+  languageText: 'Modranth uses the language of the Modrinth App. What is not translated yet stays English.',
+  translate: 'Help translate',
+  backup: 'Export and import',
+  backupText: 'Export copies your switches and options as text, to keep them or to use them on another computer.',
+  export: 'Export',
+  exported: 'Your settings as text',
+  import: 'Import',
+  importField: 'Exported settings',
+  importHint: 'Paste your exported settings here',
+  importThese: 'Import these settings',
+  resetAll: 'Reset all settings',
+  resetAllText: 'Sets every switch and option of Modranth back to how it came. Your notes on mods, your instances, accounts and app settings are not touched.',
+  reset: 'Reset',
+  resetConfirm: 'Reset everything',
+  help: 'When something is wrong',
+  without: 'See the app without Modranth',
+  withoutText: 'Reloads the app once without any feature, to find out where a problem comes from. The next start has everything back.',
+  startWithout: 'Start without Modranth',
+  problem: 'Report a problem',
+  problemText: 'The report lists the versions, your system and the state of every feature. It holds no file paths, no account name and nothing about your instances.',
+  openIssue: 'Open an issue',
+  aboutTitle: 'About',
+  version: 'Modranth {version} in Modrinth App {app}',
+  versionWithLoader: 'Modranth {version}, loader {loader}, in Modrinth App {app}',
+  openSource: 'Free and open source. It is not made by Modrinth.',
+  projectPage: 'Project page',
+  newestVersion: 'Newest version',
+})
+
+const MODES = [
+  { mode: 'auto', title: 'carryOn', text: 'carryOnText' },
+  { mode: 'ask', title: 'askFirst', text: 'askFirstText' },
+] as const satisfies Array<{ mode: Mode; title: keyof typeof strings; text: keyof typeof strings }>
 
 interface GeneralSpec {
   actions: PanelActions
@@ -34,9 +79,9 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
 
   const updates = (source: AutoUpdate) => {
     let on = source.on
-    const failed = el(doc, 'p', { class: 'small', text: 'This could not be changed.', attrs: { role: 'status' } })
+    const failed = el(doc, 'p', { class: 'small', text: strings.notChanged, attrs: { role: 'status' } })
     failed.hidden = true
-    const title = 'Update Modranth automatically'
+    const title = strings.autoUpdate
     const toggle = switchButton(doc, title, async (wanted) => {
       toggle.disabled = true
       try {
@@ -50,7 +95,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       failed.hidden = on === wanted
     })
     setSwitch(toggle, on)
-    return line(title, 'Looks for a new Modranth version once a day and uses it from the next start of the app.', toggle, [failed])
+    return line(title, strings.autoUpdateText, toggle, [failed])
   }
 
   const modes = MODES.map(({ mode, title, text }) => ({
@@ -62,19 +107,19 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
         actions.setMode(mode)
         refresh()
       },
-    }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: title }), el(doc, 'span', { class: 'small', text })]),
+    }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: strings[title] }), el(doc, 'span', { class: 'small', text: strings[text] })]),
   }))
   const afterAppUpdate = () => {
-    const title = 'When the Modrinth App updates'
+    const title = strings.appUpdates
     const box = el(doc, 'div', { class: 'radios', attrs: { role: 'radiogroup', 'aria-label': title } }, modes.map((m) => m.node))
     chooseWithArrows(box, modes.map((m) => m.node))
-    return line(title, 'An app update can change what a feature relies on.', box, [], 'line tall')
+    return line(title, strings.appUpdatesText, box, [], 'line tall')
   }
 
   const backup = () => {
-    const { line: result, field, say, copy } = copier(win, 'Your settings as text', exportMessage(true))
-    const paste = el(doc, 'textarea', { attrs: { 'aria-label': 'Exported settings', placeholder: 'Paste your exported settings here', spellcheck: 'false' } })
-    const apply = button(doc, 'Import these settings', () => {
+    const { line: result, field, say, copy } = copier(win, strings.exported, exportMessage(true))
+    const paste = el(doc, 'textarea', { attrs: { 'aria-label': strings.importField, placeholder: strings.importHint, spellcheck: 'false' } })
+    const apply = button(doc, strings.importThese, () => {
       const read = readImport(paste.value, actions.model())
       if ('changes' in read) {
         applyImport(read.changes, actions)
@@ -91,22 +136,22 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       importButton.setAttribute('aria-expanded', String(on))
       say('')
     }
-    const exportButton = button(doc, 'Export', () => {
+    const exportButton = button(doc, strings.export, () => {
       showPaste(false)
       copy(exportSettings(actions.model()))
     })
-    const importButton = button(doc, 'Import', () => {
+    const importButton = button(doc, strings.import, () => {
       showPaste(pasteBox.hidden === true)
       if (!pasteBox.hidden) paste.focus()
     })
     importButton.setAttribute('aria-expanded', 'false')
-    return line('Export and import', 'Export copies your switches and options as text, to keep them or to use them on another computer.', row(exportButton, importButton), [result, field, pasteBox])
+    return line(strings.backup, strings.backupText, row(exportButton, importButton), [result, field, pasteBox])
   }
 
   const reset = () => {
-    const ask = button(doc, 'Reset', () => show(true))
-    const confirm = button(doc, 'Reset everything', () => actions.reset())
-    const cancel = button(doc, 'Cancel', () => show(false))
+    const ask = button(doc, strings.reset, () => show(true))
+    const confirm = button(doc, strings.resetConfirm, () => actions.reset())
+    const cancel = button(doc, words.cancel, () => show(false))
     const box = row(ask)
     const show = (asking: boolean) => {
       box.replaceChildren(...(asking ? [confirm, cancel] : [ask]))
@@ -118,39 +163,41 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       event.stopPropagation()
       show(false)
     })
-    return line('Reset all settings', 'Sets every switch and option of Modranth back to how it came. Your notes on mods, your instances, accounts and app settings are not touched.', box)
+    return line(strings.resetAll, strings.resetAllText, box)
   }
 
-  const start = button(doc, 'Start without Modranth', () => actions.runStockOnce())
+  const start = button(doc, strings.startWithout, () => actions.runStockOnce())
   const problem = () => {
-    const { line: result, field, copy } = copier(win, 'Report', REPORT_COPIED)
+    const { line: result, field, copy } = copier(win, pageStrings.report, pageStrings.reportCopied)
     return line(
-      'Report a problem',
-      'The report lists the versions, your system and the state of every feature. It holds no file paths, no account name and nothing about your instances.',
-      row(button(doc, 'Copy report', () => copy(report())), linkButton(doc, 'Open an issue', `${PROJECT}/issues/new/choose`, open)),
+      strings.problem,
+      strings.problemText,
+      row(button(doc, pageStrings.copyReport, () => copy(report())), linkButton(doc, strings.openIssue, `${PROJECT}/issues/new/choose`, open)),
       [result, field],
     )
   }
-  const about = line('Modranth', 'Free and open source. It is not made by Modrinth.', row(linkButton(doc, 'Project page', PROJECT, open), linkButton(doc, 'Newest version', NEWEST_VERSION, open)))
+  const language = line(strings.language, strings.languageText, row(linkButton(doc, strings.translate, TRANSLATE, open)))
+  const about = line('Modranth', strings.openSource, row(linkButton(doc, strings.projectPage, PROJECT, open), linkButton(doc, strings.newestVersion, NEWEST_VERSION, open)))
   const aboutTitle = about.querySelector('b')
 
-  const heading = el(doc, 'h1', { text: 'Modranth itself', attrs: { tabindex: '-1' } })
+  const heading = el(doc, 'h1', { text: pageStrings.itself, attrs: { tabindex: '-1' } })
   return {
     element: el(doc, 'div', { class: 'inner' }, [
-      el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: 'Updates, moving your settings, and help when something is wrong.' })])]),
-      set('Updates', [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
-      ...(first.readable ? [set('Your settings', [backup(), reset()])] : []),
-      set('When something is wrong', [
-        line('See the app without Modranth', 'Reloads the app once without any feature, to find out where a problem comes from. The next start has everything back.', row(start)),
+      el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: strings.about })])]),
+      set(strings.updates, [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
+      set(strings.settings, [language, ...(first.readable ? [backup(), reset()] : [])]),
+      set(strings.help, [
+        line(strings.without, strings.withoutText, row(start)),
         problem(),
       ]),
-      set('About', [about]),
+      set(strings.aboutTitle, [about]),
     ]),
     heading,
     update(model) {
       setChosen(modes.map((m) => m.node), modes.find((m) => m.mode === model.mode)?.node)
       start.disabled = !model.canRunStock
-      if (aboutTitle) setText(aboutTitle, `Modranth ${model.versions}`)
+      const { own: version, loader, app } = model.versions
+      if (aboutTitle) setText(aboutTitle, loader === null ? strings.version({ version, app }) : strings.versionWithLoader({ version, loader, app }))
     },
   }
 }

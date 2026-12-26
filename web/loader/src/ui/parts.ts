@@ -1,8 +1,24 @@
 import { copyText, exportMessage } from '../backup.ts'
+import { defineTexts } from '../texts.ts'
 import { el, icon, type Shape } from './dom.ts'
 import type { PanelModel } from './panel.ts'
 
 export type OpenLink = (url: string) => boolean
+
+export const pageStrings = defineTexts('page', {
+  allFeatures: 'All features',
+  saved: 'Saved. A reload of the app applies your changes.',
+  overview: 'Overview',
+  itself: 'Modranth itself',
+  features: 'Features',
+  search: 'Search',
+  searchFeatures: 'Search features and settings',
+  clearSearch: 'Clear search',
+  notRunning: 'Not running',
+  copyReport: 'Copy report',
+  report: 'Report',
+  reportCopied: 'Report copied. Paste it into your issue on GitHub.',
+})
 
 export interface View {
   element: HTMLElement
@@ -32,11 +48,6 @@ export function setText(node: Element, text: string): void {
 }
 
 export const lastWordsTogether = (text: string) => text.replace(/ (\S+)$/, '\u00a0$1')
-
-export function firstSentence(text: string): [first: string, rest: string] {
-  const end = text.indexOf('. ')
-  return end < 0 ? [text.replace(/\.$/, ''), ''] : [text.slice(0, end), text.slice(end + 2)]
-}
 
 export function pictureOf(doc: Document, svg: string): Node | null {
   const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
@@ -68,7 +79,7 @@ export function switchButton(doc: Document, label: string, toggle: (on: boolean)
 export function setSwitch(node: HTMLElement, on: boolean, idle = false): void {
   node.setAttribute('aria-checked', String(on))
   node.classList.toggle('idle', idle)
-  if (idle) node.setAttribute('aria-description', 'Not running')
+  if (idle) node.setAttribute('aria-description', pageStrings.notRunning)
   else node.removeAttribute('aria-description')
 }
 

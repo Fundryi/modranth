@@ -1,14 +1,15 @@
 import type { Os } from '../api.ts'
+import { words } from '../../../modules/shared/words.ts'
 import type { AutoUpdate } from '../auto-update.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
-import { createHost, el } from './dom.ts'
+import { createHost, el, type Host } from './dom.ts'
 import { createFeature } from './feature.ts'
 import { createGeneral } from './general.ts'
 import { createList, ITSELF, OVERVIEW } from './list.ts'
 import { createOverview, isStopped, type StartsOn } from './overview.ts'
 import { PAGE_CSS } from './page-css.ts'
 import type { PanelActions } from './panel.ts'
-import { button, glyph, setText, type OpenLink, type View } from './parts.ts'
+import { button, glyph, pageStrings, setText, type OpenLink, type View } from './parts.ts'
 import { createReport } from './report.ts'
 import { createResults } from './results.ts'
 import { fillContent, PAGE_PATH } from './place.ts'
@@ -20,7 +21,7 @@ interface PageSpec {
   pictures: Record<string, string>
   startsOn: StartsOn
   autoUpdate: AutoUpdate | null
-  note: string | null
+  updatedTo: string | null
   openLink: OpenLink
   os: Os
   leave(): void
@@ -32,20 +33,52 @@ export interface Page {
   shown(as: 'route' | 'layer'): void
   hidden(): void
   show(feature: string): void
+  languageChanged(): void
+}
+
+interface PageState {
+  shownAs: 'route' | 'layer' | null
+  picked: string
+  target: string | null
+  query: string
+  inside: boolean
 }
 
 export function createPage(win: Window, spec: PageSpec): Page {
+  const views = spec.actions.model().modules.flatMap((m) => m.view?.css ?? [])
+  const host = createHost(win.document, 'page', [PAGE_CSS, ...views].join('\n'), 'open')
+  let drawn = drawPage(win, spec, host, { shownAs: null, picked: OVERVIEW, target: null, query: '', inside: false })
+  return {
+    element: host.element,
+    refresh: () => drawn.refresh(),
+    shown: (as) => drawn.shown(as),
+    hidden: () => drawn.hidden(),
+    show: (feature) => drawn.show(feature),
+    languageChanged() {
+      const places = () => [...host.root.querySelectorAll<HTMLElement>('button,input,textarea,[tabindex]')]
+      const focused = host.root.activeElement
+      const at = places().findIndex((node) => node === focused)
+      const c‍ursor = focused instanceof HTMLInputElement && focused.type === 'search' ? focused.selectionStart : null
+      const scrolled = [...host.root.querySelectorAll('.scroll,.stage')].map((node) => node.scrollTop)
+      const old = host.root.querySelector('.page')
+      drawn = drawPage(win, spec, host, drawn.state())
+      old?.remove()
+      host.root.querySelectorAll('.scroll,.stage').forEach((node, i) => { node.scrollTop = scrolled[i] ?? 0 })
+      const next = at < 0 ? undefined : places()[at]
+      next?.focus({ preventScroll: true })
+      if (c‍ursor !== null && next instanceof HTMLInputElement) next.setSelectionRange(c‍ursor, c‍ursor)
+    },
+  }
+}
+
+function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, target, query, inside }: PageState) {
   const { actions } = spec
   const doc = win.document
   const first = actions.model()
-  const host = createHost(doc, 'page', [PAGE_CSS, ...first.modules.flatMap((m) => m.view?.css ?? [])].join('\n'), 'open')
-  let shownAs: 'route' | 'layer' | null = null
-  let picked = OVERVIEW
-  let target: string | null = null
   let content: View | null = null
 
   const ordered = spec.groups.flatMap((g) => g.features).flatMap((id) => first.modules.find((m) => m.id === id) ?? [])
-  const report = () => createReport(actions.model(), spec.os)
+  const report = () => createReport(actions.model, spec.os)
   const toggle = (id: string, on: boolean) => {
     actions.setModule(id, on)
     refresh()
@@ -77,15 +110,16 @@ export function createPage(win: Window, spec: PageSpec): Page {
     split.classList.remove('inside')
     remember(null)
     list.focus(picked)
-  } }, [glyph(doc, 'back'), el(doc, 'span', { text: 'All features' })])
+  } }, [glyph(doc, 'back'), el(doc, 'span', { text: pageStrings.allFeatures })])
   const stage = el(doc, 'div', { class: 'stage' })
   const split = el(doc, 'div', { class: 'split' }, [list.element, stage])
 
   const barButton = button(doc, '', () => actions.primary(), 'btn primary')
-  const bar = el(doc, 'div', { class: 'bar', attrs: { role: 'status' } }, [el(doc, 'span', { text: 'Saved. A reload of the app applies your changes.' }), barButton])
-  const close = el(doc, 'div', { class: 'close' }, [button(doc, 'Close', () => spec.leave())])
+  const bar = el(doc, 'div', { class: 'bar', attrs: { role: 'status' } }, [el(doc, 'span', { text: pageStrings.saved }), barButton])
+  const close = el(doc, 'div', { class: 'close' }, [button(doc, words.close, () => spec.leave())])
   list.element.append(close)
-  host.root.append(el(doc, 'div', { class: 'page', attrs: { role: 'region', 'aria-label': 'Modranth' } }, [split, bar]))
+  const page = el(doc, 'div', { class: 'page', attrs: { role: 'region', 'aria-label': 'Modranth' } }, [split, bar])
+  host.root.append(page)
 
   const remember = (id: string | null) => {
     if (win.location.pathname === PAGE_PATH) win.history.replaceState(win.history.state, '', id === null ? PAGE_PATH : `${PAGE_PATH}?show=${id}`)
@@ -124,7 +158,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
     else focusContent()
   }
 
-  host.element.addEventListener('keydown', (event) => {
+  page.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return
     event.preventDefault()
     if (list.input.value !== '') clearSearch()
@@ -142,10 +176,17 @@ export function createPage(win: Window, spec: PageSpec): Page {
     setText(barButton, model.primary ?? '')
   }
 
+  if (shownAs) {
+    close.hidden = shownAs === 'route'
+    list.input.value = query
+    split.classList.toggle('inside', inside)
+    search()
+  }
+
   return {
-    element: host.element,
     refresh,
-    shown(as) {
+    state: (): PageState => ({ shownAs, picked, target, query: list.input.value, inside: split.classList.contains('inside') }),
+    shown(as: 'route' | 'layer') {
       shownAs = as
       close.hidden = as === 'route'
       const asked = target ?? (win.location.pathname === PAGE_PATH ? new URLSearchParams(win.location.search).get('show') : null)
@@ -163,7 +204,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
       fillContent(host.element, null)
       actions.closed()
     },
-    show(feature) {
+    show(feature: string) {
       if (shownAs) go(feature)
       else target = feature
     },

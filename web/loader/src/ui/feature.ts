@@ -1,18 +1,42 @@
 import type { ToggleOption } from '../api.ts'
 import type { FeatureInfo } from '../modules.ts'
 import { optionText, type OptionValue } from '../settings.ts'
-import { hasProblem, SKIPPED_TEXT, stateLine } from '../status.ts'
+import { hasProblem, stateLine, type OffReason } from '../status.ts'
+import { defineTexts, text } from '../texts.ts'
 import { el, icon } from './dom.ts'
 import { NEWEST_VERSION } from './general.ts'
 import { stoppedTrouble } from './overview.ts'
 import type { PanelActions, PanelModel, PanelModule, PanelOption } from './panel.ts'
-import { button, copier, firstSentence, lastWordsTogether, linkButton, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
-import { REPORT_COPIED } from './report.ts'
+import { button, copier, lastWordsTogether, linkButton, pageStrings, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
 
-const APP_CHANGED = {
-  title: 'This version of the Modrinth App changed something this feature needs',
-  text: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of Modranth usually brings the fix. With automatic updates on, it arrives by itself.',
-}
+const strings = defineTexts('feature', {
+  appChanged: 'This version of the Modrinth App changed something this feature needs',
+  appChangedText: 'So it stays off, and the app looks as Modrinth ships it here. A newer version of Modranth usually brings the fix. With automatic updates on, it arrives by itself.',
+  requestsHidden: 'This feature has to see the requests of the app, and that does not work right now',
+  requestsHiddenText: 'Restart the app to try again.',
+  stopped: 'This feature stopped after an error',
+  stoppedText: 'The rest of the app is not affected.',
+  problem: 'It is running, but something did not go as planned',
+  problemText: 'Parts of it may be missing.',
+  seeNewest: 'See the newest version',
+  details: 'Details',
+  picture: 'Picture',
+  withIt: 'With it',
+  withoutIt: 'Without it',
+  where: 'Where',
+  loads: 'Loads',
+  loadsNothing: 'Nothing from the internet',
+  login: 'Login',
+  loginNeeded: 'Needs your Modrinth account',
+  loginNotNeeded: 'Not needed',
+  options: 'Options',
+})
+
+const offTexts = {
+  'app changed': ['appChanged', 'appChangedText'],
+  requests: ['requestsHidden', 'requestsHiddenText'],
+  error: ['stopped', 'stoppedText'],
+} as const satisfies Record<OffReason, [keyof typeof strings, keyof typeof strings]>
 
 interface FeatureSpec {
   actions: PanelActions
@@ -21,9 +45,9 @@ interface FeatureSpec {
   refresh(): void
 }
 
-function tick(doc: Document, { id, title }: ToggleOption, set: (value: boolean) => void) {
+function tick(doc: Document, module: string, { id }: ToggleOption, set: (value: boolean) => void) {
   const mark = icon(doc, 12, [['path', { d: 'M2.5 6.5l2.5 2.5 4.5-5.5' }]], 12, 1.5)
-  const node: HTMLButtonElement = el(doc, 'button', { class: 'tick', attrs: { type: 'button', role: 'checkbox' }, onClick: () => set(node.getAttribute('aria-checked') !== 'true') }, [el(doc, 'span', { class: 'box' }, [mark]), el(doc, 'span', { text: title })])
+  const node: HTMLButtonElement = el(doc, 'button', { class: 'tick', attrs: { type: 'button', role: 'checkbox' }, onClick: () => set(node.getAttribute('aria-checked') !== 'true') }, [el(doc, 'span', { class: 'box' }, [mark]), el(doc, 'span', { text: text(`${module}.option.${id}.title`) })])
   return {
     node,
     update(options: PanelOption[]) {
@@ -44,7 +68,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
   }
   const toggle = switchButton(doc, module.title, turn)
   const card = troubleCard(doc)
-  const report = copier(win, 'Report', REPORT_COPIED)
+  const report = copier(win, pageStrings.report, pageStrings.reportCopied)
   const details = el(doc, 'pre')
   card.element.lastElementChild?.append(report.line, report.field, details)
   const unavailable = el(doc, 'p')
@@ -56,15 +80,15 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
     withIt.setAttribute('aria-pressed', String(on))
     without.setAttribute('aria-pressed', String(!on))
   }
-  const withIt = button(doc, 'With it', () => look(true), '')
-  const without = button(doc, 'Without it', () => look(false), '')
-  const show = el(doc, 'div', { class: 'show' }, [figure, el(doc, 'div', { class: 'seg', attrs: { role: 'group', 'aria-label': 'Picture' } }, [withIt, without])])
+  const withIt = button(doc, strings.withIt, () => look(true), '')
+  const without = button(doc, strings.withoutIt, () => look(false), '')
+  const show = el(doc, 'div', { class: 'show' }, [figure, el(doc, 'div', { class: 'seg', attrs: { role: 'group', 'aria-label': strings.picture } }, [withIt, without])])
 
   const fact = (name: string, text: string) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text: lastWordsTogether(text) })]
   const facts = el(doc, 'dl', { class: 'facts' }, [
-    ...fact('Where', about.where),
-    ...fact('Loads', about.network ?? 'Nothing from the internet'),
-    ...fact('Login', about.login ? 'Needs your Modrinth account' : 'Not needed'),
+    ...fact(strings.where, about.where),
+    ...fact(strings.loads, about.network ?? strings.loadsNothing),
+    ...fact(strings.login, about.login ? strings.loginNeeded : strings.loginNotNeeded),
   ])
 
   let on: boolean | null = null
@@ -77,27 +101,27 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
     if (!on && value !== '') actions.setModule(module.id, true)
     set(option, value)
   })
-  const ticks = view ? [] : module.options.flatMap(({ spec: option }) => (option.kind === 'choice' || option.kind === 'colour' ? [] : [tick(doc, option, (value) => set(option.id, value))]))
-  const options = el(doc, 'div', { class: 'opts', attrs: { role: 'group', 'aria-label': 'Options' } }, [el(doc, 'h3', { text: 'Options' }), ...ticks.map((t) => t.node)])
+  const ticks = view ? [] : module.options.flatMap(({ spec: option }) => (option.kind === 'choice' || option.kind === 'colour' ? [] : [tick(doc, module.id, option, (value) => set(option.id, value))]))
+  const options = el(doc, 'div', { class: 'opts', attrs: { role: 'group', 'aria-label': strings.options } }, [el(doc, 'h3', { text: strings.options }), ...ticks.map((t) => t.node)])
 
   const trouble = (model: PanelModel, { run }: PanelModule): Trouble | null => {
     if (run.kind === 'stopped') return stoppedTrouble(doc, model, actions)
-    const newest = () => linkButton(doc, 'See the newest version', NEWEST_VERSION, spec.openLink)
-    const copy = () => button(doc, 'Copy report', () => report.copy(spec.report()))
+    const newest = () => linkButton(doc, strings.seeNewest, NEWEST_VERSION, spec.openLink)
+    const copy = () => button(doc, pageStrings.copyReport, () => report.copy(spec.report()))
     if (run.kind === 'skipped') {
-      const [title, text] = firstSentence(run.text)
-      return { ...(run.text === SKIPPED_TEXT ? APP_CHANGED : { title, text }), key: 'skipped', controls: () => [newest(), copy()] }
+      const [title, more] = offTexts[run.why]
+      return { key: 'skipped', title: strings[title], text: strings[more], controls: () => [newest(), copy()] }
     }
     if (!hasProblem(run)) return null
     const more = () => {
-      const node = button(doc, 'Details', () => {
+      const node = button(doc, strings.details, () => {
         details.hidden = !details.hidden
         node.setAttribute('aria-expanded', String(!details.hidden))
       })
       node.setAttribute('aria-expanded', 'false')
       return node
     }
-    return { key: 'problem', title: 'It is running, but something did not go as planned', text: 'Parts of it may be missing.', controls: () => [more(), copy()] }
+    return { key: 'problem', title: strings.problem, text: strings.problemText, controls: () => [more(), copy()] }
   }
   details.hidden = true
 
