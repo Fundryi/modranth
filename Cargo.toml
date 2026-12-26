@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cli", "crates/hook-core", "crates/hook-linux", "crates/hook-macos", "crates/hook-windows"]
+members = ["crates/ai", "crates/cli", "crates/hook-core", "crates/hook-linux", "crates/hook-macos", "crates/hook-windows"]
 
 [workspace.package]
 version = "1.4.0"
@@ -10,6 +10,8 @@ publish = false
 
 [workspace.dependencies]
 hook-core = { path = "crates/hook-core" }
+modranth-ai = { path = "crates/ai" }
+serde_json = "1.0.157"
 windows-sys = "0.101.0"
 
 [profile.release]

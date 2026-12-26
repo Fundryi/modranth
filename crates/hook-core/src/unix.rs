@@ -1,17 +1,24 @@
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int};
-use std::io;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::net::UnixListener;
 use std::os::unix::process::{CommandExt, parent_id};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::thread;
 
 use crate::{
-    BUNDLE_FILE, HELPER_ARG, Outcome, PROGRAM_FILE, SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY,
-    SkipReason, is_for_hook, log_start, log_step, safe_start_requested, self_update_is_due,
+    AI_FOLDER, BUNDLE_FILE, HELPER_ARG, Outcome, PROGRAM_FILE, SELF_UPDATE_COMMAND,
+    SELF_UPDATE_DELAY, SkipReason, door_file, is_for_hook, log_start, log_step, new_secret,
+    page_restarted, safe_start_requested, self_update_is_due, serve,
 };
 
+const SOCKET_FILE: &str = "socket";
+
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
+static DOOR_IS_OPEN: AtomicBool = AtomicBool::new(false);
 
 pub fn is_active() -> bool {
     ACTIVE_PID.load(Ordering::Acquire) == std::process::id()
@@ -114,4 +121,47 @@ fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child
         .stderr(Stdio::null())
         .process_group(0)
         .spawn()
+}
+
+pub fn open_door(folder: &Path, run_in_page: fn(&str)) -> io::Result<()> {
+    page_restarted();
+    if DOOR_IS_OPEN.swap(true, Ordering::AcqRel) {
+        return Ok(());
+    }
+    listen(folder, run_in_page).inspect_err(|_| DOOR_IS_OPEN.store(false, Ordering::Release))
+}
+
+fn listen(folder: &Path, run_in_page: fn(&str)) -> io::Result<()> {
+    let socket = folder.join(AI_FOLDER).join(SOCKET_FILE);
+    let door = door_file(folder);
+    let _ = fs::remove_file(&socket);
+    let _ = fs::remove_file(&door);
+    let listener = UnixListener::bind(&socket)?;
+    let secret = new_secret();
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&door)?
+        .write_all(format!("{}\n{secret}\n", socket.display()).as_bytes())?;
+    thread::Builder::new().spawn(move || {
+        for mut guest in listener.incoming().flatten() {
+            if !DOOR_IS_OPEN.load(Ordering::Acquire) {
+                return;
+            }
+            let secret = secret.clone();
+            let _ = thread::Builder::new().spawn(move || serve(&mut guest, &secret, &run_in_page));
+        }
+    })?;
+    Ok(())
+}
+
+pub fn close_door(folder: &Path) {
+    let _ = fs::remove_file(door_file(folder));
+    let socket = folder.join(AI_FOLDER).join(SOCKET_FILE);
+    if DOOR_IS_OPEN.swap(false, Ordering::AcqRel) {
+        let _ = std::os::unix::net::UnixStream::connect(&socket);
+    }
+    let _ = fs::remove_file(socket);
+    page_restarted();
 }

@@ -2662,12 +2662,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "modranth-ai"
+version = "1.4.0"
+dependencies = [
+ "hook-core",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "modranth-cli"
 version = "1.4.0"
 dependencies = [
  "fontique",
  "hook-core",
  "i-slint-backend-testing",
+ "modranth-ai",
  "rfd",
  "rustls",
  "serde_json",

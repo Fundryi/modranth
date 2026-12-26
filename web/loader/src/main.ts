@@ -1,3 +1,4 @@
+import { startAi } from '../../ai/index.ts'
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
 import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
@@ -207,6 +208,7 @@ function run(win: Window, rawFacts: unknown): void {
   let page: Page | null = null
   let place: Place | null = null
   const updates = autoUpdate(win, rawFacts)
+  const ai = startAi({ win, facts: rawFacts, versions: { modranth: BUNDLE_VERSION, app: facts.appVersion, os: facts.os } })
   const actions: PanelActions = {
     model: () => ({
       versions: { own: BUNDLE_VERSION, loader: facts.hookVersion === BUNDLE_VERSION ? null : facts.hookVersion, app: facts.appVersion },
@@ -708,6 +710,7 @@ function run(win: Window, rawFacts: unknown): void {
       }
     }
     switchLive()
+    ai?.open()
   }
 
   vue.onMounted(() => {

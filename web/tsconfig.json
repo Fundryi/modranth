@@ -18,5 +18,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["build.ts", "loader/**/*.ts", "modules/**/*.ts"]
+  "include": ["build.ts", "loader/**/*.ts", "modules/**/*.ts", "ai/**/*.ts"]
 }

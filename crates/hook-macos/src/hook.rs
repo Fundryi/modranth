@@ -89,6 +89,7 @@ fn with_facts(source: &str, auto_update: Option<bool>) -> Option<Object> {
         "macos",
         auto_update,
         log::folder().and_then(hook_core::read_preset),
+        None,
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

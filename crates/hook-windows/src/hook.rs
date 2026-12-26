@@ -353,6 +353,7 @@ fn load_script() -> Option<Vec<u16>> {
         "windows",
         Some(hook_core::auto_update_is_on(&folder)),
         hook_core::read_preset(&folder),
+        None,
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

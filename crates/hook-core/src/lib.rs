@@ -1,5 +1,7 @@
+mod door;
 #[cfg(unix)]
 mod unix;
+pub use door::*;
 #[cfg(unix)]
 pub use unix::*;
 
@@ -197,6 +199,7 @@ pub fn facts_json(
     os: &str,
     auto_update: Option<bool>,
     preset: Option<Preset>,
+    ai: Option<(bool, &Path)>,
 ) -> String {
     let app = app_version.map_or_else(|| "null".to_owned(), json_string);
     let mut facts = format!(
@@ -209,6 +212,13 @@ pub fn facts_json(
     }
     if let Some(preset) = preset {
         facts.push_str(&format!(",\"preset\":\"{}\"", preset.name()));
+    }
+    if let Some((on, program)) = ai {
+        facts.push_str(&format!(
+            ",\"ai\":\"{}\",\"program\":{}",
+            on_or_off(on),
+            json_string(&program.to_string_lossy())
+        ));
     }
     facts.push('}');
     facts
