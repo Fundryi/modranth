@@ -3,6 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
+import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
@@ -47,6 +48,8 @@ const plain = (problem: Problem) => sentence(problem, (title) => title).join('')
 
 const files = (problem: Problem): string[] => (problem.kind === 'off' ? [problem.item.id] : problem.kind === 'double' ? problem.drop.map((item) => item.id) : problem.kind === 'conflict' ? [problem.by.id, problem.other.id] : [])
 
+const involved = (problem: Problem): Item[] => (problem.kind === 'missing' ? problem.by : problem.kind === 'off' ? [problem.item, ...problem.by] : problem.kind === 'double' ? [problem.keep, ...problem.drop] : [problem.by, problem.other])
+
 const content: StrategyHooks = {
   ready(api) {
     let instance: InstancePage['instance']
@@ -58,6 +61,7 @@ const content: StrategyHooks = {
     let seenTarget = ''
     let problems: Problem[] = []
     let hidden: Problem[] = []
+    let toFix = new Set<string>()
     let drawn = ''
     let ignoredHere = false
     let focusNext = false
@@ -81,12 +85,15 @@ const content: StrategyHooks = {
       leave() {
         instance = undefined
         seen = null
+        toFix = new Set()
         ignoredHere = false
         focusNext = false
         report.manager = false
         show([], [])
       },
     })
+
+    const filter = listFilters(api, page, tagFilter({ toFix: () => strings.toFix }, (item) => (toFix.has(fileOf(item)) ? ['toFix'] : [])))
 
     const load = async (what: string, work: () => Promise<void>) => {
       loading++
@@ -149,8 +156,11 @@ const content: StrategyHooks = {
         return void load('missing mods', () => loadProjects(unknown, target))
       }
       const ignored = new Set(readIgnored()[id])
+      const found = findProblems(needs, target, projects, (key) => ignored.has(key))
+      toFix = new Set(found.flatMap(involved).map(fileOf))
+      filter.refresh()
       show(
-        findProblems(needs, target, projects, (key) => ignored.has(key)),
+        found,
         ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key)) : [],
       )
     }

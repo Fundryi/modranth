@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
+import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { sizeText } from '../../shared/size.ts'
@@ -45,6 +46,8 @@ const content: StrategyHooks = {
     let seen: Item[] | null = null
     let runs = 0
     let unused: LibraryItem[] = []
+    let needed = new Set<string>()
+    let leftOver = new Set<string>()
     let unclear: string[] = []
     let closed: string[] = []
     let lineKey = ''
@@ -62,10 +65,20 @@ const content: StrategyHooks = {
         runs++
         seen = null
         forget()
+        needed = new Set()
+        leftOver = new Set()
         list?.close()
       },
     })
     const manager = (): Manager | null => page.manager()
+    const filter = listFilters(
+      api,
+      page,
+      tagFilter({ needed: () => strings.neededByOthers, leftOver: () => strings.mayBeLeftOver }, (item) => {
+        const path = pathOf(item)
+        return [...(needed.has(path) ? ['needed'] : []), ...(leftOver.has(path) ? ['leftOver'] : [])]
+      }),
+    )
 
     const show = (needs: Needs) => {
       const current = manager()
@@ -79,7 +92,10 @@ const content: StrategyHooks = {
           const allowed = own.has(item) && !item.synced_pack && current.permissions?.(item)
           return allowed && allowed.toggle && allowed.remove
         })
+        leftOver = new Set(unused.map(pathOf))
       }
+      needed = new Set(needs.items.filter((item) => tags.has(item.id)).map(pathOf))
+      filter.refresh()
       unclear = usage.unclear.map(fileOf)
       closed = (current.persistKey && api.stored<Record<string, string[]>>(CLOSED)?.[current.persistKey]) || []
       if (unused.some((item) => item.project && !closed.includes(item.project.id))) lineKey = JSON.stringify([unused.length, unclear])

@@ -3,6 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { forIntl } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
+import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { useStyles } from '../../shared/window.ts'
 import { strings } from './strings.ts'
 
@@ -65,6 +66,7 @@ const content: StrategyHooks = {
           const mark = markOf(archived.has(id), versions.length ? new Date(updated) : null)
           if (mark) marks.set(id, mark)
         }
+        filter.refresh()
         tags.refresh()
       } catch (e) {
         for (const id of ids) asked.delete(id)
@@ -79,13 +81,23 @@ const content: StrategyHooks = {
       if (unknown.size) void load([...unknown].sort())
     }
 
+    const markFor = (item: Item) => (KINDS.includes(item.project_type) ? marks.get(item.project?.id ?? '') : undefined)
+    const filter = listFilters(
+      api,
+      page,
+      tagFilter({ archived: () => strings.archived, old: () => strings.noUpdate }, (item) => {
+        const mark = markFor(item)
+        return mark ? [mark.archived ? 'archived' : 'old'] : []
+      }),
+    )
+
     const tags = api.islands({
       id: 'old-mods-mark',
       places() {
         learn(page.items())
         if (!marks.size) return []
         const places = page.rows().flatMap(({ item, title }) => {
-          const mark = KINDS.includes(item.project_type) && marks.get(item.project?.id ?? '')
+          const mark = markFor(item)
           if (!mark || !title.parentElement) return []
           const below = mark.archived && title.parentElement.querySelector('[data-modranth-island=version-check-mark]') ? title.parentElement.nextElementSibling : null
           let before = below ? null : title.nextSibling

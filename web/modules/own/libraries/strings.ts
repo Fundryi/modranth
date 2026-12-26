@@ -6,6 +6,8 @@ export const strings = defineTexts('libraries', {
   neededBy: 'Needed by {count, plural, one {# mod} other {# mods}}',
   neededByNames: 'Needed by {count, plural, one {# mod} other {# mods}}: {names}',
   neededByOff: '{count, plural, one {Needed by # mod, which is off: {names}} other {Needed by # mods, which are off: {names}}}',
+  neededByOthers: 'Needed by other mods',
+  mayBeLeftOver: 'May be left over',
   nameOff: '{name} (off)',
   moreNames: '{count} more',
   count: '{count, plural, one {# library} other {# libraries}}',

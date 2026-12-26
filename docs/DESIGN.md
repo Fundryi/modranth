@@ -85,7 +85,7 @@ web/modules/extras/<id>/   ported from modrinth-extras, listed in NOTICE
 
 A new module also needs its imports and one line in `web/loader/src/modules.ts`, and a place in the list `ORDER` there, which holds the groups of the page. Without a place it appears at the end of "Extras". The build checks the first three files.
 
-`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers for both are in `web/modules/shared`; the only state they share between modules is caches and the queue in `add.ts`. Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
+`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers for both are in `web/modules/shared`; the only state they share between modules is caches, the queue in `add.ts` and the entries in the filter menu of the content list in `filters.ts`. Several features extend that menu at once, and each takes only its own entries away again, in any order. Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
 
 ### Manifest
 

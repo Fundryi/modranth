@@ -1,7 +1,8 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadVersions, onUpdates, type Item, type Target } from '../../shared/content.ts'
+import { contentPage, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
+import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
@@ -34,9 +35,11 @@ const content: StrategyHooks = {
 
     const canTurnOn = (item: Item) => !item.enabled && !item.synced_pack
 
+    let current: ContentManager | null = null
     let release = () => {}
     const page = contentPage(api, {
       arrive(manager) {
+        current = manager
         report.manager = true
         release = onUpdates(manager, (selections) => {
           const chosen = selections.filter((selection) => turnsOn.has(selection.id))
@@ -45,6 +48,7 @@ const content: StrategyHooks = {
       },
       leave() {
         release()
+        current = null
         seen = null
         finished = null
         report.manager = false
@@ -57,6 +61,7 @@ const content: StrategyHooks = {
       for (const id of ids) supported.set(id, null)
       try {
         for (const [id, version] of await loadVersions(api, ids)) supported.set(id, version)
+        filter.refresh()
         marks.refresh()
         updateMarks.refresh()
       } catch (e) {
@@ -74,6 +79,8 @@ const content: StrategyHooks = {
       const support = item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && supported.get(item.version.id)
       return support ? misfit(support, target, item.project_type) : null
     }
+
+    const filter = listFilters(api, page, tagFilter({ misfit: () => strings.misfit }, (item) => (current && gap(item, current.target.value) ? ['misfit'] : [])))
 
     const marks = api.islands({
       id: 'version-check-mark',

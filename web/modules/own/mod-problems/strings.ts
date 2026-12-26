@@ -2,6 +2,7 @@ import { defineTexts } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('mod-problems', {
   title: '{count, plural, one {# thing} other {# things}} to fix before you play',
+  toFix: 'Something to fix',
   window: 'Check before you play',
   nothing: 'Nothing left to fix.',
   missing: '{mod} needs {needed}. It is not installed.',

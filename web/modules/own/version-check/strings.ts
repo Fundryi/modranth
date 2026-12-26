@@ -5,6 +5,7 @@ export const strings = defineTexts('version-check', {
   upTo: 'Up to {version}',
   from: 'From {version}',
   notFor: 'Not for {version}',
+  misfit: 'Not for this instance',
   onlyForLoaders: 'Only for {loaders}',
   supportsVersions: 'This version supports Minecraft {versions}. The instance runs {runs}.',
   supportsRange: 'This version supports Minecraft {first} to {last}. The instance runs {runs}.',

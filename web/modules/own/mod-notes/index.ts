@@ -1,6 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
+import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { button, cross, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
@@ -21,12 +22,18 @@ const content: StrategyHooks = {
     useStyles(api)
     let notes = api.stored<Notes>(NOTES) ?? {}
     const drafts = new Map<string, string>()
+    let shown = ''
     const page = contentPage(api, {
+      arrive(manager) {
+        shown = manager.persistKey ?? ''
+      },
       leave() {
         drafts.clear()
         report.rows = report.noted = 0
       },
     })
+
+    const filter = listFilters(api, page, tagFilter({ noted: () => strings.noted }, (item) => (notes[shown]?.[nameOf(item)] ? ['noted'] : [])))
 
     const keep = (instance: string, name: string, text: string) => {
       const note = text.replace(/\s+/g, ' ').trim().slice(0, LONGEST)
@@ -34,6 +41,7 @@ const content: StrategyHooks = {
       const { [name]: _, ...others } = all[instance] ?? {}
       notes = { ...all, [instance]: note ? { ...others, [name]: note } : others }
       api.store(NOTES, notes)
+      filter.refresh()
     }
     const redraw = (file: string) => {
       rows.refresh()

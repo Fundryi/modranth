@@ -30,7 +30,7 @@ Treat every tracked file as published.
 
 - No code comments, except one line where removing it would let someone break something critical that no name or test can express.
 - A module must fail closed: when its anchor in the app is missing or changed, it skips itself and reports that, and the app keeps running as shipped for that feature.
-- Every module is independent: its own on/off switch, its own anchors, no shared state with another module, except the queue in `web/modules/shared/add.ts` that keeps two features from adding to the same instance at once.
+- Every module is independent: its own on/off switch, its own anchors, no shared state with another module, except the queue in `web/modules/shared/add.ts` that keeps two features from adding to the same instance at once, and `web/modules/shared/filters.ts`, where features put their entries into the filter menu of the content list and take only their own away again.
 - A feature of our own goes into `web/modules/own/<id>`, a port from `modrinth-extras` into `web/modules/extras/<id>` with its lines in `NOTICE`. The two never import from each other; the build stops when they do.
 - No resident process: no service, scheduled task, login item, file watcher or tray helper. Our code runs inside the app's own process, or as a short-lived process when the user starts the app or when an update is installed.
 - After the app updates itself, the next start detects that the copy is unpatched or changed and re-applies, automatically or after asking, as the user set it. This holds for every start route: shortcut, `modrinth://` link, `.mrpack` file, the updater's relaunch.

@@ -1,9 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { language, listed } from '../../../loader/src/texts.ts'
+import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { addFrozenFilter, type FrozenFilter } from './filter.ts'
+import { listFilters } from '../../shared/filters.ts'
 import { strings } from './strings.ts'
 
 interface MenuEntry {
@@ -29,21 +29,10 @@ const hasUpdate = (item: Item) => !!(item.has_update && !item.installing && item
 
 const content: StrategyHooks = {
   ready(api) {
-    const kept = new Map<string, string>()
-    let filter: FrozenFilter | null = null
-    let list = ''
-    let spoken = language()
-    let tried = false
     let seen: Item[] | null = null
     let leftOut: Item[] = []
 
     const leave = () => {
-      const type = filter?.chosenFor()
-      if (type) kept.set(list, type)
-      else if (filter) kept.delete(list)
-      filter?.stop()
-      filter = null
-      tried = false
       seen = null
       leftOut = []
       Object.assign(report, { frozen: 0, filter: false, leftOut: 0 })
@@ -52,19 +41,13 @@ const content: StrategyHooks = {
     const manager = (): Manager | null => page.manager()
     const entry = (item: Item, id: string) => manager()?.menu?.(item).find((option) => option.id === id)
 
-    const offerFilter = () => {
+    const filter = listFilters(api, page, { key: 'frozen', label: () => strings.frozen, of: (item) => (item.locked ? ['frozen'] : []), name: () => strings.frozen, direct: true, quick: true })
+    const count = () => {
       const items = page.items()
+      report.filter = filter.found()
       if (items === seen) return
       seen = items
       report.frozen = items.filter((item) => item.locked).length
-      if (tried || !report.frozen) return
-      tried = true
-      list = manager()?.persistKey ?? ''
-      filter = addFrozenFilter(manager()?.items)
-      report.filter = !!filter
-      const type = kept.get(list)
-      if (type) filter?.choose(type)
-      if (!filter) api.report('filter for frozen projects not added (the filters of the list were not found)')
     }
     const readLeftOut = (): Item[] => {
       const updates = document.querySelector(UPDATES)
@@ -77,11 +60,7 @@ const content: StrategyHooks = {
     }
     api.onDomChange(() => {
       try {
-        offerFilter()
-        if (spoken !== language()) {
-          spoken = language()
-          filter?.relabel()
-        }
+        count()
         leftOut = readLeftOut()
         report.leftOut = leftOut.length
       } catch (e) {

@@ -73,6 +73,9 @@ import listNumbersCode from '../../modules/own/list-numbers/index.ts'
 import listNumbersManifest from '../../modules/own/list-numbers/manifest.json'
 import listNumbersAbout from '../../modules/own/list-numbers/about.json'
 import listNumbersCss from '../../modules/own/list-numbers/list-numbers.css'
+import listFiltersCode from '../../modules/own/list-filters/index.ts'
+import listFiltersManifest from '../../modules/own/list-filters/manifest.json'
+import listFiltersAbout from '../../modules/own/list-filters/about.json'
 import changelogTabCode from '../../modules/own/changelog-tab/index.ts'
 import changelogTabManifest from '../../modules/own/changelog-tab/manifest.json'
 import changelogTabAbout from '../../modules/own/changelog-tab/about.json'
@@ -190,6 +193,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: pictureViewAbout, manifest: pictureViewManifest as ModuleManifest, code: pictureViewCode, stylesheets: { 'picture-view.css': pictureViewCss } },
   { about: discoverMemoryAbout, manifest: discoverMemoryManifest as ModuleManifest, code: discoverMemoryCode, stylesheets: { 'discover-memory.css': discoverMemoryCss } },
   { about: listNumbersAbout, manifest: listNumbersManifest as ModuleManifest, code: listNumbersCode, stylesheets: { 'list-numbers.css': listNumbersCss } },
+  { about: listFiltersAbout, manifest: listFiltersManifest as ModuleManifest, code: listFiltersCode, stylesheets: {} },
   { about: changelogTabAbout, manifest: changelogTabManifest as ModuleManifest, code: changelogTabCode, stylesheets: { 'changelog-tab.css': changelogTabCss } },
   { about: addCollectionAbout, manifest: addCollectionManifest as ModuleManifest, code: addCollectionCode, stylesheets: { 'add-collection.css': addCollectionCss } },
   { about: compareInstancesAbout, manifest: compareInstancesManifest as ModuleManifest, code: compareInstancesCode, stylesheets: { 'compare-instances.css': compareInstancesCss } },
@@ -206,7 +210,7 @@ const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'sidebar-layout'] },
-  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'old-mods', 'unfreeze'] },
+  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'old-mods', 'unfreeze'] },
   { id: 'instances', title: 'Your instances', major: false, features: ['pack-ready', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards'] },
   { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'discover-memory', 'discover-installed'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
