@@ -191,7 +191,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 | **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |
 
-![The mod list of an instance: an update that can be undone, a mod that needs another one, libraries that may be left over, tags and notes](docs/images/instance.webp)
+![The mod list of an instance: an update that can be undone, a mod that needs another one, libraries that may be left over, sizes, tags and notes](docs/images/instance.webp)
 
 ### Your instances
 
