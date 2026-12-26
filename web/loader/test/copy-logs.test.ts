@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { newScan, scanOn, shownBy, type Line } from '../../modules/own/copy-logs/errors.ts'
+import { listText, type Listed } from '../../modules/own/copy-logs/list.ts'
+import { redact } from '../../modules/own/copy-logs/redact.ts'
+
+const error = (text: string): Line => ({ text, level: 'error' })
+const info = (text: string): Line => ({ text, level: 'info' })
+const log = [
+  info('[14:31:10] [main/INFO]: Loading'),
+  error('[14:31:15] [main/ERROR]: Mixin apply failed'),
+  error('java.lang.NoSuchMethodError: isGliding'),
+  error('\tat dev.example.Trail.render(Trail.java:88)'),
+  error('Caused by: java.lang.Error: inner'),
+  error('[14:31:16] [main/ERROR]: Next one'),
+  info('[14:31:17] [main/INFO]: Done'),
+  { text: 'java.util.ConcurrentModificationException', level: null },
+  error('\tat java.util.ArrayList.next(ArrayList.java:1)'),
+]
+const rows = (lines: Line[], levels = ['all'], search = '') => {
+  const scan = newScan()
+  scanOn(scan, lines, shownBy(new Set(levels), search))
+  return scan.starts.map((start) => start.row)
+}
+
+test('an error with its stack lines counts once, at its row among the shown lines', () => {
+  assert.deepEqual(rows(log), [1, 5, 7])
+  assert.deepEqual(rows(log, ['error']), [0, 4])
+  assert.deepEqual(rows(log, ['all'], 'next one'), [0])
+  const scan = newScan()
+  for (const upto of [2, 3, 9]) scanOn(scan, log.slice(0, upto), null)
+  assert.deepEqual(scan.starts.map((start) => start.row), [1, 5, 7])
+})
+
+test('names, tokens and addresses never leave with a log', () => {
+  const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl'
+  const id = '00000000-1111-2222-3333-444444444444'
+  const whole = [
+    'Setting user: DemoPlayer',
+    'C:\\Users\\Demo Person\\mods and D:\\\\Users\\\\other\\\\x and /home/demo/games and /media/demo/disk and -Duser.home=/home/demo',
+    `launch --accessToken abc --uuid ${id} token ${token}`,
+    `(Session ID is token:abc:${id.replaceAll('-', '')})`,
+    `UUID of player DemoPlayer is ${id}`,
+    'joined 203.0.113.7:25565 and 2001:db8::7 from 127.0.0.1',
+  ].join('\n')
+  const out = redact(whole, whole)
+  for (const secret of ['DemoPlayer', 'Demo Person', 'other', '/demo', 'abc', token, id, id.replaceAll('-', ''), '203.0.113.7', '2001:db8']) assert.ok(!out.includes(secret), `${secret} in ${out}`)
+  const harmless = '[14:31:10] [main/INFO]: Loading mod 1.2.3.4.5 with Foo::bar at 127.0.0.1, version 1.2.3.4'
+  assert.equal(redact(harmless, harmless), harmless)
+  assert.equal(redact('hello DemoPlayer', whole), 'hello {MINECRAFT_USERNAME}')
+})
+
+test('a list names the instance, marks what is disabled and keeps markdown intact', () => {
+  const about = { name: 'My pack', minecraft: '26.4.1', loader: 'neoforge', loaderVersion: '26.4.3' }
+  const mods: Listed[] = [
+    { project_type: 'mod', file_name: 'b.jar.disabled', enabled: false, project: { id: 'b1', slug: 'b', title: 'B [Neo]' }, version: { id: 'v', version_number: '1_0_1' } },
+    { project_type: 'mod', file_name: 'a.jar', enabled: true },
+  ]
+  assert.equal(listText(about, mods, 'versions'), 'My pack, Minecraft 26.4.1, NeoForge 26.4.3\n\na.jar\nB [Neo] 1_0_1 (disabled)')
+  assert.equal(listText(about, mods, 'links'), '**My pack, Minecraft 26.4.1, NeoForge 26.4.3**\n\n- a.jar\n- [B \\[Neo\\]](<https://modrinth.com/project/b>) 1\\_0\\_1 (disabled)')
+  assert.equal(listText({ ...about, loader: 'vanilla' }, [...mods, { project_type: 'shaderpack', file_name: 's.zip', enabled: true }], 'files'), 'My pack, Minecraft 26.4.1\n\nMods\na.jar\nb.jar (disabled)\n\nShaders\ns.zip')
+})

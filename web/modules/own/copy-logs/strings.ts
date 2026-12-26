@@ -1,3 +1,25 @@
 import { defineTexts } from '../../../loader/src/texts.ts'
 
-export const strings = defineTexts('copy-logs', {})
+export const strings = defineTexts('copy-logs', {
+  copy: 'Copy',
+  copied: 'Copied',
+  notCopied: 'Not copied',
+  copyLog: 'Copy this log',
+  errors: '{count, plural, one {# error} other {# errors}}',
+  previous: 'Previous error',
+  next: 'Next error',
+  position: 'Error {number} of {count}',
+  tool: 'Copy list',
+  toolTip: 'Copy the list of what is installed',
+  versions: 'Names and versions',
+  links: 'With links, for Discord',
+  files: 'File names',
+  head: '{name}, Minecraft {minecraft}, {loader}',
+  headVanilla: '{name}, Minecraft {minecraft}',
+  mods: 'Mods',
+  resourcePacks: 'Resource packs',
+  dataPacks: 'Data packs',
+  shaders: 'Shaders',
+  disabled: '{line} (disabled)',
+  withoutPack: 'The content of the modpack itself could not be read and is missing here.',
+})

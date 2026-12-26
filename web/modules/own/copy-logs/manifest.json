@@ -17,6 +17,35 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "consoleManagerContext",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "writeEmptyState",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "presentLevels",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "Search logs",
+          "chunk": "layout"
         }
       ]
     }
