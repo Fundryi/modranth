@@ -98,6 +98,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `verifiedOn` | App versions the module was seen working on |
 | `options` | Settings of kind `toggle` (the default), `choice` or `colour`. All but `toggle` need an own `optionsView`, see `themes` |
 | `clientCalls`, `clientRequests` | Every request the module may make with the user's login |
+| `appCommands` | Every command to the app's Rust side the module may send, only of the kind `plugin:instance\|instance_...`. `discover-installed` is the only one that needs it |
 | `strategies` | One or more ways to do the job, best first |
 
 A strategy has an `id`, its `anchors`, an optional `stylesheet`, and flags: `usesIpc` (it answers commands), `usesInternals` (it touches Vue objects; for the reader only) and `needsAppBeforeMount` (it must reach the Vue app before the first drawing). With `when` a strategy counts only while a toggle option has the given value; `hosting-promo` uses it. Each strategy must give the complete result alone. `ads` is the example with two.
@@ -179,7 +180,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 
 When Modrinth answers "too many requests", all modules pause together for a minute.
 
-A module must not remove elements that Vue created (hide them instead, or Vue fails later), send commands to the Rust side, call another module, or pretend the user has another account state. Hiding something includes the space it took, with its lines and fades, and it must never show first and vanish after.
+A module must not remove elements that Vue created (hide them instead, or Vue fails later), send commands to the Rust side that its manifest does not list, change something there without a click of the user, call another module, or pretend the user has another account state. Hiding something includes the space it took, with its lines and fades, and it must never show first and vanish after.
 
 ### The Hosting module
 

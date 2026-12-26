@@ -50,6 +50,8 @@ function validate(manifest: RawManifest, file: string): void {
   if (!Array.isArray(calls) || !calls.every((c) => typeof c === 'string' && /^\w+\.\w+$/.test(c))) fail('clientCalls must be a list of module.method')
   const requests = manifest.clientRequests ?? []
   if (!Array.isArray(requests) || !requests.every((r) => typeof r === 'string' && /^(GET|POST|PUT|PATCH|DELETE) (\/([\w-]+|\{id\}))+$/.test(r))) fail('clientRequests must be a list of METHOD /path, with {id} for an id')
+  const commands = manifest.appCommands ?? []
+  if (!Array.isArray(commands) || !commands.every((c) => typeof c === 'string' && /^plugin:instance\|instance_\w+$/.test(c))) fail('appCommands must be a list of plugin:instance|instance_name')
   for (const option of (manifest.options ?? []) as Array<Record<string, unknown>>) {
     const kind = option.kind ?? 'toggle'
     const values = Array.isArray(option.choices) ? option.choices.map((c: { value?: unknown }) => c.value) : []

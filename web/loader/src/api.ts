@@ -56,6 +56,7 @@ export interface ModuleManifest {
   options?: ModuleOption[]
   clientCalls?: string[]
   clientRequests?: string[]
+  appCommands?: string[]
 }
 
 export interface IslandPlace {
@@ -169,6 +170,8 @@ export interface ReadyApi extends StartApi {
   queryListLength(key: readonly unknown[], field: string): number | null
   queryFailed(key: readonly unknown[]): boolean
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
+  contentQuery<T>(key: readonly unknown[]): T | undefined
+  refreshQuery(key: readonly unknown[]): void
   onDomChange(fn: () => void): () => void
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void
@@ -189,6 +192,7 @@ export interface ReadyApi extends StartApi {
   onUser(fn: (user: AppUser | null | undefined) => void): () => void
   callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T>
   requestClient(method: string, path: string): Promise<unknown>
+  appCommand<T>(command: string, args: Record<string, unknown>): Promise<T>
   componentProvide<T>(key: string): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void
   publicApi: PublicApi

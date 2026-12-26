@@ -49,6 +49,7 @@ interface AppClient {
   labrinth?: Record<string, Record<string, unknown> | undefined>
 }
 
+const CONTENT_QUERIES = [['instances', 'content'], ['linkedModpackContent']]
 const ID_PATTERN = '[A-Za-z0-9]{8}'
 
 function allowsRequest(allowed: readonly string[], request: string): boolean {
@@ -207,6 +208,7 @@ interface GlobalProperties {
 interface QueryClient {
   getQueryData<T>(key: readonly unknown[]): T | undefined
   getQueryState(key: readonly unknown[]): { status?: string } | undefined
+  invalidateQueries?(filter: { queryKey: readonly unknown[] }): Promise<void>
   getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown } }) => void): () => void }
 }
 
@@ -368,6 +370,12 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (typeof target?.request !== 'function') throw new Error('client has no request')
       return send(name, () => target.request?.(path, { api: 'labrinth', version: 2, method }))
     },
+    async appCommand<T>(command: string, args: Record<string, unknown>): Promise<T> {
+      if (!owner.manifest.appCommands?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
+      const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
+      if (typeof invoke !== 'function') throw new Error('commands of the app not reachable')
+      return (await invoke(command, args)) as T
+    },
     loadFailed(what: string, e: unknown): void {
       if (isOutage(e) || failedLoads.has(what)) return
       failedLoads.add(what)
@@ -458,6 +466,13 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       })
       add(unsubscribe)
       return unsubscribe
+    },
+    contentQuery<T>(key: readonly unknown[]): T | undefined {
+      if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only the content of instances can be read')
+      return queryClient(services.vue)?.getQueryData<T>(key)
+    },
+    refreshQuery(key: readonly unknown[]): void {
+      queryClient(services.vue)?.invalidateQueries?.({ queryKey: key }).catch((e: unknown) => report(`content not read again (${message(e)})`))
     },
     onDomChange(fn: () => void): () => void {
       const stop = services.watch.onChange(fn)
