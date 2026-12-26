@@ -24,13 +24,14 @@ export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
   const manager = page.manager()
   if (!manager) return null
   const own = page.items()
-  if (!manager.managed?.value) return own
-  if (manager.target.value.kind !== 'instance') return null
+  const managed = !!manager.managed?.value
+  const alone = managed ? null : own
+  if (manager.target.value.kind !== 'instance') return alone
   const pack = api.contentQuery<Item[]>(['linkedModpackContent', manager.persistKey])
   const all = api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', manager.persistKey])?.contentItems
-  if (!Array.isArray(pack) || !Array.isArray(all)) return null
-  const listed = new Set(own.map((item) => item.file_name))
-  return [...own, ...all.filter((item) => !listed.has(item.file_name)), ...pack]
+  if (!Array.isArray(pack) || (managed && !Array.isArray(all))) return alone
+  const byFile = new Map([...pack, ...(all ?? []), ...own].map((item) => [item.file_name, item]))
+  return [...byFile.values()]
 }
 
 export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {

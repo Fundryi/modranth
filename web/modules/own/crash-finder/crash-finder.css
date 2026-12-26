@@ -1,0 +1,9 @@
+.modranth-crash-finder{outline:0}
+.modranth-crash-finder p,.modranth-crash-finder-how p{margin:0}
+.modranth-crash-finder a{color:var(--color-contrast);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.modranth-crash-finder-bar{height:.5rem;overflow:hidden;border-radius:9999px;background:var(--surface-5)}
+.modranth-crash-finder-bar span{display:block;width:var(--modranth-done);height:100%;border-radius:inherit;background:var(--color-brand)}
+.modranth-crash-finder-buttons{flex-wrap:wrap;gap:.5rem}
+.modranth-crash-finder-buttons .modranth-button{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.modranth-crash-finder-buttons .modranth-crash-finder-stop{margin-left:auto}
+.modranth-crash-finder-how{display:flex;flex-direction:column;gap:1rem;padding:1.5rem;line-height:1.5}
