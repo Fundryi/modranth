@@ -201,7 +201,8 @@
 
 .mapp .window[data-page="home"] .crumbs [data-page="home"],
 .mapp .window[data-page="discover"] .crumbs [data-page="discover"],
-.mapp .window[data-page="project"] .crumbs [data-page="project"] {
+.mapp .window[data-page="project"] .crumbs [data-page="project"],
+.mapp .window[data-page="instance"] .crumbs [data-page="instance"] {
   opacity: 1;
   transition-delay: 100ms;
 }
@@ -305,6 +306,7 @@
 }
 
 .mapp .to img {
+  position: relative;
   width: 28px;
   height: 28px;
   border-radius: 4.667px;
@@ -405,12 +407,13 @@
 }
 
 .mapp .window[data-page="home"] [data-to="home"]::before,
-.mapp .window[data-page="discover"] [data-to="discover"]::before {
+.mapp .window[data-page="discover"] [data-to="discover"]::before,
+.mapp .window[data-page="instance"] [data-to="instance"]::before {
   opacity: 1;
 }
 
 .mapp .window[data-page="home"] [data-to="home"] .i,
-.mapp .window:not([data-page="home"]) [data-to="discover"] .i {
+.mapp .window:not([data-page="home"], [data-page="instance"]) [data-to="discover"] .i {
   filter: drop-shadow(0 0 8px #000);
 }
 
@@ -978,8 +981,8 @@
   height: 32px;
 }
 
-.mapp .window:not([data-on~="ads"], [data-on~="news"][data-page="home"]) .fade.ad,
-.mapp .window[data-on~="ads"]:not([data-page="discover"], [data-on~="news"][data-page="home"]) .fade.end,
+.mapp .window:not([data-on~="ads"], [data-on~="news"]:is([data-page="home"], [data-page="instance"])) .fade.ad,
+.mapp .window[data-on~="ads"]:not([data-page="discover"], [data-on~="news"]:is([data-page="home"], [data-page="instance"])) .fade.end,
 .mapp .scrolled .fade.upper {
   opacity: 1;
 }
@@ -1798,7 +1801,8 @@
 }
 
 .mapp .window[data-open="graph"] .graph,
-.mapp .window[data-open="search"] .search {
+.mapp .window[data-open="search"] .search,
+.mapp .window[data-open="updates"] .updates {
   opacity: 1;
   visibility: visible;
   transition: opacity 200ms;
@@ -2623,4 +2627,466 @@
 }
 .mapp .key[data-zoom] {
   cursor: pointer;
+}
+.mapp .head.mini {
+  height: 81px;
+}
+.mapp .head.mini > img {
+  width: 64px;
+  height: 64px;
+  margin-top: 0;
+}
+.mapp .mini h2 {
+  height: 36px;
+}
+.mapp .mini .counts {
+  margin-top: 2px;
+}
+.mapp .mini .counts i {
+  margin-inline: 0;
+}
+.mapp .head.mini > .go,
+.mapp .head.mini > .dots {
+  margin-top: 8px;
+}
+.mapp .mini .gear {
+  border-radius: 50%;
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
+}
+.mapp .signs > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mapp .tools .tabs {
+  margin: 0;
+}
+.mapp .update-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 16px;
+  border-radius: 14px;
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+}
+.mapp .updated .update-all {
+  visibility: hidden;
+}
+.mapp .split {
+  padding-right: 0;
+}
+.mapp .split i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 7px;
+  border-left: 1px solid #ffffff40;
+}
+.mapp .ghost.ball {
+  width: 40px;
+  padding: 10px;
+  border-radius: 50%;
+}
+.mapp .tools.chosen {
+  height: 32px;
+  margin-top: 16px;
+  gap: 8px;
+}
+.mapp .chosen .small {
+  margin: 0;
+}
+.mapp .items {
+  position: relative;
+  margin-top: 16px;
+  padding: 1px;
+}
+.mapp .items > .p {
+  z-index: 1;
+  border-radius: 20px;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.mapp .item {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 180px;
+  column-gap: 16px;
+  align-items: center;
+  height: 74px;
+  padding: 0 12px 1px;
+}
+.mapp .item.labels {
+  height: 49px;
+}
+.mapp .item > .p {
+  border: 0;
+  border-radius: 0;
+  background: var(--s2);
+  box-shadow: none;
+}
+.mapp .item:nth-child(odd) > .p {
+  background: color-mix(in srgb, var(--s1), var(--s2));
+}
+.mapp .item.labels > .p {
+  border-radius: 19px 19px 0 0;
+  background: var(--s3);
+}
+.mapp .item > hr {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--s4);
+}
+.mapp .labels b {
+  color: var(--t2);
+}
+.mapp .item.labels .acts {
+  display: block;
+  text-align: right;
+}
+.mapp .sum {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.mapp .tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--s5);
+  border-radius: 6px;
+}
+.mapp .tick.on {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--on);
+}
+.mapp .tick .i {
+  stroke-width: 3;
+}
+.mapp .what-mod {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  flex: 1;
+  min-width: 0;
+  transition: opacity 200ms, filter 200ms;
+}
+.mapp .what-mod > .glyph {
+  grid-row: 1 / 3;
+}
+.mapp .what-mod > div,
+.mapp .what-mod > span:last-child,
+.mapp .who-mod {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.mapp .what-mod > div {
+  height: 22px;
+  gap: 8px;
+}
+.mapp .what-mod > span:last-child {
+  height: 26px;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--t3);
+}
+.mapp .what-mod b,
+.mapp .who-mod b,
+.mapp .build > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapp .what-mod img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  outline: 1px solid var(--avatar);
+  outline-offset: -1px;
+}
+.mapp .glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  outline: 1px solid var(--avatar);
+  outline-offset: -1px;
+  box-shadow: var(--lift);
+  color: #fff;
+}
+.mapp .as-bell {
+  background: #b7791f;
+}
+.mapp .as-carrot {
+  background: #d9622b;
+}
+.mapp .as-bug {
+  background: #6b4fb3;
+}
+.mapp .as-compass {
+  background: #2f6fae;
+}
+.mapp .as-book {
+  background: #8f3f4d;
+}
+.mapp .as-swords {
+  background: #59636e;
+}
+.mapp .as-house {
+  background: #3f7f4a;
+}
+.mapp .only,
+.mapp .turns,
+.mapp .fits {
+  flex: none;
+  height: 20px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.mapp .only {
+  background: color-mix(in srgb, var(--orange) 25%, transparent);
+  color: var(--orange);
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 200ms, scale 300ms var(--ease);
+}
+.mapp .window[data-on~="version-check"] .item:not(.fresh) .only {
+  opacity: 1;
+  scale: 1;
+}
+.mapp .fits,
+.mapp .turns.on {
+  background: var(--high);
+  color: var(--brand);
+}
+.mapp .build {
+  transition: opacity 200ms, filter 200ms;
+}
+.mapp .build > * {
+  display: block;
+}
+.mapp .build span {
+  margin-top: 2px;
+  color: var(--t3);
+}
+.mapp .dim .what-mod,
+.mapp .dim .build {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.mapp .dim .only {
+  color: var(--t1);
+}
+.mapp .acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mapp .acts span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+}
+.mapp .acts .new {
+  color: var(--brand);
+}
+.mapp .item.waits .same,
+.mapp .item:not(.waits) .new {
+  display: none;
+}
+.mapp .flick {
+  flex: none;
+  width: 48px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid var(--s5);
+  border-radius: 12px;
+  background: var(--s4);
+  transition: background-color 200ms;
+}
+.mapp .flick::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--t3);
+  transition: translate 200ms, background-color 200ms;
+}
+.mapp .item:not(.dim) .flick,
+.mapp .turn-all.on .flick {
+  background: var(--brand);
+}
+.mapp .item:not(.dim) .flick::before,
+.mapp .turn-all.on .flick::before {
+  translate: 24px;
+  background: var(--on);
+}
+.mapp .updates .sheet {
+  left: 128px;
+  top: 44px;
+  display: flex;
+  flex-direction: column;
+  width: 1024px;
+  height: 712px;
+  scale: 0.97;
+}
+.mapp .window[data-open="updates"] .updates .sheet {
+  scale: 1;
+}
+.mapp .updates .close {
+  border-radius: 50%;
+}
+.mapp .changes {
+  flex: 1;
+}
+.mapp .change {
+  display: grid;
+  grid-template-columns: 24px 280px 201px 37px 24px minmax(0, 1fr) auto 78px;
+  align-items: center;
+  height: 57px;
+  padding-inline: 16px;
+  border-bottom: 1px solid var(--s5);
+  background: var(--s2);
+}
+.mapp .change:nth-child(odd) {
+  background: color-mix(in srgb, var(--s1), var(--s2));
+}
+.mapp .change.labels {
+  grid-template-columns: 24px 280px 1fr auto;
+  height: 49px;
+  background: var(--s3);
+}
+.mapp .change.labels b:nth-child(2) {
+  padding-left: 12px;
+}
+.mapp .who-mod {
+  gap: 8px;
+  padding: 0 12px;
+}
+.mapp .who-mod .glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.mapp .turns {
+  position: relative;
+  margin-left: 4px;
+  background: var(--s5);
+  color: var(--t2);
+  cursor: pointer;
+}
+[data-crop] .mapp .turns::after {
+  content: "";
+  position: absolute;
+  inset: -18px -24px;
+}
+.mapp .who-mod:has(.turns:not(.on)) > :not(.turns) {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.mapp .change em {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--high);
+  font: 700 14px/1 "Inter App", system-ui, sans-serif;
+  color: var(--brand);
+}
+.mapp .to-build {
+  padding-left: 6px;
+  font-size: 14px;
+}
+.mapp .fits {
+  margin-right: 43px;
+}
+.mapp .view {
+  grid-column: -2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.mapp .view .i {
+  color: var(--t2);
+}
+.mapp .turn-all {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 53px;
+  padding-inline: 24px;
+  border-top: 1px solid var(--s5);
+  font-weight: 500;
+  color: var(--t1);
+  cursor: pointer;
+}
+.mapp .foot-line {
+  display: flex;
+  gap: 8px;
+  height: 97px;
+  padding: 24px;
+  border-top: 1px solid var(--s5);
+}
+.mapp .foot-line > .i {
+  color: var(--orange);
+}
+.mapp .foot-line p {
+  flex: 1;
+  padding-right: 32px;
+  white-space: normal;
+}
+.mapp .foot-line > .ghost,
+.mapp .foot-line > .go {
+  height: 36px;
+  margin-top: 12px;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.mapp .cancel,
+.mapp .do-update {
+  cursor: pointer;
+}
+.mapp .window:not([data-on~="version-check"]) :is(.turns, .fits, .turn-all) {
+  display: none;
+}
+.mapp .window:not([data-on~="version-check"]) .who-mod > :not(.turns) {
+  opacity: 1;
+  filter: none;
+}
+[data-crop] .mapp .updates .sheet {
+  height: auto;
+}
+@media (hover: hover) {
+  .mapp :is(.update-all, .turns, .cancel, .do-update):hover {
+    filter: brightness(var(--hover));
+  }
 }

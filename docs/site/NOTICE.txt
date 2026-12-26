@@ -5,8 +5,8 @@ licensed under the GNU Affero General Public License, version 3 or later.
 Modranth is not made by, connected to or endorsed by Modrinth.
 
 The app on the page is drawn by us. It contains no files, code, styles or logos
-of the Modrinth App. Accounts, friends, instances and news in it are invented,
-and so is the ad.
+of the Modrinth App. Accounts, friends, instances, the mods in the instance and
+news in it are invented, and so is the ad.
 
 The projects shown in it are real, with their names, short descriptions,
 numbers and icons as on Modrinth in December 2026. They belong to their authors,

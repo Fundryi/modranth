@@ -173,6 +173,12 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 
 ![The dependency graph of a project](docs/images/dependencies.webp)
 
+### Your instances
+
+| Feature | What it does |
+|---|---|
+| **Version check for mods** | Marks mods and data packs that don't support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled and can turn them on in the same step |
+
 ### Your account
 
 These two need a Modrinth login.
@@ -199,7 +205,9 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 **On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
-**What it never touches.** Your instances, your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
+**What it changes in your instances.** Only "Version check for mods" does: it turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update. Modranth uses the app's own function for it. All other features leave your instances alone.
+
+**What it never touches.** Your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
 **What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too. What you type into Quick search is sent there to search. There is no telemetry.
 

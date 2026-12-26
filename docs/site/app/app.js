@@ -106,6 +106,18 @@
     search: "<circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"m21 21-6-6\"/>",
     wide: "<path d=\"m19 9-7 7-7-7\"/>",
     upgrade: "<path d=\"M9 19h6M9 15v-3H5l7-7 7 7h-4v3z\"/>",
+    check: "<path d=\"M20 6L9 17l-5-5\"/>",
+    swap: "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>",
+    trash: "<polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/><path d=\"M10 11v6M14 11v6\"/>",
+    az: "<path d=\"m3 16 4 4 4-4\"/><path d=\"M7 20V4\"/><path d=\"M20 8h-5\"/><path d=\"M15 10V6.5a2.5 2.5 0 0 1 5 0V10\"/><path d=\"M15 14h5l-5 6h5\"/>",
+    refresh: "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>",
+    timer: "<path d=\"M10 2h4M12 14l3-3\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>",
+    played: "<path d=\"M12 6v6l4 2\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>",
+    boxes: "<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>",
+    folder: "<path d=\"m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5c0-1.1.9-2 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2\"/>",
+    photo: "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
+    alert: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4M12 16h.01\"/>",
+    panel: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18M8 9l-2 3 2 3\"/>",
   }
 
   const base = new URL('images/', document.currentScript.src)
@@ -141,6 +153,18 @@
     ['c-fabric', 'Create Fabric', '11.14M'],
     ['c-aero', 'Create Aeronautics', '10.28M'],
   ]
+  const content = [
+    { name: 'Bell Towers', sign: 'bell', by: 0, on: true, version: '2.1.4', next: '2.1.5', build: 'bell-towers-*.jar' },
+    { name: 'Carrot Stew', sign: 'carrot', by: 1, only: '26.3', version: '1.6.0+26.3', next: '1.7.1+26.4.1', build: 'carrotstew-*.jar' },
+    { name: 'Moth Lamps', sign: 'bug', by: 2, on: true, only: '26.4', version: '26.4-0.9.2', next: '26.4.1-0.9.3', build: 'mothlamps-*.jar' },
+    { name: 'Odd Compass', sign: 'compass', by: 1, only: '26.4', version: '3.0.0-fabric', next: '3.0.1-fabric', build: 'odd-compass-*.jar' },
+    { name: 'Page Turner', sign: 'book', by: 0, on: true, only: '26.4', version: '26.4-1.2.0', build: 'pageturner-*.jar' },
+    { name: 'Stone Duels', sign: 'swords', by: 2, only: '26.3', version: '26.3-4.2', next: '26.4.1-4.3', build: 'stoneduels-*.jar' },
+    { name: 'Warm Roofs', sign: 'house', by: 0, on: true, version: '1.0.7', next: '1.0.8', build: 'warm-roofs-*.jar' },
+  ]
+  const updates = content.filter((c) => c.next)
+  const asleep = updates.filter((c) => !c.on)
+  const runs = '26.4.1'
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
   const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'], own: ['monitor', 'Client-side'] }
   const plate = '<i class="p"></i>'
@@ -169,6 +193,7 @@
     <span data-page="home">${icon('play')}<b>Home</b></span>
     <span data-page="discover">${icon('compass')}<b>Discover mods</b></span>
     <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('f-pack.webp')}<b>Fabulously Optimized</b></span>
+    <span data-page="instance">${image('i-lantern.webp')}<b>Lantern Valley</b></span>
   </div>
   <span class="bell">${icon('bell')}</span>
   <span class="state"><i></i>No instances running</span>
@@ -178,7 +203,7 @@
   <span class="to" data-to="discover">${icon('compass', 24)}</span>
   <span class="to off-able" data-of="hosting-promo">${icon('server', 24)}</span>
   <i class="rule"></i>
-  ${instances.map(([id]) => `<span class="to">${image(`i-${id}.webp`)}</span>`).join('')}
+  ${instances.map(([id], n) => `<span class="to"${n ? '' : ' data-to="instance"'}>${image(`i-${id}.webp`)}</span>`).join('')}
   <i class="rule two"></i>
   <span class="to">${icon('plus', 24)}</span>
   <div class="low"><span class="to ours">${sliders}<span class="tip">Modranth</span></span><span class="to">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
@@ -224,8 +249,29 @@
     <h3>Feels familiar</h3><p>Fabulously Optimized includes features that allow you to experience Minecraft just as you remember it, no matter what version you've used before. This means you can <a>use game controllers, play local worlds with friends, view advancements in a large window, and much more</a>.</p></div>
 </div>`
 
-  const homeSide = () => `
-<div class="page" data-page="home"><div class="roll">
+  const glyph = (c, size) => `<span class="glyph as-${c.sign}">${icon(c.sign, size)}</span>`
+  const tick = (on) => `<span class="tick ${on ? 'on' : ''}">${on ? icon('check', 18) : ''}</span>`
+  const instance = () => `
+<div class="page" data-page="instance">
+  <div class="head mini">
+    ${image('i-lantern.webp')}
+    <div class="about"><h2>Lantern Valley</h2><div class="counts">${icon('fabric')}<span>Fabric ${runs}</span><i></i>${icon('timer')}<span>9 hours</span><i></i>${icon('played')}<span>Last played 2 hours ago</span></div></div>
+    <span class="go huge">${icon('play')}Play</span><span class="dots huge gear">${icon('settings', 24)}</span><span class="dots huge">${icon('more', 24)}</span>
+    <hr>
+  </div>
+  <div class="pills signs"><b>${icon('boxes')}Content</b><span>${icon('folder')}Files</span><span>${icon('photo')}Screenshots</span><span>${icon('play')}Quickplay</span><span>${icon('terminal')}Logs</span><span>${icon('adduser')}Share</span></div>
+  <div class="tools second"><div class="tabs"><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span></div><span class="space"></span><span class="update-all">${icon('download')}Update all</span><span class="go split">${icon('plus')}Add content<i>${icon('down')}</i></span></div>
+  <div class="tools second">${field(`Search ${content.length} mods...`)}<span class="pick">${icon('az')}Name${icon('updown')}</span><span class="pick">${icon('tree')}No grouping${icon('updown')}</span><span class="ghost ball">${icon('newgroup')}</span><span class="ghost ball">${icon('refresh')}</span></div>
+  <div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span></div>
+  <div class="items">
+    <div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version</b><b class="acts">Actions</b><hr></div>
+    ${content.map((c) => `<div class="item">${plate}<div class="sum">${tick()}<div class="what-mod">${glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}</div><span>${image(`f${c.by}.png`)}${friends[c.by]}</span></div></div><div class="build"><b></b><span></span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span>${icon('more')}</span></div><hr></div>`).join('')}
+    ${plate}
+  </div>
+</div>`
+
+  const homeSide = (page) => `
+<div class="page" data-page="${page}"><div class="roll">
   <section><h3>Playing as</h3><div class="account">${plate}${image('me.png')}<div><b>fernhollow</b><span>Minecraft account</span></div>${icon('down')}</div></section>
   <section><hr><h3>Friends<span class="add">${icon('adduser', 16)}Add</span></h3>
     ${field('Search friends...')}
@@ -275,11 +321,16 @@
 <div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}"><div class="choice">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>${n.depth ? `<span class="key">${icon('arrow')}</span>` : ''}</div>`).join('')}</div></div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
   <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for “create” in Mods</b></div></div></div></div></div>
+<div class="over updates"><div class="shade"></div><div class="sheet"><div class="cap">Update projects<span class="key close">${icon('x')}</span></div>
+  <div class="changes"><div class="change labels">${tick(true)}<b>Project</b><b>Current version / New version</b><b>Changelog</b></div>
+    ${updates.map((c) => `<div class="change">${tick(true)}<div class="who-mod">${glyph(c, 18)}<b>${c.name}</b>${c.on ? '' : `<span class="turns" data-name="${c.name}"></span>`}</div><span>${c.version}</span>${icon('arrow')}<em>R</em><b class="to-build">${c.next}</b>${c.only ? `<span class="fits">Supports ${runs}</span>` : ''}<span class="view">${icon('panel', 16)}View</span></div>`).join('')}</div>
+  <div class="turn-all"><i class="flick"></i>Turn on the ${asleep.length} disabled projects after the update</div>
+  <div class="foot-line">${icon('alert', 24)}<p>We can’t guarantee updates are safe for your worlds. Review the changelogs and consider a backup.</p><span class="ghost cancel">${icon('x')}Cancel</span><span class="go do-update">${icon('download')}Update ${updates.length} projects</span></div></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const order = ['home', 'discover', 'project']
-  const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover' }
+  const order = ['home', 'discover', 'project', 'instance']
+  const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance' }
   const word = 'create'
 
   const swing = (d, v, t, z, w) => {
@@ -305,7 +356,7 @@
   const lively = spring(0.74, 15)
 
   const inPage = '.roll, .roll > *, .roll section > .fact, .roll section > hr'
-  const inMain = '.p, hr, .mod > :not(.p), .tools > :not(.field), .row > .go, .row > .dots, .head > .go, .head > .dots, .chart, .banner img'
+  const inMain = '.p, hr, .mod > :not(.p), .tools > :not(.field), .row > .go, .row > .dots, .head > .go, .head > .dots, .chart, .banner img, .item > :not(.p)'
   const growth = (e) => (e.matches('.fade, .edge') ? 'both' : e.matches('.p, hr') ? 'wide' : e.matches('.mod > img, .banner img') ? 'whole' : null)
 
   const motion = (box) => {
@@ -653,7 +704,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const app = document.createElement('div')
     app.className = 'mapp'
     app.setAttribute('aria-hidden', 'true')
-    app.innerHTML = `<div class="window">${bars()}<div class="body"><div class="main">${home()}${discover()}${project()}</div><div class="side"><div class="scroll">${homeSide()}${discoverSide()}${projectSide()}</div><i class="fade upper"></i><i class="fade end"></i><i class="fade ad"></i></div><span class="offer">${icon('upgrade', 24)}Upgrade to Modrinth+</span><div class="slot">${image('ad.webp')}</div></div>${over()}<div class="ring">${['tl', 'tr', 'bl', 'br'].map((n) => `<i class="${n}"></i>`).join('')}${['n', 'e', 's', 'w'].map((n) => `<i class="edge ${n}"></i>`).join('')}</div></div>`
+    app.innerHTML = `<div class="window">${bars()}<div class="body"><div class="main">${home()}${discover()}${project()}${instance()}</div><div class="side"><div class="scroll">${homeSide('home')}${discoverSide()}${projectSide()}${homeSide('instance')}</div><i class="fade upper"></i><i class="fade end"></i><i class="fade ad"></i></div><span class="offer">${icon('upgrade', 24)}Upgrade to Modrinth+</span><div class="slot">${image('ad.webp')}</div></div>${over()}<div class="ring">${['tl', 'tr', 'bl', 'br'].map((n) => `<i class="${n}"></i>`).join('')}${['n', 'e', 's', 'w'].map((n) => `<i class="edge ${n}"></i>`).join('')}</div></div>`
     element.append(app)
     const box = app.firstElementChild
     const find = (selector) => box.querySelector(selector)
@@ -674,8 +725,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     let fading = 0
     let camera = null
     let back = 0
+    let updated = false
 
-    const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search' })
+    const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search', updates: open === 'updates' ? 'open' : page === 'instance' && !updated ? 'ready' : null })
     const tell = () => element.dispatchEvent(new CustomEvent('change', { detail: state() }))
     const later = (work, wait) => timers.push(setTimeout(work, still.matches ? 0 : wait))
     const calmDown = () => {
@@ -692,6 +744,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (name === 'hosting-promo') return [8, 152, 48, 48]
       if (place[name] !== page) return null
       if (name === 'gallery-background') return [66, 50, edge - 68, 240]
+      if (name === 'version-check') return [94, 450, 330, 342]
       if (name === 'activity') return [edge - 208, 154, 184, 54]
       const part = find(`.roll [data-of="${name}"]`)
       if (!part) return null
@@ -769,9 +822,45 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const answers = all('.answer')
     const choose = (row) => answers.forEach((e) => e.classList.toggle('at', e === row))
     for (const row of answers) row.addEventListener('pointermove', ({ pointerType }) => pointerType === 'mouse' && choose(row))
+    const items = all('.item:not(.labels)')
+    const turns = all('.turns')
+    const everyone = find('.turn-all')
+    const chosen = new Set()
+    let always = false
+    const pickAll = (on) => {
+      for (const tag of turns) {
+        if (on) chosen.add(tag.dataset.name)
+        else chosen.delete(tag.dataset.name)
+      }
+      mark()
+    }
+    const mark = () => {
+      for (const tag of turns) {
+        const on = chosen.has(tag.dataset.name)
+        tag.textContent = on ? 'Turns on' : 'Disabled'
+        tag.classList.toggle('on', on)
+      }
+      everyone.classList.toggle('on', chosen.size === turns.length)
+    }
+    const fill = (next) => {
+      updated = next
+      box.classList.toggle('updated', updated)
+      content.forEach((c, n) => {
+        const fresh = updated && !!c.next
+        const [version, file] = items[n].querySelector('.build').children
+        version.textContent = fresh ? c.next : c.version
+        file.textContent = c.build.replace('*', version.textContent)
+        items[n].classList.toggle('waits', !updated && !!c.next)
+        items[n].classList.toggle('fresh', fresh)
+        items[n].classList.toggle('dim', !c.on && !(fresh && chosen.has(c.name)))
+      })
+    }
     const setOpen = (next) => {
       if (open === next) return
       drop()
+      if (open === 'updates') {
+        pickAll(always)
+      }
       open = next
       box.dataset.open = next ?? ''
       delete box.dataset.typed
@@ -797,13 +886,14 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       frame.classList.remove('on')
       change(() => {
         page = next
+        if (page === 'instance') fill(false)
         arrange()
         return draw()
       }, next)
       tell()
     }
 
-    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], 'version-check': [72, 440, 560], updates: [124, 226, 560], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
       if (String(to) === String(camera)) return false
@@ -826,6 +916,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
 
     const settle = () => {
       const only = changed.size === 1 ? [...changed][0] : null
+      if (changed.has('version-check')) fill(false)
       changed = new Set()
       calmDown()
       clearTimeout(fading)
@@ -986,7 +1077,25 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       pack.wheel = isTrusted
       toggle('graph', true)
     })
-    for (const part of box.querySelectorAll('.close, .shade, .clear')) part.addEventListener('click', () => toggle(open, false))
+    for (const part of box.querySelectorAll('.close, .shade, .clear, .cancel')) part.addEventListener('click', () => toggle(open, false))
+    const update = () => {
+      fill(true)
+      toggle('updates', false)
+      look('version-check')
+    }
+    for (const tag of turns) tag.addEventListener('click', () => {
+      const { name } = tag.dataset
+      if (!chosen.delete(name)) chosen.add(name)
+      mark()
+    })
+    everyone.addEventListener('click', () => {
+      always = chosen.size < turns.length
+      pickAll(always)
+    })
+    find('.update-all').addEventListener('click', () => toggle('updates', true))
+    find('.do-update').addEventListener('click', update)
+    fill(false)
+    mark()
     for (const part of all('[data-to]')) part.addEventListener('click', () => show(part.dataset.to))
 
     new ResizeObserver(fit).observe(element)
@@ -1030,6 +1139,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
         toggle('graph', on)
       },
       search: (on = true) => toggle('search', on),
+      update: () => (open === 'updates' ? update() : toggle('updates', true)),
       close: () => open && toggle(open, false),
       state,
       themes: Object.keys(themes),

@@ -17,7 +17,7 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
@@ -33,10 +33,12 @@
     'gallery-background': ['The project’s picture, faded, behind the header.', 'The header is plain again.'],
     dependencies: ['What the project needs, in the sidebar. Click Show graph to see it drawn.', 'The Dependencies card is gone.'],
     activity: ['A small chart of the releases of the last 90 days.', 'The chart is gone.'],
+    'version-check': ['Mods that don’t support your Minecraft version get a tag. Click Update all.', 'The tags are gone.'],
     'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
     snow: ['It snows.', 'It stopped snowing.'],
   }
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
+  const pickSays = 'Pick the disabled mods to turn on after the update.'
   const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
 
   const all = (selector) => [...document.querySelectorAll(selector)]
@@ -93,20 +95,36 @@
   })
 
   const say = (text) => {
-    status.textContent = small.matches ? text.replace(' Click Show graph to see it drawn.', '') : text
+    status.textContent = small.matches ? text.replace(/ Click (Show graph to see it drawn|Update all)\./, '') : text
     status.classList.remove('new')
     requestAnimationFrame(() => status.classList.add('new'))
   }
   const graphKey = document.getElementById('graph')
   const deskKey = document.getElementById('graph-key')
+  const updateKey = document.getElementById('update-key')
+  let step = null
   const offer = () => {
-    const { features, graph } = app.state()
+    const { page, features, graph, updates } = app.state()
     deskKey.hidden = !(graph || features.includes('dependencies'))
-    graphKey.hidden = !small.matches || deskKey.hidden
-    graphKey.textContent = deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
+    updateKey.hidden = !updates
+    graphKey.hidden = !small.matches || (deskKey.hidden && !updates)
+    deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
+    updateKey.textContent = updates === 'open' ? 'Update' : 'Update all'
+    graphKey.textContent = (updates ? updateKey : deskKey).textContent
+    if (step !== updates && features.includes('version-check')) {
+      if (updates === 'open') say(pickSays)
+      else if (step === 'open' && page === 'instance' && !updates) say('Updated. Only the mods you picked turned on.')
+      else if (status.textContent === pickSays) say(says['version-check'][0])
+    }
+    step = updates
   }
   place.addEventListener('change', offer)
+  updateKey.addEventListener('click', () => {
+    app.update()
+    if (updateKey.hidden) updateKey.previousElementSibling.focus()
+  })
   graphKey.addEventListener('click', () => {
+    if (app.state().updates) return app.update()
     app.graph(!app.state().graph)
     say(app.state().graph ? graphSays : says.dependencies[0])
   })
@@ -389,7 +407,7 @@
       rest = done
       setTimeout(done, ms)
     })
-    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph, #graph-key') && halt()
+    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph, .key-only') && halt()
     addEventListener('click', chosen)
     const left = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) return

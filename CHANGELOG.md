@@ -2,6 +2,14 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **Version check for mods.** Mods and data packs that don't support the Minecraft version of your instance get a tag in its content list, like "Only for 26.3".
+- **"Update all" shows what is disabled**, and which updates support your version. You can turn the disabled ones on in the same step, one by one or all at once.
+- It is on with "Default" and has its own switch, like every feature.
+
 ## 1.1.1
 
 Released: 2026-12-25
