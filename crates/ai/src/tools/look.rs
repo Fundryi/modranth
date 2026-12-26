@@ -17,7 +17,8 @@ const ABOUT_LIMIT: usize = 160;
 pub fn status(call: &Call) -> Result<Answer, Trouble> {
     let mut look = call.host.look();
     let mut hello = call.ask("hello", json!({}));
-    if call.flag("open_app") && hello.is_err() && !look.app_runs && look.app.is_some() {
+    let is_closed = matches!(&hello, Err(trouble) if trouble.code == "APP_CLOSED");
+    if call.flag("open_app") && is_closed && !look.app_runs && look.app.is_some() {
         call.host
             .open_app()
             .map_err(|why| Trouble::new("APP_ERROR", why))?;

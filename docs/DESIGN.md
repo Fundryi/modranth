@@ -73,7 +73,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
 - **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, the mods from before an AI changed them), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
-- **AI helper** (`web/ai/ui/section.ts`) switches it on, connects an AI program, switches the question off and puts mods back. Whether it is on is a file in our folder too, so "Reset all settings" leaves it as it is and only turns the question on again.
+- **AI helper** (`web/ai/ui/section.ts`) switches it on, connects an AI program, switches the question off and puts mods back. Whether it is on is a file in our folder too; "Reset all settings" switches it off.
 
 ## Modules
 
@@ -224,7 +224,7 @@ AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
 - **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A change may have happened then, so the AI has to look before it repeats anything.
 - **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working.
 
-The helper works only when the app runs with Modranth. In a start that runs no modules the door stays closed. If the app is closed, `modranth ai status open_app=true` opens it; that is the one thing the brain does without the door.
+The helper works only when the app runs with Modranth. In a start that runs no modules the door stays closed. If the app is closed, `modranth ai status open_app=true` opens it, but only while the helper is switched on; that is the one thing the brain does without the door.
 
 ### Switching it on
 
