@@ -32,6 +32,8 @@ export const strings = defineTexts('ai', {
   notPutBack: 'This could not be put back.',
   question: 'An AI wants to start and change "{name}".',
   questionText: 'Then it may start and stop the game there and turn on, turn off, add, update and remove mods, until you close the app.',
+  questionModranth: 'An AI wants to change Modranth.',
+  questionModranthText: 'Then it may turn features of Modranth on and off, until you close the app.',
   allow: 'Allow until the app closes',
   deny: "Don't allow",
 })
