@@ -77,7 +77,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Mod (?P<id>[^\\s]+) is incompatible with (?P<id2>[A-Za-z0-9_-]+)",
+      "Mod (?P<id>[^\\s]+) is incompatible with (?P<id2>[^\\s]+)[^\\n]*\\n[ \\t]*Currently, ",
       "ResolutionException: Modules (?P<id>[^\\s]+) and (?P<id2>[^\\s]+) export package",
       "ResolutionException: Module (?P<id>[^\\s]+) contains package [^\\s]+, module (?P<id2>[^\\s]+) exports package"
     ],
@@ -91,7 +91,7 @@
     "find": [
       "Mod ID: '(?P<id>[^'\\n]+)' from mod files: (?P<files>[^\\n]+)",
       "Found a duplicate mod (?P<id>[^\\s]+) at \\[(?P<files>[^\\]\\n]+)\\]",
-      "Mod (?P<id>[^\\s]+) is present in multiple files: (?P<files>[^\\n]+)"
+      "(?:Mod|Library) (?P<id>[^\\s]+) is present in multiple files: (?P<files>[^\\n]+)"
     ],
     "what": "Several files bring the same mod: {mod}.",
     "fix": "Keep only one of them."
@@ -111,7 +111,7 @@
   },
   {
     "id": "broken-mod-file",
-    "kind": "refused",
+    "kind": "failed",
     "sure": "high",
     "find": [
       "Zip Error when loading jar file (?P<file>[^\\n]+)",
@@ -138,11 +138,20 @@
     "sure": "high",
     "find": [
       "Missing License Information in file (?:Mod File: |file://)?(?P<file>[^\\n]+)",
-      "Invalid modId found in file (?P<file>[^\\n]+?) - ",
       "Mod candidate (?P<file>[^\\n]+?) contains a corrupt or misconfigured toml",
       "File (?P<file>[^\\n]+?) constructed [0-9]+ mods: \\["
     ],
     "what": "{mod} is built wrongly, the loader cannot use its description.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "Invalid modId found in file (?P<file>[^\\n]+?) - "
+    ],
+    "what": "{mod} is built wrongly and was left out.",
     "fix": "Install another version of {mod} or turn it off."
   },
   {

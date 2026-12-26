@@ -46,7 +46,7 @@
     "sure": "high",
     "find": [
       "Unrecognized VM option '(?P<option>[^'\\n]+)'",
-      "Unrecognized option: (?P<option>[^\\n]+)",
+      "^Unrecognized option: (?P<option>[^\\n]+)",
       "Error: VM option '(?P<option>[^'\\n]+)' is"
     ],
     "what": "Java does not know the option {option} and did not start.",
