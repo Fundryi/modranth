@@ -1,12 +1,10 @@
 {
   "id": "mod-problems",
   "title": "Check before you play",
-  "description": "Finds missing, double and conflicting mods before the game starts.",
+  "description": "Finds missing, turned off, double and conflicting mods before the game starts.",
   "default": "on",
   "startsLive": true,
-  "verifiedOn": [
-    "0.25.1"
-  ],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "content",
@@ -19,10 +17,6 @@
           "path": "/instance/:id"
         },
         {
-          "kind": "component",
-          "name": "TooltipDirective"
-        },
-        {
           "kind": "text",
           "value": "data-content-card-item",
           "chunk": "content-table"
@@ -31,6 +25,26 @@
           "kind": "text",
           "value": "contentManagerContext",
           "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "text",
+          "value": "linkedModpackContent",
+          "chunk": "queries"
+        },
+        {
+          "kind": "text",
+          "value": "shared_instance",
+          "chunk": "ContentPage"
+        },
+        {
+          "kind": "text",
+          "value": "content_locked",
+          "chunk": "ContentPage"
         }
       ]
     }

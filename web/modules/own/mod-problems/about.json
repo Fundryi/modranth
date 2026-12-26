@@ -1,9 +1,9 @@
 {
   "short": "Problem check",
   "inText": "the problem check",
-  "what": "Finds missing or disabled mods that others need, mods that are there twice and mods that don’t work together, and offers a fix.",
+  "what": "Finds mods that are missing or turned off but needed by others, mods that are there twice and mods that don't work together. Each one comes with a button that fixes it. What you ignore stays quiet.",
   "where": "Above the mod list of an instance, only when something is wrong",
-  "network": "What your mods need, from Modrinth.",
+  "network": "What your mods need, and the names of missing mods, from Modrinth.",
   "login": false,
-  "words": "missing dependency duplicate conflict incompatible crash"
+  "words": "missing dependency required library duplicate twice conflict incompatible crash"
 }

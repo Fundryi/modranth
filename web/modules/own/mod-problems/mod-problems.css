@@ -1,0 +1,8 @@
+.modranth-mod-problems{flex-wrap:wrap;gap:.5rem .75rem}
+.modranth-mod-problems>.grow{flex:1 1 14rem;overflow-wrap:anywhere}
+.modranth-mod-problems-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-width:0;max-width:100%}
+.modranth-mod-problems-buttons>.modranth-button{display:block;flex:0 1 auto;max-width:14rem;overflow:hidden;text-overflow:ellipsis}
+.modranth-mod-problems-ignore{height:2rem;margin:0;padding:0 .5rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-secondary);font:inherit;font-size:.875rem;cursor:pointer}
+.modranth-mod-problems-ignore:hover{color:var(--color-contrast)}
+.modranth-mod-problems-ignore:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
+.modranth-mod-problems-empty{margin:0;padding:1.5rem}

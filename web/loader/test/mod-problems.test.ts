@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { findProblems, type InstalledItem, type Project } from '../../modules/own/mod-problems/problems.ts'
+import type { Version } from '../../modules/shared/content.ts'
+import type { Need } from '../../modules/shared/needs.ts'
+
+interface Mod {
+  project?: string
+  version?: string
+  file?: string
+  name?: string
+  hash?: string
+  type?: string
+  off?: boolean
+  loaders?: string[]
+  games?: string[]
+  date?: string
+  needs?: Array<[type: string, project: string, version?: string]>
+}
+
+const library: Project = { id: 'lib', slug: 'cloud-library', title: 'Cloud Library (CL)', loaders: ['fabric'], game_versions: ['26.4'] }
+
+function find(mods: Mod[], { ignored = [] as string[], loader = 'fabric', project = library as Project | null } = {}) {
+  const versions = new Map<string, Version>()
+  const needs = new Map<string, Need[]>()
+  const items = mods.map((mod, i): InstalledItem => {
+    const id = mod.version ?? `v${i}`
+    const type = mod.type ?? 'mod'
+    const item: InstalledItem = { id: `file${i}`, project_type: type, file_name: mod.file ?? `file${i}.jar`, enabled: !mod.off, hash: mod.hash ?? `hash${i}`, embedded_metadata: mod.name ? { name: mod.name } : null }
+    if (!mod.project) return item
+    versions.set(id, { id, project_id: mod.project, name: id, version_number: id, version_type: 'release', date_published: mod.date ?? '2026-01-01', game_versions: mod.games ?? ['26.4'], loaders: mod.loaders ?? (type === 'mod' ? ['fabric'] : ['minecraft']) })
+    needs.set(id, (mod.needs ?? []).map(([kind, target, version]) => ({ type: kind, project: target, version: version ?? null })))
+    return { ...item, project: { id: mod.project, title: mod.project }, version: { id, version_number: id } }
+  })
+  const found = findProblems({ items, versions, needs, has: (item, wanted) => item.project?.id === wanted || (item.project?.id === 'fork' && wanted === 'lib') }, { loader, gameVersion: '26.4' }, new Map([['lib', project]]), (key) => ignored.includes(key))
+  return found.map((problem) => {
+    if (problem.kind === 'missing') return `${problem.by.map((item) => item.project?.id).join('+')} misses ${problem.project.id}`
+    if (problem.kind === 'off') return `${problem.by.map((item) => item.project?.id).join('+')} needs ${problem.item.id}`
+    if (problem.kind === 'double') return `keep ${problem.keep.id}, drop ${problem.drop.map((item) => item.id).join('+')}${problem.older ? ', older' : ''}`
+    return `${problem.by.id} against ${problem.other.id}`
+  })
+}
+
+const needsLibrary: Mod = { project: 'a', needs: [['required', 'lib']] }
+
+test('a missing mod is one problem, however many need it', () => {
+  assert.deepEqual(find([needsLibrary]), ['a misses lib'])
+  assert.deepEqual(find([needsLibrary, { ...needsLibrary, project: 'b' }]), ['a+b misses lib'])
+  assert.deepEqual(find([needsLibrary, { ...needsLibrary, project: 'b' }], { ignored: ['need:a:lib'] }), ['b misses lib'])
+  assert.deepEqual(find([{ ...needsLibrary, type: 'resourcepack' }]), ['a misses lib'])
+  assert.deepEqual(find([needsLibrary], { loader: 'quilt' }), ['a misses lib'])
+})
+
+test('nothing is missing when it is there in another form, or when it is not certain', () => {
+  assert.deepEqual(find([needsLibrary, { project: 'lib' }]), [])
+  assert.deepEqual(find([needsLibrary, { project: 'fork' }]), [])
+  assert.deepEqual(find([needsLibrary, { project: 'b', needs: [['embedded', 'lib']] }]), [])
+  assert.deepEqual(find([needsLibrary, { file: 'cloud-library-fabric-1.2.jar' }]), [])
+  assert.deepEqual(find([needsLibrary, { file: 'cloud-1.2.jar.disabled', off: true }]), [])
+  assert.deepEqual(find([needsLibrary, { file: 'x.jar', name: 'Cloud Library' }]), [])
+  assert.deepEqual(find([{ ...needsLibrary, off: true }]), [])
+  assert.deepEqual(find([{ ...needsLibrary, type: 'shader' }]), [])
+  assert.deepEqual(find([{ ...needsLibrary, needs: [['optional', 'lib']] }]), [])
+  assert.deepEqual(find([{ ...needsLibrary, loaders: ['neoforge'] }]), [])
+  assert.deepEqual(find([needsLibrary], { project: null }), [])
+  assert.deepEqual(find([needsLibrary], { project: { ...library, loaders: ['forge'] } }), [])
+  assert.deepEqual(find([needsLibrary], { project: { ...library, game_versions: ['1.20'] } }), [])
+})
+
+test('another mod from outside does not hide a missing one', () => {
+  assert.deepEqual(find([needsLibrary, { file: 'fabric-1.0.jar' }, { file: 'river-stones-2.1.jar', name: 'River Stones' }]), ['a misses lib'])
+})
+
+test('a mod that is turned off is offered, the newest one that fits', () => {
+  assert.deepEqual(find([needsLibrary, { project: 'lib', off: true }]), ['a needs file1'])
+  assert.deepEqual(find([needsLibrary, { project: 'lib', off: true, date: '2026-02-01', games: ['26.5'] }, { project: 'lib', off: true }]), ['a needs file2'])
+  assert.deepEqual(find([needsLibrary, { project: 'lib', off: true }, { file: 'cloud-library-2.jar' }]), [])
+})
+
+test('of two copies the one that fits stays, then the newer one', () => {
+  const old: Mod = { project: 'a', date: '2026-01-01' }
+  const fresh: Mod = { project: 'a', date: '2026-02-01' }
+  assert.deepEqual(find([old, fresh]), ['keep file1, drop file0, older'])
+  assert.deepEqual(find([old, { ...fresh, games: ['26.5'] }]), ['keep file0, drop file1'])
+  assert.deepEqual(find([old, { ...fresh, off: true }]), [])
+  assert.deepEqual(find([old, { ...fresh, loaders: ['neoforge'] }]), [])
+  assert.deepEqual(find([old, { ...fresh, type: 'resourcepack' }]), [])
+  assert.deepEqual(find([old, fresh], { ignored: ['double:a'] }), [])
+})
+
+test('a second file of the same version is only a copy when it is the same file', () => {
+  const mod: Mod = { project: 'a', version: 'one' }
+  assert.deepEqual(find([{ ...mod, hash: 'x' }, { ...mod, hash: 'y' }]), [])
+  assert.deepEqual(find([{ ...mod, hash: 'x' }, { ...mod, hash: 'x' }]), ['keep file0, drop file1'])
+})
+
+test('mods that exclude each other are one problem, a named version counts only for that version', () => {
+  const a: Mod = { project: 'a', needs: [['incompatible', 'b']] }
+  assert.deepEqual(find([a, { project: 'b', needs: [['incompatible', 'a']] }]), ['file0 against file1'])
+  assert.deepEqual(find([a, { project: 'b', off: true }]), [])
+  assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }, { project: 'b', version: 'good' }]), [])
+  assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }, { project: 'b', version: 'bad' }]), ['file0 against file1'])
+  assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b'], ['optional', 'b']] }, { project: 'b' }]), [])
+})

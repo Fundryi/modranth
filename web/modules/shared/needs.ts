@@ -18,6 +18,8 @@ const FABRIC_API = 'P7dR8mSH'
 const STANDS_FOR: Record<string, string[]> = {
   qvIfYCYJ: [FABRIC_API],
   Aqlf1Shp: [FABRIC_API],
+  lwVhp9o5: ['Ha28R6CL'],
+  sk9rgfiA: ['AANobbMI'],
 }
 
 export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
