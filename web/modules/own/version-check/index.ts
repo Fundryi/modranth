@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type Item, type Target } from '../../shared/content.ts'
+import { useStyles } from '../../shared/window.ts'
 import { strings } from './strings.ts'
 import { misfit, type Misfit, type Support } from './support.ts'
 
@@ -14,18 +15,21 @@ interface UpdateRow {
 
 const UPDATES = '.update-all-modal'
 const BREAKS_BETWEEN_VERSIONS = ['mod', 'datapack']
-const TAG = 'modranth-version-check-tag'
+const TAG = 'modranth-tag modranth-version-check-tag'
 
 const report = { lastError: null as string | null, manager: false, marked: 0 }
 
 const content: StrategyHooks = {
   ready(api) {
+    useStyles(api)
     const supported = new Map<string, Support | null>()
     const turnsOn = new Set<string>()
     const waiting = new Map<string, Map<string, string>>()
     let windowOpen = false
     let seen: Item[] | null = null
+    let finished: Item[] | null = null
     let updateRows: UpdateRow[] = []
+    let disabled: string[] = []
 
     const canTurnOn = (item: Item) => !item.enabled && !item.synced_pack
 
@@ -41,6 +45,7 @@ const content: StrategyHooks = {
       leave() {
         release()
         seen = null
+        finished = null
         report.manager = false
         report.marked = 0
         for (const [id, support] of supported) if (!support) supported.delete(id)
@@ -83,7 +88,7 @@ const content: StrategyHooks = {
         return places
       },
       render(element, { found }, onUnmount) {
-        element.className = `${TAG} old`
+        element.className = `${TAG} warn`
         element.textContent = found.label
         api.tooltip(element, found.why, onUnmount)
       },
@@ -99,8 +104,25 @@ const content: StrategyHooks = {
         return row && item ? [{ row, title, item, target }] : []
       })
     }
+    const finish = () => {
+      const manager = waiting.size ? page.manager() : null
+      const chosen = manager?.persistKey ? waiting.get(manager.persistKey) : undefined
+      if (!manager?.persistKey || !chosen || manager.items.value === finished) return
+      finished = manager.items.value
+      const updated = finished.filter((item) => item.project && item.version && !item.installing && chosen.get(item.project.id) === item.version.id)
+      for (const item of updated) if (item.project) chosen.delete(item.project.id)
+      if (!chosen.size) waiting.delete(manager.persistKey)
+      const off = updated.filter(canTurnOn)
+      if (off.length) manager.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
+    }
     api.onDomChange(() => {
       updateRows = readUpdateRows()
+      disabled = updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
+      const open = updateRows.length > 0
+      if (open && !windowOpen && api.remembered('turnOn')) for (const id of disabled) turnsOn.add(id)
+      if (!open && windowOpen) turnsOn.clear()
+      windowOpen = open
+      finish()
     })
     const redraw = () => {
       states.refresh()
@@ -114,7 +136,7 @@ const content: StrategyHooks = {
         ),
       render(element, { id }, onUnmount) {
         const on = turnsOn.has(id)
-        const button = el(document, 'button', { class: `${TAG} ${on ? 'on' : 'off'}`, text: on ? strings.turnsOn : strings.disabled, attrs: { type: 'button', 'aria-pressed': String(on) } })
+        const button = el(document, 'button', { class: `${TAG}${on ? ' on' : ''}`, text: on ? strings.turnsOn : strings.disabled, attrs: { type: 'button', 'aria-pressed': String(on) } })
         button.addEventListener('click', (event) => {
           event.stopPropagation()
           if (on) turnsOn.delete(id)
@@ -135,22 +157,21 @@ const content: StrategyHooks = {
           return found && versions ? [{ parent: versions, before: null, key: found.why, why: strings.supportsWhy(found.label, target.gameVersion), runs: target.gameVersion }] : []
         }),
       render(element, { why, runs }, onUnmount) {
-        element.className = `${TAG} new`
+        element.className = `${TAG} good`
         element.textContent = strings.supports(runs)
         api.tooltip(element, why, onUnmount)
       },
     })
 
-    const disabledIds = () => updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
     const all = api.island({
       id: 'version-check-all',
-      key: () => disabledIds().map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
+      key: () => disabled.map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
       place() {
-        const footer = disabledIds().length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
+        const footer = disabled.length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
         return footer?.parentElement ? { parent: footer.parentElement, before: footer } : null
       },
       render(element) {
-        const ids = disabledIds()
+        const ids = disabled
         const on = ids.every((id) => turnsOn.has(id))
         const knob = el(document, 'span')
         const button = el(document, 'button', { class: 'modranth-version-check-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': 'modranth-version-check-label' } }, [knob])
@@ -166,27 +187,6 @@ const content: StrategyHooks = {
           redraw()
         })
       },
-    })
-
-    const finish = () => {
-      const manager = waiting.size ? page.manager() : null
-      const chosen = manager?.persistKey ? waiting.get(manager.persistKey) : undefined
-      if (!manager?.persistKey || !chosen) return
-      const updated = page.items().filter((item) => item.project && item.version && !item.installing && chosen.get(item.project.id) === item.version.id)
-      for (const item of updated) if (item.project) chosen.delete(item.project.id)
-      if (!chosen.size) waiting.delete(manager.persistKey)
-      const off = updated.filter(canTurnOn)
-      if (off.length) manager.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
-    }
-    api.onDomChange(() => {
-      const open = updateRows.length > 0
-      if (open && !windowOpen && api.remembered('turnOn')) for (const id of disabledIds()) turnsOn.add(id)
-      if (!open && windowOpen) turnsOn.clear()
-      if (open !== windowOpen) {
-        windowOpen = open
-        redraw()
-      }
-      finish()
     })
   },
   snapshot: () => ({ ...report }),

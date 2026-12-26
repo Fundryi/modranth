@@ -1,6 +1,3 @@
-.modranth-update-history-close{display:inline-flex;flex:none;align-items:center;justify-content:center;width:2rem;height:2rem;margin:0 -.5rem 0 -.25rem;padding:0;border:0;border-radius:.625rem;background:transparent;color:var(--color-base);cursor:pointer}
-.modranth-update-history-close:hover{background:var(--surface-4);color:var(--color-contrast)}
-.modranth-update-history-close:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
 .modranth-update-history-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:.75rem;min-height:3.5rem;padding:.625rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3)}
 .modranth-update-history-head h3{margin:0;font-size:1rem;font-weight:600;line-height:1.3;color:var(--color-contrast)}
 .modranth-update-history-head p,.modranth-update-history-say p{margin:0;line-height:1.4}

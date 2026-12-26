@@ -5,7 +5,7 @@ import { contentPage, type ContentManager, type Item } from '../../shared/conten
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
-import { answer, begin, changes, dependents, find, missing, othersWereOn, roundsFor, type Search } from './search.ts'
+import { answer, begin, changes, dependents, find, missing, othersWereOn, roundsFor, type Mod, type Search } from './search.ts'
 import { strings } from './strings.ts'
 
 type Manager = ContentManager & { permissions?(item: Item): { toggle?: boolean } }
@@ -23,6 +23,14 @@ interface Running {
   items: Item[]
 }
 
+interface Scan {
+  search: Search
+  items: Item[]
+  there: Map<number, Item>
+  wrong: boolean
+  gone: Mod[]
+}
+
 const LEAST = 4
 const BUG: Shape[] = [
   ['path', { d: 'm8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3.003 3.003 0 1 1 6 0v1' }],
@@ -36,6 +44,7 @@ const content: StrategyHooks = {
   ready(api) {
     let game: Game | undefined
     let loaded: { id: string; search: Search | null } | null = null
+    let scanned: Scan | null = null
     let unsaved = false
     let refocus = false
     const switching = new Set<string>()
@@ -47,6 +56,7 @@ const content: StrategyHooks = {
       leave() {
         game = undefined
         loaded = null
+        scanned = null
         unsaved = false
       },
     })
@@ -104,12 +114,19 @@ const content: StrategyHooks = {
       settle()
       redraw()
     }
+    const scan = ({ search, items }: Running): Scan => {
+      if (scanned?.search === search && scanned.items === items) return scanned
+      const there = find(search, items)
+      const { on, off } = changes(search, items, there)
+      scanned = { search, items, there, wrong: on.length + off.length > 0, gone: search.back ? missing(search, items, there) : [] }
+      return scanned
+    }
     const settle = () => {
       if (!loaded?.search?.back || switching.has(loaded.id)) return
       const now = current()
       if (!now) return
-      const { on, off } = changes(now.search, now.items)
-      if (!on.length && !off.length && !missing(now.search, now.items).length) save(now.id, null)
+      const { wrong, gone } = scan(now)
+      if (!wrong && !gone.length) save(now.id, null)
     }
     api.onDomChange(settle)
 
@@ -120,11 +137,11 @@ const content: StrategyHooks = {
     const putBack = (off: (search: Search) => number[] = () => []) => act(({ search }) => ({ ...search, back: off(search) }))
     const reply = (crashes: boolean) => act(({ search, items }) => answer(search, crashes, items))
 
-    const view = ({ id, manager, search, items }: Running) => {
-      const { on, off } = changes(search, items)
-      const wrong = on.length + off.length > 0
+    const view = (now: Running) => {
+      const { id, manager, search } = now
+      const { wrong, gone } = scan(now)
       const kind = search.back ? (wrong ? 'not back' : 'gone') : search.end ? search.end : wrong ? 'wrong' : 'round'
-      return { kind, switching: switching.has(id), busy: !!manager.busy?.value, runs: gameRuns(), lost: search.back ? missing(search, items).length : 0 }
+      return { kind, switching: switching.has(id), busy: !!manager.busy?.value, runs: gameRuns(), lost: gone.length }
     }
 
     const line = notice(api, page, 'crash-finder', {
@@ -136,9 +153,9 @@ const content: StrategyHooks = {
       render(element) {
         const now = current()
         if (!now) return
-        const { search, items, id } = now
+        const { search, id } = now
         const state = view(now)
-        const there = find(search, items)
+        const { there, gone } = scan(now)
         const title = (i: number) => search.mods[i]?.title ?? ''
         const started = search.mods.filter((mod) => mod.on).length
         const say = (...parts: Array<Node | string>) => element.append(el(document, 'p', {}, parts))
@@ -186,7 +203,7 @@ const content: StrategyHooks = {
           say(quiet ?? strings.notSwitched)
           buttons(button(strings.again, act(({ search }) => search), 'main'), stop())
         } else if (state.kind === 'not back' || state.kind === 'gone') {
-          const names = missing(search, items).map((mod) => mod.title)
+          const names = gone.map((mod) => mod.title)
           if (state.kind === 'gone' && !state.switching && names.length) {
             say(strings.gone(names))
             const done = button(strings.done, () => {
@@ -272,7 +289,6 @@ const content: StrategyHooks = {
         'main',
       )
       opened.footer.append(status, button(strings.cancel, opened.close), go)
-      go.focus({ preventScroll: true })
     }
 
     const start = tool(api, page, 'crash-finder', {

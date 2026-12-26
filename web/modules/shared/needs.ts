@@ -22,18 +22,25 @@ const STANDS_FOR: Record<string, string[]> = {
   sk9rgfiA: ['AANobbMI'],
 }
 
+const merged = new WeakMap<Item[], { from: unknown[]; items: Item[] | null }>()
+
 export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
   const manager = page.manager()
   if (!manager) return null
-  const own = page.items()
+  const own = manager.items.value
+  const { kind } = manager.target.value
   const managed = !!manager.managed?.value
-  const alone = managed ? null : own
-  if (manager.target.value.kind !== 'instance') return alone
+  const instances = api.contentQuery<Array<{ id: string; link?: unknown }>>(['instances', 'list'])
   const pack = api.contentQuery<Item[]>(['linkedModpackContent', manager.persistKey])
   const all = api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', manager.persistKey])?.contentItems
-  if (!Array.isArray(pack) || (managed && !Array.isArray(all))) return alone
-  const byFile = new Map([...pack, ...(all ?? []), ...own].map((item) => [item.file_name, item]))
-  return [...byFile.values()]
+  const from = [kind, managed, instances, pack, all]
+  const known = merged.get(own)
+  if (known?.from.every((value, i) => value === from[i])) return known.items
+  const linked = managed || !Array.isArray(instances) || instances.some(({ id, link }) => id === manager.persistKey && link)
+  const complete = kind === 'instance' && linked && Array.isArray(pack) && (!managed || Array.isArray(all))
+  const items = complete ? [...new Map([...pack, ...(all ?? []), ...own].map((item) => [item.file_path ?? item.file_name, item])).values()] : managed ? null : own
+  merged.set(own, { from, items })
+  return items
 }
 
 export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {

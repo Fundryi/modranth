@@ -25,6 +25,10 @@ export type State = 'can' | 'back' | 'gone' | 'twice' | 'frozen' | 'fixed'
 const PER_INSTANCE = 10
 const INSTANCES = 20
 const MODS = 4000
+const WAITS_MS = 60 * 60 * 1000
+
+const waits = (mod: Mod) => mod.to.number === null
+const isLate = (entry: Entry, now: number) => now - entry.at > WAITS_MS
 
 export function begin(entries: Entry[], items: Item[], selections: Selection[], at: number, back: boolean): Entry[] {
   const mods = new Map<string, Mod>()
@@ -34,40 +38,48 @@ export function begin(entries: Entry[], items: Item[], selections: Selection[], 
     mods.set(item.project.id, { project: item.project.id, title: item.project.title, from: { id: item.version.id, number: item.version.version_number }, to: { id: version.id, number: null } })
   }
   if (!mods.size) return entries
-  const older = entries.map((entry) => ({ ...entry, mods: entry.mods.filter((mod) => mod.to.number !== null || !mods.has(mod.project)) })).filter((entry) => entry.mods.length)
+  const older = entries.map((entry) => ({ ...entry, mods: entry.mods.filter((mod) => !waits(mod) || !mods.has(mod.project)) })).filter((entry) => entry.mods.length)
   return [{ at, ...(back && { back }), mods: [...mods.values()] }, ...older]
 }
 
-export function confirm(entries: Entry[], items: Item[]): Entry[] {
-  if (!entries.some((entry) => entry.mods.some((mod) => mod.to.number === null))) return entries
+export function confirm(entries: Entry[], items: Item[], now: number): Entry[] {
+  if (!entries.some((entry) => entry.mods.some(waits))) return entries
   const installed = new Map(items.flatMap((item) => (item.project && item.version ? [[`${item.project.id} ${item.version.id}`, item.version.version_number] as const] : [])))
   let changed = false
   const next = entries.map((entry) => ({
     ...entry,
-    mods: entry.mods.map((mod) => {
-      const number = mod.to.number === null ? installed.get(`${mod.project} ${mod.to.id}`) : undefined
-      if (number === undefined) return mod
+    mods: entry.mods.flatMap((mod) => {
+      const late = isLate(entry, now)
+      const number = installed.get(`${mod.project} ${mod.to.id}`)
+      if (!waits(mod) || (!late && number === undefined)) return [mod]
       changed = true
-      return { ...mod, to: { ...mod.to, number } }
+      return late || number === undefined ? [] : [{ ...mod, to: { ...mod.to, number } }]
     }),
   }))
-  return changed ? next : entries
+  return changed ? next.filter((entry) => entry.mods.length) : entries
 }
 
 export function happened(entries: Entry[]): Entry[] {
-  return entries.map((entry) => ({ ...entry, mods: entry.mods.filter((mod) => mod.to.number !== null) })).filter((entry) => entry.mods.length)
+  return entries.map((entry) => ({ ...entry, mods: entry.mods.filter((mod) => !waits(mod)) })).filter((entry) => entry.mods.length)
 }
 
-export function trim(all: Histories): Histories {
+export function trim(all: Histories, now: number): Histories {
   const newest = Object.entries(all)
-    .flatMap(([id, { entries }]) => entries.slice(0, PER_INSTANCE).map((entry) => ({ id, entry })))
+    .flatMap(([id, { entries }]) => entries.map((entry) => ({ id, entry })))
     .sort((a, b) => b.entry.at - a.entry.at)
   const kept: Histories = {}
+  const counts = new Map<string, number>()
   let mods = 0
   for (const { id, entry } of newest) {
-    mods += entry.mods.length
-    if (mods > MODS) break
-    if (!kept[id] && Object.keys(kept).length === INSTANCES) continue
+    const real = entry.mods.filter((mod) => !waits(mod)).length
+    if (!real && isLate(entry, now)) continue
+    if (real) {
+      const count = counts.get(id) ?? 0
+      if (count === PER_INSTANCE || (!count && counts.size === INSTANCES)) continue
+      mods += real
+      if (mods > MODS) continue
+      counts.set(id, count + 1)
+    }
     kept[id] ??= { ...all[id], entries: [] }
     kept[id].entries.push(entry)
   }

@@ -1,9 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
 import { notice, tool } from '../../shared/places.ts'
-import { button, openWindow, type AppWindow } from '../../shared/window.ts'
+import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { begin, confirm, happened, stateOf, trim, type Entry, type Histories, type History, type Mod } from './history.ts'
 import { strings } from './strings.ts'
 
@@ -40,7 +40,6 @@ const QUIET_MS = 10000
 const AFTER_FAILURE_MS = 3000
 const FAILED = ['failed', 'interrupted', 'canceled']
 const CLOCK: Shape[] = [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2' }]]
-const CROSS: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
 
 const report = { manager: false, entries: 0, lastError: null as string | null }
 
@@ -99,7 +98,7 @@ const content: StrategyHooks = {
       open?.draw()
     }
     const save = (id: string, history: History) => {
-      all = trim({ ...all, [id]: history })
+      all = trim({ ...all, [id]: history }, Date.now())
       api.store(KEY, all)
       refresh()
     }
@@ -137,7 +136,7 @@ const content: StrategyHooks = {
       if (!manager || manager.busy?.value || manager.items.value === seen) return
       seen = manager.items.value
       const kept = all[manager.persistKey]
-      const entries = kept && confirm(kept.entries, seen)
+      const entries = kept && confirm(kept.entries, seen, Date.now())
       if (entries && entries !== kept.entries) save(manager.persistKey, { ...kept, entries })
       else open?.draw()
       const items = run && installed(manager)
@@ -149,7 +148,12 @@ const content: StrategyHooks = {
       if (Date.now() > mine.until) conclude()
       else api.after(1000, () => watchRun(mine))
     }
+    const forgetFailed = (id: string) => {
+      const kept = all[id]
+      if (kept) save(id, { ...kept, entries: happened(kept.entries) })
+    }
     const fail = (mine: Run) => {
+      forgetFailed(mine.id)
       mine.failed = true
       mine.until = Date.now() + AFTER_FAILURE_MS
       api.refreshQuery(['instances', 'content', mine.id])
@@ -165,6 +169,10 @@ const content: StrategyHooks = {
       const items = installed(manager)
       const state = stateFor(manager, items)
       const selections = mods.flatMap((mod) => (state(mod) === 'can' ? [{ id: items.get(mod.project)?.[0]?.id ?? '', projectId: mod.project, version: { id: mod.from.id } }] : []))
+      if (!selections.length) {
+        open.say([strings.nothing])
+        return
+      }
       const mine: Run = { id: manager.persistKey, mods, until: Date.now() + QUIET_MS, failed: false }
       run = mine
       open.say([strings.running])
@@ -192,12 +200,13 @@ const content: StrategyHooks = {
           ...(texts.length ? [el(document, 'div', { class: 'modranth-update-history-say grow' }, texts.map((text, i) => el(document, 'p', { text, class: i ? '' : 'modranth-strong' })))] : []),
           ...buttons,
         )
-        buttons.at(-1)?.focus()
+        buttons[0]?.focus()
       }
       const ask = async (mods: Mod[]) => {
         const manager = current()
         if (!manager || run) return
-        const wanted = mods.filter((mod) => stateFor(manager, installed(manager))(mod) === 'can')
+        const state = stateFor(manager, installed(manager))
+        const wanted = mods.filter((mod) => state(mod) === 'can')
         const reason = inTheWay(manager) ?? (wanted.length ? null : strings.nothing)
         say([reason ?? strings.checking])
         if (reason) return
@@ -213,8 +222,8 @@ const content: StrategyHooks = {
             return
           }
           say(
-            [mods.length === 1 ? strings.askOne(first.title, first.from.number) : strings.ask(there.length), strings.worlds, ...(lost.length ? [strings.staysOut(lost)] : [])],
-            [button(strings.cancel, () => say([])), button(strings.goBack, () => goBack(there), 'main')],
+            [there.length === 1 ? strings.askOne(first.title, first.from.number) : strings.ask(there.length), strings.worlds, ...(lost.length ? [strings.staysOut(lost)] : [])],
+            [button(strings.cancel, () => say([])), button(strings.undo, () => goBack(there), 'main')],
           )
         } catch (e) {
           report.lastError = message(e)
@@ -222,8 +231,8 @@ const content: StrategyHooks = {
           if (mine === turn) say([strings.offline])
         }
       }
-      const act = (label: string, name: string, key: string, mods: Mod[]) => {
-        const found = button(label, () => void ask(mods), 'small')
+      const act = (label: string, name: string, key: string, mods: Mod[], kind: 'small' | 'quiet') => {
+        const found = button(label, () => void ask(mods), kind)
         found.setAttribute('aria-label', name)
         found.dataset.for = key
         found.disabled = run !== null
@@ -238,14 +247,13 @@ const content: StrategyHooks = {
         const top = view.body.scrollTop
         const row = (entry: Entry, mod: Mod) => {
           const now = state(mod)
-          const picture = items.get(mod.project)?.[0]?.project?.icon_url
           return el(document, 'div', { class: 'modranth-entry' }, [
-            picture ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: picture, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' }),
+            entryIcon(items.get(mod.project)?.[0]?.project?.icon_url),
             el(document, 'div', { class: 'grow' }, [
               el(document, 'div', { class: 'modranth-strong modranth-cut', text: mod.title }),
               el(document, 'div', { class: 'modranth-update-history-versions', text: `${mod.from.number} → ${mod.to.number}` }),
             ]),
-            now === 'can' ? act(strings.goBack, strings.goBackFor(mod.title, mod.from.number), `${entry.at} ${mod.project}`, [mod]) : el(document, 'span', { class: 'modranth-update-history-state', text: strings.states[now] }),
+            now === 'can' ? act(strings.undo, strings.undoFor(mod.title, mod.from.number), `${entry.at} ${mod.project}`, [mod], 'quiet') : el(document, 'span', { class: 'modranth-update-history-state', text: strings.states[now] }),
           ])
         }
         view.body.replaceChildren(
@@ -253,7 +261,7 @@ const content: StrategyHooks = {
             el(document, 'section', { attrs: { 'data-at': String(entry.at), 'aria-label': strings.heading(entry.at) } }, [
               el(document, 'div', { class: 'modranth-update-history-head' }, [
                 el(document, 'div', {}, [el(document, 'h3', { text: strings.heading(entry.at) }), el(document, 'p', { text: strings.happened(entry.mods.length, entry.back) })]),
-                ...(entry.mods.some((mod) => state(mod) === 'can') ? [act(strings.goBackAll, `${strings.goBackAll}, ${strings.moment(entry.at)}`, String(entry.at), entry.mods)] : []),
+                ...(entry.mods.some((mod) => state(mod) === 'can') ? [act(strings.undoAll, `${strings.undoAll}, ${strings.moment(entry.at)}`, String(entry.at), entry.mods, 'small')] : []),
               ]),
               el(document, 'div', {}, entry.mods.map((mod) => row(entry, mod))),
             ]),
@@ -288,13 +296,13 @@ const content: StrategyHooks = {
           const kept = id && all[id]
           if (id && kept) save(id, { ...kept, closed: entry.at })
         }
-        const close = el(document, 'button', { class: 'modranth-update-history-close', attrs: { type: 'button', 'aria-label': strings.close }, onClick: hide }, [icon(document, 16, CROSS)])
+        const close = cross(strings.close, hide)
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
             el(document, 'span', { class: 'modranth-dot good' }),
             el(document, 'span', { class: 'grow' }, [el(document, 'b', { text: strings.happened(entry.mods.length, entry.back) }), `, ${strings.moment(entry.at)}`]),
             button(strings.whatChanged, () => void show(entry.at), 'small'),
-            button(strings.goBack, () => void show(entry.at).ask(entry.mods), 'small'),
+            button(strings.undo, () => void show(entry.at).ask(entry.mods), 'small'),
             close,
           ]),
         )
@@ -313,7 +321,10 @@ const content: StrategyHooks = {
       refresh()
     })
     const stop = api.rootProvide<AppEvents>('modrinth:appEvents')?.on?.('install_job', (job) => {
-      if (run && job.kind === 'bulk_update_content' && (job.instance_id ?? job.target?.instance_id) === run.id && FAILED.includes(job.status ?? '')) fail(run)
+      const id = job.instance_id ?? job.target?.instance_id
+      if (!id || job.kind !== 'bulk_update_content' || !FAILED.includes(job.status ?? '')) return
+      if (run?.id === id) fail(run)
+      else forgetFailed(id)
     })
     if (stop) api.onDispose(stop)
   },

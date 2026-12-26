@@ -1,9 +1,6 @@
-.modranth-version-check-tag{display:inline-flex;flex:none;align-items:center;height:1.25rem;margin:0 0 0 .25rem;padding:0 .5rem;border:0;border-radius:9999px;font-size:.75rem;font-weight:600;line-height:1;white-space:nowrap;cursor:default}
-.modranth-version-check-tag.old{background-color:var(--color-orange-highlight);color:var(--color-orange)}
-.opacity-50 .modranth-version-check-tag.old{color:var(--color-contrast)}
-.modranth-version-check-tag.new{background-color:var(--color-green-highlight);color:var(--color-green)}
-.modranth-version-check-tag.off{background-color:var(--surface-5);color:var(--color-base);cursor:pointer}
-.modranth-version-check-tag.on{background-color:var(--color-brand-highlight);color:var(--color-brand);cursor:pointer}
+.modranth-version-check-tag{margin:0 0 0 .25rem;border:0;cursor:default}
+.modranth-version-check-tag.on{background:var(--color-brand-highlight);color:var(--color-brand)}
+button.modranth-version-check-tag{cursor:pointer}
 button.modranth-version-check-tag:hover{filter:brightness(1.15)}
 .modranth-version-check-state{display:flex;flex:none}
 :has(>.modranth-version-check-state:not(.on))>:is(img,svg,.avatar,[data-changelog-id]){filter:grayscale(1);opacity:.5}

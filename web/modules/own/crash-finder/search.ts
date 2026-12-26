@@ -80,21 +80,26 @@ export function answer(search: Search, crashes: boolean, items: Listed[]): Searc
 
 export function find<T extends Listed>(search: Search, items: T[]): Map<number, T> {
   const files = new Map(items.map((item) => [fileOf(item), item]))
-  const known = new Set(search.mods.map((mod) => mod.file))
-  const renamed = items.filter((item) => item.project && !known.has(fileOf(item)))
+  let renamed: T[] | null = null
+  const renamedOf = (project: string): T | undefined => {
+    if (!renamed) {
+      const known = new Set(search.mods.map((mod) => mod.file))
+      renamed = items.filter((item) => item.project && !known.has(fileOf(item)))
+    }
+    const at = renamed.findIndex((item) => item.project?.id === project)
+    return at < 0 ? undefined : renamed.splice(at, 1)[0]
+  }
   const found = new Map<number, T>()
   search.mods.forEach((mod, i) => {
-    const at = renamed.findIndex((item) => item.project?.id === mod.project)
-    const item = files.get(mod.file) ?? (at < 0 ? undefined : renamed.splice(at, 1)[0])
+    const item = files.get(mod.file) ?? (mod.project ? renamedOf(mod.project) : undefined)
     if (item) found.set(i, item)
   })
   return found
 }
 
-export function changes<T extends Listed>(search: Search, items: T[]): { on: T[]; off: T[] } {
+export function changes<T extends Listed>(search: Search, items: T[], there = find(search, items)): { on: T[]; off: T[] } {
   const all = started(search)
   const on = new Set(search.back ? without(all, search.back) : search.on)
-  const there = find(search, items)
   const wrong = (wanted: boolean) =>
     all.flatMap((i) => {
       const item = there.get(i)
@@ -103,10 +108,7 @@ export function changes<T extends Listed>(search: Search, items: T[]): { on: T[]
   return { on: wrong(true), off: wrong(false) }
 }
 
-export const missing = (search: Search, items: Listed[]): Mod[] => {
-  const there = find(search, items)
-  return started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))
-}
+export const missing = (search: Search, items: Listed[], there = find(search, items)): Mod[] => started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))
 
 export const roundsFor = (suspects: number) => Math.max(1, Math.ceil(Math.log2(suspects)))
 

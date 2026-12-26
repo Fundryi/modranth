@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadVersions, type Item, type Target, type Version } from '../../shared/content.ts'
+import { contentPage, loadersFor, loadVersions, type Item, type Target, type Version } from '../../shared/content.ts'
 import { useStyles } from '../../shared/window.ts'
 import { markdown, type Piece } from './markdown.ts'
 import { change, skipped } from './skipped.ts'
@@ -10,7 +10,7 @@ import { daysAgo, strings } from './strings.ts'
 interface View {
   item: Item
   number: string
-  title: Element
+  title: Element | null
   body: Element
 }
 
@@ -21,7 +21,6 @@ interface Found {
 
 const MOST_SHOWN = 20
 const ROW = '[data-content-card-item]'
-const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
 
 const report = { lastError: null as string | null, version: null as string | null, shown: 0 }
 
@@ -33,10 +32,12 @@ const content: StrategyHooks = {
     let view: View | null = null
     let key = ''
     let found: Found | null = null
+    let picked: { items: Item[]; name: string | null; item: Item | undefined } | null = null
 
     const page = contentPage(api, {
       leave() {
         clicked = null
+        picked = null
         texts.clear()
       },
     })
@@ -50,19 +51,25 @@ const content: StrategyHooks = {
     document.addEventListener('click', onClick, true)
     api.onDispose(() => document.removeEventListener('click', onClick, true))
 
-    const onlyOne = (items: Item[]): Item | undefined => (items.length === 1 ? items[0] : undefined)
+    const onlyUpdate = (name: string | null): Item | undefined => {
+      const items = page.items()
+      if (picked?.items === items && picked.name === name) return picked.item
+      const fits = items.filter((entry) => entry.has_update && (name === null ? !entry.locked && !entry.installing : entry.project?.title.trim() === name))
+      picked = { items, name, item: fits.length === 1 ? fits[0] : undefined }
+      return picked.item
+    }
     const allUpdates = (): View | null => {
       const panel = document.querySelector('.update-all-modal section[aria-labelledby]')
       const title = panel?.querySelector('h3')
       const body = panel?.querySelector(':scope>[role=region]')
       const number = [...(title?.parentElement?.nextElementSibling?.querySelectorAll('.truncate') ?? [])].at(-1)?.textContent?.trim()
       if (!title || !body || !number) return null
-      const item = onlyOne(page.items().filter((entry) => entry.has_update && entry.project?.title.trim() === title.textContent?.trim()))
-      return item ? { item, number, title, body } : null
+      const item = onlyUpdate(title.textContent?.trim() ?? '')
+      return item ? { item, number, title: null, body } : null
     }
     const clickedItem = (): Item | undefined => {
       if (clicked) return page.item(clicked)
-      return page.manager()?.managed?.value ? undefined : onlyOne(page.items().filter((entry) => entry.has_update && !entry.locked && !entry.installing))
+      return page.manager()?.managed?.value ? undefined : onlyUpdate(null)
     }
     const oneUpdate = (): View | null => {
       const pane = document.querySelector('[data-modal-root] [role=listbox]')?.closest('[data-modal-root]')?.querySelector('[aria-live=polite]')
@@ -78,7 +85,7 @@ const content: StrategyHooks = {
     const find = async ({ item, number }: View, target: Target): Promise<Found | null> => {
       const { project, version } = item
       if (!project || !version?.date_published) return null
-      const loaders = item.project_type === 'mod' ? [target.loader, ...(ALSO_RUNS[target.loader] ?? [])] : item.project_type === 'datapack' ? ['datapack'] : null
+      const loaders = ['mod', 'datapack'].includes(item.project_type) ? loadersFor(target.loader, item.project_type) : null
       const list = (values: string[]) => encodeURIComponent(JSON.stringify(values))
       const versions = await api.publicApi.get<Version[]>(`/v2/project/${encodeURIComponent(project.id)}/version?${loaders ? `loaders=${list(loaders)}&` : ''}game_versions=${list([target.gameVersion])}&include_changelog=false`)
       const newer = skipped(versions, version.date_published, number, item.update_version_id)
@@ -116,13 +123,19 @@ const content: StrategyHooks = {
       if (view && target) void load(view, target, next)
     })
 
+    const appText = () => (found && view?.body.querySelector(':scope>:is(.markdown-body,p,.italic)')) || null
     const tag = api.island({
       id: 'changelogs-tag',
       key: () => key,
-      place: () => (found && view?.title.parentElement ? { parent: view.title.parentElement, before: view.title.nextSibling } : null),
+      place() {
+        if (!found || !view) return null
+        if (view.title) return view.title.parentElement && { parent: view.title.parentElement, before: view.title.nextSibling }
+        const text = appText()
+        return text && { parent: view.body, before: text }
+      },
       render(element) {
         if (!found) return
-        element.className = 'modranth-tag good'
+        element.className = view?.title ? 'modranth-tag good' : 'modranth-changelogs-since'
         element.textContent = strings.since(found.total + 1)
       },
     })
@@ -144,7 +157,7 @@ const content: StrategyHooks = {
     const changes = api.island({
       id: 'changelogs',
       key: () => key,
-      place: () => (found && view?.body.firstElementChild?.matches('.markdown-body,p,.italic') ? { parent: view.body } : null),
+      place: () => (view && appText() ? { parent: view.body } : null),
       render(element) {
         if (!found) return
         const { shown, total } = found

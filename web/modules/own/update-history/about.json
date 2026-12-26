@@ -1,9 +1,9 @@
 {
-  "short": "Go back",
-  "inText": "going back after an update",
+  "short": "Undo updates",
+  "inText": "undoing an update",
   "what": "Remembers which versions you had before an update and brings them back, for all mods of the update or for one. Your worlds and settings are not part of it.",
   "where": "Above the mod list of an instance, after an update and behind the button “History”",
-  "network": "Whether the old versions still exist, from Modrinth, when you go back.",
+  "network": "Whether the old versions still exist, from Modrinth, when you undo.",
   "login": false,
-  "words": "undo rollback history revert downgrade"
+  "words": "go back rollback history revert downgrade"
 }
