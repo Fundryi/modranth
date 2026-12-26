@@ -187,7 +187,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
 | **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
-| **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: does not fit your Minecraft version, has a problem, needed by others, old, with a note |
+| **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: not for this instance, something to fix, needed by other mods, may be left over, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 | **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |

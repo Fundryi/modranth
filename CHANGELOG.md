@@ -6,7 +6,7 @@ What changed for people who use Modranth, newest version first.
 
 ### New
 
-- **More filters in the mod list.** "Add filter" also has "Author", "Added" (today, last 7 days, last 30 days) and "Tag". With "Tag" you see only the mods that don't fit your Minecraft version, have a problem, are needed by others, are old or have a note.
+- **More filters in the mod list.** "Add filter" also has "Author", "Added" (today, last 7 days, last 30 days) and "Tag". With "Tag" you see only the mods that don't fit your instance, have something to fix, are needed by others, may be left over, are old or have a note.
 - **More than one picture in Discover.** In the picture view you see all pictures of a project: point at one and click the arrows, swipe, or use the left and right keys.
 
 ### Better
