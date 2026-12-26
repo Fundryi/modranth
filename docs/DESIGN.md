@@ -178,7 +178,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Requests with the user's login | `callClient`, `requestClient`: only calls listed in the manifest, sent by the app's own client. Changes only after a click |
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
-| The content list of an instance | Read it through `componentProvide`. Change it only with the app’s own function and only after a click, as `version-check` does to turn mods on after an update |
+| The content list of an instance | Read it through `componentProvide`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
 | Links | `openExternal`, `https` only, in the system browser |
 | Storage | Own keys, through the API |
 
