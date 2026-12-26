@@ -1,8 +1,8 @@
 {
   "short": "Copy and errors",
   "inText": "copying logs and mod lists",
-  "what": "Copies a log or your mod list with one click, without uploading it anywhere. In a log, two arrows jump from error to error.",
-  "where": "On the tab “Logs” and above the mod list of an instance",
+  "what": "Copies a log or your mod list without uploading it anywhere. In a log, two arrows jump from error to error.",
+  "where": "On the tab “Logs” and above the mod list of an instance, behind the button “Copy list”",
   "network": null,
   "login": false,
   "words": "clipboard share help support discord error crash report"

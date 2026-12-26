@@ -41,7 +41,7 @@ If the app is in the Applications folder of the Mac, all its users share it, so 
 
 **Log.** Each start of the app adds a few lines to `hook.log` in Modranth's folder: times, version numbers, the paths of the app and of the system's web view, and details for finding a fault, such as process numbers, memory addresses and error codes. A path can contain your user name. The file is not sent anywhere.
 
-**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. On macOS you move Modranth from Applications to the Trash yourself. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page.
+**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. On macOS you move Modranth from Applications to the Trash yourself. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page. Your notes on mods and the history of updates stay even then.
 
 ## What it does in the app
 

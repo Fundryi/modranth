@@ -200,7 +200,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. It only looks, your instance stays as it is |
 | **Compare two instances** | Shows what another instance has and this one does not, and adds it together with what it needs. Files that are not from Modrinth are only shown |
 | **Add a whole collection** | Adds the projects of a Modrinth collection to an instance, as far as they fit. Paste the link of a public one, or pick one of yours if you are signed in |
-| **Copy logs and mod lists** | Copies a log or your mod list with one click and uploads nothing. In a log, two arrows jump from error to error |
+| **Copy logs and mod lists** | Copies a log or your mod list and uploads nothing. In a log, two arrows jump from error to error |
 | **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
 
 ### Discover
@@ -255,7 +255,7 @@ Modranth uses the app's own functions for all of it. Your notes and the history 
 
 **What it never touches.** Your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
@@ -271,7 +271,7 @@ Modranth updates itself. When it finds a new version, it uses it from the next s
 
 For everything else, open **Modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps. On macOS, move Modranth from Applications to the Trash after you uninstalled it.
 
-Uninstalling leaves your Modranth settings in the app. To remove them too, click "Reset all settings" on the Modranth page before you uninstall.
+Uninstalling leaves your Modranth settings in the app. To remove them too, click "Reset all settings" on the Modranth page before you uninstall. Only your notes on mods and the history of updates stay.
 
 When the **Modrinth App** updates itself, you don't have to do anything. Modranth checks the new version at the next start and carries on. If an update changed something a feature needs, only that feature switches off, and Modranth tells you. Only if you replace the app by hand on a Mac, open Modranth and click **Repair**.
 
@@ -335,7 +335,7 @@ The app draws the ad in a window of its own, above the page. Modranth can't put 
 
 The ARM versions for Windows and Linux were tested on GitHub's machines. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
 
-Tested with the Modrinth App 0.25.0 and 0.25.1, on Linux on ARM only with 0.25.1, and always signed out. The parts that need a Modrinth login (Notification bell, Follow and save, Hosting for your own servers) still need testers.
+Tested with the Modrinth App 0.25.1, the features against ads and offers also with 0.25.0, and always signed out. The parts that need a Modrinth login (Notification bell, Follow and save, your own collections, Hosting for your own servers) still need testers.
 
 ## Contributing
 

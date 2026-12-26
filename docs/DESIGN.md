@@ -20,7 +20,7 @@ Three rules hold everywhere:
 
 - **Fail closed.** When something in the app is not as expected, that part switches itself off and the app runs as shipped.
 - **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update.
-- **The app's data changes only after a click,** and only through the app itself: which mods of an instance are on, their versions, and removing them. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
+- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
 
 ## The hook
 
@@ -68,7 +68,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key, refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
 
 ## Modules
@@ -85,7 +85,7 @@ web/modules/extras/<id>/   ported from modrinth-extras, listed in NOTICE
 
 A new module also needs its imports and one line in `web/loader/src/modules.ts`, and a place in the list `ORDER` there, which holds the groups of the page. Without a place it appears at the end of "Extras". The build checks the first three files.
 
-`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers without state for both are in `web/modules/shared`, helpers ported from modrinth-extras in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
+`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers for both are in `web/modules/shared`; the only state they share between modules is caches and the queue in `add.ts`. Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
 
 ### Manifest
 
@@ -178,9 +178,9 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Requests with the user's login | `callClient`, `requestClient`: only calls listed in the manifest, sent by the app's own client. Changes only after a click |
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
-| The content list of an instance | Read it through `componentProvide`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
+| Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
 | Links | `openExternal`, `https` only, in the system browser |
-| Storage | Own keys, through the API |
+| Storage | Own keys, through the API. `discover-memory` also reads the app's list of excluded filters, and never writes it |
 
 When Modrinth answers "too many requests", all modules pause together for a minute.
 

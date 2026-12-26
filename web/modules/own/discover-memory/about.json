@@ -1,7 +1,7 @@
 {
   "short": "Keep filters",
   "inText": "keeping your filters",
-  "what": "Keeps filters, sorting and “Hide already installed” when you change the tab or come back. “Back” returns to the same place in the list.",
+  "what": "Keeps filters, sorting and “Hide already installed” when you change the tab or come back. “Clear filters” removes them all at once. “Back” returns to the same place in the list.",
   "where": "In Discover",
   "network": null,
   "login": false,

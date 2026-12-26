@@ -1,7 +1,7 @@
 {
   "short": "Library cards",
   "inText": "playtime on the library cards",
-  "what": "Shows on every card how long and when you last played. A star puts an instance into your favorites with one click.",
+  "what": "Shows on every card how long and when you last played. A star puts an instance into your favorites with one click. The hours only show if playtime is on in the settings of the app.",
   "where": "On the cards of your library",
   "network": null,
   "login": false,

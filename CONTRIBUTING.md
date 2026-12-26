@@ -35,7 +35,7 @@ Parts in `{ }` are filled in by Modranth. Keep their names, you can put them any
 
 ```json
 "mod-notes.writeOn": "Schreib eine Notiz zu {title}",
-"update-history.happened": "{count, plural, one {# Projekt} other {# Projekte}} aktualisiert"
+"update-history.updated": "{count, plural, one {# Projekt} other {# Projekte}} aktualisiert"
 ```
 
 `#` is the number. If your language has more forms than one and other, add them (`few`, `many`), and always keep `other`. Don't change the names of mods, "Modranth" and "Modrinth", and keep a button about as short as the English one.

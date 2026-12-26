@@ -35,7 +35,7 @@ const strings = defineTexts('itself', {
   importHint: 'Paste your exported settings here',
   importThese: 'Import these settings',
   resetAll: 'Reset all settings',
-  resetAllText: 'Sets every switch and option of Modranth back to how it came. Your notes on mods, your instances, accounts and app settings are not touched.',
+  resetAllText: 'Sets every switch and option of Modranth back to how it came. Your notes on mods, the history of updates, your instances, accounts and app settings are not touched.',
   reset: 'Reset',
   resetConfirm: 'Reset everything',
   help: 'When something is wrong',
