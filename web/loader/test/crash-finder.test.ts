@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { answer, begin, changes, dependents, find, missing, type Search } from '../../modules/own/crash-finder/search.ts'
+import { answer, begin, changes, dependents, find, missing, type Search } from '../../modules/shared/crash-search.ts'
 
 interface Mod {
   file_name: string

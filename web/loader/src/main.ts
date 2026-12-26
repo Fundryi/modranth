@@ -1,4 +1,4 @@
-import { startAi } from '../../ai/index.ts'
+import { aiManifest, startAi } from '../../ai/index.ts'
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
 import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
@@ -208,7 +208,6 @@ function run(win: Window, rawFacts: unknown): void {
   let page: Page | null = null
   let place: Place | null = null
   const updates = autoUpdate(win, rawFacts)
-  const ai = startAi({ win, facts: rawFacts, versions: { modranth: BUNDLE_VERSION, app: facts.appVersion, os: facts.os } })
   const actions: PanelActions = {
     model: () => ({
       versions: { own: BUNDLE_VERSION, loader: facts.hookVersion === BUNDLE_VERSION ? null : facts.hookVersion, app: facts.appVersion },
@@ -269,6 +268,23 @@ function run(win: Window, rawFacts: unknown): void {
       nav?.setActive(false)
     },
   }
+  const aiOwner: Owner = { module: aiManifest.id, manifest: aiManifest, strategy: 'helper', disposers: [] }
+  const ai = startAi({
+    win,
+    facts: rawFacts,
+    versions: { modranth: BUNDLE_VERSION, app: facts.appVersion, os: facts.os },
+    store,
+    ask: async () => 'no',
+    api: () => services && createReadyApi(services, aiOwner),
+    features: {
+      list: () => actions.model().modules.map(({ id, title, on, run }) => ({ id, name: title, on, working: run.kind === 'active' })),
+      set(id, on) {
+        actions.setModule(id, on)
+        refreshUi()
+        return { reload: states.some((s) => s.entry.manifest.id === id && s.enabled !== on) }
+      },
+    },
+  })
   const openLink = (url: string): boolean => {
     const context = vue.rootProvide<{ openExternalUrl?: (url: string) => void }>('modrinth:pageContext')
     if (typeof context?.openExternalUrl !== 'function') return false

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { newScan, scanOn, shownBy, type Line } from '../../modules/own/copy-logs/errors.ts'
 import { listText, type Listed } from '../../modules/own/copy-logs/list.ts'
 import { shownOfBuffer } from '../../modules/own/copy-logs/live.ts'
-import { redact } from '../../modules/own/copy-logs/redact.ts'
+import { redact } from '../../modules/shared/redact.ts'
 
 const error = (text: string): Line => ({ text, level: 'error' })
 const info = (text: string): Line => ({ text, level: 'info' })

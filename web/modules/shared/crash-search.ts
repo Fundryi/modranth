@@ -1,4 +1,4 @@
-import type { Item } from '../../shared/content.ts'
+import type { Item } from './content.ts'
 
 export interface Mod {
   file: string
@@ -17,9 +17,16 @@ export interface Search {
   worked: boolean
   end: 'found' | 'none' | 'gone' | null
   back: number[] | null
+  by?: 'ai'
 }
 
+export const FINDER = 'crash-finder'
+export const SEARCHES = 'kept.search'
+export const searchKey = (instance: string) => `${SEARCHES}.${instance}`
+
 type Listed = Pick<Item, 'file_name' | 'enabled' | 'project'>
+
+export const asSearch = (stored: Search | null): Search | null => (Array.isArray(stored?.mods) && Array.isArray(stored.suspects) && Array.isArray(stored.on) ? stored : null)
 
 const fileOf = (item: Listed) => item.file_name.replace(/\.disabled$/i, '')
 const without = (all: number[], some: Iterable<number>) => {

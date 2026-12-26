@@ -1,13 +1,83 @@
-import { openBridge, type Bridge } from './bridge.ts'
+import type { ModuleManifest, ReadyApi } from '../loader/src/api.ts'
+import type { Store } from '../loader/src/settings.ts'
+import type { AiHelper, AskUser, Hand } from './api.ts'
+import { connectApp, keep, MODULE, readStored } from './app.ts'
+import { bisectHands } from './bisect.ts'
+import { openBridge } from './bridge.ts'
+import { COMMANDS, refusalOf } from './commands.ts'
+import { createConsent } from './consent.ts'
+import { featureHands, type Features } from './features.ts'
+import { gameHands } from './game.ts'
+import { instanceHands, runningIds } from './instances.ts'
+import { listChanges } from './kept.ts'
+import { logHands } from './logs.ts'
+import { modHands, putBack } from './mods.ts'
 
 export interface AiSpec {
   win: Window
   facts: unknown
   versions: { modranth: string; app: string; os: string }
+  store: Store
+  features: Features
+  ask: AskUser
+  api(): ReadyApi | null
 }
 
-export function startAi({ win, facts, versions }: AiSpec): Bridge | null {
-  return openBridge(win, facts, {
-    hello: async () => versions,
-  })
+export interface Ai {
+  helper: AiHelper
+  open(): void
+}
+
+export const aiManifest: ModuleManifest = { id: MODULE, title: 'AI helper', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
+
+const ASKS = 'asks'
+
+export function startAi({ win, facts, versions, store, features, ask, api }: AiSpec): Ai | null {
+  const listeners = new Set<() => void>()
+  const told = () => {
+    for (const fn of listeners) fn()
+  }
+  const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
+  const app = connectApp(win, store, createConsent(ask, asks), api, told)
+  const hands: Record<string, Hand> = {
+    hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
+    ...instanceHands(app),
+    ...logHands(app),
+    ...gameHands(app),
+    ...modHands(app),
+    ...bisectHands(app),
+    ...featureHands(app, features),
+  }
+  const safe = Object.fromEntries(Object.entries(hands).map(([name, hand]): [string, Hand] => [name, (args) => hand(args).catch((e) => {
+    throw refusalOf(e)
+  })]))
+  const bridge = openBridge(win, facts, safe)
+  if (!bridge) return null
+  return {
+    open: () => bridge.open(),
+    helper: {
+      get on() {
+        return bridge.on
+      },
+      get asks() {
+        return asks()
+      },
+      program: bridge.program,
+      async turn(on) {
+        const now = await bridge.turn(on)
+        told()
+        return now
+      },
+      setAsks(on) {
+        keep(store, MODULE, ASKS, on ? null : false)
+        told()
+      },
+      changes: () => listChanges(app),
+      putBack: (instance) => putBack(app, instance),
+      onChange(fn) {
+        listeners.add(fn)
+        return () => listeners.delete(fn)
+      },
+    },
+  }
 }

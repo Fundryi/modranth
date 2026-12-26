@@ -1,0 +1,129 @@
+import type { Item } from '../modules/shared/content.ts'
+import { Refusal, type Args, type Hand } from './api.ts'
+import { textOf, type App } from './app.ts'
+
+interface Link {
+  type: string
+  project_id?: string | null
+  content_project_id?: string | null
+  modpack_project_id?: string | null
+  name?: string | null
+}
+
+export interface AppInstance {
+  id: string
+  name: string
+  install_stage: string
+  game_version: string
+  loader: string
+  loader_version?: string | null
+  last_played?: string | null
+  link?: Link | null
+  shared_instance?: { role?: string } | null
+  quarantined?: boolean
+  launch_blocked?: boolean
+  content_locked?: boolean
+  memory?: { maximum: number } | null
+}
+
+export interface Listed extends Item {
+  file_path: string
+  fromPack: boolean
+  source_kind?: string | null
+  embedded_metadata?: { name?: string | null; version?: string | null } | null
+}
+
+export interface Process {
+  uuid: string
+  instance_id: string
+  start_time: string
+}
+
+export const processes = (app: App) => app.call<Process[]>('processes')
+
+export const fileOf = (path: string): string => path.replace(/\.disabled$/i, '')
+export const nameOf = (item: Listed): string => item.project?.title ?? item.embedded_metadata?.name ?? fileOf(item.file_name).replace(/\.(jar|zip)$/i, '')
+export const versionOf = (item: Listed): string | null => item.version?.version_number ?? item.embedded_metadata?.version ?? null
+
+export const canStart = (instance: AppInstance) => instance.install_stage === 'installed' && !instance.launch_blocked && !instance.quarantined
+
+export async function readInstance(app: App, args: Args): Promise<AppInstance> {
+  const id = textOf(args, 'id')
+  const instance = await app.call<AppInstance | null>('instance', { instanceId: id })
+  if (!instance) throw new Refusal('NOT_FOUND', `There is no instance with the id "${id}".`)
+  return instance
+}
+
+export async function readItems(app: App, instance: AppInstance): Promise<Listed[]> {
+  const read = async (command: 'content' | 'packContent') =>
+    (await app.call<Listed[] | null>(command, { instanceId: instance.id }) ?? []).map((item) => ({ ...item, fromPack: command === 'packContent' }))
+  const [pack, own] = await Promise.all([instance.link ? read('packContent') : [], read('content')])
+  return [...new Map([...own, ...pack].map((item) => [fileOf(item.file_path), item])).values()]
+}
+
+const packOf = (link: Link | null | undefined) => (link?.type === 'server_project' ? null : (link?.content_project_id ?? link?.modpack_project_id ?? link?.project_id ?? null))
+
+async function packNames(app: App, all: AppInstance[]): Promise<Map<string, string>> {
+  const ids = all.flatMap(({ link }) => packOf(link) ?? [])
+  if (!ids.length) return new Map()
+  const projects = await app.api().publicApi.getMany<{ id: string; title: string }>('/v2/projects', ids).catch(() => [])
+  return new Map(projects.map(({ id, title }) => [id, title]))
+}
+
+function describe(instance: AppInstance, running: Set<string>, packs: Map<string, string>) {
+  const { link } = instance
+  return {
+    id: instance.id,
+    name: instance.name,
+    minecraft: instance.game_version,
+    loader: instance.loader,
+    loaderVersion: instance.loader_version ?? null,
+    ready: canStart(instance),
+    running: running.has(instance.id),
+    lastPlayed: instance.last_played ?? null,
+    modpack: packs.get(packOf(link) ?? '') ?? link?.name ?? (packOf(link) || link?.type === 'imported_modpack' ? instance.name : null),
+  }
+}
+
+export const runningIds = async (app: App) => new Set((await processes(app)).map((process) => process.instance_id))
+
+export const describeMod = (item: Listed) => ({
+  file: item.file_path,
+  name: nameOf(item),
+  project: item.project?.id ?? null,
+  slug: item.project?.slug ?? null,
+  version: versionOf(item),
+  versionId: item.version?.id ?? null,
+  type: item.project_type,
+  enabled: item.enabled,
+  author: item.owner?.name ?? null,
+  update: (item.has_update && item.update_version_id) || null,
+  ...(item.fromPack && { fromPack: true }),
+})
+
+export async function inspect(app: App, args: Args) {
+  const instance = await readInstance(app, args)
+  const [items, running, packs, java, memory] = await Promise.all([
+    readItems(app, instance),
+    runningIds(app),
+    packNames(app, [instance]),
+    app.call<{ version?: string } | null>('java', { instanceId: instance.id }).catch(() => null),
+    instance.memory ?? app.call<{ memory?: { maximum: number } }>('settings').then((settings) => settings.memory),
+  ])
+  return {
+    instance: { ...describe(instance, running, packs), memory: memory?.maximum ?? null, java: java?.version ?? null },
+    mods: items.map(describeMod),
+  }
+}
+
+export const instanceHands = (app: App): Record<string, Hand> => ({
+  async instances() {
+    const [all, running] = await Promise.all([app.call<AppInstance[]>('instances'), runningIds(app)])
+    const packs = await packNames(app, all)
+    return { instances: all.map((instance) => describe(instance, running, packs)) }
+  },
+  async instance(args) {
+    const { instance, mods } = await inspect(app, args)
+    return { ...instance, mods }
+  },
+})

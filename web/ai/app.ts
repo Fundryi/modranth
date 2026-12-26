@@ -1,0 +1,75 @@
+import type { ReadyApi } from '../loader/src/api.ts'
+import { optionKey, type Store } from '../loader/src/settings.ts'
+import { Refusal, type Args } from './api.ts'
+import { COMMANDS, refusalOf, type Command } from './commands.ts'
+import type { Consent } from './consent.ts'
+
+export const MODULE = 'ai'
+
+export interface App {
+  win: Window
+  store: Store
+  consent: Consent
+  api(): ReadyApi
+  call<T>(command: Command, args?: Record<string, unknown>): Promise<T>
+  alone<T>(instance: string, work: () => Promise<T>): Promise<T>
+  told(): void
+}
+
+export function connectApp(win: Window, store: Store, consent: Consent, find: () => ReadyApi | null, told: () => void): App {
+  const queues = new Map<string, Promise<unknown>>()
+  const api = () => {
+    const found = find()
+    if (!found) throw new Refusal('NOT_READY', 'Modranth is not running in this start of the app. The user can turn it on again on the page of Modranth.')
+    return found
+  }
+  return {
+    win,
+    store,
+    consent,
+    api,
+    told,
+    async call<T>(command: Command, args: Record<string, unknown> = {}): Promise<T> {
+      const ready = api()
+      try {
+        return await ready.appCommand<T>(COMMANDS[command], args)
+      } catch (e) {
+        throw refusalOf(e)
+      }
+    },
+    alone<T>(instance: string, work: () => Promise<T>): Promise<T> {
+      const before = queues.get(instance) ?? Promise.resolve()
+      const mine = before.then(work)
+      const done = mine.catch(() => {}).then(() => {
+        if (queues.get(instance) === done) queues.delete(instance)
+      })
+      queues.set(instance, done)
+      return mine
+    },
+  }
+}
+
+export const sleep = (win: Window, ms: number): Promise<void> => new Promise((resolve) => win.setTimeout(resolve, ms))
+
+export function textOf(args: Args, name: string): string {
+  const value = args[name]
+  if (typeof value !== 'string' || !value) throw new Refusal('BAD_REQUEST', `"${name}" is missing.`)
+  return value
+}
+
+export function readStored<T>(store: Store, module: string, key: string): T | null {
+  try {
+    return JSON.parse(store.get(optionKey(module, key)) ?? 'null') as T | null
+  } catch {
+    return null
+  }
+}
+
+export function keep(store: Store, module: string, key: string, value: unknown): boolean {
+  const name = optionKey(module, key)
+  if (value === null) store.remove(name)
+  else store.set(name, JSON.stringify(value))
+  return store.get(name) === (value === null ? null : JSON.stringify(value))
+}
+
+export const isoOf = (seconds: number): string | null => (seconds > 0 ? new Date(seconds * 1000).toISOString() : null)

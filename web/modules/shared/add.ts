@@ -32,11 +32,13 @@ const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
 const PACK_LOADERS: Record<string, string[]> = { resourcepack: ['minecraft'], shader: ['iris', 'optifine', 'canvas', 'vanilla'] }
 
+export const loadersOf = (type: string, loader: string): string[] => PACK_LOADERS[type] ?? loadersFor(loader, type)
+
 export async function fittingVersions(api: ReadyApi, wanted: Wanted[], target: Target): Promise<Map<string, Version>> {
   const best = new Map<string, Version>()
   for (const type of new Set(wanted.map((entry) => entry.type))) {
     const ids = [...new Set(wanted.flatMap((entry) => (entry.type === type ? [entry.project] : [])))].sort()
-    const loaders = PACK_LOADERS[type] ?? loadersFor(target.loader, type)
+    const loaders = loadersOf(type, target.loader)
     for (let i = 0; i < ids.length; i += MAX_PROJECTS) {
       const lists = { project_ids: ids.slice(i, i + MAX_PROJECTS), game_versions: [target.gameVersion], loaders }
       const query = Object.entries(lists).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)

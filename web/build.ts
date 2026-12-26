@@ -2,6 +2,7 @@ import { build, type Plugin } from 'esbuild'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { COMMANDS } from './ai/commands.ts'
 import { compile, ENGLISH } from './loader/src/texts.ts'
 
 type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
@@ -102,12 +103,26 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
   return [name, svg]
 }
 
+const AI_COMMAND = /^plugin:(?:instance\|instance_(?!remove$)\w+|logs\|logs_get_\w+|process\|process_get_\w+|files\|file_(?:list|read)|settings\|settings_get)$/
+
+function checkAi(): void {
+  const wrong = Object.values(COMMANDS).find((command) => !AI_COMMAND.test(command))
+  if (wrong) throw new Error(`web/ai/commands.ts: "${wrong}" is not a command the AI helper may use`)
+  const folder = join(root, 'ai')
+  for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
+    const text = readFileSync(join(folder, name), 'utf8')
+    if (name !== 'commands.ts' && text.includes('plugin:')) throw new Error(`web/ai/${name}: commands of the app belong into web/ai/commands.ts`)
+    if (/['"][^'"]*\/modules\/(?!shared\/)/.test(text)) throw new Error(`web/ai/${name}: may import only from web/modules/shared`)
+  }
+}
+
 function checkImports(): void {
   const folder = join(root, 'modules')
   for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
     const file = join(folder, name)
     for (const [, target] of readFileSync(file, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
       const place = relative(folder, resolve(dirname(file), target ?? '')).split(sep)[0] ?? ''
+      if (relative(root, resolve(dirname(file), target ?? '')).split(sep)[0] === 'ai') throw new Error(`${file}: modules must not import from web/ai`)
       if (MODULE_PLACES.includes(place) && place !== name.split(sep)[0]) throw new Error(`${file}: must not import from web/modules/${place}. Our own modules and those from modrinth-extras stay apart; what both need goes into web/modules/shared`)
     }
   }
@@ -255,6 +270,7 @@ async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: strin
 const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'break-features', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
 checkImports()
+checkAi()
 const pictureTexts = JSON.stringify(pictures())
 const english = await englishTexts()
 writeFileSync(join(root, 'locales', `${ENGLISH}.json`), `${JSON.stringify(english, null, 2)}\n`)

@@ -2,11 +2,11 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
+import { answer, asSearch, begin, changes, dependents, find, missing, othersWereOn, roundsFor, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { answer, begin, changes, dependents, find, missing, othersWereOn, roundsFor, type Mod, type Search } from './search.ts'
 import { few, leftText, strings } from './strings.ts'
 
 type Manager = ContentManager & { permissions?(item: Item): { toggle?: boolean } }
@@ -61,14 +61,10 @@ const content: StrategyHooks = {
         unsaved = false
       },
     })
-    const key = (id: string) => `kept.search.${id}`
-    const read = (id: string): Search | null => {
-      const search = api.stored<Search>(key(id))
-      return Array.isArray(search?.mods) && Array.isArray(search.suspects) && Array.isArray(search.on) ? search : null
-    }
+    const read = (id: string): Search | null => asSearch(api.stored<Search>(searchKey(id)))
     const save = (id: string, search: Search | null): boolean => {
-      api.store(key(id), search)
-      const kept = api.stored<Search>(key(id))
+      api.store(searchKey(id), search)
+      const kept = api.stored<Search>(searchKey(id))
       loaded = { id, search: read(id) }
       return JSON.stringify(kept) === JSON.stringify(search)
     }
@@ -130,6 +126,10 @@ const content: StrategyHooks = {
       if (!wrong && !gone.length) save(now.id, null)
     }
     api.onDomChange(settle)
+    api.onStored(SEARCHES, () => {
+      loaded = null
+      redraw()
+    })
 
     const act = (change: (now: Running) => Search) => () => {
       const now = current()
