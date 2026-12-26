@@ -34,18 +34,18 @@ test('an error with its stack lines counts once, at its row among the shown line
 })
 
 test('names, tokens and addresses never leave with a log', () => {
-  const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl'
+  const token = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiJkZW1vIn0', 'c2lnbmF0dXJl'].join('.')
   const id = '00000000-1111-2222-3333-444444444444'
   const whole = [
     'Setting user: DemoPlayer',
-    'C:\\Users\\Demo Person\\mods and D:\\\\Users\\\\other\\\\x and /home/demo/games and /media/demo/disk and -Duser.home=/home/demo',
+    'C:\\Users\\Name Person\\mods and D:\\\\Users\\\\example\\\\x and /home/user/games and /media/user/disk and -Duser.home=/home/user',
     `launch --accessToken abc --uuid ${id} token ${token}`,
     `(Session ID is token:abc:${id.replaceAll('-', '')})`,
     `UUID of player DemoPlayer is ${id}`,
     'joined 203.0.113.7:25565 and 2001:db8::7 from 127.0.0.1',
   ].join('\n')
   const out = redact(whole, whole)
-  for (const secret of ['DemoPlayer', 'Demo Person', 'other', '/demo', 'abc', token, id, id.replaceAll('-', ''), '203.0.113.7', '2001:db8']) assert.ok(!out.includes(secret), `${secret} in ${out}`)
+  for (const secret of ['DemoPlayer', 'Name Person', 'example', '/user', 'abc', token, id, id.replaceAll('-', ''), '203.0.113.7', '2001:db8']) assert.ok(!out.includes(secret), `${secret} in ${out}`)
   const harmless = '[14:31:10] [main/INFO]: Loading mod 1.2.3.4.5 with Foo::bar at 127.0.0.1, version 1.2.3.4'
   assert.equal(redact(harmless, harmless), harmless)
   assert.equal(redact('hello DemoPlayer', whole), 'hello {MINECRAFT_USERNAME}')
