@@ -84,15 +84,16 @@ const content: StrategyHooks = {
         const places = page.rows().flatMap(({ item, title }) => {
           const mark = KINDS.includes(item.project_type) && marks.get(item.project?.id ?? '')
           if (!mark || !title.parentElement) return []
-          let before = title.nextSibling
+          const below = mark.kind === 'warn' && title.parentElement.querySelector('[data-modranth-island=version-check-mark]') ? title.parentElement.nextElementSibling : null
+          let before = below ? null : title.nextSibling
           while (before instanceof Element && before.hasAttribute('data-modranth-island')) before = before.nextSibling
-          return [{ parent: title.parentElement, before, key: mark.label.join('') + mark.why, mark }]
+          return [{ parent: below ?? title.parentElement, before, key: `${!!below}${mark.label.join('')}${mark.why}`, mark, below: !!below }]
         })
         report.marked = places.length
         return places
       },
-      render(element, { mark }, onUnmount) {
-        element.className = `modranth-tag modranth-old-mods-tag ${mark.kind}`
+      render(element, { mark, below }, onUnmount) {
+        element.className = `modranth-tag modranth-old-mods-tag ${mark.kind}${below ? ' below' : ''}`
         element.tabIndex = 0
         element.setAttribute('role', 'img')
         element.setAttribute('aria-label', `${mark.label.join('')}. ${mark.why}`)

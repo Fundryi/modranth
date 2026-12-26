@@ -1,1 +1,4 @@
 .modranth-tag.modranth-old-mods-tag{margin-left:.25rem;white-space:pre;cursor:default}
+[data-content-card-item] :has(>.modranth-old-mods-tag.warn:not(.below)){--modranth-fits:5.5rem}
+[data-content-card-item] :has(>.modranth-old-mods-tag.below){flex-wrap:nowrap;height:auto;overflow:visible}
+[data-content-card-item] :has(>.modranth-old-mods-tag.below)>.modranth-note{order:3}
