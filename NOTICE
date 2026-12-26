@@ -6,7 +6,7 @@ GNU Affero General Public License, version 3.
 
 Upstream commit of every file below (version 2.7.1):
 c73a5fd03da4a996ee711a7475ba097081285c3c
-Date of our changes: 2026-12-21 to 2026-12-23
+Date of our changes: 2026-12-21 to 2026-12-26
 
 The window of the finished programs is drawn by Slint (https://slint.dev),
 used under the GNU General Public License, version 3. The command
