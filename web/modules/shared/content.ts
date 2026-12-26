@@ -69,11 +69,13 @@ export interface Row {
 
 export interface ContentPage {
   manager(): ContentManager | null
+  table(): Element | null
   items(): Item[]
   item(id: string): Item | undefined
   rows(): Row[]
 }
 
+const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
 export const TABLE = '.app-viewport .flex.flex-col.gap-4>[role=table]'
@@ -81,11 +83,13 @@ export const TABLE = '.app-viewport .flex.flex-col.gap-4>[role=table]'
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
 
 export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentManager): void; leave?(): void } = {}): ContentPage {
+  let table: Element | null = null
   let manager: ContentManager | null = null
   let indexed: Item[] | null = null
   let byId = new Map<string, Item>()
 
   const forget = () => {
+    table = null
     if (!manager) return
     manager = null
     indexed = null
@@ -93,7 +97,8 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     hooks.leave?.()
   }
   const current = (): ContentManager | null => {
-    if (!document.querySelector(TABLE)) {
+    if (!table?.isConnected || !table.matches(TABLE)) table = document.querySelector(TABLE)
+    if (!table) {
       forget()
       return null
     }
@@ -104,27 +109,30 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     hooks.arrive?.(found)
     return found
   }
-  const items = () => current()?.items.value ?? []
-  const item = (id: string) => {
-    const all = items()
+  const items = () => current()?.items.value ?? NONE
+  const index = (all: Item[]) => {
     if (all !== indexed) {
       indexed = all
       byId = new Map(all.map((entry) => [entry.id, entry]))
     }
-    return byId.get(id)
+    return byId
   }
   api.onRoute(forget)
   api.onDispose(forget)
   return {
     manager: current,
+    table: () => (current() ? table : null),
     items,
-    item,
-    rows: () =>
-      [...document.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
-        const found = item(row.dataset.contentCardItem ?? '')
-        const title = found && row.querySelector<HTMLAnchorElement>('a[href*="/project/"]')
-        return found && title ? [{ row, item: found, title }] : []
-      }),
+    item: (id) => index(items()).get(id),
+    rows() {
+      const known = index(items())
+      if (!table) return []
+      return [...table.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
+        const item = known.get(row.dataset.contentCardItem ?? '')
+        const title = item && row.querySelector<HTMLAnchorElement>('a[href*="/project/"]')
+        return item && title ? [{ row, item, title }] : []
+      })
+    },
   }
 }
 
@@ -163,3 +171,7 @@ export async function loadVersions(api: ReadyApi, ids: Iterable<string>, changel
   const found = await api.publicApi.getMany<Version>(`/v2/versions${changelog ? '' : '?include_changelog=false'}`, [...new Set(ids)].sort())
   return new Map(found.filter((version) => Array.isArray(version.game_versions) && Array.isArray(version.loaders)).map((version) => [version.id, version]))
 }
+
+const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
+
+export const loadersFor = (loader: string, type = 'mod'): string[] => (type === 'datapack' ? ['datapack'] : [loader, ...(ALSO_RUNS[loader] ?? [])])

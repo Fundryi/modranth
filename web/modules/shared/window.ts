@@ -1,9 +1,9 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
-import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
+import { el, icon } from '../../loader/src/ui/dom.ts'
+import { CROSS } from './icons.ts'
 import css from './instance.css'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-const CLOSE: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
 
 export interface AppWindow {
   element: HTMLElement
@@ -20,8 +20,16 @@ export function useStyles(api: ReadyApi): void {
   api.addStyle(css)
 }
 
-export function button(label: string, onClick: () => void, kind: 'plain' | 'main' | 'small' = 'plain'): HTMLButtonElement {
+export function button(label: string, onClick: () => void, kind: 'plain' | 'main' | 'danger' | 'small' | 'quiet' = 'plain'): HTMLButtonElement {
   return el(document, 'button', { class: `modranth-button ${kind}`, text: label, attrs: { type: 'button' }, onClick })
+}
+
+export function cross(label: string, onClick: () => void): HTMLButtonElement {
+  return el(document, 'button', { class: 'modranth-cross', attrs: { type: 'button', 'aria-label': label }, onClick }, [icon(document, 16, CROSS)])
+}
+
+export function entryIcon(url?: string | null): HTMLElement {
+  return url ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: url, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' })
 }
 
 export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean; onClose?(): void }): AppWindow {
@@ -31,7 +39,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
   const body = el(document, 'div', { class: 'modranth-window-body' })
   const footer = el(document, 'div', { class: 'modranth-window-footer' })
   const heading = el(document, 'h2', { text: spec.title, attrs: { id: `modranth-window-title-${depth}` } })
-  const cross = el(document, 'button', { class: 'modranth-window-close', attrs: { type: 'button', 'aria-label': 'Close' }, onClick: () => close() }, [icon(document, 20, CLOSE)])
+  const cross = el(document, 'button', { class: 'modranth-window-close', attrs: { type: 'button', 'aria-label': 'Close' }, onClick: () => close() }, [icon(document, 20, CROSS)])
   const panel = el(document, 'div', { class: `modranth-window${spec.wide ? ' wide' : ''}`, attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': heading.id, tabindex: '-1' } }, [
     el(document, 'div', { class: 'modranth-window-head', attrs: { 'data-tauri-drag-region': '' } }, [heading, cross]),
     body,
@@ -62,7 +70,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
     }
   }
   const stopRoute = api.onRoute(() => close())
-  const close = () => {
+  const close = api.onDispose(() => {
     if (!open) return
     open = false
     stopRoute()
@@ -70,9 +78,8 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
     root.remove()
     if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
     spec.onClose?.()
-  }
+  })
   document.addEventListener('keydown', onKey, true)
-  api.onDispose(close)
   document.body.append(root)
   panel.focus({ preventScroll: true })
   return { element: root, body, footer, close }

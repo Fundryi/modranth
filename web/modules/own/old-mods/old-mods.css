@@ -1,4 +1,1 @@
-.modranth-tag.modranth-old-mods-tag{flex-flow:row wrap-reverse;align-content:flex-end;justify-content:center;margin-left:.25rem;overflow:hidden;line-height:1.25rem;cursor:default}
-.modranth-old-mods-tag>span{white-space:pre}
-[data-modranth-island]+.modranth-tag.modranth-old-mods-tag{flex:0 1 auto;min-width:0;padding:0 .375rem}
-:has(>[data-modranth-island]+.modranth-old-mods-tag)>a{flex-shrink:1000;min-width:3rem}
+.modranth-tag.modranth-old-mods-tag{margin-left:.25rem;white-space:pre;cursor:default}

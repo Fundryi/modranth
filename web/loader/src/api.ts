@@ -200,7 +200,7 @@ export interface ReadyApi extends StartApi {
   stored<T>(key: string): T | null
   store(key: string, value: unknown): void
   onStored(key: string, fn: () => void): () => void
-  onDispose(fn: () => void): void
+  onDispose(fn: () => void): () => void
 }
 
 export interface Step {

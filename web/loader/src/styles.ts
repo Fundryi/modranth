@@ -12,7 +12,7 @@ export function installStyles(win: Window, watch: DomWatch): StyleService {
   let element: HTMLStyleElement | null = null
   let hidden = false
 
-  const text = () => (hidden ? [`[${HIDDEN_ATTRIBUTE}]{display:none!important}`] : []).concat(sheets).join('\n')
+  const text = () => (hidden ? [`[${HIDDEN_ATTRIBUTE}]{display:none!important}`] : []).concat([...new Set(sheets)]).join('\n')
   const ensure = () => {
     const doc = win.document
     if (element && element.isConnected) return

@@ -1,5 +1,4 @@
-.modranth-tag.modranth-libraries-tag{flex:0 1 auto;min-width:0;margin-left:.25rem;line-height:1.25rem;cursor:default}
-:has(>.modranth-libraries-tag)>a{flex-shrink:100000;min-width:3rem}
+.modranth-tag.modranth-libraries-tag{margin-left:.25rem;cursor:default}
 .modranth-dot.modranth-libraries-dot{background:var(--color-secondary)}
 .modranth-button.small.modranth-libraries-close{width:2rem;padding:0}
 .modranth-libraries-tip{max-width:24rem;overflow-wrap:anywhere;line-height:1.4}

@@ -1,5 +1,7 @@
 import type { Shape } from '../../loader/src/ui/dom.ts'
 
+export const CROSS: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
+export const CHEVRON_DOWN: Shape[] = [['path', { d: 'm6 9 6 6 6-6' }]]
 export const CHECK: Shape[] = [['path', { d: 'M20 6 9 17l-5-5' }]]
 export const EXTERNAL: Shape[] = [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3' }]]
 export const FILE_CODE: Shape[] = [

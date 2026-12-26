@@ -323,8 +323,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
           report(`route listener threw (${message(e)})`)
         }
       })
-      add(stop)
-      return stop
+      return removable(owner, stop)
     },
     push(target: RouteTarget): void {
       const router = globalProperties(services.vue).$router
@@ -413,7 +412,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (value === null || value === undefined) services.store.remove(name)
       else services.store.set(name, JSON.stringify(value))
     },
-    onDispose: add,
+    onDispose: (fn: () => void) => removable(owner, fn),
     t(id: string): string {
       return translate(services.vue, id) ?? id
     },
