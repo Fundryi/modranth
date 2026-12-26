@@ -157,6 +157,7 @@ const content: StrategyHooks = {
       })
       report.restored++
     }
+
     const goBack = (top: number) => {
       stopReturn()
       let until = 0
@@ -217,7 +218,6 @@ const content: StrategyHooks = {
       if (before) left = { address: before, top: viewport()?.scrollTop ?? 0 }
       if (!path.startsWith('/project/')) left = null
       here = null
-      manager = undefined
     })
 
     api.wrapGlobal('scrollTo', (real) => (...args: unknown[]) => {
@@ -231,9 +231,10 @@ const content: StrategyHooks = {
     api.island({
       id: 'discover-memory',
       place() {
+        if (!here && manager && api.componentProvide(MANAGER) !== manager) manager = undefined
         const found = find()
         if (!found) return null
-        if (link && base === null && !found.view.refreshing.value) base = JSON.stringify(read())
+        if (here && link && base === null && !found.view.refreshing.value) base = JSON.stringify(read())
         const panel = document.querySelector('#sidebar-teleport-target>div')
         const known = new Set(found.view.filterTypes.value.map(({ id }) => id))
         return panel && found.view.filters.value.some((filter) => own(filter) && known.has(filter.type)) ? { parent: panel, before: null } : null
