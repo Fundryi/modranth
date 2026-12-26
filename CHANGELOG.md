@@ -2,6 +2,14 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### Fixed
+
+- **Windows: the Modrinth App set to "Run as administrator".** Modranth can open the app again. Windows asks you for the rights, as with a double-click.
+- **Windows: updates with that setting.** Modranth never updated itself when the app ran as administrator. Now it does. If you use this setting, open Modranth once and click Update to get this version.
+- In "Compare" and the other windows of the mod list, a mod or an instance without a picture shows a cube, not an empty square.
+
 ## 1.3.0
 
 Released: 2026-12-26
