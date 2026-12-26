@@ -1,4 +1,5 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { gallery, type Hit } from './gallery.ts'
 
 interface Ref<T> {
   value: T
@@ -6,7 +7,7 @@ interface Ref<T> {
 }
 
 interface Browse {
-  view: { layout: Ref<string>; maxResultsOptions: Ref<unknown>; isServerType: Ref<boolean> }
+  view: { layout: Ref<string>; maxResultsOptions: Ref<unknown>; isServerType: Ref<boolean>; hits?: Ref<unknown> }
   projectType: Ref<string>
   display?: { mode: Ref<string>; cycle(): void }
 }
@@ -24,6 +25,8 @@ const content: StrategyHooks = {
   ready(api) {
     let page: Element | null = null
     let restore = () => {}
+    let hits: () => Hit[] | null = () => null
+    let unread = false
     const saved = api.stored<string[]>('pictures')
     const pictures = new Set(Array.isArray(saved) ? saved : [])
 
@@ -55,7 +58,16 @@ const content: StrategyHooks = {
       Object.defineProperty(browse, 'display', { configurable: true, get: () => (isServerType.value ? undefined : display) })
       redraw()
       report.attached = true
+      hits = () => {
+        if (mode.value !== 'grid') return null
+        const found = view.hits?.value
+        if (Array.isArray(found)) return found as Hit[]
+        if (!unread) api.report('the pictures of a project in Discover cannot be read')
+        unread = true
+        return null
+      }
       restore = () => {
+        hits = () => null
         view.layout = layout
         delete browse.display
         redraw()
@@ -78,9 +90,10 @@ const content: StrategyHooks = {
     }
     api.onDomChange(look)
     look()
+    gallery(api, () => hits())
     api.onDispose(() => restore())
   },
-  snapshot: () => ({ ...report }),
+  snapshot: () => ({ ...report, galleries: document.querySelectorAll('.modranth-gallery').length }),
 }
 
 const code: ModuleCode = { content }
