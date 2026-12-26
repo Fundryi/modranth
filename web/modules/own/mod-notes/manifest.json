@@ -29,6 +29,11 @@
         },
         {
           "kind": "text",
+          "value": "flex min-w-0 flex-col gap-0.5",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
           "value": "contentManagerContext",
           "chunk": "managed-content"
         }
