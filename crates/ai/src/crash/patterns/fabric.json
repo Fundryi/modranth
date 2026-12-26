@@ -1,0 +1,165 @@
+[
+  {
+    "id": "wrong-java",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'[^'\\n]*' \\(java\\), but "
+    ],
+    "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
+    "fix": "In the settings of the instance, under Java and memory, choose that Java."
+  },
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), but [^\\n]*?present: (?P<found>[^\\n]+?)!",
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), ",
+      "Could not find required mod: (?P<id>[^ \\n]+) requires \\{minecraft @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
+    ],
+    "what": "{mod} does not fit [Minecraft {found}|this Minecraft]; it needs {version}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "wrong-loader-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(fabricloader\\)|fabricloader), (?:but [^\\n]*?present: (?P<found>[^\\n]+?)!)?"
+    ],
+    "what": "{mod} needs Fabric Loader {version}[, this is {found}].",
+    "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'?(?P<need_name>[^\\n]+?)'?(?: \\((?P<need>[A-Za-z0-9_.-]+)\\))?, which is missing!",
+      "Could not find required mod: (?P<id>[^ \\n]+) requires \\{(?P<need>[^ \\n]+) @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
+    ],
+    "what": "{mod} needs {need}[ ({version})], which is not installed.",
+    "fix": "Install {need}."
+  },
+  {
+    "id": "wrong-mod-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'?(?P<need_name>[^\\n]+?)'?(?: \\((?P<need>[A-Za-z0-9_.-]+)\\))?, but (?:only the wrong|a non-matching) version is present: (?P<found>[^\\n]+?)!"
+    ],
+    "what": "{mod} needs {need} ({version}), but {found} is installed.",
+    "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? (?:is incompatible|breaks) with (?P<version>[^\\n]+?) of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, but"
+    ],
+    "what": "{mod} does not work together with {mod2}.",
+    "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
+  },
+  {
+    "id": "duplicate-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Duplicate versions for mod ID '(?P<id>[^'\\n]+)': \\[[^ \\n]+ at (?P<file>[^\\],\\n]+)"
+    ],
+    "what": "{mod} is in the mods folder more than once.",
+    "fix": "Remove all files of {mod} but the newest."
+  },
+  {
+    "id": "wrong-loader-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Error reading fabric\\.mod\\.json file for mod at (?P<file>[^\\n]+?)(?: -> [^\\n]+?)?: This version of fabric-loader doesn't support the newer schema version"
+    ],
+    "what": "{mod} needs a newer Fabric Loader.",
+    "fix": "In the settings of the instance, under Installation, choose the newest Fabric Loader."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Error analyzing (?:nested jar [^ \\n]+ from )?\\[(?P<file>[^\\]\\n]+)\\]: (?:java\\.util\\.zip\\.ZipException|java\\.io\\.EOFException)"
+    ],
+    "what": "The file of {mod} is damaged or not complete.",
+    "fix": "Remove {mod} and install it again."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Error reading fabric\\.mod\\.json file for mod at (?P<file>[^\\n]+?)(?: -> [^\\n]+?)?: "
+    ],
+    "what": "{mod} has a fabric.mod.json that Fabric cannot read.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mods share ID with builtin mod (?P<builtin>[a-z0-9_-]+) [^:\\s]+: \\[(?P<file>[^\\],\\n]*)"
+    ],
+    "what": "A file in the mods folder calls itself {builtin}, a name that belongs to the game or the loader.",
+    "fix": "Remove {mod} from the mods folder."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Could not find adapter '(?P<need>[^'\\n]+)' \\(mod (?P<id>[^!\\s]+)!"
+    ],
+    "what": "{mod} is written in {need} and needs the mod that adds it.",
+    "fix": "Install the language mod for {need}, for Kotlin that is Fabric Language Kotlin."
+  },
+  {
+    "id": "mod-crashed",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "(?:Could not execute entrypoint stage '[^'\\n]+' due to errors,|Exception while loading entries for entrypoint '[^'\\n]+') provided by '(?P<id>[^'\\n]+)'"
+    ],
+    "what": "{mod} crashed while it was loading.",
+    "fix": "Update {mod} or turn it off."
+  },
+  {
+    "id": "wrong-loader-mod",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "Found [0-9]+ non-fabric mods?:(?P<files>(?:\\n[ \\t]+- [^\\n]+)+)"
+    ],
+    "what": "Files in the mods folder are not for Fabric and were left out: {mod}.",
+    "fix": "Install the Fabric version of {mod} or remove it."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? conflicts with [^\\n]+? of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, "
+    ],
+    "what": "{mod} says that it may cause trouble together with {mod2}.",
+    "fix": "Turn off {mod} or {mod2} to try."
+  },
+  {
+    "id": "mod-versions-differ",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "Failed to (?:de|en)code packet '[^'\\n]+' \\((?P<id>[a-z0-9_.-]+):[^)\\n]+\\)"
+    ],
+    "what": "A message of {mod} could not be read, most likely the server has another version of it.",
+    "fix": "Install the same version of {mod} as the server."
+  }
+]

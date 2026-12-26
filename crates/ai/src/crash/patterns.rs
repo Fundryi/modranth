@@ -1,0 +1,378 @@
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+use regex::{Captures, Regex, RegexBuilder};
+use serde::Deserialize;
+
+use super::mods::Who;
+use super::run::Text;
+use super::{Kind, Named, Need, Proof, Sure};
+
+pub const FILES: [(&str, &str); 8] = [
+    ("java", include_str!("patterns/java.json")),
+    ("memory", include_str!("patterns/memory.json")),
+    ("graphics", include_str!("patterns/graphics.json")),
+    ("mixin", include_str!("patterns/mixin.json")),
+    ("fabric", include_str!("patterns/fabric.json")),
+    ("forge", include_str!("patterns/forge.json")),
+    ("quilt", include_str!("patterns/quilt.json")),
+    ("world", include_str!("patterns/world.json")),
+];
+
+const MOST_HITS: usize = 40;
+const LONGEST_VALUE: usize = 120;
+const LONGEST_PROOF: usize = 200;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Weight {
+    Refused,
+    Failed,
+    Hint,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub id: String,
+    pub kind: Weight,
+    pub sure: Sure,
+    #[serde(default, rename = "in")]
+    pub kinds: Vec<Kind>,
+    pub find: Vec<String>,
+    pub what: String,
+    pub fix: String,
+}
+
+pub struct Pattern {
+    pub entry: Entry,
+    find: Vec<Regex>,
+}
+
+pub struct Hit {
+    pub mods: Vec<Named>,
+    pub needs: Vec<Need>,
+    pub values: Values,
+    pub proof: Proof,
+    pub in_report: bool,
+}
+
+pub type Values = HashMap<String, String>;
+
+static PATTERNS: LazyLock<Vec<Pattern>> = LazyLock::new(|| {
+    FILES
+        .iter()
+        .filter_map(|(_, json)| serde_json::from_str::<Vec<Entry>>(json).ok())
+        .flatten()
+        .map(|entry| Pattern {
+            find: entry
+                .find
+                .iter()
+                .filter_map(|find| compile(find).ok())
+                .collect(),
+            entry,
+        })
+        .collect()
+});
+
+pub fn compile(find: &str) -> Result<Regex, regex::Error> {
+    RegexBuilder::new(find).multi_line(true).build()
+}
+
+pub fn search(texts: &[Text], who: &Who) -> Vec<(&'static Pattern, Vec<Hit>)> {
+    let mut taken: Vec<Vec<(usize, usize)>> = vec![Vec::new(); texts.len()];
+    PATTERNS
+        .iter()
+        .enumerate()
+        .map(|(index, pattern)| {
+            let mut hits = Vec::new();
+            for (text, taken) in texts.iter().zip(&mut taken) {
+                if !pattern.entry.kinds.is_empty() && !pattern.entry.kinds.contains(&text.kind) {
+                    continue;
+                }
+                for find in &pattern.find {
+                    for found in find.captures_iter(&text.body).take(MOST_HITS) {
+                        let line = text.line_start(found.get_match().start());
+                        if taken.iter().any(|(at, by)| *at == line && *by != index) {
+                            continue;
+                        }
+                        taken.push((line, index));
+                        hits.push(hit(text, find, &found, who));
+                    }
+                }
+            }
+            (pattern, hits)
+        })
+        .filter(|(_, hits)| !hits.is_empty())
+        .collect()
+}
+
+fn hit(text: &Text, find: &Regex, found: &Captures, who: &Who) -> Hit {
+    let mut values: Values = find
+        .capture_names()
+        .flatten()
+        .filter_map(|name| {
+            Some((
+                name.to_owned(),
+                short(found.name(name)?.as_str().trim(), LONGEST_VALUE),
+            ))
+        })
+        .filter(|(_, value)| !value.is_empty())
+        .collect();
+    let at = find
+        .capture_names()
+        .flatten()
+        .filter_map(|name| found.name(name))
+        .map(|part| part.start())
+        .min()
+        .unwrap_or_else(|| found.get_match().start());
+
+    let mut mods = Vec::new();
+    for (name, id, file, key) in [
+        ("mod", "id", "file", "mod"),
+        ("mod2", "id2", "file2", "mod2"),
+    ] {
+        let value = |group: &str| found.name(group).map(|part| part.as_str().trim());
+        let named = who.named(value(name), value(id), value(file)).or_else(|| {
+            if key == "mod" {
+                value("config").and_then(|config| who.by_config(config))
+            } else {
+                value("class").and_then(|class| who.by_class(class))
+            }
+        });
+        values.remove(key);
+        if let Some(named) = named.filter(|named| !mods.contains(named)) {
+            values.insert(key.to_owned(), named.name.clone());
+            mods.push(named);
+        }
+    }
+    if let Some(files) = found.name("files") {
+        let listed: Vec<Named> = files
+            .as_str()
+            .split(['\n', ','])
+            .map(|file| file.trim().trim_start_matches("- "))
+            .filter(|file| !file.is_empty())
+            .filter_map(|file| who.named(None, None, Some(file)))
+            .collect();
+        mods = listed;
+        values.insert(
+            "mod".to_owned(),
+            joined(mods.iter().map(|named| named.name.as_str())),
+        );
+    }
+
+    let needs = needs(found, &values);
+    if !needs.is_empty() {
+        if needs.iter().all(|need| need.version.is_none()) {
+            values.remove("version");
+        }
+        values.insert("need".to_owned(), joined(needs.iter().map(Need::readable)));
+    }
+    if let Some(java) = values
+        .get("classfile")
+        .and_then(|class| class.parse::<u32>().ok())
+    {
+        values.insert(
+            "java_needed".to_owned(),
+            java.saturating_sub(44).to_string(),
+        );
+    }
+    if values
+        .get("version")
+        .is_some_and(|version| ["any version", "*"].contains(&version.as_str()))
+    {
+        values.remove("version");
+    }
+    Hit {
+        mods,
+        needs,
+        values,
+        proof: text.proof(at),
+        in_report: matches!(text.kind, Kind::Crash | Kind::Java),
+    }
+}
+
+fn needs(found: &Captures, values: &Values) -> Vec<Need> {
+    static ONE: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"([A-Za-z0-9_.-]+)(?:@([\[(][^\])]*[\])])?)?").ok());
+    if let (Some(list), Some(one)) = (found.name("needs"), ONE.as_ref()) {
+        return one
+            .captures_iter(list.as_str())
+            .map(|part| Need::new(&part[1], None, part.get(2).map(|version| version.as_str())))
+            .collect();
+    }
+    let readable = values.get("need_name").map(String::as_str);
+    let version = values.get("version").map(String::as_str);
+    let id = values.get("need").map(String::as_str).or(readable);
+    id.map(|id| Need::new(id, readable.filter(|name| *name != id), version))
+        .into_iter()
+        .collect()
+}
+
+pub fn joined<'a>(parts: impl Iterator<Item = &'a str>) -> String {
+    let mut all: Vec<&str> = Vec::new();
+    for part in parts {
+        if !all.contains(&part) {
+            all.push(part);
+        }
+    }
+    let more = all.len().saturating_sub(6);
+    all.truncate(6);
+    match (all.split_last(), more) {
+        (Some((last, [])), _) => (*last).to_owned(),
+        (Some((last, rest)), 0) => format!("{} and {last}", rest.join(", ")),
+        (Some(_), more) => format!("{} and {more} more", all.join(", ")),
+        (None, _) => String::new(),
+    }
+}
+
+pub fn fill(template: &str, values: &Values) -> String {
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('[') {
+        let close = rest[open..]
+            .find(']')
+            .map_or(rest.len(), |close| open + close);
+        out.push_str(&put(&rest[..open], values).unwrap_or_else(|text| text));
+        if let Some(text) = rest[open + 1..close]
+            .split('|')
+            .find_map(|text| put(text, values).ok())
+        {
+            out.push_str(&text);
+        }
+        rest = rest.get(close + 1..).unwrap_or_default();
+    }
+    out.push_str(&put(rest, values).unwrap_or_else(|text| text));
+    if template
+        .trim_start_matches(['[', '{'])
+        .split(['}', '|'])
+        .next()
+        .is_some_and(|name| values.contains_key(name))
+    {
+        return out;
+    }
+    let mut letters = out.chars();
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
+}
+
+fn put(template: &str, values: &Values) -> Result<String, String> {
+    let mut out = String::new();
+    let mut complete = true;
+    for (index, part) in template.split(['{', '}']).enumerate() {
+        if index % 2 == 0 {
+            out.push_str(part);
+        } else if let Some(value) = values.get(part) {
+            out.push_str(value);
+        } else {
+            complete = false;
+            out.push_str(match part {
+                "mod" => "a mod",
+                "mod2" | "need" => "another mod",
+                "version" => "in another version",
+                _ => "something unknown",
+            });
+        }
+    }
+    if complete { Ok(out) } else { Err(out) }
+}
+
+pub fn short(text: &str, most: usize) -> String {
+    match text.char_indices().nth(most) {
+        Some((end, _)) => format!("{}...", &text[..end]),
+        None => text.to_owned(),
+    }
+}
+
+pub fn proof_line(line: &str) -> String {
+    short(line.trim(), LONGEST_PROOF)
+}
+
+impl Need {
+    fn new(id: &str, title: Option<&str>, version: Option<&str>) -> Self {
+        let part_of_fabric_api = id == "fabric"
+            || id == "fabric-api"
+            || (id.starts_with("fabric-")
+                && id
+                    .rsplit_once("-v")
+                    .is_some_and(|(_, number)| number.parse::<u8>().is_ok()));
+        Self {
+            name: if part_of_fabric_api { "fabric-api" } else { id }.to_owned(),
+            title: if part_of_fabric_api {
+                Some("Fabric API".to_owned())
+            } else {
+                title.map(str::to_owned)
+            },
+            version: version
+                .filter(|_| !part_of_fabric_api || id == "fabric-api")
+                .map(|version| version.trim_start_matches("version ").to_owned()),
+        }
+    }
+
+    fn readable(&self) -> &str {
+        self.title.as_deref().unwrap_or(&self.name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GIVEN: [&str; 6] = [
+        "minecraft",
+        "loader",
+        "loader_version",
+        "memory",
+        "java",
+        "java_needed",
+    ];
+
+    #[test]
+    fn every_pattern_can_be_used() {
+        for (file, json) in FILES {
+            let entries: Vec<Entry> =
+                serde_json::from_str(json).unwrap_or_else(|error| panic!("{file}.json: {error}"));
+            for entry in entries {
+                for find in &entry.find {
+                    let find = compile(find)
+                        .unwrap_or_else(|error| panic!("{file}.json, {}: {error}", entry.id));
+                    let groups: Vec<&str> = find.capture_names().flatten().collect();
+                    for text in [&entry.what, &entry.fix] {
+                        let needed = text
+                            .split('[')
+                            .map(|part| part.rsplit_once(']').map_or(part, |(_, after)| after));
+                        let first = text.split('[').next().unwrap_or_default();
+                        let names = needed
+                            .skip(1)
+                            .chain([first])
+                            .flat_map(|part| part.split(['{', '}']).skip(1).step_by(2));
+                        for name in names {
+                            let known = GIVEN.contains(&name)
+                                || groups.contains(&name)
+                                || match name {
+                                    "mod" => ["id", "file", "files", "config"]
+                                        .iter()
+                                        .any(|group| groups.contains(group)),
+                                    "mod2" => {
+                                        ["id2", "class"].iter().any(|group| groups.contains(group))
+                                    }
+                                    "need" => ["need_name", "needs"]
+                                        .iter()
+                                        .any(|group| groups.contains(group)),
+                                    _ => false,
+                                };
+                            assert!(
+                                known,
+                                "{file}.json, {}: nothing gives {{{name}}} for {}",
+                                entry.id,
+                                find.as_str()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

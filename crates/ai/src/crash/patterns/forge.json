@@ -1,0 +1,206 @@
+[
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) requires minecraft (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is (?P<found>[^\\s,]+)"
+    ],
+    "what": "{mod} does not fit Minecraft {found}; it needs {version}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "The mod (?P<id>[^\\s]+) does not wish to run in Minecraft version Minecraft (?P<found>[0-9.]*[0-9])"
+    ],
+    "what": "{mod} is not made for Minecraft {found}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "wrong-loader-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) requires (?P<loader_name>(?:neo)?forge) (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is (?P<found>[^\\s,]+)",
+      "Mod (?P<id>[^\\s]+) \\((?P<mod>[^\\n]+)\\) requires \\[(?P<loader_name>[Ff]orge)@(?P<version>[\\[(][^\\])\\n]*[\\])])\\]",
+      "Mod File (?P<file>[^\\n]+?) needs language provider (?:javafml|lowcodefml|minecraft):(?P<version>[^\\n]*?) to load\\s+We have found (?P<found>[0-9][^\\s]*)"
+    ],
+    "what": "{mod} needs another version of the mod loader: {version}[, this is {found}].",
+    "fix": "In the settings of the instance, under Installation, choose a fitting loader version, or install another version of {mod}."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) requires (?P<need>[^\\s]+) (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is not installed"
+    ],
+    "what": "{mod} needs {need}[ ({version})], which is not installed.",
+    "fix": "Install {need}."
+  },
+  {
+    "id": "wrong-mod-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) requires (?P<need>[^\\s]+) (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is (?P<found>[^\\s,]+)"
+    ],
+    "what": "{mod} needs {need} ({version}), but {found} is installed.",
+    "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "MissingModsException: Mod (?P<id>[^\\s]+) \\((?P<mod>[^\\n]+)\\) requires \\[(?P<needs>[^\\n]+)\\]",
+      "The mod (?P<id>[^\\s]+) \\((?P<mod>[^\\n]+)\\) requires mods \\[(?P<needs>[^\\]\\n]+)\\] to be available"
+    ],
+    "what": "{mod} needs mods that are not installed: {need}.",
+    "fix": "Install {need}."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod File (?P<file>[^\\n]+?) needs language provider (?P<need>[A-Za-z0-9_-]+):(?P<version>[^\\n]*?) to load"
+    ],
+    "what": "{mod} is written in a language that the mod {need} adds, and that is not installed in a fitting version.",
+    "fix": "Install the mod for {need}, for kotlinforforge that is Kotlin for Forge."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) is incompatible with (?P<id2>[A-Za-z0-9_-]+)",
+      "ResolutionException: Modules (?P<id>[^\\s]+) and (?P<id2>[^\\s]+) export package",
+      "ResolutionException: Module (?P<id>[^\\s]+) contains package [^\\s]+, module (?P<id2>[^\\s]+) exports package"
+    ],
+    "what": "{mod} does not work together with {mod2}.",
+    "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
+  },
+  {
+    "id": "duplicate-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod ID: '(?P<id>[^'\\n]+)' from mod files: (?P<files>[^\\n]+)",
+      "Found a duplicate mod (?P<id>[^\\s]+) at \\[(?P<files>[^\\]\\n]+)\\]",
+      "Mod (?P<id>[^\\s]+) is present in multiple files: (?P<files>[^\\n]+)"
+    ],
+    "what": "Several files bring the same mod: {mod}.",
+    "fix": "Keep only one of them."
+  },
+  {
+    "id": "mods-in-a-circle",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Detected a mod dependency cycle: (?P<id>[^\\s]+) (?:AFTER|BEFORE) (?P<id2>[^\\s,]+)",
+      "Detected Cycles:\\s+Cycle:\\n[ \\t]*Mod: (?P<id>[^\\s]+) (?:AFTER|BEFORE) (?P<id2>[^\\s,]+)",
+      "Likely cycle is in : \\[",
+      "Mod Sorting failed[^\\n]*"
+    ],
+    "what": "Mods want to be loaded before each other in a circle[: {mod}][ and {mod2}].",
+    "fix": "Turn off one of these mods or install another version of it."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Zip Error when loading jar file (?P<file>[^\\n]+)",
+      "Unable to read the jar file (?P<file>[^\\n]+?) - ignoring",
+      "Failed to read as a zip: (?P<file>[^\\n]+)"
+    ],
+    "what": "The file of {mod} is damaged or not complete.",
+    "fix": "Remove {mod} and install it again."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "UnionFileSystem\\$UncheckedIOException: java\\.util\\.zip\\.ZipException",
+      "Error during early discovery\\njava\\.util\\.zip\\.ZipException"
+    ],
+    "what": "A file in the mods folder is damaged or not complete; the log does not say which.",
+    "fix": "Look for a file in the mods folder that is much too small, remove it and install that mod again."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Missing License Information in file (?:Mod File: |file://)?(?P<file>[^\\n]+)",
+      "Invalid modId found in file (?P<file>[^\\n]+?) - ",
+      "Mod candidate (?P<file>[^\\n]+?) contains a corrupt or misconfigured toml",
+      "File (?P<file>[^\\n]+?) constructed [0-9]+ mods: \\["
+    ],
+    "what": "{mod} is built wrongly, the loader cannot use its description.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "broken-config",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Failed to load FML config from (?P<config_file>[^\\n]+)"
+    ],
+    "what": "The settings file of the mod loader is damaged: {config_file}.",
+    "fix": "Delete that file, the loader writes a new one."
+  },
+  {
+    "id": "broken-config",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "Failed loading config file (?P<config_file>[^\\s]+)(?: of type [^\\s]+)? for modid (?P<id>[^\\s]+)"
+    ],
+    "what": "The settings file {config_file} of {mod} is damaged.",
+    "fix": "Delete that file, the mod writes a new one."
+  },
+  {
+    "id": "mod-crashed",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "^[ \\t]*(?:- |Failure message: )?(?P<mod>[^(\\n]+) \\((?P<id>[^)\\n]+)\\) (?:has failed to load correctly|encountered an error during[^\\n]*)",
+      "LoaderException: (?P<id>[^\\s]+) Failed to load new mod instance",
+      "Coremod (?P<mod>[^\\n]+?): Unable to class load the plugin",
+      "Caught exception from (?P<mod>[^(\\n]+)(?: \\((?P<id>[^)\\n]+)\\))?",
+      "U[LCHIJAD]*E[ \\t]+(?P<id>[A-Za-z0-9_-]+)\\{[^}\\n]*\\} \\[(?P<mod>[^\\]\\n]*)\\] \\((?P<file>[^)\\n]*)\\)",
+      "\\| U[LCHIJAD]*E +\\| (?P<id>[^| \\n]+) +\\| [^|\\n]+\\| (?P<file>[^|\\n]+?) +\\|"
+    ],
+    "what": "{mod} crashed while it was loading.",
+    "fix": "Update {mod} or turn it off."
+  },
+  {
+    "id": "wrong-loader-mod",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "File (?P<file>[^\\n]+?) is an incompatible version of OptiFine"
+    ],
+    "what": "OptiFine does not fit this mod loader and was left out.",
+    "fix": "Remove {mod}; Sodium with Iris does the same job."
+  },
+  {
+    "id": "wrong-loader-mod",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "File (?P<file>[^\\n]+?) is (?:a Fabric mod|a Quilt mod|a Bukkit or [^\\n]*?plugin|for Minecraft Forge or [^\\n]*?NeoForge,|for an old version of Minecraft Forge) and cannot be loaded",
+      "File (?P<file>[^\\n]+?) is not a valid mod file",
+      "Invalid mod file found (?P<file>[^\\n]+)",
+      "Directory (?P<file>[^\\n]+?) contains \\["
+    ],
+    "what": "{mod} is not a mod for this loader and was left out.",
+    "fix": "Install the version of it for this loader[ ({loader})] or remove it."
+  }
+]

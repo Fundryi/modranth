@@ -1,0 +1,57 @@
+[
+  {
+    "id": "too-much-memory",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Could not reserve enough space for [^\\n]*",
+      "Invalid maximum heap size: [^\\n]+",
+      "Initial heap size set to a larger value than the maximum heap size"
+    ],
+    "what": "Java could not get the memory that is set for this instance[ ({memory} MiB)].",
+    "fix": "In the settings of the instance, under Java and memory, set less memory, and use a 64-bit Java."
+  },
+  {
+    "id": "out-of-memory",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "OutOfMemoryError: (?:Java heap space|GC overhead limit exceeded)"
+    ],
+    "what": "The game ran out of memory[; the instance may use {memory} MiB].",
+    "fix": "In the settings of the instance, under Java and memory, give it more memory, 6 to 8 GB for a large modpack, but not more than half of what the computer has."
+  },
+  {
+    "id": "out-of-memory",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "OutOfMemoryError: Metaspace"
+    ],
+    "what": "The game ran out of the memory for code (Metaspace).",
+    "fix": "In the settings of the instance, under Java and memory, remove a MaxMetaspaceSize from the Java arguments, or use fewer mods."
+  },
+  {
+    "id": "computer-out-of-memory",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "There is insufficient memory for the Java Runtime Environment to continue",
+      "OutOfMemoryError: unable to create (?:new )?native thread",
+      "OutOfMemoryError: (?:Direct buffer memory|Cannot reserve [0-9]+ bytes of direct buffer memory)",
+      "Native memory allocation \\([a-z]+\\) failed to (?:map|allocate|commit)"
+    ],
+    "what": "The computer had no memory left for the game[; the instance may use {memory} MiB].",
+    "fix": "Close other programs, or in the settings of the instance, under Java and memory, give the game less memory."
+  },
+  {
+    "id": "disk-full",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "(?:IOException|FileSystemException): (?:[^\\n]*: )?(?:No space left on device|There is not enough space on the disk)"
+    ],
+    "what": "The disk is full, the game could not write its files.",
+    "fix": "Make room on the disk with the instance and start again."
+  }
+]

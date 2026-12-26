@@ -1,0 +1,55 @@
+[
+  {
+    "id": "wrong-java",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "(?:^[ \\t]*(?:- )?|ModLoadingException: |Failure message: )(?P<mod>[^:(\\n]+?)(?: \\((?P<id>[a-z0-9_]+)\\))? has class loading errors\\n[^\\n]*?UnsupportedClassVersionError: [^\\n]*?class file version (?P<classfile>[0-9]+)"
+    ],
+    "what": "{mod} needs Java {java_needed} or newer.",
+    "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
+  },
+  {
+    "id": "wrong-java",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Current Java is (?P<found>[0-9]+) but we require at least (?P<java_needed>[0-9]+)"
+    ],
+    "what": "The mod loader needs Java {java_needed} or newer, the game was started with Java {found}.",
+    "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
+  },
+  {
+    "id": "wrong-java",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "UnsupportedClassVersionError: (?P<class>[^ \\n]+) (?:\\([^\\n]*?\\) )?has been compiled by a more recent version of the Java Runtime \\(class file version (?P<classfile>[0-9]+)"
+    ],
+    "what": "[{mod2}|{class}] needs Java {java_needed} or newer.",
+    "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
+  },
+  {
+    "id": "java-too-new",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "ClassCastException: class jdk\\.internal\\.loader\\.ClassLoaders\\$AppClassLoader cannot be cast to class java\\.net\\.URLClassLoader",
+      "IllegalAccessError: class cpw\\.mods\\.modlauncher\\.SecureJarHandler [^\\n]*cannot access class sun\\.security\\.util\\.ManifestEntryVerifier"
+    ],
+    "what": "This old mod loader does not run on a Java that new, it needs Java 8.",
+    "fix": "In the settings of the instance, under Java and memory, choose Java 8."
+  },
+  {
+    "id": "wrong-java-options",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Unrecognized VM option '(?P<option>[^'\\n]+)'",
+      "Unrecognized option: (?P<option>[^\\n]+)",
+      "Error: VM option '(?P<option>[^'\\n]+)' is"
+    ],
+    "what": "Java does not know the option {option} and did not start.",
+    "fix": "In the settings of the instance, under Java and memory, remove {option} from the Java arguments."
+  }
+]

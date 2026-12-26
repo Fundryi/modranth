@@ -1,0 +1,153 @@
+[
+  {
+    "id": "debug-crash",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "Manually triggered debug crash"
+    ],
+    "what": "The crash was made by hand, by holding F3 and C.",
+    "fix": "Nothing is broken, start the game again."
+  },
+  {
+    "id": "ticking-entity",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "(?s)(?:Description: Ticking entity|-- Entity being ticked --)\\n.*?\\n?[ \\t]*Entity Type: (?P<thing>(?:(?P<id>[a-z0-9_.-]+):)?[^ \\n]+)(?: \\((?P<class>[A-Za-z0-9_.$]+)\\))?.*?\\n[ \\t]*Entity's Exact location: (?P<place>[^\\n]+)"
+    ],
+    "what": "The game crashed while it was moving {thing} at {place}[, which belongs to {mod}|, which belongs to {mod2}].",
+    "fix": "[Update {mod} or turn it off. |Update {mod2} or turn it off. ]If the world still crashes, go back to a backup of the world."
+  },
+  {
+    "id": "ticking-block",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "(?s)Description: Ticking block entity\\n.*?\\n[ \\t]*Name: (?P<thing>(?:(?P<id>[a-z0-9_.-]+):)?[^ \\n]+)(?: // (?P<class>[A-Za-z0-9_.$]+))?.*?\\n[ \\t]*Block location: World: \\((?P<place>[^)\\n]+)\\)"
+    ],
+    "what": "The game crashed while it was working on the block {thing} at {place}[, which belongs to {mod}|, which belongs to {mod2}].",
+    "fix": "[Update {mod} or turn it off. |Update {mod2} or turn it off. ]If the world still crashes, go back to a backup of the world."
+  },
+  {
+    "id": "ticking-block",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "Encountered an unexpected exception\\n[^\\n]*: Ticking block entity"
+    ],
+    "what": "A block in the world makes the game crash.",
+    "fix": "Read the crash report: it names the block and its place."
+  },
+  {
+    "id": "world-open-twice",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "session\\.lock: already locked"
+    ],
+    "what": "The world is already open in another game that still runs.",
+    "fix": "Close every running Minecraft, or restart the computer, and start again."
+  },
+  {
+    "id": "world-broken",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "Failed to load world data\\. World files may be corrupted",
+      "ChunkNibbleArrays should be 2048 bytes not: 0"
+    ],
+    "what": "The world cannot be read; it is damaged or was saved by a newer Minecraft.",
+    "fix": "Go back to a backup of the world, or open it with the Minecraft version it was last used with."
+  },
+  {
+    "id": "broken-data-pack",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "Failed to parse [^\\n]+ from pack file/(?P<pack>[^\\n]+)"
+    ],
+    "what": "The data pack {pack} does not fit this version of Minecraft.",
+    "fix": "Remove {pack} from the datapacks folder of the world, or install the version for Minecraft[ {minecraft}]."
+  },
+  {
+    "id": "world-needs-mod",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "An unknown persistent registry type \\\"(?P<registry>[^\\\"\\n]+)\\\" has been encountered"
+    ],
+    "what": "The world was last saved with a newer Minecraft or mod loader and does not open here.",
+    "fix": "Open it with the version it was last used with, or go back to a backup."
+  },
+  {
+    "id": "world-needs-mod",
+    "kind": "failed",
+    "sure": "low",
+    "find": [
+      "Overworld settings missing"
+    ],
+    "what": "The world was made with a mod or data pack for world generation that is missing now.",
+    "fix": "Put the mods or data packs back that the world was made with."
+  },
+  {
+    "id": "world-needs-mod",
+    "kind": "failed",
+    "sure": "low",
+    "find": [
+      "Missing data pack mod:(?P<need>[A-Za-z0-9_-]+)"
+    ],
+    "what": "The world uses the data of {need}, which is not installed.",
+    "fix": "Install {need}, or make a backup before you go on without it."
+  },
+  {
+    "id": "world-other-version",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "This world was saved with mod (?:[Ff]orge|FML|mcp|minecraft) version (?P<version>[^\\s]+) and it is now at version (?P<found>[^,\\n]+)"
+    ],
+    "what": "The world was saved with version {version} of the mod loader or the game, this is {found}.",
+    "fix": "Open it with the version it was last used with, or make a backup first."
+  },
+  {
+    "id": "world-needs-mod",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "This world was saved with mod (?P<need>[A-Za-z0-9_-]+) which appears to be missing"
+    ],
+    "what": "The world was saved with {need}, which is not installed.",
+    "fix": "Install {need}, or make a backup before you go on without it."
+  },
+  {
+    "id": "world-other-version",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "This world was saved with mod (?P<id>[A-Za-z0-9_-]+) version (?P<version>[^\\s]+) and it is now at version (?P<found>[^,\\n]+)"
+    ],
+    "what": "The world was saved with {mod} {version}, now {found} is installed.",
+    "fix": "Install {mod} {version} again if the world does not open."
+  },
+  {
+    "id": "world-other-version",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "Unidentified mapping from registry (?P<registry>[^\\s]+)\\n[ \\t]*minecraft:"
+    ],
+    "what": "The world contains things this Minecraft does not know, most likely it was saved by a newer one.",
+    "fix": "Open it with the version it was last used with, or go back to a backup."
+  },
+  {
+    "id": "world-needs-mod",
+    "kind": "hint",
+    "sure": "low",
+    "find": [
+      "Unidentified mapping from registry (?P<registry>[^\\s]+)\\n[ \\t]*(?P<need>[A-Za-z0-9_-]+):"
+    ],
+    "what": "The world contains things of {need}, which is not installed.",
+    "fix": "Install {need}, or make a backup before you go on without it."
+  }
+]

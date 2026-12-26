@@ -7,6 +7,6 @@ publish.workspace = true
 
 [dependencies]
 hook-core.workspace = true
-regex = "1.13.2"
+regex = { version = "1.13.2", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json.workspace = true

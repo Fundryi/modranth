@@ -1,0 +1,83 @@
+[
+  {
+    "id": "graphics-driver",
+    "kind": "failed",
+    "sure": "high",
+    "in": [
+      "java",
+      "launcher"
+    ],
+    "find": [
+      "^# C +\\[(?P<library>(?:nvoglv|nvwgf|nvd3d|libnvidia|libGLX_nvidia|atio|atig|amdxx|amdvlk|ig[0-9]|igd|igxelp|libgallium|radeonsi|iris_dri|AppleMetalOpenGL)[^+\\]\\n]*)"
+    ],
+    "what": "The driver of the graphics card crashed ({library}).",
+    "fix": "Install the newest driver from the maker of the graphics card, and turn shader packs off to try."
+  },
+  {
+    "id": "native-crash",
+    "kind": "failed",
+    "sure": "medium",
+    "in": [
+      "java",
+      "launcher"
+    ],
+    "find": [
+      "^# C +\\[(?P<library>[^+\\]\\n]+)"
+    ],
+    "what": "A native library crashed: {library}.",
+    "fix": "Look up which mod or program {library} belongs to; update or turn off that mod, or close that program (overlays and recorders count too)."
+  },
+  {
+    "id": "java-crash",
+    "kind": "failed",
+    "sure": "medium",
+    "in": [
+      "java",
+      "launcher"
+    ],
+    "find": [
+      "^# (?:V +\\[(?P<library>[^+\\]\\n]+)|J [0-9]+ [^\\n]+)"
+    ],
+    "what": "Java itself crashed.",
+    "fix": "In the settings of the instance, under Java and memory, use the Java the Modrinth App installs, and remove Java arguments of your own."
+  },
+  {
+    "id": "no-opengl",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "WGL: The driver does not appear to support OpenGL",
+      "GLFW error 6554[23][^\\n]*",
+      "Pixel format not accelerated",
+      "GLX: (?:Failed to (?:create context|find a suitable GLXFBConfig)|No GLXFBConfigs returned)"
+    ],
+    "what": "The graphics driver offers no OpenGL that is good enough for the game.",
+    "fix": "Install the newest driver from the maker of the graphics card and let the game use the dedicated graphics card."
+  },
+  {
+    "id": "native-crash",
+    "kind": "hint",
+    "sure": "low",
+    "in": [
+      "launcher"
+    ],
+    "find": [
+      "^# Process exited with status: exit code: 0x(?P<code>[cC]0000(?:409|005|374))"
+    ],
+    "what": "Something outside of Java broke (code 0x{code}), often the graphics driver or an overlay; there is no report that says which.",
+    "fix": "Install the newest graphics driver, close overlays and recorders, turn shader packs off, and start again."
+  },
+  {
+    "id": "not-responding",
+    "kind": "hint",
+    "sure": "low",
+    "in": [
+      "launcher"
+    ],
+    "find": [
+      "^# Process exited with status: exit code: 0x[cC][fF]{7}"
+    ],
+    "what": "The game did not respond any more and Windows closed it.",
+    "fix": "Start again and wait longer; if it hangs at the same place each time, find the mod by halving."
+  }
+]

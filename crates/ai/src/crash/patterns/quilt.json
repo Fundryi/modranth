@@ -1,0 +1,52 @@
+[
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "medium",
+    "find": [
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?:Minecraft|minecraft), (?:which is missing|but only (?:a )?different versions? )"
+    ],
+    "what": "{mod} does not fit this Minecraft; it needs {version}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "missing-mod",
+    "kind": "refused",
+    "sure": "medium",
+    "find": [
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?P<need>[^\\n,]+), which is missing!"
+    ],
+    "what": "{mod} needs {need}[ ({version})], which is not installed.",
+    "fix": "Install {need}."
+  },
+  {
+    "id": "wrong-mod-version",
+    "kind": "refused",
+    "sure": "medium",
+    "find": [
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?P<need>[^\\n,]+), but only (?:a different version is present: (?P<found>[^\\n]+)|different versions are present!)"
+    ],
+    "what": "{mod} needs {need} ({version})[, but {found} is installed].",
+    "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "refused",
+    "sure": "medium",
+    "find": [
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) breaks (?:with )?[^\\n]*?versions?[^\\n]*? of (?P<mod2>[^\\n,]+), but (?:an|only) incompatible version"
+    ],
+    "what": "{mod} does not work together with {mod2}.",
+    "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
+  },
+  {
+    "id": "duplicate-mod",
+    "kind": "refused",
+    "sure": "medium",
+    "find": [
+      "^[ \\t]*Duplicate mod: (?P<mod>[^\\n]+)"
+    ],
+    "what": "{mod} is in the mods folder more than once.",
+    "fix": "Remove all files of {mod} but the newest."
+  }
+]

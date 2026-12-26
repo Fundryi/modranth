@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mixin-failed",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "/(?:ERROR|FATAL)\\](?: \\[[^\\]\\n]*\\])?: Mixin apply for mod (?P<id>[^ \\n]+) failed (?P<config>[^ :\\n]+):[^\\n]*? merged by (?P<class>[A-Za-z0-9_.$]+)"
+    ],
+    "what": "{mod} changes a part of the game that [{mod2}|another mod ({class})] has already changed.",
+    "fix": "Update {mod}[ and {mod2}]; if that does not help, turn off {mod}[ or {mod2}]."
+  },
+  {
+    "id": "mixin-failed",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "MixinApplyError: Mixin \\[(?P<config>[^:\\n]+):[^ \\]\\n]+(?: from mod (?P<id>[^\\]\\n]+))?\\]",
+      "(?:InjectionError|InvalidInjectionException): Critical injection failure: [^\\n]*? in (?P<config>[^ :\\n]+\\.json):[^ \\n]+ from mod (?P<id>[^ \\n]+)",
+      "Error parsing or using Mixin config (?P<config>[^ \\n]+) for mod (?P<id>[A-Za-z0-9_-]+)"
+    ],
+    "what": "{mod} could not change the game the way it wants to; it does not fit this version of the game or another mod.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "mixin-failed",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "/(?:ERROR|FATAL)\\](?: \\[[^\\]\\n]*\\])?: Mixin (?:apply|prepare) (?:for mod (?P<id>[^ \\n]+) )?failed (?P<config>[^ :\\n]+):[^ \\n]+(?: from mod [^ \\n]+)? -> (?P<class>[A-Za-z0-9_.$/]+)"
+    ],
+    "what": "{mod} could not change {class}[, a part of {mod2}]; the two do not fit together.",
+    "fix": "Install another version of {mod}[ or {mod2}], or turn it off."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "A mixin config named (?P<config>[^ \\n]+) is provided by both (?P<id>[^ \\n]+) and (?P<id2>[^ \\n]+)"
+    ],
+    "what": "{mod} and {mod2} bring the same file {config}.",
+    "fix": "Turn off {mod} or {mod2}."
+  }
+]
