@@ -1,9 +1,9 @@
 {
   "short": "Compare",
   "inText": "comparing two instances",
-  "what": "Shows what another instance has and this one does not, and adds it with one click. Files that are not from Modrinth are only shown.",
-  "where": "Above the mod list of an instance, behind the button “Compare”",
-  "network": "The versions that fit when you add something, from Modrinth.",
+  "what": "Shows what another instance has and this one does not, and adds it with one click, together with what it needs. Files that are not from Modrinth are only shown.",
+  "where": "Above the mod list of an instance, behind the button \"Compare\"",
+  "network": "The versions that fit this instance, from Modrinth, when you compare.",
   "login": false,
   "words": "difference diff copy transfer other instance missing"
 }

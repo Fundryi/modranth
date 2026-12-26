@@ -8,6 +8,8 @@
     "0.25.1"
   ],
   "appCommands": [
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_get_linked_modpack_content",
     "plugin:instance|instance_install_project_with_dependencies"
   ],
   "strategies": [
@@ -20,6 +22,26 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_content_items"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
         }
       ]
     }

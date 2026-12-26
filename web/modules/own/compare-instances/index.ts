@@ -1,6 +1,322 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { message } from '../../../loader/src/message.ts'
+import { forIntl } from '../../../loader/src/texts.ts'
+import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { addProject, fittingVersions, type Wanted } from '../../shared/add.ts'
+import { contentPage, type Target, type Version } from '../../shared/content.ts'
+import { CHEVRON_DOWN } from '../../shared/icons.ts'
+import { tool } from '../../shared/places.ts'
+import { button, entryIcon, openWindow } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
+import { compare, shortVersions, toEntries, type Entry, type ListedItem, type Pair } from './compare.ts'
+import { strings } from './strings.ts'
 
-const content: StrategyHooks = {}
+interface Instance {
+  id: string
+  name: string
+  loader: string
+  game_version: string
+  icon_path?: string | null
+  last_played?: string | null
+  link?: unknown
+}
+
+interface InstancePage {
+  instance?: { value?: { install_stage?: string; content_locked?: boolean; quarantined?: boolean } }
+  playing?: { value: unknown }
+}
+
+interface Job {
+  instance: Instance
+  key: string
+  wanted: Wanted
+  version: Version
+}
+
+interface View {
+  instance: string
+  here: Map<string, Entry>
+  reason: string
+  draw(): void
+}
+
+type State = 'waiting' | 'adding' | 'added' | 'failed'
+
+const ITEMS = 'plugin:instance|instance_get_content_items'
+const PACK = 'plugin:instance|instance_get_linked_modpack_content'
+const LAST = 'with'
+const COMPARE: Shape[] = [['path', { d: 'M4 4h5v16H4zM15 4h5v16h-5zM12 2v20' }]]
+
+const report = { lastError: null as string | null, missing: 0, versions: 0, states: 0, only: 0, same: 0, added: 0 }
+
+const loaderName = (loader: string) => (loader === 'neoforge' ? 'NeoForge' : loader.charAt(0).toUpperCase() + loader.slice(1))
+const kindOf = ({ type }: Entry) => (type === 'resourcepack' || type === 'datapack' || type === 'shader' ? strings[type] : '')
+
+function iconUrl(path?: string | null): string | null {
+  if (!path || /^(https?|data):/.test(path)) return path || null
+  return (window as Window & { __TAURI_INTERNALS__?: { convertFileSrc?(path: string, protocol: string): string } }).__TAURI_INTERNALS__?.convertFileSrc?.(path, 'asset') ?? null
+}
+
+const content: StrategyHooks = {
+  ready(api) {
+    const jobs: Job[] = []
+    const states = new Map<string, State>()
+    let running = false
+    let live = true
+    let view: View | null = null
+    let own: InstancePage | undefined
+    const page = contentPage(api, {
+      arrive() {
+        own = api.componentProvide<InstancePage>('modrinth:InstancePageContext')
+      },
+      leave() {
+        own = undefined
+      },
+    })
+    api.onDispose(() => {
+      live = false
+    })
+
+    const instances = (): Instance[] => {
+      const all = api.contentQuery<Instance[]>(['instances', 'list'])
+      return Array.isArray(all) ? all : []
+    }
+    const read = async (instance: Instance): Promise<Map<string, Entry>> => {
+      const of = { instanceId: instance.id }
+      const [added, pack] = await Promise.all([api.appCommand<ListedItem[]>(ITEMS, of), instance.link ? api.appCommand<ListedItem[]>(PACK, of) : []])
+      const entries = toEntries([...pack, ...added])
+      if (view?.instance === instance.id) view.here = entries
+      return entries
+    }
+    const whyNot = (): string => {
+      const now = own?.instance?.value
+      if (now?.content_locked || now?.quarantined) return strings.locked
+      if (now?.install_stage !== 'installed' || page.manager()?.busy?.value) return strings.installing
+      return own?.playing?.value ? strings.playing : ''
+    }
+
+    const work = async () => {
+      if (running) return
+      running = true
+      for (let job = jobs[0]; job && live; job = jobs[0]) {
+        const id = `${job.instance.id} ${job.key}`
+        states.set(id, 'adding')
+        view?.draw()
+        try {
+          const added = (await read(job.instance)).has(job.key) || (await addProject(api, job.instance.id, job.wanted, job.version))
+          states.set(id, added ? 'added' : 'failed')
+          if (added) report.added++
+        } catch (e) {
+          report.lastError = message(e)
+          states.set(id, 'failed')
+          api.report(`project not added (${message(e)})`)
+        }
+        jobs.shift()
+        if (!jobs.some(({ instance }) => instance.id === job.instance.id)) await read(job.instance).catch(() => {})
+        view?.draw()
+      }
+      running = false
+    }
+
+    const show = () => {
+      const manager = page.manager()
+      const all = instances()
+      const here = all.find(({ id }) => id === manager?.persistKey)
+      const others = all.filter((instance) => instance !== here).sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
+      if (!manager || !here || !others.length) return
+      const target: Target = manager.target.value
+      const runs = (other: Instance) => (other.loader === target.loader ? target.gameVersion : `${loaderName(target.loader)} ${target.gameVersion}`)
+      const alike = (other: Instance) => other.game_version === target.gameVersion && other.loader === target.loader
+      const last = api.stored<Record<string, string>>(LAST) ?? {}
+      let other = others.find(({ id }) => id === last[here.id]) ?? others.find(alike) ?? others[0]
+      let turn = 0
+      let fits: Map<string, Version> | null = null
+      let offline = false
+      let missing: Entry[] = []
+      let rows: Array<() => void> = []
+
+      const select = el(document, 'select', { class: 'modranth-compare-select', attrs: { 'aria-label': strings.other } }, others.map(({ id, name }) => el(document, 'option', { text: name, attrs: { value: id } })))
+      const picture = el(document, 'span', { class: 'modranth-compare-picture' })
+      const pick = el(document, 'span', { class: 'modranth-compare-pick' }, [select, picture, icon(document, 16, CHEVRON_DOWN)])
+      const same = el(document, 'span', { class: 'modranth-compare-same', attrs: { role: 'status' } })
+      const list = el(document, 'div', { class: 'modranth-compare-list', attrs: { tabindex: '0', role: 'group', 'aria-label': strings.title } })
+      const note = el(document, 'span', { class: 'grow', attrs: { role: 'status' } })
+      const again = button(strings.again, () => void loadFits())
+      const addAll = button('', () => add(addable()), 'main')
+
+      const stateOf = ({ key }: Entry) => (mine.here.has(key) ? 'added' : states.get(`${here.id} ${key}`))
+      const needsLoader = ({ type }: Entry) => type === 'mod' && target.loader === 'vanilla'
+      const versionFor = ({ project }: Entry) => (project ? fits?.get(project) : undefined)
+      const addable = () => (mine.reason ? [] : missing.filter((entry) => !stateOf(entry) && !needsLoader(entry) && versionFor(entry)))
+      const add = (entries: Entry[]) => {
+        for (const entry of entries) {
+          const version = versionFor(entry)
+          if (!entry.project || !version) continue
+          states.set(`${here.id} ${entry.key}`, 'waiting')
+          jobs.push({ instance: here, key: entry.key, wanted: { project: entry.project, type: entry.type }, version })
+        }
+        mine.draw()
+        void work()
+      }
+
+      const mine: View = {
+        instance: here.id,
+        here: new Map(),
+        reason: whyNot(),
+        draw() {
+          mine.reason = whyNot()
+          for (const row of rows) row()
+          const count = addable().length
+          addAll.textContent = strings.addAll({ count })
+          addAll.hidden = count < 2
+          const text = mine.reason || (offline ? strings.offline : '')
+          if (note.textContent !== text) note.textContent = text
+          again.hidden = !offline || !!mine.reason
+        },
+      }
+
+      const loadFits = async () => {
+        const at = turn
+        const wanted = missing.flatMap((entry) => (entry.project && !needsLoader(entry) ? [{ project: entry.project, type: entry.type }] : []))
+        offline = false
+        mine.draw()
+        try {
+          const found = await fittingVersions(api, wanted, target)
+          if (at === turn) fits = found
+        } catch (e) {
+          if (at === turn) offline = true
+          report.lastError = message(e)
+          api.loadFailed('versions that fit', e)
+        }
+        if (view === mine && at === turn) mine.draw()
+      }
+
+      const line = (entry: Entry, right: Array<Node | string>) =>
+        el(document, 'li', { class: 'modranth-entry' }, [
+          entryIcon(entry.icon),
+          el(document, 'span', { class: 'modranth-compare-name' }, [
+            el(document, 'span', { class: 'modranth-strong modranth-cut', text: entry.name, attrs: { title: entry.name } }),
+            ...(kindOf(entry) ? [el(document, 'span', { class: 'modranth-compare-kind', text: kindOf(entry) })] : []),
+          ]),
+          ...right,
+        ])
+      const status = (text: string, kind = '') => el(document, 'span', { class: `modranth-status ${kind}`, text })
+      const adder = (entry: Entry, usable: boolean) => {
+        const press = button(strings.add, () => add([entry]), 'small')
+        press.setAttribute('aria-label', strings.addProject({ project: entry.name }))
+        press.disabled = !usable
+        return press
+      }
+      const missingLine = (entry: Entry, from: Instance) => {
+        const right = el(document, 'span', { class: 'modranth-compare-right' })
+        let drawn = ''
+        const draw = () => {
+          const state = stateOf(entry)
+          const next = [state, !!fits, mine.reason].join()
+          if (next === drawn) return
+          drawn = next
+          const focused = right.contains(document.activeElement)
+          if (!entry.project) right.replaceChildren(status(strings.foreign))
+          else if (state === 'added') right.replaceChildren(status(strings.added, 'good'))
+          else if (state === 'adding' || state === 'waiting') right.replaceChildren(status(strings[state]))
+          else if (needsLoader(entry)) right.replaceChildren(status(strings.needsLoader))
+          else if (!fits) right.replaceChildren()
+          else if (!versionFor(entry)) right.replaceChildren(status(strings.notYet({ version: entry.type === 'mod' ? runs(from) : target.gameVersion })))
+          else right.replaceChildren(...(state === 'failed' ? [status(strings.notAdded, 'warn')] : []), adder(entry, !mine.reason))
+          if (focused) (right.closest('li')?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)') ?? list).focus({ preventScroll: true })
+        }
+        rows.push(draw)
+        return line(entry, [...(entry.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: strings.offThere })]), right])
+      }
+      const stateTag = ({ here: a, there: b }: Pair) => (a.enabled === b.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: a.enabled ? strings.offThere : strings.offHere })])
+      const versionLine = (pair: Pair) => {
+        const [now, there] = shortVersions(pair.here.version, pair.there.version)
+        const full = strings.numbers({ here: pair.here.version, there: pair.there.version })
+        return line(pair.here, [...stateTag(pair), el(document, 'span', { class: 'modranth-compare-numbers', text: strings.numbers({ here: now, there }), attrs: { title: full } })])
+      }
+      const group = (title: string, lines: HTMLElement[]) => (lines.length ? [el(document, 'section', {}, [el(document, 'h3', { text: title }), el(document, 'ul', {}, lines)])] : [])
+      const say = (text: string) => list.replaceChildren(el(document, 'p', { text }))
+
+      const load = async () => {
+        const at = ++turn
+        const from = other
+        if (!from) return
+        fits = null
+        offline = false
+        missing = []
+        rows = []
+        for (const [id, state] of states) if (id.startsWith(`${here.id} `) && (state === 'added' || state === 'failed')) states.delete(id)
+        picture.replaceChildren(entryIcon(iconUrl(from.icon_path)))
+        same.textContent = ''
+        say(strings.reading)
+        mine.draw()
+        try {
+          const [mineNow, theirs] = await Promise.all([read(here), read(from)])
+          if (view !== mine || at !== turn) return
+          const found = compare(mineNow, theirs, forIntl())
+          missing = found.missing
+          Object.assign(report, { missing: missing.length, versions: found.versions.length, states: found.states.length, only: found.only.length, same: found.same })
+          same.textContent = strings.same({ count: found.same })
+          const groups = [
+            ...group(strings.missing({ count: missing.length }), missing.map((entry) => missingLine(entry, from))),
+            ...group(strings.versions({ count: found.versions.length }), found.versions.map(versionLine)),
+            ...group(strings.states({ count: found.states.length }), found.states.map((pair) => line(pair.here, stateTag(pair)))),
+            ...group(strings.only({ count: found.only.length }), found.only.map((entry) => line(entry, []))),
+          ]
+          if (groups.length) list.replaceChildren(...groups)
+          else say(found.same ? strings.nothing : strings.empty)
+          list.scrollTop = 0
+          if (missing.some(({ project }) => project)) await loadFits()
+          else mine.draw()
+        } catch (e) {
+          report.lastError = message(e)
+          api.loadFailed('content of the two instances', e)
+          if (view === mine && at === turn) say(strings.unread)
+        }
+      }
+      select.value = other?.id ?? ''
+      select.addEventListener('change', () => {
+        other = others.find(({ id }) => id === select.value)
+        const known = new Set(all.map(({ id }) => id))
+        api.store(LAST, Object.fromEntries(Object.entries({ ...last, ...api.stored<Record<string, string>>(LAST), [here.id]: select.value }).filter((ids) => ids.every((id) => known.has(id)))))
+        void load()
+      })
+
+      const app = openWindow(api, {
+        title: strings.title,
+        onClose() {
+          if (view === mine) view = null
+        },
+      })
+      view = mine
+      app.body.classList.add('modranth-compare-body')
+      app.body.append(
+        el(document, 'div', { class: 'modranth-line modranth-compare-head' }, [
+          ...strings.pair.parts({ here: el(document, 'span', { class: 'modranth-cut', text: here.name }), other: pick }).map((part) => (part instanceof Node ? part : el(document, 'span', { text: String(part).trim() }))),
+          same,
+        ]),
+        list,
+      )
+      app.footer.append(note, again, button(words.close, app.close), addAll)
+      void load()
+    }
+
+    api.onDomChange(() => {
+      if (view && view.reason !== whyNot()) view.draw()
+    })
+    tool(api, page, 'compare-instances', {
+      label: () => strings.tool,
+      tip: () => strings.toolTip,
+      shapes: COMPARE,
+      shown() {
+        const manager = page.manager()
+        return manager?.target.value.kind === 'instance' && instances().some(({ id }) => id !== manager.persistKey)
+      },
+      onClick: show,
+    })
+  },
+  snapshot: () => ({ ...report }),
+}
 
 const code: ModuleCode = { content }
 
