@@ -12,7 +12,7 @@ interface Project {
 }
 
 interface Mark {
-  kind: 'bad' | ''
+  kind: 'warn' | ''
   label: string[]
   why: string
 }
@@ -35,7 +35,7 @@ async function loadArchived(api: ReadyApi, ids: string[]): Promise<Set<string>> 
 }
 
 function markOf(archived: boolean, last: Date | null): Mark | null {
-  if (archived) return { kind: 'bad', label: strings.archived, why: strings.archivedWhy(last) }
+  if (archived) return { kind: 'warn', label: strings.archived, why: strings.archivedWhy(last) }
   const years = last ? Math.floor((Date.now() - last.getTime()) / YEAR_MS) : 0
   return last && years >= OLD_YEARS ? { kind: '', label: strings.old(years), why: strings.oldWhy(last) } : null
 }
