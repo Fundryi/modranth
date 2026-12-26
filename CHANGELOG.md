@@ -2,7 +2,9 @@
 
 What changed for people who use Modranth, newest version first.
 
-## Unreleased
+## 1.2.0
+
+Released: 2026-12-26
 
 ### New
 
