@@ -22,7 +22,14 @@ Fabulously Optimized (https://modrinth.com/modpack/fabulously-optimized)
 
 The film demo.mp4 shows the real app with BetterEnd
 (https://modrinth.com/mod/betterend, MIT License), the mods in its dependency
-graph and the projects in its search. They belong to their authors too.
+graph, the mods in two instances and the projects in the lists of Discover. They
+belong to their authors too. The large pictures in it are from these shaders:
+  MakeUp - Ultra Fast by KDXavier, LGPL-3.0-or-later
+    https://modrinth.com/shader/makeup-ultra-fast-shaders
+  Mellow by TheCMK, MIT License: https://modrinth.com/shader/mellow
+  Miniature Shader by ukrech, MIT License
+    https://modrinth.com/shader/miniature-shader
+  VanillAA by vriska, MPL-2.0: https://modrinth.com/shader/vanillaa
 
 Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
   Copyright 2023 The Schibsted-Grotesk Project Authors

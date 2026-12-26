@@ -137,10 +137,10 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
-  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: picking a theme recolors the app, Quick search finds a project, and its dependencies open as a graph">
+  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: picking a theme recolors the app, an instance is compared with another one, shaders show as large pictures, and the dependencies of a mod open as a graph">
 </picture>
 
-<sub>The demo is sped up, waiting times are cut. Quick search was already switched on.</sub>
+<sub>The demo is sped up, waiting times are cut.</sub>
 
 ### Ads and offers
 
@@ -172,7 +172,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
-![The page of the modpack Fabulously Optimized with gallery image, release activity and dependencies](docs/images/project.webp)
+![The page of the modpack Fabulously Optimized with gallery image, release activity, dependencies and the tab with all changes](docs/images/project.webp)
 
 ![The dependency graph of a project](docs/images/dependencies.webp)
 
@@ -203,6 +203,8 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Copy logs and mod lists** | Copies a log or your mod list and uploads nothing. In a log, two arrows jump from error to error |
 | **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
 
+![The library: every card shows how long and when the instance was last played, and two of them have a star](docs/images/library.webp)
+
 ### Discover
 
 | Feature | What it does |
@@ -210,6 +212,8 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. Good for shaders and resource packs |
 | **Discover remembers where you were** | Filters, sorting and "Hide already installed" stay when you change the tab or come back. "Back" returns to the same place in the list |
 | **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
+
+![Shaders in Discover with large pictures, and a button that clears all filters](docs/images/discover.webp)
 
 ### Your account
 
@@ -345,6 +349,6 @@ Bug reports, fixes, new features and translations are welcome. You can [translat
 
 The extras and the color themes are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
 
-The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth.
+The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth. The large pictures of shaders are from [MakeUp - Ultra Fast](https://modrinth.com/shader/makeup-ultra-fast-shaders) by KDXavier (LGPL-3.0-or-later), [Noble Shaders](https://modrinth.com/shader/noble) by BelmuTM (GPL-3.0-only), [RenderPearl](https://modrinth.com/shader/renderpearl) by Luracasmus, [Arc](https://modrinth.com/shader/arc-shader) by Null, [Mellow](https://modrinth.com/shader/mellow) by TheCMK, [Miniature Shader](https://modrinth.com/shader/miniature-shader) by ukrech (all MIT) and [VanillAA](https://modrinth.com/shader/vanillaa) by vriska (MPL-2.0).
 
 Modranth is licensed under [AGPL-3.0-or-later](LICENSE). It is not affiliated with or endorsed by Modrinth.
