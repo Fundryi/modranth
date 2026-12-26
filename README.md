@@ -165,7 +165,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Dependencies** | What a project needs, can use, includes or does not work with, as a list and as a graph |
+| **Dependencies** | What a project needs, can use, includes or does not work with, as a list and as a graph. Below the graph you choose which kinds you see |
 | **More project details** | Popular modpacks that include the project, whether it is monetized, and install commands to copy |
 | **Release activity** | A small chart of the versions from the last 90 days |
 | **Changelog on project pages** | A tab with the changes of the newest versions, one below the other. When you come from an instance, it shows only the versions that fit it |
@@ -187,6 +187,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
 | **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
+| **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: does not fit your Minecraft version, has a problem, needed by others, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 | **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |
@@ -209,7 +210,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. Good for shaders and resource packs |
+| **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. If a project has more pictures, arrows or a swipe show the next one. Good for shaders and resource packs |
 | **Discover remembers where you were** | Filters, sorting and "Hide already installed" stay when you change the tab or come back. "Back" returns to the same place in the list |
 | **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
 

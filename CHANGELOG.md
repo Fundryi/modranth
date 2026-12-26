@@ -2,6 +2,18 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **More filters in the mod list.** "Add filter" also has "Author", "Added" (today, last 7 days, last 30 days) and "Tag". With "Tag" you see only the mods that don't fit your Minecraft version, have a problem, are needed by others, are old or have a note.
+- **More than one picture in Discover.** In the picture view you see all pictures of a project: point at one and click the arrows, swipe, or use the left and right keys.
+
+### Better
+
+- **Projects without a main picture** show the first picture of their gallery in the picture view, not an empty pattern.
+- **The filter below the dependency graph is easy to read.** What you see is colored and has a border, what is hidden is gray. "Only" is gone: click the other two away.
+
 ## 1.3.1
 
 Released: 2026-12-26

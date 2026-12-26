@@ -45,7 +45,7 @@ If the app is in the Applications folder of the Mac, all its users share it, so 
 
 ## What it does in the app
 
-If you install it with "Default", 32 of the 35 features are on. Themes, Quick search and Snowfall are off. "Default, with ads" leaves "Remove ads" off too, and "Everything off" starts with none.
+If you install it with "Default", 33 of the 36 features are on. Themes, Quick search and Snowfall are off. "Default, with ads" leaves "Remove ads" off too, and "Everything off" starts with none.
 
 **Your Modrinth account.** Two features need your login, and both are on with "Default": "Notification bell" and "Follow and save from the Discover page". They work through the app's own login. The bell loads your notifications by itself when you are logged in. Your account changes only when you click: "Mark as read", follow, or save to a collection. "Add a whole collection" also works without a login. If you are logged in, it loads the list of your collections when you open it, and changes nothing in them.
 
