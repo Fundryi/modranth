@@ -985,7 +985,8 @@ void main(){
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
     light.addEventListener('change', () => { readPaper(); for (const s of sections) s.look = s.from = s.to = tint(s); lookAt = 1; dirtyLayout = true; refresh() })
-    const watcher = new ResizeObserver(() => { dirtyLayout = true; refresh() })
+    let due = 0
+    const watcher = new ResizeObserver(() => { clearTimeout(due); due = setTimeout(() => { dirtyLayout = true; refresh() }, Math.max(0, lastDraw + 1000 / LEVELS[level].fps - performance.now())) })
 
     const start = () => {
       document.body.prepend(holder)

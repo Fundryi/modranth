@@ -103,11 +103,11 @@
     if (away) flown = performance.now()
     const { left, top, width, height } = ad.getBoundingClientRect()
     const [a, b] = [document.querySelector('.rail'), status].map((e) => e.getBoundingClientRect())
-    world.burst({ left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away, [Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)])
+    setTimeout(world.burst, away ? 60 : 0, { left, top: top + height * 0.3, width, height: height * 0.4 }, colors, !away, [Math.min(a.left, b.left), Math.min(a.top, b.top), Math.max(a.right, b.right), Math.max(a.bottom, b.bottom)])
   })
 
   const say = (text) => {
-    status.textContent = small.matches ? text.replace(/ Click (Show graph to see it drawn|Update all)\./, '') : text
+    status.textContent = small.matches ? text.replace(/ Click (Show graph to see it drawn|Update all)\.| In the app, Ctrl K, or Cmd K on a Mac, opens it on any page\./, '') : text
     status.classList.remove('new')
     requestAnimationFrame(() => status.classList.add('new'))
   }
@@ -121,7 +121,7 @@
     deskKey.hidden = !(graph || features.includes('dependencies'))
     updateKey.hidden = !updates
     fixKey.hidden = !problem
-    graphKey.hidden = !small.matches || (deskKey.hidden && !updates)
+    graphKey.hidden = !small.matches || !(updates || (page !== 'instance' && !deskKey.hidden))
     deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
     updateKey.textContent = { open: 'Update', done: 'Undo' }[updates] ?? 'Update all'
     graphKey.textContent = (updates ? updateKey : deskKey).textContent
@@ -172,7 +172,7 @@
     world.snow(features.includes('snow'))
   }
   const start = (name) => {
-    for (const key of [...switches.map((s) => s.dataset.key), ...quiet]) app.set(key, starts[name].includes(key))
+    for (const key of [...switches.map((s) => s.dataset.key), ...quiet]) app.set(key, starts[name].includes(key), true)
   }
   const flip = (key, on) => {
     app.set(key, on)
@@ -184,6 +184,7 @@
   const near = () => {
     for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.removeEventListener(kind, near)
     app.ahead()
+    window.requestIdleCallback?.(app.lay, { timeout: 1500 })
   }
   for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.addEventListener(kind, near, { passive: true })
 
@@ -444,24 +445,45 @@
       const r = (e.querySelector('i') ?? e).getBoundingClientRect()
       return [r.left - from.left + r.width * 0.55, r.top - from.top + r.height * 0.55]
     }
-    const more = wide.matches ? 0 : 500
-    const go = async (e) => {
-      const own = e.closest('.rail .group')?.dataset.tab
-      if (own && own !== rail.dataset.tab) kind(own)
-      const to = spot(e)
-      const time = Math.min(420, 190 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.45)
-      hand.animate([at, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: time, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' })
-      at = to
-      await wait(time)
+    const more = wide.matches ? 0 : 250
+    const press = async () => {
       if (over) return
       hand.classList.remove('press')
       void hand.offsetWidth
       hand.classList.add('press')
       await wait(70)
     }
+    const move = async (e) => {
+      if (over) return
+      const to = spot(e)
+      const time = Math.min(480, 220 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.45)
+      hand.animate([at, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: time, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' })
+      at = to
+      await wait(time)
+    }
+    const go = async (e, ready = 0) => {
+      const begun = performance.now()
+      const own = e.closest('.rail .group')?.dataset.tab
+      if (own && own !== rail.dataset.tab && !over) {
+        const tab = kinds.find((k) => k.dataset.tab === own)
+        if (tab.offsetHeight) {
+          await move(tab)
+          await press()
+        }
+        if (over) return
+        kind(own)
+        if (tab.offsetHeight) await wait(240)
+      }
+      await move(e)
+      await wait(Math.max(0, ready - (performance.now() - begun)))
+    }
+    const hit = async (e, ready) => {
+      await go(e, ready)
+      await press()
+    }
     const pull = async (node, dx, dy, time) => {
       const tile = node.children[1]
-      await go(tile)
+      await hit(tile)
       if (over) return
       const r = tile.getBoundingClientRect()
       const from = [r.left + r.width / 2, r.top + r.height / 2]
@@ -491,68 +513,104 @@
       'gallery-background': 'The project’s picture, faded.',
       dependencies: 'What the project needs.',
       activity: 'A chart of its releases.',
+      'mod-problems': 'A mod needs one that is turned off.',
+      'version-check': 'Mods that don’t fit your Minecraft version get a tag.',
       'quick-search': 'Quick search. Ctrl K or Cmd K opens it.',
     }
+    const goes = ['plus-upsell', 'ads', 'news', 'hosting-promo']
     const turn = async (key, time, on = true) => {
-      if (!over) await go(switches.find((b) => b.dataset.key === key))
+      if (over) return
+      await go(switches.find((b) => b.dataset.key === key), app.visit(key))
+      if (over) return
+      if (goes.includes(key)) {
+        app.point(key)
+        if (key === 'ads') app.warm()
+        await wait(280)
+      }
+      await press()
       if (over) return
       flip(key, on)
-      const line = on ? tells[key] : 'Your turn. Flip any switch.'
-      if (line) say(line)
+      if (on && tells[key]) say(tells[key])
       await wait(time + more)
       return true
     }
     const wear = async (id, time) => {
       if (over) return
-      const tile = tiles.find((b) => b.dataset.theme === id)
-      app.prepare()
-      await go(tile)
+      const ready = app.visit(null)
+      if (id !== 'app') app.prepare()
+      await hit(tiles.find((b) => b.dataset.theme === id), ready)
       if (over) return
       app.theme(id)
       show()
       say(id === 'app' ? 'Back to the app’s own colors.' : `${themes[id]}. There are 39 themes.`)
       await wait(time + more)
     }
+    const key = (name) => (graphKey.hidden ? app.part(name) : graphKey)
     hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
     hand.classList.add('on')
     app.lay()
-    await wait(260)
-    if (more) {
-      app.look('ads')
-      await wait(1500)
-    }
-    if (!(await turn('plus-upsell', 700)) && !app.state().features.length && !app.state().graph && !app.state().search) app.look(null)
+    app.ahead('home')
+    await wait(more ? 500 : 260)
+    await turn('plus-upsell', 600)
     await turn('ads', 1250)
+    app.ahead('home')
+    await turn('news', 850)
     await turn('hosting-promo', 750)
-    app.ahead()
-    await turn('news', 1050)
     await wear('cherry-grove', 1050)
-    await wear('app', 750)
-    await turn('gallery-background', 1050)
-    if (await turn('dependencies', 950) && !over) {
-      await go(graphKey.hidden ? app.part('.show-graph') : graphKey)
+    app.ahead('project')
+    await wear('app', 650)
+    await turn('gallery-background', 850)
+    if (await turn('dependencies', 900)) {
+      await hit(key('.show-graph'))
       if (!over) {
         app.graph()
         say(graphSays)
-        await wait(1100)
-        if (!over) await pull(app.node('Sodium'), 150, 105, 850)
         await wait(1000)
+        if (!over) await pull(app.node('Sodium'), 150, 105, 850)
+        await wait(700)
       }
-      if (!over) await go(graphKey.hidden ? app.part('.graph .close') : graphKey)
+      await hit(key('.graph .close'))
       if (app.state().graph) app.close()
       if (over && status.textContent === graphSays) say(says.dependencies[0])
-      await wait(450)
+      await wait(350)
     }
-    await turn('activity', 900)
+    app.ahead('instance')
+    await turn('activity', 850)
+    if (await turn('mod-problems', 1000)) {
+      await hit(app.part('.turn-on'))
+      if (!over) app.fix()
+      await wait(900 + more)
+    }
+    if (await turn('version-check', 1000)) {
+      await hit(key('.update-all'))
+      if (!over) app.update()
+      await wait(900 + more)
+      if (app.state().updates === 'open') {
+        await hit(app.part('.turn-all'))
+        if (!over) app.part('.turn-all').click()
+        await wait(600 + more)
+        await hit(key('.do-update'))
+        if (!over && app.state().updates === 'open') app.update()
+        await wait(1100 + more)
+      }
+      if (over && app.state().updates === 'open') app.close()
+    }
     const opened = await turn('quick-search', 2050)
     if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)
       show()
       if (status.textContent === tells['quick-search']) say(says['quick-search'][1])
-    } else if (await turn('quick-search', 180, false) && !over) {
-      start('default')
-      show()
+    } else if (await turn('quick-search', 450, false)) {
+      await hit(document.querySelector('.rail [data-start=default]'))
+      if (!over) {
+        start('default')
+        show()
+        say('Default has all of this on, and more. Your turn.')
+        await wait(700)
+      }
     }
+    if (over && !touched) app.point(null)
+    app.letGo()
     removeEventListener('click', chosen)
     left.disconnect()
     touring = false

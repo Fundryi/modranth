@@ -347,6 +347,9 @@
   const order = ['home', 'discover', 'project', 'instance']
   const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance', 'mod-problems': 'instance' }
   const word = 'create'
+  const CUT = 260
+  const FAR = 400
+  const ARRIVES = 440
 
   const swing = (d, v, t, z, w) => {
     if (z === 1) {
@@ -744,6 +747,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     let updated = false
     let last = null
     let ignored = false
+    let several = false
+    let waiting = null
+    let sliding = 0
     const awake = new Set()
 
     const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search', problem: page === 'instance' && problem(), updates: open === 'updates' ? 'open' : page !== 'instance' ? null : !updated ? 'ready' : last && wanted.has('update-history') ? 'done' : null })
@@ -753,12 +759,25 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const calmDown = () => {
       timers.forEach(clearTimeout)
       timers = []
+      waiting = null
+    }
+    const flipped = (name, work) => {
+      const on = wanted.has(name)
+      if (on) wanted.delete(name)
+      else wanted.add(name)
+      const result = work()
+      if (on) wanted.add(name)
+      else wanted.delete(name)
+      return result
     }
 
     const placeOf = (e) => {
-      const [r, from] = [e.getBoundingClientRect(), box.getBoundingClientRect()]
-      const scale = from.width / 1280
-      return [(r.left - from.left) / scale, (r.top - from.top) / scale, r.width / scale, r.height / scale]
+      let [left, top] = [0, 0]
+      for (let at = e; at && at !== box; at = at.offsetParent) {
+        left += at.offsetLeft + (at === e ? 0 : at.clientLeft)
+        top += at.offsetTop + (at === e ? 0 : at.clientTop)
+      }
+      return [left, top, e.offsetWidth, e.offsetHeight]
     }
     const edgeOf = () => (shown.has('ads') ? 980 : 944)
     const boxOf = (name) => {
@@ -773,7 +792,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
         const [left, top] = placeOf(find('.items'))
         return [left + 6, top + 6, 330, 786 - top]
       }
-      if (name === 'mod-problems') return shown.has(name) && problem() ? placeOf(find('.broken')) : null
+      if (name === 'mod-problems') return find('.broken').hidden ? null : placeOf(find('.broken'))
       if (name === 'activity') return [edge - 208, 154, 184, 54]
       const part = find(`.roll [data-of="${name}"]`)
       if (!part) return null
@@ -785,6 +804,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const put = (at) => Object.assign(frame.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: `${at[2]}px`, height: `${at[3]}px` })
     const point = (name) => {
       clearTimeout(fading)
+      const left = sliding - performance.now()
+      if (name && left > 0) {
+        fading = setTimeout(point, left, name)
+        return
+      }
       const at = name ? boxOf(name) : null
       if (!at) return frame.classList.remove('on')
       flip(() => put(at), { only: (e) => e.parentElement === frame })
@@ -807,7 +831,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       drop()
       const adGoes = wanted.has('ads') !== shown.has('ads')
       const marks = wanted.has('quick-actions') !== shown.has('quick-actions')
-      if ((adGoes || marks) && !still.matches) leave([
+      const notices = [['.done', !!last && wanted.has('update-history')], ['.broken', problem()]].filter(([name, stays]) => !stays && !find(name).hidden).map(([name]) => find(name))
+      if ((adGoes || marks || (notices.length && page === 'instance')) && !still.matches) leave([
+        ...notices,
         ...(adGoes ? [find('.side .page[data-at="now"]')] : []),
         ...(adGoes && page === 'project' ? [find('.story'), find('.about p')] : []),
         ...(marks && page === 'discover' ? all('.what p:not(.old)') : []),
@@ -903,6 +929,15 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       fill(false)
       mark()
     }
+    const renew = (name) => {
+      if (!wanted.has(name)) return
+      if (name === 'version-check' && updated) reset()
+      if (name !== 'mod-problems') return
+      awake.delete('Odd Compass')
+      ignored = false
+      fill(updated)
+      mark()
+    }
     const setBack = (next) => {
       last = next
       find('.done p span').textContent = `, today at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
@@ -911,13 +946,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const setOpen = (next) => {
       if (open === next) return
       drop()
-      if (open === 'updates') {
-        pickAll(always)
-      }
+      if (next === 'updates') pickAll(always)
       open = next
       box.dataset.open = next ?? ''
-      delete box.dataset.typed
       if (next !== 'search') return
+      delete box.dataset.typed
       choose(answers[0])
       const typed = find('.typed')
       typed.textContent = ''
@@ -932,23 +965,40 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.dataset.page = page
       for (const p of all('.page')) p.dataset.at = p.dataset.page === page ? 'now' : order.indexOf(p.dataset.page) < order.indexOf(page) ? 'before' : 'after'
     }
-    const show = (next) => {
+    const show = (next, spot, scroll) => {
       if (page === next || !order.includes(next)) return
       calmDown()
-      setOpen(null)
       frame.classList.remove('on')
-      change(() => {
+      const swap = () => {
+        setOpen(null)
         page = next
         if (page === 'instance') reset()
         arrange()
-        return draw()
-      }, next)
+        return draw(scroll)
+      }
+      if (element.dataset.crop) cut(() => {
+        swap()
+        aim(spot ?? null)
+      })
+      else {
+        change(swap, next)
+        if (!still.matches) sliding = performance.now() + ARRIVES
+      }
       tell()
     }
+    const cut = (work) => {
+      if (!still.matches) fadeFrom(CUT)
+      box.style.transition = 'none'
+      work()
+      forget()
+      box.getBoundingClientRect()
+      box.style.transition = ''
+    }
 
-    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], 'version-check': [72, 384, 600], 'mod-problems': [72, 384, 600], pictures: [64, 104, 920], updates: [124, 226, 560], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [840, 360, 440], 'hosting-promo': [0, 60, 440], dependencies: [680, 54, 600], 'quick-search': [210, 98, 860], 'version-check': [72, 384, 600], 'mod-problems': [72, 300, 600], pictures: [64, 104, 920], updates: [124, 256, 560], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
+      back = 0
       if (String(to) === String(camera)) return false
       camera = to
       rest()
@@ -958,73 +1008,122 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.style.translate = to ? `calc(${-x * zoom}px * var(--scale)) calc(${-y * zoom}px * var(--scale))` : ''
       return true
     }
-    const look = (name, stay) => {
-      if (!element.dataset.crop) return false
+    const spotOf = (name) => {
       const edge = edgeOf()
-      const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [720, 337, 560] : null, news: wanted.has('ads') ? [760, wanted.has('news') ? 330 : 180, 520] : wanted.has('news') ? null : [760, 54, 520] }
-      const moved = aim(wide[name] ?? spots[name] ?? null)
+      const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [680, 322, 600] : null, news: [760, wanted.has('ads') ? 440 : 54, 520] }
+      return wide[name] ?? spots[name] ?? null
+    }
+    const turnTo = (spot, swift) => {
+      clearTimeout(back)
+      back = 0
+      if (String(spot) === String(camera)) return false
+      if (spot && (swift || (camera && Math.abs(spot[0] - camera[0]) > FAR))) cut(() => aim(spot))
+      else aim(spot)
+      return true
+    }
+    const look = (name, stay, swift) => {
+      if (!element.dataset.crop) return false
+      const moved = turnTo(spotOf(name), swift)
       if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
       return moved
     }
+    const visit = (name) => {
+      const spot = name ? flipped(name, () => spotOf(name)) : null
+      const target = place[name]
+      if (target && target !== page) {
+        show(target, spot)
+        return element.dataset.crop ? CUT + 80 : 520
+      }
+      return element.dataset.crop && turnTo(spot) ? 400 : 0
+    }
+    const letGo = () => {
+      if (camera && !back && !open) back = setTimeout(aim, 1500, null)
+    }
 
     const settle = () => {
-      const only = changed.size === 1 ? [...changed][0] : null
-      if ([...changed].some((name) => place[name] === 'instance')) reset()
+      const only = !several && changed.size === 1 ? [...changed][0] : null
+      if (waiting && only && waiting !== only) {
+        const away = flipped(only, () => draw())
+        if (away !== undefined) slot.classList.toggle('gone', away)
+      }
+      if (only) renew(only)
+      else if ([...changed].some((name) => place[name] === 'instance')) reset()
       changed = new Set()
+      several = false
       calmDown()
       clearTimeout(fading)
-      if (only !== 'quick-search') setOpen(null)
+      const searches = only === 'quick-search' && wanted.has(only)
+      if (!wanted.has('picture-view')) setPictures(false)
       if (!only) {
         frame.classList.remove('on')
-        aim(null)
+        if (camera) {
+          let away
+          cut(() => {
+            setOpen(null)
+            aim(null)
+            away = draw()
+          })
+          if (away !== undefined) slot.classList.toggle('gone', away)
+          return tell()
+        }
       }
-      const arrive = only && look(only, only === 'quick-search' && wanted.has(only)) ? 380 : 0
-      if (!wanted.has('picture-view')) setPictures(false)
+      const target = place[only]
+      const travels = target && target !== page
+      const removes = only === 'news' && wanted.has(only)
       const apply = () => {
-        const before = marker && only ? boxOf(only) : null
+        waiting = null
+        const turns = only && wanted.has(only) !== shown.has(only)
+        const marks = marker && turns && only !== 'ads'
+        const before = marks ? boxOf(only) : null
         if (!before) frame.classList.remove('on')
         else if (!frame.classList.contains('on')) {
           put(before)
           frame.classList.add('on')
         }
-        const removes = only === 'news' && wanted.has('news')
         const act = (scroll) => {
           let away
+          let after = null
           flip(() => {
             away = draw(scroll)
-            const after = before && boxOf(only)
+            if (marks && !find(`.roll [data-of="${only}"].off`)) after = boxOf(only)
             if (after) put(after)
           })
+          if (after) frame.classList.add('on')
           if (away !== undefined) adMoves(away)
-          if (before) fading = setTimeout(() => frame.classList.remove('on'), find(`[data-of="${only}"].off`) ? 420 : 1050)
+          if (before || after) fading = setTimeout(() => frame.classList.remove('on'), !after || find(`[data-of="${only}"].off`) ? 420 : 1050)
         }
         if (removes && !shown.has('ads') && !wanted.has('ads')) {
-          wanted.delete('news')
-          flip(() => {
-            draw('news')
-            if (before) put(boxOf('news'))
-          })
-          wanted.add('news')
+          if (box.classList.contains('scrolled')) return act()
+          flipped(only, () => flip(() => {
+            draw(only)
+            if (before) put(boxOf(only))
+          }))
           return later(act, 420)
         }
-        act(only)
+        act(only === 'news' && element.dataset.crop && wanted.has('ads') ? 0 : only)
+        if (searches) {
+          setOpen('search')
+          tell()
+        }
         if (box.classList.contains('scrolled')) timers.push(setTimeout(() => {
           frame.classList.remove('on')
           change(() => draw())
         }, 2600))
       }
-      const target = place[only]
-      if (target && target !== page) {
-        const keep = new Set(wanted)
-        if (keep.has(only)) wanted.delete(only)
-        else wanted.add(only)
-        show(target)
-        wanted.clear()
-        keep.forEach((name) => wanted.add(name))
-        later(apply, Math.max(200, arrive))
-      } else if (arrive) later(apply, arrive)
-      else apply()
-      if (only === 'quick-search') setOpen(wanted.has(only) ? 'search' : null)
+      let arrive = 0
+      if (travels) {
+        const spot = spotOf(only)
+        flipped(only, () => show(target, spot, removes && !wanted.has('ads') && only))
+        look(only)
+        arrive = element.dataset.crop ? CUT - 40 : ARRIVES
+      } else if (only === 'quick-search' && !searches) look(null)
+      else if (only && !(only === 'plus-upsell' && wanted.has('ads')) && look(only, searches, true)) arrive = camera ? 180 : 380
+      if (!searches) setOpen(null)
+      if (!travels) arrive = Math.max(arrive, sliding - performance.now())
+      if (arrive > 0) {
+        later(apply, arrive)
+        waiting = only
+      } else apply()
       tell()
     }
 
@@ -1041,10 +1140,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const twin = () => {
       const copy = box.cloneNode(true)
-      copy.querySelectorAll('.page:not([data-at="now"], .moving), .over, .ring, canvas').forEach((e) => e.remove())
+      copy.querySelectorAll(`.page:not([data-at="now"], .moving), .over${open ? `:not(.${open})` : ''}, .ring, canvas`).forEach((e) => e.remove())
       return copy
     }
-    const fadeFrom = () => {
+    const fadeFrom = (duration = 420) => {
+      if (past.at(-1)?.getAnimations()[0]?.currentTime < 200) return drop()
       const copy = spare ?? twin()
       spare = null
       if (!copy.isConnected) {
@@ -1052,7 +1152,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
         box.after(copy)
       }
       copy.classList.add('past')
-      const fading = copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' })
+      const fading = copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'forwards' })
       fading.onfinish = () => {
         copy.remove()
         past = past.filter((e) => e !== copy)
@@ -1160,8 +1260,16 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     find('.ignore').addEventListener('click', () => settleLine(() => (ignored = true)))
     for (const part of all('[data-tip]')) part.addEventListener('click', () => hint(part.dataset.tip))
     find('.looks').addEventListener('click', () => {
-      setPictures(!box.dataset.pictures)
-      look(box.dataset.pictures ? 'pictures' : null)
+      const next = !box.dataset.pictures
+      if (element.dataset.crop) cut(() => {
+        setPictures(next)
+        aim(next ? spots.pictures : null)
+      })
+      else {
+        if (!still.matches) fadeFrom(200)
+        setPictures(next)
+      }
+      look(next ? 'pictures' : null)
       hint(box.dataset.pictures ? 'pictures' : 'list')
     })
     for (const tag of turns) tag.addEventListener('click', () => {
@@ -1185,15 +1293,16 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     paint(theme)
     draw()
     const warm = () => (ad.complete ? shards.warm() : ad.addEventListener('load', shards.warm, { once: true }))
-    const early = find('.main .page[data-page="project"]')
-    const ahead = () => {
+    const ahead = (name = 'project') => {
+      const early = find(`.main .page[data-page="${name}"]`)
       early.classList.add('early')
       setTimeout(() => early.classList.remove('early'), 1200)
     }
 
     return {
-      set(feature, on) {
+      set(feature, on, more = false) {
         if (wanted.has(feature) === !!on) return
+        several ||= more
         if (on) wanted.add(feature)
         else wanted.delete(feature)
         if (!changed.size) queueMicrotask(settle)
@@ -1215,6 +1324,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       point,
       fit,
       look: (name) => look(name, true),
+      visit,
+      letGo,
       graph: (on = true) => {
         pack.wheel = false
         toggle('graph', on)
