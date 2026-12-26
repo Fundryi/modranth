@@ -19,10 +19,6 @@
           "path": "/instance/:id"
         },
         {
-          "kind": "component",
-          "name": "TooltipDirective"
-        },
-        {
           "kind": "text",
           "value": "data-content-card-item",
           "chunk": "content-table"
@@ -31,6 +27,15 @@
           "kind": "text",
           "value": "contentManagerContext",
           "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "update-all-modal",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "i18n",
+          "id": "instances.updater-modal.no-changelog"
         }
       ]
     }
