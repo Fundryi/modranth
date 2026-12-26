@@ -1,7 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { language } from '../../../loader/src/texts.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
+import { sizeText } from '../../shared/size.ts'
 import { addSizeSort, type SizedItem, type SizeSort } from './sort.ts'
-import { countText, sizeText, strings } from './strings.ts'
+import { countText, strings } from './strings.ts'
 
 const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
 const TIGHT = 'modranth-list-numbers-tight'
@@ -19,6 +21,7 @@ const content: StrategyHooks = {
     let updates = 0
     let sort: SizeSort | null = null
     let sortTried = false
+    let spoken = language()
     let row: Element | null = null
     let fitted = ''
 
@@ -144,7 +147,11 @@ const content: StrategyHooks = {
         sort = addSizeSort(manager.items, () => strings.size)
         report.sort = !!sort
         if (sort) total.refresh()
-        else api.report('list-numbers: the list cannot be sorted by size')
+        else api.report('the list cannot be sorted by size')
+      }
+      if (spoken !== language()) {
+        spoken = language()
+        sort?.relabel()
       }
       const now = `${report.kinds}\n${report.updates}\n${next.textContent}`
       if (now === fitted) return

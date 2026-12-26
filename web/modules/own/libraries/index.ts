@@ -4,9 +4,10 @@ import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
+import { sizeText } from '../../shared/size.ts'
 import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { names, sizeText, strings, unclearText } from './strings.ts'
+import { names, strings, unclearText } from './strings.ts'
 import { usageOf, type LibraryItem } from './usage.ts'
 
 interface Manager extends ContentManager {

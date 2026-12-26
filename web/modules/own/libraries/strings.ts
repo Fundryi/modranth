@@ -1,4 +1,4 @@
-import { defineTexts, forIntl, listed } from '../../../loader/src/texts.ts'
+import { defineTexts, listed } from '../../../loader/src/texts.ts'
 
 const MOST_NAMES = 6
 
@@ -20,13 +20,8 @@ export const strings = defineTexts('libraries', {
   delete: 'Delete',
   ask: 'Delete {count, plural, one {# library} other {# libraries}} from this instance?',
   stillNeeded: 'Still needed by {mods}.',
-  kilobytes: '{size} KB',
-  megabytes: '{size} MB',
 })
 
 export const names = (all: string[]): string => (all.length > MOST_NAMES ? listed([...all.slice(0, MOST_NAMES), strings.moreNames({ count: all.length - MOST_NAMES })]) : listed(all))
 
 export const unclearText = (files: string[]): string => (files.length === 1 ? strings.unclearOne({ file: files[0] ?? '' }) : strings.unclear({ files: names(files) }))
-
-export const sizeText = (bytes: number): string =>
-  bytes < 1e6 ? strings.kilobytes({ size: Math.max(1, Math.round(bytes / 1e3)) }) : strings.megabytes({ size: new Intl.NumberFormat(forIntl(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1e6) })

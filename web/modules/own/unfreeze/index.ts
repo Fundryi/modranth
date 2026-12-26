@@ -1,14 +1,13 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { listed } from '../../../loader/src/texts.ts'
+import { language, listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { addFrozenFilter } from './filter.ts'
+import { addFrozenFilter, type FrozenFilter } from './filter.ts'
 import { strings } from './strings.ts'
 
 interface MenuEntry {
   id?: string
-  icon?: unknown
   action?(): unknown
 }
 
@@ -30,14 +29,20 @@ const hasUpdate = (item: Item) => !!(item.has_update && !item.installing && item
 
 const content: StrategyHooks = {
   ready(api) {
-    let undoFilter: (() => void) | null = null
+    const kept = new Map<string, string>()
+    let filter: FrozenFilter | null = null
+    let list = ''
+    let spoken = language()
     let tried = false
     let seen: Item[] | null = null
     let leftOut: Item[] = []
 
     const leave = () => {
-      undoFilter?.()
-      undoFilter = null
+      const type = filter?.chosenFor()
+      if (type) kept.set(list, type)
+      else if (filter) kept.delete(list)
+      filter?.stop()
+      filter = null
       tried = false
       seen = null
       leftOut = []
@@ -51,13 +56,15 @@ const content: StrategyHooks = {
       const items = page.items()
       if (items === seen) return
       seen = items
-      const frozen = items.filter((item) => item.locked)
-      report.frozen = frozen.length
-      if (tried || !frozen[0]) return
+      report.frozen = items.filter((item) => item.locked).length
+      if (tried || !report.frozen) return
       tried = true
-      undoFilter = addFrozenFilter(manager()?.items, entry({ ...frozen[0], locked: false }, 'freeze-content')?.icon)
-      report.filter = !!undoFilter
-      if (!undoFilter) api.report('filter for frozen projects not added (the filters of the list were not found)')
+      list = manager()?.persistKey ?? ''
+      filter = addFrozenFilter(manager()?.items)
+      report.filter = !!filter
+      const type = kept.get(list)
+      if (type) filter?.choose(type)
+      if (!filter) api.report('filter for frozen projects not added (the filters of the list were not found)')
     }
     const readLeftOut = (): Item[] => {
       const updates = document.querySelector(UPDATES)
@@ -71,6 +78,10 @@ const content: StrategyHooks = {
     api.onDomChange(() => {
       try {
         offerFilter()
+        if (spoken !== language()) {
+          spoken = language()
+          filter?.relabel()
+        }
         leftOut = readLeftOut()
         report.leftOut = leftOut.length
       } catch (e) {
@@ -101,10 +112,11 @@ const content: StrategyHooks = {
       places() {
         const now = manager()
         if (!now?.menu || !now.permissions) return []
-        return page.rows().flatMap(({ row, item }) => {
-          const slot = item.locked && now.permissions?.(item).toggle ? row.querySelector('.w-9>button:disabled')?.parentElement : null
-          const off = !!now.busy?.value || !!item.installing
-          return slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, item, off }] : []
+        return [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
+          const item = page.item(row.dataset.contentCardItem ?? '')
+          const slot = item?.locked && now.permissions?.(item).toggle ? row.querySelector('.w-9>button:disabled')?.parentElement : null
+          const off = !!now.busy?.value || !!item?.installing
+          return item && slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, item, off }] : []
         })
       },
       render(element, { parent, item, off }, onUnmount) {
