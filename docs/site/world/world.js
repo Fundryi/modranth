@@ -467,7 +467,10 @@ void main(){
         }
         base = -1
       }
-      if (base >= 0) base = Math.max(0, Math.min(docRows - rows, base))
+      if (base >= 0) {
+        base = Math.max(0, Math.min(docRows - rows, base))
+        canvas.style.transform = `translateY(${base * ch / dpr}px)`
+      }
       if (ground.width !== cols || ground.height !== docRows) {
         ground.width = cols; ground.height = docRows
         ground.style.width = cols * cw / dpr + 'px'

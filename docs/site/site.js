@@ -401,6 +401,205 @@
   countStars()
   setInterval(() => document.hidden || countStars(), starsKept)
   document.addEventListener('visibilitychange', () => document.hidden || countStars())
+  const log = document.querySelector('.log')
+  const logList = log.querySelector('.log-list')
+  const logBody = log.querySelector('.log-body')
+  const logKey = 'modranth:releases'
+  const logKept = 10 * 60e3
+  const longDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' })
+  const shortDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+  const make = (tag, text, name) => {
+    const made = document.createElement(tag)
+    if (text) made.textContent = text
+    if (name) made.className = name
+    return made
+  }
+  const day = (at, how) => {
+    const time = make('time', how.format(new Date(at)))
+    time.dateTime = at.slice(0, 10)
+    return time
+  }
+  const marks = /\\([!-\/:-@[-`{-~])|!\[([^\]]*)\]\([^)]*\)|\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)|`+([^`]+)`+|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^\s*][^*]*)\*|\b_([^\s_][^_]*)_\b|(https:\/\/[^\s<>]*[^\s<>.,;:!?'")\]])/g
+  const link = (into, label, address, bare) => {
+    let to = null
+    try {
+      to = new URL(address)
+    } catch {}
+    if (to?.protocol !== 'https:') return write(into, label, true)
+    const a = make('a', bare && label)
+    a.href = to.href
+    if (!bare) write(a, label, true)
+    into.append(a)
+  }
+  const write = (into, text, flat) => {
+    let from = 0
+    const plain = (to) => to > from && into.append(text.slice(from, to).replace(/\*\*|~~|`/g, ''))
+    for (const found of text.matchAll(marks)) {
+      const [whole, sign, picture, label, address, code, bold, bold2, struck, slanted, slanted2, bare] = found
+      plain(found.index)
+      from = found.index + whole.length
+      if (sign) into.append(sign)
+      else if (picture !== undefined) into.append(picture)
+      else if (label) flat ? write(into, label, true) : link(into, label, address)
+      else if (code) into.append(make('code', code))
+      else if (bold ?? bold2) write(into.appendChild(make('b')), bold ?? bold2, flat)
+      else if (struck) write(into.appendChild(make('s')), struck, flat)
+      else if (slanted ?? slanted2) write(into.appendChild(make('em')), slanted ?? slanted2, flat)
+      else flat ? into.append(bare) : link(into, bare, bare, true)
+    }
+    plain(text.length)
+  }
+  const notes = (text) => {
+    const box = make('div', '', 'log-notes')
+    let [list, block, fence] = [null, null, null]
+    for (const raw of text.split('\n')) {
+      if (fence) {
+        if (/^\s*(```|~~~)/.test(raw)) fence = null
+        else fence.append(`${raw}\n`)
+        continue
+      }
+      const line = raw.replace(/(`+[^`]*`+)|<(https:\/\/[^>\s]+)>|<\/?[a-z!][^>]*>/gi, (whole, code, address) => code ?? address ?? '')
+      const head = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)
+      const item = /^\s*(?:[-*+]|(\d+)[.)])\s+(?:\[[ xX]\]\s+)?(.*)$/.exec(line)
+      if (/^\s*(```|~~~)/.test(line)) {
+        fence = box.appendChild(make('pre')).appendChild(make('code'))
+        list = block = null
+      } else if (!line.trim()) block = null
+      else if (/^\s*([-*_=])(\s*\1){2,}\s*$/.test(line) || /^\s*\|?[\s:|-]*-[\s:|-]*\|[\s:|-]*$/.test(line)) list = block = null
+      else if (head) {
+        list = block = null
+        write(box.appendChild(make('h4')), head[1])
+      } else if (item) {
+        const kind = item[1] ? 'OL' : 'UL'
+        if (list?.tagName !== kind) list = box.appendChild(make(kind))
+        block = list.appendChild(make('li'))
+        write(block, item[2])
+      } else {
+        const words = line.trim().replace(/^(>\s?)+/, '').replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim()).join(' · ')
+        if (!block) {
+          list = null
+          block = box.appendChild(make('p'))
+        } else block.append(' ')
+        write(block, words)
+      }
+    }
+    if (!box.textContent.trim()) box.replaceChildren(make('p', 'This version has no notes.'))
+    return box
+  }
+  let releases = []
+  let chosen = -1
+  let grown = 0
+  const grow = (from) => {
+    clearTimeout(grown)
+    logBody.style.cssText = ''
+    const to = logBody.offsetHeight
+    if (still.matches || !from || from === to) return
+    logBody.style.cssText = `height:${from}px;overflow:clip`
+    logBody.offsetHeight
+    logBody.style.cssText = `height:${to}px;overflow:clip;transition:height .32s var(--ease)`
+    grown = setTimeout(() => (logBody.style.cssText = ''), 360)
+  }
+  let tall = 0
+  const fold = (text) => {
+    const more = make('button', 'Show the rest', 'log-more')
+    more.type = 'button'
+    more.addEventListener('click', () => {
+      const from = logBody.offsetHeight
+      more.remove()
+      text.classList.remove('folded')
+      text.style.height = ''
+      text.tabIndex = -1
+      text.focus({ preventScroll: true })
+      grow(from)
+    })
+    text.addEventListener('focusin', () => more.isConnected && more.click())
+    text.classList.add('folded')
+    text.style.height = `${tall}px`
+    logBody.append(more)
+  }
+  const choose = (n) => {
+    if (n === chosen) return
+    chosen = n
+    const { name, at, body } = releases[n]
+    const from = logBody.offsetHeight
+    const head = make('div', '', 'log-head')
+    const text = notes(body)
+    head.append(make('h3', `Modranth ${name}`), day(at, longDate))
+    logBody.replaceChildren(head, text)
+    logBody.setAttribute('role', 'tabpanel')
+    logBody.setAttribute('aria-labelledby', `log-${n}`)
+    for (const tab of logList.children) {
+      tab.setAttribute('aria-selected', tab.id === `log-${n}`)
+      tab.tabIndex = tab.id === `log-${n}` ? 0 : -1
+    }
+    log.dataset.log = 'ready'
+    if (!n) tall = text.offsetHeight
+    else if (tall && text.offsetHeight > tall + 60) fold(text)
+    grow(from)
+  }
+  const tell = (found) => {
+    try {
+      releases = found
+      logList.style.setProperty('--n', found.length)
+      logList.replaceChildren(...found.map(({ name, at }, n) => {
+        const tab = make('button')
+        tab.type = 'button'
+        tab.id = `log-${n}`
+        tab.setAttribute('role', 'tab')
+        tab.setAttribute('aria-controls', 'log-body')
+        tab.append(make('b', name), ...(n ? [] : [make('i', 'Latest')]), day(at, shortDate))
+        tab.addEventListener('click', () => choose(n))
+        tab.addEventListener('keydown', (e) => {
+          const to = { ArrowDown: n + 1, ArrowRight: n + 1, ArrowUp: n - 1, ArrowLeft: n - 1, Home: 0, End: found.length - 1 }[e.key]
+          const next = logList.children[to]
+          if (to === undefined) return
+          e.preventDefault()
+          next?.focus()
+          next?.click()
+        })
+        return tab
+      }))
+      chosen = -1
+      choose(0)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const sorry = () => {
+    const from = logBody.offsetHeight
+    log.dataset.log = 'none'
+    grow(from)
+  }
+  const published = (found) => found
+    .filter((r) => !r.draft && !r.prerelease && !isNaN(Date.parse(r.published_at)))
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
+    .map((r) => ({ name: String(r.tag_name).replace(/^v(?=\d)/, ''), at: String(r.published_at), body: String(r.body ?? '').replace(/\r/g, '').replace(/<!--[^]*?-->/g, '').split(/^##\s+Install\b/m)[0] }))
+  const readLog = async () => {
+    let kept = null
+    try {
+      kept = JSON.parse(sessionStorage.getItem(logKey))
+    } catch {}
+    if (kept && Date.now() - kept.at < logKept && tell(kept.found)) return
+    try {
+      const answer = await fetch('https://api.github.com/repos/Fundryi/modranth/releases?per_page=100')
+      const found = published(await answer.json())
+      if (!answer.ok || !found.length || !tell(found)) throw answer
+      try {
+        sessionStorage.setItem(logKey, JSON.stringify({ found, at: Date.now() }))
+      } catch {}
+    } catch {
+      if (!kept || !tell(kept.found)) sorry()
+    }
+  }
+  const lay = () => logList.setAttribute('aria-orientation', stacked.matches ? 'horizontal' : 'vertical')
+  lay()
+  stacked.addEventListener('change', lay)
+  new IntersectionObserver(([{ isIntersecting }], eye) => {
+    if (!isIntersecting) return
+    eye.disconnect()
+    readLog()
+  }, { rootMargin: '1400px 0px' }).observe(log)
   for (const d of all('.faq details')) d.addEventListener('toggle', () => {
     const r = d.getBoundingClientRect()
     if (d.open) world.ripple(r.left + 40, r.top + 24)

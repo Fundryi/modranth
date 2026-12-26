@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Modranth - Modrinth App without ads, for free</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com/repos/Fundryi/modranth; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com/repos/Fundryi/modranth https://api.github.com/repos/Fundryi/modranth/releases; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Modranth is a free add-on that removes the ads from the Modrinth App. It also adds 39 themes, quick search and a dependency graph. For Windows, Linux and macOS.">
 <link rel="canonical" href="https://modranth.fundryi.de/">
 <meta name="color-scheme" content="dark light">
@@ -83,6 +83,7 @@
     <a href="#install">Install</a>
     <a href="#safe">Is it safe?</a>
     <a href="#questions">Questions</a>
+    <a href="#changes">What changed</a>
     <a class="gh" href="https://github.com/Fundryi/modranth" aria-label="Modranth on GitHub" title="Modranth on GitHub"><svg class="gh-mark" viewBox="0 .15 24 24" aria-hidden="true"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg><svg class="gh-star" viewBox="0 -.41 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg><b>1</b></a>
   </nav>
 </div></header>
@@ -357,6 +358,19 @@
   </div>
 </section>
 
+<section class="frame" id="changes" aria-labelledby="changes-title">
+  <div class="pane log">
+    <div class="log-side">
+      <h2 id="changes-title">What changed</h2>
+      <div class="log-list" role="tablist" aria-label="Versions" aria-orientation="vertical"></div>
+      <a class="log-all" href="https://github.com/Fundryi/modranth/releases">All releases on GitHub</a>
+    </div>
+    <div class="log-body" id="log-body">
+      <p class="log-none">Every version and what it changed is in the <a href="https://github.com/Fundryi/modranth/releases">releases on GitHub</a>.</p>
+    </div>
+  </div>
+</section>
+
 <section class="pane last frame">
   <svg class="last-mark" viewBox="0 0 140 132" aria-hidden="true"><path d="M9 12H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 21a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM131 57H49.618a30 30 0 0 1 0 18H131a9 9 0 0 0 0-18zM0 66a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM9 102H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 111a21 21 0 1 1 42 0a21 21 0 1 1-42 0z"/></svg>
   <div class="last-say">
@@ -379,7 +393,7 @@
   <ul>
     <li><a href="https://github.com/Fundryi/modranth">Source</a></li>
     <li><a href="https://github.com/Fundryi/modranth/releases">Releases</a></li>
-    <li><a href="https://github.com/Fundryi/modranth/blob/main/CHANGELOG.md">Changelog</a></li>
+    <li><a href="#changes">Changelog</a></li>
     <li><a href="https://github.com/Fundryi/modranth/issues">Issues</a></li>
     <li><a href="https://github.com/Fundryi/modranth/blob/main/LICENSE">License</a></li>
   </ul>
