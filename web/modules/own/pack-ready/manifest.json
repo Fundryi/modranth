@@ -23,6 +23,13 @@
           "name": "TooltipDirective"
         },
         {
+          "kind": "provide",
+          "key": "modrinth:tags",
+          "fields": [
+            "gameVersions"
+          ]
+        },
+        {
           "kind": "text",
           "value": "data-content-card-item",
           "chunk": "content-table"

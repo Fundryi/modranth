@@ -1,0 +1,23 @@
+.modranth-ready-body{display:flex;flex-direction:column;overflow:hidden}
+.modranth-ready-head{display:flex;flex:none;flex-direction:column;gap:.75rem;padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3);line-height:1.5}
+.modranth-ready-head [hidden]{display:none}
+.modranth-ready-head label{font-weight:600;color:var(--color-contrast)}
+.modranth-ready-pick{display:inline-grid;align-items:center;color:var(--color-contrast)}
+.modranth-ready-pick>*{grid-area:1/1}
+.modranth-ready-pick>svg{justify-self:end;margin-right:.5rem;pointer-events:none}
+.modranth-ready-select{appearance:none;height:2rem;margin:0;padding:0 2rem 0 .75rem;border:0;border-radius:.625rem;background:var(--color-button-bg);box-shadow:inset 0 0 0 1px var(--surface-5);color:var(--color-contrast);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+.modranth-ready-select:hover{filter:brightness(1.15)}
+.modranth-ready-select:focus-visible{outline:0;box-shadow:inset 0 0 0 1px var(--surface-5),0 0 0 4px var(--color-brand-shadow)}
+.modranth-ready-select option{background:var(--surface-3);color:var(--color-contrast)}
+.modranth-ready-counts{display:flex;align-items:center;gap:.5rem;margin-left:auto}
+.modranth-ready-bar{display:flex;height:.5rem;overflow:hidden;border-radius:9999px;background:var(--surface-5)}
+.modranth-ready-bar>span{flex-basis:0;min-width:0;background:var(--color-green)}
+.modranth-ready-bar>.warn{background:var(--color-orange)}
+.modranth-ready-bar>.rest{background:transparent}
+.modranth-ready-list{flex:1;min-height:0;margin:0;padding:0;overflow:auto;list-style:none}
+.modranth-ready-list:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
+.modranth-ready-list>.modranth-entry{display:grid;grid-template-columns:1.75rem minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 14.5rem}
+.modranth-ready-list .modranth-tag{justify-self:end}
+.modranth-ready-name{display:flex;align-items:center;gap:.5rem;min-width:0}
+.modranth-ready-empty{padding:1.5rem}
+.modranth-ready-note{line-height:1.5}
