@@ -200,6 +200,10 @@ export async function loadVersions({ publicApi }: ReadyApi, ids: Iterable<string
   return new Map(versions.flatMap((version) => (version ? [[version.id, version]] : [])))
 }
 
+const LOADER_NAMES: Record<string, string> = { neoforge: 'NeoForge', liteloader: 'LiteLoader', modloader: 'ModLoader' }
+
+export const loaderName = (loader: string): string => LOADER_NAMES[loader] ?? loader.charAt(0).toUpperCase() + loader.slice(1)
+
 const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
 
 export const loadersFor = (loader: string, type = 'mod'): string[] => (type === 'datapack' ? ['datapack'] : [loader, ...(ALSO_RUNS[loader] ?? [])])

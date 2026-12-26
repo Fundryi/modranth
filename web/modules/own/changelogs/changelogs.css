@@ -1,20 +1,6 @@
 .modranth-changelogs-since{margin:0 0 .75rem;font-size:.875rem;color:var(--color-secondary)}
-.modranth-changelogs{line-height:1.5;overflow-wrap:anywhere}
 .modranth-changelogs section{margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--surface-5)}
 .modranth-changelogs h4{margin:0 0 .5rem;font-size:1rem;font-weight:600;color:var(--color-contrast)}
 .modranth-changelogs time{margin-left:.5rem;font-weight:400;color:var(--color-base)}
-.modranth-changelogs h5{margin:1rem 0 .5rem;font-size:1rem;font-weight:600;color:var(--color-contrast)}
-.modranth-changelogs :is(p,ul,ol,blockquote,pre){margin:0 0 .75rem;padding:0}
-.modranth-changelogs :is(ul,ol){padding-left:1.5rem}
-.modranth-changelogs li :is(ul,ol,p){margin:0}
 .modranth-changelogs section>:last-child{margin-bottom:0}
-.modranth-changelogs strong{font-weight:600;color:var(--color-contrast)}
-.modranth-changelogs blockquote{padding-left:1em;border-left:.25em solid var(--surface-5)}
-.modranth-changelogs code{padding:.125rem .375rem;border:1px solid var(--surface-5);border-radius:.375rem;background:var(--surface-2);font-size:.75rem;color:var(--color-contrast)}
-.modranth-changelogs pre{padding:.75rem 1rem;overflow-x:auto;border:1px solid var(--surface-5);border-radius:.75rem;background:var(--surface-2)}
-.modranth-changelogs pre code{padding:0;border:0;background:transparent}
-.modranth-changelogs hr{margin:1rem 0;border:0;border-top:1px solid var(--surface-5)}
-.modranth-changelogs a{color:var(--color-blue);cursor:pointer}
-.modranth-changelogs a:hover{filter:brightness(1.2);text-decoration:none}
-.modranth-changelogs a:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px;border-radius:.25rem}
 .modranth-changelogs .older{margin:1.25rem 0 0;color:var(--color-secondary)}

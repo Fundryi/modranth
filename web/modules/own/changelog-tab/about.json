@@ -1,7 +1,7 @@
 {
   "short": "Changelog tab",
   "inText": "the changelog tab",
-  "what": "Shows what changed in the last versions, one below the other, before you install or update.",
+  "what": "Shows what changed in the last versions, one below the other. Opened from an instance, it shows only the versions that fit it.",
   "where": "On project pages, next to “Versions”",
   "network": "The changelogs of the project you look at, from Modrinth.",
   "login": false,

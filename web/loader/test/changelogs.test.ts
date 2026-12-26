@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Version } from '../../modules/shared/content.ts'
-import { markdown, type Piece } from '../../modules/own/changelogs/markdown.ts'
+import { markdown, type Piece } from '../../modules/shared/markdown.ts'
 import { skipped } from '../../modules/own/changelogs/skipped.ts'
 
 const date = (day: number) => `2026-12-${String(day).padStart(2, '0')}T10:00:00Z`

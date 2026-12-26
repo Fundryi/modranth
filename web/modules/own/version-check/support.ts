@@ -1,5 +1,6 @@
 import { compareVersions } from '../../../loader/src/facts.ts'
 import { listed } from '../../../loader/src/texts.ts'
+import { loaderName } from '../../shared/content.ts'
 import { strings } from './strings.ts'
 
 export interface Support {
@@ -18,10 +19,7 @@ export type Misfit = { runs: string } & ({ fits: Fits; version: string; supporte
 
 const RELEASE = /^\d+(\.\d+)+$/
 const LISTED = 3
-const LOADER_NAMES: Record<string, string> = { neoforge: 'NeoForge', liteloader: 'LiteLoader', modloader: 'ModLoader' }
 const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
-
-const loaderName = (loader: string): string => LOADER_NAMES[loader] ?? loader.charAt(0).toUpperCase() + loader.slice(1)
 
 function closest(first: string | undefined, last: string | undefined, runs: string): { fits: Fits; version: string } {
   if (!first || !last || !RELEASE.test(runs)) return { fits: 'notFor', version: runs }

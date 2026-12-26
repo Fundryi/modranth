@@ -28,6 +28,20 @@
 .modranth-tag.warn{background:var(--color-orange-highlight);color:var(--color-orange)}
 .modranth-tag.bad{background:var(--color-red-highlight);color:var(--color-red)}
 .opacity-50 .modranth-tag:is(.good,.warn,.bad){color:var(--color-contrast)}
+.modranth-text{line-height:1.5;overflow-wrap:anywhere}
+.modranth-text h5{margin:1rem 0 .5rem;font-size:1rem;font-weight:600;color:var(--color-contrast)}
+.modranth-text :is(p,ul,ol,blockquote,pre){margin:0 0 .75rem;padding:0}
+.modranth-text :is(ul,ol){padding-left:1.5rem}
+.modranth-text li :is(ul,ol,p){margin:0}
+.modranth-text strong{font-weight:600;color:var(--color-contrast)}
+.modranth-text blockquote{padding-left:1em;border-left:.25em solid var(--surface-5)}
+.modranth-text code{padding:.125rem .375rem;border:1px solid var(--surface-5);border-radius:.375rem;background:var(--surface-2);font-size:.75rem;color:var(--color-contrast)}
+.modranth-text pre{padding:.75rem 1rem;overflow-x:auto;border:1px solid var(--surface-5);border-radius:.75rem;background:var(--surface-2)}
+.modranth-text pre code{padding:0;border:0;background:transparent}
+.modranth-text hr{margin:1rem 0;border:0;border-top:1px solid var(--surface-5)}
+.modranth-text a{color:var(--color-blue);cursor:pointer}
+.modranth-text a:hover{filter:brightness(1.2);text-decoration:none}
+.modranth-text a:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px;border-radius:.25rem}
 [data-content-card-item] :has(>a~[data-modranth-island$='-mark']){flex-wrap:wrap;height:1.5rem;overflow:hidden}
 [data-content-card-item] .flex-col:has(>*>[data-modranth-island$='-mark']),[data-content-card-item] :has(>.flex-col>*>[data-modranth-island$='-mark']){flex:1}
 [data-content-card-item] :has(>[data-modranth-island$='-mark'])>a{order:-2;max-width:calc(100% - var(--modranth-fits,0rem) - var(--modranth-badges,0rem))}

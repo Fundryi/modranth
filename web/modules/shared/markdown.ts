@@ -1,3 +1,6 @@
+import type { ReadyApi } from '../../loader/src/api.ts'
+import { el } from '../../loader/src/ui/dom.ts'
+
 export type Piece = string | Part
 
 export interface Part {
@@ -77,6 +80,24 @@ function inline(text: string, depth = 0): Piece[] {
 }
 
 const empty = (pieces: Piece[]): boolean => pieces.every((piece) => (typeof piece === 'string' ? !piece.trim() : piece.tag === 'br' || empty(piece.inside)))
+
+export function drawMarkdown(api: ReadyApi, source: string): Array<Node | string> {
+  const draw = (piece: Piece): Node | string => {
+    if (typeof piece === 'string') return piece
+    const { tag, href, inside } = piece
+    const node = el(document, tag, {}, inside.map(draw))
+    if (href) {
+      for (const [attribute, value] of Object.entries({ href, title: href, rel: 'noopener nofollow ugc' })) node.setAttribute(attribute, value)
+      node.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        api.openExternal(href)
+      })
+    }
+    return node
+  }
+  return markdown(source).map(draw)
+}
 
 export function markdown(source: string, depth = 0): Part[] {
   const text = source.length > MOST_TEXT ? `${source.slice(0, MOST_TEXT)}…` : source

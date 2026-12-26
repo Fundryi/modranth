@@ -17,6 +17,20 @@
         {
           "kind": "route",
           "path": "/project/:id"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.project.tab.versions"
+        },
+        {
+          "kind": "text",
+          "value": "tab-color-delayed",
+          "chunk": "page-header-actions"
+        },
+        {
+          "kind": "text",
+          "value": "data-tab",
+          "chunk": "page-header-actions"
         }
       ]
     }

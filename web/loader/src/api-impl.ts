@@ -197,7 +197,7 @@ interface GlobalProperties {
     afterEach(fn: () => void): () => void
     push(target: RouteTarget): Promise<unknown>
     getRoutes(): Array<{ path: string; name?: unknown }>
-    currentRoute?: { value?: { path?: string; params?: Record<string, unknown>; query?: Record<string, unknown> } }
+    currentRoute?: { value?: { path?: string; params?: Record<string, unknown>; query?: Record<string, unknown>; hash?: string } }
   }
   $i18n?: {
     locale?: unknown
@@ -256,7 +256,7 @@ export function readRoute(vue: VueCapture): AppRoute {
   for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
   const query: Record<string, string | string[]> = {}
   for (const [name, value] of Object.entries(raw.query ?? {})) if (value !== undefined && value !== null) query[name] = Array.isArray(value) ? value.map(String) : String(value)
-  return { path: raw.path ?? '', params, query }
+  return { path: raw.path ?? '', params, query, hash: raw.hash ?? '' }
 }
 
 export function readUser(vue: VueCapture): AppUser | null | undefined {

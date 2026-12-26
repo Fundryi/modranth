@@ -97,11 +97,13 @@ export interface AppRoute {
   path: string
   params: Readonly<Record<string, string>>
   query: Readonly<Record<string, string | string[]>>
+  hash: string
 }
 
 export interface RouteTarget {
   path: string
   query?: Record<string, string | string[]>
+  hash?: string
 }
 
 export interface Shortcut {

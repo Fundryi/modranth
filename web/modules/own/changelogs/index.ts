@@ -2,8 +2,8 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadersFor, loadVersions, type Item, type Target, type Version } from '../../shared/content.ts'
+import { drawMarkdown } from '../../shared/markdown.ts'
 import { useStyles } from '../../shared/window.ts'
-import { markdown, type Piece } from './markdown.ts'
 import { change, skipped } from './skipped.ts'
 import { daysAgo, strings } from './strings.ts'
 
@@ -140,20 +140,6 @@ const content: StrategyHooks = {
       },
     })
 
-    const draw = (piece: Piece): Node | string => {
-      if (typeof piece === 'string') return piece
-      const { tag: name, href, inside } = piece
-      const node = el(document, name, {}, inside.map(draw))
-      if (href) {
-        for (const [attribute, value] of Object.entries({ href, title: href, rel: 'noopener nofollow ugc' })) node.setAttribute(attribute, value)
-        node.addEventListener('click', (event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          api.openExternal(href)
-        })
-      }
-      return node
-    }
     const changes = api.island({
       id: 'changelogs',
       key: () => key,
@@ -161,11 +147,11 @@ const content: StrategyHooks = {
       render(element) {
         if (!found) return
         const { shown, total } = found
-        element.className = 'modranth-changelogs'
+        element.className = 'modranth-changelogs modranth-text'
         element.setAttribute('aria-live', 'off')
         for (const version of shown) {
           const date = el(document, 'time', { text: daysAgo(version.date_published), attrs: { datetime: version.date_published } })
-          const text = markdown(version.changelog ?? '').map(draw)
+          const text = drawMarkdown(api, version.changelog ?? '')
           element.append(el(document, 'section', {}, [el(document, 'h4', {}, [version.version_number, ' ', date]), ...(text.length ? text : [el(document, 'p', { text: strings.noText })])]))
         }
         if (total > shown.length) element.append(el(document, 'p', { class: 'older', text: strings.older({ count: total - shown.length }) }))
