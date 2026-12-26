@@ -10,3 +10,4 @@
 .modranth-copy-menu>button{display:flex;align-items:center;gap:.5rem;min-height:2.25rem;margin:0;padding:.375rem .75rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-contrast);font:inherit;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
 .modranth-copy-menu>button:is(:hover,:focus){outline-offset:-.25rem;background:var(--surface-5)}
 .modranth-copy-menu:hover>button:focus:not(:hover){background:transparent}
+body:has(.modranth-copy-menu) .v-popper--theme-tooltip{visibility:hidden}

@@ -51,6 +51,33 @@ test('names, tokens and addresses never leave with a log', () => {
   assert.equal(redact('hello DemoPlayer', whole), 'hello {MINECRAFT_USERNAME}')
 })
 
+test('the name of the computer user is found in every form of a home folder', () => {
+  const NAME = '{COMPUTER_USERNAME}'
+  const dotted = ['name', 'example'].join('.')
+  const cases = [
+    ['-Duser.home=C:\\Users\\{} -Xmx2G', dotted],
+    ['HOME=/Users/{}', 'name'],
+    ['"C:\\\\Users\\\\{}"', 'Name Person'],
+    ['user.home=C:\\Users\\{}', 'name person'],
+    ['no access to C:\\Users\\{} (denied)', 'Name Person'],
+    ["'/home/{}'", 'name-example'],
+    ['file:///C:/Users/{}/mods', 'Name%20Person'],
+    ['C%3A%5CUsers%5C{}%5Cmods', 'name'],
+    ['c:\\users\\{}: denied', 'NAME~1'],
+    ['/var/home/{}, /mnt/c/Users/{}; (/run/media/{}/disk) /tmp/hsperfdata_{}/12', 'name'],
+    ['Z:\\home\\{}\\.wine', 'name'],
+    ['saved in /home/{}.', 'name'],
+    ['USERNAME={} USERDOMAIN=x', dotted],
+    ['user.name={}', 'name-example'],
+    ['{"user.name": "{}", "USER": "{}"}', 'Name Person'],
+  ] as const
+  for (const [form, name] of cases) assert.equal(redact(form.replaceAll('{}', name), ''), form.replaceAll('{}', NAME))
+  assert.equal(redact(`USERNAME=${NAME}.example`, ''), `USERNAME=${NAME}`)
+  assert.equal(redact('/data/NAME/x and demoPLAYER', 'HOME=/home/name\nSetting user: DemoPlayer'), `/data/${NAME}/x and {MINECRAFT_USERNAME}`)
+  assert.equal(redact('[--username, DemoPlayer, --accessToken, abc, --demo]', '[--username, DemoPlayer]'), '[--username, {MINECRAFT_USERNAME}, --accessToken, {MINECRAFT_ACCESS_TOKEN}, --demo]')
+  for (const words of ['The user name is wrong, go /home or /home/ now', 'GET https://example.com/users/list and assets/demo/home/door.png', 'C:\\Users\\Public\\x', 'USER: ready, home is set', `at ${NAME} Users/x`]) assert.equal(redact(words, words), words)
+})
+
 test('a list names the instance, marks what is disabled and keeps markdown intact', () => {
   const about = { name: 'My pack', minecraft: '26.4.1', loader: 'neoforge', loaderVersion: '26.4.3' }
   const mods: Listed[] = [

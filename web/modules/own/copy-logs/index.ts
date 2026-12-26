@@ -103,7 +103,7 @@ function openLog(api: ReadyApi, screen: Element, changed: () => void) {
       const live = manager.logSources?.value?.[manager.activeLogSourceIndex?.value ?? -1]?.live !== false
       const whole = live ? await api.appCommand<string>(LIVE_LOG, { instanceId: api.route().params.id }) : lines.map((line) => line.text).join('\n')
       const part = live ? shownOfBuffer(whole, lines, shown) : (shown ? lines.filter(shown) : lines).map((line) => line.text).join('\n')
-      return redact(plain(part), plain(whole))
+      return redact(plain(part), plain(live ? [whole, ...lines.map((line) => line.text)].join('\n') : whole))
     },
     close() {
       written.dispose()
