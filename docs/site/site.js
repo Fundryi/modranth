@@ -17,8 +17,8 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check']
-  const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems']
+  const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'update-history', 'libraries', 'crash-finder', 'mod-notes']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
     default: 'Default: no ads, offers, surveys or news. Most extras are on.',
@@ -34,11 +34,19 @@
     dependencies: ['What the project needs, in the sidebar. Click Show graph to see it drawn.', 'The Dependencies card is gone.'],
     activity: ['A small chart of the releases of the last 90 days.', 'The chart is gone.'],
     'version-check': ['Mods that don’t support your Minecraft version get a tag. Click Update all.', 'The tags are gone.'],
+    'mod-problems': ['A mod needs one that is turned off. One click above the list fixes it.', 'The hints above the list are gone.'],
     'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
     snow: ['It snows.', 'It stopped snowing.'],
   }
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
   const pickSays = 'Pick the disabled mods to turn on after the update.'
+  const hints = {
+    history: 'In the app, this lists your updates and brings old versions back.',
+    crash: 'In the app, this turns mods off in halves until the one that crashes is left.',
+    back: 'The old versions are back.',
+    again: 'Updated again.',
+    fixed: 'It is on. Nothing left to fix.',
+  }
   const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
 
   const all = (selector) => [...document.querySelectorAll(selector)]
@@ -102,18 +110,20 @@
   const graphKey = document.getElementById('graph')
   const deskKey = document.getElementById('graph-key')
   const updateKey = document.getElementById('update-key')
+  const fixKey = document.getElementById('fix-key')
   let step = null
   const offer = () => {
-    const { page, features, graph, updates } = app.state()
+    const { page, features, graph, updates, problem } = app.state()
     deskKey.hidden = !(graph || features.includes('dependencies'))
     updateKey.hidden = !updates
+    fixKey.hidden = !problem
     graphKey.hidden = !small.matches || (deskKey.hidden && !updates)
     deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
-    updateKey.textContent = updates === 'open' ? 'Update' : 'Update all'
+    updateKey.textContent = { open: 'Update', done: 'Undo' }[updates] ?? 'Update all'
     graphKey.textContent = (updates ? updateKey : deskKey).textContent
-    if (step !== updates && features.includes('version-check')) {
+    if (step === 'open' && page === 'instance' && updates !== 'open' && updates !== 'ready') say(`Updated.${features.includes('version-check') ? ' Only the mods you picked turned on.' : ''}${updates ? ' Undo goes back.' : ''}`)
+    else if (step !== updates && features.includes('version-check')) {
       if (updates === 'open') say(pickSays)
-      else if (step === 'open' && page === 'instance' && !updates) say('Updated. Only the mods you picked turned on.')
       else if (status.textContent === pickSays) say(says['version-check'][0])
     }
     step = updates
@@ -123,6 +133,11 @@
     app.update()
     if (updateKey.hidden) updateKey.previousElementSibling.focus()
   })
+  fixKey.addEventListener('click', () => {
+    app.fix()
+    fixKey.previousElementSibling.focus()
+  })
+  place.addEventListener('hint', ({ detail }) => say(hints[detail]))
   graphKey.addEventListener('click', () => {
     if (app.state().updates) return app.update()
     app.graph(!app.state().graph)

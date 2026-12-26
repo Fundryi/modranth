@@ -178,6 +178,15 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 | Feature | What it does |
 |---|---|
 | **Version check for mods** | Marks mods and data packs that don't support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled and can turn them on in the same step |
+| **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. It only looks, your instance stays as it is |
+| **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
+| **What changed since your version** | The update windows show the changes of every version you skipped, not only of the newest one |
+| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it |
+| **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
+| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
+| **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
+| **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
+| **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 
 ### Your account
 
@@ -205,7 +214,16 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 **On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
-**What it changes in your instances.** Only "Version check for mods" does: it turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update. Modranth uses the app's own function for it. All other features leave your instances alone.
+**What it changes in your instances.** Nothing by itself. These features change something, and only after you click:
+
+- **Version check for mods** turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update.
+- **Go back after an update** brings the old versions back.
+- **Check before you play** fixes a problem it found, for example by turning a mod on or off.
+- **Libraries nobody needs** turns off or deletes the libraries you pick.
+- **Find the mod that crashes** turns mods off and on again while you search, and puts everything back at the end.
+- **Turn off and remove in Discover** turns off or removes that one project.
+
+Modranth uses the app's own functions for all of it. Your notes and the history of updates stay on your computer.
 
 **What it never touches.** Your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
@@ -268,7 +286,7 @@ With Smart App Control on, or in evaluation mode, Windows would refuse to start 
 <details>
 <summary><b>Is Modrinth okay with this?</b></summary>
 
-We don't know. Modrinth's [terms](https://modrinth.com/legal/terms) forbid software that "interferes with the proper working of the Service", and they don't say whether hiding an ad in the app counts. Modranth changes only what your own app shows you. It does not pretend that you have Modrinth+.
+We don't know. Modrinth's [terms](https://modrinth.com/legal/terms) forbid software that "interferes with the proper working of the Service", and they don't say whether hiding an ad in the app counts. Modranth changes only the app on your own computer. It does not pretend that you have Modrinth+.
 </details>
 
 <details>

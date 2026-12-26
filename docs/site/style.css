@@ -266,6 +266,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .facts dd{font-size:15px;line-height:1.55;color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:34px}
 .facts div{padding:20px 0 22px;border-top:1px solid var(--line)}
+.facts div:last-child:nth-child(odd){grid-column:1/-1}
 .faq{padding-block:clamp(6px,1vw,14px)}
 .faq details+details{border-top:1px solid var(--line)}
 .faq summary{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:17px 0;font-weight:600;cursor:pointer;list-style:none}
@@ -308,14 +309,14 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   :root{--stage-h:clamp(500px,calc(100svh - 198px),780px)}
 }
 @media (min-width:1200px) and (max-height:859px),(min-width:1200px) and (max-width:1389px){
-  .sw{flex-basis:26px;min-height:26px}
-  .label{padding-top:5px}
+  .sw{flex-basis:25px;min-height:25px}
+  .label{padding-block:4px 1px}
   .status{min-height:50px;padding-block:6px}
   .themes button{height:26px}
 }
 @media (min-width:1200px) and (max-height:739px),(min-width:1200px) and (max-width:1239px){
-  .sw{flex-basis:24px;min-height:24px}
-  .label{padding-top:3px}
+  .sw{flex-basis:23px;min-height:23px}
+  .label{padding-block:2px 1px}
   .status{min-height:48px;padding-block:5px}
   .themes button{height:24px}
 }
@@ -387,7 +388,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 @media (min-width:700px) and (max-width:1199px) and (orientation:landscape){
   .console{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto;gap:0 26px;align-items:start}
   .stick{grid-column:1;width:min(100%,max(380px,calc((100svh - 84px)*1.6)));margin:0 0 0 auto}
-  .rail{grid-column:2;grid-row:1;margin:0;min-height:357px}
+  .rail{grid-column:2;grid-row:1;margin:0;min-height:401px}
   .themes button{height:46px}
 }
 @media (max-width:699px){
@@ -399,7 +400,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .intro{gap:18px;padding:18px 0 20px}
   .lead{font-size:16px}
   .get{max-width:none}
-  .rail{min-height:357px}
+  .rail{min-height:401px}
   .status{min-height:62px}
   .sw{min-height:48px}
   .group[data-tab=more] .sw{min-height:44px}

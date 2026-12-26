@@ -2700,6 +2700,82 @@
 .mapp .chosen .small {
   margin: 0;
 }
+.mapp .notice {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin-top: 16px;
+  padding-inline: 21px;
+  animation: notice 240ms ease-out;
+}
+@keyframes notice {
+  from {
+    opacity: 0;
+  }
+}
+.mapp .notice > .p {
+  border-color: var(--s5);
+  border-radius: 20px;
+  box-shadow: none;
+}
+.mapp .done:not([hidden]) + .broken {
+  margin-top: -1px;
+}
+.mapp .done:not([hidden]) + .broken > .p {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.mapp .done:has(+ .broken:not([hidden])) > .p {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.mapp .notice > i:not(.p) {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+.mapp .notice.done > i:not(.p) {
+  background: var(--brand);
+}
+.mapp .notice p {
+  flex: 1;
+}
+.mapp .notice b {
+  font-weight: 600;
+}
+.mapp .quiet {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.mapp .ignore {
+  padding-inline: 8px;
+  color: var(--t3);
+}
+.mapp .notice :is(.view, .quiet),
+.mapp .log,
+.mapp .crash {
+  position: relative;
+  cursor: pointer;
+}
+[data-crop] .mapp .notice p {
+  flex: 0 1 auto;
+}
+[data-crop] .mapp .notice :is(.quiet, [data-tip]) {
+  display: none;
+}
+[data-crop] .mapp .notice .view::after {
+  content: "";
+  position: absolute;
+  inset: -10px -16px;
+}
 .mapp .items {
   position: relative;
   margin-top: 16px;
@@ -2782,6 +2858,9 @@
   column-gap: 12px;
   flex: 1;
   min-width: 0;
+}
+.mapp .what-mod > :not(span:last-child),
+.mapp .what-mod > span:last-child > :not(.memo) {
   transition: opacity 200ms, filter 200ms;
 }
 .mapp .what-mod > .glyph {
@@ -2795,8 +2874,13 @@
   min-width: 0;
 }
 .mapp .what-mod > div {
+  flex-wrap: wrap;
   height: 22px;
-  gap: 8px;
+  gap: 2px 8px;
+  overflow: hidden;
+}
+.mapp .what-mod > div:has(.only) b {
+  max-width: calc(100% - 104px);
 }
 .mapp .what-mod > span:last-child {
   height: 26px;
@@ -2805,6 +2889,25 @@
   font-weight: 500;
   color: var(--t3);
 }
+.mapp .memo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 9px 5px;
+  color: var(--t2);
+}
+.mapp .memo .i {
+  flex: none;
+}
+.mapp .window:not([data-on~="mod-notes"]) .memo,
+.mapp .window:not([data-on~="libraries"]) .needed,
+.mapp .window:not([data-on~="update-history"]) .log,
+.mapp .window:not([data-on~="crash-finder"]) .crash,
+.mapp :is(.notice, .turns, .turn-all)[hidden] {
+  display: none;
+}
+.mapp .memo > span,
 .mapp .what-mod b,
 .mapp .who-mod b,
 .mapp .build > * {
@@ -2830,7 +2933,7 @@
   box-shadow: var(--lift);
   color: #fff;
 }
-.mapp .as-bell {
+.mapp .glyph.as-library {
   background: #b7791f;
 }
 .mapp .as-carrot {
@@ -2852,6 +2955,7 @@
   background: #3f7f4a;
 }
 .mapp .only,
+.mapp .needed,
 .mapp .turns,
 .mapp .fits {
   flex: none;
@@ -2865,11 +2969,17 @@
 .mapp .only {
   background: color-mix(in srgb, var(--orange) 25%, transparent);
   color: var(--orange);
+  position: absolute;
   opacity: 0;
   scale: 0.6;
   transition: opacity 200ms, scale 300ms var(--ease);
 }
+.mapp .needed {
+  background: var(--s5);
+  color: var(--t2);
+}
 .mapp .window[data-on~="version-check"] .item:not(.fresh) .only {
+  position: static;
   opacity: 1;
   scale: 1;
 }
@@ -2888,7 +2998,8 @@
   margin-top: 2px;
   color: var(--t3);
 }
-.mapp .dim .what-mod,
+.mapp .dim .what-mod > :not(span:last-child),
+.mapp .dim .what-mod > span:last-child > :not(.memo),
 .mapp .dim .build {
   opacity: 0.5;
   filter: grayscale(1);
@@ -3000,7 +3111,7 @@
   position: absolute;
   inset: -18px -24px;
 }
-.mapp .who-mod:has(.turns:not(.on)) > :not(.turns) {
+.mapp .who-mod:has(.turns:not(.on, [hidden])) > :not(.turns) {
   opacity: 0.5;
   filter: grayscale(1);
 }
@@ -3086,7 +3197,7 @@
   height: auto;
 }
 @media (hover: hover) {
-  .mapp :is(.update-all, .turns, .cancel, .do-update):hover {
+  .mapp :is(.update-all, .turns, .cancel, .do-update, .notice .view, .quiet, .log, .crash):hover {
     filter: brightness(var(--hover));
   }
 }

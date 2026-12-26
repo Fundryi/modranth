@@ -8,7 +8,16 @@ What changed for people who use Modranth, newest version first.
 
 - **Version check for mods.** Mods and data packs that don't support the Minecraft version of your instance get a tag in its content list, like "Only for 26.3".
 - **"Update all" shows what is disabled**, and which updates support your version. You can turn the disabled ones on in the same step, one by one or all at once.
-- It is on with "Default" and has its own switch, like every feature.
+- **Go back after an update.** One click brings back the versions you had before, for all mods or for one. "History" above the mod list shows your earlier updates.
+- **Check before you play.** A line above the mod list tells you when a mod is missing, turned off but needed, installed twice or doesn't work with another one. A button fixes it.
+- **Find the mod that crashes.** Modranth turns half of your mods off and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was.
+- **Ready for a newer Minecraft?** Pick a version and see which of your mods and data packs are ready for it.
+- **What changed since your version.** The update windows show the changes of every version you skipped, not only of the newest one.
+- **Turn off and remove in Discover.** Projects you already have in your instance get both buttons, in the list and on their page.
+- **Libraries nobody needs.** You see how many of your mods need a library. The ones that may be left over can be turned off or deleted.
+- **Your own notes on mods**, for example why one is off. They stay on your computer.
+- **Old and archived mods get a tag**, with the date of their last version.
+- All of this is on with "Default" and "Default, with ads". Every feature has its own switch.
 
 ## 1.1.1
 
