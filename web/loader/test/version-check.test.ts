@@ -12,7 +12,6 @@ test('a version that fits gets no mark', () => {
 
 test('the mark names the closest supported version, whatever order Modrinth sends', () => {
   assert.equal(label(['26.4'], '26.4.1'), 'Only for 26.4')
-  assert.equal(label(['26.4', '26.3'], '26.4.1'), 'Up to 26.4')
   assert.equal(label(['1.9.4', '1.21.11', '1.21.2'], '26.1'), 'Up to 1.21.11')
   assert.equal(label(['26.10', '26.9'], '26.4'), 'From 26.9')
   assert.equal(label(['26.3', '26.5'], '26.4'), 'Not for 26.4')

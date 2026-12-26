@@ -151,10 +151,11 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
       reportOnce(`islands ${spec.id} not placed (${message(e)})`)
     }
   }
-  const stop = watch.onChange(() => update(false))
-  update(false)
+  const refresh = () => update(false)
+  const stop = watch.onChange(refresh)
+  refresh()
   return {
-    refresh: () => update(true),
+    refresh,
     remove() {
       removed = true
       stop()

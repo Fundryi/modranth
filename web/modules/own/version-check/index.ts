@@ -20,6 +20,13 @@ interface Selection {
   version: { id: string }
 }
 
+interface UpdateRow {
+  row: Element
+  title: HTMLElement
+  item: Item
+  target: Target
+}
+
 interface ContentManager {
   items: { value: Item[] }
   target: { value: Target }
@@ -32,7 +39,6 @@ const MANAGER = 'modrinth:contentManagerContext'
 const VERSIONS = '/v2/versions?include_changelog=false'
 const ROWS = '[data-content-card-item]'
 const UPDATES = '.update-all-modal'
-const UPDATE_ROWS = `${UPDATES} tr:has([data-changelog-id])`
 const BREAKS_BETWEEN_VERSIONS = ['mod', 'datapack']
 const TAG = 'modranth-version-check-tag'
 
@@ -48,6 +54,9 @@ const content: StrategyHooks = {
     let manager: ContentManager | null = null
     let release = () => {}
     let windowOpen = false
+    let indexed: Item[] | null = null
+    let byId = new Map<string, Item>()
+    let updateRows: UpdateRow[] = []
 
     const canTurnOn = (item: Item) => !item.enabled && !item.synced_pack
 
@@ -56,7 +65,7 @@ const content: StrategyHooks = {
       if (!real) return
       const own = (selections: Selection[], ...rest: unknown[]) => {
         const chosen = selections.filter((selection) => turnsOn.has(selection.id))
-        if (found.persistKey) waiting.set(found.persistKey, new Map(chosen.map((selection) => [selection.projectId, selection.version.id])))
+        if (found.persistKey && chosen.length) waiting.set(found.persistKey, new Map([...(waiting.get(found.persistKey) ?? []), ...chosen.map((selection): [string, string] => [selection.projectId, selection.version.id])]))
         return real(selections, ...rest)
       }
       found.applyUpdates = own
@@ -68,7 +77,10 @@ const content: StrategyHooks = {
     const forget = () => {
       release()
       manager = null
+      indexed = null
+      byId = new Map()
       report.manager = false
+      report.marked = 0
     }
     const current = (): ContentManager | null => {
       if (!document.querySelector(ROWS)) {
@@ -97,6 +109,13 @@ const content: StrategyHooks = {
         api.loadFailed('supported versions', e)
       }
     }
+    const index = (items: Item[]) => {
+      if (items === indexed) return
+      indexed = items
+      byId = new Map(items.map((item) => [item.id, item]))
+      const unknown = items.flatMap((item) => (item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && !supported.has(item.version.id) ? [item.version.id] : []))
+      if (unknown.length) void load(unknown)
+    }
     const gap = (item: Item, target: Target): Misfit | null => {
       const support = item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && supported.get(item.version.id)
       return support ? misfit(support, target, item.project_type) : null
@@ -107,14 +126,11 @@ const content: StrategyHooks = {
       places() {
         const page = current()
         if (!page) return []
-        const items = page.items.value
-        const unknown = items.flatMap((item) => (item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && !supported.has(item.version.id) ? [item.version.id] : []))
-        if (unknown.length) void load(unknown)
-        const byId = new Map(items.map((item) => [item.id, item]))
+        index(page.items.value)
         const places = [...document.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
           const item = byId.get(row.dataset.contentCardItem ?? '')
           const found = item && gap(item, page.target.value)
-          const title = row.querySelector('a[href*="/project/"]')
+          const title = found && row.querySelector('a[href*="/project/"]')
           return found && title?.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: found.why, found }] : []
         })
         report.marked = places.length
@@ -127,16 +143,20 @@ const content: StrategyHooks = {
       },
     })
 
-    const updateRows = () => {
-      const page = document.querySelector(UPDATES) && current()
+    const readUpdateRows = (): UpdateRow[] => {
+      const updates = document.querySelector(UPDATES)
+      const page = updates && current()
       if (!page) return []
-      const byId = new Map(page.items.value.map((item) => [item.id, item]))
-      return [...document.querySelectorAll<HTMLElement>(UPDATE_ROWS)].flatMap((row) => {
-        const title = row.querySelector<HTMLElement>('[data-changelog-id]')
-        const item = byId.get(title?.dataset.changelogId ?? '')
-        return title && item ? [{ row, title, item, target: page.target.value }] : []
+      index(page.items.value)
+      return [...updates.querySelectorAll<HTMLElement>('tr [data-changelog-id]')].flatMap((title) => {
+        const row = title.closest('tr')
+        const item = byId.get(title.dataset.changelogId ?? '')
+        return row && item ? [{ row, title, item, target: page.target.value }] : []
       })
     }
+    api.onDomChange(() => {
+      updateRows = readUpdateRows()
+    })
     const redraw = () => {
       states.refresh()
       all.refresh()
@@ -144,7 +164,7 @@ const content: StrategyHooks = {
     const states = api.islands({
       id: 'version-check-state',
       places: () =>
-        updateRows().flatMap(({ title, item }) =>
+        updateRows.flatMap(({ title, item }) =>
           title.parentElement && canTurnOn(item) ? [{ parent: title.parentElement, before: title.nextSibling, key: `${item.id} ${turnsOn.has(item.id)}`, id: item.id }] : [],
         ),
       render(element, { id }, onUnmount) {
@@ -164,9 +184,9 @@ const content: StrategyHooks = {
     const updateMarks = api.islands({
       id: 'version-check-update',
       places: () =>
-        updateRows().flatMap(({ row, item, target }) => {
+        updateRows.flatMap(({ row, item, target }) => {
           const found = gap(item, target)
-          const versions = row.querySelector('td>div')
+          const versions = found && row.querySelector('td>div')
           return found && versions ? [{ parent: versions, before: null, key: found.why, why: strings.supportsWhy(found.label, target.gameVersion), runs: target.gameVersion }] : []
         }),
       render(element, { why, runs }, onUnmount) {
@@ -176,13 +196,13 @@ const content: StrategyHooks = {
       },
     })
 
-    const disabledIds = () => updateRows().flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
+    const disabledIds = () => updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
     const all = api.island({
       id: 'version-check-all',
       key: () => disabledIds().map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
       place() {
-        const footer = document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`)
-        return footer?.parentElement && disabledIds().length ? { parent: footer.parentElement, before: footer } : null
+        const footer = disabledIds().length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
+        return footer?.parentElement ? { parent: footer.parentElement, before: footer } : null
       },
       render(element) {
         const ids = disabledIds()
@@ -214,9 +234,8 @@ const content: StrategyHooks = {
       if (off.length) page.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
     }
     api.onDomChange(() => {
-      const ids = disabledIds()
-      const open = !!document.querySelector(`${UPDATES} [data-changelog-id]`)
-      if (open && !windowOpen && api.remembered('turnOn')) for (const id of ids) turnsOn.add(id)
+      const open = updateRows.length > 0
+      if (open && !windowOpen && api.remembered('turnOn')) for (const id of disabledIds()) turnsOn.add(id)
       if (!open && windowOpen) turnsOn.clear()
       if (open !== windowOpen) {
         windowOpen = open
