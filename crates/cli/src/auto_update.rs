@@ -37,6 +37,10 @@ pub fn run_hidden_command() -> Option<ExitCode> {
         thread::sleep(limit);
         std::process::exit(Code::Io as i32);
     });
+    #[cfg(windows)]
+    if command == SELF_UPDATE_COMMAND && platform::restart_with_normal_rights(SELF_UPDATE_COMMAND) {
+        return Some(ExitCode::SUCCESS);
+    }
     Some(match platform::check_user().and_then(|()| work()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {

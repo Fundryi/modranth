@@ -236,7 +236,7 @@ Calls to the engine run on their own thread, and only one job at a time changes 
 
 ## Updates
 
-Once a day, 10 seconds after the app started, the hook starts `modranth self-update` from our folder, without a window. The window and `modranth update` do the same on request.
+Once a day, 10 seconds after the app started, the hook starts `modranth self-update` from our folder, without a window. If the app runs as administrator on Windows, `self-update` first starts itself again with the normal rights of the desktop, and it stops when that is not possible. The window and `modranth update` do the same on request.
 
 1. Ask GitHub for the newest version, without any identifier.
 2. Download the program for this system, only over HTTPS and only from GitHub, and compare its SHA-256 with `SHA256SUMS` of the same release.

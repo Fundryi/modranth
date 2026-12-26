@@ -1,6 +1,7 @@
 use std::ffi::c_void;
 use std::fs;
 use std::io;
+use std::mem::zeroed;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
@@ -9,8 +10,10 @@ use windows_sys::Win32::System::Com::{
     CoInitializeEx, CoTaskMemFree, CoUninitialize, STGM_READ,
 };
 use windows_sys::Win32::UI::Shell::{
-    FOLDERID_Programs, KF_FLAG_DONT_VERIFY, SHGetKnownFolderPath, ShellLink as CLSID_SHELL_LINK,
+    FOLDERID_Programs, KF_FLAG_DONT_VERIFY, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
+    SHELLEXECUTEINFOW, SHGetKnownFolderPath, ShellExecuteExW, ShellLink as CLSID_SHELL_LINK,
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows_sys::core::{GUID, HRESULT};
 
 use super::{local_app_data, same_path, until_nul, wide};
@@ -160,6 +163,26 @@ impl Drop for Apartment {
             unsafe { CoUninitialize() };
         }
     }
+}
+
+pub fn double_click(program: &Path) -> io::Result<()> {
+    let _apartment = Apartment::enter();
+    let file = wide(program);
+    let folder = program.parent().map(wide);
+    let started = unsafe {
+        ShellExecuteExW(&mut SHELLEXECUTEINFOW {
+            cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+            lpFile: file.as_ptr(),
+            lpDirectory: folder.as_ref().map_or(null(), |folder| folder.as_ptr()),
+            nShow: SW_SHOWNORMAL,
+            ..zeroed()
+        })
+    };
+    if started == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 struct Object(*mut c_void);

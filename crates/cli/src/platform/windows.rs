@@ -12,8 +12,8 @@ use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, ERROR_SUCCESS, GetLastError,
-    INVALID_HANDLE_VALUE,
+    CloseHandle, ERROR_CANCELLED, ERROR_ELEVATION_REQUIRED, ERROR_FILE_NOT_FOUND,
+    ERROR_NO_MORE_FILES, ERROR_SUCCESS, GetLastError, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -36,7 +36,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::aside_path;
 use crate::release::TEST_BUILD;
 
-pub use rights::{check_user, leave_own_console, offer_normal_start};
+pub use rights::{check_user, leave_own_console, offer_normal_start, restart_with_normal_rights};
 pub use setup::{Links, unlink};
 
 pub const HOOK_FILE: &str = "pdh.dll";
@@ -51,6 +51,7 @@ pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or r
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a new terminal."];
 pub const HOME_FILES: &[&str] = &[];
 
+const RIGHTS_REFUSED: &str = "You answered No, so the Modrinth App did not start. Windows asks because \"Run this program as administrator\" is switched on for the app. Every mod gets these rights too. To switch it off: right-click Modrinth App.exe, Properties, Compatibility.";
 const UNINSTALL_KEY: &str = if TEST_BUILD {
     r"Software\modranth-cli-test\Uninstall\Modrinth App"
 } else {
@@ -89,14 +90,30 @@ pub fn found_apps() -> Vec<PathBuf> {
 
 pub fn start_app(folder: &Path, _home: &Path) -> Result<(), Failure> {
     let exe = folder.join(APP_EXE);
-    Command::new(&exe)
+    let started = Command::new(&exe)
         .current_dir(folder)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(drop)
-        .at("start", &exe)
+        .map(drop);
+    match started {
+        Err(error) if is_code(&error, ERROR_ELEVATION_REQUIRED) => start_as_administrator(&exe),
+        started => started.at("start", &exe),
+    }
+}
+
+fn start_as_administrator(exe: &Path) -> Result<(), Failure> {
+    match shortcut::double_click(exe) {
+        Err(error) if is_code(&error, ERROR_CANCELLED) => {
+            Err(Failure::new(Code::Cancelled, RIGHTS_REFUSED))
+        }
+        started => started.at("start", exe),
+    }
+}
+
+fn is_code(error: &io::Error, code: u32) -> bool {
+    error.raw_os_error() == Some(code as i32)
 }
 
 pub fn usual_folders() -> Vec<PathBuf> {
