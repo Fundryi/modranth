@@ -619,6 +619,79 @@
   })
   show()
 
+  const scene = document.querySelector('.ai-play')
+  const ask = scene.querySelector('.ai-ask')
+  const again = scene.querySelector('.ai-again')
+  const parts = [...scene.querySelectorAll('[data-when]')]
+  const finger = document.createElement('div')
+  finger.className = 'hand'
+  finger.innerHTML = pointer
+  let helper = null
+  let added = null
+  let clocks = []
+  const addRow = () => {
+    if (!helper || added) return
+    const rows = helper.part('.items').querySelectorAll('.item:not(.labels)')
+    added = rows[0].cloneNode(true)
+    added.classList.add('ai-new')
+    added.querySelector('.what-mod b').textContent = 'Candle Lib'
+    added.querySelector('.build b').textContent = '1.3.0'
+    added.querySelector('.build span').textContent = 'candle-lib-1.3.0.jar'
+    rows[1].before(added)
+    added.offsetHeight
+    added.classList.add('on')
+  }
+  const end = (whole) => {
+    for (const clock of clocks) clearTimeout(clock)
+    clocks = []
+    for (const part of parts) part.classList.add('on')
+    ask.classList.toggle('gone', !whole)
+    finger.classList.remove('on', 'press')
+    addRow()
+    again.textContent = whole ? 'Play' : 'Again'
+  }
+  const play = () => {
+    for (const part of parts) part.classList.remove('on', 'gone')
+    added?.remove()
+    added = null
+    again.textContent = 'Skip'
+    const at = (ms, work) => clocks.push(setTimeout(work, ms))
+    for (const part of parts) at(Number(part.dataset.when), () => part.classList.add('on'))
+    const allow = ask.querySelector('span')
+    const to = [ask.offsetLeft + allow.offsetLeft + allow.offsetWidth / 2, ask.offsetTop + allow.offsetTop + allow.offsetHeight / 2]
+    const move = (x, y) => (finger.style.transform = `translate(${x}px,${y}px)`)
+    move(to[0] + 150, to[1] - 120)
+    at(1700, () => {
+      finger.classList.add('on')
+      move(...to)
+    })
+    at(2450, () => finger.classList.add('press'))
+    at(2700, () => {
+      ask.classList.add('gone')
+      finger.classList.remove('on', 'press')
+    })
+    at(5300, addRow)
+    at(7100, () => end(false))
+  }
+  again.addEventListener('click', () => (clocks.length ? end(false) : helper && play()))
+  new IntersectionObserver((seen, eye) => {
+    if (!seen.some((e) => e.isIntersecting)) return
+    eye.disconnect()
+    const host = document.createElement('div')
+    host.className = 'ai-host'
+    scene.querySelector('.ai-app').append(host)
+    helper = createApp(host, { page: 'instance' })
+    helper.theme(app.state().theme)
+    place.addEventListener('change', ({ detail }) => helper.theme(detail.theme))
+    helper.part('.ring').parentElement.append(ask, finger)
+    if (still.matches) return end(true)
+    new IntersectionObserver(([e], near) => {
+      if (e.intersectionRatio < 0.5) return
+      near.disconnect()
+      play()
+    }, { threshold: 0.5 }).observe(scene)
+  }, { rootMargin: '900px 0px' }).observe(scene)
+
   const wide = matchMedia('(min-width: 1200px) and (hover: hover)')
   const tour = async () => {
     const hand = document.createElement('div')
