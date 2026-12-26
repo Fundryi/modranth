@@ -368,7 +368,7 @@ void main(){
     let flip = 0
     let freshFrom = 0, freshTo = 0
     let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = options.time === undefined ? 40 : options.time, lastScroll = -1, settle = 0
-    let dirtyLayout = true, dirtyMask = true, stillLeft = 0
+    let dirtyLayout = true, dirtyMask = true, stillLeft = 0, moving = false
     let theme = options.theme || 'none'
     let lookAt = 1
     let snowing = 0, snowTo = 0, snowCover = 0
@@ -535,7 +535,7 @@ void main(){
           for (let x = x0; x < x1; x++) data[(y * cols + x) * 2] = Math.max(3, Math.round(255 * k * across[x]))
         }
       }
-      for (const [x0, y0, x1, y1] of boxes) {
+      for (const [x0, y0, x1, y1] of moving ? [] : boxes) {
         const a = Math.max(0, Math.ceil(x0 / w)), b = Math.min(cols, Math.floor(x1 / w)), d = Math.min(docRows, Math.floor(y1 / h))
         for (let y = Math.max(0, Math.ceil(y0 / h)); y < d; y++) for (let x = a; x < b; x++) data[(y * cols + x) * 2] = 1
       }
@@ -988,8 +988,14 @@ void main(){
     addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') { pointer.tx = e.clientX; pointer.ty = e.clientY + scrollY; pointer.on = 1 } }, { passive: true })
     reduce.addEventListener('change', refresh)
     light.addEventListener('change', () => { readPaper(); for (const s of sections) s.look = s.from = s.to = tint(s); lookAt = 1; dirtyLayout = true; refresh() })
-    let due = 0
-    const watcher = new ResizeObserver(() => { clearTimeout(due); due = setTimeout(() => { dirtyLayout = true; refresh() }, Math.max(0, lastDraw + 1000 / LEVELS[level].fps - performance.now())) })
+    let due = 0, rest = 0
+    const watcher = new ResizeObserver(() => {
+      clearTimeout(rest)
+      rest = setTimeout(() => { moving = false; dirtyLayout = true; refresh() }, 180)
+      const wait = moving ? Math.max(0, lastDraw + 1000 / LEVELS[level].fps - performance.now()) : 0
+      moving = true
+      due ||= setTimeout(() => { due = 0; dirtyLayout = true; refresh() }, wait)
+    })
 
     const start = () => {
       document.body.prepend(holder)
