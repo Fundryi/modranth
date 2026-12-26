@@ -32,13 +32,22 @@
     "fix": "In the settings of the instance, under Java and memory, remove a MaxMetaspaceSize from the Java arguments, or use fewer mods."
   },
   {
+    "id": "out-of-memory",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "OutOfMemoryError: (?:Direct buffer memory|Cannot reserve [0-9]+ bytes of direct buffer memory)"
+    ],
+    "what": "The game used up its memory for graphics and network data (direct memory); often a mod that draws the world fills it.",
+    "fix": "Update the mods that draw the world and turn shader packs off to try; if that does not help, give the instance more memory."
+  },
+  {
     "id": "computer-out-of-memory",
     "kind": "failed",
     "sure": "high",
     "find": [
       "There is insufficient memory for the Java Runtime Environment to continue",
       "OutOfMemoryError: unable to create (?:new )?native thread",
-      "OutOfMemoryError: (?:Direct buffer memory|Cannot reserve [0-9]+ bytes of direct buffer memory)",
       "Native memory allocation \\([a-z]+\\) failed to (?:map|allocate|commit)"
     ],
     "what": "The computer had no memory left for the game[; the instance may use {memory} MiB].",

@@ -4,7 +4,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'[^'\\n]*' \\(java\\), but "
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'[^'\\n]*' \\(java\\), "
     ],
     "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
     "fix": "In the settings of the instance, under Java and memory, choose that Java."
@@ -14,11 +14,12 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), but [^\\n]*?present: (?P<found>[^\\n]+?)!",
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), [^\\n]*?present: (?P<found>[^\\n]+?)!",
       "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), ",
+      "^[ \\t]*- [^'\\n]*'(?P<mod>[^'\\n]+)' \\((?P<id>[A-Za-z0-9_.-]+)\\) [^\\n]*?'Minecraft' \\(minecraft\\)[^\\n]*?: (?P<found>[0-9][^\\s!]*)!",
       "Could not find required mod: (?P<id>[^ \\n]+) requires \\{minecraft @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
     ],
-    "what": "{mod} does not fit [Minecraft {found}|this Minecraft]; it needs {version}.",
+    "what": "{mod} does not fit [Minecraft {found}|this Minecraft][; it needs {version}].",
     "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
   },
   {
@@ -26,7 +27,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(fabricloader\\)|fabricloader), (?:but [^\\n]*?present: (?P<found>[^\\n]+?)!)?"
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(fabricloader\\)|fabricloader), (?:[^\\n]*?present: (?P<found>[^\\n]+?)!)?"
     ],
     "what": "{mod} needs Fabric Loader {version}[, this is {found}].",
     "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
@@ -47,7 +48,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'?(?P<need_name>[^\\n]+?)'?(?: \\((?P<need>[A-Za-z0-9_.-]+)\\))?, but (?:only the wrong|a non-matching) version is present: (?P<found>[^\\n]+?)!"
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?'?(?P<need_name>[^\\n]+?)'?(?: \\((?P<need>[A-Za-z0-9_.-]+)\\))?, (?:but|yet) [^\\n]{0,40}?present: (?P<found>[^\\n]+?)!"
     ],
     "what": "{mod} needs {need} ({version}), but {found} is installed.",
     "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
@@ -57,7 +58,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? (?:is incompatible|breaks) with (?P<version>[^\\n]+?) of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, but"
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? (?:is incompatible|breaks) with (?P<version>[^\\n]+?) of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, "
     ],
     "what": "{mod} does not work together with {mod2}.",
     "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
@@ -113,6 +114,16 @@
     "fix": "Remove {mod} from the mods folder."
   },
   {
+    "id": "locked-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Error analyzing (?:nested jar [^ \\n]+ from )?\\[(?P<file>[^\\]\\n]+)\\]: (?:java\\.io\\.FileNotFoundException|java\\.nio\\.file\\.(?:AccessDenied|FileSystem)Exception)"
+    ],
+    "what": "The file of {mod} is there but cannot be opened: no right to read it, or another program holds it.",
+    "fix": "Close programs that use the mods folder, look at the rights of the file, or remove {mod} and install it again."
+  },
+  {
     "id": "missing-mod",
     "kind": "refused",
     "sure": "high",
@@ -121,6 +132,56 @@
     ],
     "what": "{mod} is written in {need} and needs the mod that adds it.",
     "fix": "Install the language mod for {need}, for Kotlin that is Fabric Language Kotlin."
+  },
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends minecraft @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+    ],
+    "what": "{mod} does not fit this Minecraft; it needs {version}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "wrong-java",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends java @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+    ],
+    "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
+    "fix": "In the settings of the instance, under Java and memory, choose that Java."
+  },
+  {
+    "id": "wrong-loader-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends fabricloader @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+    ],
+    "what": "{mod} needs Fabric Loader {version}.",
+    "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
+  },
+  {
+    "id": "mods-conflict",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{breaks (?P<id2>[A-Za-z0-9_.-]+) @ "
+    ],
+    "what": "{mod} does not work together with {mod2}.",
+    "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
+  },
+  {
+    "id": "missing-or-wrong-mod",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends (?P<need>[A-Za-z0-9_.-]+) @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+    ],
+    "what": "{mod} needs {need}[ ({version})], which is missing or there in another version.",
+    "fix": "Install {need} in a version that fits, or another version of {mod}."
   },
   {
     "id": "mod-crashed",

@@ -68,6 +68,7 @@ struct Known {
     name: String,
     file: Option<String>,
     keys: Vec<String>,
+    titles: Vec<String>,
 }
 
 static TABLES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -75,6 +76,7 @@ static TABLES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         r"(?m)^[ \t]+(?P<file>[^|\n]+?\.jar) *\|(?P<name>[^|\n]+)\|(?P<id>[a-z0-9_]+) *\|",
         r"(?m)^\t\t(?P<name>[^\t\n]+?) [^ \n]+ \((?P<id>[a-z0-9_]+)\)$",
         r"(?m)^\t\t+(?P<id>[a-z][a-z0-9_-]+): (?P<name>[^\n]+?) [^ \n]+$",
+        r"(?m)^[ \t]+- (?P<id>[a-z][a-z0-9_-]+) [^ \n]+(?: via: [^\n]*)?$",
         r"(?m)^\t*\| U?[A-Z]+ *\| (?P<id>[^| \n]+) +\| [^|\n]+\| (?P<file>[^|\n]+?\.jar) +\|",
     ]
     .iter()
@@ -96,6 +98,7 @@ impl Who {
                     name: entry.name.clone(),
                     file: Some(entry.file.clone()),
                     keys,
+                    titles: entry.slug.iter().chain([&entry.name]).cloned().collect(),
                 }
             })
             .collect();
@@ -117,6 +120,7 @@ impl Who {
                     }) || entry.keys.contains(&key(id))
                         || entry.keys.contains(&key(name))
                 });
+                let same = same.or_else(|| ends_with(&known[..listed], &key(id)));
                 if let Some(entry) = same.map(|at| &mut known[at]) {
                     entry.id.get_or_insert_with(|| id.to_owned());
                     entry.keys.push(key(id));
@@ -126,6 +130,7 @@ impl Who {
                         name: name.to_owned(),
                         file: file.map(|file| file_name(file).to_owned()),
                         keys: vec![key(id), key(name)],
+                        titles: vec![id.to_owned(), name.to_owned()],
                     });
                 }
             }
@@ -148,11 +153,11 @@ impl Who {
                 .find(|entry| entry.file.as_deref().map(file_name) == Some(file))
         };
         let by_key = |text: &str| {
-            let key = key(text);
-            self.known
-                .iter()
-                .find(|entry| entry.id.as_deref() == Some(text))
-                .or_else(|| self.known.iter().find(|entry| entry.keys.contains(&key)))
+            let module = part_of_fabric_api(text).then_some("fabric-api");
+            module
+                .into_iter()
+                .chain([text])
+                .find_map(|text| self.known(text))
         };
         let known = file
             .and_then(by_file)
@@ -168,6 +173,15 @@ impl Who {
                 })
             }
         }
+    }
+
+    fn known(&self, text: &str) -> Option<&Known> {
+        let key = key(text);
+        self.known
+            .iter()
+            .find(|entry| entry.id.as_deref() == Some(text))
+            .or_else(|| self.known.iter().find(|entry| entry.keys.contains(&key)))
+            .or_else(|| ends_with(&self.known, &key).map(|at| &self.known[at]))
     }
 
     pub fn with_file(&self, file: &str) -> Option<Named> {
@@ -190,11 +204,12 @@ impl Who {
             return None;
         }
         let own = |part: &String| part.len() > 2 && !COMMON.contains(&part.as_str());
-        parts
-            .iter()
-            .skip(1)
-            .filter(|part| own(part))
+        let own = || parts.iter().skip(1).filter(|part| own(part));
+        own()
             .find_map(|part| self.known.iter().find(|entry| entry.keys.contains(part)))
+            .or_else(|| {
+                own().find_map(|part| ends_with(&self.known, part).map(|at| &self.known[at]))
+            })
             .map(Known::named)
     }
 
@@ -218,6 +233,12 @@ impl Who {
     }
 }
 
+impl Named {
+    pub fn same_as(&self, other: &Self) -> bool {
+        self == other || key(&self.name) == key(&other.name)
+    }
+}
+
 impl Known {
     fn named(&self) -> Named {
         Named {
@@ -225,6 +246,35 @@ impl Known {
             file: self.file.clone(),
         }
     }
+}
+
+pub fn part_of_fabric_api(id: &str) -> bool {
+    let module = id.starts_with("fabric-") || id.starts_with("fabric_");
+    module
+        && id
+            .rsplit_once(['-', '_'])
+            .and_then(|(_, last)| last.strip_prefix('v'))
+            .is_some_and(|number| number.parse::<u8>().is_ok())
+}
+
+fn ends_with(known: &[Known], key: &str) -> Option<usize> {
+    if key.len() < 5 {
+        return None;
+    }
+    let mut found = known.iter().enumerate().filter(|(_, entry)| {
+        entry.titles.iter().any(|title| {
+            let mut words: Vec<String> = title.split(['-', '_', ' ']).map(self::key).collect();
+            while words
+                .last()
+                .is_some_and(|last| last.is_empty() || LOADERS.contains(&last.as_str()))
+            {
+                words.pop();
+            }
+            (1..words.len()).any(|start| words[start..].concat() == key)
+        })
+    });
+    let (at, _) = found.next()?;
+    found.next().is_none().then_some(at)
 }
 
 fn file_name(path: &str) -> &str {

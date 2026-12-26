@@ -3,8 +3,12 @@ use std::borrow::Cow;
 use super::patterns::proof_line;
 use super::{Evidence, Kind, LogFile, Proof};
 
+pub const STOPPED: &str = "stopped from outside, by the stop button or the system";
 const EXIT: &str = "# Process exited with status: ";
-const REPORT: &str = "---- Minecraft Crash Report ----";
+const REPORTS: [&str; 2] = [
+    "---- Minecraft Crash Report ----",
+    "# A fatal error has been detected by the Java Runtime Environment",
+];
 
 pub struct Text<'a> {
     pub kind: Kind,
@@ -90,14 +94,18 @@ impl<'a> Run<'a> {
                         .any(|log| log.body.contains(file_name(report.name)))
             })
             .collect();
-        let report = !saved.is_empty() || texts.iter().any(|log| log.body.contains(REPORT));
+        let report = !saved.is_empty()
+            || texts
+                .iter()
+                .any(|log| REPORTS.iter().any(|report| log.body.contains(report)));
         let stopped = !report
             && status
                 .as_deref()
                 .is_some_and(|status| from_outside(status, &texts));
         let end = match status.as_deref() {
             _ if report => End::Crashed,
-            Some(status) if stopped || status.ends_with(": 0") => End::Fine,
+            Some(status) if status.ends_with(": 0") => End::Fine,
+            Some(_) if stopped => End::Open,
             Some(_) => End::Crashed,
             None => End::Open,
         };
@@ -187,7 +195,7 @@ fn from_outside(status: &str, logs: &[Text]) -> bool {
 
 fn meaning(status: &str, stopped: bool) -> Option<&'static str> {
     if stopped {
-        return Some("stopped from outside, by the stop button or the system");
+        return Some(STOPPED);
     }
     [
         (

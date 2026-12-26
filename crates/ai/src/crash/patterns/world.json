@@ -14,7 +14,7 @@
     "kind": "failed",
     "sure": "medium",
     "find": [
-      "(?s)(?:Description: Ticking entity|-- Entity being ticked --)\\n.*?\\n?[ \\t]*Entity Type: (?P<thing>(?:(?P<id>[a-z0-9_.-]+):)?[^ \\n]+)(?: \\((?P<class>[A-Za-z0-9_.$]+)\\))?.*?\\n[ \\t]*Entity's Exact location: (?P<place>[^\\n]+)"
+      "(?s)(?:Description: Ticking [Ee]ntity|-- Entity being ticked --)\\n.*?\\n?[ \\t]*Entity Type: (?P<thing>(?:(?P<id>[a-z0-9_.-]+):)?[^ \\n]+)(?: \\((?P<class>[A-Za-z0-9_.$]+)\\))?.*?\\n[ \\t]*Entity's Exact location: (?P<place>[^\\n]+)"
     ],
     "what": "The game crashed while it was moving {thing} at {place}[, which belongs to {mod}|, which belongs to {mod2}].",
     "fix": "[Update {mod} or turn it off. |Update {mod2} or turn it off. ]If the world still crashes, go back to a backup of the world."

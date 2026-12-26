@@ -7,7 +7,7 @@ use super::patterns::short;
 use super::run::Text;
 use super::{Cause, Kind, Named, Sure};
 
-const STARTS: [&str; 7] = [
+const STARTS: [&str; 11] = [
     "---- Minecraft Crash Report ----",
     "Exception in thread \"",
     "Uncaught exception in thread",
@@ -15,8 +15,49 @@ const STARTS: [&str; 7] = [
     "Encountered an unexpected exception",
     "Failed to start the minecraft server",
     "/FATAL]",
+    "Reported exception thrown",
+    "Unhandled game exception",
+    "Minecraft has crashed!",
+    "-- Crash --",
 ];
-const NOT_MODS: [&str; 34] = [
+const FOLLOWS: [&str; 5] = [
+    "Registry Object not present",
+    "Registry is already frozen",
+    "No model for layer",
+    "before config is loaded",
+    "Trying to access unbound value",
+];
+const AROUND: [&str; 2] = [".wrapMethod$", ".wrapOperation$"];
+const LOADING: [&str; 6] = [
+    "java.lang.ClassLoader",
+    "java.security.SecureClassLoader",
+    "java.net.URLClassLoader",
+    "java.lang.Class.",
+    "cpw.mods.",
+    "ModuleClassLoader",
+];
+const SYSTEM: [&str; 16] = [
+    "kernelbase",
+    "kernel32",
+    "ntdll",
+    "ucrtbase",
+    "msvcrt",
+    "msvcp",
+    "vcruntime",
+    "libc.so",
+    "libc++",
+    "libstdc++",
+    "libpthread",
+    "libsystem",
+    "ld-linux",
+    "lwjgl",
+    "liblwjgl",
+    "jemalloc",
+];
+const PROBLEM: &str = "# Problematic frame:";
+const NEAR: usize = 12;
+const CALLERS: usize = 40;
+const NOT_MODS: [&str; 35] = [
     "java.",
     "javax.",
     "jdk.",
@@ -46,6 +87,7 @@ const NOT_MODS: [&str; 34] = [
     "org.joml.",
     "org.prismlauncher.",
     "org.multimc.",
+    "io.github.zekerzhayard.",
     "oshi.",
     "com.ibm.",
     "gnu.",
@@ -66,6 +108,7 @@ struct Block<'a> {
     head: &'a str,
     at: usize,
     frames: Vec<(&'a str, usize)>,
+    suppressed: bool,
 }
 
 struct Parts {
@@ -78,9 +121,9 @@ struct Parts {
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
     Some(Parts {
         module: Regex::new(r"^(?:TRANSFORMER|LAYER [A-Z]+|GAME)/([a-z0-9_.]+)@").ok()?,
-        handler: Regex::new(r"\.[A-Za-z]+\$[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)\$").ok()?,
-        mixin: Regex::new(r"\.[A-Za-z]+\$[a-z]{3}[0-9]{3}\$").ok()?,
-        jar: Regex::new(r"~?\[([^\]\n]+?\.jar)[%:!]").ok()?,
+        handler: Regex::new(r"\.[A-Za-z]+\$(?:[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)|([a-z][a-z0-9_-]+)\$[a-z]{3}[0-9]{3})\$").ok()?,
+        mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
+        jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
     })
 });
 
@@ -104,50 +147,77 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
             .find(|blocks| blocks.iter().any(|block| !block.frames.is_empty()))?
     };
 
-    let traced = || blocks.iter().rev().filter(|block| !block.frames.is_empty());
-    let block = traced()
+    let real = blocks.iter().filter(|block| !block.frames.is_empty());
+    let traced: Vec<&Block> = match real.clone().filter(|block| !block.suppressed).count() {
+        0 => real.rev().collect(),
+        _ => real.rev().filter(|block| !block.suppressed).collect(),
+    };
+    let block = traced
+        .iter()
         .find(|block| is_missing(block.head))
-        .or_else(|| traced().next())?;
+        .or(traced.first())?;
     let (error, error_at) = (block.head, block.at);
-    let kind = kind(error);
     let missing = is_missing(error);
-    let lost = error
-        .split_once(": ")
-        .map_or("", |(_, lost)| lost)
-        .trim_matches('\'');
-    let lost = lost
-        .split([' ', '('])
-        .find(|word| word.contains('.') || word.contains('/'));
-    let mut frames = blocks.iter().rev().flat_map(|block| &block.frames);
-    let mut sure = Sure::Medium;
-    let owner = frames.find_map(|(frame, at)| {
-        let owner = owner(frame, who);
-        if owner.is_none()
-            && PARTS
-                .as_ref()
-                .is_some_and(|parts| parts.mixin.is_match(frame))
-        {
-            sure = Sure::Low;
-        }
-        owner.map(|owner| (owner, *at))
-    });
-    let Some((named, frame_at)) = owner else {
-        let lost = lost.filter(|_| missing)?;
-        return Some(Cause {
-            id: "mods-do-not-fit".to_owned(),
-            what: format!("A mod uses {}, which is not there: a mod it builds on is missing or has another version.", short(lost, 100)),
-            sure: Sure::Low,
-            mods: Vec::new(),
-            needs: Vec::new(),
-            fix: "Search for the mod that contains this code and install it, or turn off the mod that was added last.".to_owned(),
-            proof: vec![text.proof(error_at)],
+    let lost = lost(error).filter(|_| missing);
+    let guilty = lost
+        .filter(|_| kind(error) == "AbstractMethodError")
+        .map(|class| {
+            who.by_class(class)
+                .map_or(Owner::Nobody(package(class)), Owner::Mod)
         });
+    let frames = traced.iter().flat_map(|block| &block.frames);
+    let blamed = match guilty {
+        Some(owner) => Some((owner, error_at, true)),
+        None => owner_of(frames.clone().map(|(frame, at)| (*frame, *at)), who),
+    };
+    let follows = FOLLOWS.iter().any(|head| error.contains(head));
+    let (named, at, near) = match blamed {
+        Some((Owner::Mod(named), at, near)) => (named, at, near),
+        Some((Owner::Nobody(package), at, _)) => {
+            let caller = frames
+                .take(CALLERS)
+                .find_map(|(frame, _)| match owner(frame, who) {
+                    Some((Owner::Mod(named), _)) => Some(named),
+                    _ => None,
+                });
+            let called = caller
+                .as_ref()
+                .map_or_else(String::new, |caller| format!(", called by {}", caller.name));
+            return Some(Cause {
+                id: if missing {
+                    "mods-do-not-fit"
+                } else {
+                    "mod-crashed"
+                }
+                .to_owned(),
+                what: format!(
+                    "The game crashed in the code {package} ({}){called}; no mod with that name was found.",
+                    short(kind(error), 60)
+                ),
+                sure: Sure::Low,
+                mods: caller.into_iter().collect(),
+                needs: Vec::new(),
+                fix: "Look up which mod this code belongs to, then update that mod or turn it off."
+                    .to_owned(),
+                proof: vec![text.proof(error_at), text.proof(at)],
+            });
+        }
+        None => {
+            let lost = lost.filter(|class| !of_the_game(class))?;
+            return Some(Cause {
+                id: "mods-do-not-fit".to_owned(),
+                what: format!("A mod uses {}, which is not there: a mod it builds on is missing or has another version.", short(lost, 100)),
+                sure: Sure::Low,
+                mods: Vec::new(),
+                needs: Vec::new(),
+                fix: "Search for the mod that contains this code and install it, or turn off the mod that was added last.".to_owned(),
+                proof: vec![text.proof(error_at)],
+            });
+        }
     };
     let mut mods = vec![named];
-    if missing {
-        let other = lost.and_then(|class| who.by_class(class));
-        mods.extend(other.filter(|other| *other != mods[0]));
-    }
+    let other = lost.and_then(|class| who.by_class(class));
+    mods.extend(other.filter(|other| *other != mods[0]));
     let name = &mods[0].name;
     let (id, what, fix) = match (missing, mods.get(1)) {
         (true, Some(other)) => (
@@ -168,11 +238,20 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
             ),
             format!("Install another version of {name} or turn it off."),
         ),
+        _ if follows => (
+            "mod-crashed",
+            format!(
+                "Code of {name} missed something that is made while the game loads; this often only follows from another mod that failed before."
+            ),
+            format!(
+                "Look in the log for the first error while loading; if there is none, update {name} or turn it off."
+            ),
+        ),
         _ => (
             "mod-crashed",
             format!(
                 "The game crashed while code of {name} was running ({}).",
-                short(kind, 60)
+                short(kind(error), 60)
             ),
             format!("Update {name} or turn it off."),
         ),
@@ -180,34 +259,144 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
     Some(Cause {
         id: id.to_owned(),
         what,
-        sure,
+        sure: if near && !follows {
+            Sure::Medium
+        } else {
+            Sure::Low
+        },
         mods,
         needs: Vec::new(),
         fix,
-        proof: vec![text.proof(error_at), text.proof(frame_at)],
+        proof: vec![text.proof(error_at), text.proof(at)],
     })
 }
 
-fn owner(frame: &str, who: &Who) -> Option<Named> {
+pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
+    let Some(text) = texts.iter().rev().find(|text| text.body.contains(PROBLEM)) else {
+        return;
+    };
+    let start = text.body.find(PROBLEM).unwrap_or_default();
+    let lines = || text.body[start..].lines().take(LONGEST);
+    let library = lines()
+        .filter_map(|line| line.trim_start_matches("# ").strip_prefix("C "))
+        .filter_map(|line| line.trim_start().strip_prefix('['))
+        .filter_map(|line| line.split(['+', ']']).next())
+        .find(|library| {
+            let library = library.to_lowercase();
+            !SYSTEM.iter().any(|system| library.starts_with(system))
+        });
+    let calls = lines()
+        .filter(|line| line.starts_with("j ") || line.starts_with("J "))
+        .filter_map(|line| line.split_whitespace().find(|word| word.contains('(')));
+    let caller = match owner_of(calls.map(|call| (call, 0)), who) {
+        Some((Owner::Mod(named), _, _)) => Some(named),
+        _ => None,
+    };
+    match (cause.id.as_str(), library, caller) {
+        ("graphics-driver", _, Some(caller)) => {
+            cause.what = format!("{} {} was drawing at that moment.", cause.what, caller.name);
+        }
+        ("native-crash", library, Some(caller)) => {
+            let library = library.unwrap_or("a part of the system");
+            cause.what = format!(
+                "A native library crashed ({library}) when {} called it.",
+                caller.name
+            );
+            cause.fix = format!("Update {} or turn it off.", caller.name);
+            cause.mods = vec![caller];
+        }
+        ("native-crash", Some(library), None) => {
+            cause.what = format!("A native library crashed: {library}.");
+        }
+        ("native-crash", None, None) => cause.sure = Sure::Low,
+        _ => {}
+    }
+}
+
+enum Owner {
+    Mod(Named),
+    Nobody(String),
+}
+
+fn owner_of<'a>(
+    frames: impl Iterator<Item = (&'a str, usize)>,
+    who: &Who,
+) -> Option<(Owner, usize, bool)> {
+    let mut mixin = false;
+    frames
+        .filter(|(frame, _)| !LOADING.iter().any(|loading| frame.contains(loading)))
+        .enumerate()
+        .find_map(|(depth, (frame, at))| {
+            let near = depth < NEAR && !mixin;
+            let around = depth > 1 && AROUND.iter().any(|around| frame.contains(around));
+            let found = owner(frame, who).filter(|_| !around);
+            mixin |= PARTS
+                .as_ref()
+                .is_some_and(|parts| found.is_none() && parts.mixin.is_match(frame));
+            found.map(|(owner, sure)| (owner, at, near && sure))
+        })
+}
+
+fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
     let parts = PARTS.as_ref()?;
     let group = |find: &Regex| {
-        find.captures(frame)
-            .and_then(|found| found.get(1))
+        let found = find.captures(frame)?;
+        found
+            .iter()
+            .skip(1)
+            .flatten()
+            .next()
             .map(|part| part.as_str())
     };
+    let by_id = |id| who.named(None, Some(id), None);
     if let Some(named) = group(&parts.module)
-        .or_else(|| group(&parts.handler))
-        .and_then(|id| who.named(None, Some(id), None))
+        .and_then(by_id)
+        .or_else(|| group(&parts.handler).and_then(by_id))
     {
-        return Some(named);
+        return Some((Owner::Mod(named), true));
     }
     let class = frame.split('(').next()?.rsplit('/').next()?;
-    if NOT_MODS.iter().any(|prefix| class.starts_with(prefix)) || !class.contains('.') {
+    if of_the_game(class) || class.split('.').count() < 3 {
         return None;
     }
-    group(&parts.jar)
-        .and_then(|file| who.with_file(file))
-        .or_else(|| who.by_class(class))
+    let jar = group(&parts.jar);
+    let known = jar
+        .and_then(|jar| who.with_file(jar))
+        .or_else(|| who.by_class(class));
+    if let Some(named) = known {
+        return Some((Owner::Mod(named), true));
+    }
+    let unknown = jar.and_then(|jar| who.named(None, None, Some(jar)));
+    Some((
+        unknown.map_or_else(|| Owner::Nobody(package(class)), Owner::Mod),
+        false,
+    ))
+}
+
+fn of_the_game(class: &str) -> bool {
+    let class = class.replace('/', ".");
+    NOT_MODS.iter().any(|prefix| class.starts_with(prefix))
+}
+
+fn package(class: &str) -> String {
+    let class = class.replace('/', ".");
+    let parts: Vec<&str> = class
+        .split('.')
+        .take_while(|part| !part.starts_with(char::is_uppercase))
+        .take(3)
+        .collect();
+    if parts.is_empty() {
+        class
+    } else {
+        parts.join(".")
+    }
+}
+
+fn lost(error: &str) -> Option<&str> {
+    let (_, lost) = error.split_once(": ")?;
+    lost.trim_matches('\'')
+        .split([' ', '('])
+        .find(|word| word.contains('.') || word.contains('/'))
 }
 
 fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
@@ -232,7 +421,10 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
             || bare.starts_with("Caused by: ")
         {
             blocks.push(Block {
-                head: bare.trim_start_matches("Caused by: "),
+                head: bare
+                    .trim_start_matches("Suppressed: ")
+                    .trim_start_matches("Caused by: "),
+                suppressed: bare.starts_with("Suppressed: "),
                 at: here,
                 frames: Vec::new(),
             });

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
-use run::{End, Run};
+use run::{End, Run, STOPPED};
 
 const MOST_CAUSES: usize = 3;
 const MOST_NAMES: usize = 24;
@@ -173,7 +173,8 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             *weight == Weight::Failed && !outside && !other.mods.is_empty()
         });
         if !known {
-            let place = if others { causes.len() + 1 } else { 0 };
+            let fits = cause.id != "mods-do-not-fit";
+            let place = if others && fits { causes.len() + 1 } else { 0 };
             causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
         }
     }
@@ -189,13 +190,25 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     {
         causes.retain(|(_, cause)| cause.sure > Sure::Low);
     }
+    let mut said: Vec<String> = Vec::new();
+    causes.retain(|(_, cause)| {
+        let new =
+            cause.needs.is_empty() || cause.needs.iter().any(|need| !said.contains(&need.name));
+        said.extend(cause.needs.iter().map(|need| need.name.clone()));
+        new
+    });
     causes.truncate(MOST_CAUSES);
+    if let Some((_, cause)) = causes.first_mut() {
+        trace::native(&run.texts, &who, cause);
+    }
     for (_, cause) in causes.iter_mut().skip(1) {
         cause.proof.truncate(1);
     }
     Diagnosis {
         crashed: true,
-        exit: run.exit,
+        exit: run
+            .exit
+            .map(|exit| exit.replace(&format!(" ({STOPPED})"), "")),
         causes: causes.into_iter().map(|(_, cause)| cause).collect(),
     }
 }
@@ -240,7 +253,10 @@ fn cause(
         let mut values = given.clone();
         values.extend(hit.values.clone());
         let known = !(cause.mods.is_empty() && cause.needs.is_empty())
-            && hit.mods.iter().all(|named| cause.mods.contains(named))
+            && hit
+                .mods
+                .iter()
+                .all(|named| cause.mods.iter().any(|other| named.same_as(other)))
             && hit
                 .needs
                 .iter()
@@ -253,7 +269,7 @@ fn cause(
         cause.mods.extend(
             hit.mods
                 .iter()
-                .filter(|named| !cause.mods.contains(named))
+                .filter(|named| !cause.mods.iter().any(|other| named.same_as(other)))
                 .cloned()
                 .collect::<Vec<_>>(),
         );

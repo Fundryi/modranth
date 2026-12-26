@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use regex::{Captures, Regex, RegexBuilder};
 use serde::Deserialize;
 
-use super::mods::Who;
+use super::mods::{Who, part_of_fabric_api};
 use super::run::Text;
 use super::{Kind, Named, Need, Proof, Sure};
 
@@ -292,12 +292,7 @@ pub fn proof_line(line: &str) -> String {
 
 impl Need {
     fn new(id: &str, title: Option<&str>, version: Option<&str>) -> Self {
-        let part_of_fabric_api = id == "fabric"
-            || id == "fabric-api"
-            || (id.starts_with("fabric-")
-                && id
-                    .rsplit_once("-v")
-                    .is_some_and(|(_, number)| number.parse::<u8>().is_ok()));
+        let part_of_fabric_api = ["fabric", "fabric-api"].contains(&id) || part_of_fabric_api(id);
         Self {
             name: if part_of_fabric_api { "fabric-api" } else { id }.to_owned(),
             title: if part_of_fabric_api {

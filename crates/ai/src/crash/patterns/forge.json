@@ -52,6 +52,16 @@
     "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
   },
   {
+    "id": "wrong-mod-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod (?P<id>[^\\s]+) only supports (?P<need>[^\\s]+) (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is (?P<found>[^\\s,]+)"
+    ],
+    "what": "{mod} works only with {need} ({version}), but {found} is installed.",
+    "fix": "Install {need}[ ({version})], or another version of {mod} that fits."
+  },
+  {
     "id": "missing-mod",
     "kind": "refused",
     "sure": "high",
@@ -179,7 +189,7 @@
     "kind": "failed",
     "sure": "high",
     "find": [
-      "^[ \\t]*(?:- |Failure message: )?(?P<mod>[^(\\n]+) \\((?P<id>[^)\\n]+)\\) (?:has failed to load correctly|encountered an error during[^\\n]*)",
+      "^[ \\t]*(?:- |Failure message: )?(?P<mod>[^(\\n]+) \\((?P<id>[^)\\n]+)\\) (?:has failed to load correctly|encountered an error (?:during|while dispatching)[^\\n]*)",
       "LoaderException: (?P<id>[^\\s]+) Failed to load new mod instance",
       "Coremod (?P<mod>[^\\n]+?): Unable to class load the plugin",
       "Caught exception from (?P<mod>[^(\\n]+)(?: \\((?P<id>[^)\\n]+)\\))?",
@@ -187,6 +197,18 @@
       "\\| U[LCHIJAD]*E +\\| (?P<id>[^| \\n]+) +\\| [^|\\n]+\\| (?P<file>[^|\\n]+?) +\\|"
     ],
     "what": "{mod} crashed while it was loading.",
+    "fix": "Update {mod} or turn it off."
+  },
+  {
+    "id": "mod-crashed",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod '(?P<id>[a-z0-9_]+)' encountered an error in a deferred task",
+      "Caught exception during event [^\\n]*? dispatch for modid (?P<id>[a-z0-9_]+)",
+      "Failed to create mod instance\\. ModID: (?P<id>[a-z0-9_]+)"
+    ],
+    "what": "{mod} failed while it was loading; errors after that only follow from it.",
     "fix": "Update {mod} or turn it off."
   },
   {

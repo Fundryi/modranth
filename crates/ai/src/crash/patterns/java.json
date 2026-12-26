@@ -24,6 +24,16 @@
     "kind": "failed",
     "sure": "high",
     "find": [
+      "UnsupportedClassVersionError: (?:net/minecraft|com/mojang)/[^\\n]*?class file version (?P<classfile>[0-9]+)"
+    ],
+    "what": "The game, as this Minecraft or one of the mods wants it, needs Java {java_needed} or newer.",
+    "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
+  },
+  {
+    "id": "wrong-java",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
       "UnsupportedClassVersionError: (?P<class>[^ \\n]+) (?:\\([^\\n]*?\\) )?has been compiled by a more recent version of the Java Runtime \\(class file version (?P<classfile>[0-9]+)"
     ],
     "what": "[{mod2}|{class}] needs Java {java_needed} or newer.",

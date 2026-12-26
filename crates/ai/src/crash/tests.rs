@@ -221,6 +221,23 @@ net.neoforged.fml.ModLoadingException: Mod \u{a7}elantern-tweaks\u{a7}r requires
 }
 
 #[test]
+fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_understood() {
+    let german = "[20:00:02] [main] [FabricLoader/Resolution/INFO]: Immediate reason: [HARD_DEP_NO_CANDIDATE tweaks 2.0 {depends glowlib @ [>=3.1]}, ROOT_FORCELOAD_SINGLE tweaks 2.0]
+[20:00:02] [main] [FabricLoader/ERROR]: Inkompatible Mods gefunden!
+\t - Mod 'Moss Library' (moss_lib) 1.4 ben\u{f6}tigt Version 1.20 von 'Minecraft' (minecraft), aber nur die falsche Version ist vorhanden: 1.21.1!
+";
+    let found = explained(vec![launcher(german, "exit code: 1")]);
+    assert_eq!(
+        blamed(&found),
+        [
+            ("wrong-minecraft", vec!["mods/moss_lib-fabric-1.4.jar"]),
+            ("missing-or-wrong-mod", vec!["mods/lanterntweaks-2.0.jar"])
+        ]
+    );
+    assert_eq!(found.causes[1].needs[0].name, "glowlib");
+}
+
+#[test]
 #[ignore = "reads the folder of logs named in MODRANTH_CRASH_LOGS and writes what it found beside them"]
 fn measure() {
     let folder = std::env::var("MODRANTH_CRASH_LOGS").expect("MODRANTH_CRASH_LOGS");
@@ -231,36 +248,35 @@ fn measure() {
             let path = entry.path();
             if path.is_dir() {
                 folders.push(path);
-            } else if path.extension().is_some_and(|end| end == "log") {
-                let text = String::from_utf8_lossy(&fs::read(&path).expect("log")).into_owned();
+                continue;
+            }
+            let end = path.extension().and_then(|end| end.to_str());
+            if !matches!(end, Some("log" | "evidence")) {
+                continue;
+            }
+            let text = String::from_utf8_lossy(&fs::read(&path).expect("log")).into_owned();
+            let evidence = if end == Some("evidence") {
+                serde_json::from_str(&text).expect("evidence")
+            } else {
                 let report = text
                     .lines()
                     .take(3)
                     .any(|line| line.starts_with("---- Minecraft Crash Report ----"));
-                let (kind, text) = if report {
-                    (Kind::Crash, text)
+                let ended = format!("{text}\n# Process exited with status: exit code: 255\n");
+                let log = if report {
+                    file(Kind::Crash, "log", &text)
                 } else {
-                    (
-                        Kind::Launcher,
-                        format!("{text}\n# Process exited with status: exit code: 255\n"),
-                    )
+                    file(Kind::Launcher, "log", &ended)
                 };
-                let file = LogFile {
-                    kind,
-                    name: "log".to_owned(),
-                    at: None,
-                    text,
-                    cut: false,
-                };
-                let evidence = Evidence {
-                    files: vec![file],
+                Evidence {
+                    files: vec![log],
                     ..Evidence::default()
-                };
-                let start = std::time::Instant::now();
-                let found = explain(&evidence);
-                let line = serde_json::json!({ "log": path, "ms": start.elapsed().as_millis(), "found": found });
-                out.push_str(&format!("{line}\n"));
-            }
+                }
+            };
+            let start = std::time::Instant::now();
+            let found = explain(&evidence);
+            let line = serde_json::json!({ "log": path, "ms": start.elapsed().as_millis(), "found": found });
+            out.push_str(&format!("{line}\n"));
         }
     }
     fs::write(Path::new(&folder).join("measured.jsonl"), out).expect("result");
