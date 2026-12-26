@@ -84,6 +84,7 @@ const content: StrategyHooks = {
         if (selecting) return
         const label = api.t(favorite ? 'app.library.instance.action.remove-from-favorites' : 'app.library.instance.action.add-to-favorites')
         const star = el(document, 'button', { class: `modranth-library-cards-star${favorite ? ' on' : ''}`, attrs: { type: 'button', 'aria-label': label } }, [icon(document, 18, STAR)])
+        star.addEventListener('pointerdown', (event) => event.stopPropagation())
         star.addEventListener('click', (event) => {
           event.stopPropagation()
           void toggle(instance)
@@ -95,8 +96,9 @@ const content: StrategyHooks = {
     api.onQueryChange(LIST, () => {
       const card = document.activeElement?.matches('.modranth-library-cards-star') ? document.activeElement.closest(CARD) : null
       cards.refresh()
-      card?.querySelector<HTMLElement>('.modranth-library-cards-star')?.focus()
+      card?.querySelector<HTMLElement>('.modranth-library-cards-star')?.focus({ preventScroll: true })
     })
+    api.onQueryChange(['app-settings'], () => cards.refresh())
   },
   snapshot: () => ({ ...report }),
 }
