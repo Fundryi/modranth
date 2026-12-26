@@ -1,3 +1,4 @@
+import type { AiHelper } from '../../../ai/api.ts'
 import type { Os } from '../api.ts'
 import { words } from '../../../modules/shared/words.ts'
 import type { AutoUpdate } from '../auto-update.ts'
@@ -21,6 +22,7 @@ interface PageSpec {
   pictures: Record<string, string>
   startsOn: StartsOn
   autoUpdate: AutoUpdate | null
+  ai?: AiHelper | null
   updatedTo: string | null
   openLink: OpenLink
   os: Os
@@ -99,7 +101,7 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     const info = spec.features[id]
     const common = { actions, openLink: spec.openLink, report, refresh: () => refresh() }
     const view = module && info ? createFeature(win, module, info, common)
-      : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate })
+      : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate, ai: spec.ai })
       : createOverview(doc, { ...spec, open: (feature) => go(feature), refresh: () => refresh() })
     views.set(id, view)
     return view

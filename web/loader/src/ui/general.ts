@@ -1,3 +1,5 @@
+import type { AiHelper } from '../../../ai/api.ts'
+import { aiSection } from '../../../ai/ui/section.ts'
 import type { AutoUpdate } from '../auto-update.ts'
 import { words } from '../../../modules/shared/words.ts'
 import { applyImport, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
@@ -61,12 +63,13 @@ const MODES = [
 interface GeneralSpec {
   actions: PanelActions
   autoUpdate: AutoUpdate | null
+  ai?: AiHelper | null
   openLink: OpenLink
   report(): string
   refresh(): void
 }
 
-export function createGeneral(win: Window, { actions, autoUpdate, openLink: open, report, refresh }: GeneralSpec): View {
+export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: open, report, refresh }: GeneralSpec): View {
   const doc = win.document
   const first = actions.model()
 
@@ -185,6 +188,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
     element: el(doc, 'div', { class: 'inner' }, [
       el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: strings.about })])]),
       set(strings.updates, [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
+      ...(ai ? [aiSection(win, ai, { line, row, set })] : []),
       set(strings.settings, [language, ...(first.readable ? [backup(), reset()] : [])]),
       set(strings.help, [
         line(strings.without, strings.withoutText, row(start)),

@@ -1,0 +1,100 @@
+import { el } from '../../loader/src/ui/dom.ts'
+import { button, copier, setSwitch, switchButton } from '../../loader/src/ui/parts.ts'
+import type { AiHelper, Change } from '../api.ts'
+import { quoted, ways } from './connect.ts'
+import { strings } from './strings.ts'
+
+interface Parts {
+  line(title: string, text: string, control: HTMLElement, below?: HTMLElement[]): HTMLElement
+  row(...controls: HTMLElement[]): HTMLElement
+  set(title: string, lines: HTMLElement[]): HTMLElement
+}
+
+let forget = () => {}
+
+export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts): HTMLElement {
+  const doc = win.document
+  const status = (text: string) => {
+    const node = el(doc, 'p', { class: 'small', text, attrs: { role: 'status' } })
+    node.hidden = true
+    return node
+  }
+
+  const failed = status(strings.notChanged)
+  const toggle = switchButton(doc, strings.use, async (wanted) => {
+    toggle.disabled = true
+    const on = await ai.turn(wanted).catch(() => ai.on)
+    toggle.disabled = false
+    failed.hidden = on === wanted
+    draw()
+    toggle.focus()
+  })
+
+  const forAi = copier(win, strings.forAi, strings.copiedForAi)
+  const own = copier(win, strings.setup, strings.copied)
+  const how = el(doc, 'p')
+  const merge = el(doc, 'p', { class: 'small quiet', text: strings.howMerge })
+  const text = el(doc, 'pre')
+  const all = ways(ai.program)
+  const chosen = el(doc, 'div', { class: 'paste' }, [how, text, merge, button(doc, strings.copy, () => own.copy(text.textContent ?? '')), own.line, own.field])
+  chosen.hidden = true
+  const picks = all.map((way) => {
+    const pick = button(doc, way.name, () => {
+      for (const other of picks) other.setAttribute('aria-pressed', String(other === pick))
+      how.textContent = strings[way.how]
+      text.textContent = way.text
+      merge.hidden = way.how === 'howTerminal'
+      own.say('')
+      own.field.hidden = true
+      chosen.hidden = false
+    }, '')
+    pick.setAttribute('aria-pressed', 'false')
+    return pick
+  })
+  const program = quoted(ai.program)
+  const prompt = () => [strings.promptAbout, strings.promptAdd, `${program} mcp`, strings.promptElse, `${program} ai`].join('\n')
+  const connect = line(strings.connect, strings.connectText, row(button(doc, strings.copyForAi, () => forAi.copy(prompt()))), [
+    forAi.line,
+    forAi.field,
+    el(doc, 'div', { class: 'paste' }, [el(doc, 'p', { class: 'small', text: strings.choose }), el(doc, 'div', { class: 'seg wrap', attrs: { role: 'group', 'aria-label': strings.programs } }, picks)]),
+    chosen,
+  ])
+
+  const asks = switchButton(doc, strings.asks, (on) => {
+    ai.setAsks(on)
+    setSwitch(asks, ai.asks)
+  })
+  const asking = line(strings.asks, strings.asksText, asks)
+
+  const changes = el(doc, 'div')
+  const change = ({ instance, name, count }: Change) => {
+    const problem = status(strings.notPutBack)
+    const back = button(doc, strings.putBack, async () => {
+      back.disabled = true
+      try {
+        await ai.putBack(instance)
+        draw()
+      } catch {
+        back.disabled = false
+        problem.hidden = false
+      }
+    })
+    back.setAttribute('aria-label', strings.putBackOf({ name }))
+    return line(name, strings.changed({ count }), row(back), [problem])
+  }
+
+  const draw = () => {
+    const root = changes.getRootNode() as Partial<DocumentOrShadowRoot>
+    const inside = changes.contains(root.activeElement ?? null)
+    setSwitch(toggle, ai.on)
+    setSwitch(asks, ai.asks)
+    connect.hidden = asking.hidden = changes.hidden = !ai.on
+    changes.replaceChildren(...ai.changes().map(change))
+    if (inside) (changes.querySelector('button') ?? asks).focus()
+  }
+  draw()
+  forget()
+  forget = ai.onChange(draw)
+
+  return set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, asking, changes])
+}

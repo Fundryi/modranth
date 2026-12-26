@@ -124,6 +124,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .seg button{height:1.75rem;padding:0 var(--m-space-3);border-radius:var(--m-radius-s);font-weight:500;color:var(--m-text);white-space:nowrap}
 .seg button:hover{color:var(--m-strong)}
 .seg button[aria-pressed="true"]{background:var(--m-control);color:var(--m-strong);font-weight:600}
+.seg.wrap{flex-wrap:wrap}
 .lead{max-width:64ch;font-size:var(--m-size-lead);line-height:var(--m-line-lead);color:var(--m-strong)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--m-space-6) var(--m-space-12);align-items:start}
 .cols.one{grid-template-columns:minmax(0,1fr)}
