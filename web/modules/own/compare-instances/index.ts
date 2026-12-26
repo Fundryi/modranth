@@ -2,8 +2,8 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { forIntl } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { addProject, fittingVersions, type Wanted } from '../../shared/add.ts'
-import { contentPage, type Target, type Version } from '../../shared/content.ts'
+import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, InstallFailed, kindsOf, type Job } from '../../shared/add.ts'
+import { contentPage, loaderName, type Target, type Version } from '../../shared/content.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { tool } from '../../shared/places.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
@@ -24,23 +24,16 @@ interface Instance {
 interface InstancePage {
   instance?: { value?: { install_stage?: string; content_locked?: boolean; quarantined?: boolean } }
   playing?: { value: unknown }
-}
-
-interface Job {
-  instance: Instance
-  key: string
-  wanted: Wanted
-  version: Version
+  loading?: { value: unknown }
 }
 
 interface View {
-  instance: string
-  here: Map<string, Entry>
   reason: string
+  whyNot(): string
   draw(): void
 }
 
-type State = 'waiting' | 'adding' | 'added' | 'failed'
+type State = 'waiting' | 'adding' | 'failed'
 
 const ITEMS = 'plugin:instance|instance_get_content_items'
 const PACK = 'plugin:instance|instance_get_linked_modpack_content'
@@ -49,7 +42,6 @@ const COMPARE: Shape[] = [['path', { d: 'M4 4h5v16H4zM15 4h5v16h-5zM12 2v20' }]]
 
 const report = { lastError: null as string | null, missing: 0, versions: 0, states: 0, only: 0, same: 0, added: 0 }
 
-const loaderName = (loader: string) => (loader === 'neoforge' ? 'NeoForge' : loader.charAt(0).toUpperCase() + loader.slice(1))
 const kindOf = ({ type }: Entry) => (type === 'resourcepack' || type === 'datapack' || type === 'shader' ? strings[type] : '')
 
 function iconUrl(path?: string | null): string | null {
@@ -59,23 +51,8 @@ function iconUrl(path?: string | null): string | null {
 
 const content: StrategyHooks = {
   ready(api) {
-    const jobs: Job[] = []
-    const states = new Map<string, State>()
-    let running = false
-    let live = true
     let view: View | null = null
-    let own: InstancePage | undefined
-    const page = contentPage(api, {
-      arrive() {
-        own = api.componentProvide<InstancePage>('modrinth:InstancePageContext')
-      },
-      leave() {
-        own = undefined
-      },
-    })
-    api.onDispose(() => {
-      live = false
-    })
+    const page = contentPage(api)
 
     const instances = (): Instance[] => {
       const all = api.contentQuery<Instance[]>(['instances', 'list'])
@@ -84,38 +61,7 @@ const content: StrategyHooks = {
     const read = async (instance: Instance): Promise<Map<string, Entry>> => {
       const of = { instanceId: instance.id }
       const [added, pack] = await Promise.all([api.appCommand<ListedItem[]>(ITEMS, of), instance.link ? api.appCommand<ListedItem[]>(PACK, of) : []])
-      const entries = toEntries([...pack, ...added])
-      if (view?.instance === instance.id) view.here = entries
-      return entries
-    }
-    const whyNot = (): string => {
-      const now = own?.instance?.value
-      if (now?.content_locked || now?.quarantined) return strings.locked
-      if (now?.install_stage !== 'installed' || page.manager()?.busy?.value) return strings.installing
-      return own?.playing?.value ? strings.playing : ''
-    }
-
-    const work = async () => {
-      if (running) return
-      running = true
-      for (let job = jobs[0]; job && live; job = jobs[0]) {
-        const id = `${job.instance.id} ${job.key}`
-        states.set(id, 'adding')
-        view?.draw()
-        try {
-          const added = (await read(job.instance)).has(job.key) || (await addProject(api, job.instance.id, job.wanted, job.version))
-          states.set(id, added ? 'added' : 'failed')
-          if (added) report.added++
-        } catch (e) {
-          report.lastError = message(e)
-          states.set(id, 'failed')
-          api.report(`project not added (${message(e)})`)
-        }
-        jobs.shift()
-        if (!jobs.some(({ instance }) => instance.id === job.instance.id)) await read(job.instance).catch(() => {})
-        view?.draw()
-      }
-      running = false
+      return toEntries([...pack, ...added])
     }
 
     const show = () => {
@@ -129,6 +75,13 @@ const content: StrategyHooks = {
       const alike = (other: Instance) => other.game_version === target.gameVersion && other.loader === target.loader
       const last = api.stored<Record<string, string>>(LAST) ?? {}
       let other = others.find(({ id }) => id === last[here.id]) ?? others.find(alike) ?? others[0]
+      const own = api.componentProvide<InstancePage>('modrinth:InstancePageContext')
+      const jobs: Job[] = []
+      const states = new Map<string, State>()
+      const reasons = new Map<string, string>()
+      const added = new Set<string>()
+      let present = new Map<string, Entry>()
+      let running = false
       let turn = 0
       let fits: Map<string, Version> | null = null
       let offline = false
@@ -144,25 +97,56 @@ const content: StrategyHooks = {
       const again = button(strings.again, () => void loadFits())
       const addAll = button('', () => add(addable()), 'main')
 
-      const stateOf = ({ key }: Entry) => (mine.here.has(key) ? 'added' : states.get(`${here.id} ${key}`))
-      const needsLoader = ({ type }: Entry) => type === 'mod' && target.loader === 'vanilla'
+      const whyNot = (): string => {
+        const now = own?.instance?.value
+        if (now?.content_locked || now?.quarantined) return strings.locked
+        if (now?.install_stage !== 'installed' || manager.busy?.value) return strings.installing
+        return own?.playing?.value || own?.loading?.value ? strings.playing : ''
+      }
+      const stateOf = ({ key, project }: Entry) => (present.has(key) || (project && added.has(project)) ? 'added' : (states.get(project ?? '') ?? (project && addingNow(here.id)?.project === project ? 'adding' : undefined)))
+      const needsLoader = ({ type }: Entry) => !kindsOf(manager).includes(type)
       const versionFor = ({ project }: Entry) => (project ? fits?.get(project) : undefined)
-      const addable = () => (mine.reason ? [] : missing.filter((entry) => !stateOf(entry) && !needsLoader(entry) && versionFor(entry)))
+      const addable = () => (mine.reason ? [] : missing.filter((entry) => [undefined, 'failed'].includes(stateOf(entry)) && !needsLoader(entry) && versionFor(entry)))
       const add = (entries: Entry[]) => {
         for (const entry of entries) {
           const version = versionFor(entry)
           if (!entry.project || !version) continue
-          states.set(`${here.id} ${entry.key}`, 'waiting')
-          jobs.push({ instance: here, key: entry.key, wanted: { project: entry.project, type: entry.type }, version })
+          states.set(entry.project, 'waiting')
+          jobs.push({ project: entry.project, type: entry.type, version })
         }
         mine.draw()
         void work()
       }
+      const work = async () => {
+        if (running) return
+        running = true
+        present = await read(here).catch(() => present)
+        for (const { project } of present.values()) if (project) added.add(project)
+        await addProjects(api, here.id, jobs, added, {
+          stopped: () => view !== mine || !!whyNot(),
+          changed(project, state, e) {
+            if (state === 'added') {
+              states.delete(project)
+              report.added++
+            } else states.set(project, state)
+            if (state === 'failed') {
+              reasons.set(project, message(e))
+              report.lastError = message(e)
+              if (!(e instanceof InstallFailed)) api.report(`project not added (${message(e)})`)
+            }
+            mine.draw()
+          },
+        })
+        running = false
+        for (const [project, state] of states) if (state === 'waiting') states.delete(project)
+        if (view !== mine) return
+        mine.draw()
+        if (!app.element.contains(document.activeElement)) (addAll.hidden ? list : addAll).focus({ preventScroll: true })
+      }
 
       const mine: View = {
-        instance: here.id,
-        here: new Map(),
         reason: whyNot(),
+        whyNot,
         draw() {
           mine.reason = whyNot()
           for (const row of rows) row()
@@ -201,6 +185,11 @@ const content: StrategyHooks = {
           ...right,
         ])
       const status = (text: string, kind = '') => el(document, 'span', { class: `modranth-status ${kind}`, text })
+      const failure = ({ project }: Entry) => {
+        const text = status(strings.notAdded, 'warn')
+        text.title = reasons.get(project ?? '') ?? ''
+        return text
+      }
       const adder = (entry: Entry, usable: boolean) => {
         const press = button(strings.add, () => add([entry]), 'small')
         press.setAttribute('aria-label', strings.addProject({ project: entry.name }))
@@ -222,7 +211,7 @@ const content: StrategyHooks = {
           else if (needsLoader(entry)) right.replaceChildren(status(strings.needsLoader))
           else if (!fits) right.replaceChildren()
           else if (!versionFor(entry)) right.replaceChildren(status(strings.notYet({ version: entry.type === 'mod' ? runs(from) : target.gameVersion })))
-          else right.replaceChildren(...(state === 'failed' ? [status(strings.notAdded, 'warn')] : []), adder(entry, !mine.reason))
+          else right.replaceChildren(...(state === 'failed' ? [failure(entry)] : []), adder(entry, !mine.reason))
           if (focused) (right.closest('li')?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)') ?? list).focus({ preventScroll: true })
         }
         rows.push(draw)
@@ -245,7 +234,7 @@ const content: StrategyHooks = {
         offline = false
         missing = []
         rows = []
-        for (const [id, state] of states) if (id.startsWith(`${here.id} `) && (state === 'added' || state === 'failed')) states.delete(id)
+        for (const [project, state] of states) if (state === 'failed') states.delete(project)
         picture.replaceChildren(entryIcon(iconUrl(from.icon_path)))
         same.textContent = ''
         say(strings.reading)
@@ -253,6 +242,7 @@ const content: StrategyHooks = {
         try {
           const [mineNow, theirs] = await Promise.all([read(here), read(from)])
           if (view !== mine || at !== turn) return
+          present = mineNow
           const found = compare(mineNow, theirs, forIntl())
           missing = found.missing
           Object.assign(report, { missing: missing.length, versions: found.versions.length, states: found.states.length, only: found.only.length, same: found.same })
@@ -282,12 +272,14 @@ const content: StrategyHooks = {
         void load()
       })
 
-      const app = openWindow(api, {
-        title: strings.title,
-        onClose() {
-          if (view === mine) view = null
-        },
-      })
+      const app = aboveMessages(
+        openWindow(api, {
+          title: strings.title,
+          onClose() {
+            if (view === mine) view = null
+          },
+        }),
+      )
       view = mine
       app.body.classList.add('modranth-compare-body')
       app.body.append(
@@ -298,20 +290,26 @@ const content: StrategyHooks = {
         list,
       )
       app.footer.append(note, again, button(words.close, app.close), addAll)
+      void addingNow(here.id)?.done.then((ids) => {
+        for (const id of ids) added.add(id)
+        if (view === mine) mine.draw()
+      })
       void load()
     }
 
     api.onDomChange(() => {
-      if (view && view.reason !== whyNot()) view.draw()
+      if (view && view.reason !== view.whyNot()) view.draw()
     })
+    const shown = () => {
+      const manager = page.manager()
+      return manager?.target.value.kind === 'instance' && instances().some(({ id }) => id !== manager.persistKey)
+    }
+    emptyButton(api, page, 'compare-instances', { label: () => strings.tool, shapes: COMPARE, changes: false, shown, onClick: show })
     tool(api, page, 'compare-instances', {
       label: () => strings.tool,
       tip: () => strings.toolTip,
       shapes: COMPARE,
-      shown() {
-        const manager = page.manager()
-        return manager?.target.value.kind === 'instance' && instances().some(({ id }) => id !== manager.persistKey)
-      },
+      shown,
       onClick: show,
     })
   },

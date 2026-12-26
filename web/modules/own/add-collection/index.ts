@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { RequestError } from '../../../loader/src/public-api.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { addProject, fittingVersions } from '../../shared/add.ts'
+import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, kindsOf, likeButton, TOOLBAR } from '../../shared/add.ts'
 import { contentPage, loadersFor, type ContentManager, type Version } from '../../shared/content.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
@@ -12,7 +12,7 @@ import { words } from '../../shared/words.ts'
 import { collectionId, isCollection, isProject, type Collection } from './collection.ts'
 import { strings } from './strings.ts'
 
-type Manager = ContentManager & { types?: { value: string[] }; canAdd?: { value: boolean } }
+type Manager = ContentManager & { canAdd?: { value: boolean } }
 type State = 'here' | 'ready' | 'notYet' | 'otherLoader' | 'adding' | 'added' | 'notAdded'
 
 interface Line {
@@ -20,7 +20,7 @@ interface Line {
   name: string
   fit: { type: string; version: Version } | null
   otherLoader: boolean
-  run: 'adding' | 'added' | 'notAdded' | null
+  run: 'adding' | 'notAdded' | null
   ticked: boolean
   row: HTMLElement
   box: HTMLInputElement
@@ -28,7 +28,6 @@ interface Line {
 }
 
 const SHELVES: Shape[] = [['path', { d: 'm16 6 4 14M12 6v14M8 8v12M4 4v16' }]]
-const TOOLBAR = '.min-h-\\[42px\\]'
 const KIND: Record<State, string> = { here: '', ready: 'good', notYet: 'warn', otherLoader: 'warn', adding: '', added: 'good', notAdded: 'bad' }
 const ORDER: State[] = ['here', 'ready']
 
@@ -45,7 +44,7 @@ const content: StrategyHooks = {
       const instance = manager?.persistKey
       if (!manager || !instance) return
       const target = manager.target.value
-      const types = manager.types?.value ?? []
+      const types = kindsOf(manager)
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
       const user = api.user()
 
@@ -58,6 +57,7 @@ const content: StrategyHooks = {
       let step: { name: string; now: number; all: number } | null = null
       let result = ''
       let lastHindrance: string | null = null
+      const added = new Set<string>()
 
       const hindrance = (): string | null => {
         if (manager.canAdd?.value === false) return strings.locked
@@ -65,7 +65,7 @@ const content: StrategyHooks = {
         if (game?.playing?.value || game?.loading?.value) return strings.running
         return allItems(api, page) ? null : strings.packUnknown
       }
-      const stateOf = (line: Line, here: Set<string | undefined>): State => line.run ?? (here.has(line.id) ? 'here' : line.fit ? 'ready' : line.otherLoader ? 'otherLoader' : 'notYet')
+      const stateOf = (line: Line, here: Set<string | undefined>): State => (added.has(line.id) ? 'added' : (line.run ?? (here.has(line.id) ? 'here' : addingNow(instance)?.project === line.id ? 'adding' : line.fit ? 'ready' : line.otherLoader ? 'otherLoader' : 'notYet')))
       const inInstance = () => new Set((allItems(api, page) ?? manager.items.value).map((item) => item.project?.id))
       const canAdd = (state: State) => state === 'ready' || state === 'notAdded'
 
@@ -145,9 +145,10 @@ const content: StrategyHooks = {
           if (!isCollection(collection)) throw new TypeError('unexpected collection')
           const ids = new Set(collection.projects)
           const projects = (await api.publicApi.getMany<unknown>('/v3/projects', [...ids])).filter(isProject).filter((project) => project.project_types.some((type) => types.includes(type)) && !project.project_types.includes('modpack'))
+          const already = inInstance()
           const fits = new Map<string, NonNullable<Line['fit']>>()
           for (const type of types) {
-            const wanted = projects.filter((project) => !fits.has(project.id) && project.project_types.includes(type) && project.game_versions.includes(target.gameVersion)).map((project) => ({ project: project.id, type }))
+            const wanted = projects.filter((project) => !already.has(project.id) && !fits.has(project.id) && project.project_types.includes(type) && project.game_versions.includes(target.gameVersion)).map((project) => ({ project: project.id, type }))
             for (const [id, version] of await fittingVersions(api, wanted, target)) fits.set(id, { type, version })
           }
           if (!open || now !== turn) return
@@ -173,36 +174,42 @@ const content: StrategyHooks = {
       const add = async () => {
         const here = inInstance()
         const wanted = lines.filter((line) => line.ticked && canAdd(stateOf(line, here)))
-        if (step || hindrance() || !wanted.length) return
-        const added = new Set<string>()
-        for (const [i, line] of wanted.entries()) {
-          if (!open || hindrance()) break
-          if (!line.fit) continue
-          step = { name: line.name, now: i + 1, all: wanted.length }
-          line.run = 'adding'
-          draw()
-          line.row.scrollIntoView({ block: 'nearest' })
-          const good = await addProject(api, instance, { project: line.id, type: line.fit.type }, line.fit.version, added).catch((e: unknown) => {
-            report.lastError = message(e)
-            return false
-          })
-          line.run = good ? 'added' : 'notAdded'
-          for (const other of lines) if (added.has(other.id)) other.run = 'added'
-        }
+        const [first] = wanted
+        if (step || hindrance() || !first) return
+        const jobs = wanted.flatMap(({ id, fit }) => (fit ? [{ project: id, ...fit }] : []))
+        step = { name: first.name, now: 1, all: wanted.length }
+        draw()
+        await addProjects(api, instance, jobs, added, {
+          stopped: () => !open || !!hindrance(),
+          changed(project, state, e) {
+            const line = wanted.find(({ id }) => id === project)
+            if (!line) return
+            line.run = state === 'adding' ? 'adding' : state === 'failed' ? 'notAdded' : null
+            line.tag.title = state === 'failed' ? message(e) : ''
+            if (state === 'failed') report.lastError = message(e)
+            if (state === 'adding') step = { name: line.name, now: wanted.indexOf(line) + 1, all: wanted.length }
+            draw()
+            if (state === 'adding') line.row.scrollIntoView({ block: 'nearest' })
+          },
+        })
         step = null
-        const count = wanted.filter((line) => line.run === 'added').length
+        if (!open) return
+        const count = wanted.filter((line) => added.has(line.id)).length
         const names = wanted.filter((line) => line.run === 'notAdded').map((line) => line.name)
         result = names.length ? strings.doneExcept({ count, names: listed(names) }) : strings.done({ count })
         draw()
+        if (!app.element.contains(document.activeElement)) (main.hidden || main.disabled ? cancel : main).focus({ preventScroll: true })
       }
 
-      const app = openWindow(api, {
-        title: strings.title,
-        onClose() {
-          open = false
-          stop()
-        },
-      })
+      const app = aboveMessages(
+        openWindow(api, {
+          title: strings.title,
+          onClose() {
+            open = false
+            stop()
+          },
+        }),
+      )
       const cancel = button(words.cancel, app.close)
       const main = button('', () => void add(), 'main')
       const stop = api.onDomChange(() => {
@@ -252,6 +259,10 @@ const content: StrategyHooks = {
       app.body.classList.add('modranth-collection-body')
       app.body.append(el(document, 'div', { class: 'modranth-collection-head' }, [el(document, 'div', { class: 'modranth-line' }, [pick, form, counts]), hint, rest]), blank, list)
       app.footer.append(note, cancel, main)
+      void addingNow(instance)?.done.then((ids) => {
+        for (const id of ids) added.add(id)
+        draw()
+      })
       pick.hidden = true
       form.hidden = true
       if (user) {
@@ -273,18 +284,6 @@ const content: StrategyHooks = {
       const model = panel?.querySelector<HTMLElement>('[data-anchored-scroll-region] [role=menuitem]')
       return model?.parentElement?.parentElement ? { panel, model, around: model.parentElement, parent: model.parentElement.parentElement } : null
     }
-    const emptyButton = () => {
-      const area = spot()
-      const buttons = area && !area.querySelector(TOOLBAR) ? page.table()?.querySelectorAll<HTMLButtonElement>('.mt-6.flex-wrap>button') : null
-      return buttons?.length === 2 ? { model: buttons[0], next: buttons[1] } : null
-    }
-    const like = (model: HTMLElement, onClick: () => void): HTMLElement => {
-      const copy = model.cloneNode(false) as HTMLElement
-      copy.append(icon(document, 20, SHELVES), strings.title)
-      copy.addEventListener('click', onClick)
-      return copy
-    }
-
     api.island({
       id: 'add-collection-menu',
       place() {
@@ -296,25 +295,14 @@ const content: StrategyHooks = {
         if (!found) return
         element.className = found.around.className
         element.append(
-          like(found.model, () => {
+          likeButton(found.model, SHELVES, strings.title, () => {
             found.panel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
             api.after(0, show)
           }),
         )
       },
     })
-    api.island({
-      id: 'add-collection-empty',
-      key: () => String(emptyButton()?.model?.disabled),
-      place() {
-        const next = emptyButton()?.next
-        return next?.parentElement ? { parent: next.parentElement, before: next } : null
-      },
-      render(element) {
-        const model = emptyButton()?.model
-        if (model) element.append(like(model, show))
-      },
-    })
+    emptyButton(api, page, 'add-collection', { label: () => strings.title, shapes: SHELVES, changes: true, shown: () => true, onClick: show })
   },
   snapshot: () => ({ ...report }),
 }

@@ -34,11 +34,11 @@ export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
   const pack = api.contentQuery<Item[]>(['linkedModpackContent', manager.persistKey])
   const all = api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', manager.persistKey])?.contentItems
   const from = [kind, managed, instances, pack, all]
-  const known = merged.get(own)
-  if (known?.from.every((value, i) => value === from[i])) return known.items
-  const linked = managed || !Array.isArray(instances) || instances.some(({ id, link }) => id === manager.persistKey && link)
-  const complete = kind === 'instance' && linked && Array.isArray(pack) && (!managed || Array.isArray(all))
-  const items = complete ? [...new Map([...pack, ...(all ?? []), ...own].map((item) => [item.file_path ?? item.file_name, item])).values()] : managed ? null : own
+  const before = merged.get(own)
+  if (before?.from.every((value, i) => value === from[i])) return before.items
+  const linked = !Array.isArray(instances) || instances.some(({ id, link }) => id === manager.persistKey && link)
+  const known = kind === 'instance' ? (!linked || Array.isArray(pack)) && (!managed || Array.isArray(all)) : !managed
+  const items = !known ? null : linked || managed ? [...new Map([...(linked ? (pack ?? []) : []), ...(all ?? []), ...own].map((item) => [item.file_path ?? item.file_name, item])).values()] : own
   merged.set(own, { from, items })
   return items
 }

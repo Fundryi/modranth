@@ -1,23 +1,33 @@
-import type { ReadyApi } from '../../loader/src/api.ts'
-import { loadersFor, type Target, type Version } from './content.ts'
+import type { Island, ReadyApi } from '../../loader/src/api.ts'
+import { icon, type Shape } from '../../loader/src/ui/dom.ts'
+import { loadersFor, type ContentManager, type ContentPage, type Target, type Version } from './content.ts'
+import type { AppWindow } from './window.ts'
 
-export const INSTALL = 'plugin:instance|instance_install_project_with_dependencies'
+const INSTALL = 'plugin:instance|instance_install_project_with_dependencies'
 
 export interface Wanted {
   project: string
   type: string
 }
 
+export interface Job extends Wanted {
+  version: Version
+}
+
+export class InstallFailed extends Error {}
+
 interface InstanceEvent {
   event: string
   instance_id: string
   project_ids?: string[]
+  message?: string
 }
 
 interface AppEvents {
   on(type: 'instance', handler: (event: InstanceEvent) => void): () => void
 }
 
+export const TOOLBAR = '.min-h-\\[42px\\]'
 const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
 const PACK_LOADERS: Record<string, string[]> = { resourcepack: ['minecraft'], shader: ['iris', 'optifine', 'canvas', 'vanilla'] }
@@ -40,25 +50,28 @@ export async function fittingVersions(api: ReadyApi, wanted: Wanted[], target: T
   return best
 }
 
-export async function addProject(api: ReadyApi, instance: string, { project, type }: Wanted, version: Version, added = new Set<string>()): Promise<boolean> {
-  if (added.has(project)) return true
+const running = new Map<string, { project: string; done: Promise<string[]> }>()
+
+export const addingNow = (instance: string) => running.get(instance)
+
+async function install(api: ReadyApi, instance: string, { project, type, version }: Job): Promise<string[]> {
   const events = api.rootProvide<AppEvents>('modrinth:appEvents')
   if (typeof events?.on !== 'function') throw new Error('the events of the app are not reachable')
   let stop = () => {}
   let cancel = () => {}
-  const finished = new Promise<boolean>((resolve) => {
-    stop = api.onDispose(
-      events.on('instance', (event) => {
-        if (event.instance_id !== instance || event.project_ids?.[0] !== project) return
-        if (event.event === 'content_install_finished') {
-          for (const id of event.project_ids) added.add(id)
-          resolve(true)
-        }
-        if (event.event === 'content_install_failed') resolve(false)
-      }),
-    )
-    cancel = api.after(SLOWEST_MS, () => resolve(false))
+  const finished = new Promise<string[]>((resolve, reject) => {
+    const off = events.on('instance', (event) => {
+      if (event.instance_id !== instance || event.project_ids?.[0] !== project) return
+      if (event.event === 'content_install_finished') resolve(event.project_ids)
+      if (event.event === 'content_install_failed') reject(new InstallFailed(event.message))
+    })
+    stop = api.onDispose(() => {
+      off()
+      reject(new InstallFailed())
+    })
+    cancel = api.after(SLOWEST_MS, () => reject(new InstallFailed()))
   })
+  finished.catch(() => {})
   try {
     await api.appCommand(INSTALL, { instanceId: instance, request: { project_id: project, version_id: version.id, content_type: type } })
     return await finished
@@ -66,4 +79,63 @@ export async function addProject(api: ReadyApi, instance: string, { project, typ
     stop()
     cancel()
   }
+}
+
+export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void }): Promise<void> {
+  for (let job = jobs[0]; job; job = jobs[0]) {
+    for (let other = running.get(instance); other; other = running.get(instance)) for (const id of await other.done) added.add(id)
+    if (hooks.stopped()) break
+    const { project } = job
+    if (!added.has(project)) {
+      const work = install(api, instance, job)
+      running.set(instance, { project, done: work.catch(() => []).finally(() => running.delete(instance)) })
+      hooks.changed(project, 'adding')
+      try {
+        for (const id of await work) added.add(id)
+      } catch (e) {
+        hooks.changed(project, 'failed', e)
+      }
+    }
+    jobs.shift()
+    if (added.has(project)) hooks.changed(project, 'added')
+  }
+  jobs.length = 0
+}
+
+export const kindsOf = (manager: ContentManager & { types?: { value: string[] } }): string[] => manager.types?.value ?? []
+
+export function aboveMessages(app: AppWindow): AppWindow {
+  app.element.style.setProperty('--modranth-layer', '201')
+  return app
+}
+
+export function likeButton(model: HTMLElement, shapes: Shape[], label: string, onClick: () => void): HTMLElement {
+  const copy = model.cloneNode(false) as HTMLElement
+  copy.append(icon(document, 20, shapes), label)
+  copy.addEventListener('click', onClick)
+  return copy
+}
+
+export function emptyButton(api: ReadyApi, page: ContentPage, module: string, spec: { label(): string; shapes: Shape[]; changes: boolean; shown(): boolean; onClick(): void }): Island {
+  const find = () => {
+    if (page.manager()?.target.value.kind !== 'instance' || !spec.shown()) return null
+    const table = page.table()
+    const buttons = table?.parentElement?.querySelector(TOOLBAR) ? null : table?.querySelectorAll<HTMLButtonElement>('.mt-6.flex-wrap>button')
+    return buttons?.length === 2 ? { model: buttons[0], next: buttons[1] } : null
+  }
+  return api.island({
+    id: `${module}-empty`,
+    key: () => String(find()?.model?.disabled),
+    place() {
+      const next = find()?.next
+      return next?.parentElement ? { parent: next.parentElement, before: next } : null
+    },
+    render(element) {
+      const model = find()?.model
+      if (!model) return
+      const button = likeButton(model, spec.shapes, spec.label(), spec.onClick)
+      if (!spec.changes) button.removeAttribute('disabled')
+      element.append(button)
+    },
+  })
 }
