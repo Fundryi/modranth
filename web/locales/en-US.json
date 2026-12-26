@@ -291,6 +291,7 @@
   "discover-memory.about.what": "Keeps filters, sorting and “Hide already installed” when you change the tab or come back. “Back” returns to the same place in the list.",
   "discover-memory.about.where": "In Discover",
   "discover-memory.about.words": "remember filter sort scroll position back hide installed",
+  "discover-memory.clear": "Clear filters",
   "feature.appChanged": "This version of the Modrinth App changed something this feature needs",
   "feature.appChangedText": "So it stays off, and the app looks as Modrinth ships it here. A newer version of Modranth usually brings the fix. With automatic updates on, it arrives by itself.",
   "feature.details": "Details",
