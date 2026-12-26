@@ -145,9 +145,9 @@
     ['n1', 'Ten modpacks for long evenings', 'Our picks for the holidays.', 'December 11, 2026'],
   ]
   const mods = [
-    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago', 'n1'],
-    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago', 'n0'],
-    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago', 'i-build'],
+    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago', 'n1', ['i-sky', 'i-winter']],
+    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago', 'n0', ['i-lantern']],
+    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago', 'i-build', ['n0', 'i-test']],
     ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago', 'i-deep'],
   ]
   const found = [
@@ -233,7 +233,7 @@
 <div class="page" data-page="discover">
   <div class="tabs kinds"><span>Modpacks</span><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
   <div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="ghost ball looks">${icon('lines')}${icon('grid')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
-  <div class="mods">${mods.map(([p, name, by, text, tags, downloads, follows, time, shot]) => `<div class="mod">${plate}<span class="shot">${image(`${shot}.webp`)}</span>${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}</div>
+  <div class="mods">${mods.map(([p, name, by, text, tags, downloads, follows, time, shot, more]) => `<div class="mod">${plate}<span class="shot">${image(`${shot}.webp`)}${more ? `<button type="button" aria-label="Previous picture" disabled>${icon('left', 16)}</button><button type="button" aria-label="Next picture">${icon('right', 16)}</button><span class="where">${[shot, ...more].map((_, n) => `<i${n ? '' : ' class="now"'}></i>`).join('')}</span>` : ''}</span>${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}</div>
 </div>`
 
   const project = () => `
@@ -1259,6 +1259,23 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     find('.turn-on').addEventListener('click', fix)
     find('.ignore').addEventListener('click', () => settleLine(() => (ignored = true)))
     for (const part of all('[data-tip]')) part.addEventListener('click', () => hint(part.dataset.tip))
+    mods.forEach(([, , , , , , , , first, more], n) => {
+      if (!more) return
+      const shot = all('.shot')[n]
+      const names = [first, ...more]
+      const [back, on] = shot.querySelectorAll('button')
+      let at = 0
+      const go = (by) => {
+        at += by
+        shot.querySelector('img').src = picture(`${names[at]}.webp`)
+        back.disabled = at === 0
+        on.disabled = at === names.length - 1
+        shot.classList.toggle('moved', at > 0)
+        shot.querySelectorAll('.where i').forEach((mark, k) => mark.classList.toggle('now', k === at))
+      }
+      back.addEventListener('click', () => go(-1))
+      on.addEventListener('click', () => go(1))
+    })
     find('.looks').addEventListener('click', () => {
       const next = !box.dataset.pictures
       if (element.dataset.crop) cut(() => {

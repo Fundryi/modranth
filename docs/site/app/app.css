@@ -1271,6 +1271,7 @@
 
 .mapp .shot {
   inset: 1px 1px auto;
+  z-index: 1;
   height: var(--shot);
   overflow: hidden;
   border-bottom: 1px solid var(--s4);
@@ -1281,6 +1282,94 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.mapp .shot button {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s3);
+  box-shadow: 0 0 0 1px var(--s5);
+  color: var(--t1);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease-out;
+}
+
+.mapp .shot button + button {
+  left: auto;
+  right: 8px;
+}
+
+.mapp .shot button:disabled {
+  visibility: hidden;
+}
+
+.mapp .shot button::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.mapp .where {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  display: flex;
+  gap: 3px;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background: var(--s3);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+
+.mapp .where i {
+  width: 5px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--t3) 50%, transparent);
+}
+
+.mapp .where .now {
+  width: 12px;
+  background: var(--t1);
+}
+
+.mapp .shot.moved .where,
+.mapp .shot button:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .mapp .mod:hover .shot :is(button, .where) {
+    opacity: 1;
+  }
+
+  .mapp .shot button:hover {
+    background: var(--s4);
+  }
+}
+
+@media (hover: none) {
+  .mapp .shot :is(button, .where) {
+    opacity: 1;
+  }
+
+  .mapp .shot button::before {
+    inset: -24px;
+  }
 }
 
 .mapp .window[data-pictures] .mods {
