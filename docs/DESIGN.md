@@ -105,6 +105,10 @@ A strategy has an `id`, its `anchors`, an optional `stylesheet`, and flags: `use
 
 ### Texts and picture
 
+Every text a person sees or hears can be translated. A module writes its English in `strings.ts` with `defineTexts` from `web/loader/src/texts.ts`, in the ICU format the app uses too: `{name}`, `{count, plural, one {# mod} other {# mods}}`. One sentence is one text, so a translator can change the order of the words. `.parts()` gives the pieces for a line with bold names in it.
+
+The build collects all English texts in `web/locales/en-US.json` and packs the other files of that folder into the script. It stops when a translation lacks a placeholder or cannot be read. Modranth follows the language of the app, also while it runs: islands are drawn again, so read a text in `render` and not at the start. A missing text stays English. Reports and log lines are always English.
+
 `about.json` has `short` (the name in the list), `what` (what the feature does), `where` (where in the app you see it), `network` (what it loads from the internet, or `null`), `login` (`true` if it needs a Modrinth login; the page then says so while nobody is signed in) and `words` (more words for the search). `inText` is optional: the name inside a sentence.
 
 `preview.svg` has `viewBox="0 0 720 280"` and two groups, `<id>-with` and `<id>-without`; the page shows one of them. Every `id` in it starts with the module name, because all pictures share one page. Its colors are listed as `PICTURE_COLOURS` in `web/build.ts`. Only plain shapes are allowed: no scripts, styles, classes, animations or embedded images. The pictures of the starting points are in `web/loader/pictures`.

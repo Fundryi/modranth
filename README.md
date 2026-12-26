@@ -313,7 +313,7 @@ Tested with the Modrinth App 0.25.0 and 0.25.1, on Linux on ARM only with 0.25.1
 
 ## Contributing
 
-Bug reports, fixes and new features are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to build Modranth and try a change in a few minutes, and [docs/DESIGN.md](docs/DESIGN.md) how it works inside.
+Bug reports, fixes, new features and translations are welcome. You can [translate Modranth](CONTRIBUTING.md#translate) right in the browser, without programming. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to build Modranth and try a change in a few minutes, and [docs/DESIGN.md](docs/DESIGN.md) how it works inside.
 
 ## Credits and license
 

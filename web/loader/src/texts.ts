@@ -24,7 +24,7 @@ export const allEnglish = (): ReadonlyMap<string, string> => english
 
 const closest = (wanted: string): string => {
   const codes = Object.keys(languages)
-  const base = (code: string) => code.toLowerCase().split('-')[0]
+  const base = (code: string) => (code.startsWith('zh') ? code : code.split('-')[0])
   return codes.find((code) => code.toLowerCase() === wanted.toLowerCase()) ?? codes.find((code) => base(code) === base(wanted)) ?? ENGLISH
 }
 

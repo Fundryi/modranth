@@ -11,6 +11,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `web/modules/own/` | Features written for Modranth, one folder each |
 | `web/modules/extras/` | Features taken over from [modrinth-extras](https://github.com/creeperkatze/modrinth-extras), one folder each |
 | `web/modules/shared/` | Small helpers for both |
+| `web/locales/` | The texts, one file per language |
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
@@ -20,6 +21,28 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `docs/site/` | [The website](https://modranth.fundryi.de/), plain HTML and CSS |
 
 Building creates more folders: `release/` with the finished program, and `target/`, `web/node_modules/` and `web/dist/`. Git ignores them, and you can delete them at any time.
+
+## Translate
+
+You don't have to program for this. Every language is one file in [`web/locales`](web/locales), named the way the Modrinth App names it: `de-DE.json`, `fr-FR.json`, `pt-BR.json`. Modranth uses the language you picked in the app. What is not translated stays English.
+
+1. Is there a file for your language? Open it on GitHub and click the pencil. If not, copy everything from [`en-US.json`](web/locales/en-US.json) and make a new file with it. GitHub does the fork for you.
+2. Translate the text on the right side of each line. The left side stays as it is.
+3. Leave out what you are not sure about. A line that is missing is shown in English, so half a translation is fine too.
+4. Open a pull request. You can do all of it in the browser.
+
+Parts in `{ }` are filled in by Modranth. Keep their names, you can put them anywhere in the sentence:
+
+```json
+"mod-notes.writeOn": "Schreib eine Notiz zu {title}",
+"update-history.happened": "{count, plural, one {# Projekt} other {# Projekte}} aktualisiert"
+```
+
+`#` is the number. If your language has more forms than one and other, add them (`few`, `many`), and always keep `other`. Don't change the names of mods, "Modranth" and "Modrinth", and keep a button about as short as the English one.
+
+`en-US.json` is made by the build from the texts in the code. To change an English text, change it there.
+
+To see your translation in the app, [build the script](#change-a-feature). `npm run build` also says how much is translated and which line has a mistake.
 
 ## Change a feature
 
