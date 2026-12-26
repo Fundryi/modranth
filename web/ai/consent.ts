@@ -4,6 +4,7 @@ export interface Consent {
   allow(about: { id: string; name: string }): Promise<void>
 }
 
+export const MODRANTH = 'modranth'
 const NO_LASTS_MS = 5 * 60 * 1000
 
 export function createConsent(ask: AskUser, asks: () => boolean): Consent {
@@ -14,7 +15,7 @@ export function createConsent(ask: AskUser, asks: () => boolean): Consent {
     async allow({ id, name }) {
       if (!asks() || allowed.has(id)) return
       if (Date.now() - (refused.get(id) ?? -Infinity) < NO_LASTS_MS) throw new Refusal('REFUSED', `The user said no for "${name}". Do not ask again unless the user tells you to.`)
-      const question = open.get(id) ?? ask({ id, name }).finally(() => open.delete(id))
+      const question = open.get(id) ?? ask(id === MODRANTH ? MODRANTH : { id, name }).finally(() => open.delete(id))
       open.set(id, question)
       const answer = await question
       if (answer === 'yes') allowed.add(id)

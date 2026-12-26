@@ -274,7 +274,6 @@ function run(win: Window, rawFacts: unknown): void {
     facts: rawFacts,
     versions: { modranth: BUNDLE_VERSION, app: facts.appVersion, os: facts.os },
     store,
-    ask: async () => 'no',
     api: () => services && createReadyApi(services, aiOwner),
     features: {
       list: () => actions.model().modules.map(({ id, title, on, run }) => ({ id, name: title, on, working: run.kind === 'active' })),
@@ -298,6 +297,7 @@ function run(win: Window, rawFacts: unknown): void {
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: updates,
+    ai: ai?.helper ?? null,
     updatedTo: updated,
     openLink,
     os: facts.os,

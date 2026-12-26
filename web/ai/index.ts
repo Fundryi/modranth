@@ -1,6 +1,6 @@
 import type { ModuleManifest, ReadyApi } from '../loader/src/api.ts'
 import type { Store } from '../loader/src/settings.ts'
-import type { AiHelper, AskUser, Hand } from './api.ts'
+import type { AiHelper, Hand } from './api.ts'
 import { connectApp, keep, MODULE, readStored } from './app.ts'
 import { bisectHands } from './bisect.ts'
 import { openBridge } from './bridge.ts'
@@ -12,6 +12,7 @@ import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
 import { logHands } from './logs.ts'
 import { modHands, putBack } from './mods.ts'
+import { createAsk } from './ui/ask.ts'
 
 export interface AiSpec {
   win: Window
@@ -19,7 +20,6 @@ export interface AiSpec {
   versions: { modranth: string; app: string; os: string }
   store: Store
   features: Features
-  ask: AskUser
   api(): ReadyApi | null
 }
 
@@ -32,13 +32,13 @@ export const aiManifest: ModuleManifest = { id: MODULE, title: 'AI helper', desc
 
 const ASKS = 'asks'
 
-export function startAi({ win, facts, versions, store, features, ask, api }: AiSpec): Ai | null {
+export function startAi({ win, facts, versions, store, features, api }: AiSpec): Ai | null {
   const listeners = new Set<() => void>()
   const told = () => {
     for (const fn of listeners) fn()
   }
   const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
-  const app = connectApp(win, store, createConsent(ask, asks), api, told)
+  const app = connectApp(win, store, createConsent(createAsk(win), asks), api, told)
   const hands: Record<string, Hand> = {
     hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
     ...instanceHands(app),
