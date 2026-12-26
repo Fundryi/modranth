@@ -1,4 +1,4 @@
-import type { ReadyApi } from '../../loader/src/api.ts'
+import type { PublicApi, ReadyApi } from '../../loader/src/api.ts'
 
 export interface Item {
   id: string
@@ -79,6 +79,8 @@ const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
 export const TABLE = '.app-viewport .flex.flex-col.gap-4>[role=table]'
+const EMPTY_LIST = '.app-viewport .flex.flex-col.gap-4>.mx-auto.max-w-\\[448px\\]'
+const FRESH_MS = 5 * 60 * 1000
 
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
 
@@ -86,38 +88,47 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
   let table: Element | null = null
   let manager: ContentManager | null = null
   let indexed: Item[] | null = null
-  let byId = new Map<string, Item>()
+  let known = new Map<string, Item>()
 
   const forget = () => {
     table = null
     if (!manager) return
     manager = null
     indexed = null
-    byId = new Map()
+    known = new Map()
     hooks.leave?.()
   }
   const current = (): ContentManager | null => {
-    if (!table?.isConnected || !table.matches(TABLE)) table = document.querySelector(TABLE)
-    if (!table) {
+    if (manager && table?.isConnected) return manager
+    const place = document.querySelector(TABLE) ?? (api.route().path.startsWith('/instance/') ? document.querySelector(EMPTY_LIST) : null)
+    const found = place ? api.componentProvide<ContentManager>(MANAGER) : undefined
+    if (!usable(found)) {
       forget()
       return null
     }
-    if (manager) return manager
-    const found = api.componentProvide<ContentManager>(MANAGER)
-    if (!usable(found)) return null
-    manager = found
-    hooks.arrive?.(found)
+    if (found !== manager) {
+      forget()
+      manager = found
+      table = place
+      hooks.arrive?.(found)
+    }
+    table = place
     return found
   }
   const items = () => current()?.items.value ?? NONE
   const index = (all: Item[]) => {
     if (all !== indexed) {
       indexed = all
-      byId = new Map(all.map((entry) => [entry.id, entry]))
+      known = new Map(all.map((entry) => [entry.id, entry]))
     }
-    return byId
+    return known
   }
-  api.onRoute(forget)
+  let path = api.route().path
+  api.onRoute((route) => {
+    if (route.path === path) return
+    path = route.path
+    forget()
+  })
   api.onDispose(forget)
   return {
     manager: current,
@@ -125,10 +136,10 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     items,
     item: (id) => index(items()).get(id),
     rows() {
-      const known = index(items())
+      const listed = index(items())
       if (!table) return []
       return [...table.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
-        const item = known.get(row.dataset.contentCardItem ?? '')
+        const item = listed.get(row.dataset.contentCardItem ?? '')
         const title = item && row.querySelector<HTMLAnchorElement>('a[href*="/project/"]')
         return item && title ? [{ row, item, title }] : []
       })
@@ -167,9 +178,26 @@ export function onUpdates(manager: ContentManager, listener: UpdateListener): ()
   return () => known.delete(listener)
 }
 
-export async function loadVersions(api: ReadyApi, ids: Iterable<string>, changelog = false): Promise<Map<string, Version>> {
-  const found = await api.publicApi.getMany<Version>(`/v2/versions${changelog ? '' : '?include_changelog=false'}`, [...new Set(ids)].sort())
-  return new Map(found.filter((version) => Array.isArray(version.game_versions) && Array.isArray(version.loaders)).map((version) => [version.id, version]))
+const byId = (versions: Version[]) => new Map(versions.filter((version) => Array.isArray(version.game_versions) && Array.isArray(version.loaders)).map((version) => [version.id, version]))
+
+const kept = new WeakMap<PublicApi, Map<string, { at: number; version: Promise<Version | undefined> }>>()
+
+export async function loadVersions({ publicApi }: ReadyApi, ids: Iterable<string>, changelog = false): Promise<Map<string, Version>> {
+  const wanted = [...new Set(ids)].sort()
+  if (changelog) return byId(await publicApi.getMany<Version>('/v2/versions', wanted))
+  const known = kept.get(publicApi) ?? new Map<string, { at: number; version: Promise<Version | undefined> }>()
+  kept.set(publicApi, known)
+  for (const [id, { at }] of known) if (Date.now() - at > FRESH_MS) known.delete(id)
+  const unknown = wanted.filter((id) => !known.has(id))
+  if (unknown.length) {
+    const answer = publicApi.getMany<Version>('/v2/versions?include_changelog=false', unknown).then(byId)
+    for (const id of unknown) known.set(id, { at: Date.now(), version: answer.then((versions) => versions.get(id)) })
+    answer.catch(() => {
+      for (const id of unknown) known.delete(id)
+    })
+  }
+  const versions = await Promise.all(wanted.map((id) => known.get(id)?.version))
+  return new Map(versions.flatMap((version) => (version ? [[version.id, version]] : [])))
 }
 
 const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }

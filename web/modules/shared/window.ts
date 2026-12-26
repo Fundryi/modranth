@@ -69,7 +69,10 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
       ;(event.shiftKey ? stops.at(-1) : stops[0])?.focus()
     }
   }
-  const stopRoute = api.onRoute(() => close())
+  const { path } = api.route()
+  const stopRoute = api.onRoute((route) => {
+    if (route.path !== path) close()
+  })
   const close = api.onDispose(() => {
     if (!open) return
     open = false
