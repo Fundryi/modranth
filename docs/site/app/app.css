@@ -2897,7 +2897,7 @@
 }
 .mapp .chosen {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 .mapp .chosen .tool {
   justify-content: center;
