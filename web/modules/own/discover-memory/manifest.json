@@ -17,6 +17,11 @@
         {
           "kind": "route",
           "path": "/browse/:projectType"
+        },
+        {
+          "kind": "text",
+          "value": "browseManagerContext",
+          "chunk": "BrowsePage"
         }
       ]
     }

@@ -166,7 +166,7 @@ export interface ReadyApi extends StartApi {
   rootProvide<T>(key: string): T | undefined
   t(id: string): string
   router: {
-    beforeEach(guard: (to: { path: string }) => string | void): () => void
+    beforeEach(guard: (to: { path: string; fullPath: string }) => string | void): () => void
     replace(path: string): void
   }
   queryListLength(key: readonly unknown[], field: string): number | null

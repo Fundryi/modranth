@@ -193,7 +193,7 @@ interface GlobalProperties {
   $t?: (id: string) => unknown
   $router?: {
     replace(path: string): Promise<unknown>
-    beforeEach(guard: (to: { path: string }) => unknown): () => void
+    beforeEach(guard: (to: { path: string; fullPath: string }) => unknown): () => void
     afterEach(fn: () => void): () => void
     push(target: RouteTarget): Promise<unknown>
     getRoutes(): Array<{ path: string; name?: unknown }>
@@ -425,7 +425,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
         const remove = router.beforeEach((to) => {
           if (!live) return undefined
           try {
-            const target = guard({ path: to.path })
+            const target = guard({ path: to.path, fullPath: to.fullPath })
             return typeof target === 'string' ? target : undefined
           } catch {
             return undefined
