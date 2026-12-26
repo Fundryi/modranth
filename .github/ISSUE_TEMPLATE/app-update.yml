@@ -51,6 +51,7 @@ body:
         - Follow and save from the Discover page
         - Quick search
         - Snowfall
+        - AI helper
         - All of them
     validations:
       required: true

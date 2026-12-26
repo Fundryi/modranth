@@ -16,6 +16,7 @@ A security problem in any of these belongs in a private report:
 - the update: how a new version is found, downloaded, checked and put in place
 - the library that is loaded into the app (`pdh.dll` on Windows, `libmodranth.so` on Linux, `libmodranth.dylib` on macOS)
 - the script `modranth.js` and its features, for example when text from a project page is run as code, or when something gets at your Modrinth login
+- the AI helper: when a web page, another computer or another user of your computer can use it, when it starts or changes something without the question in the app, when it does more than you said yes to, or when login data or your names get out through a log
 
 A feature that stopped working after an app update is a [normal issue](https://github.com/Fundryi/modranth/issues/new/choose). Problems in the Modrinth App itself, without Modranth, belong to [Modrinth](https://modrinth.com/legal/security).
 
@@ -37,7 +38,7 @@ If the app is in the Applications folder of the Mac, all its users share it, so 
 
 **Rights.** Modranth works for your user only and needs no administrator rights. If you start it as administrator on Windows, or as root on Linux and macOS, it says so and changes nothing. If you have set the Modrinth App itself to run as administrator, the daily update of Modranth gives these rights up before it starts. If User Account Control is switched off in Windows, every program has these rights, and Modranth runs with them too. On macOS you have to allow Modranth to change other apps (System Settings, Privacy & Security, App Management). macOS has no permission for a single app, so this one covers all your apps. Modranth changes only the Modrinth App. You can switch it off after the install, but then Modranth cannot get back in after an update of the app, and you need it again to repair or uninstall.
 
-**Background.** There is no service, no scheduled task and nothing in autostart. The update check starts with the app and ends by itself.
+**Background.** There is no service, no scheduled task and nothing in autostart. The update check starts with the app and ends by itself. If you connect an AI program to the AI helper, that program starts `modranth mcp`, which ends together with it.
 
 **Log.** Each start of the app adds a few lines to `hook.log` in Modranth's folder: times, version numbers, the paths of the app and of the system's web view, and details for finding a fault, such as process numbers, memory addresses and error codes. A path can contain your user name. The file is not sent anywhere.
 
@@ -45,7 +46,7 @@ If the app is in the Applications folder of the Mac, all its users share it, so 
 
 ## What it does in the app
 
-If you install it with "Default", 33 of the 36 features are on. Themes, Quick search and Snowfall are off. "Default, with ads" leaves "Remove ads" off too, and "Everything off" starts with none.
+If you install it with "Default", 33 of the 36 features are on. Themes, Quick search and Snowfall are off. "Default, with ads" leaves "Remove ads" off too, and "Everything off" starts with none. The AI helper is off with all three.
 
 **Your Modrinth account.** Two features need your login, and both are on with "Default": "Notification bell" and "Follow and save from the Discover page". They work through the app's own login. The bell loads your notifications by itself when you are logged in. Your account changes only when you click: "Mark as read", follow, or save to a collection. "Add a whole collection" also works without a login. If you are logged in, it loads the list of your collections when you open it, and changes nothing in them.
 
@@ -53,12 +54,21 @@ If you install it with "Default", 33 of the 36 features are on. Themes, Quick se
 
 **Copied logs.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. The text goes to your clipboard and is not uploaded. A mod can write anything into a log, so look over it before you post it.
 
-**Your worlds and the app's database.** Modranth does not touch them. Missing or older mods can still damage a world when you play it, so the crash finder and going back tell you to use a copy or make a backup.
+**Your worlds and the app's database.** Modranth does not touch them. Missing or older mods can still damage a world when you play it, so the crash finder and going back tell you to use a copy or make a backup. The same is true for mods an AI changed.
+
+**The AI helper.** While you have it switched on, an AI program on your computer can use it. Only you can switch it on, in the app: Modranth has no command for it.
+
+- **The way in** is a pipe on Windows and a socket on Linux and macOS, not a network port. It is open only while the app runs and the helper is on. Other users of your computer cannot open it, and whoever connects needs a secret that is new each time it opens. It is in the folder `ai` in Modranth's folder.
+- **It can read** your instances with their mods, and the logs and crash reports of the game. It asks nobody for that. It can also open the Modrinth App when it is closed.
+- **After your yes in the app** it can start the game, close a game it started, and turn on, turn off, add, update and remove mods. The yes counts for one instance until you close the app. Switching features of Modranth on and off has a question of its own. After a no it cannot ask about the same thing for five minutes. If you switch off "Ask before an AI starts or changes an instance", it does all of this without a question.
+- **It cannot** sign in or out, see your accounts, open the app's database, change worlds or delete instances.
+- **Logs** go through the same replacing of names, login data and IP addresses as copied logs, with the same limits. Modranth gives the text to your AI program and uploads nothing. The AI program may send it to the company behind it.
+- **Text written by strangers.** Logs and descriptions of mods can hold sentences that try to give the AI orders. Modranth tells the AI to treat them as data, but cannot make sure that it does. The question in the app and "Put back" are there for that case too.
 
 ## What goes over the network
 
 - **GitHub:** once a day, when you start the app, Modranth asks for the number of its newest version. GitHub sees your IP address, the time and the name "modranth", nothing about you, your computer or the app. If there is a newer version, it is downloaded from there. You can switch this off on the Modranth page or in the Modranth window. The window also looks when you open it.
-- **Modrinth:** some features load project data and pictures. What you type into Quick search is sent to Modrinth to search. Every feature on the Modranth page says what it loads.
+- **Modrinth:** some features load project data and pictures. What you type into Quick search is sent to Modrinth to search, and so is what an AI searches for through the AI helper. Every feature on the Modranth page says what it loads.
 - **Other websites** open in your browser, and only when you click a link.
 
 There is no telemetry.
@@ -72,7 +82,7 @@ Modranth installs updates by itself. If you would rather decide each time, switc
 ## What you have to trust
 
 - `modranth.js` runs inside the app's page, so it could reach whatever that page can reach, including your login. Modranth's own code keeps its features away from the login, but nothing in the system enforces that.
-- Any program that runs as your user can replace the files in Modranth's folder, and the app would load the replacement.
+- Any program that runs as your user can replace the files in Modranth's folder, and the app would load the replacement. Such a program could also switch the AI helper on and use it. The secret keeps out other users, not your own programs.
 - On macOS, permissions you give the Modrinth App, for example for the microphone or a folder, also count for what is loaded into it: Modranth, and whatever replaces Modranth's library. With Modranth's local signature, another program that signs itself with the app's identifier may count as the app too. The app as Modrinth ships it also allows other libraries to be loaded, so some of this may be possible without Modranth. The permission to change other apps, which you may give Modranth, is tied to its name in the same way. We have not tested any of this.
 - An update can change everything Modranth does, and it comes from whoever controls the project's GitHub account.
 - The programs are not signed with a paid certificate, so Windows and macOS cannot tell you who made them.

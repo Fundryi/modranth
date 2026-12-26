@@ -20,7 +20,7 @@ Not made by Modrinth.
 [![Release](https://img.shields.io/github/v/release/Fundryi/modranth)](https://github.com/Fundryi/modranth/releases/latest)
 [![License](https://img.shields.io/github/license/Fundryi/modranth)](LICENSE)
 
-[Website](https://modranth.fundryi.de/) · [Keep the ads?](#you-can-keep-the-ads) · [Install](#install) · [Features](#features) · [Is it safe?](#is-it-safe) · [FAQ](#faq)
+[Website](https://modranth.fundryi.de/) · [Keep the ads?](#you-can-keep-the-ads) · [Install](#install) · [Features](#features) · [AI helper](#let-an-ai-help) · [Is it safe?](#is-it-safe) · [FAQ](#faq)
 
 </div>
 
@@ -234,11 +234,32 @@ These two need a Modrinth login.
 
 ![Quick search with results](docs/images/search.webp)
 
+## Let an AI help
+
+Your game crashes and you don't know why? Tell the AI program on your computer, for example Claude, Codex or Cursor: "My game crashes, can you help me?" With the AI helper of Modranth it can:
+
+- **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
+- **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again.
+- **Fix your mods.** It turns mods on or off, and adds, updates or removes them. **Put back** undoes all of that.
+- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left. Then your mods are back as they were.
+
+The AI helper is off until you switch it on:
+
+1. In the app, click the Modranth button and go to **Modranth itself**. Under "AI helper", switch on **Let an AI program help**.
+2. Click **Copy text for your AI** and paste it into your AI program. The text tells it how to connect. If that does not work, pick your program below the button and do what it says there.
+3. Leave the Modrinth App open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.
+
+**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Looking needs no question: the AI sees your instances, mods and logs, never your accounts. You can switch the question off in the same place.
+
+**What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances and mods, and parts of your logs. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in the logs where it recognizes them.
+
+An AI can be wrong. Before you play a world you care about with changed mods, make a backup of it.
+
 ## Is it safe?
 
 Modranth loads its own code into an app that knows your login, so you should ask.
 
-**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself.
+**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself. If you connect an AI program, that program starts `modranth mcp`, which ends together with it.
 
 **On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
@@ -254,13 +275,15 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Unfreeze with one click** unfreezes that one project.
 - **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
+If you switch on the [AI helper](#let-an-ai-help), an AI program can start your game and change your mods too, after you said yes in the app. It can also switch features of Modranth on and off, after a question of its own.
+
 Modranth uses the app's own functions for all of it. Your notes and the history of updates stay on your computer.
 
 **What is in a copied log.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. Nothing is uploaded. Still, look over a log before you post it.
 
 **What it never touches.** Your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the AI helper. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
@@ -291,6 +314,8 @@ When the **Modrinth App** updates itself, you don't have to do anything. Modrant
 | `modranth safe-start on` | Start the app without Modranth; `off` brings it back |
 | `modranth auto-update off` | Stop Modranth from updating itself; `on` allows it again |
 | `modranth status` | Show versions and the state of every part |
+| `modranth ai` | List what an AI program can do in a terminal, with the [AI helper](#let-an-ai-help) switched on |
+| `modranth mcp` | The same for AI programs that use MCP. They start it themselves |
 
 `modranth --help` shows the rest. If Linux does not know the command yet, log out and in again once. On macOS there is no short command: type `~/Library/Application\ Support/modranth/Modranth.app/Contents/MacOS/modranth` instead of `modranth`.
 

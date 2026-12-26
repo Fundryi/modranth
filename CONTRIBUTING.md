@@ -13,6 +13,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `web/modules/shared/` | Small helpers for both |
 | `web/locales/` | The texts, one file per language |
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
+| `web/ai/` | The AI helper in the app: answers an AI program and asks the user first |
+| `crates/ai/` | The AI helper outside the app: the tools an AI program sees, and the crash reader |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
@@ -81,6 +83,32 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
 
 `npm run build` checks all this and tells you what is wrong or missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
 
+## Work on the AI helper
+
+[The design document](docs/DESIGN.md#the-ai-helper) shows how its parts talk to each other. To try it, you don't need an AI:
+
+1. Open the Modrinth App with Modranth. On the Modranth page, under "Modranth itself", switch on **Let an AI program help**.
+2. Ask in a terminal what an AI would ask. The answers are JSON:
+
+   ```sh
+   modranth ai
+   modranth ai list_instances
+   modranth ai diagnose_crash --help
+   modranth ai diagnose_crash instance="My instance"
+   ```
+
+3. Try changes in an instance you can lose. Without `apply=true`, `manage_mods` only says what it would do.
+
+If you changed `web/ai`, build and copy the script [as for a feature](#change-a-feature). If you changed `crates/ai`, write `cargo run -p modranth-cli -- ai` instead of `modranth ai`.
+
+### Add a cause of a crash
+
+The crash reader looks for known lines in the logs. They are in JSON files, so you don't need to know Rust, only to have it installed. [The guide next to them](crates/ai/src/crash/patterns/README.md) explains every field.
+
+1. Add an entry to the file it belongs to in `crates/ai/src/crash/patterns/`.
+2. Run `cargo test -p modranth-ai`. It says when something in the entry does not fit.
+3. Try it with a real crash, and paste the lines it is made for into the pull request. Take names, login data and IP addresses out first.
+
 ## Build the program
 
 You need [Rust](https://rustup.rs) (stable, 1.88 or newer), [Node.js](https://nodejs.org) and the tools of your system. The first build takes a few minutes.
@@ -131,6 +159,7 @@ npm run check --prefix web
 npm test --prefix web
 cargo fmt --check
 cargo test -p modranth-cli
+cargo test -p modranth-ai
 python scripts/check-private.py
 ```
 
@@ -147,5 +176,5 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data without a click, fakes an account state or stays running in the background.
+- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The AI helper needs a yes to its question in the app instead of a click, unless the user switched the question off.
 - No files, logos or code of the Modrinth App in this repository.

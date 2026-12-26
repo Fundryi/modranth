@@ -2,6 +2,16 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **Let an AI help when your game crashes.** An AI program on your computer, for example Claude, Codex or Cursor, can read the logs, tell you the cause, start the game to test it, and fix your mods.
+- **Off until you switch it on.** It is on the Modranth page, under "Modranth itself". Click "Copy text for your AI" and paste it into your AI program to connect it.
+- **The app asks you first.** Before an AI starts or changes an instance, you say yes or no in the app. Your yes counts for that instance until you close the app.
+- **Put back.** One click undoes what an AI changed in the mods of an instance.
+- **Modranth uploads nothing.** Your AI program may send what it reads to the company behind it. Modranth replaces login data, your names and IP addresses in the logs where it recognizes them.
+
 ## 1.4.0
 
 Released: 2026-12-26

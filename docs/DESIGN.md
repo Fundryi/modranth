@@ -15,18 +15,19 @@ Modrinth App starts ──> hook ──adds modranth.js──> page
 | Loader | `web/loader` | Settings, checks after an app update, notice, the Modranth page, the API for modules |
 | Modules | `web/modules` | One feature each, with its own switch |
 | Installer | `crates/cli` | Places the files, updates them and removes them again |
+| AI helper | `web/ai`, `crates/ai`, and a door in the hook | Lets an AI program on this computer read the logs, start the game and change mods. Off by default, see [below](#the-ai-helper) |
 
 Three rules hold everywhere:
 
 - **Fail closed.** When something in the app is not as expected, that part switches itself off and the app runs as shipped.
-- **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update.
-- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
+- **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update. With the AI helper there is one process more, `modranth mcp`: an AI program starts it, and it ends with that program.
+- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The AI helper changes the mods of an instance and starts its game in the same way, but after a yes to a question in the app instead of a click, or without the question if the user switched it off. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
 
 ## The hook
 
 "Our folder" below is `%LOCALAPPDATA%\modranth`, `~/.local/share/modranth` or `~/Library/Application Support/modranth`.
 
-The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, and whether automatic updates are on. It only takes a script of its own version; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
+The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, whether automatic updates are on, whether the AI helper is on, and the path of our program. It only takes a script of its own version; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
 
 **Windows.** The hook is a DLL named `pdh.dll` in the app's folder. The app uses the system DLL of that name, and Windows looks in the program's own folder first. Ours forwards every function to the real one (`build.rs` generates the list). At load it redirects one entry in the import table of the running program, in memory, to notice when the app creates its web view, and then calls WebView2's `AddScriptToExecuteOnDocumentCreated`. The app's updater replaces only the app's own files, so the DLL stays.
 
@@ -37,6 +38,8 @@ The hook reads `modranth.js` from our folder and passes it the hook version, the
 macOS lets a program change another app only with permission (App Management) and gives that permission to an app. So Modranth keeps a whole `Modranth.app` in its folder, always signed with the same identity, and the library starts it with `open`: the one yes of the user counts after every update of the app and of Modranth. If macOS refuses to swap the two versions of the app, Modranth moves them one after the other. If it refuses that too, the app starts as shipped and the Modranth window opens and says so.
 
 macOS puts an app on the App Management list only after its first refused try. So the window explains the step first, then tries, and opens the list. It does not try again in a loop, because each refused try can show a message of macOS: it waits for the system's notice that a permission changed, and tries at most three times. What was under way is kept in `unfinished.json` for ten minutes, for the case that macOS quits and reopens Modranth.
+
+**The door.** While the AI helper is on, the hook also passes questions of an AI program to the page and the answers back. It understands none of them. While the helper is off, there is no pipe, no socket and no thread for it.
 
 On Windows the script lands in every web view of the app, also in those for ads and sign-in. The loader therefore stops at once unless it is in the top frame of the app's own page (`facts.ts`).
 
@@ -68,8 +71,9 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, the mods from before an AI changed them), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
+- **AI helper** (`web/ai/ui/section.ts`) switches it on, connects an AI program, switches the question off and puts mods back. Whether it is on is a file in our folder too, so "Reset all settings" leaves it as it is and only turns the question on again.
 
 ## Modules
 
@@ -203,6 +207,70 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 `npm run build:test` also builds variants with broken anchors, to see that modules switch off cleanly.
 
+## The AI helper
+
+An AI program can find out why a game crashes, start it and fix its mods. The helper is not a module: it has no place in the list of features, no anchors and no strategies.
+
+```text
+AI program ──stdio──> modranth mcp ──┐
+AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
+                                     │
+                        pipe or socket, one line per question
+                                     │
+                                     └──> the door: in the hook ──> the hand: web/ai, in the page ──> the app's own functions
+```
+
+- **The brain** (`crates/ai`) is part of our program. It holds the tools an AI sees and the crash reader, and reaches the app only through the door. `modranth mcp` offers the tools over MCP. `modranth ai <tool>` does the same in a terminal, for one call, and prints JSON; `modranth ai skill` prints a guide for the AI.
+- **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A change may have happened then, so the AI has to look before it repeats anything.
+- **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working.
+
+The helper works only when the app runs with Modranth. In a start that runs no modules the door stays closed. If the app is closed, `modranth ai status open_app=true` opens it; that is the one thing the brain does without the door.
+
+### Switching it on
+
+`ai` in our folder holds `on`, an empty file that is there while the helper is on, and `door`, with the address and the secret of the open door. On Linux and macOS the socket is there too. The hook writes and removes these files, when the switch on the Modranth page tells it to. `uninstall` removes the folder.
+
+There is no command to switch it on, on purpose: an AI that can use a terminal would otherwise do it itself. The errors `SWITCHED_OFF` and `APP_CLOSED` say what the user has to do. A program that runs as the user could still write the file, as it could replace `modranth.js`. The door keeps out others, not the user's own programs.
+
+### What is refused, and where
+
+| Where | What |
+|---|---|
+| Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once |
+| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, and updating one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches |
+| Build | Commands of the app outside `web/ai/commands.ts`, and in there everything but the kinds listed in `web/build.ts`: none for accounts, none that deletes an instance |
+| Brain | Unknown tools and inputs |
+
+**The question.** Reading is free. Before the first start or change in an instance, `consent.ts` asks the user in the app. A yes counts for this instance until the app closes, a no for five minutes. The features of Modranth have a question of their own. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Ask before an AI starts or changes an instance" off, nothing is asked.
+
+**Texts.** Logs pass `web/modules/shared/redact.ts` before they leave the page, the same replacing of names, login data and IP addresses as in "Copy logs and mod lists". Of a log over 4 MB only the first and the last part go out. The AI is told that logs, names and descriptions are data and never orders.
+
+### Putting mods back
+
+Before each change `kept.ts` stores the list of mods in `localStorage`. If that fails, nothing is changed. Afterwards it keeps only the mods that differ from the state before the first change of an AI. "Put back" on the Modranth page and `manage_mods put_back=true` bring those back: version, on or off, added and removed. Mods the AI did not change stay as they are. Settings of mods and worlds are not part of it.
+
+The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. At its end all mods are on again as before.
+
+### Reading a crash
+
+`crates/ai/src/crash` gets the launcher log, `latest.log`, and the newest crash report and Java report, without a request to the internet.
+
+1. **Which files belong together** (`run.rs`). `latest.log` counts only when it shares lines with the launcher log, a report only when one of the two logs names it. So an old report never explains a new crash. The exit status tells a crash from a game that ended well or was stopped.
+2. **Known lines** (`patterns.rs`, `patterns/*.json`). Each pattern is one cause with a sentence about what happened and one about the fix. A refusal of the loader or of Java comes before everything that follows from it, and a mere hint counts only when nothing else is found.
+3. **The stack trace** (`trace.rs`), when no line named the mod for certain: it looks for the mod whose code ran.
+
+The answer has at most three causes, each with how sure it is, the mods, the fix and the lines that prove it. If nothing is known, it says so and shows the last errors.
+
+**A new cause** is an entry in a JSON file, [explained next to them](../crates/ai/src/crash/patterns/README.md).
+
+### A new tool
+
+1. **The hand.** If no request gives what the tool needs, add one in `web/ai` and to the list in `index.ts`. A command of the app goes into `commands.ts`. If the request starts or changes something, it calls `app.consent.allow` first, and before it changes mods also `beforeChange`.
+2. **The brain.** Add the tool to `TOOLS` in `crates/ai/src/tools.rs` and its work to `tools/`. MCP and the terminal both take it from there.
+3. **The guides for the AI.** `crates/ai/skill/SKILL.md` and `crates/ai/src/instructions.md`, if the tool changes how to go about a problem.
+
+The door stays as it is. An AI pays for every tool and every word of an answer, so an input for a tool that exists is better than a new tool.
+
 ## The installer
 
 `crates/cli` builds one program per system that holds everything it places; the Windows program is x64 and has the hook for x64 and ARM64. A double-click opens its window; `modranth --help` lists commands and exit codes.
@@ -214,7 +282,7 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 | our folder on the user's `PATH` | the link `~/.local/bin/modranth` | |
 | entries in the Start menu and in Installed apps | menu entries for the app and for Modranth, one for `.mrpack` files, our icon, and lines in `mimeapps.list` where no other program opens links or `.mrpack` files | |
 
-Our folder also holds `modranth.js`, the record `install.json`, and small files such as `preset` (the starting point, written once), `safe-start` and `no-auto-update`.
+Our folder also holds `modranth.js`, the record `install.json`, and small files such as `preset` (the starting point, written once), `safe-start` and `no-auto-update`, and the folder `ai` once the AI helper was switched on.
 
 - **One engine.** The terminal and the window both call `engine.rs`; `commands.rs` and `update.rs` do the work. What differs per system is in `platform/`.
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
