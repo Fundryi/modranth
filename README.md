@@ -188,6 +188,8 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 
+![The mod list of an instance: an update that can be undone, a mod that needs another one, libraries that may be left over, tags and notes](docs/images/instance.webp)
+
 ### Your account
 
 These two need a Modrinth login.
