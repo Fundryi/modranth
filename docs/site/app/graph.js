@@ -19,42 +19,140 @@
   }
   var CUBE = "M51.7 92.5V51.7L16.4 31.3l35.3 20.4L87 31.3 51.7 11 16.4 31.3v40.8l35.3 20.4L87 72V31.3L51.7 11";
 
-  var typeLabels = {
+  var ENGLISH = "en-US";
+  var NAME = /^\s*(\w+)\s*/;
+  var CHOICE = /^\s*(=\d+|\w+)\s*\{/;
+  var english = /* @__PURE__ */ new Map();
+  var compiled = /* @__PURE__ */ new Map();
+  var translated = {};
+  var current = ENGLISH;
+  var forIntl = () => current === ENGLISH ? "en-GB" : current;
+  function compile(text2, locale, used = /* @__PURE__ */ new Set()) {
+    let at = 0;
+    const fail = (why) => {
+      throw new Error(`${why} at ${at} in "${text2}"`);
+    };
+    const sequence = (inside, counting) => {
+      const nodes2 = [];
+      let plain = "";
+      const flush = () => {
+        if (plain) nodes2.push(plain);
+        plain = "";
+      };
+      for (; ; ) {
+        const char = text2[at];
+        if (char === void 0 || char === "}") {
+          if (char === void 0 === inside) fail(inside ? "missing }" : "extra }");
+          flush();
+          return (values, count) => nodes2.flatMap((node) => typeof node === "string" ? [node] : node(values, count));
+        }
+        at++;
+        if (char === "{") {
+          flush();
+          nodes2.push(placeholder());
+        } else if (char === "#" && counting) {
+          flush();
+          nodes2.push((_values, count = 0) => [new Intl.NumberFormat(locale).format(count)]);
+        } else {
+          if (char === "'" && text2[at] === "'") at++;
+          plain += char;
+        }
+      }
+    };
+    const placeholder = () => {
+      const name = NAME.exec(text2.slice(at)) ?? fail("no name after {");
+      at += name[0].length;
+      const key2 = name[1] ?? "";
+      used.add(key2);
+      if (text2[at] === "}") {
+        at++;
+        return (values) => {
+          const value = values[key2];
+          return [typeof value === "number" ? new Intl.NumberFormat(locale).format(value) : value ?? `{${key2}}`];
+        };
+      }
+      const kind = /^,\s*(plural|select)\s*,/.exec(text2.slice(at)) ?? fail("expected } or plural or select");
+      at += kind[0].length;
+      const plural = kind[1] === "plural";
+      const choices = /* @__PURE__ */ new Map();
+      for (let choice = CHOICE.exec(text2.slice(at)); choice; choice = CHOICE.exec(text2.slice(at))) {
+        at += choice[0].length;
+        choices.set(choice[1] ?? "", sequence(true, plural));
+        at++;
+      }
+      const other = choices.get("other") ?? fail('no "other"');
+      while (/\s/.test(text2[at] ?? "")) at++;
+      if (text2[at] !== "}") fail("missing }");
+      at++;
+      const rules = plural ? new Intl.PluralRules(locale) : null;
+      return (values, count) => {
+        const value = values[key2];
+        const chosen = rules ? choices.get(`=${Number(value)}`) ?? choices.get(rules.select(Number(value))) : choices.get(String(value));
+        return (chosen ?? other)(values, rules ? Number(value) : count);
+      };
+    };
+    return sequence(false, false);
+  }
+  function partsOf(key2) {
+    const known = compiled.get(key2);
+    if (known) return known;
+    const source = english.get(key2) ?? key2;
+    let node;
+    try {
+      const own = translated[key2];
+      node = own === void 0 ? compile(source, "en-GB") : compile(own, forIntl());
+    } catch {
+      node = compile(source, "en-GB");
+    }
+    compiled.set(key2, node);
+    return node;
+  }
+  var text = (key2, values = {}) => partsOf(key2)(values).join("");
+  function addEnglish(scope, texts) {
+    for (const [name, value] of Object.entries(texts)) english.set(`${scope}.${name}`, value);
+  }
+  function defineTexts(scope, texts) {
+    addEnglish(scope, texts);
+    const result = {};
+    for (const [name, value] of Object.entries(texts)) {
+      const key2 = `${scope}.${name}`;
+      const withValues = Object.assign((values) => text(key2, values), { parts: (values) => partsOf(key2)(values) });
+      Object.defineProperty(result, name, { enumerable: true, get: () => value.includes("{") ? withValues : text(key2) });
+    }
+    return result;
+  }
+
+  var strings = defineTexts("dependencies", {
+    title: "Dependencies",
     required: "Required",
     optional: "Optional",
     incompatible: "Incompatible",
-    embedded: "Embedded"
-  };
-  var strings = {
-    title: "Dependencies",
+    embedded: "Embedded",
     explore: "Show graph",
-    showAll: (count) => `Show all ${count}`,
+    showAll: "Show all {count}",
     showLess: "Show less",
     unknownProject: "Unknown project",
     dialogTitle: "Dependency graph",
-    close: "Close",
     loading: "Loading dependencies",
     failed: "The dependency graph could not be loaded.",
     retry: "Try again",
     graphLabel: "Dependency graph. The list next to it holds the same projects.",
     listLabel: "Projects in the graph",
-    count: (count) => count === 1 ? "1 dependency" : `${count} dependencies`,
-    shownOf: (shown, count) => `${shown} of ${count} dependencies`,
+    count: "{count, plural, one {# dependency} other {# dependencies}}",
+    shownOf: "{shown} of {count, plural, one {# dependency} other {# dependencies}}",
     filterLabel: "Dependency types shown",
-    lines: (count, type) => count === 0 ? `No ${type.toLowerCase()} dependencies in this graph` : count === 1 ? `1 ${type.toLowerCase()} line` : `${count} ${type.toLowerCase()} lines`,
-    only: "Only",
-    all: "All",
-    showOnly: (type) => `Show only ${type.toLowerCase()}`,
-    showEvery: "Show all types",
-    cut: (nodes2, depth) => `Not the whole tree: the graph stops at ${nodes2} dependencies or ${depth} levels.`,
+    requiredLines: "{count, plural, =0 {No required dependencies in this graph} one {# required line} other {# required lines}}",
+    optionalLines: "{count, plural, =0 {No optional dependencies in this graph} one {# optional line} other {# optional lines}}",
+    embeddedLines: "{count, plural, =0 {No embedded dependencies in this graph} one {# embedded line} other {# embedded lines}}",
+    cut: "Not the whole tree: the graph stops at {nodes} dependencies or {depth} levels.",
     thisProject: "This project",
-    typeAndLevel: (type, level) => level <= 1 ? type : `${type}, ${level} levels deep`,
+    typeAndLevel: "{type}, {level, plural, one {# level} other {# levels}} deep",
     open: "Open project",
-    openNamed: (name) => `Open project ${name}`,
+    openNamed: "Open project {name}",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     fit: "Fit to view"
-  };
+  });
 
   var TYPES = ["required", "optional", "embedded"];
   var OUT = "modranth-dependencies-out";
@@ -78,13 +176,9 @@
         nodes2[i].classList.toggle(OUT, !shown.has(key3));
         rows.get(key3).hidden = !shown.has(key3);
       });
-      for (const [type, [flip2, only2]] of switches) {
-        flip2.setAttribute("aria-pressed", String(on.has(type)));
-        only2.setAttribute("aria-pressed", String(on.size === 1 && on.has(type)));
-        only2.title = on.size === 1 && on.has(type) ? strings.showEvery : strings.showOnly(typeLabels[type]);
-      }
+      for (const [type, button] of switches) button.setAttribute("aria-pressed", String(on.has(type)));
       const all = tree2.nodes.length - 1;
-      count.textContent = shown.size > all ? strings.count(all) : strings.shownOf(shown.size - 1, all);
+      count.textContent = shown.size > all ? strings.count({ count: all }) : strings.shownOf({ shown: shown.size - 1, count: all });
       const key2 = selected();
       select(key2 !== null && shown.has(key2) ? key2 : null);
     };
@@ -93,31 +187,22 @@
       if (on.size === 0) on = new Set(present);
       apply();
     };
-    const only = (type) => {
-      on = on.size === 1 && on.has(type) ? new Set(present) : /* @__PURE__ */ new Set([type]);
-      apply();
-    };
     const entry = (type) => {
       const lines = total(type);
-      const label = typeLabels[type];
       const sample = s("svg", { class: "modranth-dependencies-sample", viewBox: "0 0 32 8", "aria-hidden": "true" }, s("path", { d: "M2 4H30", class: `modranth-dependencies-edge modranth-dependencies-${type}` }));
-      const main = h("button", { type: "button", class: "modranth-dependencies-switch", "aria-pressed": String(lines > 0), title: strings.lines(lines, label), click: () => flip(type) }, sample, label);
-      if (lines === 0 || present.length < 2) {
-        main.disabled = true;
-        return h("span", { class: "modranth-dependencies-type" }, main, h("span", { class: "modranth-dependencies-only", "aria-hidden": "true" }, h("span", {}, String(lines))));
-      }
-      const solo = h(
+      const button = h(
         "button",
-        { type: "button", class: "modranth-dependencies-only", "aria-pressed": "false", "aria-label": strings.showOnly(label), title: strings.showOnly(label), click: () => only(type) },
-        h("span", {}, String(lines)),
-        h("span", {}, strings.only),
-        h("span", {}, strings.all)
+        { type: "button", class: "modranth-dependencies-switch", "aria-pressed": String(lines > 0), "aria-label": strings[`${type}Lines`]({ count: lines }), click: () => flip(type) },
+        sample,
+        strings[type],
+        h("span", { class: "modranth-dependencies-lines" }, String(lines))
       );
-      switches.set(type, [main, solo]);
-      return h("span", { class: "modranth-dependencies-type" }, main, solo);
+      if (lines === 0 || present.length < 2) button.disabled = true;
+      else switches.set(type, button);
+      return button;
     };
     return {
-      element: h("div", { class: "modranth-dependencies-legend flex items-center rounded-xl text-sm", role: "group", "aria-label": strings.filterLabel }, ...TYPES.map(entry)),
+      element: h("div", { class: "modranth-dependencies-legend flex items-center text-sm", role: "group", "aria-label": strings.filterLabel }, ...TYPES.map(entry)),
       shade(key2) {
         if (key2 === null || on.size === present.length) return;
         const near = /* @__PURE__ */ new Set([key2]);
@@ -281,10 +366,10 @@
   var LINE_HEIGHT = 1.2;
   function createMeasure(family) {
     const context = document.createElement("canvas").getContext("2d");
-    return (text, size, weight) => {
-      if (!context) return text.length * size * 0.6;
+    return (text2, size, weight) => {
+      if (!context) return text2.length * size * 0.6;
       context.font = `${weight} ${size}px ${family}`;
-      return context.measureText(text).width;
+      return context.measureText(text2).width;
     };
   }
 
@@ -492,8 +577,7 @@
         event.stopPropagation();
         dragNode(event, index);
       });
-      group.addEventListener("pointerenter", (event) => {
-        if (event.pointerType !== "mouse") return;
+      group.addEventListener("pointerenter", () => {
         hovered = node.key;
         drawTag();
       });

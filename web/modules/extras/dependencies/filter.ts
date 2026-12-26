@@ -26,7 +26,7 @@ export function createFilter({ tree, graph, rows, count, selected, select }: Fil
   const root = tree.nodes[0]!.key
   const total = (type: Shown) => tree.edges.filter((edge) => edge.type === type).length
   const present = TYPES.filter((type) => total(type) > 0)
-  const switches = new Map<Shown, HTMLButtonElement[]>()
+  const switches = new Map<Shown, HTMLButtonElement>()
   let on = new Set<string>(present)
 
   const apply = () => {
@@ -42,11 +42,7 @@ export function createFilter({ tree, graph, rows, count, selected, select }: Fil
       nodes[i]!.classList.toggle(OUT, !shown.has(key))
       rows.get(key)!.hidden = !shown.has(key)
     })
-    for (const [type, [flip, only]] of switches) {
-      flip!.setAttribute('aria-pressed', String(on.has(type)))
-      only!.setAttribute('aria-pressed', String(on.size === 1 && on.has(type)))
-      only!.title = on.size === 1 && on.has(type) ? strings.showEvery : strings[`${type}Only`]
-    }
+    for (const [type, button] of switches) button.setAttribute('aria-pressed', String(on.has(type)))
     const all = tree.nodes.length - 1
     count.textContent = shown.size > all ? strings.count({ count: all }) : strings.shownOf({ shown: shown.size - 1, count: all })
     const key = selected()
@@ -57,34 +53,24 @@ export function createFilter({ tree, graph, rows, count, selected, select }: Fil
     if (on.size === 0) on = new Set(present)
     apply()
   }
-  const only = (type: Shown) => {
-    on = on.size === 1 && on.has(type) ? new Set(present) : new Set([type])
-    apply()
-  }
 
   const entry = (type: Shown) => {
     const lines = total(type)
-    const label = strings[type]
-    const onlyThis = strings[`${type}Only`]
     const sample = s('svg', { class: 'modranth-dependencies-sample', viewBox: '0 0 32 8', 'aria-hidden': 'true' }, s('path', { d: 'M2 4H30', class: `modranth-dependencies-edge modranth-dependencies-${type}` }))
-    const main = h('button', { type: 'button', class: 'modranth-dependencies-switch', 'aria-pressed': String(lines > 0), title: strings[`${type}Lines`]({ count: lines }), click: () => flip(type) }, sample, label)
-    if (lines === 0 || present.length < 2) {
-      main.disabled = true
-      return h('span', { class: 'modranth-dependencies-type' }, main, h('span', { class: 'modranth-dependencies-only', 'aria-hidden': 'true' }, h('span', {}, String(lines))))
-    }
-    const solo = h(
+    const button = h(
       'button',
-      { type: 'button', class: 'modranth-dependencies-only', 'aria-pressed': 'false', 'aria-label': onlyThis, title: onlyThis, click: () => only(type) },
-      h('span', {}, String(lines)),
-      h('span', {}, strings.only),
-      h('span', {}, strings.all),
+      { type: 'button', class: 'modranth-dependencies-switch', 'aria-pressed': String(lines > 0), 'aria-label': strings[`${type}Lines`]({ count: lines }), click: () => flip(type) },
+      sample,
+      strings[type],
+      h('span', { class: 'modranth-dependencies-lines' }, String(lines)),
     )
-    switches.set(type, [main, solo])
-    return h('span', { class: 'modranth-dependencies-type' }, main, solo)
+    if (lines === 0 || present.length < 2) button.disabled = true
+    else switches.set(type, button)
+    return button
   }
 
   return {
-    element: h('div', { class: 'modranth-dependencies-legend flex items-center rounded-xl text-sm', role: 'group', 'aria-label': strings.filterLabel }, ...TYPES.map(entry)),
+    element: h('div', { class: 'modranth-dependencies-legend flex items-center text-sm', role: 'group', 'aria-label': strings.filterLabel }, ...TYPES.map(entry)),
     shade(key) {
       if (key === null || on.size === present.length) return
       const near = new Set([key])

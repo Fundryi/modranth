@@ -1184,7 +1184,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       change(() => draw())
       if (on && what === 'graph') {
         lay()
-        while (legend.querySelector('.modranth-dependencies-switch[aria-pressed="false"]')) legend.querySelector('.modranth-dependencies-only').click()
+        for (const off of legend.querySelectorAll('.modranth-dependencies-switch:enabled[aria-pressed="false"]')) off.click()
         pick(null)
         show('project')
       }
