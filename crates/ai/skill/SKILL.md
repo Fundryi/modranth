@@ -15,7 +15,7 @@ If the terminal does not know `modranth`, use the full path: `%LOCALAPPDATA%\mod
 
 ## First
 
-`status`. If it is not ready, do what `next` says. `open_app=true` starts the app. Only the user can switch the AI helper on, in the app: page "Modranth", "Modranth itself", "AI helper".
+`status`. If it is not ready, do what `next` says. `open_app=true` starts the app. Only the user can switch the AI helper on, in the app: page "Modranth", then "Modranth itself", the switch "Let an AI program help".
 
 ## From "it crashes" to "it works"
 
@@ -31,7 +31,7 @@ If the terminal does not know `modranth`, use the full path: `%LOCALAPPDATA%\mod
    Without `apply=true` this only shows what would happen. Then the same with `apply=true`.
    A missing mod: `{"do":"add","project":"slug"}`, found with `search_modrinth`. An old one: `{"do":"update","file":"..."}`.
 4. `launch_and_watch` with `close=true` again. A new crash has a new cause: back to 3.
-5. No known cause: `read_log` with `search`, for example `Caused by`. Still nothing: `bisect_crash step=start`, test with `launch_and_watch`, report `step=crashed` or `step=worked`, until it says `found`. When you give up: `step=stop`.
+5. No known cause: `read_log` with `search`, for example `Caused by`. Still nothing: `bisect_crash step=start`, test with `launch_and_watch`, report `step=crashed` or `step=worked`, until it says `found`: then all mods are back as before, and you turn that mod off or update it with `manage_mods`. To give up: `step=stop`, that puts them back too.
 6. Tell the user in plain words what was wrong and what you changed. `manage_mods put_back=true` undoes it all.
 
 ## Errors

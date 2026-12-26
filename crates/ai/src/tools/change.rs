@@ -62,6 +62,12 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
     } else {
         call.ask_with_consent("bisect", with)?
     };
+    let is_over = ["found", "nothing"].contains(&text(&data, "state"));
+    let is_back = is_over
+        && step != "status"
+        && call
+            .ask("bisect", json!({"id": instance["id"], "do": "stop"}))
+            .is_ok();
     let off = data["off"].as_array().map_or(0, Vec::len);
     let (say, next) = match text(&data, "state") {
         "searching" => (
@@ -74,17 +80,22 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
             "Call launch_and_watch with close=true, then bisect_crash with step \"crashed\" or \"worked\".",
         ),
         "found" => (
-            "The mod is found. All mods are as before.".to_owned(),
+            "The mod is found.".to_owned(),
             "Tell the user. Then update the mod or turn it off with manage_mods, and test with launch_and_watch.",
         ),
         "nothing" => (
-            "No single mod is behind it. All mods are as before.".to_owned(),
+            "No single mod is behind it.".to_owned(),
             "Look at memory, Java and the loader with inspect_instance, and at the logs with read_log.",
         ),
         _ => ("No search is going on.".to_owned(), ""),
     };
-    data["off"] = json!((off > 0).then_some(off));
-    data["next"] = json!(next);
+    data["mods_are_back"] = json!(is_over.then_some(is_back));
+    data["off"] = json!((off > 0 && !is_back).then_some(off));
+    data["next"] = json!(if is_over && !is_back {
+        format!("Call bisect_crash with step \"stop\" first, that puts all mods back. {next}")
+    } else {
+        next.to_owned()
+    });
     Ok(Answer { say, data })
 }
 

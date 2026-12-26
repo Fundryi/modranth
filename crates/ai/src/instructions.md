@@ -1,6 +1,6 @@
 Modranth lets you look after Minecraft in the Modrinth App on this computer: find out why a game crashes, start it, watch it, and fix its mods. It works through the open app, only while the user has switched on the AI helper there.
 
-First call: status. It says whether everything is ready and, if not, what to do. status with open_app=true starts the app. Only the user can switch the AI helper on, in the app: page "Modranth", "Modranth itself", "AI helper".
+First call: status. It says whether everything is ready and, if not, what to do. status with open_app=true starts the app. Only the user can switch the AI helper on, in the app: page "Modranth", then "Modranth itself", the switch "Let an AI program help".
 
 "My game crashes":
 1. diagnose_crash for a crash that has happened. No crash there: launch_and_watch with close=true. It starts the game and returns the diagnosis when it crashes. After "starting", call it again with go_on=true.

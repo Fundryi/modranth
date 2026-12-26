@@ -1,16 +1,18 @@
 use std::sync::LazyLock;
-use std::thread::sleep;
+use std::sync::mpsc::channel;
+use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::look::numbered;
-use super::{Answer, Call, count, list, short, text};
-use crate::Trouble;
+use super::{Answer, Call, WAITING, count, list, short, text};
 use crate::crash::{self, Evidence, Kind};
+use crate::{Trouble, door};
 
 const WATCH_LIMIT: Duration = Duration::from_secs(50);
+const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
 const WAIT_LIMIT: Duration = Duration::from_secs(5);
 const PAUSE: Duration = Duration::from_millis(500);
 const MENU_HOLDS: Duration = Duration::from_secs(15);
@@ -111,11 +113,11 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let id = &instance["id"];
     if instance["running"] != true && !call.flag("go_on") {
         (call.progress)("Starting the game");
-        match call.ask_with_consent("start", json!({"id": id})) {
-            Ok(answer) if answer["started"] != true => {
+        match start(call, id, begin) {
+            Some(Ok(answer)) if answer["started"] != true => {
                 return ended(call, &instance, false, answer["why"].as_str());
             }
-            Err(trouble) if trouble.code != "RUNNING" => return Err(trouble),
+            Some(Err(trouble)) if trouble.code != "RUNNING" => return Err(trouble),
             _ => {}
         }
     }
@@ -168,6 +170,27 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             "next": "Call launch_and_watch again with go_on=true.",
         }),
     })
+}
+
+fn start(call: &Call, id: &Value, begin: Instant) -> Option<Result<Value, Trouble>> {
+    loop {
+        let (sender, answer) = channel();
+        let (home, with) = (call.host.home().to_owned(), json!({"id": id}));
+        spawn(move || sender.send(door::ask(&home, "start", with)));
+        let answer = answer
+            .recv_timeout(WATCH_LIMIT.saturating_sub(begin.elapsed()))
+            .ok();
+        match &answer {
+            Some(Err(trouble))
+                if trouble.code == "WAITING_FOR_USER"
+                    && begin.elapsed() < ASK_AGAIN_UNTIL
+                    && !(call.is_cancelled)() =>
+            {
+                (call.progress)(WAITING);
+            }
+            _ => return answer,
+        }
+    }
 }
 
 fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {

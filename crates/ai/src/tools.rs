@@ -50,6 +50,7 @@ pub struct Answer {
     pub data: Value,
 }
 
+const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
 const INSTANCE: Input = required("instance", Kind::Text, "Name or id of the instance");
 
 const fn required(name: &'static str, kind: Kind, about: &'static str) -> Input {
@@ -213,7 +214,7 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "bisect_crash",
         title: "Find the mod by halving",
-        about: "Finds the mod behind a crash without a known cause: turns half of the mods off, you test, it halves again. \"start\", then launch_and_watch and report \"crashed\" or \"worked\" until it says \"found\". It puts the mods back at the end, or at once with \"stop\".",
+        about: "Finds the mod behind a crash without a known cause: turns half of the mods off, you test, it halves again. \"start\", then launch_and_watch and report \"crashed\" or \"worked\" until it says \"found\". Then all mods are back as before. \"stop\" ends the search early and puts them back too.",
         inputs: &[
             INSTANCE,
             required(
@@ -431,7 +432,7 @@ impl Call<'_> {
     fn ask_with_consent(&self, what: &str, with: Value) -> Result<Value, Trouble> {
         match self.ask(what, with.clone()) {
             Err(trouble) if trouble.code == "WAITING_FOR_USER" && !(self.is_cancelled)() => {
-                (self.progress)("Waiting for the answer of the user in the Modrinth App");
+                (self.progress)(WAITING);
                 self.ask(what, with)
             }
             answer => answer,

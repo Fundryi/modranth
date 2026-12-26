@@ -44,7 +44,7 @@ fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
         return Err(if home.join(BUNDLE_FILE).exists() {
             Trouble::new(
                 "SWITCHED_OFF",
-                "The AI helper is switched off. Only the user can switch it on: in the Modrinth App, page \"Modranth\", \"Modranth itself\", \"AI helper\".",
+                "The AI helper is switched off. Only the user can switch it on: in the Modrinth App, page \"Modranth\", then \"Modranth itself\", the switch \"Let an AI program help\".",
             )
         } else {
             Trouble::new(
@@ -73,10 +73,7 @@ fn open(address: &str) -> io::Result<fs::File> {
     const PAUSE: Duration = Duration::from_millis(50);
 
     let mut options = fs::OpenOptions::new();
-    options
-        .read(true)
-        .write(true)
-        .security_qos_flags(ANONYMOUS);
+    options.read(true).write(true).security_qos_flags(ANONYMOUS);
     for _ in 0..TRIES {
         match options.open(address) {
             Err(error) if error.raw_os_error() == Some(PIPE_BUSY) => sleep(PAUSE),

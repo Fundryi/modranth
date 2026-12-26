@@ -40,7 +40,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
         Err(_) => "on",
     };
     let mut data = json!({
-        "app": if look.app.is_none() { "missing" } else if hello.is_ok() || look.app_runs { "open" } else { "closed" },
+        "app": if hello.is_ok() || look.app_runs { "open" } else if look.app.is_none() { "missing" } else { "closed" },
         "app_version": look.app,
         "modranth": look.modranth,
         "helper": helper,
