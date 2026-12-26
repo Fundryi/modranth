@@ -41,9 +41,16 @@ test('the language of the app is used, a missing or broken text stays English', 
   assert.equal(strings.undo, 'Rückgängig')
   useLanguages({ 'de-DE': german, 'zh-CN': {} })
   assert.equal(setLanguage('zh-TW'), false)
-  assert.equal(setLanguage('de-AT'), true)
+  assert.equal(setLanguage('DE-at'), true)
   assert.equal(setLanguage('xx-XX'), true)
   assert.equal(strings.undo, 'Undo')
   assert.equal(listed(['A', 'B', 'C']), 'A, B and C')
+  useLanguages({})
+})
+
+test('a text without a translation keeps the plural of English', () => {
+  useLanguages({ 'ru-RU': { 't.undo': 'Отменить' } })
+  assert.equal(setLanguage('ru-RU'), true)
+  assert.equal(strings.updated({ count: 21 }), '21 projects updated')
   useLanguages({})
 })

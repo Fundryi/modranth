@@ -24,7 +24,7 @@ export const allEnglish = (): ReadonlyMap<string, string> => english
 
 const closest = (wanted: string): string => {
   const codes = Object.keys(languages)
-  const base = (code: string) => (code.startsWith('zh') ? code : code.split('-')[0])
+  const base = (code: string) => code.toLowerCase().replace(/^(?!zh)(\w+)-.*/, '$1')
   return codes.find((code) => code.toLowerCase() === wanted.toLowerCase()) ?? codes.find((code) => base(code) === base(wanted)) ?? ENGLISH
 }
 
@@ -130,7 +130,8 @@ function partsOf(key: string): Make {
   const source = english.get(key) ?? key
   let node: Make
   try {
-    node = compile(translated[key] ?? source, forIntl())
+    const own = translated[key]
+    node = own === undefined ? compile(source, 'en-GB') : compile(own, forIntl())
   } catch {
     node = compile(source, 'en-GB')
   }

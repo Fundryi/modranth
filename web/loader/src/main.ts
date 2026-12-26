@@ -384,10 +384,10 @@ function run(win: Window, rawFacts: unknown): void {
 
   const watch = installObserver(win, stats.errors)
   let toldLanguage = false
-  const followLanguage = () => {
+  const followLanguage = (waited = false) => {
     const wanted = globalProperties(vue).$i18n?.locale
     if (typeof wanted !== 'string') return
-    if (wanted === ENGLISH && !toldLanguage && (stats.mountedAt === null || now() - stats.mountedAt < LANGUAGE_AFTER_MS)) return
+    if (wanted === ENGLISH && !toldLanguage && !waited && (stats.mountedAt === null || now() - stats.mountedAt < LANGUAGE_AFTER_MS)) return
     toldLanguage = true
     if (!setLanguage(wanted)) return
     store.set(KEY.language, wanted)
@@ -396,7 +396,7 @@ function run(win: Window, rawFacts: unknown): void {
     refreshUi()
     watch.changed()
   }
-  watch.onChange(followLanguage)
+  watch.onChange(() => followLanguage())
 
   const whenLayoutReady = (fn: () => void) => {
     let done = false
@@ -711,7 +711,7 @@ function run(win: Window, rawFacts: unknown): void {
   }
 
   vue.onMounted(() => {
-    win.setTimeout(followLanguage, LANGUAGE_AFTER_MS)
+    win.setTimeout(() => followLanguage(true), LANGUAGE_AFTER_MS)
     win.setTimeout(startUi, 0)
     checkAll().catch((e) => {
       stats.errors.push('anchorCheck: ' + message(e))
