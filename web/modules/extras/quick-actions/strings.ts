@@ -1,12 +1,14 @@
-export const strings = {
+import { defineTexts } from '../../../loader/src/texts.ts'
+
+export const strings = defineTexts('quick-actions', {
   tooltip: 'Follow or save',
-  open: (title: string) => `Follow or save ${title}`,
+  open: 'Follow or save {title}',
   loading: 'Loading',
   projectFailed: 'This project could not be loaded.',
   follow: 'Follow',
   unfollow: 'Unfollow',
-  followProject: (title: string) => `Follow ${title}`,
-  unfollowProject: (title: string) => `Unfollow ${title}`,
+  followProject: 'Follow {title}',
+  unfollowProject: 'Unfollow {title}',
   followsFailed: 'Your followed projects could not be loaded.',
   followFailed: 'Could not follow this project.',
   unfollowFailed: 'Could not unfollow this project.',
@@ -14,13 +16,12 @@ export const strings = {
   nowUnfollowed: 'This project is not followed anymore.',
   followUnknown: 'Whether you follow this project is unknown. Open the menu again to check.',
   collections: 'Collections',
-  add: (name: string) => `Add to “${name}”`,
-  remove: (name: string) => `Remove from “${name}”`,
+  add: 'Add to "{name}"',
+  remove: 'Remove from "{name}"',
   collectionsFailed: 'Your collections could not be loaded.',
   noCollections: 'You have no collections yet.',
   openCollections: 'Create on modrinth.com',
-  addFailed: (name: string) => `Could not add to “${name}”.`,
-  removeFailed: (name: string) => `Could not remove from “${name}”.`,
-  full: (name: string) => `“${name}” is full. A collection holds up to 1024 projects.`,
-  noPlace: 'project cards on the browse page have no usable actions area',
-}
+  addFailed: 'Could not add to "{name}".',
+  removeFailed: 'Could not remove from "{name}".',
+  full: '"{name}" is full. A collection holds up to 1024 projects.',
+})

@@ -42,7 +42,7 @@ const versionPage: StrategyHooks = {
         if (!links) return
         const { compare, decompile } = links
         const bar = el(document, 'div', { class: 'modranth-version-links-bar' })
-        if (compare) bar.append(drawLink(api, COMPARE, strings.compare, strings.compareWith(compare.previous), compare.url, onUnmount))
+        if (compare) bar.append(drawLink(api, COMPARE, strings.compare, strings.compareWith({ version: compare.previous }), compare.url, onUnmount))
         bar.append(drawLink(api, FILE_CODE, strings.decompile, strings.decompileIn, decompile, onUnmount))
         element.className = 'modranth-version-links-slot'
         element.append(bar)

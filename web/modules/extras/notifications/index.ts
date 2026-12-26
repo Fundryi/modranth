@@ -3,7 +3,6 @@ import { createNames, inChunks, INBOX_PAGE, loadNames, toEntries } from './data.
 import type { Entry, Names, RawNotification } from './data.ts'
 import { createBell, createInbox } from './inbox.ts'
 import type { EntryStatus, Inbox } from './inbox.ts'
-import { strings } from './strings.ts'
 
 const OPEN_FRESH_MS = 60 * 1000
 const FOCUS_FRESH_MS = 5 * 60 * 1000
@@ -24,7 +23,7 @@ interface Account {
   gone: Map<string, number>
   status: Map<string, EntryStatus>
   busy: boolean
-  error: string | null
+  markAllFailed: boolean
   shown: number
 }
 
@@ -41,7 +40,7 @@ const createAccount = (id: string): Account => ({
   gone: new Map(),
   status: new Map(),
   busy: false,
-  error: null,
+  markAllFailed: false,
   shown: PAGE,
 })
 
@@ -50,7 +49,7 @@ let facts = (): Record<string, unknown> => ({ ready: false })
 function findPlace(): IslandPlace | IslandMissing {
   const bar = document.querySelector('.app-title-bar > section > .flex.mr-3 > .flex.gap-2.items-center')
   const pill = [...(bar?.children ?? [])].find((e) => e.matches('.rounded-xl.border.border-surface-5'))
-  return bar && pill ? { parent: bar, before: pill } : { missing: strings.noPlace }
+  return bar && pill ? { parent: bar, before: pill } : { missing: 'title bar has no place for the bell' }
 }
 
 function ready(app: ReadyApi): void {
@@ -75,7 +74,7 @@ function ready(app: ReadyApi): void {
       phase: !waiting ? 'list' : a.failed && !a.loading ? 'failed' : 'loading',
       stale: a.failed && !a.loading,
       busy: a.busy,
-      error: a.error,
+      failed: a.markAllFailed,
       entries: entries.slice(0, a.shown),
       hidden: Math.min(PAGE, Math.max(0, entries.length - a.shown)),
       names: a.names,
@@ -143,7 +142,7 @@ function ready(app: ReadyApi): void {
   const markRead = async (a: Account, entry: Entry) => {
     if (a.busy || a.status.get(entry.key)?.busy) return
     const ids = entry.items.map((n) => n.id)
-    a.status.set(entry.key, { busy: true, error: null })
+    a.status.set(entry.key, { busy: true, failed: false })
     draw()
     try {
       await sendRead(a, ids)
@@ -152,7 +151,7 @@ function ready(app: ReadyApi): void {
       failed(e)
       a.status.delete(entry.key)
       const left = toEntries(a.items).find((other) => other.items.some((n) => ids.includes(n.id)))
-      if (left) a.status.set(left.key, { busy: false, error: strings.markReadFailed })
+      if (left) a.status.set(left.key, { busy: false, failed: true })
     }
     if (account === a) draw()
   }
@@ -161,13 +160,13 @@ function ready(app: ReadyApi): void {
     if (a.busy || [...a.status.values()].some((s) => s.busy)) return
     const ids = a.items.map((n) => n.id)
     a.busy = true
-    a.error = null
+    a.markAllFailed = false
     draw()
     try {
       await sendRead(a, ids)
     } catch (e) {
       failed(e)
-      a.error = strings.markAllReadFailed
+      a.markAllFailed = true
     }
     a.busy = false
     if (account === a) draw()

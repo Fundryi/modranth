@@ -1,39 +1,39 @@
-import type { DependencyType } from './data.ts'
+import { defineTexts } from '../../../loader/src/texts.ts'
 
-export const typeLabels: Record<DependencyType, string> = {
+export const strings = defineTexts('dependencies', {
+  title: 'Dependencies',
   required: 'Required',
   optional: 'Optional',
   incompatible: 'Incompatible',
   embedded: 'Embedded',
-}
-
-export const strings = {
-  title: 'Dependencies',
   explore: 'Show graph',
-  showAll: (count: number) => `Show all ${count}`,
+  showAll: 'Show all {count}',
   showLess: 'Show less',
   unknownProject: 'Unknown project',
   dialogTitle: 'Dependency graph',
-  close: 'Close',
   loading: 'Loading dependencies',
   failed: 'The dependency graph could not be loaded.',
   retry: 'Try again',
   graphLabel: 'Dependency graph. The list next to it holds the same projects.',
   listLabel: 'Projects in the graph',
-  count: (count: number) => (count === 1 ? '1 dependency' : `${count} dependencies`),
-  shownOf: (shown: number, count: number) => `${shown} of ${count} dependencies`,
+  count: '{count, plural, one {# dependency} other {# dependencies}}',
+  shownOf: '{shown} of {count, plural, one {# dependency} other {# dependencies}}',
   filterLabel: 'Dependency types shown',
-  lines: (count: number, type: string) => (count === 0 ? `No ${type.toLowerCase()} dependencies in this graph` : count === 1 ? `1 ${type.toLowerCase()} line` : `${count} ${type.toLowerCase()} lines`),
+  requiredLines: '{count, plural, =0 {No required dependencies in this graph} one {# required line} other {# required lines}}',
+  optionalLines: '{count, plural, =0 {No optional dependencies in this graph} one {# optional line} other {# optional lines}}',
+  embeddedLines: '{count, plural, =0 {No embedded dependencies in this graph} one {# embedded line} other {# embedded lines}}',
   only: 'Only',
   all: 'All',
-  showOnly: (type: string) => `Show only ${type.toLowerCase()}`,
+  requiredOnly: 'Show only required',
+  optionalOnly: 'Show only optional',
+  embeddedOnly: 'Show only embedded',
   showEvery: 'Show all types',
-  cut: (nodes: number, depth: number) => `Not the whole tree: the graph stops at ${nodes} dependencies or ${depth} levels.`,
+  cut: 'Not the whole tree: the graph stops at {nodes} dependencies or {depth} levels.',
   thisProject: 'This project',
-  typeAndLevel: (type: string, level: number) => (level <= 1 ? type : `${type}, ${level} levels deep`),
+  typeAndLevel: '{type}, {level, plural, one {# level} other {# levels}} deep',
   open: 'Open project',
-  openNamed: (name: string) => `Open project ${name}`,
+  openNamed: 'Open project {name}',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   fit: 'Fit to view',
-}
+})

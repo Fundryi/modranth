@@ -1,12 +1,13 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { language } from '../../../loader/src/texts.ts'
 import { onCdn } from '../../shared/cdn.ts'
 import { openBrowse } from './browse.ts'
 import type { IconName } from './icons.ts'
 import { icon } from './icons.ts'
 import type { RecentSearch } from './recent.ts'
 import { addRecent, readRecent, removeRecent } from './recent.ts'
-import { kindNames, pluginName, strings, typeNames } from './strings.ts'
+import { kindNames, strings, typeName, typePlural } from './strings.ts'
 import type { Chip, Tags, TypeId } from './tags.ts'
 import { TYPES, browseQuery, chipsFor, hitType, sameChip, searchPath } from './tags.ts'
 
@@ -41,8 +42,7 @@ interface PaletteContext {
   onResults(count: number | null, error: string | null): void
 }
 
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
-const full = new Intl.NumberFormat('en-US')
+const compact = (count: number) => new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 2 }).format(count)
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, classes = '', attributes: Record<string, string> = {}, children: Array<Node | string> = []): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
@@ -87,7 +87,6 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     const name = app.t(id)
     return name === id ? chip.value.replace(/(^|-)(\w)/g, (_, dash: string, letter: string) => (dash && ' ') + letter.toUpperCase()) : name
   }
-  const typeName = (id: string) => typeNames[id as TypeId]?.one ?? (id === 'plugin' ? pluginName : '')
 
   const input = el('input', 'min-w-0 appearance-none !min-h-0 !border-0 !bg-transparent !p-0 font-medium text-primary !shadow-none !outline-none placeholder:text-secondary focus:text-contrast focus:ring-0 flex-1 text-base', {
     type: 'text',
@@ -113,11 +112,11 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     [icon('search', 'size-5 shrink-0 text-secondary'), chipSlot, input, clearText],
   )
   const typeButtons = [null, ...TYPES].map((id) => {
-    const button = el('button', 'modranth-quick-search-button modranth-quick-search-type flex shrink-0 items-center justify-center whitespace-nowrap text-sm font-semibold', { type: 'button' }, [id ? typeNames[id].many : strings.allTypes])
+    const button = el('button', 'modranth-quick-search-button modranth-quick-search-type flex shrink-0 items-center justify-center whitespace-nowrap text-sm font-semibold', { type: 'button' }, [id ? typePlural[id] : strings.allTypes])
     button.addEventListener('click', () => setType(id))
     return { id, button }
   })
-  const typeSwitch = el('div', 'modranth-quick-search-types flex max-w-full self-start overflow-x-auto border border-surface-5 gap-1 rounded-[14px] p-[3px]', { role: 'group', 'aria-label': strings.types }, typeButtons.map((t) => t.button))
+  const typeSwitch = el('div', 'modranth-quick-search-types flex flex-wrap max-w-full self-start border border-surface-5 gap-1 rounded-[14px] p-[3px]', { role: 'group', 'aria-label': strings.types }, typeButtons.map((t) => t.button))
   const clearRecent = el('button', 'modranth-quick-search-button text-sm font-medium text-secondary hover:text-contrast', { type: 'button' }, [strings.clear])
   clearRecent.addEventListener('click', () => {
     removeRecent(app)
@@ -180,10 +179,10 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
         run()
       },
     })
-    const types = TYPES.filter((id) => id !== type && [id, typeNames[id].many.toLowerCase()].some((name) => name.startsWith(wanted)))
+    const types = TYPES.filter((id) => id !== type && [id, typePlural[id].toLowerCase()].some((name) => name.startsWith(wanted)))
     const options = tags ? chipsFor(tags, type ?? 'mod').filter((o) => !chips.some((c) => sameChip(c, o)) && [o.value.toLowerCase(), tagName(o).toLowerCase()].some((name) => name.startsWith(wanted))) : []
     return [
-      ...types.map((id) => filterRow(`type:${id}`, 'project', typeNames[id].many, strings.projectType, () => setType(id))),
+      ...types.map((id) => filterRow(`type:${id}`, 'project', typePlural[id], kindNames.type, () => setType(id))),
       ...options.map((chip) =>
         filterRow(`${chip.kind}:${chip.value}`, 'tag', tagName(chip), kindNames[chip.kind], () => {
           chips = [...chips, chip]
@@ -195,13 +194,13 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
 
   function projectRow(hit: Hit): Row {
     const kind = hitType(hit, type)
-    const downloads = hit.downloads && kind !== 'server' ? [el('span', 'flex shrink-0 items-center gap-2 text-primary', { 'aria-label': strings.downloads(full.format(hit.downloads)) }, [icon('download', 'size-5 shrink-0'), el('span', 'font-medium', {}, [compact.format(hit.downloads)])])] : []
+    const downloads = hit.downloads && kind !== 'server' ? [el('span', 'flex shrink-0 items-center gap-2 text-primary', { 'aria-label': strings.downloads({ count: hit.downloads }) }, [icon('download', 'size-5 shrink-0'), el('span', 'font-medium', {}, [compact(hit.downloads)])])] : []
     return {
       key: `project:${hit.project_id}`,
       isProject: true,
       content: [
         projectIcon(hit.icon_url),
-        el('span', 'flex min-w-0 flex-1 flex-col', {}, [el('span', 'truncate font-semibold text-contrast', {}, [hit.title]), el('span', 'text-sm text-secondary', {}, [typeName(kind)])]),
+        el('span', 'flex min-w-0 flex-1 flex-col', {}, [el('span', 'truncate font-semibold text-contrast', {}, [hit.title]), el('span', 'text-sm text-secondary', {}, [typeName[kind as keyof typeof typeName] ?? ''])]),
         ...downloads,
       ],
       run: () => runProject(hit),
@@ -209,7 +208,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
   }
 
   function recentRow(recent: RecentSearch, index: number): Row {
-    const names = [...(recent.type ? [typeNames[recent.type].many] : []), ...recent.chips.map(tagName)]
+    const names = [...(recent.type ? [typePlural[recent.type]] : []), ...recent.chips.map(tagName)]
     const label = recent.text || names.join(', ')
     return {
       key: `recent:${index}`,
@@ -219,7 +218,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
         ...(recent.text && names.length ? [el('span', 'modranth-quick-search-names truncate text-sm text-secondary', {}, [names.join(', ')])] : []),
       ],
       run: () => restore(recent),
-      removeLabel: strings.remove(label),
+      removeLabel: strings.remove({ label }),
       remove() {
         removeRecent(app, recent)
         drawRows()
@@ -240,12 +239,17 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     if (scroll) active?.scrollIntoView({ block: 'nearest' })
   }
 
+  const searchLabel = () => {
+    if (text()) return strings.searchTextIn({ text: text(), type: type ?? 'mod' })
+    return type ? strings.searchIn({ type }) : strings.openMods
+  }
+
   function drawRows() {
     const idle = !text() && !chips.length && !type
     const recents = idle ? readRecent(app) : []
     const searchRow: Row = {
       key: 'search',
-      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [type || text() ? strings.searchIn(text(), typeNames[type ?? 'mod'].many) : strings.openPage(typeNames.mod.many)])],
+      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [searchLabel()])],
       run: runBrowse,
     }
     rows = idle ? recents.map(recentRow) : [...filterRows(), ...hits.map(projectRow), searchRow]
@@ -309,7 +313,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       ...chips.map((chip) =>
         el('span', 'inline-flex h-7 max-w-full items-center overflow-hidden rounded-lg border text-sm font-semibold border-brand bg-brand-highlight text-brand', { 'data-chip': chip.kind }, [
           el('span', 'truncate pl-2', {}, [tagName(chip)]),
-          iconButton(strings.remove(tagName(chip)), 'modranth-quick-search-chip-remove', () => {
+          iconButton(strings.remove({ label: tagName(chip) }), 'modranth-quick-search-chip-remove', () => {
             chips = chips.filter((c) => c !== chip)
             changed()
           }),

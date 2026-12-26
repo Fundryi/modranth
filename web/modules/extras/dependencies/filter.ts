@@ -1,5 +1,5 @@
 import { h, s } from './dom.ts'
-import { strings, typeLabels } from './strings.ts'
+import { strings } from './strings.ts'
 import type { Tree } from './tree.ts'
 
 const TYPES = ['required', 'optional', 'embedded'] as const
@@ -45,10 +45,10 @@ export function createFilter({ tree, graph, rows, count, selected, select }: Fil
     for (const [type, [flip, only]] of switches) {
       flip!.setAttribute('aria-pressed', String(on.has(type)))
       only!.setAttribute('aria-pressed', String(on.size === 1 && on.has(type)))
-      only!.title = on.size === 1 && on.has(type) ? strings.showEvery : strings.showOnly(typeLabels[type])
+      only!.title = on.size === 1 && on.has(type) ? strings.showEvery : strings[`${type}Only`]
     }
     const all = tree.nodes.length - 1
-    count.textContent = shown.size > all ? strings.count(all) : strings.shownOf(shown.size - 1, all)
+    count.textContent = shown.size > all ? strings.count({ count: all }) : strings.shownOf({ shown: shown.size - 1, count: all })
     const key = selected()
     select(key !== null && shown.has(key) ? key : null)
   }
@@ -64,16 +64,17 @@ export function createFilter({ tree, graph, rows, count, selected, select }: Fil
 
   const entry = (type: Shown) => {
     const lines = total(type)
-    const label = typeLabels[type]
+    const label = strings[type]
+    const onlyThis = strings[`${type}Only`]
     const sample = s('svg', { class: 'modranth-dependencies-sample', viewBox: '0 0 32 8', 'aria-hidden': 'true' }, s('path', { d: 'M2 4H30', class: `modranth-dependencies-edge modranth-dependencies-${type}` }))
-    const main = h('button', { type: 'button', class: 'modranth-dependencies-switch', 'aria-pressed': String(lines > 0), title: strings.lines(lines, label), click: () => flip(type) }, sample, label)
+    const main = h('button', { type: 'button', class: 'modranth-dependencies-switch', 'aria-pressed': String(lines > 0), title: strings[`${type}Lines`]({ count: lines }), click: () => flip(type) }, sample, label)
     if (lines === 0 || present.length < 2) {
       main.disabled = true
       return h('span', { class: 'modranth-dependencies-type' }, main, h('span', { class: 'modranth-dependencies-only', 'aria-hidden': 'true' }, h('span', {}, String(lines))))
     }
     const solo = h(
       'button',
-      { type: 'button', class: 'modranth-dependencies-only', 'aria-pressed': 'false', 'aria-label': strings.showOnly(label), title: strings.showOnly(label), click: () => only(type) },
+      { type: 'button', class: 'modranth-dependencies-only', 'aria-pressed': 'false', 'aria-label': onlyThis, title: onlyThis, click: () => only(type) },
       h('span', {}, String(lines)),
       h('span', {}, strings.only),
       h('span', {}, strings.all),

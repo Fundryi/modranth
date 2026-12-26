@@ -70,7 +70,7 @@ const header: StrategyHooks = {
       render(element, onUnmount) {
         const actions = row?.children[1]
         if (!view.activity || !row || !actions) return
-        const text = strings.releases(view.activity.total, DAYS)
+        const text = strings.releases({ count: view.activity.total, days: DAYS })
         element.className = 'modranth-activity-chart'
         element.hidden = true
         element.setAttribute('role', 'img')

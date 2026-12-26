@@ -38,7 +38,7 @@ export interface Menu {
 }
 
 export function createOpener(title: string, onClick: () => void): HTMLButtonElement {
-  const button = el(document, 'button', { class: BUTTON, attrs: { type: 'button', 'aria-label': strings.open(title), 'aria-haspopup': 'dialog', 'aria-expanded': 'false' } }, [icon(document, 20, BOOKMARK)])
+  const button = el(document, 'button', { class: BUTTON, attrs: { type: 'button', 'aria-label': strings.open({ title }), 'aria-haspopup': 'dialog', 'aria-expanded': 'false' } }, [icon(document, 20, BOOKMARK)])
   button.addEventListener('click', (event) => {
     event.preventDefault()
     event.stopPropagation()
@@ -51,7 +51,7 @@ export function createMenu(root: HTMLElement, opener: HTMLElement, title: string
   root.className = PANEL
   root.tabIndex = -1
   root.setAttribute('role', 'dialog')
-  root.setAttribute('aria-label', strings.open(title))
+  root.setAttribute('aria-label', strings.open({ title }))
   const arrow = el(document, 'span', { class: 'modranth-quick-actions-arrow', attrs: { 'aria-hidden': 'true' } })
   const body = el(document, 'div', { class: 'flex flex-col p-2' })
   root.append(arrow, body)
@@ -101,11 +101,11 @@ export function createMenu(root: HTMLElement, opener: HTMLElement, title: string
   const followItem = (state: MenuState, followed: boolean) => {
     const heart = icon(document, 20, HEART)
     if (followed) heart.setAttribute('fill', 'currentColor')
-    return item('follow', followed ? strings.unfollowProject(title) : strings.followProject(title), state.busy, actions.follow, [heart, label(followed ? strings.unfollow : strings.follow)])
+    return item('follow', followed ? strings.unfollowProject({ title }) : strings.followProject({ title }), state.busy, actions.follow, [heart, label(followed ? strings.unfollow : strings.follow)])
   }
   const collectionItem = (state: MenuState, { collection, contains }: { collection: Collection; contains: boolean }) => {
     const mark = el(document, 'span', { class: 'ml-auto flex size-5 shrink-0 items-center justify-center pl-2 text-brand box-content' }, contains ? [icon(document, 20, CHECK)] : [])
-    const name = contains ? strings.remove(collection.name) : strings.add(collection.name)
+    const name = contains ? strings.remove({ name: collection.name }) : strings.add({ name: collection.name })
     return item(`collection:${collection.id}`, name, state.busy, () => actions.toggle(collection), [label(collection.name), mark])
   }
 

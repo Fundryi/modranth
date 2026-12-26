@@ -1,4 +1,6 @@
-export const TEXT = {
+import { defineTexts } from '../../../loader/src/texts.ts'
+
+export const TEXT = defineTexts('themes', {
   theme: 'Theme',
   dark: 'Dark',
   light: 'Light',
@@ -11,4 +13,4 @@ export const TEXT = {
   clear: 'Clear accent color',
   invalid: 'Enter a hex color, for example #3b82f6.',
   hardToRead: 'This accent is hard to read on the background of the current theme.',
-}
+})

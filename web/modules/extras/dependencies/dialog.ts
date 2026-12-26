@@ -3,7 +3,8 @@ import { avatar, button, h, icon, iconButton, s } from './dom.ts'
 import { createFilter } from './filter.ts'
 import { createGraphView } from './graph.ts'
 import type { GraphView } from './graph.ts'
-import { strings, typeLabels } from './strings.ts'
+import { words } from '../../shared/words.ts'
+import { strings } from './strings.ts'
 import { MAX_DEPENDENCIES, MAX_DEPTH } from './tree.ts'
 import type { Tree, TreeNode } from './tree.ts'
 
@@ -25,7 +26,10 @@ export interface Dialog {
   facts(): Record<string, unknown>
 }
 
-const describe = (node: TreeNode) => (node.type ? strings.typeAndLevel(typeLabels[node.type], node.depth) : strings.thisProject)
+const describe = ({ type, depth }: TreeNode) => {
+  if (!type) return strings.thisProject
+  return depth > 1 ? strings.typeAndLevel({ type: strings[type], level: depth }) : strings[type]
+}
 
 export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
   const others = () => [...document.querySelectorAll<HTMLElement>('[data-modal-root]')].filter((e) => e !== root).map((e) => Number(e.dataset.modalDepth) || 0)
@@ -43,7 +47,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       'div',
       { class: 'grid grid-cols-[1fr_auto] items-center gap-4 p-6 border-0 border-b border-solid border-surface-5 max-w-full', 'data-tauri-drag-region': '' },
       h('div', { class: 'flex text-wrap break-words items-center gap-3 min-w-0' }, heading),
-      iconButton(strings.close, 'close', spec.close),
+      iconButton(words.close, 'close', spec.close),
     ),
     content,
   )
@@ -73,7 +77,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
     const rows = new Map<string, HTMLLIElement>()
     const summary = h('div', { class: 'modranth-dependencies-summary absolute left-3 top-3 flex items-center gap-3 rounded-2xl p-3' })
     const openButton = (node: TreeNode, small: boolean) => {
-      const control = small ? iconButton(strings.openNamed(node.name), 'open', () => spec.open(node)) : button(strings.open, () => spec.open(node))
+      const control = small ? iconButton(strings.openNamed({ name: node.name }), 'open', () => spec.open(node)) : button(strings.open, () => spec.open(node))
       control.classList.add('modranth-dependencies-open')
       return control
     }
@@ -127,7 +131,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
     }
     summary.hidden = true
     const graph = s('svg', { class: 'modranth-dependencies-graph', role: 'img', 'aria-label': strings.graphLabel })
-    const count = h('span', { class: 'font-semibold text-contrast' }, strings.count(found.nodes.length - 1))
+    const count = h('span', { class: 'font-semibold text-contrast' }, strings.count({ count: found.nodes.length - 1 }))
     const filter = createFilter({ tree: found, graph, rows, count, selected: () => selected, select })
     const footer = h(
       'div',
@@ -147,7 +151,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       h(
         'div',
         { class: 'modranth-dependencies-side flex min-h-0 shrink-0 flex-col' },
-        h('div', { class: 'flex flex-col gap-1 p-4 border-0 border-b border-solid border-surface-5' }, count, ...(found.cut ? [h('span', { class: 'modranth-dependencies-cut text-sm leading-tight text-secondary' }, strings.cut(MAX_DEPENDENCIES, MAX_DEPTH))] : [])),
+        h('div', { class: 'flex flex-col gap-1 p-4 border-0 border-b border-solid border-surface-5' }, count, ...(found.cut ? [h('span', { class: 'modranth-dependencies-cut text-sm leading-tight text-secondary' }, strings.cut({ nodes: MAX_DEPENDENCIES, depth: MAX_DEPTH }))] : [])),
         list,
       ),
     )

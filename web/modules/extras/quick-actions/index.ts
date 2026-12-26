@@ -84,7 +84,7 @@ function ready(api: ReadyApi): void {
     })
     if (!reported && found.length < document.querySelectorAll(CARD_BODIES).length) {
       reported = true
-      api.report(strings.noPlace)
+      api.report('project cards on the browse page have no usable actions area')
     }
     return found
   }
@@ -173,10 +173,10 @@ function ready(api: ReadyApi): void {
       const add = !collection.projects.includes(menu.projectId)
       try {
         const outcome = await editCollection(api, collection, menu.projectId, add, () => !stopped && api.user()?.id === menu.account.id)
-        if (outcome === 'full') menu.note = strings.full(collection.name)
+        if (outcome === 'full') menu.note = strings.full({ name: collection.name })
       } catch {
         failed(add ? 'add' : 'remove')
-        menu.note = add ? strings.addFailed(collection.name) : strings.removeFailed(collection.name)
+        menu.note = add ? strings.addFailed({ name: collection.name }) : strings.removeFailed({ name: collection.name })
       }
     })
 

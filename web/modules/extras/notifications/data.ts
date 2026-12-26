@@ -145,6 +145,13 @@ function linkTarget(link: string): Target {
   return { url: url.href }
 }
 
+function newVersions(count: number, versions: Version[]): string {
+  const names = versions.map((v) => v.version_number).join(', ')
+  const rest = count - versions.length
+  if (!names) return strings.newVersions({ count })
+  return rest > 0 ? strings.newVersionsNamedAndMore({ count, names, rest }) : strings.newVersionsNamed({ count, names })
+}
+
 export function describe(entry: Entry, names: Names): EntryView {
   const n = entry.items[0]!
   const body = n.body ?? {}
@@ -181,8 +188,8 @@ export function describe(entry: Entry, names: Names): EntryView {
       const single = count === 1
       return {
         ...view,
-        title: project ? strings.projectUpdated(project.name) : view.title,
-        text: single ? (versions[0]?.name ?? strings.newVersion) : strings.newVersions(count, versions.map((v) => v.version_number)),
+        title: project ? strings.projectUpdated({ project: project.name }) : view.title,
+        text: single ? (versions[0]?.name ?? strings.newVersion) : newVersions(count, versions),
         icon: 'version',
         target: projectPage(!single ? '/versions' : versions[0] ? `/version/${encodeURIComponent(versions[0].id)}` : ''),
       }
@@ -192,8 +199,8 @@ export function describe(entry: Entry, names: Names): EntryView {
       const target = typeOf(n) === 'team_invite' ? project : organization
       return {
         ...view,
-        title: target ? strings.invitedTo(inviter, target.name) : view.title,
-        text: target && body.role ? strings.role(body.role) : view.text,
+        title: target ? (inviter ? strings.invitedBy({ inviter, target: target.name }) : strings.invited({ target: target.name })) : view.title,
+        text: target && body.role ? strings.role({ role: body.role }) : view.text,
         icon: 'userPlus',
         tone: 'invite',
         target: organization ? onSite(`/organization/${encodeURIComponent(organization.slug)}`) : projectPage(),
@@ -201,18 +208,18 @@ export function describe(entry: Entry, names: Names): EntryView {
       }
     }
     case 'server_invite':
-      return { ...view, title: body.server_name ? strings.serverInvite(body.server_name) : view.title, text: strings.serverInviteAnswer, icon: 'userPlus', tone: 'invite' }
+      return { ...view, title: body.server_name ? strings.serverInvite({ server: body.server_name }) : view.title, text: strings.serverInviteAnswer, icon: 'userPlus', tone: 'invite' }
     case 'shared_instance_invite':
-      return { ...view, title: body.shared_instance_name ? strings.instanceInvite(body.shared_instance_name) : view.title, text: strings.instanceInviteAnswer, icon: 'userPlus', tone: 'invite' }
+      return { ...view, title: body.shared_instance_name ? strings.instanceInvite({ instance: body.shared_instance_name }) : view.title, text: strings.instanceInviteAnswer, icon: 'userPlus', tone: 'invite' }
     case 'status_change':
     case 'project_status_approved':
     case 'project_status_neutral':
-      return { ...view, title: project ? strings.statusChanged(project.name) : view.title, icon: 'scale', tone: 'staff', target: projectPage() }
+      return { ...view, title: project ? strings.statusChanged({ project: project.name }) : view.title, icon: 'scale', tone: 'staff', target: projectPage() }
     case 'moderator_message':
     case 'moderation_message_received':
       return {
         ...view,
-        title: reportPage ? strings.moderatorMessageReport : project ? strings.moderatorMessage(project.name) : view.title,
+        title: reportPage ? strings.moderatorMessageReport : project ? strings.moderatorMessage({ project: project.name }) : view.title,
         text: strings.readOnWebsite,
         icon: 'scale',
         tone: 'staff',
@@ -221,7 +228,7 @@ export function describe(entry: Entry, names: Names): EntryView {
     case 'report_status_updated':
     case 'report_submitted': {
       const item = project?.name ?? reportedUser?.username
-      return { ...view, title: item ? strings.reportAbout(item) : view.title, icon: 'scale', tone: 'staff', target: reportPage ?? view.target }
+      return { ...view, title: item ? strings.reportAbout({ item }) : view.title, icon: 'scale', tone: 'staff', target: reportPage ?? view.target }
     }
     case 'project_transferred':
       return { ...view, text: project ? `${project.name}: ${view.text}` : view.text, target: projectPage() }

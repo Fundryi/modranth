@@ -6,7 +6,7 @@ import { createDialog } from './dialog.ts'
 import type { Dialog } from './dialog.ts'
 import { avatar, button, h, icon } from './dom.ts'
 import { fadeAway, lessMotion } from '../../shared/motion.ts'
-import { strings, typeLabels } from './strings.ts'
+import { strings } from './strings.ts'
 import { resolveTree } from './tree.ts'
 
 const TARGET = '#sidebar-teleport-target'
@@ -90,6 +90,9 @@ function start(app: ReadyApi): void {
       })
       dialog = opened
       dialogElement = element
+      queueMicrotask(() => {
+        if (dialog === opened) opened.start()
+      })
       onUnmount(() => {
         if (dialog !== opened) return
         opened.destroy()
@@ -117,14 +120,13 @@ function start(app: ReadyApi): void {
     dialogLeaving = false
     dialogOpen = true
     dialogIsland.refresh()
-    if (dialog) (dialog as Dialog).start()
-    else dialogOpen = false
+    if (!dialog) dialogOpen = false
   }
 
   const row = (dependency: Dependency, projects: Map<string, Project>) => {
     const project = projects.get(dependency.projectId ?? '')
     const name = project?.title ?? dependency.fileName ?? strings.unknownProject
-    const type = h('span', { class: `text-sm font-normal ${dependency.type === 'incompatible' ? 'text-red' : 'text-secondary'}` }, typeLabels[dependency.type])
+    const type = h('span', { class: `text-sm font-normal ${dependency.type === 'incompatible' ? 'text-red' : 'text-secondary'}` }, strings[dependency.type])
     const parts = [avatar(project?.icon_url, 32), h('div', { class: 'flex min-w-0 flex-col' }, h('span', { class: 'truncate group-hover:underline', title: name }, name), type)]
     const layout = 'flex gap-2 items-center w-fit max-w-full text-primary leading-[1.2]'
     if (!project) return h('div', { class: layout }, ...parts)
@@ -181,7 +183,7 @@ function start(app: ReadyApi): void {
         controls.push(explore)
       }
       if (shown.dependencies.length > SHORT_LIST) {
-        const toggle = button(shown.expanded ? strings.showLess : strings.showAll(shown.dependencies.length), () => void toggleList(shown, toggle))
+        const toggle = button(shown.expanded ? strings.showLess : strings.showAll({ count: shown.dependencies.length }), () => void toggleList(shown, toggle))
         toggle.classList.add('modranth-dependencies-toggle')
         toggle.setAttribute('aria-expanded', String(shown.expanded))
         controls.push(toggle)

@@ -33,7 +33,7 @@ const ICONS = {
   copy: [['rect', { width: '14', height: '14', x: '8', y: '8', rx: '2' }], ['path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }]],
 } satisfies Record<string, Shape[]>
 
-const ROW = 'flex gap-2 items-center w-fit text-primary leading-[1.2] hover:underline'
+const ROW = 'flex gap-2 items-center w-fit text-left text-primary leading-[1.2] hover:underline'
 
 const report = { lastError: null as string | null, modpacks: 0, tools: false, monetization: false }
 
@@ -75,7 +75,7 @@ function drawModpacks(api: ReadyApi, list: HTMLElement, modpacks: Modpack[]): vo
   const toggle = el(document, 'button', { class: 'w-fit text-sm font-semibold text-secondary hover:underline', attrs: { type: 'button' } })
   const show = (all: boolean) => {
     for (const row of extra) row.classList.toggle('hidden', !all)
-    toggle.textContent = all ? strings.showLess : strings.showMore(extra.length)
+    toggle.textContent = all ? strings.showLess : strings.showMore({ count: extra.length })
     toggle.setAttribute('aria-expanded', String(all))
   }
   toggle.addEventListener('click', () => show(toggle.getAttribute('aria-expanded') !== 'true'))
@@ -103,7 +103,7 @@ function drawTools(api: ReadyApi, list: HTMLElement, project: Project, links: Li
     clearTimeout(timer)
   })
   for (const command of installCommands(project)) {
-    const label = strings.copyCommand(command.manager)
+    const label = strings.copyCommand({ manager: command.manager })
     const text = el(document, 'span', { text: label })
     const row = el(document, 'button', { class: ROW, attrs: { type: 'button', 'aria-label': label } }, [drawIcon(ICONS.terminal), text, drawIcon(ICONS.copy)])
     row.addEventListener('click', () => {
@@ -128,8 +128,8 @@ function drawTools(api: ReadyApi, list: HTMLElement, project: Project, links: Li
     })
     list.append(row)
   }
-  if (links?.slicer) list.append(externalRow(api, FILE_CODE, strings.decompileWith('slicer'), links.slicer))
-  if (links?.modsrc) list.append(externalRow(api, FILE_CODE, strings.decompileWith('modsrc'), links.modsrc))
+  if (links?.slicer) list.append(externalRow(api, FILE_CODE, strings.decompileWith({ tool: 'slicer' }), links.slicer))
+  if (links?.modsrc) list.append(externalRow(api, FILE_CODE, strings.decompileWith({ tool: 'modsrc' }), links.modsrc))
   const embed = embedUrl(project)
   if (embed) list.append(externalRow(api, ICONS.code, strings.embed, embed))
   list.after(status)

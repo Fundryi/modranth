@@ -13,14 +13,14 @@ const md = 'h-9 gap-1.5 rounded-xl px-2.5 text-base font-semibold leading-5 [&>s
 
 export interface EntryStatus {
   busy: boolean
-  error: string | null
+  failed: boolean
 }
 
 interface InboxState {
   phase: 'loading' | 'failed' | 'list'
   stale: boolean
   busy: boolean
-  error: string | null
+  failed: boolean
   entries: Entry[]
   hidden: number
   names: Names
@@ -72,7 +72,7 @@ export function createBell(onClick: () => void): { button: HTMLButtonElement; se
   return {
     button: node,
     setCount(count) {
-      node.setAttribute('aria-label', strings.bell(count))
+      node.setAttribute('aria-label', strings.bell({ count }))
       node.querySelector('.modranth-notifications-count')?.remove()
       if (count) node.append(el('span', 'modranth-notifications-count bg-brand font-bold', count > 99 ? '99+' : String(count)))
     },
@@ -116,9 +116,9 @@ function drawEntry(entry: Entry, state: InboxState, actions: InboxActions): HTML
     footer.classList.add('modranth-notifications-answerable')
     footer.append(button(control('answer'), small, actions.answer, disabled, strings.answerOnWebsite, icon('external', '')))
   }
-  footer.append(button(control('read'), small, () => actions.markRead(entry), disabled, strings.markRead(entry.items.length)))
+  footer.append(button(control('read'), small, () => actions.markRead(entry), disabled, strings.markRead({ count: entry.items.length })))
   row.append(footer)
-  if (status?.error) row.append(errorLine(status.error, 'modranth-notifications-footer'))
+  if (status?.failed) row.append(errorLine(strings.markReadFailed, 'modranth-notifications-footer'))
   return row
 }
 
@@ -175,13 +175,13 @@ export function createInbox(root: HTMLElement, actions: InboxActions): Inbox {
       } else {
         const busy = state.busy || [...state.status.values()].some((s) => s.busy)
         if (state.entries.length) header.append(button('all', `${frame} ${quiet} ${xs}`, actions.markAllRead, busy, strings.markAllRead))
-        if (state.error) parts.push(errorLine(state.error, 'px-1'))
+        if (state.failed) parts.push(errorLine(strings.markAllReadFailed, 'px-1'))
         if (state.stale) parts.push(el('div', 'flex items-center justify-between gap-2 px-1 font-normal text-secondary', strings.refreshFailed, retry()))
         if (!state.entries.length) parts.push(message(strings.empty))
         else {
           const list = el('div', 'modranth-notifications-list flex flex-col gap-2 overflow-y-auto', ...state.entries.map((entry) => drawEntry(entry, state, actions)))
           list.setAttribute('role', 'list')
-          if (state.hidden) list.append(button('more', `${frame} ${base} ${xs}`, actions.showMore, false, strings.showMore(state.hidden)))
+          if (state.hidden) list.append(button('more', `${frame} ${base} ${xs}`, actions.showMore, false, strings.showMore({ count: state.hidden })))
           parts.push(list)
         }
       }

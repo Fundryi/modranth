@@ -68,14 +68,15 @@ function start(api: ReadyApi): void {
     if (viewport) viewport.scrollTop = viewport.scrollHeight
   }
 
-  const iconButton = (card: CardId, action: 'up' | 'down' | 'hide' | 'show', label: string, run: () => void, enabled = true) => {
+  const iconButton = (card: CardId, action: keyof typeof ICONS, run: () => void, enabled = true) => {
     const shape = icon(document, 16, ICONS[action])
+    const text = ({ up: 'moveUp', down: 'moveDown', hide: 'hide', show: 'show' } as const)[action]
     return el(
       document,
       'button',
       {
         class: `${BUTTON} w-8 !px-0`,
-        attrs: { type: 'button', title: label, 'aria-label': strings.named(label, cardNames[card]), 'aria-disabled': String(!enabled), [ACTION]: `${action === 'show' ? 'hide' : action}:${card}` },
+        attrs: { type: 'button', title: strings[text], 'aria-label': strings[`${text}Card`]({ card: cardNames[card] }), 'aria-disabled': String(!enabled), [ACTION]: `${action === 'show' ? 'hide' : action}:${card}` },
         onClick: () => {
           if (enabled) run()
         },
@@ -89,17 +90,17 @@ function start(api: ReadyApi): void {
     const name = cardNames[card]
     const isHidden = layout.hidden.includes(card)
     const index = here.indexOf(card)
-    const move = (step: number, action: string) => () => change(moveCard(layout, here, card, step), `${action}:${card}`, strings.moved(name, index + step + 1, here.length))
+    const move = (step: number, action: string) => () => change(moveCard(layout, here, card, step), `${action}:${card}`, strings.moved({ card: name, position: index + step + 1, count: here.length }))
     const toggle = () => {
       const hidden = isHidden ? layout.hidden.filter((id) => id !== card) : [...layout.hidden, card]
-      change({ ...layout, hidden }, `hide:${card}`, isHidden ? strings.nowShown(name) : strings.nowHidden(name))
+      change({ ...layout, hidden }, `hide:${card}`, isHidden ? strings.nowShown({ card: name }) : strings.nowHidden({ card: name }))
     }
     const label = el(document, 'div', { class: 'flex min-w-0 flex-1 flex-col' }, [el(document, 'span', { class: `truncate ${isHidden ? 'text-secondary' : 'text-primary'}`, text: name })])
     if (isHidden) label.append(el(document, 'span', { class: 'text-sm font-normal text-secondary', text: index < 0 ? strings.hiddenElsewhere : strings.hidden }))
     return el(document, 'li', { class: 'flex items-center gap-2 font-semibold' }, [
       label,
-      ...(index < 0 ? [] : [iconButton(card, 'up', strings.moveUp, move(-1, 'up'), index > 0), iconButton(card, 'down', strings.moveDown, move(1, 'down'), index < here.length - 1)]),
-      iconButton(card, isHidden ? 'show' : 'hide', isHidden ? strings.show : strings.hide, toggle),
+      ...(index < 0 ? [] : [iconButton(card, 'up', move(-1, 'up'), index > 0), iconButton(card, 'down', move(1, 'down'), index < here.length - 1)]),
+      iconButton(card, isHidden ? 'show' : 'hide', toggle),
     ])
   }
 

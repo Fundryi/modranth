@@ -1,6 +1,6 @@
-import type { ChipKind, TypeId } from './tags.ts'
+import { defineTexts } from '../../../loader/src/texts.ts'
 
-export const strings = {
+export const strings = defineTexts('quick-search', {
   title: 'Quick search',
   placeholder: 'Search projects...',
   types: 'Project type',
@@ -12,26 +12,35 @@ export const strings = {
   hint: 'Type a name, or a loader, game version, category or project type to filter.',
   noResults: 'No projects found',
   failed: 'Projects could not be loaded',
-  projectType: 'Project type',
-  remove: (label: string) => `Remove ${label}`,
-  searchIn: (text: string, type: string) => (text ? `Search for “${text}” in ${type}` : `Search in ${type}`),
-  openPage: (type: string) => `Open the ${type} page`,
-  downloads: (count: string) => `${count} downloads`,
-}
+  remove: 'Remove {label}',
+  searchIn: 'Search in {type, select, modpack {Modpacks} mod {Mods} resourcepack {Resource Packs} datapack {Data Packs} shader {Shaders} other {Servers}}',
+  searchTextIn: 'Search for "{text}" in {type, select, modpack {Modpacks} mod {Mods} resourcepack {Resource Packs} datapack {Data Packs} shader {Shaders} other {Servers}}',
+  openMods: 'Open the Mods page',
+  downloads: '{count, plural, other {# downloads}}',
+})
 
-export const typeNames: Record<TypeId, { one: string; many: string }> = {
-  modpack: { one: 'Modpack', many: 'Modpacks' },
-  mod: { one: 'Mod', many: 'Mods' },
-  resourcepack: { one: 'Resource Pack', many: 'Resource Packs' },
-  datapack: { one: 'Data Pack', many: 'Data Packs' },
-  shader: { one: 'Shader', many: 'Shaders' },
-  server: { one: 'Server', many: 'Servers' },
-}
+export const typeName = defineTexts('quick-search.type', {
+  modpack: 'Modpack',
+  mod: 'Mod',
+  resourcepack: 'Resource Pack',
+  datapack: 'Data Pack',
+  shader: 'Shader',
+  server: 'Server',
+  plugin: 'Plugin',
+})
 
-export const pluginName = 'Plugin'
+export const typePlural = defineTexts('quick-search.types', {
+  modpack: 'Modpacks',
+  mod: 'Mods',
+  resourcepack: 'Resource Packs',
+  datapack: 'Data Packs',
+  shader: 'Shaders',
+  server: 'Servers',
+})
 
-export const kindNames: Record<ChipKind, string> = {
+export const kindNames = defineTexts('quick-search.filter', {
   loader: 'Loader',
   category: 'Category',
   version: 'Game version',
-}
+  type: 'Project type',
+})
