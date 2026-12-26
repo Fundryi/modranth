@@ -68,7 +68,7 @@ fn open(address: &str) -> io::Result<fs::File> {
     use std::time::Duration;
 
     const PIPE_BUSY: i32 = 231;
-    const IDENTIFY_ONLY: u32 = 0x0001_0000;
+    const ANONYMOUS: u32 = 0;
     const TRIES: usize = 40;
     const PAUSE: Duration = Duration::from_millis(50);
 
@@ -76,7 +76,7 @@ fn open(address: &str) -> io::Result<fs::File> {
     options
         .read(true)
         .write(true)
-        .security_qos_flags(IDENTIFY_ONLY);
+        .security_qos_flags(ANONYMOUS);
     for _ in 0..TRIES {
         match options.open(address) {
             Err(error) if error.raw_os_error() == Some(PIPE_BUSY) => sleep(PAUSE),
