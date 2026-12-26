@@ -575,6 +575,19 @@
     .filter((r) => !r.draft && !r.prerelease && !isNaN(Date.parse(r.published_at)))
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
     .map((r) => ({ name: String(r.tag_name).replace(/^v(?=\d)/, ''), at: String(r.published_at), body: String(r.body ?? '').replace(/\r/g, '').replace(/<!--[^]*?-->/g, '').split(/^##\s+Install\b/m)[0] }))
+  const written = (text) => text.replace(/\r/g, '').split(/^## (?=\d)/m).slice(1).flatMap((part) => {
+    const [, name, at, body] = /^(\S+)\s+Released: (\d{4}-\d\d-\d\d)\s+([^]*)$/.exec(part) ?? []
+    return name ? [{ name, at, body }] : []
+  })
+  const readFile = async () => {
+    try {
+      const answer = await fetch('https://raw.githubusercontent.com/Fundryi/modranth/main/CHANGELOG.md')
+      const found = answer.ok ? written(await answer.text()) : []
+      return found.length > 0 && tell(found)
+    } catch {
+      return false
+    }
+  }
   const readLog = async () => {
     let kept = null
     try {
@@ -589,7 +602,7 @@
         sessionStorage.setItem(logKey, JSON.stringify({ found, at: Date.now() }))
       } catch {}
     } catch {
-      if (!kept || !tell(kept.found)) sorry()
+      if (!(kept && tell(kept.found)) && !(await readFile())) sorry()
     }
   }
   const lay = () => logList.setAttribute('aria-orientation', stacked.matches ? 'horizontal' : 'vertical')
