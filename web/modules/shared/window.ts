@@ -1,6 +1,6 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
-import { CROSS } from './icons.ts'
+import { BOX, CROSS } from './icons.ts'
 import css from './instance.css'
 import { words } from './words.ts'
 
@@ -30,7 +30,7 @@ export function cross(label: string, onClick: () => void): HTMLButtonElement {
 }
 
 export function entryIcon(url?: string | null): HTMLElement {
-  return url ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: url, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' })
+  return url ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: url, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' }, [icon(document, 16, BOX)])
 }
 
 export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean; onClose?(): void }): AppWindow {
