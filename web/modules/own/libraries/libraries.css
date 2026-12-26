@@ -1,7 +1,5 @@
 .modranth-tag.modranth-libraries-tag{margin-left:.25rem;cursor:default}
 .modranth-dot.modranth-libraries-dot{background:var(--color-secondary)}
-.modranth-button.small.modranth-libraries-close{width:2rem;padding:0}
-.modranth-libraries-tip{max-width:24rem;overflow-wrap:anywhere;line-height:1.4}
 .modranth-libraries-intro{padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);line-height:1.5;overflow-wrap:anywhere}
 .modranth-libraries-intro p{margin:.5rem 0 0}
 .modranth-libraries-entry{cursor:pointer}

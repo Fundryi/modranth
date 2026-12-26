@@ -39,8 +39,6 @@ export function newerVersions(all: GameVersion[], current: string): string[] {
   return all.slice(0, Math.max(at, 0)).flatMap((entry) => (entry.version_type === 'release' || (onSnapshot && entry.version_type === 'snapshot') ? [entry.version] : []))
 }
 
-export const loadersFor = (type: string, loader: string): string[] => (type === 'datapack' ? ['datapack'] : loader === 'quilt' ? ['quilt', 'fabric'] : [loader])
-
 export const newestBefore = (target: string, order: string[], project: Support): string | undefined => order.slice(order.indexOf(target) + 1).find((version) => project.game_versions.includes(version))
 
 const runs = (file: Support | undefined, version: string, loaders: string[]): boolean => !!file && file.game_versions.includes(version) && loaders.some((loader) => file.loaders.includes(loader))

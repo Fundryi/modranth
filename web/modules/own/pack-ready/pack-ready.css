@@ -17,7 +17,6 @@
 .modranth-ready-list{flex:1;min-height:0;margin:0;padding:0;overflow:auto;list-style:none}
 .modranth-ready-list:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
 .modranth-ready-list>.modranth-entry{display:grid;grid-template-columns:1.75rem minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 14.5rem}
-.modranth-ready-list .modranth-tag{justify-self:end}
 .modranth-ready-name{display:flex;align-items:center;gap:.5rem;min-width:0}
 .modranth-ready-empty{padding:1.5rem}
 .modranth-ready-note{line-height:1.5}

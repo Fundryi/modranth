@@ -4,7 +4,7 @@ const name = (text: string): Part => ({ name: text })
 const list = (parts: string[]) => `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
 
 export const strings = {
-  title: (count: number) => (count === 1 ? '1 thing to fix before you play' : `${count} things to fix before you play`),
+  title: (count: number) => `${count} things to fix before you play`,
   window: 'Check before you play',
   nothing: 'Nothing left to fix.',
   missing: (mod: string, needed: string): Part[] => [name(mod), ' needs ', name(needed), '. It is not installed.'],

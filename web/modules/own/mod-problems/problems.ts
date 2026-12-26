@@ -1,4 +1,4 @@
-import type { Item, Target, Version } from '../../shared/content.ts'
+import { loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
 import type { Needs } from '../../shared/needs.ts'
 
 export type InstalledItem = Item & { hash?: string; embedded_metadata?: { name?: string | null } | null }
@@ -7,8 +7,6 @@ export interface Project {
   id: string
   slug: string
   title: string
-  loaders: string[]
-  game_versions: string[]
 }
 
 interface Unmet {
@@ -24,10 +22,10 @@ export type Problem = { keys: string[] } & (
 )
 
 const NEEDS_MODS = ['mod', 'datapack', 'resourcepack']
+const CAN_BE_NEEDED = ['mod', 'datapack']
 const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft', 'mod']
 const SHORTEST_NAME = 4
 
-const runs = (supported: string[], target: Target) => supported.includes(target.loader) || (target.loader === 'quilt' && supported.includes('fabric'))
 const plain = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}]/gu, '')
 
 function namesOf(item: InstalledItem): string[] {
@@ -46,21 +44,25 @@ function mayBe(outside: InstalledItem[], project: { title: string; slug?: string
 const versionOf = (needs: Needs, item: Item): Version | undefined => needs.versions.get(item.version?.id ?? '')
 const needsOf = (needs: Needs, item: Item) => needs.needs.get(item.version?.id ?? '') ?? []
 
-const activeMods = (needs: Needs, target: Target) => needs.items.filter((item) => item.enabled && item.project && item.project_type === 'mod' && runs(versionOf(needs, item)?.loaders ?? [], target))
+const runs = (needs: Needs, item: Item, target: Target) => loadersFor(target.loader, item.project_type).some((loader) => versionOf(needs, item)?.loaders.includes(loader))
+const activeMods = (needs: Needs, target: Target) => needs.items.filter((item) => item.enabled && item.project && item.project_type === 'mod' && runs(needs, item, target))
 
 export function unmetNeeds(needs: Needs, target: Target, ignored: (key: string) => boolean = () => false): Map<string, Unmet> {
   const mods = activeMods(needs, target)
   const enabled = needs.items.filter((item) => item.enabled)
   const embedded = new Set(mods.flatMap((item) => needsOf(needs, item).flatMap((need) => (need.type === 'embedded' ? [need.project] : []))))
+  const present = new Set<string>()
   const found = new Map<string, Unmet>()
   for (const item of [...mods, ...enabled.filter((entry) => entry.project && entry.project_type !== 'mod' && NEEDS_MODS.includes(entry.project_type))]) {
     for (const { project, type } of needsOf(needs, item)) {
-      if (type !== 'required' || embedded.has(project) || ignored(needKey(item, project))) continue
+      if (type !== 'required' || embedded.has(project) || present.has(project) || ignored(needKey(item, project))) continue
       const known = found.get(project)
       if (known) {
         if (!known.by.some((entry) => entry.project?.id === item.project?.id)) known.by.push(item)
-      } else if (!enabled.some((entry) => needs.has(entry, project))) {
-        const off = needs.items.filter((entry) => entry.project_type === 'mod' && needs.has(entry, project) && runs(versionOf(needs, entry)?.loaders ?? [], target))
+      } else if (enabled.some((entry) => needs.has(entry, project))) {
+        present.add(project)
+      } else {
+        const off = needs.items.filter((entry) => CAN_BE_NEEDED.includes(entry.project_type) && needs.has(entry, project) && runs(needs, entry, target))
         found.set(project, { by: [item], off: newestFirst(needs, target, off)[0] ?? null })
       }
     }
@@ -77,7 +79,7 @@ function newestFirst(needs: Needs, target: Target, items: Item[]): Item[] {
 
 export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap<string, Project | null>, ignored: (key: string) => boolean): Problem[] {
   const mods = activeMods(needs, target)
-  const outside = needs.items.filter((item) => !item.project && item.project_type === 'mod')
+  const outside = needs.items.filter((item) => item.enabled && !item.project && item.project_type === 'mod')
   const problems: Problem[] = []
 
   for (const [id, { by, off }] of unmetNeeds(needs, target, ignored)) {
@@ -85,7 +87,7 @@ export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap
     const project = projects.get(id)
     if (off?.project) {
       if (!mayBe(outside, off.project)) problems.push({ kind: 'off', keys, by, item: off })
-    } else if (project && runs(project.loaders, target) && project.game_versions.includes(target.gameVersion) && !mayBe(outside, project)) {
+    } else if (project && !mayBe(outside, project)) {
       problems.push({ kind: 'missing', keys, by, project })
     }
   }

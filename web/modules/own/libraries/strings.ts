@@ -22,8 +22,8 @@ export const strings = {
   intro: 'No mod in this instance says that it needs these. Keep what you added on purpose.',
   unclear: (files: string[]) =>
     files.length === 1 ? `Modrinth does not know what ${files[0]} needs. It may need a library from this list.` : `Modrinth does not know what these need: ${names(files)}. They may need a library from this list.`,
-  off: 'Off',
-  turnOffFirst: 'Turn them off and start the game once. If all is well, delete them.',
+  off: 'Disabled',
+  turnOffFirst: 'First turn them off. Delete once the game runs.',
   allOff: 'These are off. Start the game once. If all is well, delete them.',
   turnOff: 'Turn off',
   delete: 'Delete',

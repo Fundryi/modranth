@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage, TABLE, type Item } from '../../shared/content.ts'
-import { button, useStyles } from '../../shared/window.ts'
+import { contentPage, type Item } from '../../shared/content.ts'
+import { button, cross, useStyles } from '../../shared/window.ts'
 import { strings } from './strings.ts'
 
 type Notes = Record<string, Record<string, string>>
@@ -9,7 +9,6 @@ type Notes = Record<string, Record<string, string>>
 const NOTES = 'kept.notes'
 const LONGEST = 200
 const PEN: Shape[] = [['path', { d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4' }]]
-const CROSS: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
 
 const report = { rows: 0, noted: 0 }
 
@@ -46,7 +45,7 @@ const content: StrategyHooks = {
       places() {
         const instance = page.manager()?.persistKey
         if (!instance) return []
-        const places = [...document.querySelectorAll<HTMLElement>(`${TABLE} [data-content-card-item]`)].flatMap((row) => {
+        const places = [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
           const item = page.item(row.dataset.contentCardItem ?? '')
           const lines = row.querySelector('.flex-col.gap-0\\.5')?.children
           const parent = lines?.length === 2 ? lines[1] : null
@@ -55,7 +54,7 @@ const content: StrategyHooks = {
           const name = nameOf(item)
           const note = String(notes[instance]?.[name] ?? '')
           const open = drafts.has(file)
-          return [{ parent, before: null, key: JSON.stringify([file, name, open, note]), instance, file, name, note, open, title: item.project?.title ?? name }]
+          return [{ parent, before: null, key: `${file}\n${name}\n${open}\n${note}`, instance, file, name, note, open, title: item.project?.title ?? name }]
         })
         report.rows = places.length
         report.noted = places.filter((place) => place.note).length
@@ -79,7 +78,7 @@ const content: StrategyHooks = {
             [icon(document, 14, PEN), ...(note ? [el(document, 'span', { class: 'modranth-cut', text: note })] : [])],
           )
           element.append(pen)
-          api.tooltip(pen, note || strings.write, onUnmount, 'modranth-note-tip')
+          api.tooltip(pen, note || strings.write, onUnmount, 'modranth-tip')
           return
         }
         const input = el(document, 'input', { attrs: { type: 'text', maxlength: String(LONGEST), placeholder: strings.example, 'aria-label': strings.noteOn(title), autocomplete: 'off' } })
@@ -91,7 +90,7 @@ const content: StrategyHooks = {
           keep(instance, name, input.value)
           close()
         }
-        const cancel = el(document, 'button', { class: 'modranth-note-cancel', attrs: { type: 'button', 'aria-label': strings.cancel }, onClick: close }, [icon(document, 16, CROSS)])
+        const cancel = cross(strings.cancel, close)
         input.value = drafts.get(file) ?? ''
         input.addEventListener('input', () => drafts.set(file, input.value))
         element.setAttribute('role', 'dialog')

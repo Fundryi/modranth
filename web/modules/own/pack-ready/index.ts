@@ -1,10 +1,11 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadVersions, type ContentManager, type Item, type Version } from '../../shared/content.ts'
+import { contentPage, loadersFor, loadVersions, type ContentManager, type Item, type Version } from '../../shared/content.ts'
+import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { tool } from '../../shared/places.ts'
-import { button, openWindow } from '../../shared/window.ts'
-import { compareEntries, loadersFor, newerVersions, newestBefore, stateOf, type Entry, type GameVersion, type State, type Support } from './ready.ts'
+import { button, entryIcon, openWindow } from '../../shared/window.ts'
+import { compareEntries, newerVersions, newestBefore, stateOf, type Entry, type GameVersion, type State, type Support } from './ready.ts'
 import { strings } from './strings.ts'
 
 interface Project extends Support {
@@ -16,7 +17,7 @@ interface Line extends Entry {
   installed: string
   row: HTMLElement
   next: HTMLElement
-  tag: HTMLElement
+  status: HTMLElement
   state: State
 }
 
@@ -24,8 +25,8 @@ type Named = Item & { embedded_metadata?: { name?: string | null; version?: stri
 
 const CHECKED = ['mod', 'datapack']
 const MAX_PROJECTS = 100
+const OLDER_VERSIONS = 3
 const UP: Shape[] = [['path', { d: 'M12 19V5M5 12l7-7 7 7' }]]
-const DOWN: Shape[] = [['path', { d: 'm6 9 6 6 6-6' }]]
 
 const report = { lastError: null as string | null }
 
@@ -34,28 +35,27 @@ const hasLists = (entry: Support): boolean => Array.isArray(entry.game_versions)
 function createLine(item: Named, loader: string): Line {
   const name = item.project?.title ?? item.embedded_metadata?.name ?? item.file_name.replace(/\.disabled$/, '')
   const now = item.version?.version_number ?? item.embedded_metadata?.version ?? ''
-  const picture = item.project?.icon_url
   const next = el(document, 'span', { class: 'modranth-cut' })
-  const tag = el(document, 'span', { class: 'modranth-tag' })
+  const status = el(document, 'span', { class: 'modranth-status' })
   const row = el(document, 'li', { class: 'modranth-entry' }, [
-    picture ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: picture, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' }),
+    entryIcon(item.project?.icon_url),
     el(document, 'span', { class: 'modranth-ready-name' }, [
       el(document, 'span', { class: 'modranth-strong modranth-cut', text: name, attrs: { title: name } }),
       ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: strings.off })]),
     ]),
     el(document, 'span', { class: 'modranth-cut', text: now, attrs: { title: now } }),
     next,
-    tag,
+    status,
   ])
-  return { type: item.project_type, project: item.project?.id ?? null, loaders: loadersFor(item.project_type, loader), name, installed: item.version?.id ?? '', row, next, tag, state: { kind: 'looking' } }
+  return { type: item.project_type, project: item.project?.id ?? null, loaders: loadersFor(loader, item.project_type), name, installed: item.version?.id ?? '', row, next, status, state: { kind: 'looking' } }
 }
 
-function drawLine({ state, next, tag }: Line, looking: boolean): void {
+function drawLine({ state, next, status }: Line, looking: boolean): void {
   const label = state.kind === 'ready' ? strings.ready : state.kind === 'looking' ? (looking ? strings.wait : strings.notChecked) : state.label
   const version = state.kind === 'ready' ? (state.version ?? strings.same) : ''
-  if (tag.textContent !== label) {
-    tag.textContent = label
-    tag.className = `modranth-tag${state.kind === 'ready' ? ' good' : state.kind === 'notYet' ? ' warn' : ''}`
+  if (status.textContent !== label) {
+    status.textContent = label
+    status.className = `modranth-status${state.kind === 'ready' ? ' good' : state.kind === 'notYet' ? ' warn' : ''}`
   }
   if (next.textContent !== version) {
     next.textContent = version
@@ -148,7 +148,11 @@ const content: StrategyHooks = {
         const lists = { project_ids: [...new Set(part.map((line) => line.project))].sort(), loaders: part[0]?.loaders, game_versions: wanted }
         const query = Object.entries(lists).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
         const answer = await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)
-        for (const version of answer.filter(hasLists)) found.set(version.project_id, [...(found.get(version.project_id) ?? []), version])
+        for (const version of answer.filter(hasLists)) {
+          const known = found.get(version.project_id)
+          if (known) known.push(version)
+          else found.set(version.project_id, [version])
+        }
         for (const key of keys) asked.add(key)
         draw()
       }
@@ -164,7 +168,7 @@ const content: StrategyHooks = {
           group.lines.push(line)
           group.wanted.add(version)
         }
-        const parts = [...groups.values()].flatMap((group) => Array.from({ length: Math.ceil(group.lines.length / MAX_PROJECTS) }, (_, i) => ask(group.lines.slice(i * MAX_PROJECTS, (i + 1) * MAX_PROJECTS), [...group.wanted])))
+        const parts = [...groups.values()].flatMap((group) => Array.from({ length: Math.ceil(group.lines.length / MAX_PROJECTS) }, (_, i) => ask(group.lines.slice(i * MAX_PROJECTS, (i + 1) * MAX_PROJECTS), order.filter((version) => group.wanted.has(version)).slice(0, OLDER_VERSIONS))))
         await Promise.all(parts)
         return parts.length > 0
       }
@@ -202,7 +206,7 @@ const content: StrategyHooks = {
       app.body.classList.add('modranth-ready-body')
       app.body.append(
         el(document, 'div', { class: 'modranth-ready-head' }, [
-          el(document, 'div', { class: 'modranth-line' }, [el(document, 'label', { text: strings.from(gameVersion), attrs: { for: select.id } }), el(document, 'span', { class: 'modranth-ready-pick' }, [select, icon(document, 16, DOWN)]), counts]),
+          el(document, 'div', { class: 'modranth-line' }, [el(document, 'label', { text: strings.from(gameVersion), attrs: { for: select.id } }), el(document, 'span', { class: 'modranth-ready-pick' }, [select, icon(document, 16, CHEVRON_DOWN)]), counts]),
           bar,
           trouble,
           ...(managed ? [el(document, 'div', { text: managed.card?.kind === 'modpack' ? strings.packDecides : strings.ownerDecides })] : []),

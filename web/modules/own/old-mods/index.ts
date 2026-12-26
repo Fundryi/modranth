@@ -11,13 +11,8 @@ interface Project {
   versions: string[]
 }
 
-interface State {
-  archived: boolean
-  last: Date | null
-}
-
 interface Mark {
-  kind: 'bad' | 'warn'
+  kind: 'bad' | ''
   label: string[]
   why: string
 }
@@ -39,15 +34,16 @@ async function loadArchived(api: ReadyApi, ids: string[]): Promise<Set<string>> 
   return archived
 }
 
-function markOf({ archived, last }: State): Mark | null {
+function markOf(archived: boolean, last: Date | null): Mark | null {
   if (archived) return { kind: 'bad', label: strings.archived, why: strings.archivedWhy(last) }
   const years = last ? Math.floor((Date.now() - last.getTime()) / YEAR_MS) : 0
-  return last && years >= OLD_YEARS ? { kind: 'warn', label: strings.old(years), why: strings.oldWhy(last) } : null
+  return last && years >= OLD_YEARS ? { kind: '', label: strings.old(years), why: strings.oldWhy(last) } : null
 }
 
 const content: StrategyHooks = {
   ready(api) {
-    const states = new Map<string, State | null>()
+    const asked = new Set<string>()
+    const marks = new Map<string, Mark>()
     let seen: Item[] | null = null
 
     useStyles(api)
@@ -55,17 +51,20 @@ const content: StrategyHooks = {
       leave() {
         seen = null
         report.marked = 0
-        for (const [id, state] of states) if (!state) states.delete(id)
       },
     })
 
     const load = async (ids: string[]) => {
-      for (const id of ids) states.set(id, null)
+      for (const id of ids) asked.add(id)
       try {
         const [projects, archived] = await Promise.all([api.publicApi.getMany<Project>('/v2/projects', ids), loadArchived(api, ids)])
-        for (const { id, updated, versions } of projects) states.set(id, { archived: archived.has(id), last: versions.length ? new Date(updated) : null })
-        marks.refresh()
+        for (const { id, updated, versions } of projects) {
+          const mark = markOf(archived.has(id), versions.length ? new Date(updated) : null)
+          if (mark) marks.set(id, mark)
+        }
+        tags.refresh()
       } catch (e) {
+        for (const id of ids) asked.delete(id)
         report.lastError = message(e)
         api.loadFailed('state of the projects', e)
       }
@@ -73,17 +72,17 @@ const content: StrategyHooks = {
     const learn = (items: Item[]) => {
       if (items === seen) return
       seen = items
-      const unknown = new Set(items.flatMap(({ project, project_type }) => (project && KINDS.includes(project_type) && !states.has(project.id) ? [project.id] : [])))
+      const unknown = new Set(items.flatMap(({ project, project_type }) => (project && KINDS.includes(project_type) && !asked.has(project.id) ? [project.id] : [])))
       if (unknown.size) void load([...unknown].sort())
     }
 
-    const marks = api.islands({
+    const tags = api.islands({
       id: 'old-mods-mark',
       places() {
         learn(page.items())
+        if (!marks.size) return []
         const places = page.rows().flatMap(({ item, title }) => {
-          const state = item.project && KINDS.includes(item.project_type) && states.get(item.project.id)
-          const mark = state ? markOf(state) : null
+          const mark = KINDS.includes(item.project_type) && marks.get(item.project?.id ?? '')
           if (!mark || !title.parentElement) return []
           let before = title.nextSibling
           while (before instanceof Element && before.hasAttribute('data-modranth-island')) before = before.nextSibling

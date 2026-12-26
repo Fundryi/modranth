@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compareEntries, loadersFor, newerVersions, stateOf, type Known, type State } from '../../modules/own/pack-ready/ready.ts'
+import { compareEntries, newerVersions, stateOf, type Known, type State } from '../../modules/own/pack-ready/ready.ts'
+import { loadersFor } from '../../modules/shared/content.ts'
 
 const release = (version: string) => ({ version, version_type: 'release' })
 const snapshot = (version: string) => ({ version, version_type: 'snapshot' })
@@ -8,7 +9,7 @@ const all = [snapshot('26w40a'), release('26.4.1'), release('26.4'), snapshot('2
 const order = all.map((entry) => entry.version)
 const both = ['fabric', 'neoforge']
 const file = (version_number: string, game_versions: string[], loaders = ['fabric'], version_type = 'release') => ({ version_number, game_versions, loaders, version_type })
-const state = (known: Partial<Known>, target = '26.4.1', loader = 'fabric', type = 'mod') => stateOf({ type, project: 'demo', loaders: loadersFor(type, loader) }, target, { order, asked: false, found: [], ...known })
+const state = (known: Partial<Known>, target = '26.4.1', loader = 'fabric', type = 'mod') => stateOf({ type, project: 'demo', loaders: loadersFor(loader, type) }, target, { order, asked: false, found: [], ...known })
 
 test('only releases are offered, snapshots only to an instance that runs one', () => {
   assert.deepEqual(newerVersions(all, '26.3'), ['26.4.1', '26.4'])
@@ -29,7 +30,7 @@ test('ready needs one file for the version and the loader together', () => {
 
 test('the newest older version is named only when a file for the loader proves it', () => {
   const older = (loaders: string[]) => ({ project: { game_versions: ['1.21.11', '26.3'], loaders } })
-  const named = { kind: 'notYet', label: 'Not yet, newest is for 26.3' }
+  const named = { kind: 'notYet', label: 'Newest is for 26.3' }
   assert.deepEqual(state(older(['fabric'])), named)
   assert.deepEqual(state(older(both)), { kind: 'looking' })
   assert.deepEqual(state({ ...older(both), installed: file('1', ['26.3']) }), named)

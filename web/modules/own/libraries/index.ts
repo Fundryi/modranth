@@ -1,10 +1,10 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
-import { button, openWindow, useStyles } from '../../shared/window.ts'
+import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
 import { strings } from './strings.ts'
 import { usageOf, type LibraryItem } from './usage.ts'
 
@@ -14,7 +14,6 @@ interface Manager extends ContentManager {
 }
 
 const CLOSED = 'closed'
-const CROSS: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
 
 const report = { lastError: null as string | null, needed: 0, unused: 0 }
 
@@ -24,28 +23,27 @@ const fileOf = (item: Item) => item.file_name.replace(/\.disabled$/, '')
 const content: StrategyHooks = {
   ready(api) {
     const tags = new Map<string, { label: string; why: string }>()
-    let known: Needs | null = null
-    let asked = new Set<string>()
-    let seen: unknown[] = []
+    let known: Needs = { items: [], versions: new Map(), needs: new Map(), has: () => false }
+    const asked = new Set<string>()
+    let seen: Item[] | null = null
     let runs = 0
     let unused: LibraryItem[] = []
     let unclear: string[] = []
     let closed: string[] = []
+    let lineKey = ''
     let list: { draw(): void; close(): void } | null = null
 
-    useStyles(api)
     const forget = () => {
       tags.clear()
       unused = []
       unclear = []
+      lineKey = ''
       report.needed = report.unused = 0
     }
     const page = contentPage(api, {
       leave() {
         runs++
-        known = null
-        asked = new Set()
-        seen = []
+        seen = null
         forget()
         list?.close()
       },
@@ -67,27 +65,26 @@ const content: StrategyHooks = {
       }
       unclear = usage.unclear.map(fileOf)
       closed = (current.persistKey && api.stored<Record<string, string[]>>(CLOSED)?.[current.persistKey]) || []
+      if (unused.some((item) => item.project && !closed.includes(item.project.id))) lineKey = JSON.stringify([unused.length, unclear])
       report.needed = tags.size
       report.unused = unused.length
       list?.draw()
     }
     const learn = () => {
-      const current = page.manager()
-      if (!current) return
-      const pack = current.managed?.value ? api.contentQuery(['linkedModpackContent', current.persistKey]) : null
-      const now = [page.items(), pack]
-      if (now.every((part, i) => part === seen[i])) return
-      seen = now
-      const run = ++runs
+      if (!page.manager()) return
       const items = allItems(api, page)
+      if (items === seen) return
+      seen = items
+      const run = ++runs
       if (!items) return forget()
-      if (known && items.every((item) => !item.version || asked.has(item.version.id))) return show({ ...known, items })
-      loadNeeds(api, items)
-        .then((needs) => {
+      const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
+      if (!fresh.length) return show({ ...known, items })
+      loadNeeds(api, fresh)
+        .then((more) => {
+          known = { ...more, versions: new Map([...known.versions, ...more.versions]), needs: new Map([...known.needs, ...more.needs]) }
+          for (const item of fresh) if (item.version) asked.add(item.version.id)
           if (run !== runs) return
-          known = needs
-          asked = new Set(items.flatMap((item) => item.version?.id ?? []))
-          show(needs)
+          show({ ...known, items })
           marks.refresh()
           line.refresh()
         })
@@ -143,7 +140,7 @@ const content: StrategyHooks = {
                 const still = question?.items.flatMap((item) => page.item(item.id) ?? []) ?? []
                 question = null
                 await manager()?.remove(still)
-              }), 'main'),
+              }), 'danger'),
             ]
           : [
               button(strings.delete, () => void work(ask).then(() => view.footer.querySelector('button')?.focus())),
@@ -163,10 +160,9 @@ const content: StrategyHooks = {
           question = null
           drawFooter()
         })
-        const url = item.project?.icon_url
         return el(document, 'label', { class: 'modranth-entry modranth-libraries-entry' }, [
           box,
-          url ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: url, alt: '' } }) : el(document, 'span', { class: 'modranth-entry-icon' }),
+          entryIcon(item.project?.icon_url),
           el(document, 'span', { class: 'grow' }, [el(document, 'span', { class: 'modranth-strong modranth-cut', text: nameOf(item) }), el(document, 'span', { class: 'modranth-cut', text: fileOf(item) })]),
           ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: strings.off })]),
           ...(item.size ? [el(document, 'span', { text: strings.size(item.size) })] : []),
@@ -192,14 +188,16 @@ const content: StrategyHooks = {
 
     const marks = api.islands({
       id: 'libraries-mark',
-      places: () =>
-        page.rows().flatMap(({ item, title }) => {
+      places() {
+        if (!tags.size) return []
+        return page.rows().flatMap(({ item, title }) => {
           const tag = tags.get(item.id)
           if (!tag || !title.parentElement) return []
           const after = title.nextElementSibling
           const before = after?.getAttribute('data-modranth-island') === 'version-check-mark' ? after.nextSibling : title.nextSibling
           return [{ parent: title.parentElement, before, key: tag.label + tag.why, tag }]
-        }),
+        })
+      },
       render(element, { tag }, onUnmount) {
         element.className = 'modranth-tag modranth-libraries-tag'
         element.tabIndex = 0
@@ -211,25 +209,17 @@ const content: StrategyHooks = {
     })
 
     const line = notice(api, page, 'libraries', {
-      shown: () => unused.some((item) => item.project && !closed.includes(item.project.id)),
-      key: () => JSON.stringify([unused.length, unclear]),
+      shown: () => lineKey !== '',
+      key: () => lineKey,
       render(element, onUnmount) {
         const open = button(strings.show(unused.length), openList, 'small')
-        const close = el(
-          document,
-          'button',
-          {
-            class: 'modranth-button small modranth-libraries-close',
-            attrs: { type: 'button', 'aria-label': strings.close },
-            onClick() {
-              const instance = page.manager()?.persistKey
-              closed = unused.flatMap((item) => item.project?.id ?? [])
-              if (instance) api.store(CLOSED, { ...api.stored<Record<string, string[]>>(CLOSED), [instance]: closed })
-              line.refresh()
-            },
-          },
-          [icon(document, 16, CROSS)],
-        )
+        const close = cross(strings.close, () => {
+          const instance = page.manager()?.persistKey
+          closed = unused.flatMap((item) => item.project?.id ?? [])
+          lineKey = ''
+          if (instance) api.store(CLOSED, { ...api.stored<Record<string, string[]>>(CLOSED), [instance]: closed })
+          line.refresh()
+        })
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
             el(document, 'span', { class: 'modranth-dot modranth-libraries-dot' }),
@@ -238,7 +228,7 @@ const content: StrategyHooks = {
             close,
           ]),
         )
-        if (unclear.length) api.tooltip(open, strings.unclear(unclear), onUnmount, 'modranth-libraries-tip')
+        if (unclear.length) api.tooltip(open, strings.unclear(unclear), onUnmount, 'modranth-tip')
       },
     })
     learn()

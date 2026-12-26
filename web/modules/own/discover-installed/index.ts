@@ -88,8 +88,7 @@ const content: StrategyHooks = {
         const name = card?.querySelector('.project-card-title')?.textContent?.trim()
         return id && name && group?.parentElement ? [{ parent: group.parentElement, before: group.nextSibling, key: id, hide: group, name, large: false }] : []
       })
-      const shown = new Set(found.map(({ key }) => key))
-      for (const set of [gone, asked]) for (const id of set) if (!shown.has(id)) set.delete(id)
+      for (const set of [gone, asked]) for (const id of set) if (!found.some(({ key }) => key === id)) set.delete(id)
       return found
     }
     const header = (): Spot[] => {
@@ -143,7 +142,7 @@ const content: StrategyHooks = {
       const known = page && contentOf(page.instance)
       const pack = page && known?.modpack ? api.contentQuery<Item[]>(['linkedModpackContent', page.instance]) : []
       if (!known?.contentItems || !Array.isArray(pack)) return 0
-      if (needs?.of !== known.contentItems) needs = { of: known.contentItems, loaded: loadNeeds(api, [...known.contentItems, ...pack]) }
+      if (needs?.of !== known.contentItems) needs = { of: known.contentItems, loaded: loadNeeds(api, [...new Map([...pack, ...known.contentItems].map((item) => [item.file_path ?? item.file_name, item])).values()]) }
       try {
         const { items, needs: wanted, has } = await needs.loaded
         const running = items.filter((item) => item.project && item.project.id !== id && installed?.get(item.project.id)?.enabled)
@@ -158,21 +157,22 @@ const content: StrategyHooks = {
     }
 
     useStyles(api)
+    let current: Spot[] = []
     const buttons = api.islands<Spot>({
       id: 'discover-installed',
       places() {
-        const found = spots()
-        report.shown = found.length
-        return found
+        current = []
+        current = spots()
+        report.shown = current.length
+        return current
       },
       render(element, { key: id, name, large }, onUnmount) {
         let sure = false
         let needed = 0
         let cancel = () => {}
-        const kind = large ? 'plain' : 'small'
         const note = el(document, 'span', { class: 'modranth-discover-installed-note', attrs: { role: 'status' } })
-        const toggle = button('', () => void change(id, installed?.get(id)?.enabled ? 'off' : 'on'), kind)
-        const remove = button('', () => {}, kind)
+        const toggle = button('', () => void change(id, installed?.get(id)?.enabled ? 'off' : 'on'))
+        const remove = button('', () => {})
         const show = () => {
           const removed = gone.has(id)
           const on = !!installed?.get(id)?.enabled
@@ -222,12 +222,14 @@ const content: StrategyHooks = {
         show()
       },
     })
-    api.markHidden(() => spots().flatMap(({ hide }) => hide ?? []), 'discover-installed')
+    api.markHidden(() => current.flatMap(({ hide }) => hide ?? []), 'discover-installed')
 
     const findProject = async (at: Page) => {
       if (!at.project || project) return
       const { id, name } = await api.publicApi.get<{ id: string; name: string }>(`/v3/project/${encodeURIComponent(at.project)}`)
-      if (page === at) project = { id, name }
+      if (page !== at) return
+      project = { id, name }
+      draw()
     }
     const arrive = () => {
       const next = readPage(api)
@@ -248,7 +250,6 @@ const content: StrategyHooks = {
       if (!next) return
       read(next.instance)
         .then(() => findProject(next))
-        .then(draw)
         .catch((e: unknown) => api.loadFailed('installed projects', e))
     }
     api.onRoute(arrive)

@@ -29,6 +29,7 @@
 .modranth-tag.bad{background:var(--color-red-highlight);color:var(--color-red)}
 .opacity-50 .modranth-tag:is(.good,.warn,.bad){color:var(--color-contrast)}
 [data-content-card-item] :has(>a~[data-modranth-island$='-mark']){flex-wrap:wrap;height:1.5rem;overflow:hidden}
+[data-content-card-item] .flex-col:has(>*>[data-modranth-island$='-mark']),[data-content-card-item] :has(>.flex-col>*>[data-modranth-island$='-mark']){flex:1}
 [data-content-card-item] :has(>[data-modranth-island$='-mark'])>a{order:-2;max-width:calc(100% - var(--modranth-fits,0rem) - var(--modranth-badges,0rem))}
 [data-content-card-item] :has(>[data-modranth-island$='-mark'])>:not(a,[data-modranth-island]){order:-1}
 [data-content-card-item] :has(>[data-modranth-island=version-check-mark]){--modranth-fits:7rem}
