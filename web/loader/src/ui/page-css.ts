@@ -140,7 +140,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .tick[aria-checked="true"] .box{background:var(--m-brand);box-shadow:none}
 .tick[aria-checked="true"] svg{visibility:visible}
 
-.set{display:grid}
+.set{display:grid;scroll-margin-top:var(--m-space-6)}
 .set h2{padding-bottom:var(--m-space-2)}
 .line{display:flex;align-items:center;justify-content:space-between;gap:var(--m-space-8);padding:var(--m-space-4) 0;border-top:1px solid var(--m-line)}
 .line .words{display:grid;gap:var(--m-space-1);min-width:0;max-width:56ch}

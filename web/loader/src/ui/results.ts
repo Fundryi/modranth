@@ -15,6 +15,7 @@ const strings = defineTexts('search', {
 interface ResultsSpec {
   modules: PanelModule[]
   features: Record<string, FeatureInfo>
+  more: { id: string; title: string; text: string; words(): string; open(): void } | null
   open(id: string): void
   toggle(id: string, on: boolean): void
   clear(): void
@@ -29,21 +30,25 @@ interface Results {
 
 const plain = (text: string) => text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
 
-export function createResults(doc: Document, { modules, features, open, toggle, clear }: ResultsSpec): Results {
+export function createResults(doc: Document, { modules, features, more, open, toggle, clear }: ResultsSpec): Results {
   const wordsOf = ({ id, options }: PanelModule) => {
     const about = features[id]?.about
     return [about?.title, about?.short, about?.what, about?.where, about?.words, about?.login ? strings.wordsForLogin : '', ...options.map((o) => text(`${id}.option.${o.spec.id}.title`))].join(' ')
   }
-  const rows = modules.map((module) => {
-    const about = features[module.id]?.about
-    const control = switchButton(doc, module.title, (on) => toggle(module.id, on))
-    return {
-      id: module.id,
-      control,
-      words: plain(`${wordsOf(module)} ${inEnglish(() => wordsOf(module))}`),
-      element: el(doc, 'div', { class: 'hit' }, [el(doc, 'div', { class: 'words' }, [button(doc, module.title, () => open(module.id), 'open'), el(doc, 'p', { class: 'quiet', text: about?.what ?? '' })]), control]),
-    }
-  })
+  const hit = (title: string, text: string, show: () => void, control: HTMLElement[]) =>
+    el(doc, 'div', { class: 'hit' }, [el(doc, 'div', { class: 'words' }, [button(doc, title, show, 'open'), el(doc, 'p', { class: 'quiet', text })]), ...control])
+  const rows = [
+    ...(more ? [{ id: more.id, control: null, words: plain(`${more.words()} ${inEnglish(more.words)}`), element: hit(more.title, more.text, more.open, []) }] : []),
+    ...modules.map((module) => {
+      const control = switchButton(doc, module.title, (on) => toggle(module.id, on))
+      return {
+        id: module.id,
+        control,
+        words: plain(`${wordsOf(module)} ${inEnglish(() => wordsOf(module))}`),
+        element: hit(module.title, features[module.id]?.about?.what ?? '', () => open(module.id), [control]),
+      }
+    }),
+  ]
   const heading = el(doc, 'h1', { attrs: { tabindex: '-1' } })
   const none = el(doc, 'div', { class: 'none' }, [el(doc, 'p', { text: strings.tryAnother }), button(doc, pageStrings.clearSearch, clear)])
   const hits = el(doc, 'div', { class: 'hits' }, rows.map((r) => r.element))
@@ -62,7 +67,7 @@ export function createResults(doc: Document, { modules, features, open, toggle, 
     update(model) {
       for (const { id, control } of rows) {
         const module = model.modules.find((m) => m.id === id)
-        if (module) setSwitch(control, module.on, stateLine(module.on, module.run).tone === 'warn')
+        if (module && control) setSwitch(control, module.on, stateLine(module.on, module.run).tone === 'warn')
       }
     },
   }

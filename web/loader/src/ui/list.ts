@@ -12,6 +12,7 @@ interface ListSpec {
   modules: PanelModule[]
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]
+  found: string
   open(id: string): void
   toggle(id: string, on: boolean): void
   search(): void
@@ -106,7 +107,10 @@ export function createList(doc: Document, spec: ListSpec): List {
     },
     filter(hits) {
       clear.hidden = hits === null
-      overview.hidden = itself.hidden = hits !== null
+      overview.hidden = hits !== null
+      itself.hidden = hits !== null && !hits.has(ITSELF)
+      itself.className = hits === null ? 'single last' : 'single'
+      names.get(ITSELF)?.replaceChildren(hits === null ? pageStrings.itself : spec.found)
       for (const { element, own } of groups) {
         for (const feature of own) feature.element.hidden = hits !== null && !hits.has(feature.id)
         element.hidden = own.every((f) => f.element.hidden)

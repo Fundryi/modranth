@@ -2,6 +2,11 @@ import { defineTexts } from '../../loader/src/texts.ts'
 
 export const strings = defineTexts('ai', {
   title: 'AI helper',
+  find: 'When your game crashes, your AI can find out why and fix it.',
+  setUp: 'Set up the AI helper',
+  isOn: 'The AI helper is on.',
+  settings: 'Settings',
+  words: 'ai crash crashes log claude codex cursor copilot chatgpt opencode mcp agent assistant',
   use: 'Let an AI program help',
   useText: 'An AI program on this computer can find out why your game crashes, start it and fix the mods. It sees your instances, mods and logs, never your accounts, and nothing leaves this computer except through the AI program you connect.',
   notChanged: 'This could not be changed.',

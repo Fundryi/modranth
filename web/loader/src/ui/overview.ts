@@ -1,3 +1,5 @@
+import type { AiHelper } from '../../../ai/api.ts'
+import { strings as aiStrings } from '../../../ai/ui/strings.ts'
 import type { Preset } from '../api.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import type { OptionValue } from '../settings.ts'
@@ -71,11 +73,13 @@ interface OverviewSpec {
   startsOn: StartsOn
   updatedTo: string | null
   os: string
+  ai?: AiHelper | null
   open(id: string): void
+  openAi(): void
   refresh(): void
 }
 
-export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, updatedTo, os, open, refresh }: OverviewSpec): View {
+export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, updatedTo, os, ai, open, openAi, refresh }: OverviewSpec): View {
   const first = actions.model()
   const heading = el(doc, 'h1', { text: 'Modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
@@ -150,6 +154,10 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   ])
   themes.hidden = tiles.length === 0
 
+  const helperText = el(doc, 'span')
+  const helperLink = button(doc, '', openAi, 'link')
+  const helper = el(doc, 'p', { class: 'quiet' }, [helperText, ' ', helperLink])
+
   const also = el(doc, 'p', { class: 'also' })
   const named = groups.filter((g) => !g.major).flatMap((g) => g.features)
 
@@ -169,6 +177,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
     problems.element,
     el(doc, 'section', { class: 'part' }, [startBox, line]),
     themes,
+    ...(ai ? [helper] : []),
     also,
   ])
 
@@ -212,6 +221,8 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       setChosen(buttons, buttons[at])
       for (const tile of tiles) if (tile.value === 'none') colourAppTile(tile, theme !== 'none')
       themesOff.hidden = module?.on !== false
+      setText(helperText, ai?.on ? aiStrings.isOn : aiStrings.find)
+      setText(helperLink, ai?.on ? aiStrings.settings : aiStrings.setUp)
 
       const running = named.flatMap((id) => model.modules.find((m) => m.id === id && m.run.kind === 'active' && m.on) ?? [])
       also.hidden = running.length === 0

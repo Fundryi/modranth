@@ -1,4 +1,6 @@
 import type { AiHelper } from '../../../ai/api.ts'
+import { AI_PART } from '../../../ai/ui/section.ts'
+import { strings as aiStrings } from '../../../ai/ui/strings.ts'
 import { leaveSection } from '../../../ai/ui/section.ts'
 import type { Os } from '../api.ts'
 import { words } from '../../../modules/shared/words.ts'
@@ -93,8 +95,15 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     list.input.focus()
   }
 
-  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, open: (id) => go(id, list.element), toggle, search: () => search() })
-  const results = createResults(doc, { modules: ordered, features: spec.features, open: (id) => go(id), toggle, clear: clearSearch })
+  const goAi = () => {
+    go(ITSELF)
+    const part = stage.querySelector<HTMLElement>(`#${AI_PART}`)
+    part?.scrollIntoView()
+    part?.querySelector<HTMLElement>('.sw')?.focus({ preventScroll: true })
+  }
+  const helper = spec.ai ? { id: ITSELF, title: aiStrings.title, text: aiStrings.find, words: () => [aiStrings.title, aiStrings.find, aiStrings.words].join(' '), open: goAi } : null
+  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, found: aiStrings.title, open: (id) => (id === ITSELF && list.input.value.trim() !== '' ? goAi() : go(id, list.element)), toggle, search: () => search() })
+  const results = createResults(doc, { modules: ordered, features: spec.features, more: helper, open: (id) => go(id), toggle, clear: clearSearch })
   const views = new Map<string, View>()
   const viewOf = (id: string): View => {
     const known = views.get(id)
@@ -104,7 +113,7 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     const common = { actions, openLink: spec.openLink, report, refresh: () => refresh() }
     const view = module && info ? createFeature(win, module, info, common)
       : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate, ai: spec.ai })
-      : createOverview(doc, { ...spec, open: (feature) => go(feature), refresh: () => refresh() })
+      : createOverview(doc, { ...spec, open: (feature) => go(feature), openAi: goAi, refresh: () => refresh() })
     views.set(id, view)
     return view
   }

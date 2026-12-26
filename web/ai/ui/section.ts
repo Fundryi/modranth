@@ -10,6 +10,8 @@ interface Parts {
   set(title: string, lines: HTMLElement[]): HTMLElement
 }
 
+export const AI_PART = 'ai-helper'
+
 let forget = () => {}
 
 export const leaveSection = () => forget()
@@ -98,5 +100,7 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
   forget()
   forget = ai.onChange(draw)
 
-  return set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, asking, changes])
+  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, asking, changes])
+  part.id = AI_PART
+  return part
 }
