@@ -1,33 +1,32 @@
+import { defineTexts, forIntl, listed } from '../../../loader/src/texts.ts'
+
 const MOST_NAMES = 6
 
-const mods = (count: number) => (count === 1 ? '1 mod' : `${count} mods`)
-const libraries = (count: number) => (count === 1 ? '1 library' : `${count} libraries`)
-const names = (all: string[]) => {
-  const more = all.length - MOST_NAMES
-  if (more > 0) return `${all.slice(0, MOST_NAMES).join(', ')} and ${more} more`
-  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : (all[0] ?? '')
-}
-
-export const strings = {
-  neededBy: (count: number) => `Needed by ${mods(count)}`,
-  neededByWhy(users: Array<{ name: string; on: boolean }>) {
-    if (users.some((user) => user.on)) return names(users.map((user) => (user.on ? user.name : `${user.name} (off)`)))
-    return `Needed by ${mods(users.length)}, which ${users.length === 1 ? 'is' : 'are'} off: ${names(users.map((user) => user.name))}`
-  },
-  libraries,
-  leftOver: (count: number) => ` may be left over. None of your mods needs ${count === 1 ? 'it' : 'them'}.`,
-  show: (count: number) => (count === 1 ? 'Show it' : 'Show them'),
-  close: 'Close',
+export const strings = defineTexts('libraries', {
+  neededBy: 'Needed by {count, plural, one {# mod} other {# mods}}',
+  neededByNames: 'Needed by {count, plural, one {# mod} other {# mods}}: {names}',
+  neededByOff: '{count, plural, one {Needed by # mod, which is off: {names}} other {Needed by # mods, which are off: {names}}}',
+  nameOff: '{name} (off)',
+  moreNames: '{count} more',
+  count: '{count, plural, one {# library} other {# libraries}}',
+  leftOver: '{count, plural, one {{libraries} may be left over. None of your mods needs it.} other {{libraries} may be left over. None of your mods needs them.}}',
+  show: '{count, plural, one {Show it} other {Show them}}',
   title: 'Libraries that may be left over',
   intro: 'No mod in this instance says that it needs these. Keep what you added on purpose.',
-  unclear: (files: string[]) =>
-    files.length === 1 ? `Modrinth does not know what ${files[0]} needs. It may need a library from this list.` : `Modrinth does not know what these need: ${names(files)}. They may need a library from this list.`,
-  off: 'Disabled',
+  unclearOne: 'Modrinth does not know what {file} needs. It may need a library from this list.',
+  unclear: 'Modrinth does not know what these need: {files}. They may need a library from this list.',
   turnOffFirst: 'First turn them off. Delete once the game runs.',
   allOff: 'These are off. Start the game once. If all is well, delete them.',
-  turnOff: 'Turn off',
   delete: 'Delete',
-  cancel: 'Cancel',
-  ask: (count: number, dependents: string[]) => `Delete ${libraries(count)} from this instance?${dependents.length ? ` Still needed by ${names(dependents)}.` : ''}`,
-  size: (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`),
-}
+  ask: 'Delete {count, plural, one {# library} other {# libraries}} from this instance?',
+  stillNeeded: 'Still needed by {mods}.',
+  kilobytes: '{size} KB',
+  megabytes: '{size} MB',
+})
+
+export const names = (all: string[]): string => (all.length > MOST_NAMES ? listed([...all.slice(0, MOST_NAMES), strings.moreNames({ count: all.length - MOST_NAMES })]) : listed(all))
+
+export const unclearText = (files: string[]): string => (files.length === 1 ? strings.unclearOne({ file: files[0] ?? '' }) : strings.unclear({ files: names(files) }))
+
+export const sizeText = (bytes: number): string =>
+  bytes < 1e6 ? strings.kilobytes({ size: Math.max(1, Math.round(bytes / 1e3)) }) : strings.megabytes({ size: new Intl.NumberFormat(forIntl(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1e6) })

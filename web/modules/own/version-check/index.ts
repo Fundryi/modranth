@@ -3,8 +3,9 @@ import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type Item, type Target } from '../../shared/content.ts'
 import { useStyles } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
-import { misfit, type Misfit, type Support } from './support.ts'
+import { labelOf, misfit, reasonOf, updateReasonOf, type Misfit, type Support } from './support.ts'
 
 interface UpdateRow {
   row: Element
@@ -82,15 +83,15 @@ const content: StrategyHooks = {
         learn(page.items())
         const places = page.rows().flatMap(({ item, title }) => {
           const found = gap(item, target)
-          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: found.why, found }] : []
+          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), found }] : []
         })
         report.marked = places.length
         return places
       },
       render(element, { found }, onUnmount) {
         element.className = `${TAG} warn`
-        element.textContent = found.label
-        api.tooltip(element, found.why, onUnmount)
+        element.textContent = labelOf(found)
+        api.tooltip(element, reasonOf(found), onUnmount)
       },
     })
 
@@ -136,7 +137,7 @@ const content: StrategyHooks = {
         ),
       render(element, { id }, onUnmount) {
         const on = turnsOn.has(id)
-        const button = el(document, 'button', { class: `${TAG}${on ? ' on' : ''}`, text: on ? strings.turnsOn : strings.disabled, attrs: { type: 'button', 'aria-pressed': String(on) } })
+        const button = el(document, 'button', { class: `${TAG}${on ? ' on' : ''}`, text: on ? strings.turnsOn : words.disabled, attrs: { type: 'button', 'aria-pressed': String(on) } })
         button.addEventListener('click', (event) => {
           event.stopPropagation()
           if (on) turnsOn.delete(id)
@@ -154,12 +155,12 @@ const content: StrategyHooks = {
         updateRows.flatMap(({ row, item, target }) => {
           const found = gap(item, target)
           const versions = found && row.querySelector('td>div')
-          return found && versions ? [{ parent: versions, before: null, key: found.why, why: strings.supportsWhy(found.label, target.gameVersion), runs: target.gameVersion }] : []
+          return found && versions ? [{ parent: versions, before: null, key: JSON.stringify(found), found, runs: target.gameVersion }] : []
         }),
-      render(element, { why, runs }, onUnmount) {
+      render(element, { found, runs }, onUnmount) {
         element.className = `${TAG} good`
-        element.textContent = strings.supports(runs)
-        api.tooltip(element, why, onUnmount)
+        element.textContent = strings.updateSupports({ version: runs })
+        api.tooltip(element, updateReasonOf(found, runs), onUnmount)
       },
     })
 
@@ -175,7 +176,7 @@ const content: StrategyHooks = {
         const on = ids.every((id) => turnsOn.has(id))
         const knob = el(document, 'span')
         const button = el(document, 'button', { class: 'modranth-version-check-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': 'modranth-version-check-label' } }, [knob])
-        const label = el(document, 'span', { text: strings.turnOnAll(ids.length), attrs: { id: 'modranth-version-check-label' } })
+        const label = el(document, 'span', { text: strings.turnOnAll({ count: ids.length }), attrs: { id: 'modranth-version-check-label' } })
         element.className = 'modranth-version-check-all'
         element.append(button, label)
         element.addEventListener('click', () => {

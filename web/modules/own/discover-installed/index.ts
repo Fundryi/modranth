@@ -5,6 +5,7 @@ import type { Item } from '../../shared/content.ts'
 import { loadNeeds, type Needs } from '../../shared/needs.ts'
 import { projectTitle } from '../../shared/project-title.ts'
 import { button, useStyles } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { idle, readInstalled, type ContentFile, type Installed, type Instance } from './installed.ts'
 import { strings } from './strings.ts'
 
@@ -176,17 +177,17 @@ const content: StrategyHooks = {
         const show = () => {
           const removed = gone.has(id)
           const on = !!installed?.get(id)?.enabled
-          const why = sure && needed ? strings.needed(needed) : ''
+          const why = sure && needed ? strings.needed({ count: needed }) : ''
           const text = removed ? strings.removed : failed.has(id) ? strings.failed : why
           if (note.textContent !== text) note.textContent = text
           note.hidden = !text
           note.classList.toggle('warn', !removed)
           toggle.hidden = removed || sure
-          toggle.textContent = on ? strings.off : strings.on
-          toggle.setAttribute('aria-label', strings.named(toggle.textContent, name))
+          toggle.textContent = on ? words.turnOff : words.turnOn
+          toggle.setAttribute('aria-label', (on ? strings.turnOffProject : strings.turnOnProject)({ project: name }))
           remove.hidden = removed
           remove.textContent = sure ? strings.sure : strings.remove
-          remove.setAttribute('aria-label', sure ? strings.sureNamed(name, why) : strings.named(strings.remove, name))
+          remove.setAttribute('aria-label', sure ? `${strings.sureProject({ project: name })} ${why}`.trim() : strings.removeProject({ project: name }))
           remove.classList.toggle('sure', sure)
           for (const part of [toggle, remove]) part.setAttribute('aria-disabled', String(working.has(id)))
         }

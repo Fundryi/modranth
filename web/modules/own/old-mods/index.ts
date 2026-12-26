@@ -1,5 +1,6 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { forIntl } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
 import { useStyles } from '../../shared/window.ts'
@@ -12,9 +13,9 @@ interface Project {
 }
 
 interface Mark {
-  kind: 'warn' | ''
-  label: string[]
-  why: string
+  archived: boolean
+  last: Date | null
+  years: number
 }
 
 const KINDS = ['mod', 'datapack', 'resourcepack', 'shader']
@@ -35,10 +36,12 @@ async function loadArchived(api: ReadyApi, ids: string[]): Promise<Set<string>> 
 }
 
 function markOf(archived: boolean, last: Date | null): Mark | null {
-  if (archived) return { kind: 'warn', label: strings.archived, why: strings.archivedWhy(last) }
   const years = last ? Math.floor((Date.now() - last.getTime()) / YEAR_MS) : 0
-  return last && years >= OLD_YEARS ? { kind: '', label: strings.old(years), why: strings.oldWhy(last) } : null
+  return archived || years >= OLD_YEARS ? { archived, last, years } : null
 }
+
+const reasonOf = ({ archived, last }: Mark): string =>
+  [archived && strings.noMoreUpdates, last && strings.lastVersion({ month: last.toLocaleDateString(forIntl(), { month: 'long', year: 'numeric' }) }), strings.mayStillWork].filter(Boolean).join(' ')
 
 const content: StrategyHooks = {
   ready(api) {
@@ -84,21 +87,23 @@ const content: StrategyHooks = {
         const places = page.rows().flatMap(({ item, title }) => {
           const mark = KINDS.includes(item.project_type) && marks.get(item.project?.id ?? '')
           if (!mark || !title.parentElement) return []
-          const below = mark.kind === 'warn' && title.parentElement.querySelector('[data-modranth-island=version-check-mark]') ? title.parentElement.nextElementSibling : null
+          const below = mark.archived && title.parentElement.querySelector('[data-modranth-island=version-check-mark]') ? title.parentElement.nextElementSibling : null
           let before = below ? null : title.nextSibling
           while (before instanceof Element && before.hasAttribute('data-modranth-island')) before = before.nextSibling
-          return [{ parent: below ?? title.parentElement, before, key: `${!!below}${mark.label.join('')}${mark.why}`, mark, below: !!below }]
+          return [{ parent: below ?? title.parentElement, before, key: JSON.stringify([!!below, mark]), mark, below: !!below }]
         })
         report.marked = places.length
         return places
       },
       render(element, { mark, below }, onUnmount) {
-        element.className = `modranth-tag modranth-old-mods-tag ${mark.kind}${below ? ' below' : ''}`
+        const label = mark.archived ? strings.archived : strings.noUpdateFor({ years: mark.years })
+        const reason = reasonOf(mark)
+        element.className = `modranth-tag modranth-old-mods-tag ${mark.archived ? 'warn' : ''}${below ? ' below' : ''}`
         element.tabIndex = 0
         element.setAttribute('role', 'img')
-        element.setAttribute('aria-label', `${mark.label.join('')}. ${mark.why}`)
-        element.append(...mark.label.map((text) => el(document, 'span', { class: 'modranth-cut', text })))
-        api.tooltip(element, mark.why, onUnmount)
+        element.setAttribute('aria-label', `${label}. ${reason}`)
+        element.append(el(document, 'span', { class: 'modranth-cut', text: label }))
+        api.tooltip(element, reason, onUnmount)
       },
     })
   },

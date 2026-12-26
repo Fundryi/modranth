@@ -1,8 +1,9 @@
-const lastVersion = (date: Date) => `The last version came out in ${date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}.`
+import { defineTexts } from '../../../loader/src/texts.ts'
 
-export const strings = {
-  archived: ['Archived'],
-  archivedWhy: (last: Date | null) => `This project is archived and gets no more updates. ${last ? `${lastVersion(last)} ` : ''}It may still work fine.`,
-  old: (years: number) => ['No update for ', `${years} years`],
-  oldWhy: (last: Date) => `${lastVersion(last)} It may still work fine.`,
-}
+export const strings = defineTexts('old-mods', {
+  archived: 'Archived',
+  noMoreUpdates: 'This project is archived and gets no more updates.',
+  noUpdateFor: 'No update for {years, plural, one {# year} other {# years}}',
+  lastVersion: 'The last version came out in {month}.',
+  mayStillWork: 'It may still work fine.',
+})

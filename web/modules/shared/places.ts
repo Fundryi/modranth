@@ -35,7 +35,7 @@ export function notice(api: ReadyApi, page: ContentPage, module: string, spec: {
   })
 }
 
-export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { label: string; why: string; shapes: Shape[]; shown(): boolean; onClick(): void }): Island {
+export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { label(): string; tip(): string; shapes: Shape[]; shown(): boolean; onClick(): void }): Island {
   useStyles(api)
   const next = placer('tool', module)
   return api.island({
@@ -47,9 +47,10 @@ export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { l
     },
     render(element, onUnmount) {
       element.className = 'modranth-tool'
-      const button = el(document, 'button', { class: 'modranth-tool-button', attrs: { type: 'button', 'aria-label': spec.label }, onClick: spec.onClick }, [icon(document, 16, spec.shapes), el(document, 'span', { text: spec.label })])
+      const label = spec.label()
+      const button = el(document, 'button', { class: 'modranth-tool-button', attrs: { type: 'button', 'aria-label': label }, onClick: spec.onClick }, [icon(document, 16, spec.shapes), el(document, 'span', { text: label })])
       element.append(button)
-      api.tooltip(button, `${spec.label}: ${spec.why.charAt(0).toLowerCase()}${spec.why.slice(1)}`, onUnmount)
+      api.tooltip(button, spec.tip(), onUnmount)
     },
   })
 }

@@ -2,6 +2,7 @@ import type { ReadyApi } from '../../loader/src/api.ts'
 import { el, icon } from '../../loader/src/ui/dom.ts'
 import { CROSS } from './icons.ts'
 import css from './instance.css'
+import { words } from './words.ts'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
@@ -39,7 +40,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
   const body = el(document, 'div', { class: 'modranth-window-body' })
   const footer = el(document, 'div', { class: 'modranth-window-footer' })
   const heading = el(document, 'h2', { text: spec.title, attrs: { id: `modranth-window-title-${depth}` } })
-  const cross = el(document, 'button', { class: 'modranth-window-close', attrs: { type: 'button', 'aria-label': 'Close' }, onClick: () => close() }, [icon(document, 20, CROSS)])
+  const cross = el(document, 'button', { class: 'modranth-window-close', attrs: { type: 'button', 'aria-label': words.close }, onClick: () => close() }, [icon(document, 20, CROSS)])
   const panel = el(document, 'div', { class: `modranth-window${spec.wide ? ' wide' : ''}`, attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': heading.id, tabindex: '-1' } }, [
     el(document, 'div', { class: 'modranth-window-head', attrs: { 'data-tauri-drag-region': '' } }, [heading, cross]),
     body,

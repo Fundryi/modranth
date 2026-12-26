@@ -5,12 +5,18 @@ import { contentPage, type ContentManager, type Item } from '../../shared/conten
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
-import { strings } from './strings.ts'
+import { words } from '../../shared/words.ts'
+import { names, sizeText, strings, unclearText } from './strings.ts'
 import { usageOf, type LibraryItem } from './usage.ts'
 
 interface Manager extends ContentManager {
   permissions?(item: Item): { toggle: boolean; remove: boolean }
   findDependents?(items: Item[]): Promise<{ dependents: Array<{ item: Item }> } | null>
+}
+
+interface User {
+  name: string
+  on: boolean
 }
 
 const CLOSED = 'closed'
@@ -20,9 +26,19 @@ const report = { lastError: null as string | null, needed: 0, unused: 0 }
 const nameOf = (item: Item) => item.project?.title ?? item.file_name
 const fileOf = (item: Item) => item.file_name.replace(/\.disabled$/, '')
 
+function neededBy(users: User[]): { why: string; spoken: string } {
+  const count = users.length
+  if (users.some((user) => user.on)) {
+    const why = names(users.map(({ name, on }) => (on ? name : strings.nameOff({ name }))))
+    return { why, spoken: strings.neededByNames({ count, names: why }) }
+  }
+  const why = strings.neededByOff({ count, names: names(users.map((user) => user.name)) })
+  return { why, spoken: why }
+}
+
 const content: StrategyHooks = {
   ready(api) {
-    const tags = new Map<string, { label: string; why: string }>()
+    const tags = new Map<string, User[]>()
     let known: Needs = { items: [], versions: new Map(), needs: new Map(), has: () => false }
     const asked = new Set<string>()
     let seen: Item[] | null = null
@@ -55,7 +71,7 @@ const content: StrategyHooks = {
       forget()
       if (!current) return
       const usage = usageOf(needs)
-      for (const [id, users] of usage.neededBy) tags.set(id, { label: strings.neededBy(users.length), why: strings.neededByWhy(users.map((user) => ({ name: nameOf(user), on: user.enabled })).sort((a, b) => Number(b.on) - Number(a.on))) })
+      for (const [id, users] of usage.neededBy) tags.set(id, users.map((user) => ({ name: nameOf(user), on: user.enabled })).sort((a, b) => Number(b.on) - Number(a.on)))
       if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing)) {
         const own = new Set(page.items())
         unused = usage.unused.filter((item) => {
@@ -131,7 +147,7 @@ const content: StrategyHooks = {
         const turnedOn = items.filter((item) => item.enabled)
         const buttons = question
           ? [
-              button(strings.cancel, () => {
+              button(words.cancel, () => {
                 question = null
                 drawFooter()
                 view.footer.querySelector('button')?.focus()
@@ -144,11 +160,11 @@ const content: StrategyHooks = {
             ]
           : [
               button(strings.delete, () => void work(ask).then(() => view.footer.querySelector('button')?.focus())),
-              ...(unused.some((item) => item.enabled) ? [button(strings.turnOff, () => void work(async () => manager()?.setEnabled(turnedOn, false)), 'main')] : []),
+              ...(unused.some((item) => item.enabled) ? [button(words.turnOff, () => void work(async () => manager()?.setEnabled(turnedOn, false)), 'main')] : []),
             ]
         for (const entry of buttons) entry.disabled = working || !items.length
         if (!question && !turnedOn.length && buttons[1]) buttons[1].disabled = true
-        const text = question ? strings.ask(question.items.length, question.dependents) : unused.some((item) => item.enabled) ? strings.turnOffFirst : strings.allOff
+        const text = question ? `${strings.ask({ count: question.items.length })} ${question.dependents.length ? strings.stillNeeded({ mods: names(question.dependents) }) : ''}`.trim() : unused.some((item) => item.enabled) ? strings.turnOffFirst : strings.allOff
         view.footer.replaceChildren(el(document, 'span', { class: 'grow modranth-libraries-hint', text, attrs: { role: 'status' } }), ...buttons)
       }
       const entryOf = (item: LibraryItem) => {
@@ -164,8 +180,8 @@ const content: StrategyHooks = {
           box,
           entryIcon(item.project?.icon_url),
           el(document, 'span', { class: 'grow' }, [el(document, 'span', { class: 'modranth-strong modranth-cut', text: nameOf(item) }), el(document, 'span', { class: 'modranth-cut', text: fileOf(item) })]),
-          ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: strings.off })]),
-          ...(item.size ? [el(document, 'span', { text: strings.size(item.size) })] : []),
+          ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: words.disabled })]),
+          ...(item.size ? [el(document, 'span', { text: sizeText(item.size) })] : []),
         ])
       }
       const draw = () => {
@@ -175,7 +191,7 @@ const content: StrategyHooks = {
         }
         const focused = [...view.body.querySelectorAll('input')].findIndex((box) => box === document.activeElement)
         view.body.replaceChildren(
-          el(document, 'div', { class: 'modranth-libraries-intro' }, [strings.intro, ...(unclear.length ? [el(document, 'p', { text: strings.unclear(unclear) })] : [])]),
+          el(document, 'div', { class: 'modranth-libraries-intro' }, [strings.intro, ...(unclear.length ? [el(document, 'p', { text: unclearText(unclear) })] : [])]),
           ...unused.map(entryOf),
         )
         view.body.querySelectorAll('input')[focused]?.focus()
@@ -191,20 +207,21 @@ const content: StrategyHooks = {
       places() {
         if (!tags.size) return []
         return page.rows().flatMap(({ item, title }) => {
-          const tag = tags.get(item.id)
-          if (!tag || !title.parentElement) return []
+          const users = tags.get(item.id)
+          if (!users || !title.parentElement) return []
           const after = title.nextElementSibling
           const before = after?.getAttribute('data-modranth-island') === 'version-check-mark' ? after.nextSibling : title.nextSibling
-          return [{ parent: title.parentElement, before, key: tag.label + tag.why, tag }]
+          return [{ parent: title.parentElement, before, key: JSON.stringify(users), users }]
         })
       },
-      render(element, { tag }, onUnmount) {
+      render(element, { users }, onUnmount) {
+        const { why, spoken } = neededBy(users)
         element.className = 'modranth-tag modranth-libraries-tag'
         element.tabIndex = 0
         element.setAttribute('role', 'img')
-        element.setAttribute('aria-label', tag.why.startsWith(tag.label) ? tag.why : `${tag.label}: ${tag.why}`)
-        element.append(el(document, 'span', { class: 'modranth-cut', text: tag.label }))
-        api.tooltip(element, tag.why, onUnmount)
+        element.setAttribute('aria-label', spoken)
+        element.append(el(document, 'span', { class: 'modranth-cut', text: strings.neededBy({ count: users.length }) }))
+        api.tooltip(element, why, onUnmount)
       },
     })
 
@@ -212,8 +229,8 @@ const content: StrategyHooks = {
       shown: () => lineKey !== '',
       key: () => lineKey,
       render(element, onUnmount) {
-        const open = button(strings.show(unused.length), openList, 'small')
-        const close = cross(strings.close, () => {
+        const open = button(strings.show({ count: unused.length }), openList, 'small')
+        const close = cross(words.close, () => {
           const instance = page.manager()?.persistKey
           closed = unused.flatMap((item) => item.project?.id ?? [])
           lineKey = ''
@@ -223,12 +240,12 @@ const content: StrategyHooks = {
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
             el(document, 'span', { class: 'modranth-dot modranth-libraries-dot' }),
-            el(document, 'span', { class: 'grow' }, [el(document, 'b', { text: strings.libraries(unused.length) }), strings.leftOver(unused.length)]),
+            el(document, 'span', { class: 'grow' }, strings.leftOver.parts({ count: unused.length, libraries: el(document, 'b', { text: strings.count({ count: unused.length }) }) })),
             open,
             close,
           ]),
         )
-        if (unclear.length) api.tooltip(open, strings.unclear(unclear), onUnmount, 'modranth-tip')
+        if (unclear.length) api.tooltip(open, unclearText(unclear), onUnmount, 'modranth-tip')
       },
     })
     learn()

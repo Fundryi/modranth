@@ -1,12 +1,13 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
 import { findProblems, unmetNeeds, type Problem, type Project } from './problems.ts'
-import { strings, type Part } from './strings.ts'
+import { strings } from './strings.ts'
 
 type Managed = { card?: { kind?: string } } | null | undefined
 
@@ -21,7 +22,6 @@ const IN_LIST = 3
 const report = { lastError: null as string | null, manager: false, problems: 0, ignored: 0 }
 
 const nameOf = (item: Item) => item.project?.title ?? item.file_name
-const text = (parts: Part[]) => parts.map((part) => (typeof part === 'string' ? part : part.name)).join('')
 const sameVersion = (items: Item[]) => new Set(items.map((item) => item.version?.id)).size === 1
 
 function versionNames(items: Item[]): string[] {
@@ -29,15 +29,21 @@ function versionNames(items: Item[]): string[] {
   return new Set(numbers).size < numbers.length && !sameVersion(items) ? items.map((item) => item.file_name) : numbers
 }
 
-function words(problem: Problem): Part[] {
-  if (problem.kind === 'double') return strings.double(problem.title, versionNames([problem.keep, ...problem.drop].reverse()))
-  if (problem.kind === 'conflict') return strings.conflict(nameOf(problem.by), nameOf(problem.other))
-  const needed = problem.kind === 'missing' ? problem.project.title : nameOf(problem.item)
+function sentence<N>(problem: Problem, name: (title: string) => N): Array<string | N> {
+  if (problem.kind === 'double') {
+    const versions = versionNames([problem.keep, ...problem.drop].reverse())
+    const mod = name(problem.title)
+    const count = versions.length
+    return new Set(versions).size === 1 ? strings.doubleSameVersion.parts({ mod, count, version: versions[0] ?? '' }) : strings.double.parts({ mod, count, versions: listed(versions) })
+  }
+  if (problem.kind === 'conflict') return strings.conflict.parts({ mod: name(nameOf(problem.by)), other: name(nameOf(problem.other)) })
+  const needed = name(problem.kind === 'missing' ? problem.project.title : nameOf(problem.item))
   const [first, ...others] = problem.by
-  if (first && !others.length) return strings[problem.kind](nameOf(first), needed)
-  const packs = problem.by.some((item) => item.project_type !== 'mod')
-  return strings[problem.kind === 'missing' ? 'missingFor' : 'offFor'](needed, problem.by.length, packs)
+  if (first && !others.length) return strings[problem.kind].parts({ mod: name(nameOf(first)), needed })
+  const who = problem.by.some((item) => item.project_type !== 'mod') ? 'ModsAndPacks' : 'Mods'
+  return strings[`${problem.kind}For${who}` as const].parts({ needed, count: problem.by.length })
 }
+const plain = (problem: Problem) => sentence(problem, (title) => title).join('')
 
 const files = (problem: Problem): string[] => (problem.kind === 'off' ? [problem.item.id] : problem.kind === 'double' ? problem.drop.map((item) => item.id) : problem.kind === 'conflict' ? [problem.by.id, problem.other.id] : [])
 
@@ -62,7 +68,7 @@ const content: StrategyHooks = {
       hidden = ignored
       report.problems = found.length
       report.ignored = ignored.length
-      const next = JSON.stringify([found.map((problem) => [text(words(problem)), files(problem)]), ignored.length])
+      const next = JSON.stringify([found.map((problem) => [plain(problem), files(problem)]), ignored.length])
       if (next === drawn) return
       drawn = next
       fillWindow()
@@ -170,30 +176,28 @@ const content: StrategyHooks = {
 
     const fixes = (problem: Problem): HTMLElement[] => {
       if (problem.kind === 'missing') return [button(strings.show, () => api.push({ path: `/project/${problem.project.id}`, query: { i: page.manager()?.persistKey ?? '' } }), 'small')]
-      if (problem.kind === 'off') return [button(strings.turnOn, () => turn([problem.item], true), 'small')]
-      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => button(strings.turnOff(nameOf(item)), () => turn([item], false), 'small'))
+      if (problem.kind === 'off') return [button(strings.turnItOn, () => turn([problem.item], true), 'small')]
+      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => button(strings.turnOffMod({ mod: nameOf(item) }), () => turn([item], false), 'small'))
       const { keep, drop, older } = problem
-      const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder(drop.length) : strings.keep(keep.version?.version_number ?? '')
+      const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder({ count: drop.length }) : strings.keepVersion({ version: keep.version?.version_number ?? '' })
       return [button(label, () => turn(drop, false), 'small')]
     }
-    const line = (problem: Problem, className: string, more: HTMLElement[] = []) => {
-      const parts = words(problem)
-      return el(document, 'div', { class: `${className} modranth-mod-problems` }, [
-        el(document, 'span', { class: 'grow' }, parts.map((part) => (typeof part === 'string' ? part : el(document, 'b', { class: 'modranth-strong', text: part.name })))),
+    const line = (problem: Problem, className: string, more: HTMLElement[] = []) =>
+      el(document, 'div', { class: `${className} modranth-mod-problems` }, [
+        el(document, 'span', { class: 'grow' }, sentence(problem, (title) => el(document, 'b', { class: 'modranth-strong', text: title }))),
         el(document, 'div', { class: 'modranth-mod-problems-buttons' }, [
           ...fixes(problem),
           ...more,
-          el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreWhat(text(parts)) }, onClick: () => ignore(problem.keys) }),
+          el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreProblem({ problem: plain(problem) }) }, onClick: () => ignore(problem.keys) }),
         ]),
       ])
-    }
     const showAgain = () => button(strings.showAgain, () => ignore([]), 'small')
 
     const fillWindow = () => {
       if (!all) return
       const focused = all.element.contains(document.activeElement)
       all.body.replaceChildren(...(problems.length ? problems.map((problem) => line(problem, 'modranth-entry')) : [el(document, 'p', { class: 'modranth-mod-problems-empty', text: strings.nothing })]))
-      all.footer.replaceChildren(...(hidden.length ? [el(document, 'span', { class: 'grow', text: strings.ignored(hidden.length) }), showAgain()] : []))
+      all.footer.replaceChildren(...(hidden.length ? [el(document, 'span', { class: 'grow', text: strings.ignored({ count: hidden.length }) }), showAgain()] : []))
       if (focused && !all.element.contains(document.activeElement)) all.element.querySelector<HTMLElement>('[role=dialog]')?.focus({ preventScroll: true })
     }
     const openAll = () => {
@@ -221,7 +225,7 @@ const content: StrategyHooks = {
           element.append(
             el(document, 'div', { class: 'modranth-line' }, [
               dot,
-              el(document, 'span', { class: 'grow modranth-strong', text: first ? strings.title(problems.length) : `${strings.nothing} ${strings.ignored(hidden.length)}` }),
+              el(document, 'span', { class: 'grow modranth-strong', text: first ? strings.title({ count: problems.length }) : `${strings.nothing} ${strings.ignored({ count: hidden.length })}` }),
               ...(first ? more : [showAgain()]),
             ]),
             ...problems.slice(0, IN_LIST).map((problem) => line(problem, 'modranth-line')),

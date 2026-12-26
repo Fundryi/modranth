@@ -136,7 +136,7 @@ const content: StrategyHooks = {
       render(element) {
         if (!found) return
         element.className = view?.title ? 'modranth-tag good' : 'modranth-changelogs-since'
-        element.textContent = strings.since(found.total + 1)
+        element.textContent = strings.since({ count: found.total + 1 })
       },
     })
 
@@ -168,7 +168,7 @@ const content: StrategyHooks = {
           const text = markdown(version.changelog ?? '').map(draw)
           element.append(el(document, 'section', {}, [el(document, 'h4', {}, [version.version_number, ' ', date]), ...(text.length ? text : [el(document, 'p', { text: strings.noText })])]))
         }
-        if (total > shown.length) element.append(el(document, 'p', { class: 'older', text: strings.older(total - shown.length) }))
+        if (total > shown.length) element.append(el(document, 'p', { class: 'older', text: strings.older({ count: total - shown.length }) }))
       },
     })
   },

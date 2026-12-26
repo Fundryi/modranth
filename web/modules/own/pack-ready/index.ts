@@ -5,6 +5,7 @@ import { contentPage, loadersFor, loadVersions, type ContentManager, type Item, 
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { tool } from '../../shared/places.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { compareEntries, newerVersions, newestBefore, stateOf, type Entry, type GameVersion, type State, type Support } from './ready.ts'
 import { strings } from './strings.ts'
 
@@ -41,7 +42,7 @@ function createLine(item: Named, loader: string): Line {
     entryIcon(item.project?.icon_url),
     el(document, 'span', { class: 'modranth-ready-name' }, [
       el(document, 'span', { class: 'modranth-strong modranth-cut', text: name, attrs: { title: name } }),
-      ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: strings.off })]),
+      ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: words.disabled })]),
     ]),
     el(document, 'span', { class: 'modranth-cut', text: now, attrs: { title: now } }),
     next,
@@ -128,10 +129,10 @@ const content: StrategyHooks = {
         const tag = (kind: string, amount: number, text: string) => (amount ? [el(document, 'span', { class: `modranth-tag ${kind}`, text })] : [])
         counts.setAttribute('aria-busy', String(looking))
         counts.replaceChildren(
-          ...(looking && count.looking ? [strings.looking(lines.length - count.looking, lines.length)] : []),
-          ...tag('good', count.ready, strings.readyCount(count.ready)),
-          ...tag('warn', count.notYet, strings.notYetCount(count.notYet)),
-          ...tag('', count.unknown, strings.unknownCount(count.unknown)),
+          ...(looking && count.looking ? [strings.looking({ done: lines.length - count.looking, all: lines.length })] : []),
+          ...tag('good', count.ready, strings.readyCount({ count: count.ready })),
+          ...tag('warn', count.notYet, strings.notYetCount({ count: count.notYet })),
+          ...tag('', count.unknown, strings.unknownCount({ count: count.unknown })),
         )
         const part = (kind: string, amount: number) => {
           const element = el(document, 'span', { class: kind })
@@ -140,7 +141,7 @@ const content: StrategyHooks = {
         }
         bar.replaceChildren(part('good', count.ready), part('warn', count.notYet), part('rest', count.unknown + count.looking))
         trouble.hidden = looking || !failed || !count.looking
-        problem.textContent = trouble.hidden ? '' : strings.failed(count.looking)
+        problem.textContent = trouble.hidden ? '' : strings.failed({ count: count.looking })
       }
 
       const ask = async (part: Line[], wanted: string[]) => {
@@ -196,6 +197,13 @@ const content: StrategyHooks = {
         void look()
       })
 
+      const pick = el(document, 'span', { class: 'modranth-ready-pick' }, [select, icon(document, 16, CHEVRON_DOWN)])
+      const around = strings.fromVersionTo.parts({ version: gameVersion, choice: pick })
+      const label = (parts: Array<string | Node>) => {
+        const text = parts.join('').trim()
+        return text ? [el(document, 'label', { text, attrs: { for: select.id } })] : []
+      }
+
       const app = openWindow(api, {
         title: strings.title,
         wide: true,
@@ -206,7 +214,7 @@ const content: StrategyHooks = {
       app.body.classList.add('modranth-ready-body')
       app.body.append(
         el(document, 'div', { class: 'modranth-ready-head' }, [
-          el(document, 'div', { class: 'modranth-line' }, [el(document, 'label', { text: strings.from(gameVersion), attrs: { for: select.id } }), el(document, 'span', { class: 'modranth-ready-pick' }, [select, icon(document, 16, CHEVRON_DOWN)]), counts]),
+          el(document, 'div', { class: 'modranth-line' }, [...label(around.slice(0, around.indexOf(pick))), pick, ...label(around.slice(around.indexOf(pick) + 1)), counts]),
           bar,
           trouble,
           ...(managed ? [el(document, 'div', { text: managed.card?.kind === 'modpack' ? strings.packDecides : strings.ownerDecides })] : []),
@@ -215,7 +223,7 @@ const content: StrategyHooks = {
       )
       app.footer.append(
         el(document, 'div', { class: 'grow modranth-ready-note' }, [el(document, 'div', { text: strings.onlyLooks }), el(document, 'div', { text: strings.packs })]),
-        button(strings.close, app.close),
+        button(words.close, app.close),
       )
       if (typeof instance?.openSettings === 'function') {
         const openVersionSetting = () => {
@@ -228,8 +236,8 @@ const content: StrategyHooks = {
     }
 
     tool(api, page, 'pack-ready', {
-      label: strings.tool,
-      why: strings.toolWhy,
+      label: () => strings.tool,
+      tip: () => strings.toolTip,
       shapes: UP,
       shown() {
         const manager = page.manager()

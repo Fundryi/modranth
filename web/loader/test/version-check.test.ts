@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { misfit } from '../../modules/own/version-check/support.ts'
+import { labelOf, misfit } from '../../modules/own/version-check/support.ts'
 
-const label = (versions: string[], runs: string, loaders = ['fabric'], loader = 'fabric', type = 'mod') => misfit({ game_versions: versions, loaders }, { gameVersion: runs, loader }, type)?.label ?? null
+const label = (versions: string[], runs: string, loaders = ['fabric'], loader = 'fabric', type = 'mod') => {
+  const found = misfit({ game_versions: versions, loaders }, { gameVersion: runs, loader }, type)
+  return found && labelOf(found)
+}
 
 test('a version that fits gets no mark', () => {
   assert.equal(label(['26.4', '26.4.1'], '26.4.1'), null)

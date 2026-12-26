@@ -54,8 +54,8 @@ export function stateOf({ type, project, loaders }: Entry, target: string, known
     return known.asked ? { kind: 'notYet', label: type === 'mod' ? strings.otherLoader : strings.notYet } : { kind: 'looking' }
   }
   const newest = newestBefore(target, known.order, known.project)
-  if (!newest) return { kind: 'notYet', label: strings.notFor(target) }
-  if (known.project.loaders.every((loader) => loaders.includes(loader)) || [known.installed, ...known.found].some((file) => runs(file, newest, loaders))) return { kind: 'notYet', label: strings.newest(newest) }
+  if (!newest) return { kind: 'notYet', label: strings.notFor({ version: target }) }
+  if (known.project.loaders.every((loader) => loaders.includes(loader)) || [known.installed, ...known.found].some((file) => runs(file, newest, loaders))) return { kind: 'notYet', label: strings.newest({ version: newest }) }
   return known.asked ? { kind: 'notYet', label: strings.notYet } : { kind: 'looking' }
 }
 

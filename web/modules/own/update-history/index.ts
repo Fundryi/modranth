@@ -4,8 +4,9 @@ import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { begin, confirm, happened, stateOf, trim, type Entry, type Histories, type History, type Mod } from './history.ts'
-import { strings } from './strings.ts'
+import { moment, states, strings } from './strings.ts'
 
 interface Job {
   kind?: string
@@ -40,6 +41,8 @@ const QUIET_MS = 10000
 const AFTER_FAILURE_MS = 3000
 const FAILED = ['failed', 'interrupted', 'canceled']
 const CLOCK: Shape[] = [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2' }]]
+
+const happenedText = ({ mods, back }: Entry) => (back ? strings.areBack : strings.updated)({ count: mods.length })
 
 const report = { manager: false, entries: 0, lastError: null as string | null }
 
@@ -129,7 +132,7 @@ const content: StrategyHooks = {
       const { view, say, draw } = open
       run = null
       draw()
-      say([!missing.length ? strings.done(done) : done ? strings.partly(done, mods.length, missing) : strings.failed], [button(strings.close, view.close, 'main')])
+      say([!missing.length ? strings.done({ count: done }) : done ? strings.partly({ done, all: mods.length, projects: missing.join(', ') }) : strings.failed], [button(words.close, view.close, 'main')])
     }
     const settle = () => {
       const manager = current()
@@ -218,12 +221,12 @@ const content: StrategyHooks = {
           const lost = wanted.filter((mod) => !there.includes(mod)).map((mod) => mod.title)
           const [first] = there
           if (!first) {
-            say([strings.noneLeft(lost)])
+            say([strings.noneLeft({ projects: lost.join(', ') })])
             return
           }
           say(
-            [there.length === 1 ? strings.askOne(first.title, first.from.number) : strings.ask(there.length), strings.worlds, ...(lost.length ? [strings.staysOut(lost)] : [])],
-            [button(strings.cancel, () => say([])), button(strings.undo, () => goBack(there), 'main')],
+            [there.length === 1 ? strings.askOne({ project: first.title, version: first.from.number }) : strings.ask({ count: there.length }), strings.worlds, ...(lost.length ? [strings.staysOut({ projects: lost.join(', ') })] : [])],
+            [button(words.cancel, () => say([])), button(strings.undo, () => goBack(there), 'main')],
           )
         } catch (e) {
           report.lastError = message(e)
@@ -253,19 +256,20 @@ const content: StrategyHooks = {
               el(document, 'div', { class: 'modranth-strong modranth-cut', text: mod.title }),
               el(document, 'div', { class: 'modranth-update-history-versions', text: `${mod.from.number} → ${mod.to.number}` }),
             ]),
-            now === 'can' ? act(strings.undo, strings.undoFor(mod.title, mod.from.number), `${entry.at} ${mod.project}`, [mod], 'quiet') : el(document, 'span', { class: 'modranth-update-history-state', text: strings.states[now] }),
+            now === 'can' ? act(strings.undo, strings.undoProject({ project: mod.title, version: mod.from.number }), `${entry.at} ${mod.project}`, [mod], 'quiet') : el(document, 'span', { class: 'modranth-update-history-state', text: states[now] }),
           ])
         }
         view.body.replaceChildren(
-          ...past().map((entry) =>
-            el(document, 'section', { attrs: { 'data-at': String(entry.at), 'aria-label': strings.heading(entry.at) } }, [
+          ...past().map((entry) => {
+            const heading = strings.when(moment(entry.at))
+            return el(document, 'section', { attrs: { 'data-at': String(entry.at), 'aria-label': heading } }, [
               el(document, 'div', { class: 'modranth-update-history-head' }, [
-                el(document, 'div', {}, [el(document, 'h3', { text: strings.heading(entry.at) }), el(document, 'p', { text: strings.happened(entry.mods.length, entry.back) })]),
-                ...(entry.mods.some((mod) => state(mod) === 'can') ? [act(strings.undoAll, `${strings.undoAll}, ${strings.moment(entry.at)}`, String(entry.at), entry.mods, 'small')] : []),
+                el(document, 'div', {}, [el(document, 'h3', { text: heading }), el(document, 'p', { text: happenedText(entry) })]),
+                ...(entry.mods.some((mod) => state(mod) === 'can') ? [act(strings.undoUpdate, strings.undoUpdateWhen(moment(entry.at)), String(entry.at), entry.mods, 'small')] : []),
               ]),
               el(document, 'div', {}, entry.mods.map((mod) => row(entry, mod))),
-            ]),
-          ),
+            ])
+          }),
         )
         view.body.scrollTop = top
         if (focused) [...view.body.querySelectorAll<HTMLElement>('[data-for]')].find((e) => e.dataset.for === focused)?.focus({ preventScroll: true })
@@ -296,22 +300,22 @@ const content: StrategyHooks = {
           const kept = id && all[id]
           if (id && kept) save(id, { ...kept, closed: entry.at })
         }
-        const close = cross(strings.close, hide)
+        const close = cross(words.close, hide)
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
             el(document, 'span', { class: 'modranth-dot good' }),
-            el(document, 'span', { class: 'grow' }, [el(document, 'b', { text: strings.happened(entry.mods.length, entry.back) }), `, ${strings.moment(entry.at)}`]),
+            el(document, 'span', { class: 'grow' }, strings.happenedWhen.parts({ ...moment(entry.at), happened: el(document, 'b', { text: happenedText(entry) }) })),
             button(strings.whatChanged, () => void show(entry.at), 'small'),
             button(strings.undo, () => void show(entry.at).ask(entry.mods), 'small'),
             close,
           ]),
         )
-        api.tooltip(close, strings.close, onUnmount)
+        api.tooltip(close, words.close, onUnmount)
       },
     })
     const history = tool(api, page, 'update-history', {
-      label: strings.history,
-      why: strings.historyWhy,
+      label: () => strings.history,
+      tip: () => strings.historyTip,
       shapes: CLOCK,
       shown: () => past().length > 0,
       onClick: () => void show(),
