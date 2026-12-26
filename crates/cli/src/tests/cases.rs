@@ -117,6 +117,7 @@ cases! {
         let stock = place.snapshot();
         for damaged in [false, true] {
             place.install();
+            assert!(hook_core::turn_ai(&place.home, true));
             let file = place.home.join(record::FILE);
             if damaged {
                 fs::write(file, "{").unwrap();

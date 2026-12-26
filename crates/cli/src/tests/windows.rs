@@ -193,12 +193,25 @@ cases! {
         assert_eq!(fs::read(shortcut(place)).unwrap(), b"not ours");
     }
 
-    the_installed_program_can_remove_itself(place) {
+    a_program_in_use_can_be_replaced_and_removed(place) {
         let stock = place.snapshot();
         place.install();
         let program = place.home.join(PROGRAM_FILE);
-        fs::copy(SHELL, &program).unwrap();
-        let running = place.start(&program);
+        let use_it = || {
+            fs::copy(SHELL, &program).unwrap();
+            place.start(&program)
+        };
+        let replacements: [fn(&Place); 2] = [
+            |place| assert_eq!(place.repair(), "Modranth is repaired."),
+            |place| commands::place_while_running(&place.options()).unwrap(),
+        ];
+        for replace in replacements {
+            let running = use_it();
+            replace(place);
+            assert_eq!(fs::read(&program).unwrap(), commands::own_program().unwrap());
+            close(running);
+        }
+        let running = use_it();
         place.uninstall();
         assert!(!place.home.exists());
         close(running);

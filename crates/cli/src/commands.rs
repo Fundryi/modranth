@@ -5,8 +5,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hook_core::{
-    BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE,
-    PROGRAM_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
+    AI_FOLDER, BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE,
+    PRESET_FILE, PROGRAM_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
 };
 
 use crate::Options;
@@ -685,6 +685,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         remove.extend([temp_path(&path), path]);
     }
     remove.extend([
+        home.join(AI_FOLDER),
         temp_path(&program_path),
         temp_path(&record_path),
         record_path.clone(),
@@ -725,6 +726,8 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
             }
             if *path == program_path {
                 platform::discard(path).at("delete", path)?;
+            } else if path.is_dir() {
+                fs::remove_dir_all(path).at("delete", path)?;
             } else {
                 remove_if_present(path)?;
             }

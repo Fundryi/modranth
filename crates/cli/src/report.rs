@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use hook_core::{BUNDLE_FILE, BUNDLE_VERSION_TAG, LOG_FILE, SAFE_START_ENV, auto_update_is_on};
+use hook_core::{
+    BUNDLE_FILE, BUNDLE_VERSION_TAG, LOG_FILE, SAFE_START_ENV, ai_is_on, auto_update_is_on,
+};
 
 use crate::Options;
 use crate::commands::{
@@ -54,6 +56,8 @@ pub fn report(options: &Options) -> String {
     lines.push(("Safe start:", safe_start.to_owned()));
     let auto_update = if auto_update_is_on(home) { "on" } else { "off" };
     lines.push(("Updates itself:", auto_update.to_owned()));
+    let helper = if ai_is_on(home) { "on" } else { "off" };
+    lines.push(("AI helper:", helper.to_owned()));
     lines.extend(platform::status_lines(
         home,
         app.as_ref().ok().map(|a| a.path.as_path()),

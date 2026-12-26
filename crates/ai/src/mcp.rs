@@ -1,0 +1,196 @@
+use std::error::Error;
+use std::sync::Arc;
+use std::time::Instant;
+
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetSkillRequestParams,
+    GetSkillResult, Implementation, ListResourcesResult, ListSkillsResult, ListToolsResult,
+    PaginatedRequestParams, ProgressNotificationParam, ReadResourceRequestParams,
+    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
+    ServerConfig, Skill, SkillFrontmatter, SkillResource, SkillResources, ToolAnnotations,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
+use serde_json::{Map, Value, json};
+
+use crate::tools::{self, Answer, Effect, TOOLS, Tool};
+use crate::{Host, SKILL, Trouble};
+
+const INSTRUCTIONS: &str = include_str!("instructions.md");
+const SKILL_NAME: &str = "modranth";
+const SKILL_URI: &str = "skill://modranth/SKILL.md";
+const MARKDOWN: &str = "text/markdown";
+
+struct Server {
+    host: Arc<dyn Host>,
+}
+
+pub fn serve(host: Arc<dyn Host>) -> Result<(), Box<dyn Error>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let result = runtime.block_on(async {
+        let service = Server { host }.serve(rmcp::transport::io::stdio()).await?;
+        service.waiting().await?;
+        Ok(())
+    });
+    runtime.shutdown_background();
+    result
+}
+
+impl ServerHandler for Server {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .enable_skills()
+                .build(),
+        )
+        .with_server_info(
+            Implementation::new("modranth", self.host.version()).with_title("Modranth"),
+        )
+        .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn list_tools(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, ErrorData> {
+        Ok(ListToolsResult::with_all_items(
+            TOOLS.iter().map(described).collect(),
+        ))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let tool = tools::find(&request.name).ok_or_else(|| {
+            ErrorData::invalid_params(
+                format!(
+                    "There is no tool \"{}\". There are: {}.",
+                    request.name,
+                    tools::names()
+                ),
+                None,
+            )
+        })?;
+        let host = self.host.clone();
+        let inputs = request.arguments.unwrap_or_default();
+        let result = tokio::task::spawn_blocking(move || work(tool, &*host, inputs, &context))
+            .await
+            .map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
+        Ok(result.into())
+    }
+
+    async fn list_resources(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        let file = Resource::new(SKILL_URI, SKILL_NAME)
+            .with_description(description())
+            .with_mime_type(MARKDOWN);
+        Ok(ListResourcesResult::with_all_items(vec![file]))
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        known(&request.uri)?;
+        let file = ResourceContents::text(SKILL, SKILL_URI).with_mime_type(MARKDOWN);
+        Ok(ReadResourceResult::new(vec![file]).into())
+    }
+
+    async fn list_skills(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListSkillsResult, ErrorData> {
+        Ok(ListSkillsResult::with_all_items(vec![skill()]))
+    }
+
+    async fn get_skill(
+        &self,
+        request: GetSkillRequestParams,
+        _: RequestContext<RoleServer>,
+    ) -> Result<GetSkillResult, ErrorData> {
+        known(&request.uri)?;
+        Ok(GetSkillResult::new(skill()))
+    }
+}
+
+fn described(tool: &Tool) -> rmcp::model::Tool {
+    rmcp::model::Tool::new(tool.name, tool.about, tool.schema())
+        .with_title(tool.title)
+        .with_annotations(
+            ToolAnnotations::new()
+                .read_only(tool.effect == Effect::Reads)
+                .destructive(tool.effect == Effect::Destroys)
+                .open_world(tool.online),
+        )
+}
+
+fn work(
+    tool: &Tool,
+    host: &dyn Host,
+    inputs: Map<String, Value>,
+    context: &RequestContext<RoleServer>,
+) -> CallToolResult {
+    let begin = Instant::now();
+    let token = context.meta.get_progress_token();
+    let progress = |said: &str| {
+        let Some(token) = token.clone() else {
+            return;
+        };
+        let note =
+            ProgressNotificationParam::new(token, begin.elapsed().as_secs_f64()).with_message(said);
+        let _ = tokio::runtime::Handle::current().block_on(context.peer.notify_progress(note));
+    };
+    match tool.run(host, inputs, &progress, &|| context.ct.is_cancelled()) {
+        Ok(answer) => answered(answer),
+        Err(trouble) => refused(&trouble),
+    }
+}
+
+fn answered(Answer { say, mut data }: Answer) -> CallToolResult {
+    let text = format!("{say}\n{data}");
+    data["summary"] = json!(say);
+    let mut result = CallToolResult::structured(data);
+    result.content = vec![ContentBlock::text(text)];
+    result
+}
+
+fn refused(trouble: &Trouble) -> CallToolResult {
+    CallToolResult::structured_error(trouble.json())
+}
+
+fn description() -> &'static str {
+    SKILL
+        .lines()
+        .find_map(|line| line.strip_prefix("description: "))
+        .unwrap_or_default()
+}
+
+fn skill() -> Skill {
+    Skill::new(
+        SKILL_URI,
+        SkillFrontmatter::new(SKILL_NAME, description()),
+        SkillResources::Files(vec![SkillResource::from_bytes(SKILL_URI, SKILL.as_bytes())]),
+    )
+}
+
+fn known(uri: &str) -> Result<(), ErrorData> {
+    if uri == SKILL_URI {
+        return Ok(());
+    }
+    Err(ErrorData::resource_not_found(
+        format!("There is no {uri}, only {SKILL_URI}."),
+        None,
+    ))
+}

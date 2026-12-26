@@ -1,3 +1,4 @@
+mod ai;
 mod auto_update;
 mod commands;
 mod engine;
@@ -44,6 +45,8 @@ Commands:
   safe-start on|off    Start the app without Modranth, or with it again
   auto-update on|off   Let Modranth update itself, or not (default: on)
   licenses             Show the licence and the third-party licences
+  mcp                  Serve the tools of the AI helper to an AI program (MCP)
+  ai [tool]            The same tools for an AI program in a terminal
 
 Options:
 {app}
@@ -101,6 +104,9 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     platform::use_system_libraries_only();
     if let Some(code) = auto_update::run_hidden_command() {
+        return code;
+    }
+    if let Some(code) = ai::run_command() {
         return code;
     }
     match parse(std::env::args_os().skip(1)).and_then(run) {

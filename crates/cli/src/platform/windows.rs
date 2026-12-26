@@ -7,13 +7,15 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::mem::{size_of, zeroed};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_CANCELLED, ERROR_ELEVATION_REQUIRED, ERROR_FILE_NOT_FOUND,
-    ERROR_NO_MORE_FILES, ERROR_SUCCESS, GetLastError, INVALID_HANDLE_VALUE,
+    ERROR_NO_MORE_FILES, ERROR_SUCCESS, GetLastError, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+    SetHandleInformation,
 };
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
 use windows_sys::Win32::Storage::FileSystem::{
@@ -67,6 +69,16 @@ pub fn check_place(_app: &Path) -> Result<(), Failure> {
 
 pub fn use_system_libraries_only() {
     unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
+}
+
+pub fn keep_own_streams() {
+    for stream in [
+        io::stdin().as_raw_handle(),
+        io::stdout().as_raw_handle(),
+        io::stderr().as_raw_handle(),
+    ] {
+        unsafe { SetHandleInformation(stream, HANDLE_FLAG_INHERIT, 0) };
+    }
 }
 
 pub fn default_home() -> Option<PathBuf> {
