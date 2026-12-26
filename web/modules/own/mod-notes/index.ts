@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
 import { button, cross, useStyles } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
 
 type Notes = Record<string, Record<string, string>>
@@ -69,7 +70,7 @@ const content: StrategyHooks = {
             'button',
             {
               class: `modranth-note-pen${note ? '' : ' none'}`,
-              attrs: { type: 'button', 'aria-label': note ? strings.edit(note) : strings.writeOn(title) },
+              attrs: { type: 'button', 'aria-label': note ? strings.edit({ note }) : strings.writeOn({ title }) },
               onClick() {
                 drafts.set(file, note)
                 redraw(file)
@@ -81,7 +82,7 @@ const content: StrategyHooks = {
           api.tooltip(pen, note || strings.write, onUnmount, 'modranth-tip')
           return
         }
-        const input = el(document, 'input', { attrs: { type: 'text', maxlength: String(LONGEST), placeholder: strings.example, 'aria-label': strings.noteOn(title), autocomplete: 'off' } })
+        const input = el(document, 'input', { attrs: { type: 'text', maxlength: String(LONGEST), placeholder: strings.example, 'aria-label': strings.noteOn({ title }), autocomplete: 'off' } })
         const close = () => {
           drafts.delete(file)
           redraw(file)
@@ -90,11 +91,11 @@ const content: StrategyHooks = {
           keep(instance, name, input.value)
           close()
         }
-        const cancel = cross(strings.cancel, close)
+        const cancel = cross(words.cancel, close)
         input.value = drafts.get(file) ?? ''
         input.addEventListener('input', () => drafts.set(file, input.value))
         element.setAttribute('role', 'dialog')
-        element.setAttribute('aria-label', strings.noteOn(title))
+        element.setAttribute('aria-label', strings.noteOn({ title }))
         element.addEventListener('focusin', () => element.setAttribute('aria-modal', 'true'))
         element.addEventListener('focusout', () => element.removeAttribute('aria-modal'))
         element.addEventListener('pointerdown', (event) => event.stopPropagation())
@@ -106,8 +107,8 @@ const content: StrategyHooks = {
           else return
           event.preventDefault()
         })
-        element.append(input, button(strings.save, save, 'small'), cancel)
-        api.tooltip(cancel, strings.cancel, onUnmount)
+        element.append(input, button(words.save, save, 'small'), cancel)
+        api.tooltip(cancel, words.cancel, onUnmount)
       },
     })
   },

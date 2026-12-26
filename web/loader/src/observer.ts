@@ -4,6 +4,7 @@ export interface DomWatch {
   onChange(fn: () => void): () => void
   onFrame(fn: () => void): () => void
   schedule(): void
+  changed(): void
 }
 
 export function installObserver(win: Window, errors: string[]): DomWatch {
@@ -61,5 +62,6 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
       return remove(framed, fn)
     },
     schedule,
+    changed: onMutations,
   }
 }

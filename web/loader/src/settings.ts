@@ -8,6 +8,7 @@ export const KEY = {
   runStockOnce: 'modranth:runStockOnce',
   anchors: 'modranth:anchors',
   noticeDismissed: 'modranth:noticeDismissed',
+  language: 'modranth:language',
 } as const
 
 export function startsOn(preset: Preset, manifest: ModuleManifest): boolean {

@@ -200,6 +200,7 @@ interface GlobalProperties {
     currentRoute?: { value?: { path?: string; params?: Record<string, unknown>; query?: Record<string, unknown> } }
   }
   $i18n?: {
+    locale?: unknown
     getLocaleMessage?: (locale: string) => unknown
     global?: { getLocaleMessage?: (locale: string) => unknown }
   }

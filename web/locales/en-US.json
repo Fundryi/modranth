@@ -1,0 +1,13 @@
+{
+  "common.cancel": "Cancel",
+  "common.close": "Close",
+  "common.disabled": "Disabled",
+  "common.save": "Save",
+  "common.turnOff": "Turn off",
+  "common.turnOn": "Turn on",
+  "mod-notes.edit": "Edit your note: {note}",
+  "mod-notes.example": "For example: crashes with my shader",
+  "mod-notes.noteOn": "Your note on {title}",
+  "mod-notes.write": "Write a note",
+  "mod-notes.writeOn": "Write a note on {title}"
+}

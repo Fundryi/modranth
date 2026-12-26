@@ -2,6 +2,7 @@ import { build, type Plugin } from 'esbuild'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { compile, ENGLISH } from './loader/src/texts.ts'
 
 type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
 
@@ -176,7 +177,53 @@ function manifests(flavor: Flavor): Plugin {
   }
 }
 
-async function bundle(flavor: Flavor, pictureTexts: string): Promise<string> {
+async function englishTexts(): Promise<Record<string, string>> {
+  const result = await build({
+    entryPoints: [join(root, 'loader', 'src', 'all-texts.ts')],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'result',
+    charset: 'utf8',
+    loader: { '.css': 'text' },
+    define: { MODRANTH_BUNDLE_VERSION: '""', MODRANTH_LANGUAGES: '{}' },
+    plugins: [manifests('normal')],
+    logLevel: 'warning',
+  })
+  const { texts } = new Function(`${result.outputFiles[0]?.text}\nreturn result`)() as { texts: Record<string, string> }
+  for (const [key, text] of Object.entries(texts)) compile(text, ENGLISH)
+  return texts
+}
+
+function languages(english: Record<string, string>): Record<string, string> {
+  const names = (text: string) => {
+    const used = new Set<string>()
+    compile(text, ENGLISH, used)
+    return [...used].sort().join(', ')
+  }
+  const folder = join(root, 'locales')
+  const wrong: string[] = []
+  const all: Record<string, string> = {}
+  for (const file of readdirSync(folder).filter((name) => name.endsWith('.json') && name !== `${ENGLISH}.json`)) {
+    const texts = JSON.parse(readFileSync(join(folder, file), 'utf8')) as Record<string, string>
+    const good = Object.entries(texts).filter(([key, text]) => {
+      const source = english[key]
+      if (source === undefined || text === '') return false
+      try {
+        if (names(text) !== names(source)) wrong.push(`${file}, ${key}: needs {${names(source)}}, has {${names(text)}}`)
+      } catch (e) {
+        wrong.push(`${file}, ${key}: ${e instanceof Error ? e.message : e}`)
+      }
+      return true
+    })
+    all[basename(file, '.json')] = JSON.stringify(Object.fromEntries(good))
+    console.log(`${file} ${good.length} of ${Object.keys(english).length} texts`)
+  }
+  if (wrong.length) throw new Error(`Translations that do not fit:\n${wrong.join('\n')}`)
+  return all
+}
+
+async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: string): Promise<string> {
   const version = flavor === 'normal' ? pkg.version : `${pkg.version}-${flavor}`
   const result = await build({
     entryPoints: [join(root, 'loader', 'src', 'entry.ts')],
@@ -189,7 +236,7 @@ async function bundle(flavor: Flavor, pictureTexts: string): Promise<string> {
     legalComments: 'none',
     sourcemap: false,
     loader: { '.css': 'text' },
-    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: pictureTexts },
+    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: pictureTexts, MODRANTH_LANGUAGES: languageTexts },
     plugins: [manifests(flavor)],
     logLevel: 'warning',
   })
@@ -209,9 +256,12 @@ const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'b
 const out = join(root, 'dist')
 checkImports()
 const pictureTexts = JSON.stringify(pictures())
+const english = await englishTexts()
+writeFileSync(join(root, 'locales', `${ENGLISH}.json`), `${JSON.stringify(english, null, 2)}\n`)
+const languageTexts = JSON.stringify(languages(english))
 mkdirSync(out, { recursive: true })
 for (const flavor of flavors) {
-  const source = await bundle(flavor, pictureTexts)
+  const source = await bundle(flavor, pictureTexts, languageTexts)
   const name = flavor === 'normal' ? 'modranth.js' : `modranth-${flavor}.js`
   writeFileSync(join(out, name), source)
   console.log(`${name} ${source.length} bytes`)

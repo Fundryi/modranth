@@ -1,4 +1,5 @@
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
+import { ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
@@ -31,6 +32,7 @@ const IPC_TEXT = 'This feature has to see the requests of the app, and that does
 const ERROR_TEXT = 'This feature stopped after an error. The rest of the app is not affected.'
 const PAINT_WAIT_MS = 1000
 const IDLE_WAIT_MS = 1000
+const LANGUAGE_AFTER_MS = 3000
 const LATE_NOTICE_MS = 500
 const LAYOUT_WAIT_MS = 15000
 
@@ -99,6 +101,7 @@ function run(win: Window, rawFacts: unknown): void {
   const startedAt = now()
   const facts = readFacts(rawFacts, win)
   const store: Store = openStore(win)
+  setLanguage(store.get(KEY.language) ?? ENGLISH)
   const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset)
   const wanted = { mode: settings.mode, modules: { ...settings.modules }, options: { ...settings.options } }
   const update = readUpdate(settings, facts.appVersion)
@@ -368,6 +371,18 @@ function run(win: Window, rawFacts: unknown): void {
   }
 
   const watch = installObserver(win, stats.errors)
+  let toldLanguage = false
+  const followLanguage = () => {
+    const wanted = globalProperties(vue).$i18n?.locale
+    if (typeof wanted !== 'string') return
+    if (wanted === ENGLISH && !toldLanguage && (stats.mountedAt === null || now() - stats.mountedAt < LANGUAGE_AFTER_MS)) return
+    toldLanguage = true
+    if (!setLanguage(wanted)) return
+    store.set(KEY.language, wanted)
+    refreshUi()
+    watch.changed()
+  }
+  watch.onChange(followLanguage)
 
   const whenLayoutReady = (fn: () => void) => {
     let done = false
@@ -681,6 +696,7 @@ function run(win: Window, rawFacts: unknown): void {
   }
 
   vue.onMounted(() => {
+    win.setTimeout(followLanguage, LANGUAGE_AFTER_MS)
     win.setTimeout(startUi, 0)
     checkAll().catch((e) => {
       stats.errors.push('anchorCheck: ' + message(e))

@@ -2,6 +2,7 @@ import type { Island, IslandPlace, IslandSpec, IslandsSpec, KeyedPlace } from '.
 import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
+import { language } from './texts.ts'
 
 const MISSING_AFTER_MS = 10000
 const SLEPT_MS = 2000
@@ -54,7 +55,8 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
     }
   }
   return {
-    fill(place, nextKey, force, ...args) {
+    fill(place, ownKey, force, ...args) {
+      const nextKey = `${language()}\n${ownKey}`
       if (failedKey === nextKey && !force) return
       const before = element && place.before === element ? element.nextSibling : (place.before ?? null)
       if (!element || force || nextKey !== key) mount(nextKey, args)
