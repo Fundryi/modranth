@@ -1,24 +1,34 @@
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int};
-use std::fs::{self, OpenOptions};
+use std::fs::{self, OpenOptions, Permissions};
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::net::UnixListener;
+use std::net::Shutdown;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::os::unix::process::{CommandExt, parent_id};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use crate::{
-    AI_FOLDER, BUNDLE_FILE, HELPER_ARG, Outcome, PROGRAM_FILE, SELF_UPDATE_COMMAND,
-    SELF_UPDATE_DELAY, SkipReason, door_file, is_for_hook, log_start, log_step, new_secret,
-    page_restarted, safe_start_requested, self_update_is_due, serve,
+    AI_FOLDER, BUNDLE_FILE, FromPage, HELPER_ARG, Outcome, PROGRAM_FILE, SELF_UPDATE_COMMAND,
+    SELF_UPDATE_DELAY, SkipReason, ai_answer, ai_is_on, answered, door_file, from_page,
+    is_for_hook, log_start, log_step, new_secret, page_restarted, safe_start_requested,
+    self_update_is_due, serve, turn_ai,
 };
 
 const SOCKET_FILE: &str = "socket";
+const PAUSE_AFTER_FAILED_ACCEPT: Duration = Duration::from_secs(1);
 
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
-static DOOR_IS_OPEN: AtomicBool = AtomicBool::new(false);
+static DOOR: Mutex<Option<Door>> = Mutex::new(None);
+
+struct Door {
+    secret: String,
+    guests: Vec<Arc<UnixStream>>,
+}
 
 pub fn is_active() -> bool {
     ACTIVE_PID.load(Ordering::Acquire) == std::process::id()
@@ -123,44 +133,108 @@ fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child
         .spawn()
 }
 
-pub fn open_door(folder: &Path, run_in_page: fn(&str)) -> io::Result<()> {
-    page_restarted();
-    if DOOR_IS_OPEN.swap(true, Ordering::AcqRel) {
-        return Ok(());
+pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&str)) {
+    let open = || {
+        open_door(folder, run_in_page)
+            .inspect_err(|error| {
+                log_step(Some(folder), library, &format!("ai door failed: {error}"));
+                close_door(folder);
+            })
+            .is_ok()
+    };
+    match from_page(message) {
+        Some(FromPage::Open) if ai_is_on(folder) => {
+            open();
+        }
+        Some(FromPage::Turn(true)) => {
+            let on = turn_ai(folder, true) && (open() || turn_ai(folder, false));
+            run_in_page(&ai_answer(on));
+        }
+        Some(FromPage::Turn(false)) => {
+            let on = turn_ai(folder, false);
+            close_door(folder);
+            run_in_page(&ai_answer(on));
+        }
+        Some(FromPage::Answer(ticket, answer)) => answered(ticket, answer),
+        Some(FromPage::Open) | None => {}
     }
-    listen(folder, run_in_page).inspect_err(|_| DOOR_IS_OPEN.store(false, Ordering::Release))
 }
 
-fn listen(folder: &Path, run_in_page: fn(&str)) -> io::Result<()> {
-    let socket = folder.join(AI_FOLDER).join(SOCKET_FILE);
-    let door = door_file(folder);
+fn door() -> MutexGuard<'static, Option<Door>> {
+    DOOR.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn socket_file(folder: &Path) -> PathBuf {
+    folder.join(AI_FOLDER).join(SOCKET_FILE)
+}
+
+fn open_door(folder: &Path, run_in_page: fn(&str)) -> io::Result<()> {
+    page_restarted();
+    let mut door = door();
+    if door.is_none() {
+        *door = Some(listen(folder, run_in_page)?);
+    }
+    Ok(())
+}
+
+fn listen(folder: &Path, run_in_page: fn(&str)) -> io::Result<Door> {
+    let socket = socket_file(folder);
+    let file = door_file(folder);
+    fs::set_permissions(folder.join(AI_FOLDER), Permissions::from_mode(0o700))?;
+    let _ = fs::remove_file(&file);
     let _ = fs::remove_file(&socket);
-    let _ = fs::remove_file(&door);
     let listener = UnixListener::bind(&socket)?;
+    fs::set_permissions(&socket, Permissions::from_mode(0o600))?;
     let secret = new_secret();
     OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(&door)?
+        .open(&file)?
         .write_all(format!("{}\n{secret}\n", socket.display()).as_bytes())?;
-    thread::Builder::new().spawn(move || {
-        for mut guest in listener.incoming().flatten() {
-            if !DOOR_IS_OPEN.load(Ordering::Acquire) {
-                return;
-            }
-            let secret = secret.clone();
-            let _ = thread::Builder::new().spawn(move || serve(&mut guest, &secret, &run_in_page));
-        }
-    })?;
-    Ok(())
+    let door = Door {
+        secret: secret.clone(),
+        guests: Vec::new(),
+    };
+    thread::Builder::new().spawn(move || welcome(&listener, &secret, run_in_page))?;
+    Ok(door)
 }
 
-pub fn close_door(folder: &Path) {
+fn welcome(listener: &UnixListener, secret: &str, run_in_page: fn(&str)) {
+    for guest in listener.incoming() {
+        let mut door = door();
+        let Some(open) = door.as_mut().filter(|door| door.secret == secret) else {
+            return;
+        };
+        let Ok(guest) = guest else {
+            drop(door);
+            thread::sleep(PAUSE_AFTER_FAILED_ACCEPT);
+            continue;
+        };
+        let guest = Arc::new(guest);
+        open.guests.push(Arc::clone(&guest));
+        let secret = secret.to_owned();
+        let served = thread::Builder::new().spawn(move || {
+            serve(&mut &*guest, &secret, &run_in_page);
+            if let Some(open) = self::door().as_mut() {
+                open.guests.retain(|one| !Arc::ptr_eq(one, &guest));
+            }
+        });
+        if served.is_err() {
+            open.guests.pop();
+        }
+    }
+}
+
+fn close_door(folder: &Path) {
+    let open = door().take();
     let _ = fs::remove_file(door_file(folder));
-    let socket = folder.join(AI_FOLDER).join(SOCKET_FILE);
-    if DOOR_IS_OPEN.swap(false, Ordering::AcqRel) {
-        let _ = std::os::unix::net::UnixStream::connect(&socket);
+    let socket = socket_file(folder);
+    if let Some(open) = open {
+        let _ = UnixStream::connect(&socket);
+        for guest in open.guests {
+            let _ = guest.shutdown(Shutdown::Read);
+        }
     }
     let _ = fs::remove_file(socket);
     page_restarted();

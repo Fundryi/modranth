@@ -52,10 +52,23 @@ unsafe extern "C" {
         value: *mut c_void,
         policy: usize,
     );
+    pub fn objc_initWeak(place: *mut *mut c_void, object: *mut c_void) -> *mut c_void;
+    pub fn objc_loadWeakRetained(place: *mut *mut c_void) -> *mut c_void;
+    pub fn objc_destroyWeak(place: *mut *mut c_void);
 }
 
 unsafe extern "C" {
+    static _dispatch_main_q: c_void;
     pub fn pthread_main_np() -> c_int;
+    fn dispatch_async_f(
+        queue: *const c_void,
+        context: *mut c_void,
+        work: unsafe extern "C" fn(*mut c_void),
+    );
+}
+
+pub fn run_on_main_thread(work: unsafe extern "C" fn(*mut c_void), context: *mut c_void) {
+    unsafe { dispatch_async_f(&raw const _dispatch_main_q, context, work) };
 }
 
 pub fn class(name: &CStr) -> Option<Object> {

@@ -1,4 +1,4 @@
-use std::ffi::{CStr, OsStr, c_char, c_int, c_void};
+use std::ffi::{CStr, OsStr, c_char, c_int, c_uint, c_void};
 use std::num::NonZeroUsize;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -43,6 +43,13 @@ type RunScriptFn =
 type ReplyFn = unsafe extern "C" fn(*mut c_void, *mut c_void);
 type ValueToStringFn = unsafe extern "C" fn(*mut c_void) -> *mut c_char;
 type FreeFn = unsafe extern "C" fn(*mut c_void);
+type WeakPointerFn = unsafe extern "C" fn(*mut c_void, *mut *mut c_void);
+type IdleAddFn = unsafe extern "C" fn(
+    c_int,
+    unsafe extern "C" fn(*mut c_void) -> c_int,
+    *mut c_void,
+    *mut c_void,
+) -> c_uint;
 pub type MessageFn =
     unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void) -> c_int;
 type ConnectFn = unsafe extern "C" fn(
@@ -64,7 +71,7 @@ pub struct Api {
 }
 
 #[derive(Clone, Copy)]
-pub struct SwitchApi {
+pub struct PageApi {
     pub register_channel: RegisterChannelFn,
     pub script_new: WorldScriptNewFn,
     pub get_uri: GetUriFn,
@@ -73,6 +80,9 @@ pub struct SwitchApi {
     pub value_to_string: ValueToStringFn,
     pub free: FreeFn,
     pub connect: ConnectFn,
+    pub add_weak_pointer: WeakPointerFn,
+    pub remove_weak_pointer: WeakPointerFn,
+    pub idle_add: IdleAddFn,
 }
 
 struct Provider {
@@ -171,7 +181,7 @@ impl Api {
     }
 }
 
-impl SwitchApi {
+impl PageApi {
     pub fn resolve(webkit: &Path) -> Option<Self> {
         let find = |name: &CStr| next(name).map(NonZeroUsize::get);
         let from_webkit =
@@ -198,6 +208,13 @@ impl SwitchApi {
                 )?),
                 free: std::mem::transmute::<usize, FreeFn>(find(c"g_free")?),
                 connect: std::mem::transmute::<usize, ConnectFn>(find(c"g_signal_connect_data")?),
+                add_weak_pointer: std::mem::transmute::<usize, WeakPointerFn>(find(
+                    c"g_object_add_weak_pointer",
+                )?),
+                remove_weak_pointer: std::mem::transmute::<usize, WeakPointerFn>(find(
+                    c"g_object_remove_weak_pointer",
+                )?),
+                idle_add: std::mem::transmute::<usize, IdleAddFn>(find(c"g_idle_add_full")?),
             })
         }
     }

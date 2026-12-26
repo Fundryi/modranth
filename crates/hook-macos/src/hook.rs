@@ -1,10 +1,11 @@
 use std::ffi::c_void;
+use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use crate::objc::{self, LoadRequestFn, Object, Selector};
-use crate::{auto_update, log};
+use crate::{ai, auto_update, log};
 
 const APP_ADDRESSES: [&str; 2] = ["tauri://localhost", "tauri://localhost/"];
 
@@ -60,7 +61,8 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
         if !objc::mark_once(manager, &MARKER) {
             return Err("already registered");
         }
-        let source = with_facts(source, auto_update::listen(manager)).ok_or("bundle unusable")?;
+        let source = with_facts(source, auto_update::listen(manager), ai::listen(manager))
+            .ok_or("bundle unusable")?;
         let script = objc::user_script(source).ok_or("no user script")?;
         objc::run(manager, c"addUserScript:", script);
         objc::release(script);
@@ -81,7 +83,11 @@ pub fn source() -> Option<&'static str> {
         .as_deref()
 }
 
-fn with_facts(source: &str, auto_update: Option<bool>) -> Option<Object> {
+fn with_facts(
+    source: &str,
+    auto_update: Option<bool>,
+    ai: Option<(bool, PathBuf)>,
+) -> Option<Object> {
     let app_version = app_version();
     let facts = hook_core::facts_json(
         env!("CARGO_PKG_VERSION"),
@@ -89,7 +95,7 @@ fn with_facts(source: &str, auto_update: Option<bool>) -> Option<Object> {
         "macos",
         auto_update,
         log::folder().and_then(hook_core::read_preset),
-        None,
+        ai.as_ref().map(|(on, program)| (*on, program.as_path())),
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

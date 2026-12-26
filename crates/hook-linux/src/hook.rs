@@ -1,9 +1,10 @@
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::num::NonZeroUsize;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME};
-use crate::{auto_update, log, version};
+use crate::{ai, auto_update, log, version};
 
 const APP_URIS: [&CStr; 2] = [c"tauri://localhost", c"tauri://localhost/"];
 const MARKER_KEY: &CStr = c"modranth-linux-script";
@@ -53,8 +54,9 @@ unsafe fn register(
             return Err("already registered");
         }
         let source = source().ok_or("bundle missing")?;
-        let source = with_facts(source, auto_update::listen(&api, &webkit, view, manager))
-            .ok_or("bundle unusable")?;
+        let auto_update = auto_update::listen(&api, &webkit, view, manager);
+        let ai = ai::listen(&api, &webkit, view, manager);
+        let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
         let script = (api.script_new)(
             source.as_ptr(),
             INJECT_TOP_FRAME,
@@ -88,7 +90,11 @@ pub fn source() -> Option<&'static str> {
         .as_deref()
 }
 
-fn with_facts(source: &str, auto_update: Option<bool>) -> Option<CString> {
+fn with_facts(
+    source: &str,
+    auto_update: Option<bool>,
+    ai: Option<(bool, PathBuf)>,
+) -> Option<CString> {
     let started = std::time::Instant::now();
     let app_version = version::app_version();
     let facts = hook_core::facts_json(
@@ -97,7 +103,7 @@ fn with_facts(source: &str, auto_update: Option<bool>) -> Option<CString> {
         "linux",
         auto_update,
         log::folder().and_then(hook_core::read_preset),
-        None,
+        ai.as_ref().map(|(on, program)| (*on, program.as_path())),
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

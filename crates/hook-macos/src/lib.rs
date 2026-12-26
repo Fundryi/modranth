@@ -1,10 +1,12 @@
 #![cfg(target_os = "macos")]
 
+mod ai;
 mod attach;
 mod auto_update;
 mod hook;
 mod log;
 mod objc;
+mod page;
 mod replaced;
 
 use std::ffi::{c_char, c_int};

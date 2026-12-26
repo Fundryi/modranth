@@ -1,10 +1,12 @@
 #![cfg(target_os = "linux")]
 
+mod ai;
 mod attach;
 mod auto_update;
 mod ffi;
 mod hook;
 mod log;
+mod page;
 mod version;
 
 use std::ffi::{c_char, c_int, c_void};

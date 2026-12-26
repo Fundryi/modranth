@@ -16,6 +16,14 @@ const FROM_HOOK = 'modranth:ai'
 const TO_HOOK = 'modranth:ai:to-hook'
 const TURN_LIMIT_MS = 3000
 
+function changedSinceStart(win: Window): string | null {
+  try {
+    return win.sessionStorage.getItem(FROM_HOOK)
+  } catch {
+    return null
+  }
+}
+
 function tell(win: NativeWindow, ...parts: unknown[]) {
   const text = [FROM_HOOK, ...parts]
   const webview = win.chrome?.webview
@@ -26,7 +34,7 @@ function tell(win: NativeWindow, ...parts: unknown[]) {
 export function openBridge(win: Window, facts: unknown, hands: Record<string, Hand>): Bridge | null {
   const { ai, program } = (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
-  let on = ai === 'on'
+  let on = (changedSinceStart(win) ?? ai) === 'on'
   let turned = () => {}
 
   const answer = async (question: string): Promise<unknown> => {
@@ -45,6 +53,9 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
     const detail = (event as CustomEvent<{ on?: boolean; ticket?: number; question?: string }>).detail
     if (typeof detail?.on === 'boolean') {
       on = detail.on
+      try {
+        win.sessionStorage.setItem(FROM_HOOK, on ? 'on' : 'off')
+      } catch {}
       turned()
     } else if (typeof detail?.ticket === 'number' && typeof detail.question === 'string') {
       const { ticket, question } = detail
