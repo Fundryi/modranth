@@ -1,0 +1,9 @@
+{
+  "short": "Version check",
+  "inText": "the version check for mods",
+  "what": "Marks mods and data packs that don’t support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled, which ones support your version after the update, and you can turn them on in the same step.",
+  "where": "In the content list of an instance and in the window “Update projects”",
+  "network": "The supported Minecraft versions of your mods and data packs, from Modrinth.",
+  "login": false,
+  "words": "outdated incompatible disabled update all modpack enable"
+}

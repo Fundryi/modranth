@@ -124,5 +124,5 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data, fakes an account state or stays running in the background.
+- Nothing changes the app's data without a click, fakes an account state or stays running in the background.
 - No files, logos or code of the Modrinth App in this repository.

@@ -20,6 +20,10 @@ import newsCode from '../../modules/own/news/index.ts'
 import newsManifest from '../../modules/own/news/manifest.json'
 import newsAbout from '../../modules/own/news/about.json'
 import newsCss from '../../modules/own/news/news.css'
+import versionCheckCode from '../../modules/own/version-check/index.ts'
+import versionCheckManifest from '../../modules/own/version-check/manifest.json'
+import versionCheckAbout from '../../modules/own/version-check/about.json'
+import versionCheckCss from '../../modules/own/version-check/version-check.css'
 import themesCode from '../../modules/extras/themes/index.ts'
 import themesManifest from '../../modules/extras/themes/manifest.json'
 import themesAbout from '../../modules/extras/themes/about.json'
@@ -91,6 +95,7 @@ export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
   { about: notificationsAbout, manifest: notificationsManifest as ModuleManifest, code: notificationsCode, stylesheets: { 'notifications.css': notificationsCss } },
   { about: cardsAbout, manifest: cardsManifest as ModuleManifest, code: cardsCode, stylesheets: { 'cards.css': cardsCss } },
   { about: activityAbout, manifest: activityManifest as ModuleManifest, code: activityCode, stylesheets: { 'activity.css': activityCss } },
+  { about: versionCheckAbout, manifest: versionCheckManifest as ModuleManifest, code: versionCheckCode, stylesheets: { 'version-check.css': versionCheckCss } },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
@@ -101,6 +106,7 @@ const ORDER: FeatureGroup[] = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
+  { id: 'instances', title: 'Your instances', major: false, features: ['version-check'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]

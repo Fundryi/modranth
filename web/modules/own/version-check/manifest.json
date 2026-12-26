@@ -1,0 +1,51 @@
+{
+  "id": "version-check",
+  "title": "Version check for mods",
+  "description": "Marks mods and data packs that do not support the Minecraft version or loader of the instance. The window for all updates shows what is disabled and can turn it on after the update.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": ["0.25.1"],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "version-check.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "data-changelog-id",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "update-all-modal",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "applyUpdates",
+          "chunk": "managed-content"
+        }
+      ]
+    }
+  ]
+}

@@ -73,7 +73,7 @@ export function createPublicApi(limit: RateLimit): PublicApi {
       const unique = [...new Set(ids)]
       const lists: T[][] = []
       for (let i = 0; i < unique.length; i += MAX_IDS) {
-        const list = await get<T[]>(`${path}?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + MAX_IDS)))}`)
+        const list = await get<T[]>(`${path}${path.includes('?') ? '&' : '?'}ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + MAX_IDS)))}`)
         if (!Array.isArray(list)) throw new Error('answer is not a list')
         lists.push(list)
       }

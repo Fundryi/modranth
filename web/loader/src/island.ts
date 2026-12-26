@@ -56,10 +56,10 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
   return {
     fill(place, nextKey, force, ...args) {
       if (failedKey === nextKey && !force) return
+      const before = element && place.before === element ? element.nextSibling : (place.before ?? null)
       if (!element || force || nextKey !== key) mount(nextKey, args)
       if (!element) return
-      const before = place.before ?? null
-      const inPlace = element.parentNode === place.parent && (!before || before === element || (element.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+      const inPlace = element.parentNode === place.parent && (!before || (element.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
       if (!inPlace) place.parent.insertBefore(element, before)
     },
     empty() {

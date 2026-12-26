@@ -1,0 +1,16 @@
+export const strings = {
+  onlyFor: (what: string) => `Only for ${what}`,
+  upTo: (version: string) => `Up to ${version}`,
+  from: (version: string) => `From ${version}`,
+  notFor: (version: string) => `Not for ${version}`,
+  range: (first: string, last: string) => `${first} to ${last}`,
+  list: (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')),
+  why: (supported: string, runs: string) => `This version supports ${supported}. The instance runs ${runs}.`,
+  supports: (version: string) => `Supports ${version}`,
+  supportsWhy: (label: string, runs: string) => `The version you have now: ${label.charAt(0).toLowerCase()}${label.slice(1)}. The new one supports ${runs}.`,
+  disabled: 'Disabled',
+  disabledWhy: 'Stays disabled after the update. Click to turn it on.',
+  turnsOn: 'Turns on',
+  turnsOnWhy: 'Is turned on after the update. Click to keep it disabled.',
+  turnOnAll: (count: number) => (count === 1 ? 'Turn on the disabled project after the update' : `Turn on the ${count} disabled projects after the update`),
+}
