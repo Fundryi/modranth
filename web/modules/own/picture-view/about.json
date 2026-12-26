@@ -3,7 +3,7 @@
   "inText": "the picture view in Discover",
   "what": "Switches Discover between the list and large pictures, for every kind of project on its own. Good for shaders, resource packs and modpacks. A project with more pictures gets arrows on its picture: click them, swipe, or press the left and right keys.",
   "where": "In Discover, next to the sorting",
-  "network": "The other pictures of a project, from Modrinth, when you point at it or swipe.",
+  "network": "The other pictures of a project, from Modrinth, when you point at it or swipe. For a project whose card would stay empty, its first picture when the card comes into view.",
   "login": false,
   "words": "grid gallery cards images tiles layout shaders"
 }

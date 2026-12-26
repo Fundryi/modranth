@@ -28,6 +28,12 @@ const WHEEL_REST_MS = 180
 const NO_CLICK_MS = 400
 const FADE_MS = 180
 const SHIFT_PX = 12
+const NEAR_PX = 400
+
+function scroller(from: Element): Element | null {
+  for (let up = from.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up
+  return null
+}
 
 function picturesOf(hit: Hit): Pictures | null {
   const first = hit.featured_gallery ?? null
@@ -41,7 +47,9 @@ function draw(element: HTMLElement, { card, parent, first, more }: Spot, onUnmou
   const doc = element.ownerDocument
   const win = doc.defaultView
   const link = card.querySelector(':scope>a')
-  const list = [first ?? '', ...more]
+  const own = first === null
+  const base = own ? 0 : 1
+  const list = own ? [...more] : [first, ...more]
   const loads = new Map<string, Promise<HTMLImageElement | null>>()
   let at = 0
   let turn = 0
@@ -69,7 +77,7 @@ function draw(element: HTMLElement, { card, parent, first, more }: Spot, onUnmou
     back.disabled = at === 0
     on.disabled = at === list.length - 1
     element.classList.toggle('moved', at > 0)
-    element.hidden = list.length < 2
+    element.classList.toggle('alone', list.length < 2 || (own && !shown))
   }
 
   const load = (url: string) => {
@@ -86,14 +94,14 @@ function draw(element: HTMLElement, { card, parent, first, more }: Spot, onUnmou
     return wait
   }
   const drop = (url: string) => {
-    const n = list.indexOf(url, 1)
-    if (n < 1 || n === at) return
+    const n = list.indexOf(url, base)
+    if (n < 0 || n === at) return
     list.splice(n, 1)
     if (n < at) at--
     mark()
   }
   const warm = () => {
-    for (const url of [list[at + 1], at > 1 ? list[at - 1] : undefined]) if (url) void load(url).then((img) => img || gone || drop(url))
+    for (const url of [list[at + 1], at > base ? list[at - 1] : undefined]) if (url) void load(url).then((img) => img || gone || drop(url))
   }
 
   const show = (img: HTMLImageElement | null, dir: number) => {
@@ -112,15 +120,29 @@ function draw(element: HTMLElement, { card, parent, first, more }: Spot, onUnmou
     else for (const shot of old) shot.animate({ opacity: [getComputedStyle(shot).opacity, '0'] }, { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' }).onfinish = () => shot.remove()
   }
 
+  const begin = async () => {
+    for (let url = list[0]; !gone && url !== undefined; url = list[0]) {
+      const img = await load(url)
+      if (gone) return
+      if (img) {
+        show(img, 0)
+        break
+      }
+      list.shift()
+    }
+    mark()
+  }
+
   const go = async (dir: number) => {
+    if (own && !shown) return
     const mine = ++turn
     while (!gone) {
       const next = at + dir
       const url = list[next]
       if (next < 0 || url === undefined) return
-      const img = next ? await load(url) : null
+      const img = next < base ? null : await load(url)
       if (gone || mine !== turn) return
-      if (next && !img) {
+      if (next >= base && !img) {
         drop(url)
         continue
       }
@@ -199,6 +221,18 @@ function draw(element: HTMLElement, { card, parent, first, more }: Spot, onUnmou
   onUnmount(() => {
     gone = true
   })
+  if (own && win && 'IntersectionObserver' in win) {
+    const near = new win.IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        near.disconnect()
+        void begin()
+      },
+      { root: scroller(parent), rootMargin: `${NEAR_PX}px 0px` },
+    )
+    near.observe(parent)
+    onUnmount(() => near.disconnect())
+  } else if (own) void begin()
 
   element.className = 'modranth-gallery'
   element.append(back, on, where, said)
