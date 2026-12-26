@@ -24,6 +24,42 @@ import versionCheckCode from '../../modules/own/version-check/index.ts'
 import versionCheckManifest from '../../modules/own/version-check/manifest.json'
 import versionCheckAbout from '../../modules/own/version-check/about.json'
 import versionCheckCss from '../../modules/own/version-check/version-check.css'
+import packReadyCode from '../../modules/own/pack-ready/index.ts'
+import packReadyManifest from '../../modules/own/pack-ready/manifest.json'
+import packReadyAbout from '../../modules/own/pack-ready/about.json'
+import packReadyCss from '../../modules/own/pack-ready/pack-ready.css'
+import updateHistoryCode from '../../modules/own/update-history/index.ts'
+import updateHistoryManifest from '../../modules/own/update-history/manifest.json'
+import updateHistoryAbout from '../../modules/own/update-history/about.json'
+import updateHistoryCss from '../../modules/own/update-history/update-history.css'
+import modProblemsCode from '../../modules/own/mod-problems/index.ts'
+import modProblemsManifest from '../../modules/own/mod-problems/manifest.json'
+import modProblemsAbout from '../../modules/own/mod-problems/about.json'
+import modProblemsCss from '../../modules/own/mod-problems/mod-problems.css'
+import librariesCode from '../../modules/own/libraries/index.ts'
+import librariesManifest from '../../modules/own/libraries/manifest.json'
+import librariesAbout from '../../modules/own/libraries/about.json'
+import librariesCss from '../../modules/own/libraries/libraries.css'
+import crashFinderCode from '../../modules/own/crash-finder/index.ts'
+import crashFinderManifest from '../../modules/own/crash-finder/manifest.json'
+import crashFinderAbout from '../../modules/own/crash-finder/about.json'
+import crashFinderCss from '../../modules/own/crash-finder/crash-finder.css'
+import changelogsCode from '../../modules/own/changelogs/index.ts'
+import changelogsManifest from '../../modules/own/changelogs/manifest.json'
+import changelogsAbout from '../../modules/own/changelogs/about.json'
+import changelogsCss from '../../modules/own/changelogs/changelogs.css'
+import discoverInstalledCode from '../../modules/own/discover-installed/index.ts'
+import discoverInstalledManifest from '../../modules/own/discover-installed/manifest.json'
+import discoverInstalledAbout from '../../modules/own/discover-installed/about.json'
+import discoverInstalledCss from '../../modules/own/discover-installed/discover-installed.css'
+import modNotesCode from '../../modules/own/mod-notes/index.ts'
+import modNotesManifest from '../../modules/own/mod-notes/manifest.json'
+import modNotesAbout from '../../modules/own/mod-notes/about.json'
+import modNotesCss from '../../modules/own/mod-notes/mod-notes.css'
+import oldModsCode from '../../modules/own/old-mods/index.ts'
+import oldModsManifest from '../../modules/own/old-mods/manifest.json'
+import oldModsAbout from '../../modules/own/old-mods/about.json'
+import oldModsCss from '../../modules/own/old-mods/old-mods.css'
 import themesCode from '../../modules/extras/themes/index.ts'
 import themesManifest from '../../modules/extras/themes/manifest.json'
 import themesAbout from '../../modules/extras/themes/about.json'
@@ -96,6 +132,15 @@ export const modules: Array<ModuleEntry & Pick<FeatureInfo, 'about'>> = [
   { about: cardsAbout, manifest: cardsManifest as ModuleManifest, code: cardsCode, stylesheets: { 'cards.css': cardsCss } },
   { about: activityAbout, manifest: activityManifest as ModuleManifest, code: activityCode, stylesheets: { 'activity.css': activityCss } },
   { about: versionCheckAbout, manifest: versionCheckManifest as ModuleManifest, code: versionCheckCode, stylesheets: { 'version-check.css': versionCheckCss } },
+  { about: packReadyAbout, manifest: packReadyManifest as ModuleManifest, code: packReadyCode, stylesheets: { 'pack-ready.css': packReadyCss } },
+  { about: updateHistoryAbout, manifest: updateHistoryManifest as ModuleManifest, code: updateHistoryCode, stylesheets: { 'update-history.css': updateHistoryCss } },
+  { about: modProblemsAbout, manifest: modProblemsManifest as ModuleManifest, code: modProblemsCode, stylesheets: { 'mod-problems.css': modProblemsCss } },
+  { about: librariesAbout, manifest: librariesManifest as ModuleManifest, code: librariesCode, stylesheets: { 'libraries.css': librariesCss } },
+  { about: crashFinderAbout, manifest: crashFinderManifest as ModuleManifest, code: crashFinderCode, stylesheets: { 'crash-finder.css': crashFinderCss } },
+  { about: changelogsAbout, manifest: changelogsManifest as ModuleManifest, code: changelogsCode, stylesheets: { 'changelogs.css': changelogsCss } },
+  { about: discoverInstalledAbout, manifest: discoverInstalledManifest as ModuleManifest, code: discoverInstalledCode, stylesheets: { 'discover-installed.css': discoverInstalledCss } },
+  { about: modNotesAbout, manifest: modNotesManifest as ModuleManifest, code: modNotesCode, stylesheets: { 'mod-notes.css': modNotesCss } },
+  { about: oldModsAbout, manifest: oldModsManifest as ModuleManifest, code: oldModsCode, stylesheets: { 'old-mods.css': oldModsCss } },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
@@ -106,7 +151,7 @@ const ORDER: FeatureGroup[] = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
-  { id: 'instances', title: 'Your instances', major: false, features: ['version-check'] },
+  { id: 'instances', title: 'Your instances', major: false, features: ['version-check', 'pack-ready', 'update-history', 'changelogs', 'mod-problems', 'libraries', 'crash-finder', 'discover-installed', 'mod-notes', 'old-mods'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]

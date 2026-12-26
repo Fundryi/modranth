@@ -61,6 +61,7 @@ export function openStore(win: Window): Store {
   }
   let closed = false
   const own = (key: string) => key.startsWith('modranth:')
+  const written = (key: string) => /^modranth:module:[\w-]+:kept\./.test(key)
   return {
     readable: storage !== null,
     get(key) {
@@ -90,7 +91,7 @@ export function openStore(win: Window): Store {
     clearForReload() {
       closed = true
       if (!storage) return
-      for (const key of Object.keys(storage).filter(own)) this.remove(key)
+      for (const key of Object.keys(storage).filter((key) => own(key) && !written(key))) this.remove(key)
     },
   }
 }

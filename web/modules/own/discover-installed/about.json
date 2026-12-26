@@ -1,0 +1,9 @@
+{
+  "short": "Installed in Discover",
+  "inText": "turning off and removing in Discover",
+  "what": "Mods that are installed get buttons to turn them off or remove them, right in Discover and on their page.",
+  "where": "In Discover and on project pages, when you come from an instance",
+  "network": null,
+  "login": false,
+  "words": "uninstall disable delete browse"
+}

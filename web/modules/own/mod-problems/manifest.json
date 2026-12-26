@@ -1,0 +1,38 @@
+{
+  "id": "mod-problems",
+  "title": "Check before you play",
+  "description": "Finds missing, double and conflicting mods before the game starts.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "mod-problems.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        }
+      ]
+    }
+  ]
+}

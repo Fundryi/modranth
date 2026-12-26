@@ -1,0 +1,38 @@
+{
+  "id": "old-mods",
+  "title": "Old and archived mods",
+  "description": "Marks archived projects and those without a new version for two years.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "old-mods.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        }
+      ]
+    }
+  ]
+}

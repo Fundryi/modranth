@@ -1,0 +1,38 @@
+{
+  "id": "pack-ready",
+  "title": "Ready for a newer Minecraft?",
+  "description": "Checks which mods of an instance have a version for a newer Minecraft.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "pack-ready.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        }
+      ]
+    }
+  ]
+}

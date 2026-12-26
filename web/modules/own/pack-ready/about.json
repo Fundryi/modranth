@@ -1,0 +1,9 @@
+{
+  "short": "Newer Minecraft",
+  "inText": "the check for a newer Minecraft",
+  "what": "Shows for a Minecraft version you pick which of your mods and data packs are ready for it. It only looks, your instance stays as it is.",
+  "where": "Above the mod list of an instance, the button “Newer Minecraft”",
+  "network": "The versions of your mods, from Modrinth, when you open the window.",
+  "login": false,
+  "words": "update upgrade ready compatible future"
+}

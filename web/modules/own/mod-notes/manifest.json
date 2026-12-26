@@ -1,0 +1,38 @@
+{
+  "id": "mod-notes",
+  "title": "Your own notes on mods",
+  "description": "A short note of your own on a mod.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "mod-notes.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        }
+      ]
+    }
+  ]
+}

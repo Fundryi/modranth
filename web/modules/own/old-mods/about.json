@@ -1,0 +1,9 @@
+{
+  "short": "Old mods",
+  "inText": "marking old and archived mods",
+  "what": "Marks mods that their author archived, and mods without a new version for more than two years.",
+  "where": "In the mod list of an instance",
+  "network": "The state of your mods, from Modrinth.",
+  "login": false,
+  "words": "abandoned unmaintained outdated dead"
+}

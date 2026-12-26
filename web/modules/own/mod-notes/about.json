@@ -1,0 +1,9 @@
+{
+  "short": "Notes",
+  "inText": "your own notes on mods",
+  "what": "Write a short note on a mod, for example why it is off. It stays on this computer and survives updates of the mod.",
+  "where": "In the mod list of an instance",
+  "network": null,
+  "login": false,
+  "words": "comment memo remember reason"
+}

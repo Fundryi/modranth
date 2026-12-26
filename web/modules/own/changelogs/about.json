@@ -1,0 +1,9 @@
+{
+  "short": "All changelogs",
+  "inText": "all changelogs since your version",
+  "what": "Shows the changes of every version you skipped, not only of the newest one.",
+  "where": "In the window “Update projects”, when you open a mod",
+  "network": "The changelogs of the skipped versions, from Modrinth.",
+  "login": false,
+  "words": "changes release notes history"
+}

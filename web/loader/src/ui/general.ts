@@ -118,7 +118,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, openLink: open
       event.stopPropagation()
       show(false)
     })
-    return line('Reset all settings', 'Sets every switch and option of Modranth back to how it came. Your instances, accounts and app settings are not touched.', box)
+    return line('Reset all settings', 'Sets every switch and option of Modranth back to how it came. Your notes on mods, your instances, accounts and app settings are not touched.', box)
   }
 
   const start = button(doc, 'Start without Modranth', () => actions.runStockOnce())

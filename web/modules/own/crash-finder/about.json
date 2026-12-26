@@ -1,0 +1,9 @@
+{
+  "short": "Crash finder",
+  "inText": "the crash finder",
+  "what": "Turns half of your mods off, you start the game and say if it still crashes. After a few rounds one mod is left. At the end everything is back as it was.",
+  "where": "Above the mod list of an instance, the button “Find a crash”",
+  "network": "What your mods need, from Modrinth.",
+  "login": false,
+  "words": "crash bisect binary search broken"
+}

@@ -1,24 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
+import { contentPage, loadVersions, onUpdates, type Item, type Target } from '../../shared/content.ts'
 import { strings } from './strings.ts'
-import { misfit, type Misfit, type Support, type Target } from './support.ts'
-
-interface Item {
-  id: string
-  project_type: string
-  enabled: boolean
-  installing?: boolean
-  project?: { id: string }
-  version?: { id: string }
-  synced_pack?: unknown
-}
-
-interface Selection {
-  id: string
-  projectId: string
-  version: { id: string }
-}
+import { misfit, type Misfit, type Support } from './support.ts'
 
 interface UpdateRow {
   row: Element
@@ -27,81 +12,45 @@ interface UpdateRow {
   target: Target
 }
 
-interface ContentManager {
-  items: { value: Item[] }
-  target: { value: Target }
-  persistKey?: string
-  setEnabled(items: Item[], enabled: boolean): Promise<void>
-  applyUpdates?(selections: Selection[], ...rest: unknown[]): Promise<void>
-}
-
-const MANAGER = 'modrinth:contentManagerContext'
-const VERSIONS = '/v2/versions?include_changelog=false'
-const ROWS = '[data-content-card-item]'
 const UPDATES = '.update-all-modal'
 const BREAKS_BETWEEN_VERSIONS = ['mod', 'datapack']
 const TAG = 'modranth-version-check-tag'
 
 const report = { lastError: null as string | null, manager: false, marked: 0 }
 
-const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function'
-
 const content: StrategyHooks = {
   ready(api) {
     const supported = new Map<string, Support | null>()
     const turnsOn = new Set<string>()
     const waiting = new Map<string, Map<string, string>>()
-    let manager: ContentManager | null = null
-    let release = () => {}
     let windowOpen = false
-    let indexed: Item[] | null = null
-    let byId = new Map<string, Item>()
+    let seen: Item[] | null = null
     let updateRows: UpdateRow[] = []
 
     const canTurnOn = (item: Item) => !item.enabled && !item.synced_pack
 
-    const attach = (found: ContentManager) => {
-      const real = found.applyUpdates
-      if (!real) return
-      const own = (selections: Selection[], ...rest: unknown[]) => {
-        const chosen = selections.filter((selection) => turnsOn.has(selection.id))
-        if (found.persistKey && chosen.length) waiting.set(found.persistKey, new Map([...(waiting.get(found.persistKey) ?? []), ...chosen.map((selection): [string, string] => [selection.projectId, selection.version.id])]))
-        return real(selections, ...rest)
-      }
-      found.applyUpdates = own
-      release = () => {
-        if (found.applyUpdates === own) found.applyUpdates = real
-        release = () => {}
-      }
-    }
-    const forget = () => {
-      release()
-      manager = null
-      indexed = null
-      byId = new Map()
-      report.manager = false
-      report.marked = 0
-    }
-    const current = (): ContentManager | null => {
-      if (!document.querySelector(ROWS)) {
-        if (manager) forget()
-        return null
-      }
-      if (manager) return manager
-      const found = api.componentProvide<ContentManager>(MANAGER)
-      if (!usable(found)) return null
-      manager = found
-      report.manager = true
-      attach(found)
-      return found
-    }
+    let release = () => {}
+    const page = contentPage(api, {
+      arrive(manager) {
+        report.manager = true
+        release = onUpdates(manager, (selections) => {
+          const chosen = selections.filter((selection) => turnsOn.has(selection.id))
+          if (manager.persistKey && chosen.length) waiting.set(manager.persistKey, new Map([...(waiting.get(manager.persistKey) ?? []), ...chosen.map((selection): [string, string] => [selection.projectId, selection.version.id])]))
+        })
+      },
+      leave() {
+        release()
+        seen = null
+        report.manager = false
+        report.marked = 0
+        for (const [id, support] of supported) if (!support) supported.delete(id)
+      },
+    })
 
     const load = async (ids: string[]) => {
       for (const id of ids) supported.set(id, null)
       try {
-        for (const version of await api.publicApi.getMany<Support & { id: string }>(VERSIONS, ids)) {
-          if (Array.isArray(version.game_versions) && Array.isArray(version.loaders)) supported.set(version.id, version)
-        }
+        for (const [id, version] of await loadVersions(api, ids)) supported.set(id, version)
         marks.refresh()
         updateMarks.refresh()
       } catch (e) {
@@ -109,10 +58,9 @@ const content: StrategyHooks = {
         api.loadFailed('supported versions', e)
       }
     }
-    const index = (items: Item[]) => {
-      if (items === indexed) return
-      indexed = items
-      byId = new Map(items.map((item) => [item.id, item]))
+    const learn = (items: Item[]) => {
+      if (items === seen) return
+      seen = items
       const unknown = items.flatMap((item) => (item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && !supported.has(item.version.id) ? [item.version.id] : []))
       if (unknown.length) void load(unknown)
     }
@@ -124,14 +72,12 @@ const content: StrategyHooks = {
     const marks = api.islands({
       id: 'version-check-mark',
       places() {
-        const page = current()
-        if (!page) return []
-        index(page.items.value)
-        const places = [...document.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
-          const item = byId.get(row.dataset.contentCardItem ?? '')
-          const found = item && gap(item, page.target.value)
-          const title = found && row.querySelector('a[href*="/project/"]')
-          return found && title?.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: found.why, found }] : []
+        const target = page.manager()?.target.value
+        if (!target) return []
+        learn(page.items())
+        const places = page.rows().flatMap(({ item, title }) => {
+          const found = gap(item, target)
+          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: found.why, found }] : []
         })
         report.marked = places.length
         return places
@@ -145,13 +91,12 @@ const content: StrategyHooks = {
 
     const readUpdateRows = (): UpdateRow[] => {
       const updates = document.querySelector(UPDATES)
-      const page = updates && current()
-      if (!page) return []
-      index(page.items.value)
+      const target = updates && page.manager()?.target.value
+      if (!target) return []
       return [...updates.querySelectorAll<HTMLElement>('tr [data-changelog-id]')].flatMap((title) => {
         const row = title.closest('tr')
-        const item = byId.get(title.dataset.changelogId ?? '')
-        return row && item ? [{ row, title, item, target: page.target.value }] : []
+        const item = page.item(title.dataset.changelogId ?? '')
+        return row && item ? [{ row, title, item, target }] : []
       })
     }
     api.onDomChange(() => {
@@ -224,14 +169,14 @@ const content: StrategyHooks = {
     })
 
     const finish = () => {
-      const page = waiting.size ? current() : null
-      const chosen = page?.persistKey ? waiting.get(page.persistKey) : undefined
-      if (!page || !chosen) return
-      const updated = page.items.value.filter((item) => item.project && item.version && !item.installing && chosen.get(item.project.id) === item.version.id)
+      const manager = waiting.size ? page.manager() : null
+      const chosen = manager?.persistKey ? waiting.get(manager.persistKey) : undefined
+      if (!manager?.persistKey || !chosen) return
+      const updated = page.items().filter((item) => item.project && item.version && !item.installing && chosen.get(item.project.id) === item.version.id)
       for (const item of updated) if (item.project) chosen.delete(item.project.id)
-      if (!chosen.size && page.persistKey) waiting.delete(page.persistKey)
+      if (!chosen.size) waiting.delete(manager.persistKey)
       const off = updated.filter(canTurnOn)
-      if (off.length) page.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
+      if (off.length) manager.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
     }
     api.onDomChange(() => {
       const open = updateRows.length > 0
@@ -243,11 +188,6 @@ const content: StrategyHooks = {
       }
       finish()
     })
-    api.onRoute(() => {
-      forget()
-      for (const [id, support] of supported) if (!support) supported.delete(id)
-    })
-    api.onDispose(forget)
   },
   snapshot: () => ({ ...report }),
 }
