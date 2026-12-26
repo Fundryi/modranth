@@ -172,6 +172,7 @@ export interface ReadyApi extends StartApi {
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
   contentQuery<T>(key: readonly unknown[]): T | undefined
   refreshQuery(key: readonly unknown[]): void
+  appSetting(name: 'show_play_time'): boolean | undefined
   onDomChange(fn: () => void): () => void
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void

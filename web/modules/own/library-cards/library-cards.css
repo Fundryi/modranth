@@ -1,0 +1,11 @@
+.modranth-library-cards{display:contents}
+.modranth-library-cards-time{position:absolute;z-index:1;left:.375rem;bottom:.375rem;box-sizing:border-box;max-width:calc(100% - .75rem);padding:.1875rem .5rem;overflow:hidden;border-radius:9999px;background:rgb(0 0 0/.7);color:#fff;font-size:.75rem;font-weight:600;line-height:1rem;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+.modranth-library-cards-time.short{display:none;max-width:calc(100% - 4rem)}
+:is([data-library-instance-card]:is(:hover,:focus-visible,:has(:focus-visible)) :has(>.modranth-library-cards):has(button:not(.modranth-library-cards-star)),:has(>.modranth-library-cards):has(button:not(.modranth-library-cards-star,.opacity-0)))>.modranth-library-cards>.modranth-library-cards-time{display:none}
+:is([data-library-instance-card]:is(:hover,:focus-visible,:has(:focus-visible)) :has(>.modranth-library-cards):has(button:not(.modranth-library-cards-star)),:has(>.modranth-library-cards):has(button:not(.modranth-library-cards-star,.opacity-0)))>.modranth-library-cards>.modranth-library-cards-time.short{display:block}
+.modranth-library-cards-star{position:absolute;z-index:3;top:.375rem;right:.375rem;display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;margin:0;padding:0;border:0;border-radius:9999px;background:rgb(0 0 0/.6);color:#fff;opacity:0;cursor:pointer;transition:opacity .15s}
+.modranth-library-cards-star.on{color:#f5c542}
+.modranth-library-cards-star.on svg{fill:currentColor}
+.modranth-library-cards-star:hover{background:rgb(0 0 0/.8)}
+.modranth-library-cards-star.on,[data-library-instance-card]:is(:hover,:focus-visible,:has(:focus-visible)) .modranth-library-cards-star{opacity:1}
+[data-library-instance-card]:has(.modranth-library-cards-star) .selection-button{right:2.625rem}

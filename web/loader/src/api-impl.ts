@@ -474,6 +474,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     refreshQuery(key: readonly unknown[]): void {
       queryClient(services.vue)?.invalidateQueries?.({ queryKey: key }).catch((e: unknown) => report(`content not read again (${message(e)})`))
     },
+    appSetting(name: 'show_play_time'): boolean | undefined {
+      return queryClient(services.vue)?.getQueryData<Partial<Record<typeof name, boolean>>>(['app-settings'])?.[name]
+    },
     onDomChange(fn: () => void): () => void {
       const stop = services.watch.onChange(fn)
       add(stop)

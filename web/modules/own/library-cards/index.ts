@@ -1,6 +1,105 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { message } from '../../../loader/src/message.ts'
+import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { lastPlayed, playtime, strings } from './strings.ts'
 
-const content: StrategyHooks = {}
+interface Instance {
+  id: string
+  group_ids: string[]
+  last_played: string | null
+  submitted_time_played: number
+  recent_time_played: number
+}
+
+interface Spot {
+  parent: Element
+  before: null
+  key: string
+  instance: Instance
+  favorite: boolean
+  selecting: boolean
+  time: string | null
+  when: string | null
+}
+
+const LIST = ['instances', 'list']
+const EDIT = 'plugin:instance|instance_edit'
+const FAVORITES = 'group:favorites'
+const CARD = '[data-library-instance-card]'
+const STAR: Shape[] = [['path', { d: 'm12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z' }]]
+
+const report = { shown: 0 }
+
+const content: StrategyHooks = {
+  ready(api) {
+    let list: Instance[] | undefined
+    let instances = new Map<string, Instance>()
+    const working = new Set<string>()
+
+    const places = (): Spot[] => {
+      const cards = document.querySelectorAll<HTMLElement>(CARD)
+      report.shown = 0
+      if (!cards.length) return []
+      const now = api.contentQuery<Instance[]>(LIST)
+      if (now !== list) {
+        list = now
+        instances = new Map(now?.map((instance) => [instance.id, instance]))
+      }
+      const selecting = !!document.querySelector('.floating-action-bar')
+      const hours = api.appSetting('show_play_time') === true
+      const spots = [...cards].flatMap((card): Spot[] => {
+        const instance = instances.get(card.dataset.instanceId ?? '')
+        const parent = card.firstElementChild
+        if (!instance || !parent?.classList.contains('aspect-square')) return []
+        const favorite = instance.group_ids.includes(FAVORITES)
+        const when = instance.last_played && lastPlayed(instance.last_played)
+        const time = when && hours ? playtime(instance.submitted_time_played + instance.recent_time_played) : null
+        return [{ parent, before: null, key: JSON.stringify([instance.id, favorite, selecting, time, when]), instance, favorite, selecting, time, when }]
+      })
+      report.shown = spots.length
+      return spots
+    }
+
+    const toggle = async ({ id }: Instance) => {
+      const groups = instances.get(id)?.group_ids
+      if (!groups || working.has(id)) return
+      working.add(id)
+      try {
+        await api.appCommand(EDIT, { instanceId: id, editInstance: { group_ids: groups.includes(FAVORITES) ? groups.filter((group) => group !== FAVORITES) : [...groups, FAVORITES] } })
+        api.refreshQuery(LIST)
+      } catch (e) {
+        api.report(`favorite not changed (${message(e)})`)
+      } finally {
+        working.delete(id)
+      }
+    }
+
+    const cards = api.islands<Spot>({
+      id: 'library-cards',
+      places,
+      render(element, { instance, favorite, selecting, time, when }, onUnmount) {
+        element.className = 'modranth-library-cards'
+        if (when) element.append(el(document, 'span', { class: 'modranth-library-cards-time', text: time ? strings.played({ time, when }) : when }))
+        if (time) element.append(el(document, 'span', { class: 'modranth-library-cards-time short', text: time }))
+        if (selecting) return
+        const label = api.t(favorite ? 'app.library.instance.action.remove-from-favorites' : 'app.library.instance.action.add-to-favorites')
+        const star = el(document, 'button', { class: `modranth-library-cards-star${favorite ? ' on' : ''}`, attrs: { type: 'button', 'aria-label': label } }, [icon(document, 18, STAR)])
+        star.addEventListener('click', (event) => {
+          event.stopPropagation()
+          void toggle(instance)
+        })
+        api.tooltip(star, label, onUnmount)
+        element.append(star)
+      },
+    })
+    api.onQueryChange(LIST, () => {
+      const card = document.activeElement?.matches('.modranth-library-cards-star') ? document.activeElement.closest(CARD) : null
+      cards.refresh()
+      card?.querySelector<HTMLElement>('.modranth-library-cards-star')?.focus()
+    })
+  },
+  snapshot: () => ({ ...report }),
+}
 
 const code: ModuleCode = { content }
 

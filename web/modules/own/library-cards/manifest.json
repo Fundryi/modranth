@@ -7,6 +7,9 @@
   "verifiedOn": [
     "0.25.1"
   ],
+  "appCommands": [
+    "plugin:instance|instance_edit"
+  ],
   "strategies": [
     {
       "id": "content",
@@ -17,6 +20,44 @@
         {
           "kind": "route",
           "path": "/"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_edit",
+          "chunk": "queries"
+        },
+        {
+          "kind": "text",
+          "value": "data-library-instance-card",
+          "chunk": "library-page"
+        },
+        {
+          "kind": "text",
+          "value": "aspect-square min-w-full rounded-2xl",
+          "chunk": "library-page"
+        },
+        {
+          "kind": "text",
+          "value": "group:favorites",
+          "chunk": "library-page"
+        },
+        {
+          "kind": "text",
+          "value": "floating-action-bar",
+          "chunk": "FloatingActionBar"
+        },
+        {
+          "kind": "text",
+          "value": "recent_time_played",
+          "chunk": "library-page"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.library.instance.action.add-to-favorites"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.library.instance.action.remove-from-favorites"
         }
       ]
     }
