@@ -1,7 +1,7 @@
 {
   "id": "unfreeze",
   "title": "Unfreeze with one click",
-  "description": "Makes the lock of a frozen project a button.",
+  "description": "Makes the lock of a frozen project a button, adds a filter for frozen projects and says in the window for all updates how many are left out.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
@@ -17,6 +17,39 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "content.card.frozen",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "data-changelog-id",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "update-all-modal",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_set_project_locked"
         }
       ]
     }
