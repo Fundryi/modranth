@@ -175,7 +175,7 @@ export const pictures = typeof MODRANTH_PICTURES === 'undefined' ? {} : MODRANTH
 addEnglish('group', Object.fromEntries(ORDER.map(({ id, title }) => [id, title])))
 for (const { manifest } of modules) {
   for (const option of manifest.options ?? []) {
-    addEnglish(`${manifest.id}.option.${option.id}`, { title: option.title, ...Object.fromEntries(option.kind === 'choice' ? option.choices.map(({ value, label }) => [`choice.${value}`, label]) : []) })
+    addEnglish(`${manifest.id}.option.${option.id}`, { title: option.title, ...Object.fromEntries(option.kind === 'choice' ? option.choices.filter(({ swatches }) => !swatches).map(({ value, label }) => [`choice.${value}`, label]) : []) })
   }
 }
 

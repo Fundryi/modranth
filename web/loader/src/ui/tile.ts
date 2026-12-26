@@ -18,7 +18,7 @@ interface ThemeTile {
   button: HTMLButtonElement
 }
 
-export function themeTile(doc: Document, choice: { value: string; swatches?: string[] }, onClick: () => void): ThemeTile {
+export function themeTile(doc: Document, choice: { value: string; label: string; swatches?: string[] }, onClick: () => void): ThemeTile {
   const [ground, text, accent] = choice.swatches ?? ['var(--tile-ground)', 'var(--tile-text)', 'var(--tile-accent)']
   const box = (x: number, y: number, width: number, height: number, fill = '', more = {}) => ['rect', { x: String(x), y: String(y), width: String(width), height: String(height), fill, ...more }] as [string, Record<string, string>]
   const sample = drawing(doc, { viewBox: '0 0 96 56' }, [
@@ -32,7 +32,7 @@ export function themeTile(doc: Document, choice: { value: string; swatches?: str
   ])
   return {
     value: choice.value,
-    button: el(doc, 'button', { class: 'tile', attrs: { type: 'button', role: 'radio' }, onClick }, [sample, el(doc, 'span', { class: 'small', text: textOf(`themes.option.theme.choice.${choice.value}`) })]),
+    button: el(doc, 'button', { class: 'tile', attrs: { type: 'button', role: 'radio' }, onClick }, [sample, el(doc, 'span', { class: 'small', text: choice.swatches ? choice.label : textOf(`themes.option.theme.choice.${choice.value}`) })]),
   }
 }
 
