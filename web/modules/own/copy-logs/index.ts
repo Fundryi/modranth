@@ -10,6 +10,7 @@ import { tool } from '../../shared/places.ts'
 import { useStyles } from '../../shared/window.ts'
 import { newScan, plain, scanOn, shownBy, type Line } from './errors.ts'
 import { listText, type Format, type Listed } from './list.ts'
+import { shownOfBuffer } from './live.ts'
 import { openMenu } from './menu.ts'
 import { redact } from './redact.ts'
 import { strings } from './strings.ts'
@@ -17,6 +18,8 @@ import { createMark, findLogView } from './terminal.ts'
 
 interface LogManager {
   logLines: { value: Line[] }
+  logSources?: { value?: Array<{ live?: boolean }> }
+  activeLogSourceIndex?: { value?: number }
 }
 
 interface Instance {
@@ -31,17 +34,29 @@ const LIST: Shape[] = [['rect', { width: '14', height: '14', x: '8', y: '8', rx:
 const UP: Shape[] = [['path', { d: 'M12 19V5M5 12l7-7 7 7' }]]
 const DOWN: Shape[] = [['path', { d: 'M12 5v14M5 12l7 7 7-7' }]]
 const COPIED_MS = 2000
+const FAILED_MS = 6000
+const LIVE_LOG = 'plugin:logs|logs_get_live_log_buffer'
 
-const report = { errors: 0, copied: 0 }
+const report = { errors: 0, copied: 0, lastError: null as string | null }
 
-async function copyMade(api: ReadyApi, what: string, make: () => string): Promise<boolean> {
+async function copyList(api: ReadyApi, make: () => string): Promise<boolean> {
   try {
     const copied = await copyText(window, make())
     if (copied) report.copied++
     return copied
   } catch (e) {
-    api.report(`${what} not copied (${message(e)})`)
+    api.report(`list not copied (${message(e)})`)
     return false
+  }
+}
+
+async function copyWhenRead(reading: Promise<string>): Promise<boolean> {
+  try {
+    const item = new ClipboardItem({ 'text/plain': reading.then((text) => new Blob([text], { type: 'text/plain' })) })
+    await navigator.clipboard.write([item])
+    return true
+  } catch {
+    return copyText(window, await reading)
   }
 }
 
@@ -82,12 +97,13 @@ function openLog(api: ReadyApi, screen: Element, changed: () => void) {
       screen.closest('.card-surface')?.scrollIntoView({ block: 'nearest' })
       return next
     },
-    text() {
+    async text(): Promise<string> {
       const lines = manager.logLines.value
       const shown = shownBy(view.levels(), view.search())
-      const joined = (part: Line[]) => plain(part.map((line) => line.text).join('\n'))
-      const whole = joined(lines)
-      return redact(shown ? joined(lines.filter(shown)) : whole, whole)
+      const live = manager.logSources?.value?.[manager.activeLogSourceIndex?.value ?? -1]?.live !== false
+      const whole = live ? await api.appCommand<string>(LIVE_LOG, { instanceId: api.route().params.id }) : lines.map((line) => line.text).join('\n')
+      const part = live ? shownOfBuffer(whole, lines, shown) : (shown ? lines.filter(shown) : lines).map((line) => line.text).join('\n')
+      return redact(plain(part), plain(whole))
     },
     close() {
       written.dispose()
@@ -140,15 +156,26 @@ function logTools(api: ReadyApi): void {
       const copy = el(document, 'button', { class: look, attrs: { type: 'button', 'aria-label': strings.copyLog }, onClick: () => void press() })
       const say = (text: string, shapes: Shape[]) => copy.replaceChildren(icon(document, 20, shapes), el(document, 'span', { class: 'wide', text }))
       let stopTimer = () => {}
+      const copyLog = async (reading: Promise<string>) => {
+        try {
+          return await copyWhenRead(reading.then((text) => text || Promise.reject(new Error('no text'))))
+        } catch (e) {
+          report.lastError = message(e)
+          return false
+        }
+      }
       const press = async () => {
-        const open = log
-        if (!open) return
-        const copied = await copyMade(api, 'log', () => open.text())
-        const answer = copied ? strings.copied : strings.notCopied
-        say(answer, copied ? CHECK : CROSS)
-        status.textContent = answer
+        if (!log) return
+        const copied = await copyLog(log.text())
+        if (copied) report.copied++
+        say(copied ? strings.copied : strings.notCopied, copied ? CHECK : CROSS)
+        status.textContent = copied ? strings.copied : strings.logNotCopied
+        status.className = copied ? 'sr-only' : 'modranth-log-trouble'
         stopTimer()
-        stopTimer = api.after(COPIED_MS, () => say(strings.copy, COPY))
+        stopTimer = api.after(copied ? COPIED_MS : FAILED_MS, () => {
+          say(strings.copy, COPY)
+          status.className = 'sr-only'
+        })
       }
       say(strings.copy, COPY)
       element.append(errors, copy, status)
@@ -199,7 +226,7 @@ function listTool(api: ReadyApi): void {
       if (!button) return
       if (button.getAttribute('aria-expanded') === 'true') return close()
       button.setAttribute('aria-haspopup', 'menu')
-      const entry = (label: string, format: Format) => ({ label, copy: () => copyMade(api, 'list', () => text(format)) })
+      const entry = (label: string, format: Format) => ({ label, copy: () => copyList(api, () => text(format)) })
       close = openMenu(api, button, strings.tool, [entry(strings.versions, 'versions'), entry(strings.links, 'links'), entry(strings.files, 'files')])
     },
   })

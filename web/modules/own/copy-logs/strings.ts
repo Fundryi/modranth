@@ -5,6 +5,7 @@ export const strings = defineTexts('copy-logs', {
   copied: 'Copied',
   notCopied: 'Not copied',
   copyLog: 'Copy this log',
+  logNotCopied: 'Nothing was copied, because the log or the clipboard could not be reached.',
   errors: '{count, plural, one {# error} other {# errors}}',
   previous: 'Previous error',
   next: 'Next error',

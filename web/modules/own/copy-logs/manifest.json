@@ -7,6 +7,9 @@
   "verifiedOn": [
     "0.25.1"
   ],
+  "appCommands": [
+    "plugin:logs|logs_get_live_log_buffer"
+  ],
   "strategies": [
     {
       "id": "content",
@@ -46,6 +49,11 @@
           "kind": "text",
           "value": "Search logs",
           "chunk": "layout"
+        },
+        {
+          "kind": "ipc",
+          "command": "logs_get_live_log_buffer",
+          "chunk": "useInstanceConsole"
         }
       ]
     }

@@ -98,7 +98,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `verifiedOn` | App versions the module was seen working on |
 | `options` | Settings of kind `toggle` (the default), `choice` or `colour`. All but `toggle` need an own `optionsView`, see `themes` |
 | `clientCalls`, `clientRequests` | Every request the module may make with the user's login |
-| `appCommands` | Every command to the app's Rust side the module may send, only of the kind `plugin:instance\|instance_...`. `discover-installed` is the only one that needs it |
+| `appCommands` | Every command to the app's Rust side the module may send, only of the kind `plugin:instance\|instance_...`. One more is allowed, `plugin:logs\|logs_get_live_log_buffer`: it returns the live log with the login data already replaced, so `copy-logs` never copies a live log from the page |
 | `strategies` | One or more ways to do the job, best first |
 
 A strategy has an `id`, its `anchors`, an optional `stylesheet`, and flags: `usesIpc` (it answers commands), `usesInternals` (it touches Vue objects; for the reader only) and `needsAppBeforeMount` (it must reach the Vue app before the first drawing). With `when` a strategy counts only while a toggle option has the given value; `hosting-promo` uses it. Each strategy must give the complete result alone. `ads` is the example with two.

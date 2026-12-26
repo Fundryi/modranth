@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { newScan, scanOn, shownBy, type Line } from '../../modules/own/copy-logs/errors.ts'
 import { listText, type Listed } from '../../modules/own/copy-logs/list.ts'
+import { shownOfBuffer } from '../../modules/own/copy-logs/live.ts'
 import { redact } from '../../modules/own/copy-logs/redact.ts'
 
 const error = (text: string): Line => ({ text, level: 'error' })
@@ -59,4 +60,12 @@ test('a list names the instance, marks what is disabled and keeps markdown intac
   assert.equal(listText(about, mods, 'versions'), 'My pack, Minecraft 26.4.1, NeoForge 26.4.3\n\na.jar\nB [Neo] 1_0_1 (disabled)')
   assert.equal(listText(about, mods, 'links'), '**My pack, Minecraft 26.4.1, NeoForge 26.4.3**\n\n- a.jar\n- [B \\[Neo\\]](<https://modrinth.com/project/b>) 1\\_0\\_1 (disabled)')
   assert.equal(listText({ ...about, loader: 'vanilla' }, [...mods, { project_type: 'shaderpack', file_name: 's.zip', enabled: true }], 'files'), 'My pack, Minecraft 26.4.1\n\nMods\na.jar\nb.jar (disabled)\n\nShaders\ns.zip')
+})
+
+test('the live log is written and filtered like the page, with nothing taken from the page', () => {
+  const page = [info('[14:31:10] [main/INFO]: key opaque-secret'), { text: '[14:31:11] [main/WARN]: Slow', level: 'warn' }, error('java.io.IOException'), error('[14:31:12] [main/FATAL]: Stop')]
+  const buffer = '[14:31:10] [main] [net.demo.Log/INFO]: key {MINECRAFT_ACCESS_TOKEN}\n[14:31:11] [main] [net.demo.Log/WARN]: Slow\njava.io.IOException\n[14:31:12] [main] [FATAL]: Stop\n'
+  assert.equal(shownOfBuffer(buffer, page, null), '[14:31:10] [main/INFO]: key {MINECRAFT_ACCESS_TOKEN}\n[14:31:11] [main/WARN]: Slow\njava.io.IOException\n[14:31:12] [main/FATAL]: Stop')
+  assert.equal(shownOfBuffer(buffer, page, shownBy(new Set(['error']), '')), 'java.io.IOException\n[14:31:12] [main/FATAL]: Stop')
+  assert.equal(shownOfBuffer(buffer, page, shownBy(new Set(['all']), 'net.demo')), '')
 })
