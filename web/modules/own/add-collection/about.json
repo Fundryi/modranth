@@ -1,0 +1,9 @@
+{
+  "short": "Collections",
+  "inText": "adding a whole collection",
+  "what": "Adds the projects of a Modrinth collection to an instance, as far as they fit its Minecraft version and loader. Pick one of yours or paste a link.",
+  "where": "In the content list of an instance, in the menu next to “Add content”",
+  "network": "The collection and the versions that fit, from Modrinth. Your own collections only while you are signed in.",
+  "login": false,
+  "words": "collection list favorites install many batch"
+}

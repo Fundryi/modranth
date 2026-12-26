@@ -1,0 +1,24 @@
+{
+  "id": "picture-view",
+  "title": "Picture view in Discover",
+  "description": "Large pictures instead of the list in Discover.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "picture-view.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/browse/:projectType"
+        }
+      ]
+    }
+  ]
+}

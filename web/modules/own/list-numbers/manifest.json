@@ -1,0 +1,24 @@
+{
+  "id": "list-numbers",
+  "title": "Numbers in the mod list",
+  "description": "Counts per kind, waiting updates and sizes.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "list-numbers.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "copy-logs",
+  "title": "Copy logs and mod lists",
+  "description": "Copies a log or the mod list and jumps between errors.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "copy-logs.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

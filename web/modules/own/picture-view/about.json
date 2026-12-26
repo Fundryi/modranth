@@ -1,0 +1,9 @@
+{
+  "short": "Picture view",
+  "inText": "the picture view in Discover",
+  "what": "Switches Discover between the list and large pictures, for every kind of project on its own. Good for shaders, resource packs and modpacks.",
+  "where": "In Discover, next to the sorting",
+  "network": null,
+  "login": false,
+  "words": "grid gallery cards images tiles layout shaders"
+}

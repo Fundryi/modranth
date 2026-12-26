@@ -7,7 +7,7 @@ type Kind = 'notice' | 'tool'
 
 const ORDER: Record<Kind, string[]> = {
   notice: ['crash-finder', 'update-history', 'mod-problems', 'libraries'],
-  tool: ['pack-ready', 'update-history', 'crash-finder'],
+  tool: ['pack-ready', 'compare-instances', 'copy-logs', 'update-history', 'crash-finder'],
 }
 
 function placer(kind: Kind, module: string): (parent: Element, end: Element | null) => Element | null {

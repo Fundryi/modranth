@@ -1,0 +1,24 @@
+{
+  "id": "discover-memory",
+  "title": "Discover remembers where you were",
+  "description": "Keeps filters, sorting and the place in the list.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "discover-memory.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/browse/:projectType"
+        }
+      ]
+    }
+  ]
+}

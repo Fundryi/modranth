@@ -1,0 +1,9 @@
+{
+  "short": "Unfreeze",
+  "inText": "unfreezing with one click",
+  "what": "The lock of a frozen project becomes a button that unfreezes it. The window for all updates says how many frozen projects it leaves out.",
+  "where": "In the content list of an instance and in the window “Update projects”",
+  "network": null,
+  "login": false,
+  "words": "freeze frozen lock locked unlock pin version"
+}

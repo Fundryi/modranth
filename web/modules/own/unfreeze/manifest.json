@@ -1,0 +1,24 @@
+{
+  "id": "unfreeze",
+  "title": "Unfreeze with one click",
+  "description": "Makes the lock of a frozen project a button.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "unfreeze.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

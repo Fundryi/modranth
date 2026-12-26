@@ -1,0 +1,27 @@
+{
+  "id": "compare-instances",
+  "title": "Compare two instances",
+  "description": "Shows what another instance has and adds it.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_install_project_with_dependencies"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "compare-instances.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

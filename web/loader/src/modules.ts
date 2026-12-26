@@ -61,6 +61,42 @@ import oldModsCode from '../../modules/own/old-mods/index.ts'
 import oldModsManifest from '../../modules/own/old-mods/manifest.json'
 import oldModsAbout from '../../modules/own/old-mods/about.json'
 import oldModsCss from '../../modules/own/old-mods/old-mods.css'
+import pictureViewCode from '../../modules/own/picture-view/index.ts'
+import pictureViewManifest from '../../modules/own/picture-view/manifest.json'
+import pictureViewAbout from '../../modules/own/picture-view/about.json'
+import pictureViewCss from '../../modules/own/picture-view/picture-view.css'
+import discoverMemoryCode from '../../modules/own/discover-memory/index.ts'
+import discoverMemoryManifest from '../../modules/own/discover-memory/manifest.json'
+import discoverMemoryAbout from '../../modules/own/discover-memory/about.json'
+import discoverMemoryCss from '../../modules/own/discover-memory/discover-memory.css'
+import listNumbersCode from '../../modules/own/list-numbers/index.ts'
+import listNumbersManifest from '../../modules/own/list-numbers/manifest.json'
+import listNumbersAbout from '../../modules/own/list-numbers/about.json'
+import listNumbersCss from '../../modules/own/list-numbers/list-numbers.css'
+import changelogTabCode from '../../modules/own/changelog-tab/index.ts'
+import changelogTabManifest from '../../modules/own/changelog-tab/manifest.json'
+import changelogTabAbout from '../../modules/own/changelog-tab/about.json'
+import changelogTabCss from '../../modules/own/changelog-tab/changelog-tab.css'
+import addCollectionCode from '../../modules/own/add-collection/index.ts'
+import addCollectionManifest from '../../modules/own/add-collection/manifest.json'
+import addCollectionAbout from '../../modules/own/add-collection/about.json'
+import addCollectionCss from '../../modules/own/add-collection/add-collection.css'
+import compareInstancesCode from '../../modules/own/compare-instances/index.ts'
+import compareInstancesManifest from '../../modules/own/compare-instances/manifest.json'
+import compareInstancesAbout from '../../modules/own/compare-instances/about.json'
+import compareInstancesCss from '../../modules/own/compare-instances/compare-instances.css'
+import copyLogsCode from '../../modules/own/copy-logs/index.ts'
+import copyLogsManifest from '../../modules/own/copy-logs/manifest.json'
+import copyLogsAbout from '../../modules/own/copy-logs/about.json'
+import copyLogsCss from '../../modules/own/copy-logs/copy-logs.css'
+import libraryCardsCode from '../../modules/own/library-cards/index.ts'
+import libraryCardsManifest from '../../modules/own/library-cards/manifest.json'
+import libraryCardsAbout from '../../modules/own/library-cards/about.json'
+import libraryCardsCss from '../../modules/own/library-cards/library-cards.css'
+import unfreezeCode from '../../modules/own/unfreeze/index.ts'
+import unfreezeManifest from '../../modules/own/unfreeze/manifest.json'
+import unfreezeAbout from '../../modules/own/unfreeze/about.json'
+import unfreezeCss from '../../modules/own/unfreeze/unfreeze.css'
 import themesCode from '../../modules/extras/themes/index.ts'
 import themesManifest from '../../modules/extras/themes/manifest.json'
 import themesAbout from '../../modules/extras/themes/about.json'
@@ -151,6 +187,15 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: discoverInstalledAbout, manifest: discoverInstalledManifest as ModuleManifest, code: discoverInstalledCode, stylesheets: { 'discover-installed.css': discoverInstalledCss } },
   { about: modNotesAbout, manifest: modNotesManifest as ModuleManifest, code: modNotesCode, stylesheets: { 'mod-notes.css': modNotesCss } },
   { about: oldModsAbout, manifest: oldModsManifest as ModuleManifest, code: oldModsCode, stylesheets: { 'old-mods.css': oldModsCss } },
+  { about: pictureViewAbout, manifest: pictureViewManifest as ModuleManifest, code: pictureViewCode, stylesheets: { 'picture-view.css': pictureViewCss } },
+  { about: discoverMemoryAbout, manifest: discoverMemoryManifest as ModuleManifest, code: discoverMemoryCode, stylesheets: { 'discover-memory.css': discoverMemoryCss } },
+  { about: listNumbersAbout, manifest: listNumbersManifest as ModuleManifest, code: listNumbersCode, stylesheets: { 'list-numbers.css': listNumbersCss } },
+  { about: changelogTabAbout, manifest: changelogTabManifest as ModuleManifest, code: changelogTabCode, stylesheets: { 'changelog-tab.css': changelogTabCss } },
+  { about: addCollectionAbout, manifest: addCollectionManifest as ModuleManifest, code: addCollectionCode, stylesheets: { 'add-collection.css': addCollectionCss } },
+  { about: compareInstancesAbout, manifest: compareInstancesManifest as ModuleManifest, code: compareInstancesCode, stylesheets: { 'compare-instances.css': compareInstancesCss } },
+  { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
+  { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
+  { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
@@ -160,8 +205,10 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
 const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
-  { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'version-links', 'sidebar-layout'] },
-  { id: 'instances', title: 'Your instances', major: false, features: ['version-check', 'pack-ready', 'update-history', 'changelogs', 'mod-problems', 'libraries', 'crash-finder', 'discover-installed', 'mod-notes', 'old-mods'] },
+  { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'sidebar-layout'] },
+  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'old-mods', 'unfreeze'] },
+  { id: 'instances', title: 'Your instances', major: false, features: ['pack-ready', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards'] },
+  { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'discover-memory', 'discover-installed'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]

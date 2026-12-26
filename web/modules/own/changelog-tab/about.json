@@ -1,0 +1,9 @@
+{
+  "short": "Changelog tab",
+  "inText": "the changelog tab",
+  "what": "Shows what changed in the last versions, one below the other, before you install or update.",
+  "where": "On project pages, next to “Versions”",
+  "network": "The changelogs of the project you look at, from Modrinth.",
+  "login": false,
+  "words": "release notes news versions what changed history"
+}

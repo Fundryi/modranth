@@ -1,0 +1,9 @@
+{
+  "short": "Numbers and sizes",
+  "inText": "numbers and sizes in the mod list",
+  "what": "Shows how much of each kind is installed, how many updates wait and how big every file is. The list can be sorted by size.",
+  "where": "In the content list of an instance",
+  "network": null,
+  "login": false,
+  "words": "count amount size megabyte storage updates sort"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "add-collection",
+  "title": "Add a whole collection",
+  "description": "Adds the projects of a Modrinth collection to an instance.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_install_project_with_dependencies"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "add-collection.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

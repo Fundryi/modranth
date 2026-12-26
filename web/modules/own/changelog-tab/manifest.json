@@ -1,0 +1,24 @@
+{
+  "id": "changelog-tab",
+  "title": "Changelog on project pages",
+  "description": "A tab with the changelogs of the last versions.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "changelog-tab.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        }
+      ]
+    }
+  ]
+}

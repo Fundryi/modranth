@@ -1,0 +1,24 @@
+{
+  "id": "library-cards",
+  "title": "Playtime and favorites in the library",
+  "description": "Playtime, last played and a star on the cards.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "library-cards.css",
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/"
+        }
+      ]
+    }
+  ]
+}

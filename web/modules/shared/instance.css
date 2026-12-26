@@ -41,6 +41,7 @@
 .modranth-tool-button{display:inline-flex;align-items:center;gap:.375rem;height:2rem;margin:0;padding:0 .75rem;border:1px solid var(--surface-5);border-radius:.75rem;background:transparent;color:var(--color-base);font:inherit;font-size:.875rem;font-weight:500;white-space:nowrap;cursor:pointer}
 .modranth-tool-button:hover{background:var(--surface-3)}
 @media (max-width:1239px){.modranth-tool-button{justify-content:center;width:2rem;padding:0}.modranth-tool-button>span{display:none}}
+@media (max-width:1679px){:has(>.modranth-tool~.modranth-tool~.modranth-tool~.modranth-tool)>.modranth-tool>.modranth-tool-button{justify-content:center;width:2rem;padding:0}:has(>.modranth-tool~.modranth-tool~.modranth-tool~.modranth-tool)>.modranth-tool>.modranth-tool-button>span{display:none}}
 .modranth-window-root{position:fixed;inset:0;z-index:var(--modranth-layer);display:flex;align-items:center;justify-content:center}
 .modranth-window-back{position:absolute;inset:0;background:linear-gradient(#1d302b85 0%,#0e151af2 100%);backdrop-filter:blur(5px)}
 .modrinth-parent__no-modal-blurs .modranth-window-back{backdrop-filter:none}
