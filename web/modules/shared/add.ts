@@ -56,6 +56,11 @@ const running = new Map<string, { project: string; done: Promise<string[]> }>()
 
 export const addingNow = (instance: string) => running.get(instance)
 
+export function addAlone<T>(instance: string, project: string, work: Promise<T>): Promise<T> {
+  running.set(instance, { project, done: work.then(() => [project], () => []).finally(() => running.delete(instance)) })
+  return work
+}
+
 async function install(api: ReadyApi, instance: string, { project, type, version }: Job): Promise<string[]> {
   const events = api.rootProvide<AppEvents>('modrinth:appEvents')
   if (typeof events?.on !== 'function') throw new Error('the events of the app are not reachable')

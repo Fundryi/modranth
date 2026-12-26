@@ -10,6 +10,7 @@ export interface App {
   win: Window
   store: Store
   consent: Consent
+  starting: Set<string>
   api(): ReadyApi
   call<T>(command: Command, args?: Record<string, unknown>): Promise<T>
   alone<T>(instance: string, work: () => Promise<T>): Promise<T>
@@ -27,6 +28,7 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
     win,
     store,
     consent,
+    starting: new Set(),
     api,
     told,
     async call<T>(command: Command, args: Record<string, unknown> = {}): Promise<T> {

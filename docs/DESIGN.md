@@ -224,7 +224,7 @@ AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
 - **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A change may have happened then, so the AI has to look before it repeats anything.
 - **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working.
 
-The helper works only when the app runs with Modranth. In a start that runs no modules the door stays closed. If the app is closed, `modranth ai status open_app=true` opens it, but only while the helper is switched on; that is the one thing the brain does without the door.
+The helper works only when the app runs with Modranth. In a start that runs no modules every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the helper is switched on; that is the one thing the brain does without the door.
 
 ### Switching it on
 
@@ -237,7 +237,7 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | Where | What |
 |---|---|
 | Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once |
-| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, and updating one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches |
+| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches |
 | Build | Commands of the app outside `web/ai/commands.ts`, and in there everything but the kinds listed in `web/build.ts`: none for accounts, none that deletes an instance |
 | Brain | Unknown tools and inputs |
 
@@ -247,9 +247,9 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 
 ### Putting mods back
 
-Before each change `kept.ts` stores the list of mods in `localStorage`. If that fails, nothing is changed. Afterwards it keeps only the mods that differ from the state before the first change of an AI. "Put back" on the Modranth page and `manage_mods put_back=true` bring those back: version, on or off, added and removed. Mods the AI did not change stay as they are. Settings of mods and worlds are not part of it.
+Before each single step `kept.ts` stores in `localStorage` how that mod was before the first change of an AI and how it will be. If that fails, the step is not done. So it is known what the AI did even when the app closes in the middle. "Put back" on the Modranth page and `manage_mods put_back=true` bring those mods back: version, on or off, added and removed. A mod that is no longer as the AI left it was changed by the user: it stays as it is, and the answer names it. All other mods are never touched. Settings of mods and worlds are not part of it.
 
-The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. At its end all mods are on again as before.
+The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before.
 
 ### Reading a crash
 

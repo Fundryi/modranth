@@ -1,4 +1,6 @@
 import { message } from '../loader/src/message.ts'
+import { isRecord } from '../loader/src/settings.ts'
+import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 
 interface NativeWindow extends Window {
@@ -24,6 +26,14 @@ function changedSinceStart(win: Window): string | null {
   }
 }
 
+function readQuestion(text: string): { do?: unknown; with?: Args } {
+  try {
+    const question: unknown = JSON.parse(text)
+    if (isRecord(question) && (question.with === undefined || question.with === null || isRecord(question.with))) return question as { do?: unknown; with?: Args }
+  } catch {}
+  throw new Refusal('BAD_REQUEST', 'A question is a JSON object like {"do":"hello","with":{}}.')
+}
+
 function tell(win: NativeWindow, ...parts: unknown[]) {
   const text = [FROM_HOOK, ...parts]
   const webview = win.chrome?.webview
@@ -36,16 +46,18 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
   let on = (changedSinceStart(win) ?? ai) === 'on'
   let turned = () => {}
+  let lastTurn: Promise<unknown> = Promise.resolve()
 
   const answer = async (question: string): Promise<unknown> => {
     try {
       if (!on) throw new Refusal('SWITCHED_OFF', 'The AI helper is switched off.')
-      const { do: name, with: args } = JSON.parse(question) as { do?: unknown; with?: Args }
+      const { do: name, with: args } = readQuestion(question)
       const hand = typeof name === 'string' && Object.hasOwn(hands, name) ? hands[name] : undefined
       if (!hand) throw new Refusal('BAD_REQUEST', `Unknown request ${String(name)}.`)
       return { ok: (await hand(args ?? {})) ?? null }
     } catch (e) {
-      return { error: { code: e instanceof Refusal ? e.code : 'APP_ERROR', message: message(e) } }
+      const text = message(e)
+      return { error: { code: e instanceof Refusal ? e.code : 'APP_ERROR', message: e instanceof Refusal ? text : redact(text, text) } }
     }
   }
 
@@ -71,14 +83,18 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
     open() {
       if (on) tell(win, 'open')
     },
-    turn: (wanted) => new Promise((resolve) => {
-      const timer = win.setTimeout(() => turned(), TURN_LIMIT_MS)
-      turned = () => {
-        win.clearTimeout(timer)
-        turned = () => {}
-        resolve(on)
-      }
-      tell(win, wanted ? 'on' : 'off')
-    }),
+    turn(wanted) {
+      const turn = lastTurn.then(() => new Promise<boolean>((resolve) => {
+        const timer = win.setTimeout(() => turned(), TURN_LIMIT_MS)
+        turned = () => {
+          win.clearTimeout(timer)
+          turned = () => {}
+          resolve(on)
+        }
+        tell(win, wanted ? 'on' : 'off')
+      }))
+      lastTurn = turn
+      return turn
+    },
   }
 }

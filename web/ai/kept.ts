@@ -4,7 +4,7 @@ import { keep, MODULE, readStored, type App } from './app.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
 
 export interface Mod {
-  file: string
+  file: string | null
   name: string
   project: string | null
   version: string | null
@@ -12,65 +12,88 @@ export interface Mod {
   enabled: boolean
 }
 
-export type Pair = [before: Mod | null, now: Mod | null]
+export interface Entry {
+  was: Mod | null
+  now: Mod | null
+  or?: Mod | null
+  beside?: string[]
+}
+
+export type State = 'back' | 'ours' | 'users'
 
 interface Kept {
   name: string
-  changed: Pair[]
-  before?: Mod[]
+  entries: Entry[]
 }
 
 const KEY = 'kept.ai.'
 
 export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled })
 
-export const isSame = (a: Mod, b: Mod): boolean => a.file === b.file || (a.project !== null && a.project === b.project)
+const sameProject = (a: Mod, b: Mod) => a.project !== null && a.project === b.project
 
-const differs = ([a, b]: Pair): boolean => (a && b ? a.enabled !== b.enabled || (a.versionId ?? a.file) !== (b.versionId ?? b.file) : a !== b)
+export function isSame(a: Mod | null, b: Mod | null): boolean {
+  if (!a || !b) return a === b
+  const sameVersion = a.versionId && b.versionId ? a.versionId === b.versionId : a.file === b.file
+  return a.enabled === b.enabled && sameVersion && (a.file && b.file ? a.file === b.file : sameProject(a, b))
+}
 
-export function compare(before: Mod[], now: Mod[]): Pair[] {
-  const left = [...now]
-  const take = (test: (mod: Mod) => boolean) => {
-    const at = left.findIndex(test)
-    return at < 0 ? null : (left.splice(at, 1)[0] ?? null)
+export function stateOf({ was, now, or }: Entry, mod: Mod | null): State {
+  if (isSame(mod, was)) return 'back'
+  return isSame(mod, now) || (or !== undefined && isSame(mod, or)) ? 'ours' : 'users'
+}
+
+export function locate(entries: Entry[], mods: Mod[]): Array<Mod | null> {
+  const free = new Set(mods)
+  const take = (test: (mod: Mod) => boolean): Mod | null => {
+    const mod = [...free].find(test) ?? null
+    if (mod) free.delete(mod)
+    return mod
   }
-  const exact = before.map((mod) => take(({ file }) => file === mod.file))
-  const pairs = before.map((mod, i): Pair => [mod, exact[i] ?? take(({ project }) => project !== null && project === mod.project)])
-  return [...pairs, ...left.map((mod): Pair => [null, mod])].filter(differs)
+  const known = ({ was, now, or }: Entry) => [now, or, was].filter((mod) => !!mod)
+  const byFile = entries.map((entry) => known(entry).reduce<Mod | null>((found, { file }) => found ?? (file ? take((mod) => mod.file === file) : null), null))
+  return entries.map((entry, i) => {
+    const own = (mod: Mod) => !entry.beside?.includes(mod.file ?? '') && known(entry).some((one) => sameProject(one, mod))
+    return byFile[i] ?? take((mod) => own(mod) && mod.versionId === entry.now?.versionId) ?? take(own)
+  })
+}
+
+export function expect(entries: Entry[], mods: Mod[], target: Mod | null, next: Mod | null): Entry[] {
+  const found = locate(entries, mods)
+  const gone = entries.filter(({ was }, i) => !target && !found[i] && was && next && sameProject(was, next))
+  const at = target ? found.indexOf(target) : entries.indexOf(gone.find(({ was }) => was?.versionId === next?.versionId) ?? gone[0] as Entry)
+  const before = entries[at]
+  const ours = before && stateOf(before, target) === 'ours'
+  const subject = target ?? next
+  const beside = mods.flatMap((mod) => (mod !== target && mod.file && subject && sameProject(mod, subject) ? [mod.file] : []))
+  return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }) }]
+}
+
+export function settle(entries: Entry[], mods: Mod[]): Entry[] {
+  const found = locate(entries, mods)
+  const back = entries.map((entry, i) => stateOf(entry, found[i] ?? null) === 'back')
+  return entries.flatMap((entry, i) => {
+    if (back[i]) return []
+    const mod = found[i] ?? null
+    const { was, now } = entry
+    const subject = was ?? now
+    const twins = found.flatMap((one, at) => (back[at] && one?.file && subject && sameProject(one, subject) ? [one.file] : []))
+    const beside = [...new Set([...(entry.beside ?? []), ...twins])]
+    return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod } : { now, ...('or' in entry && { or: entry.or }) }), ...(beside.length && { beside }) }]
+  })
 }
 
 const read = (app: Pick<App, 'store'>, id: string): Kept | null => {
   const kept = readStored<Kept>(app.store, MODULE, KEY + id)
-  return Array.isArray(kept?.changed) ? kept : null
+  return Array.isArray(kept?.entries) ? kept : null
 }
 
-export function beforeChange(app: App, { id, name }: AppInstance, items: Listed[]): void {
-  settle(app, { id, name }, items)
-  if (!keep(app.store, MODULE, KEY + id, { name, changed: read(app, id)?.changed ?? [], before: items.map(asMod) })) {
-    throw new Refusal('APP_ERROR', 'The list of the mods cannot be saved, so it could not be put back later. Nothing was changed.')
+export const entriesOf = (app: App, id: string): Entry[] => read(app, id)?.entries ?? []
+
+export function write(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries: Entry[]): void {
+  if (!keep(app.store, MODULE, KEY + id, entries.length ? { name, entries } : null)) {
+    throw new Refusal('APP_ERROR', 'What was there before cannot be saved, so it could not be put back later. It was left alone.')
   }
-}
-
-export function settle(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, items: Listed[]): Pair[] {
-  const kept = read(app, id)
-  if (!kept) return []
-  const now = items.map(asMod)
-  const changed = [...kept.changed]
-  for (const [was, is] of kept.before ? compare(kept.before, now) : []) {
-    const mod = was ?? is
-    if (mod && !changed.some(([a, b]) => (a && isSame(a, mod)) || (b && isSame(b, mod)))) changed.push([was, is])
-  }
-  const left = changed.map(([was, is]): Pair => {
-    const mod = is ?? was
-    return [was, (mod && now.find((one) => isSame(one, mod))) ?? null]
-  }).filter(differs)
-  keep(app.store, MODULE, KEY + id, left.length ? { name, changed: left } : null)
-  app.told()
-  return left
-}
-
-export function forget(app: App, id: string): void {
-  keep(app.store, MODULE, KEY + id, null)
   app.told()
 }
 
@@ -80,8 +103,7 @@ export function listChanges(app: Pick<App, 'win' | 'store'>): Change[] {
     return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).flatMap((key) => {
       const instance = key.slice(start.length)
       const kept = read(app, instance)
-      const count = kept?.changed.length || (kept?.before ? 1 : 0)
-      return kept && count ? [{ instance, name: kept.name, count }] : []
+      return kept?.entries.length ? [{ instance, name: kept.name, count: kept.entries.length }] : []
     })
   } catch {
     return []

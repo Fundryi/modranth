@@ -1,4 +1,5 @@
 import type { AiHelper } from '../../../ai/api.ts'
+import { leaveSection } from '../../../ai/ui/section.ts'
 import type { Os } from '../api.ts'
 import { words } from '../../../modules/shared/words.ts'
 import type { AutoUpdate } from '../auto-update.ts'
@@ -63,6 +64,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
       const c‍ursor = focused instanceof HTMLInputElement && focused.type === 'search' ? focused.selectionStart : null
       const scrolled = [...host.root.querySelectorAll('.scroll,.stage')].map((node) => node.scrollTop)
       const old = host.root.querySelector('.page')
+      leaveSection()
       drawn = drawPage(win, spec, host, drawn.state())
       old?.remove()
       host.root.querySelectorAll('.scroll,.stage').forEach((node, i) => { node.scrollTop = scrolled[i] ?? 0 })

@@ -15,8 +15,12 @@ export interface Features {
 }
 
 export const featureHands = (app: App, features: Features): Record<string, Hand> => ({
-  features: async () => ({ features: features.list() }),
+  async features() {
+    app.api()
+    return { features: features.list() }
+  },
   async feature(args) {
+    app.api()
     const id = textOf(args, 'id')
     const { on } = args
     if (typeof on !== 'boolean') throw new Refusal('BAD_REQUEST', '"on" is true or false.')

@@ -1,11 +1,12 @@
-import { addProjects, loadersOf } from '../modules/shared/add.ts'
+import { addAlone, loadersOf } from '../modules/shared/add.ts'
 import type { Version } from '../modules/shared/content.ts'
+import { withoutSearch } from '../modules/shared/crash-search.ts'
 import { Refusal, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
-import { endSearch, ensureNoSearch } from './bisect.ts'
+import { endSearch, ensureNoSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
-import { ensureClosed, ensureFree, lockedWhy, showInApp, toggle, type Do } from './guards.ts'
-import { asMod, beforeChange, compare, forget, isSame, settle, type Mod, type Pair } from './kept.ts'
+import { ensureClosed, ensureFree, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
+import { asMod, entriesOf, expect, isSame, locate, settle, stateOf, write, type Mod } from './kept.ts'
 import { makePlan, readProject, readWishes, type Blocked, type Plan, type Project, type Step } from './plan.ts'
 import { fileOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 
@@ -18,98 +19,138 @@ interface Change {
   because?: string
 }
 
-const ORDER: Do[] = ['remove', 'update', 'off', 'add', 'on']
+interface Done {
+  made: Change[]
+  failed: Blocked[]
+  stopped: boolean
+}
+
+const ORDER: Do[] = ['remove', 'add', 'update', 'off', 'on']
+const USERS = 'The user has changed it since, so it is left as it is.'
 const MOST = 10
+const PASSES = 3
 
 const show = ({ do: act, name, file, from, to, because }: Step): Change => ({ do: act, name, file, from, to, ...(because && { because }) })
 
-function describe([was, is]: Pair, items: Listed[]): Change[] {
-  const file = is ? (items.find((item) => fileOf(item.file_path) === is.file)?.file_path ?? is.file) : (was?.file ?? null)
-  const base = { name: (is ?? was)?.name ?? '', file, from: was?.version ?? null, to: is?.version ?? null }
-  if (!was || !is) return [{ do: was ? 'remove' : 'add', ...base }]
-  return [
-    ...(was.versionId !== is.versionId || was.file !== is.file ? [{ do: 'update' as const, ...base }] : []),
-    ...(was.enabled !== is.enabled ? [{ do: is.enabled ? ('on' as const) : ('off' as const), ...base }] : []),
-  ]
-}
-
-async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact = false): Promise<Blocked[]> {
+async function carryOut(app: App, instance: AppInstance, { steps, blocked, needed }: Plan, exact = false): Promise<Done> {
   const { id } = instance
-  const failed: Blocked[] = [...blocked]
-  const ordered = ORDER.flatMap((act) => steps.filter((step) => step.do === act))
-  for (const [at, step] of ordered.entries()) {
-    const { item, version, project, type } = step
+  const made: Change[] = []
+  const failed = [...blocked]
+  const moved = new Map<Listed, Mod>()
+
+  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: () => Promise<unknown>) => {
+    const mods = items.map(asMod)
+    const at = mods.findIndex((mod) => mod.file === target?.file)
+    write(app, instance, expect(entriesOf(app, id), mods, mods[at] ?? null, next))
+    let wanted = next
     try {
-      await ensureClosed(app, instance)
-      if (step.do === 'remove') await app.call('remove', { instanceId: id, projectPath: step.file })
-      else if (step.do === 'update') await app.call('switchVersion', { instanceId: id, projectPath: step.file, versionId: version?.id })
-      else if (step.do === 'add' && exact) await app.call('addVersion', { instanceId: id, versionId: version?.id, reason: 'standalone' })
-      else if (step.do === 'add' && project && type && version) {
-        const there = new Set((await readItems(app, instance)).flatMap((one) => one.project?.id ?? []))
-        await addProjects(app.api(), id, [{ project, type, version }], there, {
-          stopped: () => false,
-          changed(_, state, error) {
-            if (state === 'failed') failed.push({ name: step.name, why: refusalOf(error).message })
-          },
-        })
-      } else if (item) {
-        const now = (await readItems(app, instance)).find((one) => isSame(asMod(one), asMod(item)))
-        if (now) await toggle(app, instance, now, step.do === 'on')
+      const path = await work()
+      if (next && typeof path === 'string') {
+        wanted = { ...next, file: fileOf(path) }
+        write(app, instance, entriesOf(app, id).map((entry) => (isSame(entry.now, next) ? { ...entry, now: wanted } : entry)))
       }
-    } catch (e) {
-      const { code, message } = refusalOf(e)
-      const rest = code === 'RUNNING' || code === 'CHANGED' ? ordered.slice(at) : [step]
-      failed.push(...rest.map(({ name }) => ({ name, why: message })))
-      if (rest.length > 1) break
+    } finally {
+      const after = await readItems(app, instance)
+      const now = after.map(asMod)
+      const entries = settle(entriesOf(app, id), now)
+      const known = locate(entries, now)
+      const along = step.do === 'update' ? now.filter((mod) => !known.includes(mod) && needed.has(mod.project ?? '') && !mods.some(({ file }) => file === mod.file)) : []
+      write(app, instance, [...entries, ...along.map((mod) => ({ was: null, now: mod }))])
+      const there = wanted && now.findIndex((mod) => isSame(mod, wanted))
+      if (there === null || there >= 0) made.push({ ...show(step), file: there === null ? step.file : (after[there]?.file_path ?? step.file), to: there === null ? null : (now[there]?.version ?? null) })
+      if (step.item && there !== null && now[there]) moved.set(step.item, now[there])
+      for (const mod of along) made.push({ do: 'add', name: mod.name, file: after[now.indexOf(mod)]?.file_path ?? null, from: null, to: mod.version, because: `The app added it with ${step.name}, which needs it.` })
     }
   }
-  return failed
+
+  const carry = async (step: Step): Promise<string | null> => {
+    const { item, version, project } = step
+    await ensureClosed(app, instance)
+    const items = await readItems(app, instance)
+    if (!item) {
+      if (!project || !version || items.some((one) => one.project?.id === project && (!exact || one.version?.id === version.id))) return null
+      const next = { file: null, name: step.name, project, version: step.to, versionId: version.id, enabled: true }
+      await act(step, items, null, next, () => addAlone(id, project, app.call('addVersion', { instanceId: id, versionId: version.id, reason: 'standalone' })))
+      return null
+    }
+    const expected = moved.get(item) ?? asMod(item)
+    const current = items.find((one) => isSame(asMod(one), expected))
+    if (!current) return USERS
+    const why = lockedWhy(instance, current, step.do)
+    if (why) return why
+    const target = asMod(current)
+    if (step.do === 'remove') await act(step, items, target, null, () => app.call('remove', { instanceId: id, projectPath: current.file_path }))
+    else if (step.do === 'update') await act(step, items, target, { ...target, file: null, version: step.to, versionId: version?.id ?? null }, () => app.call('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version?.id }))
+    else await act(step, items, target, { ...target, enabled: step.do === 'on' }, () => toggle(app, instance, current, step.do === 'on'))
+    return null
+  }
+
+  const ordered = ORDER.flatMap((one) => steps.filter((step) => step.do === one))
+  for (const [at, step] of ordered.entries()) {
+    try {
+      const why = await carry(step)
+      if (why) failed.push({ name: step.name, why })
+    } catch (e) {
+      const { code, message } = refusalOf(e)
+      const stopped = code === 'RUNNING' || code === 'CHANGED'
+      failed.push(...(stopped ? ordered.slice(at) : [step]).map(({ name }) => ({ name, why: message })))
+      if (stopped) return { made, failed, stopped }
+    }
+  }
+  return { made, failed, stopped: false }
 }
 
-async function finish(app: App, instance: AppInstance, before: Listed[], because: Step[], blocked: Blocked[]) {
-  const items = await readItems(app, instance)
-  settle(app, instance, items)
-  showInApp(app, instance)
-  const changes = compare(before.map(asMod), items.map(asMod)).flatMap((pair) => describe(pair, items)).map((change) => {
-    const step = because.find((one) => one.because && one.do === change.do && one.name === change.name)
-    return { ...change, ...(step?.because && { because: step.because }) }
-  })
-  return { changes, blocked, applied: changes.length > 0 }
-}
-
-async function planBack(app: App, instance: AppInstance, items: Listed[]): Promise<Plan> {
+function planBack(app: App, instance: AppInstance, listed: Listed[]): Plan & { users: Blocked[] } {
+  const items = withoutSearch(storedSearch(app, instance.id), listed)
+  const mods = items.map(asMod)
+  const entries = settle(entriesOf(app, instance.id), mods)
   const steps: Step[] = []
   const blocked: Blocked[] = []
-  for (const [was, is] of settle(app, instance, items)) {
-    const item = is && items.find((one) => fileOf(one.file_path) === is.file)
-    const name = (was ?? is)?.name ?? ''
-    const step = (act: Do, version?: Mod | null): Step => ({ do: act, name, file: item?.file_path ?? null, from: is?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(version?.versionId && { version: { id: version.versionId } as Version }) })
-    const acts: Step[] = !was
-      ? [step('remove')]
-      : !is
-        ? [step('add', was)]
-        : [...(was.versionId !== is.versionId ? [step('update', was)] : []), ...(was.enabled !== is.enabled ? [step(was.enabled ? 'on' : 'off')] : [])]
+  const users: Blocked[] = []
+  for (const [i, mod] of locate(entries, mods).entries()) {
+    const entry = entries[i]
+    if (!entry) continue
+    const { was } = entry
+    const name = (was ?? mod ?? entry.now)?.name ?? ''
+    if (stateOf(entry, mod) === 'users') {
+      users.push({ name, why: USERS })
+      continue
+    }
+    const item = mod ? items[mods.indexOf(mod)] : undefined
+    const step = (act: Do): Step => ({ do: act, name, file: item?.file_path ?? null, from: mod?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(was?.versionId && { version: { id: was.versionId } as Version }), ...(was?.project && { project: was.project }) })
+    const acts: Step[] = []
+    if (!was) acts.push(step('remove'))
+    else if (!mod) acts.push(step('add'))
+    else {
+      if (!isSame({ ...mod, enabled: was.enabled }, was)) acts.push(step('update'))
+      if (mod.enabled !== was.enabled) acts.push(step(was.enabled ? 'on' : 'off'))
+    }
     for (const act of acts) {
       const why = item ? lockedWhy(instance, item, act.do) : act.version ? null : 'It was not from Modrinth, so only the user can bring it back.'
       if (why) blocked.push({ name, why })
       else steps.push(act)
     }
   }
-  return { steps, blocked }
+  return { steps, blocked, users, needed: new Set() }
 }
-
-const PASSES = 3
 
 async function goBack(app: App, instance: AppInstance) {
   await endSearch(app, instance)
-  const before = await readItems(app, instance)
-  let plan = await planBack(app, instance, before)
-  let blocked = plan.blocked
+  let plan = planBack(app, instance, await readItems(app, instance))
+  let { blocked } = plan
+  const made: Change[] = []
   for (let pass = 0; pass < PASSES && plan.steps.length; pass++) {
-    blocked = await carryOut(app, instance, plan, true)
-    plan = await planBack(app, instance, await readItems(app, instance))
+    const done = await carryOut(app, instance, plan, true)
+    made.push(...done.made)
+    plan = planBack(app, instance, await readItems(app, instance))
+    blocked = plan.steps.length ? done.failed : plan.blocked
+    if (done.stopped) break
   }
-  return finish(app, instance, before, [], blocked)
+  const mods = (await readItems(app, instance)).map(asMod)
+  const left = settle(entriesOf(app, instance.id), mods)
+  const found = locate(left, mods)
+  write(app, instance, left.filter((entry, i) => stateOf(entry, found[i] ?? null) !== 'users'))
+  return { failed: blocked, answer: { changes: made, blocked: [...blocked, ...plan.users], applied: made.length > 0 } }
 }
 
 export async function putBack(app: App, id: string): Promise<void> {
@@ -118,10 +159,12 @@ export async function putBack(app: App, id: string): Promise<void> {
       if (e instanceof Refusal && e.code === 'NOT_FOUND') return null
       throw e
     })
-    if (!instance) return forget(app, id)
-    await ensureFree(app, instance)
-    const [failed] = (await goBack(app, instance)).blocked
-    if (failed) throw new Refusal('APP_ERROR', `${failed.name}: ${failed.why}`)
+    if (!instance) return write(app, { id, name: '' }, [])
+    await holdMods(app, instance, async () => {
+      await ensureFree(app, instance)
+      const [failed] = (await goBack(app, instance)).failed
+      if (failed) throw new Refusal('APP_ERROR', `${failed.name}: ${failed.why}`)
+    })
   })
 }
 
@@ -138,32 +181,36 @@ export const modHands = (app: App): Record<string, Hand> => ({
   async change(args) {
     const wishes = readWishes(args.changes)
     return app.alone(textOf(args, 'id'), async () => {
-      const instance = await readInstance(app, args)
-      const items = await readItems(app, instance)
-      if (args.apply !== true) {
-        const { steps, blocked } = await makePlan(app, instance, items, wishes)
-        return { changes: steps.map(show), blocked, applied: false }
+      const look = async () => {
+        const instance = await readInstance(app, args)
+        const items = await readItems(app, instance)
+        if (args.apply === true) {
+          await ensureFree(app, instance)
+          ensureNoSearch(app, instance, items)
+        }
+        return { instance, plan: await makePlan(app, instance, items, wishes) }
       }
-      await ensureFree(app, instance)
-      await ensureNoSearch(app, instance, items)
-      const plan = await makePlan(app, instance, items, wishes)
-      if (!plan.steps.length) return { changes: [], blocked: plan.blocked, applied: false }
+      const { instance, plan } = await look()
+      if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
       await app.consent.allow(instance)
-      const before = await readItems(app, instance)
-      await ensureFree(app, instance)
-      await ensureNoSearch(app, instance, before)
-      beforeChange(app, instance, before)
-      return finish(app, instance, before, plan.steps, await carryOut(app, instance, plan))
+      return holdMods(app, instance, async () => {
+        const now = await look()
+        const { made, failed } = await carryOut(app, now.instance, now.plan)
+        return { changes: made, blocked: failed, applied: made.length > 0 }
+      })
     })
   },
-  back: (args) => app.alone(textOf(args, 'id'), async () => {
+  back: async (args) => app.alone(textOf(args, 'id'), async () => {
     const instance = await readInstance(app, args)
-    const { steps, blocked } = await planBack(app, instance, await readItems(app, instance))
-    if (args.apply !== true || !steps.length) return { changes: steps.map(show), blocked, applied: false }
+    const { steps, blocked, users } = planBack(app, instance, await readItems(app, instance))
+    if (args.apply !== true || (!steps.length && !users.length)) return { changes: steps.map(show), blocked: [...blocked, ...users], applied: false }
     await ensureFree(app, instance)
     await app.consent.allow(instance)
-    await ensureFree(app, instance)
-    return goBack(app, instance)
+    return holdMods(app, instance, async () => {
+      const now = await readInstance(app, args)
+      await ensureFree(app, now)
+      return (await goBack(app, now)).answer
+    })
   }),
   async search(args) {
     const instance = await readInstance(app, args)

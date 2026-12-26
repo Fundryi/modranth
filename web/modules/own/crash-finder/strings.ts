@@ -18,6 +18,7 @@ export const strings = defineTexts('crash-finder', {
   halfOff: 'Half of them are off now.',
   someOff: '{count, plural, one {# of them is off now.} other {# of them are off now.}}',
   ask: 'Start the game: does it still crash?',
+  byAi: 'An AI is searching. You can stop it at any time.',
   crashes: 'It still crashes',
   works: 'It works now',
   stop: 'Stop and put everything back',

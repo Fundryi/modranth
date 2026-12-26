@@ -1,9 +1,8 @@
-import { OPTION_EVENT } from '../loader/src/api-impl.ts'
-import { answer, asSearch, begin, changes, dependents, FINDER, missing, roundsFor, searchKey, SEARCHES, type Search } from '../modules/shared/crash-search.ts'
+import { answer, asSearch, begin, changes, dependents, FINDER, missing, roundsFor, searchKey, type Search } from '../modules/shared/crash-search.ts'
 import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Hand } from './api.ts'
 import { keep, readStored, textOf, type App } from './app.ts'
-import { ensureFree, lockedWhy, showInApp, toggle } from './guards.ts'
+import { ensureFree, holdMods, lockedWhy, tellFinder, toggle } from './guards.ts'
 import { readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 
 const LEAST = 2
@@ -40,20 +39,16 @@ async function carryOut(app: App, instance: AppInstance, search: Search, items: 
     keep(app.store, FINDER, searchKey(instance.id), before)
     throw new Refusal('APP_ERROR', 'The search cannot be saved, so nothing was changed.')
   }
-  try {
-    const { on, off } = changes(search, items)
-    for (const item of off) await toggle(app, instance, item, false)
-    for (const item of on) await toggle(app, instance, item, true)
-    if (!search.back) return search
-    const now = await readItems(app, instance)
-    if (!isBack(search, now)) throw new Refusal('APP_ERROR', 'Not every mod is back on. Try "stop" again.')
-    if (missing(search, now).length) return search
-    keep(app.store, FINDER, searchKey(instance.id), null)
-    return null
-  } finally {
-    showInApp(app, instance)
-    app.win.dispatchEvent(new CustomEvent(OPTION_EVENT, { detail: { module: FINDER, option: SEARCHES } }))
-  }
+  tellFinder(app)
+  const { on, off } = changes(search, items)
+  for (const item of off) await toggle(app, instance, item, false)
+  for (const item of on) await toggle(app, instance, item, true)
+  if (!search.back) return search
+  const now = await readItems(app, instance)
+  if (!isBack(search, now)) throw new Refusal('APP_ERROR', 'Not every mod is back on. Try "stop" again.')
+  if (missing(search, now).length) return search
+  keep(app.store, FINDER, searchKey(instance.id), null)
+  return null
 }
 
 export async function endSearch(app: App, instance: AppInstance): Promise<void> {
@@ -65,9 +60,9 @@ export async function endSearch(app: App, instance: AppInstance): Promise<void> 
   await carryOut(app, instance, { ...search, back: search.back ?? [] }, items)
 }
 
-export async function ensureNoSearch(app: App, { id }: AppInstance, items: Listed[]): Promise<void> {
+export function ensureNoSearch(app: App, { id }: AppInstance, items: Listed[], starting = false): void {
   const search = storedSearch(app, id)
-  if (!search || isBack(search, items)) return
+  if (!search || (isBack(search, items) && !(starting && search.by !== 'ai' && missing(search, items).length))) return
   throw search.by === 'ai' ? new Refusal('REFUSED', 'The search for the mod that crashes is not over. Stop it first, that puts all mods back.') : usersOwn()
 }
 
@@ -76,6 +71,8 @@ async function start(app: App, instance: AppInstance, items: Listed[]): Promise<
   const on = mods.filter((item) => item.enabled)
   if (on.length < LEAST) throw new Refusal('REFUSED', 'There are not enough mods turned on to search among them.')
   const { needs, has } = await loadNeeds(app.api(), on)
+  const files = (all: Listed[]) => all.map((item) => `${item.file_path} ${item.version?.id}`).sort().join()
+  if (files(await readItems(app, instance)) !== files(items)) throw new Refusal('NOT_READY', 'The mods were changed just now. Nothing was turned off. Try again.')
   return { ...begin(mods, (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project))), by: 'ai' }
 }
 
@@ -94,16 +91,27 @@ export const bisectHands = (app: App): Record<string, Hand> => ({
       if ((act === 'crashed' || act === 'worked') && (!running || before.end)) throw new Refusal('REFUSED', 'This search is over. Stop it, that puts all mods back.')
       await ensureFree(app, instance)
       await app.consent.allow(instance)
-      await ensureFree(app, instance)
-      if (act === 'stop') {
-        await endSearch(app, instance)
-        return view(null)
-      }
-      const items = await readItems(app, instance)
-      if (act === 'start') await ensureNoSearch(app, instance, items)
-      const now = storedSearch(app, instance.id)
-      if (act !== 'start' && (!now || now.back || now.by !== 'ai')) throw new Refusal('NOT_FOUND', 'The user has stopped the search.')
-      return view(await carryOut(app, instance, act === 'start' || !now ? await start(app, instance, items) : answer(now, act === 'crashed', items), items))
+      return holdMods(app, instance, async () => {
+        const fresh = await readInstance(app, args)
+        await ensureFree(app, fresh)
+        if (act === 'stop') {
+          await endSearch(app, fresh)
+          return view(null)
+        }
+        const items = await readItems(app, fresh)
+        if (act === 'start') {
+          ensureNoSearch(app, fresh, items, true)
+          return view(await carryOut(app, fresh, await start(app, fresh, items), items))
+        }
+        const now = storedSearch(app, fresh.id)
+        if (!now || now.back || now.by !== 'ai') throw new Refusal('NOT_FOUND', 'The user has stopped the search.')
+        const { on, off } = changes(now, items)
+        if (on.length + off.length) {
+          await carryOut(app, fresh, now, items)
+          throw new Refusal('REFUSED', 'Not every mod was switched as this round needs it. Now they are. Start the game again, then say what happened.')
+        }
+        return view(await carryOut(app, fresh, answer(now, act === 'crashed', items), items))
+      })
     })
   },
 })

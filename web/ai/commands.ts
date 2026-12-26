@@ -11,11 +11,10 @@ export const COMMANDS = {
   toggle: 'plugin:instance|instance_toggle_disable_project',
   remove: 'plugin:instance|instance_remove_project',
   switchVersion: 'plugin:instance|instance_switch_project_version_with_dependencies',
-  install: 'plugin:instance|instance_install_project_with_dependencies',
   addVersion: 'plugin:instance|instance_add_project_from_version',
   run: 'plugin:instance|instance_run',
-  kill: 'plugin:instance|instance_kill',
   processes: 'plugin:process|process_get_all',
+  kill: 'plugin:process|process_kill',
   log: 'plugin:logs|logs_get_output_by_filename',
   launcherLog: 'plugin:logs|logs_get_latest_log_cursor',
   files: 'plugin:files|file_list',
@@ -30,9 +29,10 @@ const UNKNOWN_COMMAND = /command [\w|:]+ not found|command not found|plugin [\w-
 export function refusalOf(e: unknown): Refusal {
   if (e instanceof Refusal) return e
   const { message, code } = (e && typeof e === 'object' ? e : {}) as { message?: unknown; code?: unknown }
-  const text = typeof message === 'string' && message ? message : typeof e === 'string' ? e : 'The app gave no reason.'
+  const said = typeof message === 'string' && message ? message : typeof e === 'string' ? e : 'The app gave no reason.'
+  const text = redact(said, said)
   if (code === 'not_logged_in') return new Refusal('SIGNED_OUT', 'No Minecraft account is signed in. The user has to sign in, in the Modrinth App.')
   if (UNKNOWN_COMMAND.test(text)) return new Refusal('CHANGED', `This version of the Modrinth App does not work with the AI helper here: ${text}`)
   if (isOutage(e)) return new Refusal('APP_ERROR', `Modrinth does not answer right now: ${text}`)
-  return new Refusal('APP_ERROR', redact(text, text))
+  return new Refusal('APP_ERROR', text)
 }

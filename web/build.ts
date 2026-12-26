@@ -103,7 +103,7 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
   return [name, svg]
 }
 
-const AI_COMMAND = /^plugin:(?:instance\|instance_(?!remove$)\w+|logs\|logs_get_\w+|process\|process_get_\w+|files\|file_(?:list|read)|settings\|settings_get)$/
+const AI_COMMAND = /^plugin:(?:instance\|instance_(?!remove$)\w+|logs\|logs_get_\w+|process\|process_(?:get_\w+|kill)|files\|file_(?:list|read)|settings\|settings_get)$/
 
 function checkAi(): void {
   const wrong = Object.values(COMMANDS).find((command) => !AI_COMMAND.test(command))

@@ -464,6 +464,7 @@ function run(win: Window, rawFacts: unknown): void {
     vue = installVueCapture(win, watch, step, stats.errors, stats, false)
     vue.onMounted(() => {
       startUi()
+      ai?.open()
       if (content) showNotice(content)
       if (afterMount) afterMount()
     })

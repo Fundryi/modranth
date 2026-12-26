@@ -1,14 +1,18 @@
+import { OPTION_EVENT } from '../loader/src/api-impl.ts'
 import { addingNow } from '../modules/shared/add.ts'
+import { FINDER, holdSwitches, SEARCHES } from '../modules/shared/crash-search.ts'
 import { Refusal } from './api.ts'
-import type { App } from './app.ts'
-import { nameOf, runningIds, type AppInstance, type Listed } from './instances.ts'
+import { sleep, type App } from './app.ts'
+import { nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
 
 export type Do = 'on' | 'off' | 'add' | 'update' | 'remove'
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
+const SHOWN_MS = 3000
 const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
 
 export async function ensureClosed(app: App, { id, name }: AppInstance): Promise<void> {
+  if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in "${name}" is starting. Close it first.`)
   if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in "${name}" is running. Close it first.`)
 }
 
@@ -24,15 +28,38 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
   if (item.synced_pack) return 'It is shared with other instances. Only the user can change it, in the app.'
   if (act === 'on' || act === 'off') return null
   if (item.fromPack && LOCKED_PACKS.includes(instance.link?.type ?? '')) return 'It belongs to the modpack, which decides its version. It can be turned off instead.'
-  if (act === 'update' && item.locked) return 'The user has frozen its version in the app.'
+  if (item.locked) return 'The user has frozen its version in the app, so only the user can update or remove it. It can be turned off instead.'
   if (!item.project || !item.version) return act === 'remove' ? 'It is not from Modrinth, so nobody could bring it back. Turn it off instead.' : 'It is not from Modrinth, so there is no other version to get.'
   return null
 }
 
 export const toggle = (app: App, instance: AppInstance, item: Listed, on: boolean) => app.call('toggle', { instanceId: instance.id, projectPath: item.file_path, desiredEnabled: on })
 
-export function showInApp(app: App, { id }: AppInstance): void {
-  for (const key of [['instances', 'content', id], ['linkedModpackContent', id]]) app.api().refreshQuery(key)
+export async function holdMods<T>(app: App, instance: AppInstance, work: () => Promise<T>): Promise<T> {
+  const release = holdSwitches(instance.id)
+  if (!release) throw new Refusal('NOT_READY', `The user is switching mods of "${instance.name}" right now. Try again in a moment.`)
+  tellFinder(app)
+  try {
+    return await work()
+  } finally {
+    await showInApp(app, instance).catch(() => {})
+    release()
+    tellFinder(app)
+  }
+}
+
+export function tellFinder(app: App): void {
+  app.win.dispatchEvent(new CustomEvent(OPTION_EVENT, { detail: { module: FINDER, option: SEARCHES } }))
+}
+
+async function showInApp(app: App, instance: AppInstance): Promise<void> {
+  const { id } = instance
+  const api = app.api()
+  for (const key of [['instances', 'content', id], ['linkedModpackContent', id]]) api.refreshQuery(key)
+  if (!decodeURIComponent(api.route().path).startsWith(`/instance/${id}`)) return
+  const real = new Map((await readItems(app, instance)).map((item) => [item.file_path, item.enabled]))
+  const shown = () => (api.contentQuery<{ contentItems?: Listed[] | null }>(['instances', 'content', id])?.contentItems ?? []).every((item) => real.get(item.file_path) === item.enabled)
+  for (const until = Date.now() + SHOWN_MS; !shown() && Date.now() < until;) await sleep(app.win, 100)
 }
 
 export const listNames = (items: Listed[]): string => items.map(nameOf).join(', ')

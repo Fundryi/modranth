@@ -5,7 +5,7 @@ import { inspect, readInstance } from './instances.ts'
 
 type Kind = 'launcher' | 'game' | 'crash' | 'java'
 
-interface AppFile {
+export interface AppFile {
   name: string
   type: string
   modified: number
@@ -53,7 +53,7 @@ async function readLog(app: App, id: string, { kind, name, at }: LogFile) {
     ? new TextDecoder().decode(new Uint8Array(await app.call<number[]>('file', { instanceId: id, path: name })))
     : await app.call<string>('log', { instanceId: id, logType: kind === 'crash' ? 'CrashReport' : 'InfoLog', filename: name })
   const { text, cut } = shorten(whole)
-  return { kind, name, at, text: redact(text, text), cut }
+  return { kind, name, at, text: redact(text, whole), cut }
 }
 
 export const logHands = (app: App): Record<string, Hand> => ({
@@ -70,7 +70,8 @@ export const logHands = (app: App): Record<string, Hand> => ({
     return readLog(app, id, file)
   },
   async evidence(args) {
-    const [about, files] = await Promise.all([inspect(app, args), listLogs(app, textOf(args, 'id'))])
+    const about = await inspect(app, args)
+    const files = await listLogs(app, about.instance.id)
     const newest = [
       files.find(({ kind }) => kind === 'launcher'),
       files.find(({ kind, name }) => kind === 'game' && name === 'latest.log'),

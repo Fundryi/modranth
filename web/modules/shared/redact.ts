@@ -8,17 +8,19 @@ const WITH_SPACES = `(?:[A-Za-z](?::|%3[Aa]|\\$)${GAP}${PROFILES}|\\\\{2,16}[\\w
 const WITHOUT_SPACES = `(?:(?:[A-Za-z]:|${START}(?:${GAP}(?:var|usr|export))?)${GAP}home|${START}(?:${GAP}run)?${GAP}media)${GAP}|hsperfdata_|[\\\\/]runtime-`
 const SETTING = `(?<![\\w.])(?:-D)?user\\.name["']?(?: *[=:] *)["']?|(?<![A-Za-z0-9])(?:USERNAME|USER|LOGNAME)(?:["']?=["']?|["']: *["'])`
 const NAMES = [
-  new RegExp(`((?:user\\.home|HOME|USERPROFILE)["']?[=:] *["']?${WITH_SPACES})(${SPACED})(?= +-|["']?[ \\t]*$)`, 'gmu'),
+  new RegExp(`((?:user\\.home|HOMEPATH|HOME|USERPROFILE)["']?[=:] *["']?${WITH_SPACES})(${SPACED})(?= +-|["']?[ \\t]*$)`, 'gmu'),
   new RegExp(`(${WITH_SPACES})(${SPACED}(?=[\\\\/"]|%5[Cc]|%2[Ff]|'(?!\\w))|${CHAR}+${SURNAME})`, 'gu'),
   new RegExp(`(${WITHOUT_SPACES})(${CHAR}+)`, 'gu'),
   new RegExp(`(${SETTING})(${SPACED}(?=["'])|(?:\\{COMPUTER_USERNAME\\}${CHAR}*|${CHAR}+)${SURNAME})`, 'gu'),
 ]
+const COMPUTER = /((?<![A-Za-z0-9])(?:USERDOMAIN(?:_ROAMINGPROFILE)?|COMPUTERNAME|HOSTNAME)["']?[=:] *["']?|^Host: (?=[\w.-]+, ))[\w-][\w.-]+/gm
 const NOBODY = new Set(['public', 'shared', 'default', 'all users', 'null'])
 const PLAYER = /(?:Setting user: |--username["']?[ ,=]+["']?)(\w+)/g
 const ID = '[0-9a-fA-F]{8}-?(?:[0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}'
 const ACCOUNT = new RegExp(`--uuid["']?[ ,=]+["']?(${ID})`, 'g')
 
 const COMPUTER_NAME = '{COMPUTER_USERNAME}'
+const COMPUTER_ITSELF = '{COMPUTER_NAME}'
 const PLAYER_NAME = '{MINECRAFT_USERNAME}'
 const PLAYER_ID = '{MINECRAFT_UUID}'
 const TOKEN = '{MINECRAFT_ACCESS_TOKEN}'
@@ -50,8 +52,10 @@ export function redact(text: string, whole: string): string {
     .replace(/eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)*/g, TOKEN)
     .replace(/\(Session ID is token:[^:\r\n]+:[^)\r\n]+\)/g, `(Session ID is token:${TOKEN}:${PLAYER_ID})`)
     .replace(/(--accessToken["']?[ ,=]+["']?)[^\s"',\]]+/g, `$1${TOKEN}`)
-    .replace(/"authToken":"[^"]+"/g, '"authToken":"{AUTH_TOKEN}"')
-    .replace(/"refreshToken":"[^"]+"/g, '"refreshToken":"{REFRESH_TOKEN}"')
+    .replace(/(accessToken["']?\s*[:=]\s*["']?)(?!\{)[^\s"',\]}]+/gi, `$1${TOKEN}`)
+    .replace(/("authToken"\s*:\s*")[^"]+/g, '$1{AUTH_TOKEN}')
+    .replace(/("refreshToken"\s*:\s*")[^"]+/g, '$1{REFRESH_TOKEN}')
+    .replace(COMPUTER, `$1${COMPUTER_ITSELF}`)
     .replace(/(?<![\w.-])(?<!version:? )\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g, (address) => (OPEN_ADDRESS.test(address) ? address : '{IPV4_ADDRESS}'))
     .replace(/(?<!\w)[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*[0-9A-Fa-f:](?:%[\w-]+)?(?!\w)/g, (address) => (realIpv6(address) ? '{IPV6_ADDRESS}' : address))
   if (people.length) out = out.replace(new RegExp(`(?<=[\\\\/]|%5C|%2F)(?:${anyOf(people)})(?=[\\\\/"'\\s;:,.)\\]%]|$)`, 'gim'), COMPUTER_NAME)

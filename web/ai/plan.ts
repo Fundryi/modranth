@@ -22,7 +22,6 @@ export interface Step {
   because?: string
   item?: Listed
   project?: string
-  type?: string
   version?: Version
 }
 
@@ -34,6 +33,7 @@ export interface Blocked {
 export interface Plan {
   steps: Step[]
   blocked: Blocked[]
+  needed: Set<string>
 }
 
 export interface Project {
@@ -113,11 +113,12 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const { id, title: name, project_type: type } = project
     const twin = items.find((item) => item.project?.id === id)
     if (twin) return `It is in the instance already, as ${twin.file_path}${twin.enabled ? '' : ', turned off'}.`
+    if (coming.has(id)) return 'It is in the list twice.'
     if (type === 'modpack') return 'A modpack cannot be added to an instance.'
     const version = wish.version ? await versionFor(wish.version, id, type) : ((await fittingVersions(api, [{ project: id, type }], target)).get(id) ?? `It has no version for ${here}.`)
     if (typeof version === 'string') return version
     coming.add(id)
-    steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, project: id, type, version })
+    steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, project: id, version })
     return null
   }
 
@@ -139,37 +140,48 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
 
   let front = steps.flatMap((step) => {
     const version = step.version?.id ?? step.item?.version?.id
-    return version && (step.do === 'add' || step.do === 'on' || (step.do === 'update' && step.item && active(step.item))) ? [{ version, name: step.name }] : []
+    const update = step.do === 'update'
+    return version && (step.do === 'add' || step.do === 'on' || update) ? [{ version, name: step.name, update, runs: !update || (!!step.item && active(step.item)) }] : []
   })
+  const needed = new Set<string>()
   while (front.length) {
     const known = await needsOf(front.map(({ version }) => version))
     if (!known) break
     const next: typeof front = []
     const absent = new Map<string, string>()
-    for (const { version, name } of front) {
+    for (const { version, name, update, runs } of front) {
       for (const { project, type } of known.needs.get(version) ?? []) {
-        if (type !== 'required' || coming.has(project) || absent.has(project)) continue
+        if (type !== 'required') continue
+        needed.add(project)
+        if (coming.has(project) || absent.has(project)) continue
         const found = items.filter((item) => known.has(item, project))
-        if (found.some((item) => active(item) || will.has(item))) continue
+        const appAdds = update && instance.loader !== 'quilt' && !found.some((item) => item.project?.id === project)
+        if (!found.length || appAdds) {
+          absent.set(project, name)
+          continue
+        }
+        if (!runs || found.some((item) => active(item) || will.has(item))) continue
         const off = found.find((item) => !lockedWhy(instance, item, 'on'))
         if (off) {
           will.set(off, true)
           steps.push({ do: 'on', name: nameOf(off), file: off.file_path, from: versionOf(off), to: versionOf(off), because: `${name} needs it.`, item: off })
-          if (off.version) next.push({ version: off.version.id, name: nameOf(off) })
-        } else absent.set(project, name)
+          if (off.version) next.push({ version: off.version.id, name: nameOf(off), update: false, runs: true })
+        } else blocked.push({ name: listNames(found), why: `${name} needs it, but it is turned off. ${lockedWhy(instance, found[0] as Listed, 'on')}` })
       }
     }
     if (absent.size) {
       const ids = [...absent.keys()]
-      const [versions, projects] = await Promise.all([fittingVersions(api, ids.map((project) => ({ project, type: 'mod' })), target), api.publicApi.getMany<Project>('/v2/projects', ids)])
+      const projects = new Map((await api.publicApi.getMany<Project>('/v2/projects', ids)).map((project) => [project.id, project]))
+      const kind = (project: string) => projects.get(project)?.project_type ?? 'mod'
+      const versions = await fittingVersions(api, ids.map((project) => ({ project, type: kind(project) })), target)
       for (const [project, parent] of absent) {
         const version = versions.get(project)
-        const name = projects.find(({ id }) => id === project)?.title ?? project
+        const name = projects.get(project)?.title ?? project
         coming.add(project)
         if (!version) blocked.push({ name, why: `${parent} needs it, but it has no version for ${here}.` })
         else {
-          steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, because: `${parent} needs it.`, project, type: 'mod', version })
-          next.push({ version: version.id, name })
+          steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, because: `${parent} needs it.`, project, version })
+          next.push({ version: version.id, name, update: false, runs: true })
         }
       }
     }
@@ -186,5 +198,5 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     }
   }
   if (needsUnknown) for (const step of steps) step.because ??= 'Modrinth does not answer, so it is not known what needs what.'
-  return { steps, blocked }
+  return { steps, blocked, needed }
 }

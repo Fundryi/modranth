@@ -12,6 +12,8 @@ interface Parts {
 
 let forget = () => {}
 
+export const leaveSection = () => forget()
+
 export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts): HTMLElement {
   const doc = win.document
   const status = (text: string) => {

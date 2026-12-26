@@ -24,6 +24,16 @@ export const FINDER = 'crash-finder'
 export const SEARCHES = 'kept.search'
 export const searchKey = (instance: string) => `${SEARCHES}.${instance}`
 
+const switching = new Set<string>()
+
+export const isSwitching = (instance: string): boolean => switching.has(instance)
+
+export function holdSwitches(instance: string): (() => void) | null {
+  if (switching.has(instance)) return null
+  switching.add(instance)
+  return () => switching.delete(instance)
+}
+
 type Listed = Pick<Item, 'file_name' | 'enabled' | 'project'>
 
 export const asSearch = (stored: Search | null): Search | null => (Array.isArray(stored?.mods) && Array.isArray(stored.suspects) && Array.isArray(stored.on) ? stored : null)
@@ -102,6 +112,12 @@ export function find<T extends Listed>(search: Search, items: T[]): Map<number, 
     if (item) found.set(i, item)
   })
   return found
+}
+
+export function withoutSearch<T extends Listed>(search: Search | null, items: T[]): T[] {
+  if (!search) return items
+  const known = new Map([...find(search, items)].map(([i, item]) => [item, search.mods[i]?.on]))
+  return items.map((item) => ({ ...item, enabled: known.get(item) ?? item.enabled }))
 }
 
 export function changes<T extends Listed>(search: Search, items: T[], there = find(search, items)): { on: T[]; off: T[] } {

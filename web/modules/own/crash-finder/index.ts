@@ -2,7 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { answer, asSearch, begin, changes, dependents, find, missing, othersWereOn, roundsFor, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
+import { answer, asSearch, begin, changes, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
@@ -48,7 +48,6 @@ const content: StrategyHooks = {
     let scanned: Scan | null = null
     let unsaved = false
     let refocus = false
-    const switching = new Set<string>()
 
     const page = contentPage(api, {
       arrive() {
@@ -95,18 +94,22 @@ const content: StrategyHooks = {
       target?.focus({ preventScroll: true })
     }
     const carryOut = async ({ id, manager, items }: Running, search: Search) => {
+      const release = holdSwitches(id)
+      if (!release) return
       refocus = true
       unsaved = !save(id, search)
-      if (unsaved) return redraw()
+      if (unsaved) {
+        release()
+        return redraw()
+      }
       const { on, off } = changes(search, items)
-      switching.add(id)
       redraw()
       try {
         await Promise.all([off.length ? manager.setEnabled(off, false) : null, on.length ? manager.setEnabled(on, true) : null])
       } catch (e) {
         api.report(`mods not switched (${message(e)})`)
       }
-      switching.delete(id)
+      release()
       refocus = true
       settle()
       redraw()
@@ -119,7 +122,7 @@ const content: StrategyHooks = {
       return scanned
     }
     const settle = () => {
-      if (!loaded?.search?.back || switching.has(loaded.id)) return
+      if (!loaded?.search?.back || isSwitching(loaded.id)) return
       const now = current()
       if (!now) return
       const { wrong, gone } = scan(now)
@@ -133,7 +136,7 @@ const content: StrategyHooks = {
 
     const act = (change: (now: Running) => Search) => () => {
       const now = current()
-      if (now && !switching.has(now.id) && !gameRuns()) void carryOut(now, change(now))
+      if (now && !isSwitching(now.id) && !gameRuns()) void carryOut(now, change(now))
     }
     const putBack = (off: (search: Search) => number[] = () => []) => act(({ search }) => ({ ...search, back: off(search) }))
     const reply = (crashes: boolean) => act(({ search, items }) => answer(search, crashes, items))
@@ -142,7 +145,7 @@ const content: StrategyHooks = {
       const { id, manager, search } = now
       const { wrong, gone } = scan(now)
       const kind = search.back ? (wrong ? 'not back' : 'gone') : search.end ? search.end : wrong ? 'wrong' : 'round'
-      return { kind, switching: switching.has(id), busy: !!manager.busy?.value, runs: gameRuns(), lost: gone.length }
+      return { kind, switching: isSwitching(id), busy: !!manager.busy?.value, runs: gameRuns(), lost: gone.length }
     }
 
     const line = notice(api, page, 'crash-finder', {
@@ -198,8 +201,8 @@ const content: StrategyHooks = {
 
         if (state.kind === 'round' || (state.kind === 'wrong' && state.switching)) {
           const off = search.suspects.filter((i) => !search.on.includes(i)).length
-          say(`${leftText(search.suspects.length, started, off)} ${quiet ?? strings.ask}`)
-          buttons(button(strings.crashes, reply(true)), button(strings.works, reply(false)), stop())
+          say(`${leftText(search.suspects.length, started, off)} ${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
+          buttons(...(search.by === 'ai' ? [] : [button(strings.crashes, reply(true)), button(strings.works, reply(false))]), stop())
         } else if (state.kind === 'wrong') {
           say(quiet ?? strings.notSwitched)
           buttons(button(strings.again, act(({ search }) => search), 'main'), stop())
@@ -275,7 +278,7 @@ const content: StrategyHooks = {
             const now = place()
             const listed = now && allItems(api, page)
             const files = (all: Item[]) => all.map((item) => `${item.file_name} ${item.version?.id}`).sort().join()
-            if (!now || !listed || now.search || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods)) return fail(strings.changed)
+            if (!now || !listed || now.search || isSwitching(now.id) || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods)) return fail(strings.changed)
             if (gameRuns()) return fail(strings.runningEnd)
             const search = begin(switchable(now.manager, listed), (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)))
             if (!save(now.id, search)) {
@@ -300,7 +303,7 @@ const content: StrategyHooks = {
       shapes: BUG,
       shown() {
         const at = place()
-        if (!at || at.search || switching.has(at.id)) return false
+        if (!at || at.search || isSwitching(at.id)) return false
         const items = allItems(api, page)
         let on = 0
         return !!items?.some((item) => item.enabled && canSwitch(at.manager, item) && ++on >= LEAST)
