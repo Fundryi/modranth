@@ -19,6 +19,7 @@ const MENU_HOLDS: Duration = Duration::from_secs(15);
 const QUIET: Duration = Duration::from_secs(25);
 const LAST_LINES_WRITTEN: Duration = Duration::from_secs(1);
 const LAST_LINE_LIMIT: usize = 200;
+const QUIET_AFTER_ERROR: Duration = Duration::from_secs(5);
 const ERROR_LINES: usize = 12;
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
@@ -51,6 +52,7 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
 fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
+    let installed = found["mods"].clone();
     let evidence: Evidence = serde_json::from_value(found).map_err(|error| {
         Trouble::new(
             "APP_ERROR",
@@ -61,6 +63,7 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
     let crashed = diagnosis.crashed;
     let unknown = diagnosis.causes.is_empty();
     let mut data = json!(diagnosis);
+    add_what_the_app_knows(&mut data, &installed);
     data["instance"] = instance["name"].clone();
     if unknown {
         let (file, lines) = last_errors(&evidence);
@@ -75,6 +78,32 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
             json!("Fix it with manage_mods, then test it with launch_and_watch and close=true.");
     }
     Ok((crashed, data))
+}
+
+fn add_what_the_app_knows(data: &mut Value, installed: &Value) {
+    let installed = installed.as_array().map_or(&[][..], Vec::as_slice);
+    let causes = data["causes"].as_array_mut().into_iter().flatten();
+    for cause in causes {
+        for blamed in cause["mods"].as_array_mut().into_iter().flatten() {
+            if installed
+                .iter()
+                .any(|one| one["file"] == blamed["file"] && one.get("update").is_some())
+            {
+                blamed["update_available"] = json!(true);
+            }
+        }
+        for need in cause["needs"].as_array_mut().into_iter().flatten() {
+            let off = installed.iter().find(|one| {
+                one["enabled"] == false
+                    && (one["slug"] == need["name"]
+                        || one["name"] == need["title"]
+                        || one["name"] == need["name"])
+            });
+            if let Some(off) = off {
+                need["turned_off"] = off["file"].clone();
+            }
+        }
+    }
 }
 
 fn last_errors(evidence: &Evidence) -> (&str, Vec<String>) {
@@ -114,6 +143,9 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     if instance["running"] != true && !call.flag("go_on") {
         (call.progress)("Starting the game");
         match start(call, id, begin) {
+            Some(Ok(answer)) if answer["started"] != true && answer["log"] == false => {
+                return Ok(never_began(text(&answer, "why")));
+            }
             Some(Ok(answer)) if answer["started"] != true => {
                 return ended(call, &instance, false, answer["why"].as_str());
             }
@@ -126,6 +158,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let mut last_line = String::new();
     let mut last_news = Instant::now();
     let mut menu: Option<Instant> = None;
+    let mut has_new_error = false;
     while begin.elapsed() < WATCH_LIMIT && !(call.is_cancelled)() {
         let left = WATCH_LIMIT.saturating_sub(begin.elapsed()).min(WAIT_LIMIT);
         let mut answer = call.ask(
@@ -141,6 +174,20 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
         if let Some(line) = new.last().and_then(Value::as_str) {
             last_news = Instant::now();
             last_line = short(line, LAST_LINE_LIMIT);
+        }
+        has_new_error |= new
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|line| ERROR_SIGNS.iter().any(|sign| line.contains(sign)));
+        if has_new_error
+            && menu.is_none()
+            && text(&answer, "state") == "running"
+            && last_news.elapsed() >= QUIET_AFTER_ERROR
+        {
+            has_new_error = false;
+            if let Some(answer) = stuck_in_error_window(call, &instance)? {
+                return Ok(answer);
+            }
         }
         match text(&answer, "state") {
             "ended" => {
@@ -172,6 +219,18 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     })
 }
 
+fn never_began(why: &str) -> Answer {
+    let next = if why.contains("java") {
+        "Java is missing for this instance. The user installs it in the Modrinth App: Settings, Java and memory, the button \"Install Java\" of the version this Minecraft needs. Start again after that."
+    } else {
+        "The game itself never ran, so there is no log of this start. Tell the user the reason."
+    };
+    Answer {
+        say: "The Modrinth App could not start the game.".to_owned(),
+        data: json!({"state": "not_started", "why": short(why, 2 * LAST_LINE_LIMIT), "next": next}),
+    }
+}
+
 fn start(call: &Call, id: &Value, begin: Instant) -> Option<Result<Value, Trouble>> {
     loop {
         let (sender, answer) = channel();
@@ -191,6 +250,27 @@ fn start(call: &Call, id: &Value, begin: Instant) -> Option<Result<Value, Troubl
             _ => return answer,
         }
     }
+}
+
+fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>, Trouble> {
+    let (crashed, mut data) = diagnose(call, instance)?;
+    if !crashed {
+        return Ok(None);
+    }
+    data["state"] = json!("crashed");
+    data["reached_menu"] = json!(false);
+    let stopped = call.ask_with_consent("stop", json!({"id": instance["id"]}));
+    let say = match stopped {
+        Ok(_) => "The game did not start. Its error window is closed again.",
+        Err(trouble) => {
+            data["not_closed"] = json!(trouble.message);
+            "The game did not start and still shows its error window. It must be closed before a change."
+        }
+    };
+    Ok(Some(Answer {
+        say: say.to_owned(),
+        data,
+    }))
 }
 
 fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {

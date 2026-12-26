@@ -4,7 +4,7 @@ First call: status. It says whether everything is ready and, if not, what to do.
 
 "My game crashes":
 1. diagnose_crash for a crash that has happened. No crash there: launch_and_watch with close=true. It starts the game and returns the diagnosis when it crashes. After "starting", call it again with go_on=true.
-2. Fix the first cause with manage_mods: call it without apply to see what would happen, then with apply=true.
+2. Fix the first cause with manage_mods: call it without apply to see what would happen, then with apply=true. A mod with update_available: update it before you think of turning it off. A need with turned_off: turn that file on.
 3. launch_and_watch with close=true again. "menu": it works. Another crash: go back to 2 with the new cause.
 4. No known cause: read_log with search, then bisect_crash.
 At the end tell the user in plain words what was wrong and what you changed.

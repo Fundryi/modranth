@@ -26,10 +26,11 @@ If the terminal does not know `modranth`, use the full path: `%LOCALAPPDATA%\mod
    - `menu`: it works.
    - `running`: ask the user whether he sees the main menu.
    - `closed`: it ended without a crash.
+   - `not_started`: the app could not begin. `why` and `next` say what the user has to do.
 3. Fix the first cause with `manage_mods`. Take `file` from the diagnosis or from `inspect_instance`:
    `modranth ai manage_mods instance="Name" changes='[{"do":"off","file":"mods/example.jar"}]'`
    Without `apply=true` this only shows what would happen. Then the same with `apply=true`.
-   A missing mod: `{"do":"add","project":"slug"}`, found with `search_modrinth`. An old one: `{"do":"update","file":"..."}`.
+   A missing mod: `{"do":"add","project":"slug"}`, found with `search_modrinth`; if the need says `turned_off`, turn that file on instead. A mod with `update_available`: `{"do":"update","file":"..."}` before you think of turning it off.
 4. `launch_and_watch` with `close=true` again. A new crash has a new cause: back to 3.
 5. No known cause: `read_log` with `search`, for example `Caused by`. Still nothing: `bisect_crash step=start`, test with `launch_and_watch`, report `step=crashed` or `step=worked`, until it says `found`: then all mods are back as before, and you turn that mod off or update it with `manage_mods`. To give up: `step=stop`, that puts them back too.
 6. Tell the user in plain words what was wrong and what you changed. `manage_mods put_back=true` undoes it all.

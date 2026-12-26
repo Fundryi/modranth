@@ -153,7 +153,7 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "launch_and_watch",
         title: "Start the game and watch it",
-        about: "Starts the instance, or goes on watching it when it runs, and returns after at most 50 s. state: \"starting\" (still loading: call again with go_on=true), \"menu\" (the main menu is there, it works), \"running\" (up and quiet, but no known sign of the menu), \"crashed\" (with the diagnosis), \"closed\" (ended without a crash). The first time the app asks the user for permission.",
+        about: "Starts the instance, or goes on watching it when it runs, and returns after at most 50 s. state: \"starting\" (still loading: call again with go_on=true), \"menu\" (the main menu is there, it works), \"running\" (up and quiet, but no known sign of the menu), \"crashed\" (with the diagnosis), \"closed\" (ended without a crash), \"not_started\" (the app could not begin, with the reason). The first time the app asks the user for permission.",
         inputs: &[
             INSTANCE,
             optional(
