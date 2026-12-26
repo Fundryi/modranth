@@ -1,6 +1,324 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { message } from '../../../loader/src/message.ts'
+import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
+import { notice, tool } from '../../shared/places.ts'
+import { button, openWindow, type AppWindow } from '../../shared/window.ts'
+import { begin, confirm, happened, stateOf, trim, type Entry, type Histories, type History, type Mod } from './history.ts'
+import { strings } from './strings.ts'
 
-const content: StrategyHooks = {}
+interface Job {
+  kind?: string
+  status?: string
+  instance_id?: string | null
+  target?: { instance_id?: string | null }
+}
+
+interface AppEvents {
+  on?(type: 'install_job', fn: (job: Job) => void): () => void
+}
+
+interface HistoryWindow {
+  view: AppWindow
+  draw(): void
+  say(texts: string[], buttons?: HTMLButtonElement[]): void
+  ask(mods: Mod[]): Promise<void>
+}
+
+interface Run {
+  id: string
+  mods: Mod[]
+  until: number
+  failed: boolean
+}
+
+type Manager = ContentManager & { persistKey: string; applyUpdates: NonNullable<ContentManager['applyUpdates']>; permissions?(item: Item): { changeVersion?: boolean } }
+
+const KEY = 'kept.history'
+const NOTICE_DAYS = 7
+const QUIET_MS = 10000
+const AFTER_FAILURE_MS = 3000
+const FAILED = ['failed', 'interrupted', 'canceled']
+const CLOCK: Shape[] = [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2' }]]
+const CROSS: Shape[] = [['path', { d: 'M18 6 6 18M6 6l12 12' }]]
+
+const report = { manager: false, entries: 0, lastError: null as string | null }
+
+const content: StrategyHooks = {
+  ready(api) {
+    let all: Histories = {}
+    let recent: { from: Entry[]; entries: Entry[] } | null = null
+    let seen: Item[] | null = null
+    let goingBack = false
+    let open: HistoryWindow | null = null
+    let run: Run | null = null
+    let release = () => {}
+
+    const read = () => {
+      const kept = api.stored<Histories>(KEY)
+      all = kept && typeof kept === 'object' ? Object.fromEntries(Object.entries(kept).filter(([, history]) => Array.isArray(history?.entries))) : {}
+    }
+    read()
+
+    const page = contentPage(api, {
+      arrive(manager) {
+        report.manager = true
+        release = onUpdates(manager, (selections) => {
+          try {
+            const here = current()
+            if (!here) return
+            const history = all[here.persistKey]
+            const entries = begin(history?.entries ?? [], here.items.value, selections, Date.now(), goingBack)
+            if (entries.length && entries !== history?.entries) save(here.persistKey, { ...history, entries })
+          } catch (e) {
+            report.lastError = message(e)
+            api.report(`update not remembered (${message(e)})`)
+          }
+        })
+      },
+      leave() {
+        release()
+        seen = null
+        report.manager = false
+      },
+    })
+    const current = (): Manager | null => {
+      const manager = page.manager()
+      return manager?.target.value.kind === 'instance' && manager.persistKey && manager.applyUpdates ? (manager as Manager) : null
+    }
+    const past = (): Entry[] => {
+      const from = all[current()?.persistKey ?? '']?.entries
+      if (!from) return []
+      if (recent?.from !== from) recent = { from, entries: happened(from) }
+      return recent.entries
+    }
+    const refresh = () => {
+      report.entries = past().length
+      line.refresh()
+      history.refresh()
+      open?.draw()
+    }
+    const save = (id: string, history: History) => {
+      all = trim({ ...all, [id]: history })
+      api.store(KEY, all)
+      refresh()
+    }
+
+    const newest = (): Entry | null => {
+      const entry = past()[0]
+      return entry && entry.at > (all[current()?.persistKey ?? '']?.closed ?? 0) && Date.now() - entry.at < NOTICE_DAYS * 86400e3 ? entry : null
+    }
+    const inTheWay = (manager: Manager): string | null => {
+      if (api.componentProvide<{ playing?: { value?: unknown } }>('modrinth:InstancePageContext')?.playing?.value) return strings.playing
+      return manager.busy?.value ? strings.busy : null
+    }
+    const installed = (manager: Manager): Map<string, Item[]> => {
+      const found = new Map<string, Item[]>()
+      for (const item of manager.items.value) if (item.project) found.set(item.project.id, [...(found.get(item.project.id) ?? []), item])
+      return found
+    }
+    const stateFor = (manager: Manager, items: Map<string, Item[]>) => (mod: Mod) => stateOf(mod, items.get(mod.project) ?? [], (item) => manager.permissions?.(item).changeVersion !== false)
+    const isBack = (items: Map<string, Item[]>, mod: Mod) => !!items.get(mod.project)?.some((item) => item.version?.id === mod.from.id)
+
+    const conclude = () => {
+      const manager = current()
+      if (!run || !open || !manager) return
+      const { mods } = run
+      const items = installed(manager)
+      const missing = mods.filter((mod) => !isBack(items, mod)).map((mod) => mod.title)
+      const done = mods.length - missing.length
+      const { view, say, draw } = open
+      run = null
+      draw()
+      say([!missing.length ? strings.done(done) : done ? strings.partly(done, mods.length, missing) : strings.failed], [button(strings.close, view.close, 'main')])
+    }
+    const settle = () => {
+      const manager = current()
+      if (!manager || manager.busy?.value || manager.items.value === seen) return
+      seen = manager.items.value
+      const kept = all[manager.persistKey]
+      const entries = kept && confirm(kept.entries, seen)
+      if (entries && entries !== kept.entries) save(manager.persistKey, { ...kept, entries })
+      else open?.draw()
+      const items = run && installed(manager)
+      if (run && items && run.mods.every((mod) => isBack(items, mod))) conclude()
+    }
+    const watchRun = (mine: Run) => {
+      if (run !== mine) return
+      if (!mine.failed && current()?.busy?.value) mine.until = Date.now() + QUIET_MS
+      if (Date.now() > mine.until) conclude()
+      else api.after(1000, () => watchRun(mine))
+    }
+    const fail = (mine: Run) => {
+      mine.failed = true
+      mine.until = Date.now() + AFTER_FAILURE_MS
+      api.refreshQuery(['instances', 'content', mine.id])
+    }
+    const goBack = (mods: Mod[]) => {
+      const manager = current()
+      if (!manager || !open) return
+      const reason = inTheWay(manager)
+      if (reason) {
+        open.say([reason])
+        return
+      }
+      const items = installed(manager)
+      const state = stateFor(manager, items)
+      const selections = mods.flatMap((mod) => (state(mod) === 'can' ? [{ id: items.get(mod.project)?.[0]?.id ?? '', projectId: mod.project, version: { id: mod.from.id } }] : []))
+      const mine: Run = { id: manager.persistKey, mods, until: Date.now() + QUIET_MS, failed: false }
+      run = mine
+      open.say([strings.running])
+      open.draw()
+      goingBack = true
+      manager.applyUpdates(selections).catch(() => fail(mine))
+      goingBack = false
+      watchRun(mine)
+    }
+
+    const createWindow = (): HistoryWindow => {
+      let turn = 0
+      const view = openWindow(api, {
+        title: strings.title,
+        onClose() {
+          turn++
+          open = null
+          run = null
+        },
+      })
+      view.footer.setAttribute('aria-live', 'polite')
+      const say = (texts: string[], buttons: HTMLButtonElement[] = []) => {
+        turn++
+        view.footer.replaceChildren(
+          ...(texts.length ? [el(document, 'div', { class: 'modranth-update-history-say grow' }, texts.map((text, i) => el(document, 'p', { text, class: i ? '' : 'modranth-strong' })))] : []),
+          ...buttons,
+        )
+        buttons.at(-1)?.focus()
+      }
+      const ask = async (mods: Mod[]) => {
+        const manager = current()
+        if (!manager || run) return
+        const wanted = mods.filter((mod) => stateFor(manager, installed(manager))(mod) === 'can')
+        const reason = inTheWay(manager) ?? (wanted.length ? null : strings.nothing)
+        say([reason ?? strings.checking])
+        if (reason) return
+        const mine = turn
+        try {
+          const versions = await loadVersions(api, wanted.map((mod) => mod.from.id))
+          if (mine !== turn) return
+          const there = wanted.filter((mod) => versions.get(mod.from.id)?.project_id === mod.project)
+          const lost = wanted.filter((mod) => !there.includes(mod)).map((mod) => mod.title)
+          const [first] = there
+          if (!first) {
+            say([strings.noneLeft(lost)])
+            return
+          }
+          say(
+            [mods.length === 1 ? strings.askOne(first.title, first.from.number) : strings.ask(there.length), strings.worlds, ...(lost.length ? [strings.staysOut(lost)] : [])],
+            [button(strings.cancel, () => say([])), button(strings.goBack, () => goBack(there), 'main')],
+          )
+        } catch (e) {
+          report.lastError = message(e)
+          api.loadFailed('old versions', e)
+          if (mine === turn) say([strings.offline])
+        }
+      }
+      const act = (label: string, name: string, key: string, mods: Mod[]) => {
+        const found = button(label, () => void ask(mods), 'small')
+        found.setAttribute('aria-label', name)
+        found.dataset.for = key
+        found.disabled = run !== null
+        return found
+      }
+      const draw = () => {
+        const manager = current()
+        if (!manager) return
+        const items = installed(manager)
+        const state = stateFor(manager, items)
+        const focused = view.body.contains(document.activeElement) ? document.activeElement?.getAttribute('data-for') : null
+        const top = view.body.scrollTop
+        const row = (entry: Entry, mod: Mod) => {
+          const now = state(mod)
+          const picture = items.get(mod.project)?.[0]?.project?.icon_url
+          return el(document, 'div', { class: 'modranth-entry' }, [
+            picture ? el(document, 'img', { class: 'modranth-entry-icon', attrs: { src: picture, alt: '', loading: 'lazy' } }) : el(document, 'span', { class: 'modranth-entry-icon' }),
+            el(document, 'div', { class: 'grow' }, [
+              el(document, 'div', { class: 'modranth-strong modranth-cut', text: mod.title }),
+              el(document, 'div', { class: 'modranth-update-history-versions', text: `${mod.from.number} → ${mod.to.number}` }),
+            ]),
+            now === 'can' ? act(strings.goBack, strings.goBackFor(mod.title, mod.from.number), `${entry.at} ${mod.project}`, [mod]) : el(document, 'span', { class: 'modranth-update-history-state', text: strings.states[now] }),
+          ])
+        }
+        view.body.replaceChildren(
+          ...past().map((entry) =>
+            el(document, 'section', { attrs: { 'data-at': String(entry.at), 'aria-label': strings.heading(entry.at) } }, [
+              el(document, 'div', { class: 'modranth-update-history-head' }, [
+                el(document, 'div', {}, [el(document, 'h3', { text: strings.heading(entry.at) }), el(document, 'p', { text: strings.happened(entry.mods.length, entry.back) })]),
+                ...(entry.mods.some((mod) => state(mod) === 'can') ? [act(strings.goBackAll, `${strings.goBackAll}, ${strings.moment(entry.at)}`, String(entry.at), entry.mods)] : []),
+              ]),
+              el(document, 'div', {}, entry.mods.map((mod) => row(entry, mod))),
+            ]),
+          ),
+        )
+        view.body.scrollTop = top
+        if (focused) [...view.body.querySelectorAll<HTMLElement>('[data-for]')].find((e) => e.dataset.for === focused)?.focus({ preventScroll: true })
+      }
+      return { view, draw, say, ask }
+    }
+    const show = (at?: number): HistoryWindow => {
+      open?.view.close()
+      const shown = createWindow()
+      open = shown
+      shown.draw()
+      if (at !== undefined) shown.view.body.querySelector(`[data-at="${at}"]`)?.scrollIntoView({ block: 'start' })
+      return shown
+    }
+
+    api.onDomChange(settle)
+    const line = notice(api, page, 'update-history', {
+      shown: () => newest() !== null,
+      key: () => {
+        const entry = newest()
+        return entry ? `${entry.at} ${entry.mods.length} ${new Date().getDate()}` : ''
+      },
+      render(element, onUnmount) {
+        const entry = newest()
+        if (!entry) return
+        const hide = () => {
+          const id = current()?.persistKey
+          const kept = id && all[id]
+          if (id && kept) save(id, { ...kept, closed: entry.at })
+        }
+        const close = el(document, 'button', { class: 'modranth-update-history-close', attrs: { type: 'button', 'aria-label': strings.close }, onClick: hide }, [icon(document, 16, CROSS)])
+        element.append(
+          el(document, 'div', { class: 'modranth-line' }, [
+            el(document, 'span', { class: 'modranth-dot good' }),
+            el(document, 'span', { class: 'grow' }, [el(document, 'b', { text: strings.happened(entry.mods.length, entry.back) }), `, ${strings.moment(entry.at)}`]),
+            button(strings.whatChanged, () => void show(entry.at), 'small'),
+            button(strings.goBack, () => void show(entry.at).ask(entry.mods), 'small'),
+            close,
+          ]),
+        )
+        api.tooltip(close, strings.close, onUnmount)
+      },
+    })
+    const history = tool(api, page, 'update-history', {
+      label: strings.history,
+      why: strings.historyWhy,
+      shapes: CLOCK,
+      shown: () => past().length > 0,
+      onClick: () => void show(),
+    })
+    api.onStored(KEY, () => {
+      read()
+      refresh()
+    })
+    const stop = api.rootProvide<AppEvents>('modrinth:appEvents')?.on?.('install_job', (job) => {
+      if (run && job.kind === 'bulk_update_content' && (job.instance_id ?? job.target?.instance_id) === run.id && FAILED.includes(job.status ?? '')) fail(run)
+    })
+    if (stop) api.onDispose(stop)
+  },
+  snapshot: () => ({ ...report }),
+}
 
 const code: ModuleCode = { content }
 

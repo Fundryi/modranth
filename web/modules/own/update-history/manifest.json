@@ -4,9 +4,7 @@
   "description": "Remembers the versions of before an update and brings them back.",
   "default": "on",
   "startsLive": true,
-  "verifiedOn": [
-    "0.25.1"
-  ],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
       "id": "content",
@@ -30,6 +28,16 @@
         {
           "kind": "text",
           "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "applyUpdates",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "installVersion",
           "chunk": "managed-content"
         }
       ]
