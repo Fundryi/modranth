@@ -1,0 +1,8 @@
+.modranth-discover-installed{display:flex;align-items:center;justify-content:flex-end;gap:.375rem;min-height:2.25rem}
+.modranth-discover-installed [hidden]{display:none}
+.modranth-discover-installed .modranth-button[aria-disabled=true]{opacity:.5;cursor:default}
+.modranth-discover-installed .sure{background:var(--color-red-highlight);color:var(--color-red)}
+.modranth-discover-installed.large{gap:.5rem}
+.modranth-discover-installed.large .modranth-button{height:3rem;padding:0 .875rem;border-radius:1rem;font-weight:800}
+.modranth-discover-installed-note{margin-right:.375rem;font-size:.875rem;font-weight:600;white-space:nowrap}
+.modranth-discover-installed-note.warn{color:var(--color-orange)}

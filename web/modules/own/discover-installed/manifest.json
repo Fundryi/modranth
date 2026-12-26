@@ -7,6 +7,11 @@
   "verifiedOn": [
     "0.25.1"
   ],
+  "appCommands": [
+    "plugin:instance|instance_get_projects",
+    "plugin:instance|instance_toggle_disable_project",
+    "plugin:instance|instance_remove_project"
+  ],
   "strategies": [
     {
       "id": "content",
@@ -16,21 +21,45 @@
       "anchors": [
         {
           "kind": "route",
-          "path": "/instance/:id"
+          "path": "/browse/:projectType"
         },
         {
-          "kind": "component",
-          "name": "TooltipDirective"
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_projects",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_toggle_disable_project",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_remove_project",
+          "chunk": "queries"
         },
         {
           "kind": "text",
-          "value": "data-content-card-item",
-          "chunk": "content-table"
+          "value": "installed-project-ids",
+          "chunk": "queries"
         },
         {
           "kind": "text",
-          "value": "contentManagerContext",
-          "chunk": "managed-content"
+          "value": "pointer-events-none !ms-0 !w-0 !opacity-0",
+          "chunk": "BrowsePage"
+        },
+        {
+          "kind": "text",
+          "value": "project-card-container",
+          "chunk": "ProjectCardList"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.project.install-button.switch-version"
         }
       ]
     }

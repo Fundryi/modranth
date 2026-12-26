@@ -49,7 +49,7 @@ interface AppClient {
   labrinth?: Record<string, Record<string, unknown> | undefined>
 }
 
-const CONTENT_QUERIES = [['instances', 'content'], ['linkedModpackContent']]
+const CONTENT_QUERIES = [['instances', 'list'], ['instances', 'content'], ['linkedModpackContent']]
 const ID_PATTERN = '[A-Za-z0-9]{8}'
 
 function allowsRequest(allowed: readonly string[], request: string): boolean {
@@ -468,7 +468,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return unsubscribe
     },
     contentQuery<T>(key: readonly unknown[]): T | undefined {
-      if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only the content of instances can be read')
+      if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only instances and their content can be read')
       return queryClient(services.vue)?.getQueryData<T>(key)
     },
     refreshQuery(key: readonly unknown[]): void {

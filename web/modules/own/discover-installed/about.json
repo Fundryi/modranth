@@ -1,9 +1,9 @@
 {
   "short": "Installed in Discover",
   "inText": "turning off and removing in Discover",
-  "what": "Mods that are installed get buttons to turn them off or remove them, right in Discover and on their page.",
+  "what": "Projects you already have in your instance get buttons to turn them off or remove them, right in Discover and on their page. Before you remove one, it tells you how many other mods need it.",
   "where": "In Discover and on project pages, when you come from an instance",
-  "network": null,
+  "network": "What your mods need, from Modrinth, when you click Remove. On a project page also the project’s name.",
   "login": false,
-  "words": "uninstall disable delete browse"
+  "words": "uninstall disable enable delete browse"
 }
