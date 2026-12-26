@@ -9,7 +9,7 @@ use windows_sys::Win32::System::LibraryLoader::{
 use windows_sys::core::HRESULT;
 
 use crate::com::{self, Handler, HandlerVtbl};
-use crate::{auto_update, log};
+use crate::{log, messages};
 
 pub static ORIG_GET_PROC_ADDRESS: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_ENV: AtomicUsize = AtomicUsize::new(0);
@@ -264,7 +264,7 @@ unsafe fn add_script(controller: *mut c_void) -> String {
         if hr < 0 || webview.is_null() {
             return format!("skipped: CoreWebView2 hr={:#010x}", hr as u32);
         }
-        auto_update::listen(webview);
+        messages::listen(webview);
         let add = com::slot(webview, com::SLOT_WEBVIEW_ADD_SCRIPT);
         let result = if add == 0 {
             format!("webview={webview:p} skipped: no AddScript slot")
@@ -353,7 +353,10 @@ fn load_script() -> Option<Vec<u16>> {
         "windows",
         Some(hook_core::auto_update_is_on(&folder)),
         hook_core::read_preset(&folder),
-        None,
+        Some((
+            hook_core::ai_is_on(&folder),
+            &folder.join(hook_core::PROGRAM_FILE),
+        )),
     );
     let wrapped = hook_core::wrap_script(source, &facts)?;
     log::step(&format!(

@@ -3,9 +3,12 @@
 mod attach;
 mod auto_update;
 mod com;
+mod door;
 mod hook;
 mod iat;
 mod log;
+mod messages;
+mod pipe;
 
 include!(concat!(env!("OUT_DIR"), "/forwarders.rs"));
 
