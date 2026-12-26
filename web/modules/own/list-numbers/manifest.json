@@ -1,7 +1,7 @@
 {
   "id": "list-numbers",
   "title": "Numbers in the mod list",
-  "description": "Counts per kind, waiting updates and sizes.",
+  "description": "Shows how many of each kind there are, how many updates wait and how big the files are. The list can be sorted by size.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
@@ -17,6 +17,21 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "update_version_id",
+          "chunk": "managed-content"
         }
       ]
     }
