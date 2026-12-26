@@ -289,7 +289,7 @@ Bug reports, fixes and new features are welcome. [CONTRIBUTING.md](CONTRIBUTING.
 
 ## Credits and license
 
-Several extras and the color themes are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
+The extras and the color themes are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
 
 The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth.
 
