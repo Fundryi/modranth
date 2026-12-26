@@ -7,6 +7,9 @@
   "verifiedOn": [
     "0.25.1"
   ],
+  "clientCalls": [
+    "users_v2.getCollections"
+  ],
   "appCommands": [
     "plugin:instance|instance_install_project_with_dependencies"
   ],
@@ -20,6 +23,60 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "i18n",
+          "id": "content.page-layout.more-add-options"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "labrinth_users_v2"
+        },
+        {
+          "kind": "text",
+          "value": "async getCollections("
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_install_project_with_dependencies",
+          "chunk": "queries"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:auth",
+          "fields": [
+            "user",
+            "isReady"
+          ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:modrinthClient",
+          "fields": [
+            "labrinth"
+          ]
         }
       ]
     }
