@@ -1075,8 +1075,13 @@
   isolation: isolate;
 }
 
-.mapp .second + .mod {
+.mapp .mods {
   margin-top: 16px;
+  container-type: inline-size;
+}
+
+.mapp .mod:first-child {
+  margin-top: 0;
 }
 
 .mapp .mod > * {
@@ -1239,6 +1244,114 @@
 
 .mapp .time {
   top: 105px;
+}
+
+.mapp .looks .i {
+  position: absolute;
+}
+
+.mapp .looks {
+  position: relative;
+  cursor: pointer;
+}
+
+[data-crop] .mapp .looks::after {
+  content: "";
+  position: absolute;
+  inset: -30px;
+}
+
+.mapp .window:not([data-on~="picture-view"]) .looks,
+.mapp .window[data-pictures] .looks .i:first-child,
+.mapp .window:not([data-pictures]) :is(.shot, .looks .i:last-child) {
+  display: none;
+}
+
+.mapp .shot {
+  inset: 1px 1px auto;
+  height: var(--shot);
+  overflow: hidden;
+  border-bottom: 1px solid var(--s4);
+  border-radius: 15px 15px 0 0;
+  animation: notice 240ms ease-out;
+}
+
+.mapp .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mapp .window[data-pictures] .mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mapp .window[data-pictures] .mod {
+  --shot: calc(25cqw - 4px);
+  width: calc(50cqw - 6px);
+  height: calc(var(--shot) + 246px);
+  margin: 0;
+}
+
+.mapp .window[data-pictures] .mod > img {
+  width: 64px;
+  height: 64px;
+  top: calc(var(--shot) + 17px);
+  border-radius: 10.667px;
+}
+
+.mapp .window[data-pictures] .what {
+  left: 93px;
+  top: calc(var(--shot) + 17px);
+}
+
+.mapp .window[data-pictures] .what div {
+  height: 24px;
+  line-height: 24px;
+}
+
+.mapp .window[data-pictures] .what b {
+  font-size: 16px;
+}
+
+.mapp .window[data-pictures] .what p {
+  width: calc(50cqw - 116px);
+  margin-top: 4px;
+}
+
+.mapp .window[data-pictures] .mod .tags {
+  left: 17px;
+  right: 17px;
+  top: calc(var(--shot) + 141px);
+  bottom: auto;
+  height: auto;
+}
+
+.mapp .window[data-pictures] .deal {
+  width: auto;
+  left: 17px;
+}
+
+.mapp .window[data-pictures] :is(.mark, .add-to) {
+  left: 0;
+  right: auto;
+  top: calc(var(--shot) + 93px);
+}
+
+.mapp .window[data-pictures][data-on~="quick-actions"] .add-to {
+  left: 44px;
+}
+
+.mapp .window[data-pictures] :is(.numbers, .time) {
+  top: auto;
+  bottom: 17px;
+}
+
+.mapp .window[data-pictures] .numbers {
+  left: 0;
+  right: auto;
 }
 
 .mapp .banner {
@@ -2674,7 +2787,7 @@
   cursor: pointer;
 }
 .mapp .updated .update-all {
-  visibility: hidden;
+  display: none;
 }
 .mapp .split {
   padding-right: 0;
@@ -2759,9 +2872,45 @@
   padding-inline: 8px;
   color: var(--t3);
 }
+.mapp .count {
+  margin-left: 6px;
+  font-size: 13px;
+  opacity: 0.65;
+}
+.mapp .waiting {
+  margin-left: -4px;
+}
+.mapp .size {
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--t3);
+}
+.mapp .labels .size {
+  margin-left: 8px;
+}
+.mapp .window:not([data-on~="ads"], .updated) .count,
+.mapp .window:not([data-on~="list-numbers"]) :is(.count, .waiting, .size),
+.mapp .window:not([data-on~="changelog-tab"]) .changelog {
+  display: none;
+}
+.mapp .chosen {
+  position: relative;
+  z-index: 1;
+}
+.mapp .chosen .tool {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 12px;
+}
+.mapp .tool .tip {
+  right: 0;
+  top: calc(100% + 8px);
+}
 .mapp .notice :is(.view, .quiet),
-.mapp .log,
-.mapp .crash {
+.mapp .tool {
   position: relative;
   cursor: pointer;
 }
@@ -2902,8 +3051,10 @@
 }
 .mapp .window:not([data-on~="mod-notes"]) .memo,
 .mapp .window:not([data-on~="libraries"]) .needed,
-.mapp .window:not([data-on~="update-history"]) .log,
-.mapp .window:not([data-on~="crash-finder"]) .crash,
+.mapp .window:not([data-on~="compare-instances"]) [data-for="compare-instances"],
+.mapp .window:not([data-on~="copy-logs"]) [data-for="copy-logs"],
+.mapp .window:not([data-on~="update-history"]) [data-for="update-history"],
+.mapp .window:not([data-on~="crash-finder"]) [data-for="crash-finder"],
 .mapp :is(.notice, .turns, .turn-all)[hidden] {
   display: none;
 }
@@ -2936,22 +3087,22 @@
 .mapp .glyph.as-library {
   background: #b7791f;
 }
-.mapp .as-carrot {
+.mapp .glyph.as-carrot {
   background: #d9622b;
 }
-.mapp .as-bug {
+.mapp .glyph.as-bug {
   background: #6b4fb3;
 }
-.mapp .as-compass {
+.mapp .glyph.as-compass {
   background: #2f6fae;
 }
-.mapp .as-book {
+.mapp .glyph.as-book {
   background: #8f3f4d;
 }
-.mapp .as-swords {
+.mapp .glyph.as-swords {
   background: #59636e;
 }
-.mapp .as-house {
+.mapp .glyph.as-house {
   background: #3f7f4a;
 }
 .mapp .only,
@@ -2994,7 +3145,13 @@
 .mapp .build > * {
   display: block;
 }
+.mapp .build {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
+  column-gap: 8px;
+}
 .mapp .build span {
+  grid-column: 1 / -1;
   margin-top: 2px;
   color: var(--t3);
 }
@@ -3197,7 +3354,13 @@
   height: auto;
 }
 @media (hover: hover) {
-  .mapp :is(.update-all, .turns, .cancel, .do-update, .notice .view, .quiet, .log, .crash):hover {
+  .mapp :is(.update-all, .turns, .cancel, .do-update, .notice .view, .quiet, .looks):hover {
     filter: brightness(var(--hover));
+  }
+  .mapp .tool:hover > .i {
+    filter: brightness(var(--hover));
+  }
+  .mapp .tool:hover .tip {
+    opacity: 1;
   }
 }

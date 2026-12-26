@@ -133,6 +133,8 @@ Click the Modranth button in the app (three sliders, above the settings gear). I
 
 With "Default", everything below is on except themes, Quick search and Snowfall. "Default, with ads" also leaves "Remove ads" off.
 
+Modranth speaks only English for now. Every text can be translated, and it then follows the language you picked in the Modrinth App. [Help translate](CONTRIBUTING.md#translate), you don't have to program for it.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
   <img src="docs/images/demo.webp" alt="Modranth in use, sped up: picking a theme recolors the app, Quick search finds a project, and its dependencies open as a graph">
@@ -166,6 +168,7 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 | **Dependencies** | What a project needs, can use, includes or does not work with, as a list and as a graph |
 | **More project details** | Popular modpacks that include the project, whether it is monetized, and install commands to copy |
 | **Release activity** | A small chart of the versions from the last 90 days |
+| **Changelog on project pages** | A tab with the changes of the newest versions, one below the other. When you come from an instance, it shows only the versions that fit it |
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
@@ -173,22 +176,40 @@ With "Default", everything below is on except themes, Quick search and Snowfall.
 
 ![The dependency graph of a project](docs/images/dependencies.webp)
 
-### Your instances
+### Your mods
 
 | Feature | What it does |
 |---|---|
 | **Version check for mods** | Marks mods and data packs that don't support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled and can turn them on in the same step |
-| **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. It only looks, your instance stays as it is |
+| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it |
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
 | **What changed since your version** | The update windows show the changes of every version you skipped, not only of the newest one |
-| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
 | **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
-| **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
+| **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
+| **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |
 
 ![The mod list of an instance: an update that can be undone, a mod that needs another one, libraries that may be left over, tags and notes](docs/images/instance.webp)
+
+### Your instances
+
+| Feature | What it does |
+|---|---|
+| **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. It only looks, your instance stays as it is |
+| **Compare two instances** | Shows what another instance has and this one does not, and adds it together with what it needs. Files that are not from Modrinth are only shown |
+| **Add a whole collection** | Adds the projects of a Modrinth collection to an instance, as far as they fit. Paste the link of a public one, or pick one of yours if you are signed in |
+| **Copy logs and mod lists** | Copies a log or your mod list with one click and uploads nothing. In a log, two arrows jump from error to error |
+| **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
+
+### Discover
+
+| Feature | What it does |
+|---|---|
+| **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. Good for shaders and resource packs |
+| **Discover remembers where you were** | Filters, sorting and "Hide already installed" stay when you change the tab or come back. "Back" returns to the same place in the list |
+| **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
 
 ### Your account
 
@@ -224,12 +245,17 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Libraries nobody needs** turns off or deletes the libraries you pick.
 - **Find the mod that crashes** turns mods off and on again while you search, and puts everything back at the end.
 - **Turn off and remove in Discover** turns off or removes that one project.
+- **Compare two instances** and **Add a whole collection** add the projects you choose and what they need.
+- **Unfreeze with one click** unfreezes that one project.
+- **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
 Modranth uses the app's own functions for all of it. Your notes and the history of updates stay on your computer.
 
+**What is in a copied log.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. Nothing is uploaded. Still, look over a log before you post it.
+
 **What it never touches.** Your worlds and the app's database. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too. What you type into Quick search is sent there to search. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 

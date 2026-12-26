@@ -118,6 +118,10 @@
     photo: "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
     pen: "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4\"/>",
     alert: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4M12 16h.01\"/>",
+    grid: "<path d=\"M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z\"/>",
+    lines: "<path d=\"M3 14h7v7H3zM3 3h7v7H3zM14 4h7M14 9h7M14 15h7M14 20h7\"/>",
+    compare: "<path d=\"M4 4h5v16H4zM15 4h5v16h-5zM12 2v20\"/>",
+    copylist: "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2M12 13h6M12 17h6\"/>",
     panel: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18M8 9l-2 3 2 3\"/>",
   }
 
@@ -141,10 +145,10 @@
     ['n1', 'Ten modpacks for long evenings', 'Our picks for the holidays.', 'December 11, 2026'],
   ]
   const mods = [
-    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago'],
-    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago'],
-    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago'],
-    ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago'],
+    ['r-fabric', 'Fabric API', 'modmuss50', 'Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.', ['any', 'Library', 'fabric'], '305.23M', '38.8K', '5 days ago', 'n1'],
+    ['r-sodium', 'Sodium', 'CaffeineMC', 'A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.', ['client', 'Optimization', 'fabric', 'neoforge', 'quilt'], '267.51M', '43.9K', '15 days ago', 'n0'],
+    ['r-iris', 'Iris Shaders', 'coderbot', 'A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs', ['client', 'Decoration', 'Optimization', 'fabric', 'neoforge', '+1'], '204.29M', '31.5K', '5 days ago', 'i-build'],
+    ['r-culling', 'Entity Culling', 'tr7zw', 'Using async path-tracing to hide Block-/Entities that are not visible', ['client', 'Optimization', 'fabric', 'forge', 'neoforge', '+2'], '201.77M', '18.8K', '14 days ago', 'i-deep'],
   ]
   const found = [
     ['c-create', 'Create', '29.26M'],
@@ -155,15 +159,18 @@
     ['c-aero', 'Create Aeronautics', '10.28M'],
   ]
   const content = [
-    { name: 'Acorn Lib', sign: 'library', by: 0, on: true, needed: 2, version: '2.1.4', next: '2.1.5', build: 'acorn-lib-*.jar' },
-    { name: 'Carrot Stew', sign: 'carrot', by: 1, note: 'Eats my fps', only: '26.3', version: '1.6.0+26.3', next: '1.7.1+26.4.1', build: 'carrotstew-*.jar' },
-    { name: 'Moth Lamps', sign: 'bug', by: 2, on: true, only: '26.4', version: '26.4-0.9.2', next: '26.4.1-0.9.3', build: 'mothlamps-*.jar' },
-    { name: 'Odd Compass', sign: 'compass', by: 1, needed: 1, only: '26.4', version: '3.0.0-fabric', next: '3.0.1-fabric', build: 'odd-compass-*.jar' },
-    { name: 'Page Turner', sign: 'book', by: 0, on: true, only: '26.4', version: '26.4-1.2.0', build: 'pageturner-*.jar' },
-    { name: 'Stone Duels', sign: 'swords', by: 2, only: '26.3', version: '26.3-4.2', next: '26.4.1-4.3', build: 'stoneduels-*.jar' },
-    { name: 'Warm Roofs', sign: 'house', by: 0, on: true, version: '1.0.7', next: '1.0.8', build: 'warm-roofs-*.jar' },
+    { name: 'Acorn Lib', sign: 'library', by: 0, on: true, needed: 2, size: 212, version: '2.1.4', next: '2.1.5', build: 'acorn-lib-*.jar' },
+    { name: 'Carrot Stew', sign: 'carrot', by: 1, note: 'Eats my fps', only: '26.3', size: 1400, version: '1.6.0+26.3', next: '1.7.1+26.4.1', build: 'carrotstew-*.jar' },
+    { name: 'Moth Lamps', sign: 'bug', by: 2, on: true, only: '26.4', size: 864, version: '26.4-0.9.2', next: '26.4.1-0.9.3', build: 'mothlamps-*.jar' },
+    { name: 'Odd Compass', sign: 'compass', by: 1, needed: 1, only: '26.4', size: 96, version: '3.0.0-fabric', next: '3.0.1-fabric', build: 'odd-compass-*.jar' },
+    { name: 'Page Turner', sign: 'book', by: 0, on: true, only: '26.4', size: 318, version: '26.4-1.2.0', build: 'pageturner-*.jar' },
+    { name: 'Stone Duels', sign: 'swords', by: 2, only: '26.3', size: 2100, version: '26.3-4.2', next: '26.4.1-4.3', build: 'stoneduels-*.jar' },
+    { name: 'Warm Roofs', sign: 'house', by: 0, on: true, size: 540, version: '1.0.7', next: '1.0.8', build: 'warm-roofs-*.jar' },
   ]
   const updates = content.filter((c) => c.next)
+  const counts = { Mods: content.length, 'Resource Packs': 2 }
+  const counted = (kind) => `${kind}${counts[kind] ? `<span class="count">${counts[kind]}</span>` : ''}`
+  const sized = (size) => (size < 1000 ? `${size} KB` : `${(size / 1000).toFixed(1)} MB`)
   const runs = '26.4.1'
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
   const places = { any: ['globe', 'Client or server'], both: ['both', 'Client and server'], client: ['monitor', 'Client'], own: ['monitor', 'Client-side'] }
@@ -225,8 +232,8 @@
   const discover = () => `
 <div class="page" data-page="discover">
   <div class="tabs kinds"><span>Modpacks</span><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
-  <div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
-  ${mods.map(([p, name, by, text, tags, downloads, follows, time]) => `<div class="mod">${plate}${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}
+  <div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="ghost ball looks">${icon('lines')}${icon('grid')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
+  <div class="mods">${mods.map(([p, name, by, text, tags, downloads, follows, time, shot]) => `<div class="mod">${plate}<span class="shot">${image(`${shot}.webp`)}</span>${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}</div>
 </div>`
 
   const project = () => `
@@ -241,7 +248,7 @@
     <div class="chart"><svg width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36V36H0Z"/><path class="line" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36"/></svg><span class="tip">18 releases in the last 90 days</span></div>
     <hr>
   </div>
-  <div class="pills"><b>Description</b><span>Versions</span><span>Gallery</span></div>
+  <div class="pills"><b>Description</b><span>Versions</span><span class="changelog">Changelog</span><span>Gallery</span></div>
   <div class="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>
     <p><em>By using this modpack, <a>you agree to the following disclaimers</a>.</em></p>
     <h3>Performance</h3><p>Fabulously Optimized is faster than competing game clients, thanks to <a>modern performance mods</a> like Sodium, Lithium, and others. The bundled mods have been carefully selected to be safe in your worlds and provide noticeable speed benefits on any device.</p>
@@ -251,6 +258,12 @@
 
   const glyph = (c, size) => `<span class="glyph as-${c.sign}">${icon(c.sign, size)}</span>`
   const tick = (on) => `<span class="tick ${on ? 'on' : ''}">${on ? icon('check', 18) : ''}</span>`
+  const tools = [
+    ['compare', 'compare', 'compare-instances', 'Compare: see what another instance has and this one does not'],
+    ['copylist', 'copy', 'copy-logs', 'Copy the list of what is installed'],
+    ['history', 'history', 'update-history', 'History: see what was updated and undo it'],
+    ['bug', 'crash', 'crash-finder', 'Find a crash: find the mod that crashes the game'],
+  ]
   const instance = () => `
 <div class="page" data-page="instance">
   <div class="head mini">
@@ -260,14 +273,14 @@
     <hr>
   </div>
   <div class="pills signs"><b>${icon('boxes')}Content</b><span>${icon('folder')}Files</span><span>${icon('photo')}Screenshots</span><span>${icon('play')}Quickplay</span><span>${icon('terminal')}Logs</span><span>${icon('adduser')}Share</span></div>
-  <div class="tools second"><div class="tabs"><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span></div><span class="space"></span><span class="update-all">${icon('download')}Update all</span><span class="go split">${icon('plus')}Add content<i>${icon('down')}</i></span></div>
+  <div class="tools second"><div class="tabs"><b>${counted('Mods')}</b>${['Resource Packs', 'Data Packs', 'Shaders'].map((kind) => `<span>${counted(kind)}</span>`).join('')}</div><span class="space"></span><span class="update-all">${icon('download')}Update all<span class="waiting">(${updates.length})</span></span><span class="go split">${icon('plus')}Add content<i>${icon('down')}</i></span></div>
   <div class="tools second">${field(`Search ${content.length} mods...`)}<span class="pick">${icon('az')}Name${icon('updown')}</span><span class="pick">${icon('tree')}No grouping${icon('updown')}</span><span class="ghost ball">${icon('newgroup')}</span><span class="ghost ball">${icon('refresh')}</span></div>
-  <div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span><span class="space"></span><span class="ghost small log" data-tip="history">${icon('history', 16)}History</span><span class="ghost small crash" data-tip="crash">${icon('bug', 16)}Find a crash</span></div>
+  <div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span><span class="space"></span>${tools.map(([sign, tip, of, text]) => `<span class="ghost small tool" data-tip="${tip}" data-for="${of}">${icon(sign, 16)}<span class="tip">${text}</span></span>`).join('')}</div>
   <div class="notice done" hidden>${plate}<i></i><p><b></b><span></span></p><span class="view" data-tip="history">What changed</span><span class="view undo">Undo</span><span class="quiet hide">${icon('x', 16)}</span></div>
   <div class="notice broken" hidden>${plate}<i></i><p><b>Moth Lamps</b> needs <b>Odd Compass</b>, which is turned off.</p><span class="view turn-on">Turn it on</span><span class="quiet ignore">Ignore</span></div>
   <div class="items">
-    <div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version</b><b class="acts">Actions</b><hr></div>
-    ${content.map((c) => `<div class="item">${plate}<div class="sum">${tick()}<div class="what-mod">${glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${image(`f${c.by}.png`)}<span>${friends[c.by]}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b></b><span></span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span>${icon('more')}</span></div><hr></div>`).join('')}
+    <div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version<em class="size">${sized(content.reduce((sum, c) => sum + c.size, 0))} in total</em></b><b class="acts">Actions</b><hr></div>
+    ${content.map((c) => `<div class="item">${plate}<div class="sum">${tick()}<div class="what-mod">${glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${image(`f${c.by}.png`)}<span>${friends[c.by]}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b></b><em class="size">${sized(c.size)}</em><span></span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span>${icon('more')}</span></div><hr></div>`).join('')}
     ${plate}
   </div>
 </div>`
@@ -868,13 +881,20 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.classList.toggle('updated', updated)
       content.forEach((c, n) => {
         const fresh = updated && !!c.next
-        const [version, file] = items[n].querySelector('.build').children
+        const [version, , file] = items[n].querySelector('.build').children
         version.textContent = fresh ? c.next : c.version
         file.textContent = c.build.replace('*', version.textContent)
         items[n].classList.toggle('waits', !updated && !!c.next)
         items[n].classList.toggle('fresh', fresh)
         items[n].classList.toggle('dim', !c.on && !awake.has(c.name))
       })
+    }
+    const setPictures = (next) => {
+      if (next === !!box.dataset.pictures) return
+      if (next) box.dataset.pictures = 'on'
+      else delete box.dataset.pictures
+      drop()
+      forget()
     }
     const reset = () => {
       awake.clear()
@@ -926,7 +946,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       tell()
     }
 
-    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], 'version-check': [72, 384, 600], 'mod-problems': [72, 384, 600], updates: [124, 226, 560], graph: [48, 30, 1184] }
+    const spots = { ads: [740, 462, 540], 'plus-upsell': [740, 462, 540], 'hosting-promo': [0, 60, 440], news: [760, 290, 520], dependencies: [720, 54, 560], 'quick-search': [210, 98, 860], 'version-check': [72, 384, 600], 'mod-problems': [72, 384, 600], pictures: [64, 104, 920], updates: [124, 226, 560], graph: [48, 30, 1184] }
     const aim = (to) => {
       clearTimeout(back)
       if (String(to) === String(camera)) return false
@@ -959,6 +979,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
         aim(null)
       }
       const arrive = only && look(only, only === 'quick-search' && wanted.has(only)) ? 380 : 0
+      if (!wanted.has('picture-view')) setPictures(false)
       const apply = () => {
         const before = marker && only ? boxOf(only) : null
         if (!before) frame.classList.remove('on')
@@ -1138,6 +1159,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     find('.turn-on').addEventListener('click', fix)
     find('.ignore').addEventListener('click', () => settleLine(() => (ignored = true)))
     for (const part of all('[data-tip]')) part.addEventListener('click', () => hint(part.dataset.tip))
+    find('.looks').addEventListener('click', () => {
+      setPictures(!box.dataset.pictures)
+      look(box.dataset.pictures ? 'pictures' : null)
+      hint(box.dataset.pictures ? 'pictures' : 'list')
+    })
     for (const tag of turns) tag.addEventListener('click', () => {
       const { name } = tag.dataset
       if (!chosen.delete(name)) chosen.add(name)

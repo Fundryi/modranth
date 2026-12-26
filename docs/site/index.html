@@ -59,7 +59,7 @@
       "screenshot": "https://modranth.fundryi.de/images/app.webp",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 11, Linux, macOS",
-      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Going back after an update", "Finds the mod that crashes", "Finds missing and conflicting mods"],
+      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Going back after an update", "Finds the mod that crashes", "Finds missing and conflicting mods", "Compares two instances", "Picture view in Discover"],
       "softwareRequirements": "Modrinth App",
       "downloadUrl": "https://github.com/Fundryi/modranth/releases/latest",
       "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -153,8 +153,8 @@
         <button type="button" class="key-only" id="graph-key" hidden>Show the graph</button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="activity"><span>Release activity</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-instances" data-tab="more">
-        <p class="label" id="g-instances">Your instances</p>
+      <div class="group" role="group" aria-labelledby="g-mods" data-tab="more">
+        <p class="label" id="g-mods">Your mods</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="version-check"><span>Version check</span><i></i></button>
         <button type="button" class="key-only" id="update-key" hidden>Update all</button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="mod-problems"><span>Problem check</span><i></i></button>
@@ -169,7 +169,7 @@
   </div>
 
   <div class="under pane">
-    <p>Modranth has 26 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod’s code. For your instances: a version check, a way back after an update, a check for missing mods, and a finder for the mod that crashes.</p>
+    <p>Modranth has 35 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod’s code. For your instances: a version check, a way back after an update, a check for missing mods, a finder for the mod that crashes, and a comparison of two instances. In Discover, large pictures instead of the list.</p>
     <p>The app here is a copy, drawn for this page (<a href="NOTICE.txt">credits</a>). Nothing you flip changes your computer. The real one is in <a href="demo.mp4">this film</a>, 12 seconds without sound. The extras and the color themes are based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze, a browser extension for the Modrinth website. Thank you for it.</p>
   </div>
 </div></section>
@@ -333,7 +333,7 @@
     <p class="big">Modranth loads its own code into an app that knows your login, so you should ask.</p>
     <dl class="facts">
       <div><dt>What it changes</dt><dd>On Windows and Linux the app’s own files stay as they are, and Modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app’s folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads Modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
-      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, and turn off or remove projects in Discover. The crash finder turns mods off and on again and puts everything back at the end. Your notes and the history of updates stay on your computer.</dd></div>
+      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, turn off or remove projects in Discover, add projects from a collection or from another instance, unfreeze a project, and mark an instance as a favorite. The crash finder turns mods off and on again and puts everything back at the end. Your notes and the history of updates stay on your computer. A copied log is not uploaded anywhere.</dd></div>
       <div><dt>What it never touches</dt><dd>Your worlds and the app’s database. Only two features can change something in your Modrinth account, the notification bell and “Follow and save”, and only when you click.</dd></div>
       <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new Modranth and installs it. You can switch that off. Some features load project data and pictures from Modrinth, and Quick search sends what you type there. There is no telemetry.</dd></div>
       <div><dt>What you have to trust</dt><dd>The script runs inside the app’s page, so it could reach your login. Modranth’s code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>

@@ -2,6 +2,27 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **Large pictures in Discover.** A button next to the sorting switches between the list and pictures. Every kind of project remembers its own view, so shaders can have pictures and mods the list.
+- **Discover remembers where you were.** Filters, sorting and "Hide already installed" stay when you change the tab or come back, and "Back" returns to the same place in the list.
+- **Compare two instances.** You see what another instance has and this one does not, and add it with one click, together with what it needs.
+- **Add a whole collection.** Paste the link of a Modrinth collection or pick one of yours, and everything that fits goes into your instance.
+- **Numbers in the mod list.** How many of each kind you have, how many updates wait and how big every file is. You can sort by size.
+- **Copy a log or your mod list** with one click, without uploading it. In a log, two arrows jump from error to error.
+- **A Changelog tab on project pages** shows the changes of the newest versions, one below the other.
+- **Playtime on the library cards**, and when you last played. A star puts an instance into your favorites.
+- **Unfreeze with one click.** The lock of a frozen project is a button now. A filter shows only the frozen ones, and "Update all" says how many it leaves out.
+- **Modranth can be translated.** It follows the language of the Modrinth App. Only English is there so far, [help with yours](https://github.com/Fundryi/modranth/blob/main/CONTRIBUTING.md#translate).
+- All of this is on with "Default" and "Default, with ads".
+
+### Better
+
+- The Modranth page sorts the features for your instances into three groups: "Your mods", "Your instances" and "Discover".
+- "History" and "Find a crash" above the mod list are small icons in most window sizes, because two more buttons are next to them. Point at one to read what it does.
+
 ## 1.2.0
 
 Released: 2026-12-26

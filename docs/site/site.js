@@ -18,7 +18,7 @@
     'cherry-grove': 'Cherry Grove',
   }
   const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems']
-  const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'update-history', 'libraries', 'crash-finder', 'mod-notes']
+  const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
     default: 'Default: no ads, offers, surveys or news. Most extras are on.',
@@ -41,6 +41,10 @@
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
   const pickSays = 'Pick the disabled mods to turn on after the update.'
   const hints = {
+    pictures: 'Large pictures instead of the list. The button brings it back.',
+    list: 'Back to the list.',
+    compare: 'In the app, this shows what another instance has and this one does not.',
+    copy: 'In the app, this copies the list of your mods.',
     history: 'In the app, this lists your updates and brings old versions back.',
     crash: 'In the app, this turns mods off in halves until the one that crashes is left.',
     back: 'The old versions are back.',
