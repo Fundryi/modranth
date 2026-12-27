@@ -257,7 +257,7 @@ The MCP server is off until you switch it on:
 
 **What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
-An AI can be wrong, and so can the crash reader: in a test with 38 crashes it had never seen, it named the right cause first in 30. Before you play a world you care about with changed mods, make a backup of it.
+An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it.
 
 ## Is it safe?
 
