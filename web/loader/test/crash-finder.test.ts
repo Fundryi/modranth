@@ -47,7 +47,7 @@ test('one bad mod is found wherever it is, and everything is on again', () => {
       const items = list(count)
       const search = play(items, () => isOn(items, bad))
       assert.deepEqual([search.end, titles(search)], ['found', [`Mod ${bad}`]])
-      assert.ok(search.round <= Math.max(2, Math.ceil(Math.log2(count)) + 1) + 1)
+      assert.ok(search.round <= Math.max(2, Math.ceil(Math.log2(count)) + 1) + 2)
     }
   }
 })
@@ -87,7 +87,10 @@ test('no mod is named without a crash with it and a start without it', () => {
   while (!allOn(search)) search = answer(search, false, list(4))
   search = answer(search, true, list(4))
   assert.deepEqual([search.end, search.check], [null, 'without'])
-  assert.equal(answer(search, false, list(4)).end, 'found')
+  search = answer(search, false, list(4))
+  assert.deepEqual([search.end, search.check], [null, 'with'])
+  assert.equal(answer(search, true, list(4)).end, 'found')
+  assert.equal(answer(search, false, list(4)).end, 'unclear')
 })
 
 test('one wrong answer, a second bad mod or a changed list never names an innocent mod', () => {
@@ -160,17 +163,16 @@ test('an updated copy is not mixed up with an older copy that was off', () => {
   assert.equal(find(search, [copy('a-1.jar.disabled', false), copy('a-3.jar.disabled', false)]).get(1)?.file_name, 'a-3.jar.disabled')
 })
 
-test('a search of 1.6.0, which did not note that a round crashed, ends at the right mod', () => {
-  for (let bad = 0; bad < 16; bad++) {
-    const items = list(16)
-    let search = start(items)
-    while (!search.end) {
-      apply(search, items)
-      const { seen: _, ...old } = answer(search, isOn(items, bad), items)
-      search = asSearch(JSON.parse(JSON.stringify(old)) as Search) as Search
-    }
-    assert.deepEqual([search.end, titles(search)], ['found', [`Mod ${bad}`]])
-  }
+test('a search of 1.6.0 that is not over only puts everything back', () => {
+  const items = list(8)
+  const { pack: _, ...old } = start(items)
+  apply(old as Search, items)
+  const search = asSearch(old as Search) as Search
+  assert.deepEqual(search.back, [])
+  apply(search, items)
+  assert.ok(items.every((item) => item.enabled))
+  assert.equal(asSearch({ ...old, end: 'found' } as Search)?.back, null)
+  assert.deepEqual(asSearch({ ...old, end: 'found', by: 'ai' } as Search)?.back, [])
 })
 
 test('after everything was put back, a mod the user turns off stays off', () => {

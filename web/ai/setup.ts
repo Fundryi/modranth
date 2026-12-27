@@ -2,7 +2,7 @@ import { fittingVersions } from '../modules/shared/add.ts'
 import { loadVersions, type Version } from '../modules/shared/content.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
-import { ensureNoSearch } from './bisect.ts'
+import { ensureNoSearch, ensureNotSearching } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { cutName, LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
@@ -334,11 +334,13 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const source = await readInstance(app, args)
       app.consent.check(source)
       await ensureIdle(app, source)
+      await ensureNotSearching(app, source)
       const name = readName(args.name ?? `${cutName(source.name, LONGEST_NAME - 7)} (copy)`)
       const memory = await readMemory(args)
       const answer = await makeNew(args, name, () => app.alone(source.id, async () => {
         app.consent.check(source)
         await ensureIdle(app, source)
+        await ensureNotSearching(app, source)
         return copies.begin(await readInstance(app, args), name, memory, args)
       }), null, () => app.consent.isAllowed(source.id))
       return { ...answer, state: 'working' }
@@ -419,11 +421,13 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const copying = await copies.awaitCopyOf(found.id, args)
       if (copying) return stillCopying(copying)
       await ensureIdle(app, found)
+      await ensureNotSearching(app, found)
       await app.consent.allow(found, args)
       return withCopy(found.id, args, async (isMade) => {
         ensureInTime(args)
         const instance = await readInstance(app, args)
         await ensureIdle(app, instance)
+        await ensureNotSearching(app, instance)
         if (!isLocked(instance)) {
           return { state: stateOf(await install(app, instance, true, args)).state }
         }
