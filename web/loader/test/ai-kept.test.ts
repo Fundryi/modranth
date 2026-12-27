@@ -9,7 +9,7 @@ const states = (entries: Entry[], mods: Mod[]) => locate(entries, mods).map((fou
 test('a removed mod is not mistaken for the other file of the same project', () => {
   const [old, removed] = [mod('foo', 1, false), mod('foo', 2)]
   const entries = settle(expect([], [old, removed], removed, null), [old])
-  assert.deepEqual(entries, [{ was: removed, now: null, beside: [old.file] }])
+  assert.deepEqual(entries, [{ was: removed, now: null, beside: [{ file: old.file, project: 'foo', hash: undefined }] }])
   assert.deepEqual(states(entries, [old]), ['ours'])
   assert.deepEqual(settle(expect(entries, [old], null, planned(removed)), [old, removed]), [])
 })

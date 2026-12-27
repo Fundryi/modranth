@@ -7,7 +7,7 @@ import { changeFrozen } from './freeze.ts'
 import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
 import { addPack, loadPack } from './packs.ts'
 import { adopt, asMod, entriesOf, expect, isSame, settle, USERS, write, type Mod } from './kept.ts'
-import { comesWith, mainFile, makePlan, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
+import { comesWith, mainFile, makePlan, NO_ANSWER, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
 import { fileOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 
 export interface Change {
@@ -37,23 +37,23 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
   const failed = [...blocked]
   const moved = new Map<Listed, Mod>()
 
-  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: () => Promise<unknown>, brings?: string[] | null) => {
+  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: () => Promise<unknown>, brings?: string[]) => {
     ensureInTime(args)
     const mods = items.map(asMod)
     const at = mods.findIndex((mod) => mod.file === target?.file)
     const expected = expect(adopt(entriesOf(app, id), mods), mods, mods[at] ?? null, next)
-    write(app, instance, expected.map((entry, i) => (brings !== undefined && i === expected.length - 1 ? { ...entry, brings } : entry)))
+    write(app, instance, expected.map((entry, i) => (brings && i === expected.length - 1 ? { ...entry, brings } : entry)))
     let wanted = next
     try {
       const path = await work()
       if (next && typeof path === 'string') {
         wanted = { ...next, file: fileOf(path) }
-        write(app, instance, entriesOf(app, id).map((entry) => (isSame(entry.now, next) ? { ...entry, now: wanted } : entry)))
+        write(app, instance, entriesOf(app, id).map((entry, i) => (i === expected.length - 1 ? { ...entry, now: wanted } : entry)))
       }
     } finally {
       const after = await readItems(app, instance)
       const now = after.map(asMod)
-      const entries = settle(adopt(entriesOf(app, id), now, mods), now)
+      const entries = settle(adopt(entriesOf(app, id), now), now)
       write(app, instance, entries)
       const along = now.filter((mod) => !mods.some(({ file }) => file === mod.file) && entries.some((entry) => entry.by !== undefined && entry.now?.file === mod.file))
       const isLeft = !wanted && now.some((mod) => mod.file === target?.file && isSame(mod, target))
@@ -65,13 +65,14 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     }
   }
 
-  const inPlace = async (project: string, work: () => Promise<unknown>) => {
+  const inPlace = async (project: string, work: () => Promise<string | null>): Promise<string | null> => {
     const leave = takePlace(id, project)
     if (!leave) throw new Refusal('NOT_READY', `The app is adding something to "${instance.name}" right now. Try again when that is done.`)
     let added: string[] = []
     try {
-      await work()
-      added = [project]
+      const why = await work()
+      if (!why) added = [project]
+      return why
     } finally {
       leave(added)
     }
@@ -81,7 +82,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     const { item, version, project, pack, file, place } = step
     await ensureClosed(app, instance)
     if (pack && file) {
-      const bytes = await loadPack(app, pack)
+      const bytes = await loadPack(app, pack, args)
       await ensureClosed(app, instance)
       ensureInTime(args)
       await addPack(app, instance, file, bytes)
@@ -91,33 +92,36 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     const hash = mainFile(version)?.hashes?.sha1 ?? null
     if (!item) {
       if (!project || !version) return null
-      let why: string | null = null
-      await inPlace(project, async () => {
-        why = place ? await takenWhy(readNames(app, id), place) : null
+      return inPlace(project, async () => {
+        const taken = place ? await takenWhy(readNames(app, id), place) : null
         const items = await readItems(app, instance)
-        if (items.some((one) => one.project?.id === project && (!exact || one.version?.id === version.id))) why = null
-        else if (!why) await act(step, items, null, { file: null, name: step.name, project, version: step.to, versionId: version.id, enabled: true, hash }, () => app.call('addVersion', { instanceId: id, versionId: version.id, reason: 'standalone' }))
+        const isIt = (one: Listed) => one.project?.id === project && (!exact || (one.version?.id === version.id && fileOf(one.file_path).toLowerCase() === place?.toLowerCase()))
+        if (items.some(isIt)) return null
+        if (taken) return taken
+        await act(step, items, null, { file: null, name: step.name, project, version: step.to, versionId: version.id, enabled: true, hash }, () => app.call('addVersion', { instanceId: id, versionId: version.id, reason: 'standalone' }))
+        return null
       })
-      return why
     }
     const expected = moved.get(item) ?? asMod(item)
     const find = (items: Listed[]) => {
       const same = items.filter((one) => isSame(asMod(one), expected))
-      return same.find((one) => fileOf(one.file_path) === expected.file) ?? same[0]
+      return same.find((one) => fileOf(one.file_path) === expected.file) ?? (same.length === 1 ? same[0] : undefined)
     }
     if (step.do === 'update' && version) {
-      let why: string | null = null
-      await inPlace(item.project?.id ?? '', async () => {
-        const brings = await comesWith(app, instance, await readItems(app, instance), version.id).catch(() => null)
-        why = place ? await takenWhy(readNames(app, id), place, expected.file) : null
+      return inPlace(item.project?.id ?? '', async () => {
+        const names = readNames(app, id)
+        const comes = await comesWith(app, instance, await readItems(app, instance), version.id, names).catch(() => null)
+        if (!comes) return NO_ANSWER
+        const taken = place ? await takenWhy(names, place, expected.file) : null
         await ensureClosed(app, instance)
         const items = await readItems(app, instance)
         const current = find(items)
-        why = current ? (lockedWhy(instance, current, step.do) ?? why) : USERS
-        if (why || !current) return
-        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, () => app.call('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }), brings)
+        if (!current) return USERS
+        const why = lockedWhy(instance, current, step.do) ?? taken ?? comes.why
+        if (why) return why
+        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, () => app.call('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }), comes.projects)
+        return null
       })
-      return why
     }
     const items = await readItems(app, instance)
     const current = find(items)
@@ -134,12 +138,25 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     return null
   }
 
-  const ordered = ORDER.flatMap((one) => steps.filter((step) => step.do === one))
+  const ordered: Step[] = []
+  const seen = new Set<Step>()
+  const line = (step: Step) => {
+    if (seen.has(step)) return
+    seen.add(step)
+    step.needs?.forEach(line)
+    ordered.push(step)
+  }
+  for (const one of ORDER) steps.filter((step) => step.do === one).forEach(line)
+  const undone = new Set<Step>()
   for (const [at, step] of ordered.entries()) {
     try {
-      const why = await carry(step)
-      if (why) failed.push({ name: step.name, why })
+      const need = step.needs?.find((one) => undone.has(one))
+      const why = need ? `It needs ${need.name}, which could not be added or turned on.` : await carry(step)
+      if (!why) continue
+      undone.add(step)
+      failed.push({ name: step.name, why })
     } catch (e) {
+      undone.add(step)
       const { code, message } = refusalOf(e)
       if (code === 'LOST') return { made, failed, left: ordered.slice(at).map(({ name }) => name), stopped: true }
       const stopped = STOPS.includes(code)

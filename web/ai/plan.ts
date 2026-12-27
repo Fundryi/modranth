@@ -6,6 +6,7 @@ import type { App } from './app.ts'
 import { list, type PackFile } from './files.ts'
 import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
 import { isFrozenByUs } from './freeze.ts'
+import { entriesOf } from './kept.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
 import { hasPack, packPath } from './packs.ts'
 import { readWorlds } from './worlds.ts'
@@ -32,6 +33,7 @@ export interface Step {
   version?: Version
   pack?: PackFile
   place?: string
+  needs?: Step[]
 }
 
 export interface Blocked {
@@ -58,6 +60,7 @@ const ACTS: readonly unknown[] = ['on', 'off', 'add', 'update', 'remove', 'freez
 const ALL = '*'
 const DATAPACK = 'datapack'
 const PACK_TYPES: Record<string, string> = { shaderpack: 'shader' }
+const NO_PROJECT: Omit<Project, 'id'> = { slug: '', title: '', description: '', project_type: 'mod' }
 const FOLDERS: Record<string, string> = { resourcepack: 'resourcepacks', shader: 'shaderpacks' }
 const SHADERS = 'shaderpacks/'
 export const SHARED_PACKS = 'The app shares the resource packs of the user between his instances, so it would get into the others too. Only the user can add it.'
@@ -119,19 +122,37 @@ export async function takenWhy(names: Names, place: string, from: string | null 
   return null
 }
 
-export async function comesWith(app: App, instance: AppInstance, items: Listed[], version: string): Promise<string[]> {
+const placeOf = (type: string, version: Version) => `${FOLDERS[type] ?? 'mods'}/${mainFile(version)?.filename}`
+
+const isShared = async (app: App, instance: AppInstance, type: string) => type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))
+
+const readKinds = async (app: App, ids: string[]) => new Map((ids.length ? await app.api().publicApi.getMany<Project>('/v2/projects', ids) : []).map((project) => [project.id, project]))
+
+const cannotCome = async (app: App, instance: AppInstance, type: string): Promise<string | null> =>
+  type === DATAPACK ? 'It is a data pack and goes into one world, so add it by itself first.' : type === 'modpack' ? 'A modpack cannot be added to an instance.' : (await isShared(app, instance, type)) ? SHARED_PACKS : null
+
+export async function comesWith(app: App, instance: AppInstance, items: Listed[], version: string, names: Names): Promise<{ projects: string[]; why: string | null }> {
   const api = app.api()
   const absent = new Set<string>()
+  let why: string | null = null
   for (let front = [version]; front.length; ) {
     const { needs, versions } = await loadNeeds(api, front.map((id) => ({ version: { id } }) as Item))
     if (!versions.has(front[0] ?? '')) throw new Refusal('APP_ERROR', 'Modrinth does not know this version.')
     const next = [...needs.values()].flat().filter(({ project, type }) => type === 'required' && !absent.has(project) && !items.some((item) => item.project?.id === project))
     for (const { project } of next) absent.add(project)
-    const open = next.filter((need) => !need.version).map(({ project }) => ({ project, type: 'mod' }))
-    const newest = await fittingVersions(api, open, { gameVersion: instance.game_version, loader: instance.loader })
-    front = [...next.flatMap((need) => need.version ?? []), ...[...newest.values()].map(({ id }) => id)]
+    const projects = await readKinds(app, next.map(({ project }) => project))
+    const typeFor = (id: string) => kindOf(projects.get(id) ?? { ...NO_PROJECT, id })
+    const newest = await fittingVersions(api, next.filter((need) => !need.version).map(({ project }) => ({ project, type: typeFor(project) })), { gameVersion: instance.game_version, loader: instance.loader })
+    const pinned = await loadVersions(api, next.flatMap((need) => need.version ?? []))
+    const coming = [...newest.values(), ...pinned.values()]
+    for (const one of coming) {
+      const type = typeFor(one.project_id)
+      const found = (await cannotCome(app, instance, type)) ?? (await takenWhy(names, placeOf(type, one)))
+      if (found) why ??= `It needs ${projects.get(one.project_id)?.title ?? one.project_id}. ${found}`
+    }
+    front = coming.map(({ id }) => id)
   }
-  return [...absent]
+  return { projects: [...absent], why }
 }
 
 export async function makePlan(app: App, instance: AppInstance, items: Listed[], wishes: Wish[]): Promise<Plan> {
@@ -145,7 +166,8 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   const newer = new Map<Listed, string>()
   const names = readNames(app, instance.id)
   const places = new Set<string>()
-  const leaving = new Set(wishes.flatMap((wish) => (wish.do === 'remove' ? [fileOf(wish.file ?? '').toLowerCase()] : [])))
+  const leaving = new Set<string>()
+  const returning = new Set(entriesOf(app, instance.id).flatMap(({ was, now }) => (was?.file && was.file !== now?.file ? [was.file.toLowerCase()] : [])))
   const placeFor = async (folder: string, version: Version, from: string | null = null): Promise<{ place: string } | string> => {
     const name = mainFile(version)?.filename
     if (!name) return `Modrinth does not say which file version ${version.version_number} has.`
@@ -162,7 +184,10 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const why = item.hash ? lostWhy(version, item.hash) : 'The app does not say which file it is'
     if (why) return `${why}, so nobody could bring it back. It can be turned off instead.`
     const name = otherName(version, item.file_path)
-    return name ? { because: `If it is put back, its file has the name ${name}.` } : {}
+    if (!name) return {}
+    const place = `${item.file_path.split('/')[0]}/${name}`
+    if ((await takenWhy(names, place)) || returning.has(place.toLowerCase())) return `Put back would bring it back as ${place}, and another file has that name. It can be turned off instead.`
+    return { because: `If it is put back, its file has the name ${name}.` }
   }
   const byFile = new Map(items.map((item) => [fileOf(item.file_path), item]))
   const active = (item: Listed) => will.get(item) ?? item.enabled
@@ -214,6 +239,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       const back = await wayBack(item)
       if (typeof back === 'string') return back
       will.set(item, false)
+      leaving.add(fileOf(item.file_path).toLowerCase())
       steps.push({ ...step, to: null, ...back })
     } else if (wish.do === 'freeze') {
       if (item.locked) return 'It is frozen already.'
@@ -252,8 +278,6 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return null
   }
 
-  const isShared = async (type: string) => type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))
-
   const add = async (wish: Wish): Promise<string | null> => {
     const project = await readProject(app, wish.project ?? '')
     if (!project) return 'There is no such project on Modrinth.'
@@ -266,7 +290,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const version = wish.version ? await versionFor(wish.version, id, type) : ((await fittingVersions(api, [{ project: id, type }], target)).get(id) ?? `It has no version for ${here(type)}.`)
     if (typeof version === 'string') return version
     if (type === DATAPACK) return addToWorld(wish, name, version)
-    if (await isShared(type)) return SHARED_PACKS
+    if (await isShared(app, instance, type)) return SHARED_PACKS
     const clash = await clashOf(id, version.id)
     if (clash) return clash
     const found = await placeFor(FOLDERS[type] ?? 'mods', version)
@@ -301,85 +325,120 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? ''), why })
   }
 
-  const askedFor = async (parent: string, name: string, pin: string, there: string | null | undefined) => {
+  const failed = new Map<Step, string>()
+  const needing = (step: Step, need: Step | undefined) => {
+    if (need && need !== step && !step.needs?.includes(need)) step.needs = [...(step.needs ?? []), need]
+  }
+  const askedFor = async (step: Step, name: string, pin: string, there: string | null | undefined) => {
     const wanted = (await loadVersions(api, [pin])).get(pin)?.version_number ?? pin
-    const step = steps.find((one) => one.name === parent && one.do !== 'off' && one.do !== 'remove')
-    if (step) step.because = [step.because, `It asks for version ${wanted} of ${name}, not ${there ?? 'the one that is there'}.`].filter(Boolean).join(' ')
+    step.because = [step.because, `It asks for version ${wanted} of ${name}, not ${there ?? 'the one that is there'}.`].filter(Boolean).join(' ')
   }
 
   let front = steps.flatMap((step) => {
     const version = step.version?.id ?? step.item?.version?.id
     const update = step.do === 'update'
-    return version && !step.pack && (step.do === 'add' || step.do === 'on' || update) ? [{ version, name: step.name, update, runs: !update || (!!step.item && active(step.item)) }] : []
+    return version && !step.pack && (step.do === 'add' || step.do === 'on' || update) ? [{ version, step, update, runs: !update || (!!step.item && active(step.item)) }] : []
   })
-  const missed = new Set<string>()
+  const wished = new Set(steps)
+  const missed = new Map<string, string>()
   while (front.length) {
     const known = await needsOf(front.map(({ version }) => version))
     if (!known) break
     const next: typeof front = []
-    const absent = new Map<string, { parent: string; pin: string | null }>()
-    for (const { version, name, update, runs } of front) {
+    const absent = new Map<string, { parents: Step[]; pin: string | null }>()
+    for (const { version, step, update, runs } of front) {
       const needs = known.get(version) ?? []
       for (const project of new Set(needs.flatMap((need) => (need.type === 'required' ? [need.project] : [])))) {
-        if (missed.has(project)) continue
+        const lost = missed.get(project)
+        if (lost) {
+          failed.set(step, lost)
+          continue
+        }
         const planned = [...coming].find(([id]) => standsFor(id, project))
         if (planned) {
           const pin = planned[0] === project && otherPin(needs, project, planned[1].id)
-          if (pin) await askedFor(name, steps.find((step) => step.project === project)?.name ?? project, pin, planned[1].version_number)
+          const need = steps.find((one) => one.do === 'add' && one.project === planned[0])
+          needing(step, need)
+          if (pin) await askedFor(step, need?.name ?? project, pin, planned[1].version_number)
           continue
         }
         const pin = otherPin(needs, project, undefined)
         const before = absent.get(project)
         if (before) {
           before.pin ??= pin
-          if (pin && before.pin !== pin) await askedFor(name, `the project "${project}"`, pin, `the one ${before.parent} asks for`)
+          before.parents.push(step)
+          if (pin && before.pin !== pin) await askedFor(step, `the project "${project}"`, pin, `the one ${before.parents[0]?.name} asks for`)
           continue
         }
         const found = items.filter((item) => has(item, project))
         const appAdds = update && instance.loader !== 'quilt' && !found.some((item) => item.project?.id === project)
         if (!found.length || appAdds) {
-          absent.set(project, { parent: name, pin })
+          absent.set(project, { parents: [step], pin })
           continue
         }
         const there = found.find((item) => item.project?.id === project)
         const other = there && otherPin(needs, project, newer.get(there) ?? there.version?.id)
-        if (other) await askedFor(name, nameOf(there), other, newer.has(there) ? steps.find((step) => step.item === there)?.to : versionOf(there))
+        if (other) await askedFor(step, nameOf(there), other, newer.has(there) ? steps.find((one) => one.item === there)?.to : versionOf(there))
+        if (runs) needing(step, steps.find((one) => one.do === 'on' && !!one.item && found.includes(one.item)))
         if (!runs || found.some((item) => active(item) || will.has(item))) continue
         const off = found.find((item) => !lockedWhy(instance, item, 'on'))
         if (off) {
           will.set(off, true)
-          steps.push({ do: 'on', name: nameOf(off), file: off.file_path, from: versionOf(off), to: versionOf(off), because: `${name} needs it.`, item: off })
-          if (off.version) next.push({ version: off.version.id, name: nameOf(off), update: false, runs: true })
-        } else blocked.push({ name: listNames(found), why: `${name} needs it, but it is turned off. ${lockedWhy(instance, found[0] as Listed, 'on')}` })
+          const on: Step = { do: 'on', name: nameOf(off), file: off.file_path, from: versionOf(off), to: versionOf(off), because: `${step.name} needs it.`, item: off }
+          steps.push(on)
+          needing(step, on)
+          if (off.version) next.push({ version: off.version.id, step: on, update: false, runs: true })
+        } else failed.set(step, `It needs ${listNames(found)}, which is turned off. ${lockedWhy(instance, found[0] as Listed, 'on')}`)
       }
     }
     if (absent.size) {
       const ownOf = (project: string) => (absent.get(project)?.pin ? undefined : quiltOwn(instance.loader, project))
       const ids = [...absent.keys()].flatMap((project) => [project, ownOf(project) ?? []].flat())
-      const projects = new Map((await api.publicApi.getMany<Project>('/v2/projects', ids)).map((project) => [project.id, project]))
-      const kind = (project: string) => projects.get(project)?.project_type ?? 'mod'
+      const projects = await readKinds(app, ids)
+      const kind = (project: string) => kindOf(projects.get(project) ?? { ...NO_PROJECT, id: project })
       const versions = await fittingVersions(api, ids.map((project) => ({ project, type: kind(project) })), target)
       await needsOf([...versions.values()].map(({ id }) => id))
-      for (const [asked, { parent, pin }] of absent) {
+      for (const [asked, { parents, pin }] of absent) {
         const own = ownOf(asked)
         const project = own && versions.has(own) ? own : asked
         const name = projects.get(project)?.title ?? project
-        if (coming.has(project)) continue
+        if (coming.has(project)) {
+          for (const parent of parents) needing(parent, steps.find((one) => one.do === 'add' && one.project === project))
+          continue
+        }
         const version = pin ? await versionFor(pin, project, kind(project)) : (versions.get(project) ?? `It has no version for ${here(kind(project))}.`)
-        const why = typeof version === 'string' ? version : (await isShared(kind(project))) ? SHARED_PACKS : await clashOf(project, version.id)
+        const why = typeof version === 'string' ? version : ((await cannotCome(app, instance, kind(project))) ?? (await clashOf(project, version.id)))
         const found = why || typeof version === 'string' ? why : await placeFor(FOLDERS[kind(project)] ?? 'mods', version)
         if (typeof version === 'string' || typeof found !== 'object' || !found) {
-          missed.add(asked)
-          blocked.push({ name, why: `${parent} needs it. ${found}` })
+          const lost = `It needs ${name}. ${found}`
+          missed.set(asked, lost)
+          for (const parent of parents) failed.set(parent, lost)
           continue
         }
         coming.set(project, version)
-        steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, because: `${parent} needs it.`, project, version, ...found })
-        next.push({ version: version.id, name, update: false, runs: true })
+        const step: Step = { do: 'add', name, file: null, from: null, to: version.version_number, because: `${parents[0]?.name} needs it.`, project, version, ...found }
+        steps.push(step)
+        for (const parent of parents) needing(parent, step)
+        next.push({ version: version.id, step, update: false, runs: true })
       }
     }
     front = next
   }
+
+  for (let grows = true; grows; ) {
+    grows = false
+    for (const step of steps) {
+      const need = failed.has(step) ? undefined : step.needs?.find((one) => failed.has(one))
+      if (!need) continue
+      failed.set(step, `It needs ${need.name}, which is not possible. ${failed.get(need)}`)
+      grows = true
+    }
+  }
+  blocked.push(...[...failed].filter(([step]) => wished.has(step)).map(([{ name }, why]) => ({ name, why })))
+  const kept = new Set(steps.filter((step) => wished.has(step) && !failed.has(step)))
+  for (const step of kept) for (const need of step.needs ?? []) kept.add(need)
+  for (const { item } of steps.filter((step) => !kept.has(step))) if (item) will.delete(item)
+  steps.splice(0, steps.length, ...steps.filter((step) => kept.has(step)))
 
   const going = steps.filter((step) => step.do === 'off' || step.do === 'remove')
   if (going.length) {

@@ -4,7 +4,7 @@ import { changeOptions, changeText, decodeFile, list, listInside, MOST_KEPT, OPT
 import { jsonError } from './json.ts'
 import { ensureFree, ensureInTime, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
-import { linesOf, OPTIONS, withCustomPreset } from './options.ts'
+import { linesOf, OPTIONS, withCustomPreset, withVersion } from './options.ts'
 import { hiddenAlready, hideFile, hideText } from './private.ts'
 import { REPLACED } from './secrets.ts'
 import { nameWithoutServers, NO_SERVERS, readServers, type Servers } from './servers.ts'
@@ -226,8 +226,8 @@ export const configHands = (app: App): Record<string, Hand> => ({
       const servers = await readOpenServers(app, instance.id, file)
       const now = await readText(app, instance.id, file, MOST_KEPT)
       const { next: asked, lines } = carryOut(app, file, now, wish, servers)
-      const next = file === OPTIONS && asked !== null ? withCustomPreset(asked, now, instance.game_version) : asked
-      if (file === OPTIONS && now !== null && next !== null && linesOf(next).has('version') && linesOf(next).get('version') !== linesOf(now).get('version')) throw new Refusal('REFUSED', 'The line "version" belongs to the game. Leave it as it is.')
+      const next = file === OPTIONS && asked !== null ? withVersion(withCustomPreset(asked, now, instance.game_version), now) : asked
+      if (file === OPTIONS && asked !== null && linesOf(asked).get('version') !== linesOf(now).get('version')) throw new Refusal('REFUSED', 'The line "version" belongs to the game. Leave it as it is.')
       if (asked !== null && next !== null && next !== asked) lines.push(...diff(asked, next))
       if (next !== null && new TextEncoder().encode(next).length > MOST_KEPT) throw new Refusal('REFUSED', `The file would be larger than ${MOST_KEPT / 1024} KB.`)
       const [kind = '', errorIn = null] = CHECKED.find(([ending]) => file.toLowerCase().endsWith(`.${ending}`)) ?? []

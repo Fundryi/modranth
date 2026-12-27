@@ -14,12 +14,14 @@ export interface Mod {
   hash?: string | null
 }
 
+type Twin = Pick<Mod, 'file' | 'project' | 'hash'>
+
 export interface Entry {
   was: Mod | null
   now: Mod | null
   or?: Mod | null
-  beside?: string[]
-  brings?: string[] | null
+  beside?: Array<Twin | string>
+  brings?: string[]
   by?: string | null
 }
 
@@ -32,6 +34,8 @@ export interface Value {
   job?: string
   pack?: string | null
   shared?: boolean
+  left?: string | null
+  before?: { was: string | null; left: string | null }
 }
 
 export type Values = Record<string, Value>
@@ -43,10 +47,13 @@ interface Kept {
 }
 
 export const OPTION = 'option:'
+export const OPTIONS_NOTE = 'options'
 const KEY = 'kept.ai.'
 export const USERS = 'The user has changed it since, so it is left as it is.'
 
 export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled, hash: item.hash ?? null })
+
+const asTwin = ({ file, project, hash }: Mod): Twin => ({ file, project, hash })
 
 const sameProject = (a: Mod, b: Mod) => a.project !== null && a.project === b.project
 
@@ -59,33 +66,48 @@ export function stateOf({ was, now, or }: Entry, mod: Mod | null): State {
   return isSame(mod, now) || (or !== undefined && isSame(mod, or)) ? 'ours' : 'users'
 }
 
+const twinOf = (one: Mod): ((other: Mod | Twin) => boolean) => (other) => (!!one.hash && one.hash === other.hash) || (one.project !== null && one.project === other.project)
+
+const besideOf = (entry: Entry): Twin[] => (entry.beside ?? []).map((one) => (typeof one === 'string' ? { file: one, project: (entry.was ?? entry.now)?.project ?? null, hash: null } : one))
+
 export function locate(entries: Entry[], mods: Mod[]): Array<Mod | null> {
   const free = new Set(mods)
-  const take = (test: (mod: Mod) => boolean): Mod | null => {
-    const mod = [...free].find(test) ?? null
-    if (mod) free.delete(mod)
-    return mod
-  }
+  const found = entries.map((): Mod | null => null)
+  const files = new Set(mods.map(({ file }) => file))
   const known = ({ was, now, or }: Entry) => [now, or, was].filter((mod) => !!mod)
-  const byFile = entries.map((entry) => known(entry).reduce<Mod | null>((found, { file }) => found ?? (file ? take((mod) => mod.file === file) : null), null))
-  return entries.map((entry, i) => {
-    const own = (mod: Mod) => !entry.beside?.includes(mod.file ?? '') && known(entry).some((one) => sameProject(one, mod))
-    return byFile[i] ?? take((mod) => !!mod.hash && !entry.beside?.includes(mod.file ?? '') && known(entry).some((one) => one.hash === mod.hash)) ?? take((mod) => own(mod) && mod.versionId === entry.now?.versionId) ?? take(own)
-  })
+  const each = (pick: (entry: Entry) => Mod | undefined) => {
+    for (const [i, entry] of entries.entries()) {
+      const mod = found[i] ? undefined : pick(entry)
+      if (!mod) continue
+      found[i] = mod
+      free.delete(mod)
+    }
+  }
+  const isElsewhere = (entry: Entry, file: string | null) => files.has(file) || entries.some((one, i) => one !== entry && found[i] && known(one).some((mod) => mod.file === file))
+  const strange = (entry: Entry, test: (mod: Mod | Twin) => boolean): Mod | undefined => {
+    const beside = besideOf(entry).filter((one) => test({ ...one, hash: one.hash ?? entry.was?.hash ?? null }))
+    const all = [...free].filter((mod) => test(mod) && !beside.some(({ file }) => file === mod.file))
+    return all.length > beside.filter(({ file }) => !isElsewhere(entry, file)).length ? all[0] : undefined
+  }
+  for (const part of ['now', 'or', 'was'] as const) each((entry) => (entry[part]?.file ? [...free].find((mod) => mod.file === entry[part]?.file) : undefined))
+  each((entry) => strange(entry, (mod) => !!mod.hash && known(entry).some((one) => one.hash === mod.hash)))
+  each((entry) => (entry.now?.versionId ? strange(entry, (mod) => 'versionId' in mod ? mod.versionId === entry.now?.versionId : mod.project === entry.now?.project) : undefined))
+  each((entry) => strange(entry, (mod) => mod.project !== null && known(entry).some((one) => one.project === mod.project)))
+  return found
 }
 
 export function expect(entries: Entry[], mods: Mod[], target: Mod | null, next: Mod | null): Entry[] {
   const found = locate(entries, mods)
   const gone = entries.filter(({ was }, i) => !target && !found[i] && was && next && sameProject(was, next))
-  const at = target ? found.indexOf(target) : entries.indexOf(gone.find(({ was }) => was?.versionId === next?.versionId) ?? gone[0] as Entry)
+  const at = target ? found.indexOf(target) : entries.indexOf(gone.find(({ was }) => was && next && isSameContent(was, next)) ?? gone[0] as Entry)
   const before = entries[at]
   const ours = before && stateOf(before, target) === 'ours'
   const subject = target ?? next
-  const beside = mods.flatMap((mod) => (mod !== target && mod.file && subject && sameProject(mod, subject) ? [mod.file] : []))
+  const beside = mods.flatMap((mod) => (mod !== target && mod.file && subject && twinOf(subject)(mod) ? [asTwin(mod)] : []))
   return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }), ...(ours && before.by !== undefined && { by: before.by }) }]
 }
 
-export function adopt(entries: Entry[], mods: Mod[], before?: Mod[]): Entry[] {
+export function adopt(entries: Entry[], mods: Mod[]): Entry[] {
   const found = locate(entries, mods)
   const free = new Set(mods.filter((mod) => !found.includes(mod)))
   return entries.flatMap((entry, i): Entry[] => {
@@ -93,7 +115,7 @@ export function adopt(entries: Entry[], mods: Mod[], before?: Mod[]): Entry[] {
     const mod = found[i]
     if (brings === undefined || !entry.now || !mod || !isSameContent(mod, entry.now)) return [entry]
     const by = entry.now.project
-    const along = [...free].filter(({ file, project }) => (brings ? !!project && brings.includes(project) : before && !before.some((one) => one.file === file)))
+    const along = [...free].filter(({ project }) => !!project && brings.includes(project))
     for (const one of along) free.delete(one)
     return [rest, ...along.map((one) => ({ was: null, now: one, by }))]
   })
@@ -107,8 +129,9 @@ export function settle(entries: Entry[], mods: Mod[]): Entry[] {
     const mod = found[i] ?? null
     const { was, now, or, beside: _, ...rest } = entry
     const subject = was ?? now
-    const twins = found.flatMap((one, at) => (back[at] && one?.file && subject && sameProject(one, subject) ? [one.file] : []))
-    const beside = [...new Set([...(entry.beside ?? []), ...twins])]
+    const known = besideOf(entry)
+    const twins = found.flatMap((one, at) => (back[at] && one?.file && subject && twinOf(subject)(one) && !known.some(({ file }) => file === one.file) ? [asTwin(one)] : []))
+    const beside = [...known, ...twins]
     return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod } : { now, ...(or !== undefined && { or }) }), ...(beside.length && { beside }), ...rest }]
   })
 }
