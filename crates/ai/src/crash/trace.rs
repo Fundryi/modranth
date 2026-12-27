@@ -104,6 +104,7 @@ const MISSING: [&str; 6] = [
     "IncompatibleClassChangeError",
 ];
 const LONGEST: usize = 400;
+const LONGEST_MESSAGE: usize = 6;
 const MOST_TRACES: usize = 50;
 const MOST_MARKED: usize = 3;
 
@@ -120,6 +121,8 @@ struct Parts {
     mixin: Regex,
     jar: Regex,
     marked: Regex,
+    changer: Regex,
+    config: Regex,
 }
 
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
@@ -129,6 +132,8 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
         marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
+        changer: Regex::new(r"\bfrom mod ([A-Za-z0-9_-]+)").ok()?,
+        config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?)\b").ok()?,
     })
 });
 
@@ -148,9 +153,13 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         starts
             .into_iter()
             .rev()
+            .chain(traces(&text.body).last())
             .map(|start| blocks(text, start))
             .find(|blocks| blocks.iter().any(|block| !block.frames.is_empty()))?
     };
+    if let Some(cause) = mixin(text, &blocks, who) {
+        return Some(cause);
+    }
 
     let real = blocks.iter().filter(|block| !block.frames.is_empty());
     let traced: Vec<&Block> = match real.clone().filter(|block| !block.suppressed).count() {
@@ -272,6 +281,59 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         fix,
         proof: vec![text.proof(error_at), text.proof(at)],
     })
+}
+
+fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
+    let parts = PARTS.as_ref()?;
+    let (block, message) = blocks
+        .iter()
+        .rev()
+        .filter(|block| block.head.starts_with("org.spongepowered.asm.mixin."))
+        .map(|block| (block, message(text, block)))
+        .find(|(_, message)| {
+            [&parts.changer, &parts.config]
+                .iter()
+                .any(|find| find.is_match(message))
+        })?;
+    let part = |find: &Regex| Some(find.captures(&message)?.get(1)?.as_str().to_owned());
+    let by_id = part(&parts.changer).and_then(|id| who.named(None, Some(&id), None));
+    let sure = if by_id.is_some() {
+        Sure::High
+    } else {
+        Sure::Medium
+    };
+    let named = by_id.or_else(|| part(&parts.config).and_then(|config| who.by_config(&config)))?;
+    let lost = blocks
+        .iter()
+        .rev()
+        .find(|block| is_missing(block.head))
+        .and_then(|block| lost(block.head));
+    let lacks = lost.map_or_else(String::new, |lost| {
+        format!(" It looks for {}, which is not there.", short(lost, 100))
+    });
+    let name = &named.name;
+    Some(Cause {
+        id: "mixin-failed".to_owned(),
+        what: format!(
+            "{name} could not change the game the way it wants to; it does not fit this version of the game or another mod.{lacks}"
+        ),
+        sure,
+        fix: format!("Install another version of {name} or turn it off."),
+        mods: vec![named],
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        proof: vec![text.proof(block.at)],
+    })
+}
+
+fn message(text: &Text, block: &Block) -> String {
+    text.body[block.at..]
+        .lines()
+        .take_while(|line| !line.trim_start().starts_with("at "))
+        .take(LONGEST_MESSAGE)
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who) -> Option<Cause> {
