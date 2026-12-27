@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::run::{Goal, shows};
@@ -13,19 +14,27 @@ pub const TRIES_TO_JOIN: &str = "Connecting to ";
 const IN_LEVEL: [&str; 2] = ["-- Affected level --", "Player Count: 1 /"];
 const ON_SERVER: &str = "Non-integrated multiplayer server";
 const WORLD_SINCE: [u32; 2] = [1, 20];
-const DAY: u64 = 24 * 60 * 60;
+const HOUR: u64 = 60 * 60;
+const DAY: u64 = 24 * HOUR;
+const GAP: u64 = 60;
+const OUT_OF_ORDER: u64 = 5;
+const LEAVES: [&str; 4] = [
+    "Stopping singleplayer server",
+    "Stopping integrated server",
+    "Stopping integrated minecraft server",
+    "Client disconnected with reason",
+];
+const LEAVES_AT_END: [&str; 2] = ["]: Stopping server", "]: Stopping!"];
+const CHAT: &str = "[CHAT]";
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum Place {
-    Start,
-    World {
-        folder: Option<String>,
-        after: Option<u64>,
-        too_old: Option<String>,
-    },
-    Server {
-        after: Option<u64>,
-    },
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Place {
+    goal: Goal,
+    name: Option<String>,
+    last_played: Option<String>,
+    after: Option<u64>,
+    too_old: Option<String>,
+    cause: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,14 +43,18 @@ pub enum Tested {
     Unknown,
     Elsewhere,
     TooShort,
+    Unsure,
 }
 
 #[derive(Default)]
 pub struct Way {
     goal: Option<Goal>,
     is_inside: bool,
-    since: Option<u64>,
+    has_left: bool,
+    visits: u32,
     last: Option<u64>,
+    span: Option<u64>,
+    played: u64,
 }
 
 impl Way {
@@ -54,7 +67,9 @@ impl Way {
 
     pub fn see(&mut self, line: &str) {
         let now = clock(line);
-        self.last = now.or(self.last);
+        if let Some(now) = now {
+            self.pass(now);
+        }
         let begins = if line.contains(OPENS_WORLD) {
             Some(Goal::World)
         } else if line.contains(TRIES_TO_JOIN) {
@@ -63,14 +78,38 @@ impl Way {
             None
         };
         if begins.is_some() {
-            (self.goal, self.is_inside, self.since) = (begins, false, None);
+            *self = Self {
+                goal: begins,
+                visits: self.visits + 1,
+                last: self.last,
+                ..Self::default()
+            };
         }
-        if shows(line, Goal::World)
-            || (self.goal == Some(Goal::Server) && shows(line, Goal::Server))
-        {
+        let enters = shows(line, Goal::World)
+            || (self.goal == Some(Goal::Server) && shows(line, Goal::Server));
+        if enters && !self.is_inside && !self.has_left {
             self.goal = self.goal.or(Some(Goal::World));
             self.is_inside = true;
-            self.since = self.since.or(now);
+            self.span = now.map(|_| 0);
+        } else if self.is_inside && leaves(line) {
+            self.is_inside = false;
+            self.has_left = true;
+        }
+    }
+
+    fn pass(&mut self, now: u64) {
+        let passed = self.last.map(|last| passed(last, now));
+        if self.is_inside
+            && let Some(passed) = passed
+        {
+            self.span = self.span.zip(passed).map(|(span, passed)| span + passed);
+            self.played += passed.filter(|passed| *passed <= GAP).unwrap_or(0);
+        }
+        let is_late = self
+            .last
+            .is_some_and(|last| now < last && last - now <= OUT_OF_ORDER);
+        if !is_late {
+            self.last = Some(now);
         }
     }
 
@@ -78,13 +117,42 @@ impl Way {
         self.goal.filter(|_| self.is_inside)
     }
 
+    pub fn been(&self) -> Option<Goal> {
+        self.goal.filter(|_| self.is_inside || self.has_left)
+    }
+
+    pub fn visits(&self) -> u32 {
+        self.visits
+    }
+
     pub fn seconds(&self) -> Option<u64> {
-        let (since, last) = self.since.zip(self.last)?;
-        Some((last + DAY - since) % DAY)
+        self.span
+    }
+
+    pub fn played(&self) -> u64 {
+        self.played
+    }
+}
+
+fn leaves(line: &str) -> bool {
+    let line = line.trim_end();
+    !line.contains(CHAT)
+        && (LEAVES.iter().any(|sign| line.contains(sign))
+            || LEAVES_AT_END.iter().any(|sign| line.ends_with(sign)))
+}
+
+fn passed(last: u64, now: u64) -> Option<u64> {
+    if now >= last {
+        Some(now - last)
+    } else if last - now <= OUT_OF_ORDER {
+        Some(0)
+    } else {
+        (last >= DAY - HOUR && now < HOUR).then(|| now + DAY - last)
     }
 }
 
 static LAST: Mutex<BTreeMap<String, Place>> = Mutex::new(BTreeMap::new());
+static TURNS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 pub fn last(instance: &Value) -> Option<Place> {
     let known = LAST.lock().ok()?;
@@ -103,43 +171,96 @@ pub fn forget(instance: &Value) {
     }
 }
 
-pub fn learn(call: &Call, instance: &Value, evidence: &Evidence, tested: Option<Place>) -> Place {
-    let place = match read(&files_of_run(evidence)) {
-        Some((Goal::Server, after)) => Place::Server { after },
-        Some((_, after)) => Place::World {
-            folder: newest_world(call, instance),
+pub fn turn(instance: &Value) -> Option<String> {
+    let known = TURNS.lock().ok()?;
+    known.get(text(instance, "id")).cloned()
+}
+
+pub fn keep_search(instance: &Value, search: &Value) {
+    if let Ok(mut known) = TURNS.lock() {
+        known.insert(
+            text(instance, "id").to_owned(),
+            text(search, "turn").to_owned(),
+        );
+    }
+    let searched: Option<Place> = serde_json::from_value(search["place"].clone()).ok();
+    match (searched, last(instance)) {
+        (Some(searched), last) => {
+            let later = last.and_then(|last| kept(Some(searched.clone()), &last, true));
+            keep(instance, later.unwrap_or(searched));
+        }
+        (None, _) => forget(instance),
+    }
+}
+
+pub fn learn(
+    call: &Call,
+    instance: &Value,
+    evidence: &Evidence,
+    tested: Option<Place>,
+    cause: Option<String>,
+    is_searching: bool,
+) -> Place {
+    let mut place = match read(&files_of_run(evidence)) {
+        Some((goal, after)) => Place {
             after,
-            too_old: Some(text(instance, "minecraft"))
-                .filter(|minecraft| !opens_worlds(minecraft))
-                .map(str::to_owned),
+            ..Place::of(goal)
         },
-        None => Place::Start,
-    };
-    let place = place.with(tested);
-    if let Some(kept) = kept(last(instance), &place) {
+        None => Place::of(Goal::Menu),
+    }
+    .with(tested);
+    place.cause = cause;
+    if place.goal == Goal::World {
+        place.too_old = Some(text(instance, "minecraft"))
+            .filter(|minecraft| !opens_worlds(minecraft))
+            .map(str::to_owned);
+        if place.name.is_none() {
+            place.last_played = newest_world(call, instance);
+        }
+    }
+    if let Some(kept) = kept(last(instance), &place, is_searching) {
         keep(instance, kept);
     }
     place
 }
 
-fn kept(before: Option<Place>, now: &Place) -> Option<Place> {
-    match before {
-        Some(before) if now.is_start() && !before.is_start() => None,
-        Some(before) if before.goal() == now.goal() => {
-            Some(now.clone().at(before.after().max(now.after())))
-        }
-        _ => Some(now.clone()),
+fn kept(before: Option<Place>, now: &Place, is_searching: bool) -> Option<Place> {
+    let Some(before) = before else {
+        return (!is_searching).then(|| now.clone());
+    };
+    let after = before.after.max(now.after);
+    if is_searching {
+        return before.is_same_crash(now).then(|| Place {
+            after,
+            name: before.name.clone().or_else(|| now.name.clone()),
+            ..before
+        });
     }
+    if now.is_start() && !before.is_start() {
+        return None;
+    }
+    if !before.is_same_place(now) {
+        return Some(now.clone());
+    }
+    Some(Place {
+        after,
+        name: now.name.clone().or(before.name),
+        ..now.clone()
+    })
 }
 
 pub fn went(evidence: &Evidence) -> (Goal, u64) {
-    let files = files_of_run(evidence);
+    let way = way_of(&files_of_run(evidence));
+    way.been()
+        .map_or((Goal::Menu, 0), |goal| (goal, way.played()))
+}
+
+fn way_of(files: &[&LogFile]) -> Way {
     let mut way = Way::default();
-    for line in log_of(&files).iter().flat_map(|log| log.text.lines()) {
+    for line in log_of(files).iter().flat_map(|log| log.text.lines()) {
         way.see(line);
     }
-    way.inside()
-        .map_or((Goal::Menu, 0), |goal| (goal, way.seconds().unwrap_or(0)))
+    way
 }
 
 fn log_of<'a>(files: &[&'a LogFile]) -> Option<&'a LogFile> {
@@ -149,12 +270,9 @@ fn log_of<'a>(files: &[&'a LogFile]) -> Option<&'a LogFile> {
 }
 
 fn read(files: &[&LogFile]) -> Option<(Goal, Option<u64>)> {
-    let mut way = Way::default();
-    for line in log_of(files).iter().flat_map(|log| log.text.lines()) {
-        way.see(line);
-    }
+    let way = way_of(files);
     match way.goal {
-        Some(Goal::World) if !way.is_inside => return Some((Goal::World, Some(0))),
+        Some(Goal::World) if way.been().is_none() => return Some((Goal::World, Some(0))),
         Some(goal) => return Some((goal, way.seconds())),
         None => {}
     }
@@ -204,118 +322,157 @@ pub fn test_unknown() -> String {
     "launch_and_watch close=true, the way it crashed (world=, server= or neither)".to_owned()
 }
 
-pub fn tested(place: Option<&Place>, reached: Goal, seconds: u64) -> Tested {
+pub fn tested(place: Option<&Place>, reached: Goal, name: Option<&str>, seconds: u64) -> Tested {
     let Some(place) = place else {
         return Tested::Unknown;
     };
     if place.is_start() {
         return Tested::Yes;
     }
-    if place.goal() != reached {
+    if place.goal != reached {
         return Tested::Elsewhere;
     }
-    match place.after() {
-        Some(after) if after <= seconds => Tested::Yes,
-        _ => Tested::TooShort,
+    if place.after.is_none_or(|after| after > seconds) {
+        return Tested::TooShort;
+    }
+    if name.is_some() && place.name.as_deref() == name {
+        Tested::Yes
+    } else {
+        Tested::Unsure
     }
 }
 
 impl Place {
-    pub fn is_start(&self) -> bool {
-        matches!(self, Place::Start)
+    fn of(goal: Goal) -> Self {
+        Self {
+            goal,
+            name: None,
+            last_played: None,
+            after: None,
+            too_old: None,
+            cause: None,
+        }
     }
 
-    fn goal(&self) -> Goal {
-        match self {
-            Place::Start => Goal::Menu,
-            Place::World { .. } => Goal::World,
-            Place::Server { .. } => Goal::Server,
+    pub fn tested_at(goal: Goal, name: &str, after: Option<u64>) -> Self {
+        Self {
+            name: Some(name.to_owned()),
+            after,
+            ..Self::of(goal)
         }
+    }
+
+    pub fn is_start(&self) -> bool {
+        self.goal == Goal::Menu
     }
 
     pub fn after(&self) -> Option<u64> {
-        match self {
-            Place::Start => None,
-            Place::World { after, .. } | Place::Server { after } => *after,
-        }
+        self.after
     }
 
-    fn at(mut self, time: Option<u64>) -> Self {
-        if let Place::World { after, .. } | Place::Server { after } = &mut self {
-            *after = time;
-        }
-        self
+    fn is_same_place(&self, other: &Place) -> bool {
+        self.goal == other.goal
+            && (self.name.is_none() || other.name.is_none() || self.name == other.name)
+    }
+
+    pub fn is_same_crash(&self, other: &Place) -> bool {
+        let is_same_stage = match (self.after, other.after) {
+            (Some(0), Some(late)) | (Some(late), Some(0)) => late <= WATCHED,
+            _ => true,
+        };
+        self.is_same_place(other) && is_same_stage && self.cause == other.cause
     }
 
     fn with(self, tested: Option<Place>) -> Self {
         match tested {
             Some(tested) if self.is_start() => tested,
-            Some(tested) if self.goal() == tested.goal() => {
-                let after = self.after().or(tested.after());
-                tested.at(after)
-            }
+            Some(tested) if self.goal == tested.goal => Self {
+                after: self.after.or(tested.after),
+                name: tested.name,
+                ..self
+            },
             _ => self,
         }
     }
 
     pub fn name(&self) -> Option<String> {
-        let (place, enters) = match self {
-            Place::Start => return None,
-            Place::World { .. } => ("world", "while it opened"),
-            Place::Server { .. } => ("server", "while joining"),
+        let (place, enters) = match self.goal {
+            Goal::Menu => return None,
+            Goal::World => ("world", "while it opened"),
+            Goal::Server => ("server", "while joining"),
         };
-        Some(match self.after() {
+        Some(match self.after {
             Some(0) => format!("{place}, {enters}"),
             Some(after) => format!("{place}, after {}", time(after)),
             None => place.to_owned(),
         })
     }
 
+    pub fn crash(&self) -> String {
+        format!(
+            "{}{} ({})",
+            self.name().unwrap_or_else(|| "at the start".to_owned()),
+            self.name
+                .as_ref()
+                .map_or_else(String::new, |name| format!(", in \"{name}\"")),
+            self.cause.as_deref().unwrap_or("no known cause")
+        )
+    }
+
+    fn ask_which(&self) -> String {
+        format!(
+            "ask the user which world it was{}",
+            self.last_played
+                .as_ref()
+                .map_or_else(String::new, |world| format!(", last played is \"{world}\""))
+        )
+    }
+
     pub fn test(&self) -> String {
-        match self {
-            Place::Start => "launch_and_watch close=true (with world= or server= if the user says that it crashes there)".to_owned(),
-            Place::Server { .. } => {
+        match (self.goal, &self.name, &self.too_old) {
+            (Goal::Menu, ..) => "launch_and_watch close=true (with world= or server= if the user says that it crashes there)".to_owned(),
+            (Goal::Server, Some(name), _) => format!(
+                "launch_and_watch server=\"{name}\" close=true (the menu proves nothing here)"
+            ),
+            (Goal::Server, None, _) => {
                 "launch_and_watch server=<name from inspect_instance> close=true (the menu proves nothing here)".to_owned()
             }
-            Place::World {
-                too_old: Some(minecraft),
-                ..
-            } => format!(
+            (Goal::World, _, Some(minecraft)) => format!(
                 "launch_and_watch without close, and ask the user to open the world and play as before (Minecraft {minecraft} cannot be started into a world, and the menu proves nothing here)"
             ),
-            Place::World { folder, .. } => format!(
-                "launch_and_watch world=\"{}\" close=true (the menu proves nothing here)",
-                folder
-                    .as_deref()
-                    .unwrap_or("<folder from inspect_instance>")
+            (Goal::World, Some(name), None) => format!(
+                "launch_and_watch world=\"{name}\" close=true (the menu proves nothing here)"
+            ),
+            (Goal::World, None, None) => format!(
+                "launch_and_watch world=<folder from inspect_instance> close=true (the menu proves nothing here; {})",
+                self.ask_which()
             ),
         }
     }
 
     pub fn save_first(&self) -> String {
-        match self {
-            Place::World { folder, .. } => format!(
-                "First save the world: manage_instance do=backup_world world=\"{}\". ",
-                folder
-                    .as_deref()
-                    .unwrap_or("<folder from inspect_instance>")
+        match (self.goal, &self.name) {
+            (Goal::World, Some(name)) => {
+                format!("First save the world: manage_instance do=backup_world world=\"{name}\". ")
+            }
+            (Goal::World, None) => format!(
+                "First {}, and save it: manage_instance do=backup_world world=<folder from inspect_instance>. ",
+                self.ask_which()
             ),
             _ => String::new(),
         }
     }
 
     pub fn untested(&self) -> String {
-        match self {
-            Place::Start
-            | Place::World {
-                too_old: Some(_), ..
-            } => String::new(),
-            _ => self.too_short(),
+        if self.is_start() || self.too_old.is_some() {
+            String::new()
+        } else {
+            self.too_short()
         }
     }
 
     pub fn too_short(&self) -> String {
-        match self.after() {
+        match self.after {
             Some(after) if after <= WATCHED => String::new(),
             Some(after) => format!(
                 " It crashed after {}, the test watches {WATCHED} seconds: ask the user to play that long, or say that this is not tested.",
@@ -327,21 +484,41 @@ impl Place {
         }
     }
 
-    pub fn play_on(&self) -> String {
-        const THEN: &str =
-            "ask the user to play on and then to close the game, then launch_and_watch go_on=true.";
-        self.after().map_or_else(
-            || {
-                format!(
-                    "This round is not decided yet: the logs do not show how late it crashed. Ask the user. If the game ran longer than that now: bisect_crash step=\"worked\". Else {THEN}"
-                )
-            },
-            |after| {
-                format!(
-                    "This round is not decided yet: it crashed after {}. So {THEN}",
-                    time(after)
-                )
-            },
+    fn where_it_was(&self) -> String {
+        let (place, or_copy) = if self.goal == Goal::Server {
+            ("on the server", "")
+        } else {
+            ("in the world", " or in a copy of it")
+        };
+        self.name.as_ref().map_or_else(
+            || format!("{place} where it crashed{or_copy}"),
+            |name| format!("{place} \"{name}\"{or_copy}"),
+        )
+    }
+
+    pub fn only_the_same(&self) -> String {
+        format!(
+            "It ran long enough, but only a test {} counts. Ask the user if you do not know whether this was one.",
+            self.where_it_was()
+        )
+    }
+
+    pub fn play_on(&self, is_open: bool, seconds: u64) -> String {
+        let late = self.after.map_or_else(
+            || "the logs do not show how late it crashed".to_owned(),
+            |after| format!("it crashed after {}", time(after)),
+        );
+        if is_open {
+            return format!(
+                "This round is not decided yet: {late}. Ask the user to play {} for longer than that and then to close the game, then launch_and_watch go_on=true.",
+                self.where_it_was()
+            );
+        }
+        format!(
+            "This round is not decided yet: {late}, and the log shows only {} of play. Ask the user how long he really played {}. Longer than it took to crash: bisect_crash step=\"worked\". Else play the same round again: {}.",
+            time(seconds),
+            self.where_it_was(),
+            self.test()
         )
     }
 }
@@ -368,12 +545,18 @@ mod tests {
         ))
     }
 
-    fn world(after: Option<u64>) -> Place {
-        Place::World {
-            folder: None,
+    fn world(name: Option<&str>, after: Option<u64>) -> Place {
+        Place {
+            name: name.map(str::to_owned),
             after,
-            too_old: None,
+            ..Place::of(Goal::World)
         }
+    }
+
+    fn played(text: &str) -> (Option<Goal>, Option<u64>, u64) {
+        let mut way = Way::default();
+        text.lines().for_each(|line| way.see(line));
+        (way.been(), way.seconds(), way.played())
     }
 
     #[test]
@@ -426,19 +609,79 @@ mod tests {
     }
 
     #[test]
-    fn a_start_counts_only_where_and_as_long_as_it_crashed() {
-        let late = world(Some(240));
-        assert_eq!(tested(Some(&late), Goal::Menu, 15), Tested::Elsewhere);
-        assert_eq!(tested(Some(&late), Goal::Server, 900), Tested::Elsewhere);
-        assert_eq!(tested(Some(&late), Goal::World, 15), Tested::TooShort);
-        assert_eq!(tested(Some(&late), Goal::World, 240), Tested::Yes);
+    fn only_time_in_the_world_counts_as_played() {
+        const JOIN: &str = "[Server thread/INFO]: Steve joined the game";
+        let of = |join: &str, rest: &str| played(&format!("[{join}] {JOIN}\n{rest}"));
+        let in_world = Some(Goal::World);
         assert_eq!(
-            tested(Some(&world(None)), Goal::World, 15),
+            of(
+                "12:00:10",
+                "[12:00:15] [Render thread/INFO]: [CHAT] ]: Stopping server\n[12:00:20] [Server thread/INFO]: Stopping server\n[12:04:10] [Render thread/INFO]: Stopping!"
+            ),
+            (in_world, Some(10), 10)
+        );
+        assert_eq!(
+            of("12:00:00", "[12:00:02] [a/INFO]: b\n[12:05:02] [a/INFO]: b"),
+            (in_world, Some(302), 2)
+        );
+        assert_eq!(
+            of("02:59:55", "[02:00:10] [a/INFO]: b\n[02:00:20] [a/INFO]: b"),
+            (in_world, None, 10)
+        );
+        assert_eq!(
+            of("12:00:01", "[12:00:00] [a/INFO]: b\n[12:00:11] [a/INFO]: b"),
+            (in_world, Some(10), 10)
+        );
+        assert_eq!(
+            of("23:59:50", "[00:00:10] [a/INFO]: b"),
+            (in_world, Some(20), 20)
+        );
+    }
+
+    #[test]
+    fn a_start_counts_only_where_and_as_long_as_it_crashed() {
+        let late = world(Some("A"), Some(240));
+        let of =
+            |place: &Place, reached, name, seconds| tested(Some(place), reached, name, seconds);
+        assert_eq!(of(&late, Goal::Menu, None, 15), Tested::Elsewhere);
+        assert_eq!(of(&late, Goal::Server, Some("A"), 900), Tested::Elsewhere);
+        assert_eq!(of(&late, Goal::World, Some("A"), 15), Tested::TooShort);
+        assert_eq!(of(&late, Goal::World, Some("A"), 240), Tested::Yes);
+        assert_eq!(of(&late, Goal::World, Some("B"), 240), Tested::Unsure);
+        assert_eq!(of(&late, Goal::World, None, 240), Tested::Unsure);
+        let unknown = world(None, Some(9));
+        assert_eq!(of(&unknown, Goal::World, Some("A"), 15), Tested::Unsure);
+        assert_eq!(
+            of(&world(Some("A"), None), Goal::World, Some("A"), 15),
             Tested::TooShort
         );
-        assert_eq!(tested(Some(&Place::Start), Goal::Menu, 15), Tested::Yes);
-        assert_eq!(tested(None, Goal::Menu, 15), Tested::Unknown);
-        assert_eq!(kept(Some(late.clone()), &Place::Start), None);
-        assert_eq!(kept(Some(late.clone()), &world(Some(9))), Some(late));
+        let start = Place::of(Goal::Menu);
+        assert_eq!(of(&start, Goal::Menu, None, 15), Tested::Yes);
+        assert_eq!(tested(None, Goal::Menu, None, 15), Tested::Unknown);
+        assert_eq!(kept(Some(late.clone()), &start, false), None);
+        assert_eq!(
+            kept(Some(late.clone()), &unknown, false),
+            Some(late.clone())
+        );
+        assert_eq!(
+            kept(Some(late.clone()), &world(Some("B"), Some(9)), true),
+            None
+        );
+        assert_eq!(kept(None, &late, true), None);
+    }
+
+    #[test]
+    fn another_crash_is_not_the_one_that_is_searched() {
+        let late = world(Some("A"), Some(240));
+        let memory = Place {
+            cause: Some("out-of-memory".to_owned()),
+            ..late.clone()
+        };
+        assert!(late.is_same_crash(&world(None, Some(30))));
+        assert!(late.is_same_crash(&world(Some("A"), None)));
+        assert!(!late.is_same_crash(&world(Some("A"), Some(0))));
+        assert!(!late.is_same_crash(&world(Some("B"), Some(240))));
+        assert!(!late.is_same_crash(&memory));
+        assert!(!late.is_same_crash(&Place::of(Goal::Menu)));
     }
 }

@@ -4,12 +4,13 @@ import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, miss
 
 interface Mod {
   file_name: string
+  project_type: string
   enabled: boolean
   project?: { id: string; title: string }
   needs: string[]
 }
 
-const mod = (id: number, needs: number[] = [], enabled = true): Mod => ({ file_name: `m${id}.jar${enabled ? '' : '.disabled'}`, enabled, project: { id: `p${id}`, title: `Mod ${id}` }, needs: needs.map((n) => `p${n}`) })
+const mod = (id: number, needs: number[] = [], enabled = true): Mod => ({ file_name: `m${id}.jar${enabled ? '' : '.disabled'}`, project_type: 'mod', enabled, project: { id: `p${id}`, title: `Mod ${id}` }, needs: needs.map((n) => `p${n}`) })
 const list = (count: number, needs: (i: number) => number[] = () => []) => Array.from({ length: count }, (_, i) => mod(i, needs(i)))
 const start = (items: Mod[]) => begin(items, (item, other) => !!other.project && item.needs.includes(other.project.id))
 const apply = (search: Search, items: Mod[]) => {
@@ -46,7 +47,7 @@ test('one bad mod is found wherever it is, and everything is on again', () => {
       const items = list(count)
       const search = play(items, () => isOn(items, bad))
       assert.deepEqual([search.end, titles(search)], ['found', [`Mod ${bad}`]])
-      assert.ok(search.round <= Math.max(2, Math.ceil(Math.log2(count)) + 1))
+      assert.ok(search.round <= Math.max(2, Math.ceil(Math.log2(count)) + 1) + 1)
     }
   }
 })
@@ -84,7 +85,42 @@ test('no mod is named without a crash with it and a start without it', () => {
 
   let search = start(list(4))
   while (!allOn(search)) search = answer(search, false, list(4))
-  assert.equal(answer(search, true, list(4)).end, 'found')
+  search = answer(search, true, list(4))
+  assert.deepEqual([search.end, search.check], [null, 'without'])
+  assert.equal(answer(search, false, list(4)).end, 'found')
+})
+
+test('one wrong answer, a second bad mod or a changed list never names an innocent mod', () => {
+  const needs = (i: number) => (i > 3 ? [i % 4] : [])
+  for (let bad = 0; bad < 16; bad++) {
+    for (let wrong = 1; wrong < 6; wrong++) {
+      const items = list(16, needs)
+      let round = 0
+      const search = play(items, () => (++round === wrong) !== isOn(items, bad))
+      if (search.end === 'found') assert.deepEqual(titles(search), [`Mod ${bad}`])
+    }
+    const more = list(16)
+    const added = play(more, () => isOn(more, bad) || isOn(more, 30), (round) => {
+      if (round === 2) more.push(mod(30))
+    })
+    if (added.end === 'found') assert.deepEqual(titles(added), [`Mod ${bad}`])
+    const items = list(16)
+    const search = play(items, () => isOn(items, bad), (round) => {
+      const at = items.findIndex((item) => item.project?.id === `p${bad}`)
+      if (round === 2 && at >= 0) items.splice(at, 1)
+    })
+    assert.notEqual(search.end, 'found')
+  }
+  const items = list(16)
+  assert.equal(play(items, () => isOn(items, 2) || isOn(items, 9)).end, 'unclear')
+})
+
+test('a resource pack with the name of a mod is not touched', () => {
+  const items = list(4)
+  const search = start(items)
+  const pack = { ...mod(3), project_type: 'resourcepack', enabled: false }
+  assert.deepEqual(changes({ ...search, back: [] }, [...items, pack]), { on: [], off: [] })
+  assert.equal(find(search, [...items, pack]).get(3), items[3])
 })
 
 test('with all mods off, a library stays on for a mod that cannot be turned off', () => {

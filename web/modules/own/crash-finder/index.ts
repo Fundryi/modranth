@@ -2,7 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, roundsOf, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, CHECKS, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, roundsOf, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
@@ -126,7 +126,8 @@ const content: StrategyHooks = {
       const now = current()
       if (!now) return
       const { wrong, gone } = scan(now)
-      if (!wrong && !(gone.length && now.search.isDone)) save(now.id, gone.length ? { ...now.search, isDone: true } : null)
+      if (wrong || (gone.length && now.search.isDone)) return
+      if (gone.length || (!save(now.id, null) && !now.search.isDone)) save(now.id, { ...now.search, isDone: true })
     }
     api.onDomChange(settle)
     api.onStored(SEARCHES, () => {
@@ -144,12 +145,15 @@ const content: StrategyHooks = {
     const view = (now: Running) => {
       const { id, manager, search } = now
       const { wrong, gone } = scan(now)
-      const kind = search.back ? (wrong ? 'not back' : 'gone') : search.end ? search.end : wrong ? 'wrong' : 'round'
+      const kind = search.back ? (wrong ? 'not back' : 'back') : search.end ? search.end : wrong ? 'wrong' : 'round'
       return { kind, switching: isSwitching(id), busy: !!manager.busy?.value, runs: gameRuns(), lost: gone.length }
     }
 
     const line = notice(api, page, 'crash-finder', {
-      shown: () => !!current(),
+      shown() {
+        const now = current()
+        return !!now && !(now.search.isDone && !scan(now).gone.length)
+      },
       key() {
         const now = current()
         return now ? `${JSON.stringify(view(now))} ${now.id} ${now.search.round} ${unsaved}` : ''
@@ -197,18 +201,20 @@ const content: StrategyHooks = {
           head.append(el(document, 'span', { text: strings.round({ round: search.round, about }) }))
           element.append(bar)
         }
+        const ends: Record<string, string> = { none: strings.none, never: strings.never, unclear: strings.unclear, changed: strings.changedInSearch }
         const quiet = state.switching ? strings.switching : state.runs ? (state.kind === 'round' ? strings.running : strings.runningEnd) : unsaved ? strings.notSaved : null
 
         if (state.kind === 'round' || (state.kind === 'wrong' && state.switching)) {
           const off = search.suspects.filter((i) => !search.on.includes(i)).length
-          say(`${allOn(search) ? strings.allOn : allOff(search) ? strings.noneOn : leftText(search.suspects.length, started, off)} ${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
+          const what = search.check === 'without' ? strings.check({ count: started - search.on.length }) : search.check ? strings.checkAgain : allOn(search) ? strings.allOn : allOff(search) ? strings.noneOn : leftText(search.suspects.length, started, off)
+          say(`${what} ${search.changed && !search.check ? `${strings.modsChanged} ` : ''}${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
           buttons(...(search.by === 'ai' ? [] : [button(strings.crashes, reply(true)), button(strings.works, reply(false))]), stop())
         } else if (state.kind === 'wrong') {
           say(quiet ?? strings.notSwitched)
           buttons(button(strings.again, act(({ search }) => search), 'main'), stop())
-        } else if (state.kind === 'not back' || state.kind === 'gone') {
+        } else if (state.kind === 'not back' || state.kind === 'back') {
           const names = gone.map((mod) => mod.title)
-          if (state.kind === 'gone' && !state.switching && names.length) {
+          if (state.kind === 'back' && !state.switching && names.length) {
             say(strings.gone({ mods: few(names) }))
             const done = button(strings.done, () => {
               save(id, null)
@@ -234,7 +240,7 @@ const content: StrategyHooks = {
           if (more.length) say(more.join(' '))
           buttons(button(others.length ? strings.putBackWithout({ count: suspects.length }) : strings.putBackWithoutOne({ mod: only }), putBack((found) => [...found.suspects, ...dependents(found)]), 'main'), button(strings.putBack, putBack()))
         } else {
-          say(`${state.kind === 'none' ? strings.none : state.kind === 'never' ? strings.never : strings.allGone} ${quiet ?? ''}`.trim())
+          say(`${ends[state.kind] ?? strings.allGone} ${quiet ?? ''}`.trim())
           buttons(button(strings.putBack, putBack(), 'main'))
         }
         report.round = search.round
@@ -257,7 +263,7 @@ const content: StrategyHooks = {
       const unknown = mods.filter((item) => !item.version).length
       opened.body.append(
         el(document, 'div', { class: 'modranth-crash-finder-how' }, [
-          el(document, 'p', { text: strings.how({ rounds: roundsFor(mods.length) }) }),
+          el(document, 'p', { text: strings.how({ rounds: roundsFor(mods.length) + CHECKS }) }),
           el(document, 'div', { class: 'modranth-line' }, [el(document, 'span', { class: 'modranth-dot' }), el(document, 'b', { text: strings.world })]),
           ...(unknown ? [el(document, 'p', { text: strings.unknown({ count: unknown }) })] : []),
         ]),
