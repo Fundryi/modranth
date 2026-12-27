@@ -15,15 +15,28 @@ export interface Needs {
 }
 
 const FABRIC_API = 'P7dR8mSH'
-export const LOADER_APIS = [FABRIC_API, 'qvIfYCYJ', 'Aqlf1Shp']
+const QUILT_FABRIC_API = 'qvIfYCYJ'
+const FABRIC_KOTLIN = 'Ha28R6CL'
+const QUILT_KOTLIN = 'lwVhp9o5'
+export const LOADER_APIS = [FABRIC_API, QUILT_FABRIC_API, 'Aqlf1Shp']
+const QUILT_OWN: Record<string, string> = { [FABRIC_API]: QUILT_FABRIC_API, [FABRIC_KOTLIN]: QUILT_KOTLIN }
 const STANDS_FOR: Record<string, string[]> = {
-  qvIfYCYJ: [FABRIC_API],
+  [QUILT_FABRIC_API]: [FABRIC_API],
   Aqlf1Shp: [FABRIC_API],
-  lwVhp9o5: ['Ha28R6CL'],
+  [QUILT_KOTLIN]: [FABRIC_KOTLIN],
   sk9rgfiA: ['AANobbMI'],
 }
 
-export const has = (item: Item, project: string): boolean => !!item.project && (item.project.id === project || !!STANDS_FOR[item.project.id]?.includes(project))
+export const standsFor = (one: string, project: string): boolean => one === project || !!STANDS_FOR[one]?.includes(project)
+
+export const has = (item: Item, project: string): boolean => !!item.project && standsFor(item.project.id, project)
+
+export const quiltOwn = (loader: string, project: string): string | undefined => (loader === 'quilt' ? QUILT_OWN[project] : undefined)
+
+export const otherPin = (needs: Need[], project: string, version: string | undefined): string | null => {
+  const about = needs.filter((need) => need.type === 'required' && need.project === project)
+  return about.some((need) => !need.version || need.version === version) ? null : (about[0]?.version ?? null)
+}
 
 export const clashes = (needs: Need[], project: string, version: string | undefined): boolean => {
   const about = needs.filter((need) => need.project === project)

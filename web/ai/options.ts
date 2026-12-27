@@ -41,7 +41,7 @@ export function setLines(text: string, wanted: Map<string, string | null>): stri
 
 export function withVersion(next: string, now: string | null): string {
   const version = now === null ? ABOVE_EVERY_VERSION : linesOf(now).get(VERSION)
-  return version === undefined || linesOf(next).has(VERSION) ? next : setLines(next, new Map([[VERSION, version]]))
+  return version === undefined || (now === null && linesOf(next).has(VERSION)) ? next : setLines(next, new Map([[VERSION, version]]))
 }
 
 export const isEmpty = (text: string): boolean => [...linesOf(text).keys()].every((key) => key === VERSION)

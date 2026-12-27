@@ -56,9 +56,15 @@ const running = new Map<string, { project: string; done: Promise<string[]> }>()
 
 export const addingNow = (instance: string) => running.get(instance)
 
-export function addAlone<T>(instance: string, project: string, work: Promise<T>): Promise<T> {
-  running.set(instance, { project, done: work.then(() => [project], () => []).finally(() => running.delete(instance)) })
-  return work
+export function takePlace(instance: string, project: string): ((added?: string[]) => void) | null {
+  if (running.has(instance)) return null
+  let tell = (_: string[]) => {}
+  const place = { project, done: new Promise<string[]>((resolve) => { tell = resolve }) }
+  running.set(instance, place)
+  return (added = []) => {
+    if (running.get(instance) === place) running.delete(instance)
+    tell(added)
+  }
 }
 
 async function install(api: ReadyApi, instance: string, { project, type, version }: Job): Promise<string[]> {
@@ -93,14 +99,17 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
     for (let other = running.get(instance); other; other = running.get(instance)) for (const id of await other.done) added.add(id)
     if (hooks.stopped()) break
     const { project } = job
-    if (!added.has(project)) {
-      const work = install(api, instance, job)
-      running.set(instance, { project, done: work.catch(() => []).finally(() => running.delete(instance)) })
-      hooks.changed(project, 'adding')
+    const leave = added.has(project) ? null : takePlace(instance, project)
+    if (leave) {
+      let installed: string[] = []
       try {
-        for (const id of await work) added.add(id)
+        hooks.changed(project, 'adding')
+        installed = await install(api, instance, job)
+        for (const id of installed) added.add(id)
       } catch (e) {
         hooks.changed(project, 'failed', e)
+      } finally {
+        leave(installed)
       }
     }
     jobs.shift()
