@@ -16,6 +16,7 @@ What changed for people who use Modranth, newest version first.
 ### Better
 
 - **"Put back" covers more.** It also brings back settings files, the name, the memory, and the Minecraft, loader or modpack version. What you or the game changed since then stays.
+- **Passwords stay hidden.** In settings files, Modranth replaces the passwords, keys and tokens it recognizes before an AI sees them. In logs it also replaces the address of a server you joined.
 - **A question for new instances.** The app asks you once before an AI makes, copies or installs any.
 - **"Skip the permission question"** is the new name of the option to not be asked. The overview tells you when it is on.
 
