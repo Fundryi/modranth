@@ -3,24 +3,36 @@ import { addingNow } from '../modules/shared/add.ts'
 import { FINDER, holdSwitches, SEARCHES } from '../modules/shared/crash-search.ts'
 import { Refusal } from './api.ts'
 import { sleep, type App } from './app.ts'
+import { installingIds } from './jobs.ts'
 import { nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
 
 export type Do = 'on' | 'off' | 'add' | 'update' | 'remove'
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
-const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
+export const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
 
 export async function ensureClosed(app: App, { id, name }: AppInstance): Promise<void> {
   if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in "${name}" is starting. Close it first.`)
   if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in "${name}" is running. Close it first.`)
 }
 
-export async function ensureFree(app: App, instance: AppInstance): Promise<void> {
+const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
+
+export async function ensureIdle(app: App, instance: AppInstance): Promise<void> {
   const { id, name } = instance
-  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked the mods of "${name}".`)
-  if (instance.install_stage !== 'installed' || addingNow(id)) throw new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
+  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked "${name}".`)
+  if (addingNow(id) || (await installingIds(app)).has(id)) throw isBusy(name)
   await ensureClosed(app, instance)
+}
+
+export async function ensureFree(app: App, instance: AppInstance): Promise<void> {
+  if (instance.install_stage !== 'installed') throw isBusy(instance.name)
+  await ensureIdle(app, instance)
+}
+
+export async function sharesWithOthers(app: App, instance: AppInstance, what: 'game_options' | 'resource_packs'): Promise<boolean> {
+  return !!instance.synced_options?.[what] && !!(await app.call<Partial<Record<typeof what, boolean>>>('shared'))[what]
 }
 
 export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string | null {

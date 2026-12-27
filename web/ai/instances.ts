@@ -1,6 +1,7 @@
 import type { Item } from '../modules/shared/content.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
+import { installingIds } from './jobs.ts'
 
 interface Link {
   type: string
@@ -24,6 +25,7 @@ export interface AppInstance {
   launch_blocked?: boolean
   content_locked?: boolean
   memory?: { maximum: number } | null
+  synced_options?: { game_options?: boolean; resource_packs?: boolean } | null
 }
 
 export interface Listed extends Item {
@@ -70,7 +72,7 @@ async function packNames(app: App, all: AppInstance[]): Promise<Map<string, stri
   return new Map(projects.map(({ id, title }) => [id, title]))
 }
 
-function describe(instance: AppInstance, running: Set<string>, packs: Map<string, string>) {
+function describe(instance: AppInstance, running: Set<string>, packs: Map<string, string>, installing: Set<string>) {
   const { link } = instance
   return {
     id: instance.id,
@@ -80,6 +82,7 @@ function describe(instance: AppInstance, running: Set<string>, packs: Map<string
     loaderVersion: instance.loader_version ?? null,
     ready: canStart(instance),
     running: running.has(instance.id),
+    ...(installing.has(instance.id) && { installing: true }),
     lastPlayed: instance.last_played ?? null,
     modpack: packs.get(packOf(link) ?? '') ?? link?.name ?? (packOf(link) || link?.type === 'imported_modpack' ? instance.name : null),
   }
@@ -103,24 +106,25 @@ export const describeMod = (item: Listed) => ({
 
 export async function inspect(app: App, args: Args) {
   const instance = await readInstance(app, args)
-  const [items, running, packs, java, memory] = await Promise.all([
+  const [items, running, packs, java, memory, installing] = await Promise.all([
     readItems(app, instance),
     runningIds(app),
     packNames(app, [instance]),
     app.call<{ version?: string } | null>('java', { instanceId: instance.id }).catch(() => null),
     instance.memory ?? app.call<{ memory?: { maximum: number } }>('settings').then((settings) => settings.memory),
+    installingIds(app).catch(() => new Set<string>()),
   ])
   return {
-    instance: { ...describe(instance, running, packs), memory: memory?.maximum ?? null, java: java?.version ?? null },
+    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, java: java?.version ?? null },
     mods: items.map(describeMod),
   }
 }
 
 export const instanceHands = (app: App): Record<string, Hand> => ({
   async instances() {
-    const [all, running] = await Promise.all([app.call<AppInstance[]>('instances'), runningIds(app)])
+    const [all, running, installing] = await Promise.all([app.call<AppInstance[]>('instances'), runningIds(app), installingIds(app).catch(() => new Set<string>())])
     const packs = await packNames(app, all)
-    return { instances: all.map((instance) => describe(instance, running, packs)) }
+    return { instances: all.map((instance) => describe(instance, running, packs, installing)) }
   },
   async instance(args) {
     const { instance, mods } = await inspect(app, args)

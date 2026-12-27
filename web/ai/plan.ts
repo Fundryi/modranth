@@ -3,14 +3,19 @@ import { loadVersions, type Item, type Version } from '../modules/shared/content
 import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal } from './api.ts'
 import type { App } from './app.ts'
-import { listNames, lockedWhy, type Do } from './guards.ts'
+import { packPath, packSize, type PackFile } from './files.ts'
+import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
+import { readWorlds } from './worlds.ts'
 
 export interface Wish {
   do: Do
   file?: string
   project?: string
   version?: string
+  type?: string
+  world?: string
+  all?: boolean
 }
 
 export interface Step {
@@ -23,6 +28,7 @@ export interface Step {
   item?: Listed
   project?: string
   version?: Version
+  pack?: PackFile
 }
 
 export interface Blocked {
@@ -40,28 +46,35 @@ export interface Project {
   id: string
   slug: string
   title: string
+  description: string
   project_type: string
+  loaders?: string[]
+  icon_url?: string | null
 }
 
 const ACTS: readonly unknown[] = ['on', 'off', 'add', 'update', 'remove'] satisfies Do[]
+const ALL = '*'
+const DATAPACK = 'datapack'
 const PACK_TYPES: Record<string, string> = { shaderpack: 'shader' }
 
 export const typeOf = (item: Listed) => PACK_TYPES[item.project_type] ?? item.project_type
 
 export function readWishes(value: unknown): Wish[] {
   const text = (part: unknown) => part === undefined || part === null || typeof part === 'string'
-  if (!Array.isArray(value) || !value.length || !value.every((wish: Wish) => wish && typeof wish === 'object' && ACTS.includes(wish.do) && [wish.file, wish.project, wish.version].every(text))) {
-    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, version}, do is on, off, add, update or remove.')
+  if (!Array.isArray(value) || !value.length || !value.every((wish: Wish) => wish && typeof wish === 'object' && ACTS.includes(wish.do) && [wish.file, wish.project, wish.version, wish.type, wish.world].every(text))) {
+    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, version, type, world, all}, do is on, off, add, update or remove.')
   }
   const wishes = value as Wish[]
   const subjects = wishes.map((wish) => {
-    const subject = wish.do === 'add' ? wish.project : wish.file
+    const subject = wish.do === 'add' ? wish.project : wish.do === 'update' && wish.all === true ? ALL : wish.file
     if (!subject) throw new Refusal('BAD_REQUEST', wish.do === 'add' ? '"add" needs a project.' : `"${wish.do}" needs the file of the mod.`)
     return fileOf(subject)
   })
   if (new Set(subjects).size !== subjects.length) throw new Refusal('BAD_REQUEST', 'The same mod is in the list twice.')
   return wishes
 }
+
+export const kindOf = ({ project_type: type, loaders }: Project, asked?: unknown): string => (type === 'mod' && loaders?.includes(DATAPACK) && (asked === DATAPACK || loaders.every((loader) => loader === DATAPACK)) ? DATAPACK : type)
 
 export const readProject = async (app: App, id: string): Promise<Project | undefined> => (await app.api().publicApi.getMany<Project>('/v2/projects', [id]))[0]
 
@@ -107,22 +120,49 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return null
   }
 
+  const addToWorld = async ({ world }: Wish, name: string, version: Version): Promise<string | null> => {
+    const { worlds } = await readWorlds(app, instance.id)
+    const folders = worlds.map(({ folder }) => folder)
+    if (!world || !folders.includes(world)) return `A data pack goes into one world. Name its folder as "world": ${folders.join(', ') || 'there is none yet'}.`
+    const pack = (version as Version & { files?: PackFile[] }).files?.find(({ filename }) => /\.zip$/i.test(filename))
+    const file = pack && packPath(world, pack)
+    if (!file) return 'Its file cannot be put into a world by an AI.'
+    if ((await packSize(app, instance.id, file)) !== null) return `It is there already, as ${file}.`
+    steps.push({ do: 'add', name, file, from: null, to: version.version_number, pack, ...(version.dependencies?.some((need) => need.dependency_type === 'required') && { because: 'It needs other projects, which are not added with it. Look at its versions.' }) })
+    return null
+  }
+
   const add = async (wish: Wish): Promise<string | null> => {
     const project = await readProject(app, wish.project ?? '')
     if (!project) return 'There is no such project on Modrinth.'
-    const { id, title: name, project_type: type } = project
+    const { id, title: name } = project
+    const type = kindOf(project, wish.type)
     const twin = items.find((item) => item.project?.id === id)
     if (twin) return `It is in the instance already, as ${twin.file_path}${twin.enabled ? '' : ', turned off'}.`
     if (coming.has(id)) return 'It is in the list twice.'
     if (type === 'modpack') return 'A modpack cannot be added to an instance.'
     const version = wish.version ? await versionFor(wish.version, id, type) : ((await fittingVersions(api, [{ project: id, type }], target)).get(id) ?? `It has no version for ${here}.`)
     if (typeof version === 'string') return version
+    if (type === DATAPACK) return addToWorld(wish, name, version)
+    if (type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))) return 'The app shares the resource packs of the user between his instances, so it would get into the others too. Only the user can add it.'
     coming.add(id)
     steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, project: id, version })
     return null
   }
 
-  for (const wish of wishes) {
+  const updates = (): Wish[] => {
+    const named = new Set(wishes.map(({ file }) => fileOf(file ?? '')))
+    const waiting = items.filter((item) => item.has_update && !item.locked && !named.has(fileOf(item.file_path)))
+    const locked = new Map<string, Listed[]>()
+    for (const item of waiting) {
+      const why = lockedWhy(instance, item, 'update')
+      if (why) locked.set(why, [...(locked.get(why) ?? []), item])
+    }
+    blocked.push(...[...locked].map(([why, some]) => ({ name: some.length > 3 ? `${some.length} files` : listNames(some), why })))
+    return waiting.filter((item) => !lockedWhy(instance, item, 'update')).map((item) => ({ do: 'update', file: item.file_path }))
+  }
+
+  for (const wish of wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates() : [one]))) {
     const name = items.find((one) => fileOf(one.file_path) === fileOf(wish.file ?? ''))
     const why = await (wish.do === 'add' ? add(wish) : change(wish))
     if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? ''), why })
@@ -141,7 +181,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   let front = steps.flatMap((step) => {
     const version = step.version?.id ?? step.item?.version?.id
     const update = step.do === 'update'
-    return version && (step.do === 'add' || step.do === 'on' || update) ? [{ version, name: step.name, update, runs: !update || (!!step.item && active(step.item)) }] : []
+    return version && !step.pack && (step.do === 'add' || step.do === 'on' || update) ? [{ version, name: step.name, update, runs: !update || (!!step.item && active(step.item)) }] : []
   })
   const needed = new Set<string>()
   while (front.length) {

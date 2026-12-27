@@ -21,9 +21,18 @@ export interface Entry {
 
 export type State = 'back' | 'ours' | 'users'
 
+export interface Value {
+  was: unknown
+  now: string
+  or?: string
+}
+
+export type Values = Record<string, Value>
+
 interface Kept {
   name: string
   entries: Entry[]
+  values?: Values
 }
 
 const KEY = 'kept.ai.'
@@ -90,8 +99,52 @@ const read = (app: Pick<App, 'store'>, id: string): Kept | null => {
 
 export const entriesOf = (app: App, id: string): Entry[] => read(app, id)?.entries ?? []
 
-export function write(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries: Entry[]): void {
-  if (!keep(app.store, MODULE, KEY + id, entries.length ? { name, entries } : null)) {
+export const valuesOf = (app: App, id: string): Values => read(app, id)?.values ?? {}
+
+export const write = (app: App, instance: Pick<AppInstance, 'id' | 'name'>, entries: Entry[]) => save(app, instance, entries, valuesOf(app, instance.id))
+
+export const writeValues = (app: App, instance: Pick<AppInstance, 'id' | 'name'>, values: Values) => save(app, instance, entriesOf(app, instance.id), values)
+
+export const forget = (app: App, id: string) => save(app, { id, name: '' }, [], {})
+
+export function mark(value: unknown): string {
+  const text = JSON.stringify(value)
+  let a = 0xdeadbeef
+  let b = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 2654435761)
+    b = Math.imul(b ^ text.charCodeAt(i), 1597334677)
+  }
+  return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
+}
+
+export function stateOfValue({ was, now, or }: Value, current: unknown): State {
+  const seen = mark(current)
+  return seen === mark(was) ? 'back' : seen === now || seen === or ? 'ours' : 'users'
+}
+
+export function settleValue(values: Values, key: string, current: unknown): Values {
+  const { [key]: value, ...others } = values
+  if (!value) return values
+  const state = stateOfValue(value, current)
+  return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was: value.was, now: mark(current) } } : values
+}
+
+export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {
+  const values = valuesOf(app, instance.id)
+  const before = values[key]
+  const was = before && stateOfValue(before, current) === 'ours' ? before.was : current
+  writeValues(app, instance, { ...values, [key]: { was, now: mark(next), or: mark(current) } })
+  try {
+    await work()
+  } finally {
+    writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, await look()))
+  }
+}
+
+function save(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries: Entry[], values: Values): void {
+  const changed = Object.keys(values).length > 0
+  if (!keep(app.store, MODULE, KEY + id, entries.length || changed ? { name, entries, ...(changed && { values }) } : null)) {
     throw new Refusal('APP_ERROR', 'What was there before cannot be saved, so it could not be put back later. It was left alone.')
   }
   app.told()
@@ -103,7 +156,8 @@ export function listChanges(app: Pick<App, 'win' | 'store'>): Change[] {
     return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).flatMap((key) => {
       const instance = key.slice(start.length)
       const kept = read(app, instance)
-      return kept?.entries.length ? [{ instance, name: kept.name, count: kept.entries.length }] : []
+      const count = kept ? kept.entries.length + Object.keys(kept.values ?? {}).length : 0
+      return kept && count ? [{ instance, name: kept.name, count }] : []
     })
   } catch {
     return []

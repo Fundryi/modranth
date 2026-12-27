@@ -9,6 +9,7 @@ export interface AppFile {
   name: string
   type: string
   modified: number
+  size?: number | null
 }
 
 interface LogFile {

@@ -103,10 +103,48 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
   return [name, svg]
 }
 
-const AI_COMMAND = /^plugin:(?:instance\|instance_(?!remove$)\w+|logs\|logs_get_\w+|process\|process_(?:get_\w+|kill)|files\|file_(?:list|read)|settings\|settings_get)$/
+const AI_COMMANDS = [
+  'plugin:files|file_delete',
+  'plugin:files|file_list',
+  'plugin:files|file_read',
+  'plugin:files|file_write',
+  'plugin:install|install_create_instance',
+  'plugin:install|install_create_modpack_instance',
+  'plugin:install|install_duplicate_instance',
+  'plugin:install|install_existing_instance',
+  'plugin:install|install_job_list',
+  'plugin:instance|instance_add_project_from_version',
+  'plugin:instance|instance_edit',
+  'plugin:instance|instance_get',
+  'plugin:instance|instance_get_content_items',
+  'plugin:instance|instance_get_global_synced_options',
+  'plugin:instance|instance_get_linked_modpack_content',
+  'plugin:instance|instance_get_optimal_jre_key',
+  'plugin:instance|instance_get_recommended_java_version',
+  'plugin:instance|instance_list',
+  'plugin:instance|instance_remove_project',
+  'plugin:instance|instance_run',
+  'plugin:instance|instance_switch_project_version_with_dependencies',
+  'plugin:instance|instance_toggle_disable_project',
+  'plugin:jre|jre_auto_install_java',
+  'plugin:jre|jre_get_jre',
+  'plugin:jre|jre_get_max_memory',
+  'plugin:jre|jre_test_jre',
+  'plugin:jre|set_java_version',
+  'plugin:logs|logs_get_latest_log_cursor',
+  'plugin:logs|logs_get_output_by_filename',
+  'plugin:metadata|metadata_get_game_versions',
+  'plugin:metadata|metadata_get_loader_versions',
+  'plugin:process|process_get_all',
+  'plugin:process|process_kill',
+  'plugin:settings|settings_get',
+  'plugin:worlds|get_instance_worlds',
+  'plugin:worlds|start_join_server',
+  'plugin:worlds|start_join_singleplayer_world',
+]
 
 function checkAi(): void {
-  const wrong = Object.values(COMMANDS).find((command) => !AI_COMMAND.test(command))
+  const wrong = Object.values(COMMANDS).find((command) => !AI_COMMANDS.includes(command))
   if (wrong) throw new Error(`web/ai/commands.ts: "${wrong}" is not a command the AI helper may use`)
   const folder = join(root, 'ai')
   for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {

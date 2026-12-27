@@ -4,6 +4,7 @@ import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { shorten, type AppFile } from './logs.ts'
+import { readPlay, type Play } from './worlds.ts'
 
 interface Run {
   uuid: string | null
@@ -54,12 +55,12 @@ export function gameHands(app: App): Record<string, Hand> {
     return { why: new Refusal(code, [head, ...lines].join('\n')), log, after: secondsNow() + 1 }
   }
 
-  const begin = (id: string): { run: Run; started: Promise<void> } => {
+  const begin = (id: string, play: Play): { run: Run; started: Promise<void> } => {
     const run: Run = { uuid: null, at: new Date().toISOString(), failed: null, closed: false }
     const since = secondsNow()
     runs.set(id, run)
     app.starting.add(id)
-    const started = app.call<Process>('run', { instanceId: id }).then(
+    const started = app.call<Process>(play.command, play.args).then(
       (process) => {
         run.uuid = process.uuid
         run.at = process.start_time
@@ -83,9 +84,11 @@ export function gameHands(app: App): Record<string, Hand> {
     start: async (args) => app.alone(textOf(args, 'id'), async () => {
       const id = textOf(args, 'id')
       if (app.starting.has(id)) return { started: true }
-      await app.consent.allow(await readReady(args))
+      const instance = await readReady(args)
+      await readPlay(app, id, args)
+      await app.consent.allow(instance)
       await readReady(args)
-      const { run, started } = begin(id)
+      const { run, started } = begin(id, await readPlay(app, id, args))
       await Promise.race([started, sleep(app.win, STARTING_MS)])
       if (!run.failed) return { started: true }
       const { why, log } = run.failed

@@ -2,17 +2,22 @@ import type { ModuleManifest, ReadyApi } from '../loader/src/api.ts'
 import type { Store } from '../loader/src/settings.ts'
 import type { AiHelper, Hand } from './api.ts'
 import { connectApp, keep, MODULE, readStored } from './app.ts'
+import { backHands, putBack } from './back.ts'
 import { bisectHands } from './bisect.ts'
 import { openBridge } from './bridge.ts'
 import { COMMANDS, refusalOf } from './commands.ts'
+import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
 import { featureHands, type Features } from './features.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
 import { logHands } from './logs.ts'
-import { modHands, putBack } from './mods.ts'
+import { modHands } from './mods.ts'
+import { searchHands } from './search.ts'
+import { setupHands } from './setup.ts'
 import { createAsk } from './ui/ask.ts'
+import { worldHands } from './worlds.ts'
 
 export interface AiSpec {
   win: Window
@@ -45,6 +50,11 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...logHands(app),
     ...gameHands(app),
     ...modHands(app),
+    ...backHands(app),
+    ...searchHands(app),
+    ...setupHands(app),
+    ...configHands(app),
+    ...worldHands(app),
     ...bisectHands(app),
     ...featureHands(app, features),
   }
