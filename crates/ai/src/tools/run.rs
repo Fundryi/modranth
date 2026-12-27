@@ -17,6 +17,7 @@ const LAST_LINES_WRITTEN: Duration = Duration::from_secs(1);
 const LAST_LINE_LIMIT: usize = 200;
 const QUIET_AFTER_ERROR: Duration = Duration::from_secs(5);
 const ERROR_LINES: usize = 12;
+const TRIES_TO_JOIN: &str = "Connecting to ";
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
 #[derive(Deserialize)]
@@ -219,6 +220,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let mut menu: Option<Instant> = None;
     let mut inside: Option<Instant> = None;
     let mut has_new_error = false;
+    let mut tries_to_join = false;
     while begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)() {
         let left = ANSWER_LIMIT.saturating_sub(begin.elapsed()).min(NEWS_EVERY);
         let mut answer = call.ask(
@@ -235,6 +237,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             if shows(line, Goal::World) || (goal == Goal::Server && shows(line, Goal::Server)) {
                 inside = Some(Instant::now());
             }
+            tries_to_join |= goal == Goal::Server && line.contains(TRIES_TO_JOIN);
             has_new_error |= ERROR_SIGNS.iter().any(|sign| line.contains(sign));
         }
         if let Some(line) = new.last().and_then(Value::as_str) {
@@ -269,7 +272,14 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return settled(call, id, "menu", "The game reached the main menu.");
             }
             "running" if inside.is_none() && last_news.elapsed() >= QUIET => {
-                return if reached.is_some() {
+                return if tries_to_join {
+                    settled(
+                        call,
+                        id,
+                        "menu",
+                        "The game tried to join the server, but there is no sign that it got in. The server may be offline or may have turned the player away, so ask the user what the game shows.",
+                    )
+                } else if reached.is_some() {
                     settled(
                         call,
                         id,

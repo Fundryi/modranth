@@ -5,5 +5,5 @@
   { "line": ["Starting integrated minecraft server version"], "reaches": "menu", "minecraft": "all, a world begins to open" },
   { "line": [" logged in with entity id "], "reaches": "world", "minecraft": "all, the own world is open" },
   { "line": [" joined the game"], "reaches": "world", "minecraft": "all, a player is in the world" },
-  { "line": ["Connecting to ", ", "], "reaches": "server", "minecraft": "all, a server is joined" }
+  { "line": ["Loaded ", " advancements"], "reaches": "server", "minecraft": "1.12 and newer, a server let the player in" }
 ]
