@@ -1,18 +1,20 @@
+use std::collections::BTreeMap;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{Answer, Call, bad, count, list, short, text};
+use super::{Answer, Call, ENTRIES, bad, count, drop_empty, list, short, text};
 use crate::{Look, Trouble};
 
 const OPEN_LIMIT: Duration = Duration::from_secs(40);
 const OPEN_CHECK: Duration = Duration::from_millis(500);
-const ENTRIES: usize = 60;
+const WORLDS: usize = 20;
 const LINES: usize = 80;
 const LINE_LIMIT: usize = 400;
 const AROUND: usize = 3;
 const ABOUT_LIMIT: usize = 160;
+const PAGE_LIMIT: usize = 2000;
 
 pub fn status(call: &Call) -> Result<Answer, Trouble> {
     let mut look = call.host.look();
@@ -109,8 +111,9 @@ fn instance(of: &Value) -> Value {
         "id": of["id"],
         "name": of["name"],
         "minecraft": of["minecraft"],
-        "loader": format!("{} {}", text(of, "loader"), text(of, "loaderVersion")).trim(),
+        "loader": loader(of),
         "ready": only_if("ready", false),
+        "installing": only_if("installing", true),
         "running": only_if("running", true),
         "last_played": of["lastPlayed"],
         "modpack": of["modpack"],
@@ -119,12 +122,18 @@ fn instance(of: &Value) -> Value {
 
 pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     let found = call.instance()?;
+    if call.flag("check") {
+        return check(call, &found);
+    }
     let mut answer = call.ask("instance", json!({"id": found["id"]}))?;
+    if let Some(other) = call.text("compare_with") {
+        return compare(call, answer, other);
+    }
     let mods = list(&mut answer, "mods");
     let wanted = call.text("search").map(str::to_lowercase);
     let fits = |entry: &&Value| {
         wanted.as_ref().is_none_or(|wanted| {
-            ["name", "file", "slug", "author"]
+            ["name", "file", "slug", "author", "type", "side"]
                 .iter()
                 .any(|key| text(entry, key).to_lowercase().contains(wanted))
         })
@@ -141,6 +150,24 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     let mut data = instance(&answer);
     data["memory_mb"] = answer["memory"].take();
     data["java"] = answer["java"].take();
+    data["computer_memory_mb"] = answer["memoryOfComputer"].take();
+    if answer["pack"].is_object() {
+        data["modpack"] = answer["pack"].take();
+    }
+    if from == 0 && wanted.is_none() {
+        match call.ask("worlds", json!({"id": found["id"]})) {
+            Ok(mut played) => {
+                data["worlds"] = json!(first(list(&mut played, "worlds")));
+                data["servers"] = json!(
+                    first(list(&mut played, "servers"))
+                        .iter()
+                        .map(|server| &server["name"])
+                        .collect::<Vec<_>>()
+                );
+            }
+            Err(trouble) => data["worlds_unknown"] = json!(trouble.message),
+        }
+    }
     data["entries"] = json!(mods.len());
     data["found"] = json!(wanted.map(|_| fitting.len()));
     data["next_from"] = json!((next < fitting.len()).then_some(next));
@@ -163,6 +190,118 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     Ok(Answer { say, data })
 }
 
+fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
+    let mut data = call.ask("check", json!({"id": instance["id"]}))?;
+    let [missing, conflicts, wrong, leftover] = ["missing", "conflicts", "wrong", "leftover"]
+        .map(|key| data[key].as_array().map_or(0, Vec::len));
+    if let Some(all) = data["leftover"].as_array_mut() {
+        all.truncate(ENTRIES);
+    }
+    let is_good = missing + conflicts + wrong == 0;
+    data["next"] = json!(if is_good {
+        None
+    } else {
+        Some(
+            "manage_mods: add what is missing by its project, or turn it on if off names its file; update or turn off the others.",
+        )
+    });
+    Ok(Answer {
+        say: format!(
+            "{missing} missing, {}, {wrong} for another Minecraft or loader, {leftover} not needed by any mod.",
+            count(conflicts, "conflict")
+        ),
+        data,
+    })
+}
+
+fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble> {
+    let there = call.named(other)?;
+    let mut there = call.ask("instance", json!({"id": there["id"]}))?;
+    let mut entries: BTreeMap<String, [Option<Value>; 2]> = BTreeMap::new();
+    for (side, of) in [&mut here, &mut there].into_iter().enumerate() {
+        for entry in list(of, "mods") {
+            let key = ["project", "file"]
+                .iter()
+                .find_map(|key| entry[key].as_str())
+                .unwrap_or_default()
+                .to_owned();
+            entries.entry(key).or_default()[side] = Some(entry);
+        }
+    }
+    let mut only_here = Vec::new();
+    let mut only_there = Vec::new();
+    let mut other_version = Vec::new();
+    let mut other_state = Vec::new();
+    for pair in entries.values() {
+        match pair {
+            [Some(entry), None] => only_here.push(entry["name"].clone()),
+            [None, Some(entry)] => only_there.push(entry["name"].clone()),
+            [Some(one), Some(two)] => {
+                let name = &one["name"];
+                if one["version"] != two["version"] {
+                    other_version.push(
+                        json!({"name": name, "here": one["version"], "there": two["version"]}),
+                    );
+                }
+                if one["enabled"] != two["enabled"] {
+                    let off = if one["enabled"] == false {
+                        "here"
+                    } else {
+                        "there"
+                    };
+                    other_state.push(json!({"name": name, "off": off}));
+                }
+            }
+            [None, None] => {}
+        }
+    }
+    let say = format!(
+        "Only in {}: {}. Only in {}: {}. Other version: {}. Off in one of them: {}.",
+        text(&here, "name"),
+        only_here.len(),
+        text(&there, "name"),
+        only_there.len(),
+        other_version.len(),
+        other_state.len()
+    );
+    let all = [
+        &mut only_here,
+        &mut only_there,
+        &mut other_version,
+        &mut other_state,
+    ];
+    all.into_iter().for_each(|part| part.truncate(ENTRIES));
+    let about = |of: &Value| {
+        json!({
+            "name": of["name"],
+            "minecraft": of["minecraft"],
+            "loader": loader(of),
+            "memory_mb": of["memory"],
+        })
+    };
+    Ok(Answer {
+        say,
+        data: json!({
+            "here": about(&here),
+            "there": about(&there),
+            "only_here": only_here,
+            "only_there": only_there,
+            "other_version": other_version,
+            "off_in_one": other_state,
+        }),
+    })
+}
+
+fn loader(of: &Value) -> String {
+    let both = format!("{} {}", text(of, "loader"), text(of, "loaderVersion"));
+    both.trim().to_owned()
+}
+
+fn first(mut all: Vec<Value>) -> Vec<Value> {
+    all.truncate(WORLDS);
+    all
+}
+
 fn content(of: &Value) -> Value {
     json!({
         "name": of["name"],
@@ -171,6 +310,8 @@ fn content(of: &Value) -> Value {
         "type": Some(text(of, "type")).filter(|kind| *kind != "mod"),
         "off": (of["enabled"] == false).then_some(true),
         "update": (!of["update"].is_null()).then_some(true),
+        "frozen": (of["frozen"] == true).then_some(true),
+        "side": Some(text(of, "side")).filter(|side| *side != "both"),
         "from_pack": (of["fromPack"] == true).then_some(true),
     })
 }
@@ -210,41 +351,64 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
         "log",
         json!({"id": instance["id"], "kind": file["kind"], "name": file["name"]}),
     )?;
-    let lines: Vec<&str> = text(&log, "text").lines().collect();
+    let mut answer = excerpt(call, text(&log, "text"), LINES, true)?;
+    answer.data["file"] = file["name"].clone();
+    answer.data["at"] = file["at"].clone();
+    answer.data["middle_is_missing"] = json!((log["cut"] == true).then_some(true));
+    Ok(answer)
+}
+
+pub fn excerpt(call: &Call, of: &str, most: usize, from_end: bool) -> Result<Answer, Trouble> {
+    let lines: Vec<&str> = of.lines().collect();
     let first = call.number("from").map(|line| line - 1);
     if first.is_some_and(|line| line >= lines.len()) {
         return Err(bad(format!(
-            "The log has only {}.",
+            "The file has only {}.",
             count(lines.len(), "line")
         )));
     }
-    let mut data = json!({
-        "file": file["name"],
-        "at": file["at"],
-        "lines_in_file": lines.len(),
-        "middle_is_missing": (log["cut"] == true).then_some(true),
-    });
-    let (shown, say) = match call.text("search") {
+    let (shown, next, say) = match call.text("search") {
         None => {
-            let start = first.unwrap_or(lines.len().saturating_sub(LINES));
-            let end = lines.len().min(start + LINES);
-            data["next_from"] = json!((end < lines.len()).then_some(end + 1));
-            (
-                (start..end).collect(),
-                format!("Lines {} to {end}.", start + 1),
-            )
+            let last_page = if from_end {
+                lines.len().saturating_sub(most)
+            } else {
+                0
+            };
+            let start = first.unwrap_or(last_page);
+            let end = lines.len().min(start + most);
+            let next = (end < lines.len()).then_some(end);
+            let say = if lines.is_empty() {
+                "The file is empty.".to_owned()
+            } else {
+                format!("Lines {} to {end}.", start + 1)
+            };
+            ((start..end).collect(), next, say)
         }
         Some(search) => {
-            let (shown, hits, next) = around(&lines, search, first.unwrap_or(0));
-            data["next_from"] = json!(next.map(|line| line + 1));
-            (shown, format!("{} for \"{search}\".", count(hits, "hit")))
+            let (shown, hits, next) = around(&lines, search, first.unwrap_or(0), most);
+            (
+                shown,
+                next,
+                format!("{} for \"{search}\".", count(hits, "hit")),
+            )
         }
     };
-    data["lines"] = json!(numbered(&lines, &shown));
-    Ok(Answer { say, data })
+    Ok(Answer {
+        say,
+        data: json!({
+            "lines_in_file": lines.len(),
+            "next_from": next.map(|line| line + 1),
+            "lines": numbered(&lines, &shown),
+        }),
+    })
 }
 
-fn around(lines: &[&str], search: &str, first: usize) -> (Vec<usize>, usize, Option<usize>) {
+fn around(
+    lines: &[&str],
+    search: &str,
+    first: usize,
+    most: usize,
+) -> (Vec<usize>, usize, Option<usize>) {
     let search = search.to_lowercase();
     let hits: Vec<usize> = (first..lines.len())
         .filter(|&line| lines[line].to_lowercase().contains(&search))
@@ -257,7 +421,7 @@ fn around(lines: &[&str], search: &str, first: usize) -> (Vec<usize>, usize, Opt
             .max(hit.saturating_sub(AROUND))
             .max(first);
         let end = lines.len().min(hit + AROUND + 1);
-        if shown.len() + end.saturating_sub(start) > LINES {
+        if shown.len() + end.saturating_sub(start) > most {
             return (shown, hits.len(), Some(hit));
         }
         shown.extend(start..end);
@@ -274,40 +438,75 @@ pub fn numbered(lines: &[&str], shown: &[usize]) -> Vec<String> {
 
 pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     let (query, project) = (call.text("query"), call.text("project"));
-    if query.is_some() == project.is_some() {
-        return Err(bad("Name either query or project.".to_owned()));
-    }
-    let instance = call.instance()?;
-    let fitting = format!(
-        "for Minecraft {} with {}",
-        text(&instance, "minecraft"),
-        text(&instance, "loader")
-    );
-    if let Some(project) = project {
-        let mut answer = call.ask(
-            "versions",
-            json!({"id": instance["id"], "project": project}),
-        )?;
-        let versions = list(&mut answer, "versions");
+    if let Some(version) = call.text("version") {
+        let data = call.ask("versions", json!({"version": version}))?;
         return Ok(Answer {
-            say: format!(
-                "{} {fitting}, newest first.",
-                count(versions.len(), "version")
-            ),
-            data: json!({"versions": versions}),
+            say: format!("The changelog of {}.", text(&data, "number")),
+            data,
         });
     }
+    if query.is_some() == project.is_some() {
+        return Err(bad("Name one of query, project and version.".to_owned()));
+    }
+    let instance = match call.text("instance") {
+        Some(_) => call.instance()?,
+        None => json!({"minecraft": call.text("minecraft"), "loader": call.text("loader")}),
+    };
+    let fitting: String = [(" for Minecraft ", "minecraft"), (" with ", "loader")]
+        .iter()
+        .filter(|(_, key)| instance[key].is_string())
+        .map(|(word, key)| format!("{word}{}", text(&instance, key)))
+        .collect();
     let limit = call.number("limit").unwrap_or(5);
-    let mut answer = call.ask(
-        "search",
-        json!({"id": instance["id"], "query": query, "limit": limit}),
-    )?;
+    if let Some(project) = project {
+        return page(call, project, &instance["id"], &fitting, limit);
+    }
+    let kind = call.text("type").unwrap_or("mod");
+    let mut with = json!({
+        "id": instance["id"],
+        "query": query,
+        "type": kind,
+        "limit": limit,
+        "minecraft": call.text("minecraft"),
+        "loader": call.text("loader"),
+    });
+    drop_empty(&mut with);
+    let mut answer = call.ask("search", with)?;
     let mut projects = list(&mut answer, "projects");
     for project in &mut projects {
         project["about"] = json!(short(text(project, "about"), ABOUT_LIMIT));
     }
+    let next = (kind == "modpack" && !projects.is_empty())
+        .then_some("Install one with manage_instance do=install_modpack.");
     Ok(Answer {
-        say: format!("{} {fitting}.", count(projects.len(), "project")),
-        data: json!({"projects": projects}),
+        say: format!("{}{fitting}.", count(projects.len(), "project")),
+        data: json!({"projects": projects, "next": next}),
     })
+}
+
+fn page(
+    call: &Call,
+    project: &str,
+    instance: &Value,
+    fitting: &str,
+    limit: usize,
+) -> Result<Answer, Trouble> {
+    let mut data = call.ask("project", json!({"project": project}))?;
+    data["text"] = json!(short(text(&data, "text"), PAGE_LIMIT));
+    let name = text(&data, "name").to_owned();
+    if instance.is_null() {
+        return Ok(Answer {
+            say: format!("The page of {name}."),
+            data,
+        });
+    }
+    let mut answer = call.ask("versions", json!({"id": instance, "project": project}))?;
+    let mut versions = list(&mut answer, "versions");
+    let say = format!(
+        "The page of {name}. {}{fitting}, newest first.",
+        count(versions.len(), "version")
+    );
+    versions.truncate(limit);
+    data["versions"] = json!(versions);
+    Ok(Answer { say, data })
 }

@@ -1,6 +1,12 @@
 mod change;
+mod files;
 mod look;
 mod run;
+mod setup;
+
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::thread::spawn;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
@@ -36,6 +42,7 @@ pub enum Kind {
     Number(u64, u64),
     OneOf(&'static [&'static str]),
     Changes,
+    Edits,
 }
 
 pub struct Call<'a> {
@@ -51,6 +58,14 @@ pub struct Answer {
 }
 
 const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
+const WORKING: &str = "The Modrinth App is working";
+const ANSWER_LIMIT: Duration = Duration::from_secs(50);
+const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
+const NEWS_EVERY: Duration = Duration::from_secs(5);
+const ENTRIES: usize = 60;
+const TYPES: [&str; 5] = ["mod", "resourcepack", "shader", "datapack", "modpack"];
+const LOADERS: [&str; 5] = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
+const APPLY: Input = optional("apply", Kind::Flag, "Do it. Default: only show it");
 const INSTANCE: Input = required("instance", Kind::Text, "Name or id of the instance");
 
 const fn required(name: &'static str, kind: Kind, about: &'static str) -> Input {
@@ -71,15 +86,15 @@ const fn optional(name: &'static str, kind: Kind, about: &'static str) -> Input 
     }
 }
 
-pub static TOOLS: [Tool; 10] = [
+pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "status",
         title: "State of Modranth and the app",
-        about: "Is the Modrinth App open, is the AI helper on, which games run, and what the user has to do when something is missing. Works while the app is closed. Call it first, and after the errors APP_CLOSED, SWITCHED_OFF and NOT_INSTALLED.",
+        about: "Is the Modrinth App open, is the AI helper on, which games run, and what the user must do if something is missing. Call it first, and after APP_CLOSED, SWITCHED_OFF or NOT_INSTALLED.",
         inputs: &[optional(
             "open_app",
             Kind::Flag,
-            "Start the Modrinth App if it is closed and wait until it answers (up to 40 s)",
+            "Start the app if it is closed (up to 40 s)",
         )],
         effect: Effect::Acts,
         online: false,
@@ -97,18 +112,24 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "inspect_instance",
         title: "Look into an instance",
-        about: "Memory, Java and content of one instance: name, version, file, off, update available. 60 entries at a time. \"file\" is the key for manage_mods.",
+        about: "What is in one instance: mods, resource packs, shaders and data packs (version, file, off, update), worlds, servers, memory, Java. 60 entries at a time. check: is something missing, in conflict or left over.",
         inputs: &[
             INSTANCE,
             optional(
                 "search",
                 Kind::Text,
-                "Only content whose name, file or author holds this text",
+                "Only content with this name, file, author, type or side (client, server)",
             ),
             optional(
                 "from",
                 Kind::Number(0, 100_000),
-                "Entry to begin with, from \"next_from\" of the last answer",
+                "next_from of the last answer",
+            ),
+            optional("check", Kind::Flag, "Look for problems instead"),
+            optional(
+                "compare_with",
+                Kind::Text,
+                "Other instance: only show the differences",
             ),
         ],
         effect: Effect::Reads,
@@ -118,7 +139,7 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "diagnose_crash",
         title: "Explain the last crash",
-        about: "Reads all logs and reports of the last run and names the cause, how sure that is, the mods involved, the proof and the fix. Does not start the game. Use it when the game has crashed already.",
+        about: "The game crashed: reads all logs of the last run and names cause, mods, proof and fix. Does not start the game.",
         inputs: &[INSTANCE],
         effect: Effect::Reads,
         online: false,
@@ -127,24 +148,12 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "read_log",
         title: "Read a log",
-        about: "Only when diagnose_crash found no cause. Without file: the list of logs and reports, newest first. With file: up to 80 numbered lines, around the hits of search, or from line from on, or the end.",
+        about: "Only if diagnose_crash found no cause. Without file: the list of logs. With file: up to 80 lines, around the hits of search, from a line on, or the end.",
         inputs: &[
             INSTANCE,
-            optional(
-                "file",
-                Kind::Text,
-                "Name from the list, for example latest.log",
-            ),
-            optional(
-                "search",
-                Kind::Text,
-                "Text to find, upper and lower case are the same",
-            ),
-            optional(
-                "from",
-                Kind::Number(1, 100_000_000),
-                "First line to read or to search",
-            ),
+            optional("file", Kind::Text, "Name from the list, e.g. latest.log"),
+            optional("search", Kind::Text, "Text to find"),
+            optional("from", Kind::Number(1, 100_000_000), "First line"),
         ],
         effect: Effect::Reads,
         online: false,
@@ -153,18 +162,28 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "launch_and_watch",
         title: "Start the game and watch it",
-        about: "Starts the instance, or goes on watching it when it runs, and returns after at most 50 s. state: \"starting\" (still loading: call again with go_on=true), \"menu\" (the main menu is there, it works), \"running\" (up and quiet, but no known sign of the menu), \"crashed\" (with the diagnosis), \"closed\" (ended without a crash), \"not_started\" (the app could not begin, with the reason). The first time the app asks the user for permission.",
+        about: "Starts the game, or goes on watching it, for up to 50 s. state: starting (call again with go_on), menu (it works), in_game (in the world or on the server), running (no known sign of the menu), crashed (with the diagnosis), closed (ended without a crash), not_started (with the reason).",
         inputs: &[
             INSTANCE,
             optional(
                 "go_on",
                 Kind::Flag,
-                "Only watch the run that was started before, never start a new one",
+                "Only watch the run that was started before",
             ),
             optional(
                 "close",
                 Kind::Flag,
-                "Close the game once it is in the menu or runs, ready for the next try",
+                "Close the game once it works, ready for the next try",
+            ),
+            optional(
+                "world",
+                Kind::Text,
+                "Open this world, folder from inspect_instance",
+            ),
+            optional(
+                "server",
+                Kind::Text,
+                "Join this server, name from inspect_instance",
             ),
         ],
         effect: Effect::Acts,
@@ -174,20 +193,20 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "search_modrinth",
         title: "Search Modrinth",
-        about: "Finds projects on Modrinth that fit the Minecraft version and loader of the instance (query), or lists the fitting versions of one project and what they need (project).",
+        about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if an instance is named, or a changelog (version).",
         inputs: &[
-            INSTANCE,
+            optional("instance", Kind::Text, "Only what fits this instance"),
             optional("query", Kind::Text, "What to search for"),
+            optional("project", Kind::Text, "Id or slug"),
+            optional("version", Kind::Text, "Version id: its changelog"),
+            optional("type", Kind::OneOf(&TYPES), "Default mod"),
             optional(
-                "project",
+                "minecraft",
                 Kind::Text,
-                "Id or slug of a project: list its versions",
+                "Without instance: Minecraft version",
             ),
-            optional(
-                "limit",
-                Kind::Number(1, 10),
-                "Number of projects, default 5",
-            ),
+            optional("loader", Kind::OneOf(&LOADERS), "Without instance"),
+            optional("limit", Kind::Number(1, 10), "Default 5"),
         ],
         effect: Effect::Reads,
         online: true,
@@ -195,26 +214,120 @@ pub static TOOLS: [Tool; 10] = [
     },
     Tool {
         name: "manage_mods",
-        title: "Change the mods",
-        about: "Turns mods on or off, adds, updates or removes them, or puts everything back. Without apply=true nothing changes: the answer shows what would happen, needed mods included. Then call it again with the same changes and apply=true. Prefer \"off\" to \"remove\". The first time the app asks the user for permission.",
+        title: "Change mods and other content",
+        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Without apply it only shows what would happen, needed mods included; then call it again with apply=true. Prefer off to remove.",
         inputs: &[
             INSTANCE,
             optional("changes", Kind::Changes, "Changes to make together"),
             optional(
+                "update_all",
+                Kind::Flag,
+                "Update everything that has an update",
+            ),
+            optional(
                 "put_back",
                 Kind::Flag,
-                "Undo every change an AI made to this instance. Instead of changes",
+                "Undo all an AI changed in this instance: content, settings, config files",
             ),
-            optional("apply", Kind::Flag, "Do it. Default false: only show it"),
+            APPLY,
         ],
         effect: Effect::Destroys,
         online: true,
         work: change::manage_mods,
     },
     Tool {
+        name: "config_files",
+        title: "Read and change config files",
+        about: "Settings files of the game and its mods. Without file: the list. With file: up to 120 lines. edits, text or remove change the file, without apply only shown.",
+        inputs: &[
+            INSTANCE,
+            optional(
+                "file",
+                Kind::Text,
+                "Path from the list, e.g. config/sodium.json",
+            ),
+            optional(
+                "search",
+                Kind::Text,
+                "Text in the file, or in the paths of the list",
+            ),
+            optional("from", Kind::Number(1, 100_000_000), "First line"),
+            optional(
+                "edits",
+                Kind::Edits,
+                "Each find must be in the file exactly once",
+            ),
+            optional("text", Kind::Text, "The whole new content"),
+            optional(
+                "remove",
+                Kind::Flag,
+                "Delete a damaged file, the mod makes a new one",
+            ),
+            APPLY,
+        ],
+        effect: Effect::Destroys,
+        online: false,
+        work: files::config_files,
+    },
+    Tool {
+        name: "manage_instance",
+        title: "Make, set up and repair instances",
+        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version; without apply only shown), repair (install game and loader again), install_java (the one it needs), update_modpack (newest or version; without apply only shown), backup_world (world), wait (for work not done after 50 s). copy before you edit minecraft or loader.",
+        inputs: &[
+            required(
+                "do",
+                Kind::OneOf(&[
+                    "create",
+                    "install_modpack",
+                    "copy",
+                    "edit",
+                    "repair",
+                    "install_java",
+                    "update_modpack",
+                    "backup_world",
+                    "wait",
+                ]),
+                "What to do",
+            ),
+            optional(
+                "instance",
+                Kind::Text,
+                "Name or id, for all but create and install_modpack",
+            ),
+            optional(
+                "name",
+                Kind::Text,
+                "Name of the new instance, or its new name",
+            ),
+            optional("minecraft", Kind::Text, "Version, e.g. 1.21.1"),
+            optional(
+                "loader",
+                Kind::OneOf(&LOADERS),
+                "Default for create: vanilla",
+            ),
+            optional("loader_version", Kind::Text, "Default: the recommended one"),
+            optional(
+                "memory",
+                Kind::Number(512, 1_048_576),
+                "MiB, at most half of the computer's",
+            ),
+            optional("project", Kind::Text, "Id or slug of the modpack"),
+            optional(
+                "version",
+                Kind::Text,
+                "Version id of the modpack, default the newest",
+            ),
+            optional("world", Kind::Text, "Folder from inspect_instance"),
+            APPLY,
+        ],
+        effect: Effect::Destroys,
+        online: true,
+        work: setup::manage_instance,
+    },
+    Tool {
         name: "bisect_crash",
         title: "Find the mod by halving",
-        about: "Finds the mod behind a crash without a known cause: turns half of the mods off, you test, it halves again. \"start\", then launch_and_watch and report \"crashed\" or \"worked\" until it says \"found\". Then all mods are back as before. \"stop\" ends the search early and puts them back too.",
+        about: "Finds the mod behind a crash without a known cause: start turns half of the mods off, you test with launch_and_watch and report crashed or worked, until it says found. Then all mods are back. stop ends it early and puts them back too.",
         inputs: &[
             INSTANCE,
             required(
@@ -230,10 +343,10 @@ pub static TOOLS: [Tool; 10] = [
     Tool {
         name: "manage_modranth",
         title: "Features of Modranth",
-        about: "Without inputs: all features of Modranth and whether they are on and work. With feature and on: switches one. The app asks the user for permission.",
+        about: "Without inputs: the features Modranth adds to the app and whether they are on. With feature and on: switches one.",
         inputs: &[
             optional("feature", Kind::Text, "Id of the feature"),
-            optional("on", Kind::Flag, "true: switch it on, false: off"),
+            optional("on", Kind::Flag, "Switch it on or off"),
         ],
         effect: Effect::Acts,
         online: false,
@@ -335,17 +448,25 @@ impl Input {
             Kind::OneOf(words) => json!({"type": "string", "enum": words}),
             Kind::Changes => json!({
                 "type": "array",
-                "minItems": 1,
                 "items": {
                     "type": "object",
                     "properties": {
                         "do": {"type": "string", "enum": ACTIONS},
-                        "file": {"type": "string", "description": "For on, off, update, remove: the file from inspect_instance"},
-                        "project": {"type": "string", "description": "For add: id or slug of the project"},
-                        "version": {"type": "string", "description": "For add and update: a version id, default the newest that fits"},
+                        "file": {"type": "string", "description": "From inspect_instance, for all but add"},
+                        "project": {"type": "string", "description": "For add: id or slug"},
+                        "version": {"type": "string", "description": "Version id, default the newest that fits"},
+                        "type": {"type": "string", "enum": CONTENT, "description": "For add, default mod"},
+                        "world": {"type": "string", "description": "For a data pack: folder of the world"},
                     },
                     "required": ["do"],
-                    "additionalProperties": false,
+                },
+            }),
+            Kind::Edits => json!({
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"find": {"type": "string"}, "replace": {"type": "string"}},
+                    "required": ["find", "replace"],
                 },
             }),
         };
@@ -354,7 +475,8 @@ impl Input {
     }
 }
 
-const ACTIONS: [&str; 5] = ["on", "off", "add", "update", "remove"];
+const CONTENT: [&str; 4] = ["mod", "resourcepack", "shader", "datapack"];
+const ACTIONS: [&str; 7] = ["on", "off", "add", "update", "remove", "freeze", "unfreeze"];
 
 impl Kind {
     pub fn wanted(&self) -> String {
@@ -363,14 +485,15 @@ impl Kind {
             Kind::Flag => "true or false".into(),
             Kind::Number(least, most) => format!("a number from {least} to {most}"),
             Kind::OneOf(words) => format!("one of {}", words.join(", ")),
-            Kind::Changes => "a list like [{\"do\":\"off\",\"file\":\"mods/name.jar\"},{\"do\":\"add\",\"project\":\"sodium\"}]; do is on, off, add, update or remove, version is optional".into(),
+            Kind::Changes => "a list like [{\"do\":\"off\",\"file\":\"mods/name.jar\"},{\"do\":\"add\",\"project\":\"sodium\"}]; do is on, off, add, update, remove, freeze or unfreeze, version is optional; add takes type (mod, resourcepack, shader, datapack) and for a datapack world".into(),
+            Kind::Edits => "a list like [{\"find\":\"old text\",\"replace\":\"new text\"}]".into(),
         }
     }
 
     fn read(&self, value: Value) -> Option<Value> {
         let value = match (self, value) {
             (Kind::Text | Kind::OneOf(_), Value::Number(number)) => json!(number.to_string()),
-            (Kind::Flag | Kind::Number(..) | Kind::Changes, Value::String(text)) => {
+            (Kind::Flag | Kind::Number(..) | Kind::Changes | Kind::Edits, Value::String(text)) => {
                 serde_json::from_str(&text).ok()?
             }
             (_, value) => value,
@@ -385,6 +508,9 @@ impl Kind {
             Kind::Changes => value
                 .as_array()
                 .is_some_and(|all| !all.is_empty() && all.iter().all(is_change)),
+            Kind::Edits => value
+                .as_array()
+                .is_some_and(|all| !all.is_empty() && all.iter().all(is_edit)),
         };
         fits.then_some(value)
     }
@@ -393,16 +519,27 @@ impl Kind {
 fn is_change(change: &Value) -> bool {
     let has = |key| change.get(key).is_some_and(Value::is_string);
     let known = change.as_object().is_some_and(|change| {
-        change
-            .keys()
-            .all(|key| ["do", "file", "project", "version"].contains(&key.as_str()))
+        change.keys().all(|key| {
+            ["do", "file", "project", "version", "type", "world"].contains(&key.as_str())
+        })
     });
     known
         && match change["do"].as_str() {
-            Some("add") => has("project"),
+            Some("add") => {
+                has("project")
+                    && change
+                        .get("type")
+                        .is_none_or(|of| CONTENT.iter().any(|known| of == known))
+            }
             Some(action) => ACTIONS.contains(&action) && has("file"),
             None => false,
         }
+}
+
+fn is_edit(edit: &Value) -> bool {
+    edit.as_object().is_some_and(|edit| edit.len() == 2)
+        && edit["find"].as_str().is_some_and(|find| !find.is_empty())
+        && edit["replace"].is_string()
 }
 
 impl Call<'_> {
@@ -439,8 +576,44 @@ impl Call<'_> {
         }
     }
 
+    fn ask_in_time(
+        &self,
+        begin: Instant,
+        what: &str,
+        with: Value,
+    ) -> Result<Option<Value>, Trouble> {
+        loop {
+            let (sender, answer) = channel();
+            let (home, what, with) = (self.host.home().to_owned(), what.to_owned(), with.clone());
+            spawn(move || sender.send(door::ask(&home, &what, with)));
+            let answer = loop {
+                let left = ANSWER_LIMIT.saturating_sub(begin.elapsed());
+                match answer.recv_timeout(left.min(NEWS_EVERY)) {
+                    Ok(answer) => break answer,
+                    Err(RecvTimeoutError::Timeout) if !left.is_zero() && !(self.is_cancelled)() => {
+                        (self.progress)(WORKING);
+                    }
+                    Err(_) => return Ok(None),
+                }
+            };
+            match answer {
+                Err(trouble)
+                    if trouble.code == "WAITING_FOR_USER"
+                        && begin.elapsed() < ASK_AGAIN_UNTIL
+                        && !(self.is_cancelled)() =>
+                {
+                    (self.progress)(WAITING);
+                }
+                answer => return answer.map(Some),
+            }
+        }
+    }
+
     fn instance(&self) -> Result<Value, Trouble> {
-        let wanted = self.text("instance").unwrap_or_default();
+        self.named(self.text("instance").unwrap_or_default())
+    }
+
+    fn named(&self, wanted: &str) -> Result<Value, Trouble> {
         let mut answer = self.ask("instances", json!({}))?;
         let all = answer["instances"].take();
         let all = all.as_array().map_or(&[][..], Vec::as_slice);

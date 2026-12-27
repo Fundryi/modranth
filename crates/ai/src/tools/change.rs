@@ -1,56 +1,91 @@
+use std::time::Instant;
+
 use serde_json::{Value, json};
 
-use super::{Answer, Call, bad, count, list, text};
+use super::{Answer, Call, ENTRIES, bad, count, list, text};
 use crate::Trouble;
 
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
+    let begin = Instant::now();
+    let update_all = json!([{"do": "update", "all": true}]);
     let changes = call.inputs.get("changes");
     let put_back = call.flag("put_back");
-    if changes.is_some() == put_back {
-        return Err(bad("Name either changes or put_back=true.".to_owned()));
-    }
+    let (what, mut with) = match (changes, call.flag("update_all"), put_back) {
+        (Some(changes), false, false) => ("change", json!({"changes": changes})),
+        (None, true, false) => ("change", json!({"changes": update_all})),
+        (None, false, true) => ("back", json!({})),
+        _ => {
+            return Err(bad(
+                "Name one of changes, update_all=true and put_back=true.".to_owned(),
+            ));
+        }
+    };
     let instance = call.instance()?;
     let apply = call.flag("apply");
-    let (what, mut with) = if put_back {
-        ("back", json!({}))
-    } else {
-        ("change", json!({"changes": changes}))
-    };
     with["id"] = instance["id"].clone();
     with["apply"] = json!(apply);
-    let mut answer = if apply {
-        call.ask_with_consent(what, with)?
-    } else {
-        call.ask(what, with)?
+    let Some(mut answer) = call.ask_in_time(begin, what, with)? else {
+        return Ok(Answer {
+            say: "The app is not done yet.".to_owned(),
+            data: json!({
+                "state": "working",
+                "next": "Call manage_mods with the same inputs but without apply: it answers when the app is done, and shows what is left to do.",
+            }),
+        });
     };
-    let changes = list(&mut answer, "changes");
+    let mut changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let applied = answer["applied"] == true;
     let next = match (applied, changes.is_empty()) {
         (_, true) => None,
         (true, _) if put_back => None,
         (true, _) => Some("Test it with launch_and_watch. put_back=true undoes it."),
+        (false, _) if changes.iter().any(|change| change["do"] == "remove") => Some(
+            "Nothing is changed yet. If a removed mod adds blocks or items, save the worlds first with manage_instance do=backup_world. Then the same with apply=true.",
+        ),
         (false, _) => Some(
             "Nothing is changed yet. Call manage_mods again with the same inputs and apply=true.",
         ),
     };
+    let say = summary(changes.len(), blocked.len(), applied);
+    let more = changes.len().saturating_sub(ENTRIES);
+    changes.truncate(ENTRIES);
+    for change in &mut changes {
+        if change["from"] == change["to"] {
+            change["from"].take();
+            change["to"].take();
+        }
+    }
     Ok(Answer {
-        say: format!(
-            "{} {}{}.",
-            count(changes.len(), "change"),
-            if applied {
-                "made"
-            } else {
-                "possible, not made"
-            },
-            if blocked.is_empty() {
-                String::new()
-            } else {
-                format!(", {} not possible", blocked.len())
-            }
-        ),
-        data: json!({"applied": applied, "changes": changes, "blocked": blocked, "next": next}),
+        say,
+        data: json!({
+            "applied": applied,
+            "changes": changes,
+            "more_changes": (more > 0).then_some(more),
+            "blocked": blocked,
+            "next": next,
+        }),
     })
+}
+
+pub fn summary(changes: usize, blocked: usize, applied: bool) -> String {
+    if changes + blocked == 0 {
+        return "Nothing to change.".to_owned();
+    }
+    format!(
+        "{} {}{}.",
+        count(changes, "change"),
+        if applied {
+            "made"
+        } else {
+            "possible, not made"
+        },
+        if blocked == 0 {
+            String::new()
+        } else {
+            format!(", {blocked} not possible")
+        }
+    )
 }
 
 pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {

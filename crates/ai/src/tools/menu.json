@@ -1,6 +1,0 @@
-[
-  { "line": ["Sound engine started"], "minecraft": "1.7 and newer" },
-  { "line": ["Created: ", "textures/atlas/", "-atlas"], "minecraft": "1.14 and newer" },
-  { "line": ["Forge Mod Loader has successfully loaded"], "minecraft": "1.12.2 and older with Forge" },
-  { "line": ["Starting integrated minecraft server version"], "minecraft": "all, a world is opened" }
-]

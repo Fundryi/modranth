@@ -1,21 +1,17 @@
 use std::sync::LazyLock;
-use std::sync::mpsc::channel;
-use std::thread::{sleep, spawn};
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::look::numbered;
-use super::{Answer, Call, WAITING, count, list, short, text};
+use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
+use crate::Trouble;
 use crate::crash::{self, Evidence, Kind};
-use crate::{Trouble, door};
 
-const WATCH_LIMIT: Duration = Duration::from_secs(50);
-const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
-const WAIT_LIMIT: Duration = Duration::from_secs(5);
 const PAUSE: Duration = Duration::from_millis(500);
-const MENU_HOLDS: Duration = Duration::from_secs(15);
+const SIGN_HOLDS: Duration = Duration::from_secs(15);
 const QUIET: Duration = Duration::from_secs(25);
 const LAST_LINES_WRITTEN: Duration = Duration::from_secs(1);
 const LAST_LINE_LIMIT: usize = 200;
@@ -24,16 +20,26 @@ const ERROR_LINES: usize = 12;
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
 #[derive(Deserialize)]
-struct MenuSign {
+struct Sign {
     line: Vec<String>,
+    reaches: Goal,
 }
 
-static MENU: LazyLock<Vec<MenuSign>> =
-    LazyLock::new(|| serde_json::from_str(include_str!("menu.json")).unwrap_or_default());
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Goal {
+    Menu,
+    World,
+    Server,
+}
 
-fn is_menu(line: &str) -> bool {
-    MENU.iter()
-        .any(|sign| sign.line.iter().all(|part| line.contains(part)))
+static SIGNS: LazyLock<Vec<Sign>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("signs.json")).unwrap_or_default());
+
+fn shows(line: &str, goal: Goal) -> bool {
+    SIGNS
+        .iter()
+        .any(|sign| sign.reaches == goal && sign.line.iter().all(|part| line.contains(part)))
 }
 
 pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
@@ -53,6 +59,7 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
     let installed = found["mods"].clone();
+    let computer = found["instance"]["memoryOfComputer"].as_u64();
     let evidence: Evidence = serde_json::from_value(found).map_err(|error| {
         Trouble::new(
             "APP_ERROR",
@@ -62,7 +69,7 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
     let diagnosis = crash::explain(&evidence);
     let crashed = diagnosis.crashed;
     let unknown = diagnosis.causes.is_empty();
-    let mut data = json!(diagnosis);
+    let mut data = json!(&diagnosis);
     add_what_the_app_knows(&mut data, &installed);
     data["instance"] = instance["name"].clone();
     if unknown {
@@ -74,10 +81,47 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
             "Start the game with launch_and_watch to see whether it crashes."
         });
     } else {
-        data["next"] =
-            json!("Fix it with manage_mods, then test it with launch_and_watch and close=true.");
+        data["next"] = json!(way_out(
+            &diagnosis.causes[0].id,
+            evidence.instance.memory,
+            computer
+        ));
     }
     Ok((crashed, data))
+}
+
+fn way_out(cause: &str, memory: Option<u32>, computer: Option<u64>) -> String {
+    let way = match cause {
+        "wrong-java" | "java-too-new" => {
+            "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one, only the user can choose it: in the settings of the instance, under Java and memory"
+        }
+        "out-of-memory" | "too-much-memory" | "computer-out-of-memory" => {
+            let now = memory.map_or_else(String::new, |now| format!(", now {now}"));
+            let most = computer.map_or_else(String::new, |all| format!(", at most {}", all / 2));
+            return format!(
+                "Follow fix with manage_instance do=edit memory=<MiB>{now}{most}. Then test it with launch_and_watch and close=true."
+            );
+        }
+        "broken-config" => {
+            "config_files: find the file with search, then file=... remove=true, the mod makes a new one"
+        }
+        "wrong-loader-version" => "manage_instance do=edit loader_version=...",
+        "wrong-java-options"
+        | "java-crash"
+        | "native-crash"
+        | "graphics-driver"
+        | "no-opengl"
+        | "not-responding"
+        | "disk-full"
+        | "world-open-twice"
+        | "world-broken"
+        | "world-other-version" => {
+            return "This is something for the user: tell him the fix.".to_owned();
+        }
+        "debug-crash" => return "Nothing to fix.".to_owned(),
+        _ => "manage_mods",
+    };
+    format!("Fix it with {way}. Then test it with launch_and_watch and close=true.")
 }
 
 fn add_what_the_app_knows(data: &mut Value, installed: &Value) {
@@ -138,18 +182,33 @@ fn drop_nulls(value: &mut Value) {
 
 pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
+    let (world, server) = (call.text("world"), call.text("server"));
+    let goal = match (world, server) {
+        (None, None) => Goal::Menu,
+        (Some(_), None) => Goal::World,
+        (None, Some(_)) => Goal::Server,
+        _ => return Err(bad("Name only one of world and server.".to_owned())),
+    };
     let instance = call.instance()?;
     let id = &instance["id"];
-    if instance["running"] != true && !call.flag("go_on") {
+    if !call.flag("go_on") && (instance["running"] != true || goal != Goal::Menu) {
         (call.progress)("Starting the game");
-        match start(call, id, begin) {
-            Some(Ok(answer)) if answer["started"] != true && answer["log"] == false => {
+        let mut with = json!({"id": id});
+        for (name, value) in [("world", world), ("server", server)] {
+            if let Some(value) = value {
+                with[name] = json!(value);
+            }
+        }
+        match call.ask_in_time(begin, "start", with) {
+            Ok(Some(answer)) if answer["started"] != true && answer["log"] == false => {
                 return Ok(never_began(text(&answer, "why")));
             }
-            Some(Ok(answer)) if answer["started"] != true => {
-                return ended(call, &instance, false, answer["why"].as_str());
+            Ok(Some(answer)) if answer["started"] != true => {
+                return ended(call, &instance, None, answer["why"].as_str());
             }
-            Some(Err(trouble)) if trouble.code != "RUNNING" => return Err(trouble),
+            Err(trouble) if trouble.code != "RUNNING" || goal != Goal::Menu => {
+                return Err(trouble);
+            }
             _ => {}
         }
     }
@@ -158,9 +217,10 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let mut last_line = String::new();
     let mut last_news = Instant::now();
     let mut menu: Option<Instant> = None;
+    let mut inside: Option<Instant> = None;
     let mut has_new_error = false;
-    while begin.elapsed() < WATCH_LIMIT && !(call.is_cancelled)() {
-        let left = WATCH_LIMIT.saturating_sub(begin.elapsed()).min(WAIT_LIMIT);
+    while begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)() {
+        let left = ANSWER_LIMIT.saturating_sub(begin.elapsed()).min(NEWS_EVERY);
         let mut answer = call.ask(
             "watch",
             json!({"id": id, "from": mark, "wait": left.as_secs().max(1)}),
@@ -168,19 +228,26 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
         let new = list(&mut answer, "lines");
         mark = answer["from"].take();
         lines += new.len();
-        if new.iter().filter_map(Value::as_str).any(is_menu) {
-            menu = Some(Instant::now());
+        for line in new.iter().filter_map(Value::as_str) {
+            if shows(line, Goal::Menu) {
+                menu = Some(Instant::now());
+            }
+            if shows(line, Goal::World) || (goal == Goal::Server && shows(line, Goal::Server)) {
+                inside = Some(Instant::now());
+            }
+            has_new_error |= ERROR_SIGNS.iter().any(|sign| line.contains(sign));
         }
         if let Some(line) = new.last().and_then(Value::as_str) {
             last_news = Instant::now();
             last_line = short(line, LAST_LINE_LIMIT);
         }
-        has_new_error |= new
-            .iter()
-            .filter_map(Value::as_str)
-            .any(|line| ERROR_SIGNS.iter().any(|sign| line.contains(sign)));
+        let reached = if inside.is_some() {
+            Some("in_game")
+        } else {
+            menu.map(|_| "menu")
+        };
         if has_new_error
-            && menu.is_none()
+            && reached.is_none()
             && text(&answer, "state") == "running"
             && last_news.elapsed() >= QUIET_AFTER_ERROR
         {
@@ -189,16 +256,34 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return Ok(answer);
             }
         }
+        let holds = |sign: Option<Instant>| sign.is_some_and(|seen| seen.elapsed() >= SIGN_HOLDS);
         match text(&answer, "state") {
             "ended" => {
                 sleep(LAST_LINES_WRITTEN);
-                return ended(call, &instance, menu.is_some(), None);
+                return ended(call, &instance, reached, None);
             }
-            _ if menu.is_some_and(|seen| seen.elapsed() >= MENU_HOLDS) => {
-                return settled(call, id, "menu");
+            _ if holds(inside) => {
+                return settled(call, id, "in_game", "The game is in the world and runs.");
             }
-            "running" if menu.is_none() && last_news.elapsed() >= QUIET => {
-                return settled(call, id, "running");
+            _ if goal == Goal::Menu && inside.is_none() && holds(menu) => {
+                return settled(call, id, "menu", "The game reached the main menu.");
+            }
+            "running" if inside.is_none() && last_news.elapsed() >= QUIET => {
+                return if reached.is_some() {
+                    settled(
+                        call,
+                        id,
+                        "menu",
+                        "The game reached the main menu, but there is no sign that it went on into the world or to the server.",
+                    )
+                } else {
+                    settled(
+                        call,
+                        id,
+                        "running",
+                        "The game runs and is quiet. No known sign of the main menu, so ask the user whether it is there.",
+                    )
+                };
             }
             _ => {}
         }
@@ -214,41 +299,20 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             "state": "starting",
             "log_lines": lines,
             "last_line": last_line,
-            "next": "Call launch_and_watch again with go_on=true.",
+            "next": "Call launch_and_watch again with the same inputs and go_on=true.",
         }),
     })
 }
 
 fn never_began(why: &str) -> Answer {
-    let next = if why.contains("java") {
-        "Java is missing for this instance. The user installs it in the Modrinth App: Settings, Java and memory, the button \"Install Java\" of the version this Minecraft needs. Start again after that."
+    let next = if why.to_lowercase().contains("java") {
+        "Java is missing for this instance: manage_instance do=install_java, then start again."
     } else {
-        "The game itself never ran, so there is no log of this start. Tell the user the reason."
+        "The game itself never ran, so there is no log of this start. Files of the game missing or damaged: manage_instance do=repair. Otherwise tell the user the reason."
     };
     Answer {
         say: "The Modrinth App could not start the game.".to_owned(),
         data: json!({"state": "not_started", "why": short(why, 2 * LAST_LINE_LIMIT), "next": next}),
-    }
-}
-
-fn start(call: &Call, id: &Value, begin: Instant) -> Option<Result<Value, Trouble>> {
-    loop {
-        let (sender, answer) = channel();
-        let (home, with) = (call.host.home().to_owned(), json!({"id": id}));
-        spawn(move || sender.send(door::ask(&home, "start", with)));
-        let answer = answer
-            .recv_timeout(WATCH_LIMIT.saturating_sub(begin.elapsed()))
-            .ok();
-        match &answer {
-            Some(Err(trouble))
-                if trouble.code == "WAITING_FOR_USER"
-                    && begin.elapsed() < ASK_AGAIN_UNTIL
-                    && !(call.is_cancelled)() =>
-            {
-                (call.progress)(WAITING);
-            }
-            _ => return answer,
-        }
     }
 }
 
@@ -273,13 +337,8 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }))
 }
 
-fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {
-    let mut say = if state == "menu" {
-        "The game reached the main menu."
-    } else {
-        "The game runs and is quiet. No known sign of the main menu, so ask the user whether it is there."
-    }
-    .to_owned();
+fn settled(call: &Call, id: &Value, state: &str, say: &str) -> Result<Answer, Trouble> {
+    let mut say = say.to_owned();
     let mut data = json!({"state": state});
     if call.flag("close") {
         match call.ask_with_consent("stop", json!({"id": id})) {
@@ -298,15 +357,16 @@ fn settled(call: &Call, id: &Value, state: &str) -> Result<Answer, Trouble> {
 fn ended(
     call: &Call,
     instance: &Value,
-    menu_seen: bool,
+    reached: Option<&str>,
     why: Option<&str>,
 ) -> Result<Answer, Trouble> {
     let (crashed, mut data) = diagnose(call, instance)?;
     let crashed = crashed || why.is_some();
     data["state"] = json!(if crashed { "crashed" } else { "closed" });
-    data["reached_menu"] = json!(menu_seen);
+    data["reached_menu"] = json!(reached.is_some());
     data["why"] = json!(why.map(|why| short(why, 2 * LAST_LINE_LIMIT)));
-    let say = match (crashed, menu_seen) {
+    let say = match (crashed, reached.is_some()) {
+        (true, true) if reached == Some("in_game") => "The game crashed in the world.",
         (true, true) => "The game crashed after the main menu.",
         (true, false) => "The game crashed before the main menu.",
         (false, true) => "The game was closed without a crash.",

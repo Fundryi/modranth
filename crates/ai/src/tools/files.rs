@@ -1,0 +1,121 @@
+use std::time::Instant;
+
+use serde_json::{Value, json};
+
+use super::look::excerpt;
+use super::{Answer, Call, bad, count, list, short, text};
+use crate::Trouble;
+
+const FILES: usize = 100;
+const LINES: usize = 120;
+const CHANGED_LINES: usize = 40;
+const LINE_LIMIT: usize = 200;
+
+pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
+    let ways: Vec<(&str, &Value)> = ["edits", "text", "remove"]
+        .into_iter()
+        .filter_map(|way| Some((way, call.inputs.get(way)?)))
+        .filter(|(_, value)| **value != Value::Bool(false))
+        .collect();
+    if ways.len() > 1 {
+        return Err(bad("Name only one of edits, text and remove.".to_owned()));
+    }
+    let way = ways.first();
+    let Some(file) = call.text("file") else {
+        return if way.is_some() {
+            Err(bad("Name the file to change with file.".to_owned()))
+        } else {
+            files(call)
+        };
+    };
+    let instance = call.instance()?;
+    let with = json!({"id": instance["id"], "file": file});
+    match way {
+        Some((way, value)) => change(call, with, way, value),
+        None => {
+            let found = call.ask("config", with)?;
+            let mut answer = excerpt(call, text(&found, "text"), LINES, false)?;
+            answer.data["file"] = found["file"].clone();
+            answer.data["cut"] = json!((found["cut"] == true).then_some(true));
+            Ok(answer)
+        }
+    }
+}
+
+fn files(call: &Call) -> Result<Answer, Trouble> {
+    let instance = call.instance()?;
+    let mut with = json!({"id": instance["id"]});
+    if let Some(search) = call.text("search") {
+        with["search"] = json!(search);
+    }
+    let mut answer = call.ask("configs", with)?;
+    let found = list(&mut answer, "files");
+    let shown: Vec<&Value> = found.iter().take(FILES).map(|file| &file["file"]).collect();
+    let more = answer["more"].as_u64().unwrap_or(0) as usize + found.len() - shown.len();
+    Ok(Answer {
+        say: format!(
+            "{} of {}.",
+            count(found.len(), "config file"),
+            text(&instance, "name")
+        ),
+        data: json!({
+            "files": shown,
+            "more": (more > 0).then_some(more),
+            "next": (more > 0).then_some("Narrow it down with search."),
+        }),
+    })
+}
+
+fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answer, Trouble> {
+    let apply = call.flag("apply");
+    with[way] = value.clone();
+    with["apply"] = json!(apply);
+    let Some(mut answer) = call.ask_in_time(Instant::now(), "configEdit", with)? else {
+        return Err(Trouble::new(
+            "LOST",
+            "The app is not done yet. Read the file before you repeat it.",
+        ));
+    };
+    let applied = answer["applied"] == true;
+    let mut lines = list(&mut answer, "lines");
+    let all = lines.len();
+    lines.truncate(if way == "remove" { 0 } else { CHANGED_LINES });
+    for line in &mut lines {
+        for side in ["from", "to"] {
+            line[side] = json!(short(text(line, side), LINE_LIMIT));
+        }
+    }
+    let what = if way == "remove" {
+        "The file".to_owned()
+    } else {
+        count(all, "line")
+    };
+    let be = if way == "remove" || all == 1 {
+        "is"
+    } else {
+        "are"
+    };
+    let done = if way == "remove" {
+        "removed"
+    } else {
+        "changed"
+    };
+    Ok(Answer {
+        say: if applied {
+            format!("{what} {be} {done}.")
+        } else {
+            format!("{what} would be {done}.")
+        },
+        data: json!({
+            "file": answer["file"],
+            "applied": applied,
+            "lines": lines,
+            "more_lines": (way != "remove" && all > CHANGED_LINES).then(|| all - CHANGED_LINES),
+            "next": if applied {
+                "Test it with launch_and_watch. manage_mods put_back=true undoes it."
+            } else {
+                "Nothing is changed yet. Call config_files again with the same inputs and apply=true."
+            },
+        }),
+    })
+}
