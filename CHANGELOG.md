@@ -2,6 +2,23 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **Your AI can set up whole instances.** It makes a new one, installs a modpack, copies one, and changes the name, memory, Minecraft version or loader. It can also update or repair a modpack.
+- **The MCP server has its own page.** [What it can do and how to connect your AI](https://modranth.fundryi.de/mcp/).
+- **Settings files.** Your AI can read and change the settings of the game and of your mods. Scripts, such as those of KubeJS, it can only read.
+- **More than mods.** It also adds resource packs, shaders and data packs, and updates everything at once.
+- **Find problems before you play.** It sees which mods are missing, don't work together or don't fit, and what is different between two instances.
+- **Test right in a world or on a server.** It can also make a backup of a world first.
+
+### Better
+
+- **"Put back" covers more.** It also brings back settings files, the name, the memory, and the Minecraft, loader or modpack version. What you or the game changed since then stays.
+- **A question for new instances.** The app asks you once before an AI makes, copies or installs any.
+- **"Skip the permission question"** is the new name of the option to not be asked. The overview tells you when it is on.
+
 ## 1.5.0
 
 Released: 2026-12-26

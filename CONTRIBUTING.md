@@ -97,7 +97,7 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
    modranth ai diagnose_crash instance="My instance"
    ```
 
-3. Try changes in an instance you can lose. Without `apply=true`, `manage_mods` only says what it would do.
+3. Try changes in an instance you can lose. `manage_mods`, `config_files`, and `edit` and `update_modpack` of `manage_instance` only say what they would do until you add `apply=true`. Everything else in `manage_instance` happens at once, after the question in the app.
 
 If you changed `web/ai`, build and copy the script [as for a feature](#change-a-feature). If you changed `crates/ai`, write `cargo run -p modranth-cli -- ai` instead of `modranth ai`.
 
@@ -176,5 +176,5 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The AI helper needs a yes to its question in the app instead of a click, unless the user switched the question off.
+- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The AI helper needs a yes to its question in the app instead of a click, unless the user chose to skip the question.
 - No files, logos or code of the Modrinth App in this repository.

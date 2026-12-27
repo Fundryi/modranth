@@ -42,7 +42,7 @@ If the app is in the Applications folder of the Mac, all its users share it, so 
 
 **Log.** Each start of the app adds a few lines to `hook.log` in Modranth's folder: times, version numbers, the paths of the app and of the system's web view, and details for finding a fault, such as process numbers, memory addresses and error codes. A path can contain your user name. The file is not sent anywhere.
 
-**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. On macOS you move Modranth from Applications to the Trash yourself. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page. Your notes on mods and the history of updates stay even then.
+**Uninstall** removes all of this, with one exception on Windows: a running program cannot delete itself. If you uninstall with the installed Modranth (from Installed apps, the Start menu or a terminal), it stays in your temporary folder as `modranth-old-<number>-modranth.exe`. You can delete that file, and the next install does it too. On macOS you move Modranth from Applications to the Trash yourself. Your Modranth settings stay in the app until you click "Reset all settings" on the Modranth page. Your notes on mods, the history of updates and what "Put back" needs stay even then. The last one can hold the old text of settings files an AI changed. "Put back" clears it, and undoes the changes too.
 
 ## What it does in the app
 
@@ -54,21 +54,26 @@ If you install it with "Default", 33 of the 36 features are on. Themes, Quick se
 
 **Copied logs.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. The text goes to your clipboard and is not uploaded. A mod can write anything into a log, so look over it before you post it.
 
-**Your worlds and the app's database.** Modranth does not touch them. Missing or older mods can still damage a world when you play it, so the crash finder and going back tell you to use a copy or make a backup. The same is true for mods an AI changed.
+**Your worlds and the app's database.** Modranth never touches the database. It touches worlds only through the AI helper, see below. Missing or older mods can still damage a world when you play it, so the crash finder and going back tell you to use a copy or make a backup. The same is true for mods an AI changed.
 
 **The AI helper.** While you have it switched on, an AI program on your computer can use it. Only you can switch it on, in the app: Modranth has no command for it.
 
 - **The way in** is a pipe on Windows and a socket on Linux and macOS, not a network port. It is open only while the app runs and the helper is on. Other users of your computer cannot open it, and whoever connects needs a secret that is new each time it opens. It is in the folder `ai` in Modranth's folder.
-- **It can read** your instances with their mods, and the logs and crash reports of the game. It asks nobody for that. It can also open the Modrinth App when it is closed.
-- **After your yes in the app** it can start the game, close a game it started, and turn on, turn off, add, update and remove mods. The yes counts for one instance until you close the app. Switching features of Modranth on and off has a question of its own. After a no it cannot ask about the same thing for five minutes. If you switch off "Ask before an AI starts or changes an instance", it does all of this without a question.
-- **It cannot** sign in or out, see your accounts, open the app's database, change worlds or delete instances.
-- **Logs** go through the same replacing of names, login data and IP addresses as copied logs, with the same limits. Modranth gives the text to your AI program and uploads nothing. The AI program may send it to the company behind it.
+- **It can read** your instances with their mods, the names of worlds and servers, the logs and crash reports of the game, and the settings files of the game and the mods. It asks nobody for that. It can also open the Modrinth App when it is closed.
+- **After your yes in the app** it can start the game, also in a world or on a server, and close a game it started. It can turn on, turn off, add, update, freeze and remove mods and other content, change settings files, change the name, memory, Minecraft, loader or modpack version, repair the instance, let the app install the Java it needs, and make a backup of a world. The yes counts for one instance until you close the app.
+- **Two more questions.** One before it makes new instances, copies yours or installs modpacks. One before it switches features of Modranth on or off. An instance it made itself is not asked about again until you close the app.
+- **After a no** it cannot ask about the same thing for five minutes. If you switch on "Skip the permission question", it does all of this without a question.
+- **Settings files** are the text files in `config`, `defaultconfigs` and the `serverconfig` folder of a world, and `options.txt`, `optionsshaders.txt` and `optionsof.txt`. In `kubejs` and `scripts` it can only read, because that is code the game runs. It opens no other file of the instance for this, follows no links, and reads nothing outside the instance.
+- **In a world** it can change only two things: the settings mods keep there, and data packs it adds. The game itself changes a world that it opens, as always.
+- **It cannot** delete an instance, sign in or out, see your accounts or open the app's database. It cannot change the hooks, the path of Java, the start arguments or the environment variables of an instance, because these could run any program. But mods are programs too: an AI that may add mods decides which code from Modrinth runs in your game.
+- **"Put back"** undoes what it changed in content, settings and settings files, unless you or the game changed it again since then. New instances, world backups, repairs, an installed Java and what the game did in a world stay.
+- **Logs and settings files** go through the same replacing of names, login data and IP addresses as copied logs, with the same limits. A password or key in the settings of a mod is not recognized. Addresses of servers are left out of the list of servers. Modranth gives the text to your AI program and uploads nothing. The AI program may send it to the company behind it.
 - **Text written by strangers.** Logs and descriptions of mods can hold sentences that try to give the AI orders. Modranth tells the AI to treat them as data, but cannot make sure that it does. The question in the app and "Put back" are there for that case too.
 
 ## What goes over the network
 
 - **GitHub:** once a day, when you start the app, Modranth asks for the number of its newest version. GitHub sees your IP address, the time and the name "modranth", nothing about you, your computer or the app. If there is a newer version, it is downloaded from there. You can switch this off on the Modranth page or in the Modranth window. The window also looks when you open it.
-- **Modrinth:** some features load project data and pictures. What you type into Quick search is sent to Modrinth to search, and so is what an AI searches for through the AI helper. Every feature on the Modranth page says what it loads.
+- **Modrinth:** some features load project data and pictures. What you type into Quick search is sent to Modrinth to search, and so is what an AI searches for through the AI helper. What an AI adds or installs is downloaded, almost all of it by the app itself. Every feature on the Modranth page says what it loads.
 - **Other websites** open in your browser, and only when you click a link.
 
 There is no telemetry.
