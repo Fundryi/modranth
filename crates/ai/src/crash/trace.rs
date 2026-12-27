@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use super::mods::Who;
-use super::patterns::short;
+use super::patterns::{joined, short};
 use super::run::Text;
 use super::{Cause, Kind, Named, Proof, Sure};
 
@@ -104,6 +104,8 @@ const MISSING: [&str; 6] = [
     "IncompatibleClassChangeError",
 ];
 const LONGEST: usize = 400;
+const MOST_TRACES: usize = 50;
+const MOST_MARKED: usize = 3;
 
 struct Block<'a> {
     head: &'a str,
@@ -117,6 +119,7 @@ struct Parts {
     handler: Regex,
     mixin: Regex,
     jar: Regex,
+    marked: Regex,
 }
 
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
@@ -125,6 +128,7 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         handler: Regex::new(r"\.[A-Za-z]+\$(?:[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)|([a-z][a-z0-9_-]+)\$[a-z]{3}[0-9]{3})\$").ok()?,
         mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
+        marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
     })
 });
 
@@ -174,10 +178,11 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
     if follows(block)
         && let Some((owner, at, _)) = &blamed
     {
-        return Some(broke_here(
-            owner,
-            vec![text.proof(error_at), text.proof(*at)],
-        ));
+        let victim = owner.named();
+        return Some(
+            earlier(texts, text, block, &victim, who)
+                .unwrap_or_else(|| broke_here(victim, vec![text.proof(error_at), text.proof(*at)])),
+        );
     }
     let (named, at, near) = match blamed {
         Some((Owner::Mod(named), at, near)) => (named, at, near),
@@ -269,14 +274,107 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
     })
 }
 
-fn broke_here(owner: &Owner, proof: Vec<Proof>) -> Cause {
-    let named = match owner {
-        Owner::Mod(named) => named.clone(),
-        Owner::Nobody(package) => Named {
-            name: package.clone(),
-            file: None,
-        },
+fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who) -> Option<Cause> {
+    let never_built = block
+        .head
+        .split_once("Could not initialize class ")
+        .and_then(|(_, class)| class.split_whitespace().next())
+        .map(|class| format!("{class}.<clinit>"));
+    let mut first: Option<(Vec<Named>, Proof, Sure)> = None;
+    for log in texts.iter().filter(|text| text.kind != Kind::Java) {
+        let end = if std::ptr::eq(log, last) {
+            block.at
+        } else {
+            log.body.rfind(block.head).unwrap_or(log.body.len())
+        };
+        for at in traces(&log.body[..end]).take(MOST_TRACES) {
+            let blocks = blocks(log, at);
+            let Some(root) = blocks.iter().rev().find(|block| !block.frames.is_empty()) else {
+                continue;
+            };
+            let frames = || blocks.iter().rev().flat_map(|block| &block.frames);
+            let reason = never_built
+                .as_ref()
+                .is_some_and(|class| frames().any(|(frame, _)| frame.contains(class)));
+            if (first.is_some() && !reason) || follows(root) {
+                continue;
+            }
+            let owner = owner_of(frames().map(|(frame, at)| (*frame, *at)), who);
+            if let Some((Owner::Mod(named), ..)) = owner {
+                let sure = if reason { Sure::Medium } else { Sure::Low };
+                first = Some((vec![named], log.proof(root.at), sure));
+                if reason {
+                    break;
+                }
+            }
+        }
+        if matches!(first, Some((_, _, Sure::Medium))) {
+            break;
+        }
+    }
+    let (mods, proof, sure) = first.or_else(|| marked(last, who))?;
+    let names = joined(mods.iter().map(|named| named.name.as_str()));
+    let is_victim = mods.contains(victim);
+    let then = if is_victim {
+        String::new()
+    } else {
+        format!(" {} broke only after that.", victim.name)
     };
+    Some(Cause {
+        id: "mod-crashed".to_owned(),
+        what: format!("{names} failed earlier in the same run.{then}"),
+        sure,
+        noticed_in: (!is_victim).then(|| victim.clone()).into_iter().collect(),
+        mods,
+        needs: Vec::new(),
+        fix: format!("Update {names} or turn it off."),
+        proof: vec![proof, last.proof(block.at)],
+    })
+}
+
+fn traces(log: &str) -> impl Iterator<Item = usize> {
+    let mut at = 0;
+    let mut head: Option<usize> = None;
+    log.split_inclusive('\n').filter_map(move |line| {
+        let here = at;
+        at += line.len();
+        let bare = line.trim_start();
+        if bare.starts_with("at ") {
+            return head.take();
+        }
+        if bare.starts_with('[') && bare.contains("]: ") {
+            let harmless = line.contains("/WARN]") || line.contains("/INFO]");
+            head = (!harmless).then_some(here);
+        } else if head.is_none() && !bare.starts_with("Caused by: ") && is_error(bare) {
+            head = Some(here);
+        }
+        None
+    })
+}
+
+fn is_error(line: &str) -> bool {
+    line.split([':', ' '])
+        .next()
+        .is_some_and(|class| class.ends_with("Exception") || class.ends_with("Error"))
+}
+
+fn marked(text: &Text, who: &Who) -> Option<(Vec<Named>, Proof, Sure)> {
+    let parts = PARTS.as_ref()?;
+    let rows: Vec<_> = parts.marked.captures_iter(&text.body).collect();
+    let mods: Vec<Named> = rows
+        .iter()
+        .filter_map(|row| {
+            let part = |at: usize| Some(row[at].trim());
+            who.named(part(2), part(3), part(1))
+        })
+        .collect();
+    (1..=MOST_MARKED).contains(&mods.len()).then(|| {
+        let row = rows[0].get(1).map_or(0, |file| file.start());
+        (mods, text.proof(row), Sure::Low)
+    })
+}
+
+fn broke_here(named: Named, proof: Vec<Proof>) -> Cause {
     let name = &named.name;
     Cause {
         id: "broke-here".to_owned(),
@@ -368,6 +466,18 @@ pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
 enum Owner {
     Mod(Named),
     Nobody(String),
+}
+
+impl Owner {
+    fn named(&self) -> Named {
+        match self {
+            Self::Mod(named) => named.clone(),
+            Self::Nobody(package) => Named {
+                name: package.clone(),
+                file: None,
+            },
+        }
+    }
 }
 
 fn owner_of<'a>(
