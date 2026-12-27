@@ -1,5 +1,6 @@
 use std::fs::{self, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::ptr::null_mut;
@@ -11,12 +12,17 @@ use windows_sys::Win32::System::Registry::{
 };
 
 use super::cases::{self, cases};
-use super::library;
 use super::place::{Place, Snapshot, close};
+use super::site::{Site, publish};
+use super::{Stop, library, stop_after, was_stopped};
+use crate::auto_update;
 use crate::commands;
 use crate::engine::Done;
 use crate::failure::Code;
+use crate::files::aside_path;
 use crate::platform::wide;
+use crate::release::VERSION;
+use crate::update;
 
 pub const USER: &str = "Jörg Müller";
 pub const SHELL: &str = r"C:\Windows\System32\cmd.exe";
@@ -232,6 +238,54 @@ cases! {
         place.install();
         place.uninstall();
         place.expect(&stock, "");
+    }
+
+    a_stop_while_a_file_in_use_is_replaced_strands_nothing(place) {
+        place.install();
+        let current = place.snapshot();
+        let program = place.home.join(PROGRAM_FILE);
+        let old = [&fs::read(SHELL).unwrap()[..], b"modranth-hook-version=0.0.9;"].concat();
+        for (path, how, writes) in [
+            (&program, Stop::Killed, 1),
+            (&program, Stop::Killed, 2),
+            (&program, Stop::DiskError, 2),
+            (&place.hook(), Stop::Killed, 3),
+            (&place.hook(), Stop::Killed, 4),
+            (&place.hook(), Stop::DiskError, 4),
+        ] {
+            for _ in 0..4 {
+                let label = format!("{} {how:?} {writes}", path.display());
+                fs::write(path, &old).unwrap();
+                let running = place.start(path);
+                stop_after(writes, how);
+                let _ = catch_unwind(AssertUnwindSafe(|| {
+                    commands::place_while_running(&place.options())
+                }));
+                assert!(was_stopped(), "{label}");
+                assert!(program.exists() && place.hook().exists(), "{label}");
+                commands::place_while_running(&place.options()).unwrap();
+                close(running);
+                place.install();
+                place.expect(&current, &label);
+            }
+        }
+    }
+
+    a_file_that_was_only_moved_aside_comes_back(place) {
+        place.install();
+        let current = place.snapshot();
+        publish(Site::release(VERSION, b""));
+        for job in [commands::install, commands::repair, update::update] {
+            for path in [place.home.join(PROGRAM_FILE), place.hook()] {
+                fs::rename(&path, aside_path(&path)).unwrap();
+                commands::settle(&place.home, &place.app);
+                assert!(path.exists());
+                fs::rename(&path, aside_path(&path)).unwrap();
+                auto_update::begin_change(&place.home).unwrap();
+                place.run(job).unwrap();
+                place.expect(&current, "");
+            }
+        }
     }
 
     the_app_is_found_where_its_installer_registered_it(place) {

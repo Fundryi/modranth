@@ -191,7 +191,7 @@ pub fn discard(program: &Path) -> io::Result<()> {
     set_aside(program).map(|_| ()).map_err(|_| error)
 }
 
-pub fn set_aside(file: &Path) -> io::Result<PathBuf> {
+fn set_aside(file: &Path) -> io::Result<PathBuf> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let name = format!("{DISCARDED}{}-{name}", std::process::id());
     if let Some(folder) = discard_folder() {
