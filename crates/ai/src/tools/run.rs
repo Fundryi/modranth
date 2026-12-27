@@ -204,6 +204,7 @@ fn way_out(
         | "world-other-version" => {
             return "This is something for the user: tell him the fix.".to_owned();
         }
+        "broken-game-file" => "manage_instance do=repair",
         "debug-crash" => return "Nothing to fix.".to_owned(),
         "broke-here" => {
             return "Change nothing yet: follow fix and look for the first error with read_log."

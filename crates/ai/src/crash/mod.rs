@@ -281,6 +281,7 @@ fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text]) {
             let config = hit.values.get("config");
             hit.survived = match (pattern.entry.kind, &last, config) {
                 (Weight::Refused, ..) => died_in_java || was_played_after(texts, &hit.proof),
+                (_, _, Some(_)) if hit.is_warning => true,
                 (_, Some(last), Some(config)) => !last.is_about(config),
                 _ => false,
             };
@@ -299,14 +300,14 @@ fn was_played_after(texts: &[run::Text], proof: &Proof) -> bool {
 }
 
 fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {
-    let word = |proof: Option<&Proof>, before: &str| {
-        let (_, class) = proof?.text.rsplit_once(before)?;
-        let class = class.split(['(', ')', ' ']).next()?;
-        (class.split('.').count() > 2).then(|| trace::package(class))
-    };
-    let thing = ticking.proof.first();
-    let class = word(thing, "// ").or_else(|| word(thing, "("));
-    code.id == "mod-crashed" && class.is_some() && class == word(code.proof.get(1), "at ")
+    let thing = ticking
+        .proof
+        .first()
+        .map_or("", |proof| proof.text.as_str());
+    let frame = code.proof.get(1).map_or("", |proof| proof.text.as_str());
+    let class = thing.rsplit_once("// ").or_else(|| thing.rsplit_once('('));
+    let class = class.map_or("", |(_, class)| class.trim_end_matches(')').trim());
+    code.id == "mod-crashed" && class.contains('.') && frame.contains(&format!("{class}."))
 }
 
 fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
@@ -467,6 +468,13 @@ fn cause(
         .map(|(fix, all)| fill(fix, &together(all)))
         .collect::<Vec<_>>()
         .join(" ");
+    if survived {
+        cause.noticed_in = std::mem::take(&mut cause.mods);
+        cause.what = format!("{} But the game went on after that.", cause.what);
+        cause.fix =
+            "Look for a later error with read_log; this one may have nothing to do with the crash."
+                .to_owned();
+    }
     cause.mods.truncate(MOST_NAMES);
     cause.needs.truncate(MOST_NAMES);
     ((weight, outside, Reverse(sure), place), cause)

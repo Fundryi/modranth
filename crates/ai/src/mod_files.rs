@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{Cursor, ErrorKind, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -13,18 +13,24 @@ use flate2::read::DeflateDecoder;
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::crash::Evidence;
+use crate::crash::{Evidence, Kind, files_of_run};
 
 const LONGEST: Duration = Duration::from_secs(2);
 const LONGEST_LOOK: Duration = Duration::from_millis(1800);
 const MOST_BYTES: usize = 1024 * 1024 * 1024;
 const MOST_ENTRIES: usize = 2_000_000;
+const MOST_PACKAGES: usize = 50_000;
+const MOST_OF_ONE: usize = 3000;
+const MOST_TABLES: usize = 4;
+const LONGEST_NAME: usize = 512;
 const DEEPEST: usize = 3;
 const PIECE: usize = 64 * 1024;
 const LARGEST_LIST: usize = 16 * 1024 * 1024;
 const LARGEST_TEXT: usize = 1024 * 1024;
 const LARGEST_NESTED: usize = 16 * 1024 * 1024;
 const LONGEST_END: u64 = 65_557;
+const STORED: usize = 0;
+const DEFLATED: usize = 8;
 const PACKAGE_PARTS: usize = 5;
 const MOST_RUNS: usize = 5;
 const MOST_CHANGED: usize = 5;
@@ -68,7 +74,7 @@ pub struct Content {
 struct Entry {
     name: String,
     packed: usize,
-    deflated: bool,
+    method: usize,
     at: u64,
 }
 
@@ -90,6 +96,7 @@ struct Budget {
     end: Instant,
     bytes: usize,
     entries: usize,
+    packages: usize,
     complete: bool,
 }
 
@@ -133,6 +140,7 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
         end,
         bytes: MOST_BYTES,
         entries: MOST_ENTRIES,
+        packages: MOST_PACKAGES,
         complete: true,
     };
     let folder = instance.join("mods");
@@ -163,9 +171,10 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
     }
     names.sort();
     let mut found = Vec::new();
-    let mut nested: Vec<(usize, File, Vec<Entry>)> = Vec::new();
+    let mut nested: Vec<(usize, PathBuf, Vec<Entry>)> = Vec::new();
     for (is_off, name) in names {
-        let Some((jar, file, jars)) = open(&folder, name, !is_off, &mut budget) else {
+        let path = folder.join(&name);
+        let Some((file, jars)) = open(&path, name, !is_off, &mut budget) else {
             budget.complete = false;
             if Instant::now() > budget.end {
                 break;
@@ -174,11 +183,14 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
         };
         found.push(file);
         if !jars.is_empty() {
-            nested.push((found.len() - 1, jar, jars));
+            nested.push((found.len() - 1, path, jars));
         }
     }
-    for (at, mut jar, jars) in nested {
-        inside(&mut jar, &jars, 1, &mut found[at].inside, &mut budget);
+    for (at, path, jars) in nested {
+        match File::open(path) {
+            Ok(mut jar) => inside(&mut jar, &jars, 1, &mut found[at].inside, &mut budget),
+            Err(_) => budget.complete = false,
+        }
     }
     ModFiles {
         files: found,
@@ -187,12 +199,12 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
 }
 
 fn open(
-    folder: &Path,
+    path: &Path,
     name: String,
     enabled: bool,
     budget: &mut Budget,
-) -> Option<(File, ModFile, Vec<Entry>)> {
-    let mut jar = File::open(folder.join(&name)).ok()?;
+) -> Option<(ModFile, Vec<Entry>)> {
+    let mut jar = File::open(path).ok()?;
     let about = jar.metadata().ok()?;
     let entries = entries(&mut jar, budget)?;
     let times = [about.modified().ok(), about.created().ok()];
@@ -203,7 +215,7 @@ fn open(
         own: content(&mut jar, &entries, budget),
         inside: Content::default(),
     };
-    Some((jar, file, jars(entries)))
+    Some((file, jars(entries)))
 }
 
 fn jars(entries: Vec<Entry>) -> Vec<Entry> {
@@ -282,14 +294,21 @@ pub fn newer_than_the_last_good_start(
         .take(MOST_RUNS + 1)
         .collect();
     let failed = |line: &str| FAILURES.iter().any(|failure| line.contains(failure));
-    let worked = runs.windows(2).find(|pair| {
-        let log = ask("log", json!({"kind": "game", "name": pair[0]["name"]}));
-        log.is_some_and(|log| {
-            let text = log["text"].as_str().unwrap_or_default();
-            text.lines().any(&good) && !text.lines().any(failed)
-        })
+    let worked = |text: &str| text.lines().any(&good) && !text.lines().any(failed);
+    let of_this_run = files_of_run(evidence);
+    let of_the_run_before = evidence.files.iter().find(|log| {
+        log.kind == Kind::Game && !of_this_run.iter().any(|this| std::ptr::eq(*this, *log))
     });
-    let start = worked.and_then(|pair| time(pair[1]["at"].as_str()?));
+    let start_of = |run: Option<&&Value>| time(run?["at"].as_str()?);
+    let start = if of_the_run_before.is_some_and(|log| worked(&log.text)) {
+        start_of(runs.first())
+    } else {
+        let run = runs.windows(2).find(|pair| {
+            let log = ask("log", json!({"kind": "game", "name": pair[0]["name"]}));
+            log.is_some_and(|log| log["text"].as_str().is_some_and(worked))
+        });
+        start_of(run.map(|pair| &pair[1]))
+    };
     let Some(start) = start else {
         return Newer::default();
     };
@@ -300,22 +319,22 @@ pub fn newer_than_the_last_good_start(
         .filter(|(changed, _)| *changed > start + STARTING)
         .collect();
     newer.sort_by_key(|(changed, _)| Reverse(*changed));
-    let all = newer.len();
-    let is_clear = all <= MOST_CHANGED
-        && all < files.len()
+    if newer.len() > MOST_CHANGED {
+        return Newer::default();
+    }
+    let is_clear = newer.len() < files.len()
         && newer
             .iter()
             .all(|(changed, _)| *changed <= SystemTime::now());
-    let names = newer.into_iter().take(MOST_CHANGED).map(|(_, file)| {
+    let names = newer.into_iter().map(|(_, file)| {
         let known = evidence
             .mods
             .iter()
             .find(|one| one.file.rsplit(['/', '\\']).next() == Some(file.file.as_str()));
         known.map_or_else(|| file.file.clone(), |known| known.name.clone())
     });
-    let more = (all > MOST_CHANGED).then(|| format!("and {} more", all - MOST_CHANGED));
     Newer {
-        names: names.chain(more).collect(),
+        names: names.collect(),
         is_clear,
     }
 }
@@ -349,8 +368,20 @@ impl Content {
 
 fn content(jar: &mut (impl Read + Seek), entries: &[Entry], budget: &mut Budget) -> Content {
     let mut content = Content::default();
+    let mut tables = 0;
     for entry in entries {
+        if budget.spend(0, 0).is_none() {
+            break;
+        }
         let name = entry.name.as_str();
+        let is_json = ["fabric.mod.json", "quilt.mod.json"].contains(&name);
+        let is_toml = name.starts_with("META-INF/") && name.ends_with("mods.toml");
+        tables += usize::from(is_json || is_toml);
+        let is_full = content.packages.len() + content.configs.len() >= MOST_OF_ONE;
+        if is_full || tables > MOST_TABLES {
+            budget.complete = false;
+            break;
+        }
         if let Some(class) = name.strip_suffix(".class") {
             let class = match class.strip_prefix("META-INF/versions/") {
                 Some(class) => class.split_once('/').map_or(class, |(_, class)| class),
@@ -358,12 +389,20 @@ fn content(jar: &mut (impl Read + Seek), entries: &[Entry], budget: &mut Budget)
             };
             if let Some((package, _)) = class.rsplit_once('/') {
                 let parts: Vec<&str> = package.split('/').take(PACKAGE_PARTS).collect();
-                content.packages.insert(parts.join("."));
+                if content.packages.insert(parts.join(".")) {
+                    match budget.packages.checked_sub(1) {
+                        Some(left) => budget.packages = left,
+                        None => {
+                            budget.complete = false;
+                            break;
+                        }
+                    }
+                }
             }
         } else if name.ends_with(".json") && name.contains("mixin") && !name.contains("refmap") {
             let config = name.rsplit('/').next().unwrap_or(name);
             content.configs.insert(config.to_owned());
-        } else if ["fabric.mod.json", "quilt.mod.json"].contains(&name) {
+        } else if is_json {
             let about = text(jar, entry, budget);
             if about
                 .and_then(|about| read_json(&about, &mut content))
@@ -371,7 +410,7 @@ fn content(jar: &mut (impl Read + Seek), entries: &[Entry], budget: &mut Budget)
             {
                 budget.complete = false;
             }
-        } else if name.starts_with("META-INF/") && name.ends_with("mods.toml") {
+        } else if is_toml {
             match text(jar, entry, budget) {
                 Some(about) => read_toml(&about, &mut content),
                 None => budget.complete = false,
@@ -440,20 +479,26 @@ fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<Vec<Entr
     let length = number(&end, at + 12, 4).filter(|length| *length <= LARGEST_LIST)?;
     let list = bytes(jar, number(&end, at + 16, 4)? as u64, length, budget)?;
     let mut entries = Vec::with_capacity(count);
-    let mut at = 0;
+    let (mut at, mut seen) = (0, 0);
     while list.get(at..at + 4) == Some(b"PK\x01\x02") {
         budget.spend(0, 1)?;
         let name = number(&list, at + 28, 2)?;
         let more = number(&list, at + 30, 2)? + number(&list, at + 32, 2)?;
+        seen += 1;
+        if name > LONGEST_NAME {
+            budget.complete = false;
+            at += 46 + name + more;
+            continue;
+        }
         entries.push(Entry {
             name: String::from_utf8_lossy(list.get(at + 46..at + 46 + name)?).into_owned(),
             packed: number(&list, at + 20, 4)?,
-            deflated: number(&list, at + 10, 2)? == 8,
+            method: number(&list, at + 10, 2)?,
             at: number(&list, at + 42, 4)? as u64,
         });
         at += 46 + name + more;
     }
-    (at == length && entries.len() >= count).then_some(entries)
+    (at == length && seen >= count).then_some(entries)
 }
 
 fn unpack(
@@ -464,11 +509,11 @@ fn unpack(
 ) -> Option<Vec<u8>> {
     let head = bytes(jar, entry.at, 30, budget).filter(|head| head.starts_with(b"PK\x03\x04"))?;
     let start = 30 + number(&head, 26, 2)? + number(&head, 28, 2)?;
-    if entry.packed > largest {
+    if entry.packed > largest || ![STORED, DEFLATED].contains(&entry.method) {
         return None;
     }
     let packed = bytes(jar, entry.at + start as u64, entry.packed, budget)?;
-    if !entry.deflated {
+    if entry.method == STORED {
         return Some(packed);
     }
     let unpacked = pieces(

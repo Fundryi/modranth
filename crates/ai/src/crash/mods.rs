@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -61,7 +61,10 @@ const COMMON: [&str; 26] = [
     "github",
 ];
 
-const SHORTEST_PACKAGE: usize = 3;
+const AUTHOR_PARTS: usize = 3;
+const MOST_ROWS: usize = 2000;
+const LONGEST_ID: usize = 100;
+const MOST_WORDS: usize = 12;
 
 pub struct Who {
     known: Vec<Known>,
@@ -73,6 +76,7 @@ struct Files {
     own: HashMap<String, BTreeSet<usize>>,
     inside: HashMap<String, BTreeSet<usize>>,
     off: HashMap<String, BTreeSet<usize>>,
+    authors: HashSet<String>,
     configs: HashMap<String, BTreeSet<usize>>,
     depends: HashMap<usize, BTreeSet<String>>,
     complete: bool,
@@ -83,7 +87,7 @@ struct Known {
     name: String,
     file: Option<String>,
     keys: Vec<String>,
-    titles: Vec<String>,
+    endings: Vec<String>,
     inside: BTreeSet<String>,
     on: bool,
 }
@@ -115,7 +119,7 @@ impl Who {
                     name: entry.name.clone(),
                     file: Some(entry.file.clone()),
                     keys,
-                    titles: entry.slug.iter().chain([&entry.name]).cloned().collect(),
+                    endings: endings(entry.slug.iter().chain([&entry.name])),
                     inside: BTreeSet::new(),
                     on: entry.enabled,
                 }
@@ -125,37 +129,43 @@ impl Who {
         let mut files = Files::new(files, &mut known);
         files.complete = is_complete && files.has_all(mods);
         let listed = known.len();
+        let mut seen: HashSet<String> = known.iter().filter_map(|entry| entry.id.clone()).collect();
         for (text, table) in texts
             .iter()
             .flat_map(|text| TABLES.iter().map(move |table| (text, table)))
         {
-            for row in table.captures_iter(&text.body) {
+            for row in table.captures_iter(&text.body).take(MOST_ROWS) {
                 let part = |group| row.name(group).map(|part| part.as_str().trim());
-                let Some(id) = part("id").filter(|id| !NOT_MODS.contains(id)) else {
+                let new = |id: &&str| !NOT_MODS.contains(id) && id.len() <= LONGEST_ID;
+                let Some(id) = part("id").filter(new) else {
                     continue;
                 };
+                if !seen.insert(id.to_owned()) {
+                    continue;
+                }
                 let name = part("name").unwrap_or(id);
                 let file = part("file");
+                let (by_id, by_name) = (key(id), key(name));
                 let same = known[..listed].iter().position(|entry| {
                     file.is_some_and(|file| {
                         entry.file.as_deref().map(file_name) == Some(file_name(file))
-                    }) || entry.keys.contains(&key(id))
-                        || entry.keys.contains(&key(name))
+                    }) || entry.keys.contains(&by_id)
+                        || entry.keys.contains(&by_name)
                 });
-                let same = same.or_else(|| ends_with(&known[..listed], &key(id)));
-                if same.is_none() && only_inside(&known, id).is_some() {
+                let same = same.or_else(|| ends_with(&known[..listed], &by_id));
+                if same.is_none() && only_inside(&known[..listed], id).is_some() {
                     continue;
                 }
                 if let Some(entry) = same.map(|at| &mut known[at]) {
                     entry.id.get_or_insert_with(|| id.to_owned());
-                    entry.keys.push(key(id));
-                } else if !known.iter().any(|entry| entry.id.as_deref() == Some(id)) {
+                    entry.keys.push(by_id);
+                } else if known.len() < listed + MOST_ROWS {
                     known.push(Known {
                         id: Some(id.to_owned()),
                         name: name.to_owned(),
                         file: file.map(|file| file_name(file).to_owned()),
                         keys: vec![key(id), key(name)],
-                        titles: vec![id.to_owned(), name.to_owned()],
+                        endings: endings([id, name].iter()),
                         inside: BTreeSet::new(),
                         on: true,
                     });
@@ -268,18 +278,41 @@ impl Who {
     }
 
     pub fn owners(&self, class: &str) -> Vec<Named> {
-        find(class, |package| {
-            let own = self.files.own.get(package);
-            own.or_else(|| self.files.inside.get(package))
-        })
-        .into_iter()
-        .flatten()
-        .map(|at| self.known[*at].named())
-        .collect()
+        let (own, inside) = self.carriers(class);
+        let all: BTreeSet<usize> = own.into_iter().chain(inside).collect();
+        all.into_iter().map(|at| self.known[at].named()).collect()
+    }
+
+    pub fn wrote(&self, class: &str) -> Option<Named> {
+        let (own, inside) = self.carriers(class);
+        match own.as_slice() {
+            [one] if inside.iter().all(|at| at == one) => Some(self.known[*one].named()),
+            _ => None,
+        }
+    }
+
+    fn carriers(&self, class: &str) -> (Vec<usize>, Vec<usize>) {
+        let parts = package_of(class);
+        (1..=parts.len())
+            .rev()
+            .map(|length| {
+                let package = parts[..length].join(".");
+                [&self.files.own, &self.files.inside].map(|packages| {
+                    let at = packages.get(&package).into_iter().flatten();
+                    at.copied().collect::<Vec<usize>>()
+                })
+            })
+            .find(|carriers| carriers.iter().any(|at| !at.is_empty()))
+            .map(|[own, inside]| (own, inside))
+            .unwrap_or_default()
     }
 
     pub fn has_nothing_of(&self, class: &str) -> bool {
-        self.files.complete && self.owners(class).is_empty()
+        let parts = package_of(class);
+        let author = parts[..parts.len().min(AUTHOR_PARTS)].join(".");
+        self.files.complete
+            && self.owners(class).is_empty()
+            && !self.files.authors.contains(&author)
     }
 
     pub fn has_files(&self) -> bool {
@@ -396,7 +429,7 @@ impl Files {
                 known.push(Known {
                     id: None,
                     keys: vec![stem(&file.file)],
-                    titles: vec![name.clone()],
+                    endings: endings([&name].iter()),
                     name,
                     file: Some(format!("mods/{}{end}", file.file)),
                     inside: BTreeSet::new(),
@@ -418,6 +451,10 @@ impl Files {
                 (&mut table.inside, &file.inside),
             ] {
                 add_packages(packages, content, at);
+                table.authors.extend(content.packages.iter().map(|package| {
+                    let parts: Vec<&str> = package.split('.').take(AUTHOR_PARTS).collect();
+                    parts.join(".")
+                }));
                 for config in &content.configs {
                     table.configs.entry(config.clone()).or_default().insert(at);
                 }
@@ -429,16 +466,7 @@ impl Files {
 
 fn add_packages(packages: &mut HashMap<String, BTreeSet<usize>>, content: &Content, at: usize) {
     for package in &content.packages {
-        let mut package = package.as_str();
-        loop {
-            let owners = packages.entry(package.to_owned()).or_default();
-            let shorter = package.rsplit_once('.').map(|(shorter, _)| shorter);
-            let parts = package.split('.').count();
-            if !owners.insert(at) || parts <= SHORTEST_PACKAGE {
-                break;
-            }
-            package = shorter.unwrap_or_default();
-        }
+        packages.entry(package.clone()).or_default().insert(at);
     }
 }
 
@@ -487,20 +515,26 @@ fn ends_with(known: &[Known], key: &str) -> Option<usize> {
     if key.len() < 5 {
         return None;
     }
-    let mut found = known.iter().enumerate().filter(|(_, entry)| {
-        entry.titles.iter().any(|title| {
-            let mut words: Vec<String> = title.split(['-', '_', ' ']).map(self::key).collect();
-            while words
-                .last()
-                .is_some_and(|last| last.is_empty() || LOADERS.contains(&last.as_str()))
-            {
-                words.pop();
-            }
-            (1..words.len()).any(|start| words[start..].concat() == key)
-        })
-    });
+    let ends = |entry: &Known| entry.endings.iter().any(|ending| ending == key);
+    let mut found = known.iter().enumerate().filter(|(_, entry)| ends(entry));
     let (at, _) = found.next()?;
     found.next().is_none().then_some(at)
+}
+
+fn endings(titles: impl Iterator<Item = impl AsRef<str>>) -> Vec<String> {
+    let mut endings = Vec::new();
+    for title in titles {
+        let parts = title.as_ref().split(['-', '_', ' ']).take(MOST_WORDS);
+        let mut words: Vec<String> = parts.map(key).collect();
+        while words
+            .last()
+            .is_some_and(|last| last.is_empty() || LOADERS.contains(&last.as_str()))
+        {
+            words.pop();
+        }
+        endings.extend((1..words.len()).map(|start| words[start..].concat()));
+    }
+    endings
 }
 
 fn file_name(path: &str) -> &str {

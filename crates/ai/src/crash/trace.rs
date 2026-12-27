@@ -109,6 +109,8 @@ const MIXIN: &str = "org.spongepowered.asm.mixin.";
 const LONGEST: usize = 400;
 const NEAR_GAME: usize = 5;
 const MOST_CHANGERS: usize = 3;
+const OWN_PARTS: usize = 4;
+const LONGEST_LINE: usize = 16 * 1024;
 const LONGEST_MESSAGE: usize = 6;
 const MOST_TRACES: usize = 50;
 const MOST_MARKED: usize = 3;
@@ -261,6 +263,12 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
         Some(guilty) => Some(guilty),
         None => owner_of(frames.clone().map(|(frame, at)| (*frame, *at)), who),
     };
+    if got_nothing(block)
+        && let Some((owner, at, _)) = &blamed
+    {
+        let proof = vec![text.proof(error_at), text.proof(*at)];
+        return Some(broke_here(owner.named(), proof));
+    }
     if follows(block)
         && let Some((owner, at, _)) = &blamed
     {
@@ -638,7 +646,7 @@ fn shared(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
     let (class, at, mods) = block.frames.iter().take(NEAR).find_map(|(frame, at)| {
         let class = class_of(frame).filter(|class| !of_the_game(class))?;
         let owners = who.owners(class);
-        (owners.len() > 1).then_some((class, *at, owners))
+        (!owners.is_empty()).then_some((class, *at, owners))
     })?;
     let names = joined(mods.iter().map(|named| named.name.as_str()));
     Some(Cause {
@@ -652,7 +660,7 @@ fn shared(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
         mods: Vec::new(),
         noticed_in: mods.into_iter().take(MOST_CHANGERS).collect(),
         needs: Vec::new(),
-        fix: "Update these mods; if that does not help, turn them off one after the other."
+        fix: "The log does not show which mod used that library. Look at the lines before the crash with read_log."
             .to_owned(),
         proof: vec![text.proof(block.at), text.proof(at)],
     })
@@ -694,22 +702,23 @@ fn changed(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
     let parts = PARTS.as_ref()?;
     let game = || block.frames.iter().take(NEAR_GAME);
     let noted = game().find_map(|(frame, at)| {
-        let ids: Vec<Named> = parts
+        let mut notes: Vec<(&str, Option<&str>)> = parts
             .note
             .captures_iter(frame)
-            .filter_map(|note| {
-                changer(
-                    note.get(1)?.as_str(),
-                    note.get(2).map(|id| id.as_str()),
-                    who,
-                )
-            })
+            .filter_map(|note| Some((note.get(1)?.as_str(), note.get(2).map(|id| id.as_str()))))
+            .collect();
+        notes.sort_unstable();
+        notes.dedup();
+        let ids: Vec<Named> = notes
+            .into_iter()
+            .filter_map(|(config, id)| changer(config, id, who))
             .collect();
         (!ids.is_empty()).then_some((ids, *at))
     });
     let listed = || {
         let start = text.body.find("Mixins in Stacktrace:")?;
-        let list: Vec<&str> = text.body[start..].lines().skip(1).take(LONGEST).collect();
+        let list = text.body[start..].lines().skip(1).take(LONGEST);
+        let list: Vec<&str> = list.map(short_line).collect();
         game().find_map(|(frame, at)| {
             let class = class_of(frame)?.rsplit_once('.')?.0;
             let class = class.split('$').next()?;
@@ -829,7 +838,7 @@ fn message(text: &Text, block: &Block) -> String {
         .lines()
         .take_while(|line| !line.trim_start().starts_with("at "))
         .take(LONGEST_MESSAGE)
-        .map(str::trim)
+        .map(|line| short_line(line.trim()))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -872,7 +881,12 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
             break;
         }
     }
-    let (mods, proof, sure) = first.or_else(|| marked(last, who))?;
+    let linked = first
+        .as_ref()
+        .is_some_and(|(_, _, sure)| *sure == Sure::Medium);
+    let marked = marked(last, who).filter(|_| !linked);
+    let is_marked = marked.is_some();
+    let (mods, proof, sure) = marked.or(first)?;
     let names = joined(mods.iter().map(|named| named.name.as_str()));
     let is_victim = mods.contains(victim);
     let then = if is_victim {
@@ -885,6 +899,22 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
     } else {
         ""
     };
+    if !linked && !is_marked {
+        let fix = "Look at that earlier error with read_log. Change a mod only when it shows why.";
+        return Some(Cause {
+            id: "broke-here".to_owned(),
+            what: format!(
+                "It broke in {}. {names} had an error earlier in the same run.{maybe}",
+                victim.name
+            ),
+            sure,
+            mods: Vec::new(),
+            noticed_in: [victim.clone()].into_iter().chain(mods).collect(),
+            needs: Vec::new(),
+            fix: fix.to_owned(),
+            proof: vec![last.proof(block.at), proof],
+        });
+    }
     Some(Cause {
         id: "mod-crashed".to_owned(),
         what: format!("{names} failed earlier in the same run.{then}{maybe}"),
@@ -964,9 +994,7 @@ fn follows(block: &Block) -> bool {
         head.split_once("because ").is_some_and(|(_, field)| {
             let field = field.trim_start_matches('"');
             let field = field.split('"').next().unwrap_or_default();
-            field.starts_with("this.")
-                || of_the_same_mod(head, block)
-                || (field.contains('.') && of_a_class(field))
+            field.starts_with("this.") || (field.contains('.') && of_a_class(field))
         }) && block
             .frames
             .iter()
@@ -979,15 +1007,10 @@ fn follows(block: &Block) -> bool {
         || (kind(head) == "NullPointerException" && own_field_is_empty())
 }
 
-fn of_the_same_mod(head: &str, block: &Block) -> bool {
-    let Some((_, getter)) = head.split_once("because the return value of \"") else {
-        return false;
-    };
-    let mut frames = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
-    let first = |class: &str| package(class);
-    frames
-        .next()
-        .is_some_and(|class| class.contains(".<clinit>") && first(class) == first(getter))
+fn got_nothing(block: &Block) -> bool {
+    let first = block.frames.first().and_then(|(frame, _)| class_of(frame));
+    block.head.contains("because the return value of \"")
+        && first.is_some_and(|class| class.contains(".<clinit>"))
 }
 
 fn of_a_class(field: &str) -> bool {
@@ -1040,7 +1063,9 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
         return;
     };
     let said = cause.proof.first().map_or("", |proof| proof.text.as_str());
-    if lost.whole && said.contains(&format!("{}.", package(&lost.class))) {
+    let own: Vec<&str> = lost.class.split('.').collect();
+    let own = own[..own.len().saturating_sub(1).min(OWN_PARTS)].join(".");
+    if lost.whole && said.contains(&format!("{own}.")) {
         return;
     }
     let named = cause.mods[0].clone();
@@ -1181,10 +1206,11 @@ fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
     if let Some(named) = known {
         return Some((Owner::Mod(named), true));
     }
-    match who.owners(class).as_slice() {
-        [] => {}
-        [owner] => return Some((Owner::Mod(owner.clone()), true)),
-        _ => return None,
+    if let Some(named) = who.wrote(class) {
+        return Some((Owner::Mod(named), true));
+    }
+    if !who.owners(class).is_empty() {
+        return None;
     }
     if let Some((named, is_guess)) = who.by_name_of_class(class) {
         return Some((Owner::Mod(named), !is_guess && !who.has_files()));
@@ -1201,7 +1227,7 @@ fn of_the_game(class: &str) -> bool {
     NOT_MODS.iter().any(|prefix| class.starts_with(prefix))
 }
 
-pub fn package(class: &str) -> String {
+fn package(class: &str) -> String {
     let class = class.replace('/', ".");
     let parts: Vec<&str> = class
         .split('.')
@@ -1277,6 +1303,14 @@ fn lost(error: &str) -> Option<Lost> {
     })
 }
 
+fn short_line(line: &str) -> &str {
+    let mut end = LONGEST_LINE.min(line.len());
+    while !line.is_char_boundary(end) {
+        end -= 1;
+    }
+    &line[..end]
+}
+
 fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut at = text.line_start(start);
@@ -1297,6 +1331,7 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
         if next_entry || bare.starts_with("A detailed walkthrough") || bare.starts_with("-- ") {
             break;
         }
+        let bare = short_line(bare);
         if let Some(frame) = bare.strip_prefix("at ") {
             if let Some(block) = blocks.last_mut() {
                 block.frames.push((frame, here));

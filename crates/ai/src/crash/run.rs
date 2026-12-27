@@ -5,6 +5,7 @@ use super::{Evidence, Kind, LogFile, Proof};
 
 pub const STOPPED: &str = "stopped from outside, by the stop button or the system";
 const EXIT: &str = "# Process exited with status: ";
+const MOST_LINES: usize = 400;
 const REPORTS: [&str; 2] = [
     "---- Minecraft Crash Report ----",
     "# A fatal error has been detected by the Java Runtime Environment",
@@ -39,6 +40,17 @@ impl<'a> Text<'a> {
                 _ => plain(&file.text),
             },
         }
+    }
+
+    pub fn is_warning(&self, at: usize) -> bool {
+        let head = self.body[..self.line_start(at)]
+            .rsplit('\n')
+            .take(MOST_LINES)
+            .find(|line| line.starts_with('[') && line.contains("]: "));
+        let line = self.body[self.line_start(at)..].lines().next();
+        let own = line.filter(|line| line.starts_with('[') && line.contains("]: "));
+        own.or(head)
+            .is_some_and(|line| line.contains("/WARN]") || line.contains("/INFO]"))
     }
 
     pub fn after(&self, line: usize) -> impl Iterator<Item = &str> {

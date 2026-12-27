@@ -50,6 +50,16 @@
     "fix": "Check the file that class comes from. The log does not say which one that is; most likely it is the Java this instance uses."
   },
   {
+    "id": "broken-game-file",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "ClassFormatError: Incompatible magic value [0-9]+ in class file (?P<class>(?:net/minecraft|com/mojang|org/lwjgl|net/fabricmc/loader|net/minecraftforge|net/neoforged|cpw/mods)/[^ \\n]+)"
+    ],
+    "what": "Java could not read the class {class}: the file it comes from is damaged. It belongs to the game, the mod loader or one of their libraries.",
+    "fix": "Repair the instance, that loads the damaged files of the game again."
+  },
+  {
     "id": "broken-mod-file",
     "kind": "failed",
     "sure": "high",

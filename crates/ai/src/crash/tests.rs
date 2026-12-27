@@ -352,8 +352,13 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
     for (trace, sure, blamed) in [
         (
             "java.lang.RuntimeException: x\n\tat com.example.glow.Glow.on(Glow.java:1)",
+            Sure::Low,
+            vec![],
+        ),
+        (
+            "java.lang.RuntimeException: x\n\tat com.example.glow.Glow.on(Glow.java:1)\n\tat org.green.plants.Moss.grow(Moss.java:1)",
             Sure::Medium,
-            vec!["lanterntweaks"],
+            vec!["moss_lib"],
         ),
         (
             "java.lang.NoSuchMethodError: 'void org.green.plants.Moss.grow()'\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)",
@@ -542,19 +547,19 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
         own: Default::default(),
         inside: Default::default(),
     };
-    let since_1970 = now
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("time")
-        .as_secs();
-    assert!(since_1970 > 1_760_000_000);
-    let evidence = Evidence {
+    let first_of_june_at_noon = std::time::Duration::from_secs(1_748_779_200);
+    let between = ModFile {
+        changed: Some(std::time::UNIX_EPOCH + first_of_june_at_noon),
+        ..one("between.jar", 0)
+    };
+    let mut evidence = Evidence {
         mod_files: ModFiles {
-            files: vec![one("old.jar", 20_000), one("new.jar", 1)],
+            files: vec![one("old.jar", 20_000), one("new.jar", 1), between],
             complete: true,
         },
         ..Evidence::default()
     };
-    let newer = |end: &str| {
+    let newer = |evidence: &Evidence, end: &str| {
         let ask = |what: &str, _: serde_json::Value| {
             Some(match what {
                 "logs" => json!({"files": [
@@ -566,14 +571,23 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
                 }
             })
         };
-        newer_than_the_last_good_start(&evidence, ask, |line| line.contains("Sound engine")).names
+        newer_than_the_last_good_start(evidence, ask, |line| line.contains("Sound engine")).names
     };
     assert_eq!(
-        newer("[12:40:00] [Render thread/INFO]: Stopping!"),
-        ["new.jar"]
+        newer(&evidence, "[12:40:00] [Render thread/INFO]: Stopping!"),
+        ["new.jar", "between.jar"]
     );
     let failed = "[12:34:06.809] [Render thread/FATAL] [net.neoforged.neoforge.client.loading.ClientModLoader/]: Crash report saved to x";
-    assert!(newer(failed).is_empty());
+    assert!(newer(&evidence, failed).is_empty());
+    evidence.files = vec![
+        launcher("", "exit code: 1"),
+        file(
+            Kind::Game,
+            "latest.log",
+            "[09:00:00] [Render thread/INFO]: Sound engine started",
+        ),
+    ];
+    assert_eq!(newer(&evidence, failed), ["new.jar"]);
 }
 
 fn jar(files: &[(&str, &[u8])]) -> Vec<u8> {
