@@ -5,6 +5,7 @@ import { Refusal } from './api.ts'
 export const COMMANDS = {
   instances: 'plugin:instance|instance_list',
   instance: 'plugin:instance|instance_get',
+  folder: 'plugin:instance|instance_get_full_path',
   content: 'plugin:instance|instance_get_content_items',
   packContent: 'plugin:instance|instance_get_linked_modpack_content',
   java: 'plugin:instance|instance_get_optimal_jre_key',

@@ -7,6 +7,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+use crate::mod_files::ModFile;
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
 use run::{End, Run, STOPPED};
@@ -21,6 +22,8 @@ pub struct Evidence {
     pub instance: Instance,
     pub files: Vec<LogFile>,
     pub mods: Vec<Mod>,
+    #[serde(skip)]
+    pub mod_files: Vec<ModFile>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -70,6 +73,8 @@ pub struct Diagnosis {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit: Option<String>,
     pub causes: Vec<Cause>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changed_since: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -118,6 +123,25 @@ pub struct Proof {
     pub text: String,
 }
 
+impl Diagnosis {
+    pub fn is_unsure(&self) -> bool {
+        self.crashed
+            && self
+                .causes
+                .first()
+                .is_none_or(|cause| cause.sure == Sure::Low)
+    }
+
+    pub fn add_changes(&mut self, changed: Vec<String>) {
+        if let Some(cause) = self.causes.first_mut() {
+            cause
+                .mods
+                .sort_by_key(|named| !changed.contains(&named.name));
+        }
+        self.changed_since = changed;
+    }
+}
+
 type Place = (Weight, bool, Reverse<Sure>, usize);
 
 pub fn explain(evidence: &Evidence) -> Diagnosis {
@@ -128,7 +152,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             ..Diagnosis::default()
         };
     }
-    let who = Who::new(&evidence.mods, &run.texts);
+    let who = Who::new(&evidence.mods, &evidence.mod_files, &run.texts);
     let found = patterns::search(&run.texts, &who);
     let refused = found
         .iter()
@@ -212,6 +236,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .exit
             .map(|exit| exit.replace(&format!(" ({STOPPED})"), "")),
         causes: causes.into_iter().map(|(_, cause)| cause).collect(),
+        changed_since: Vec::new(),
     }
 }
 
