@@ -32,7 +32,7 @@ The name is "mod rant" with an h on the end. The rant was about the ads.
 
 ## You can keep the ads
 
-Mod authors earn money with those ads too: Modrinth gives [75% of its ad money](https://modrinth.com/legal/cmp-info) to the people who make the projects. If you want to keep supporting them that way, leave the ads on and use the rest of Modranth. The ad space then stays exactly as Modrinth ships it.
+Mod authors earn money with those ads too: Modrinth gives [75% of its ad money](https://modrinth.com/legal/cmp-info) to the people who make the projects. If you want to keep supporting them that way, leave the ads on and use the rest of Modranth. On Windows and macOS the ad space then stays as Modrinth ships it.
 
 On Linux the app has no paid ads, only a picture for Modrinth's own servers in that place. Keeping it earns mod authors nothing.
 
@@ -78,7 +78,7 @@ It downloads Modranth from GitHub, checks the download, opens the Modranth windo
 4. Pick how to start, then click **Install**. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
    - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
 5. Click **Open the Modrinth App**. The Modranth button is above the settings gear. You can delete the downloaded files.
-6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
+6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too, if no other program opens it. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
 
 Or with a command instead of steps 1 to 3: open a terminal, paste this and press Enter.
 
@@ -181,11 +181,11 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | Feature | What it does |
 |---|---|
 | **Version check for mods** | Marks mods and data packs that don't support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled and can turn them on in the same step |
-| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it |
+| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it or shows the missing mod |
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
-| **What changed since your version** | The update windows show the changes of every version you skipped, not only of the newest one |
+| **What changed since your version** | The update windows show the changes of up to 20 versions you skipped, not only of the newest one |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
-| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
+| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, or a few that need each other. At the end you put everything back |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: not for this instance, something to fix, needed by other mods, may be left over, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
@@ -239,13 +239,13 @@ These two need a Modrinth login.
 Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such as Claude, Codex or Cursor use other programs. Your game crashes and you don't know why? Tell your AI: "My game crashes, can you help me?" Then it can:
 
 - **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
-- **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again.
+- **Try the game.** It starts the game, watches if it gets to the main menu, and can close it again.
 - **Fix your mods.** It turns mods on or off, and adds, updates or removes them.
-- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left. Then your mods are back as they were.
+- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left, or a few that need each other. Then it turns the others on again.
 - **Set up instances.** It makes a new one, installs or updates a modpack, copies or repairs one, makes a backup of a world, or changes name, memory, Minecraft or loader.
 - **Change settings.** It reads and changes the settings files of the game and the mods.
 
-**Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for each program are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
+**Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for the common AI programs are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
 
 The MCP server is off until you switch it on:
 
@@ -253,19 +253,19 @@ The MCP server is off until you switch it on:
 2. Click **Copy text for your AI** and paste it into your AI program. The text tells it how to connect. If that does not work, pick your program below the button and do what it says there.
 3. Leave the Modrinth App open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.
 
-**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game reach your other instances too, if the app shares them. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
+**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game, if the app shares them, and a Java it installs reach your other instances too. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
-**What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
+**What leaves your computer.** Modranth uploads none of your files. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
-An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it.
+An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it. Have the instance copied before an AI updates a modpack: settings files you changed can be lost.
 
 ## Is it safe?
 
 Modranth loads its own code into an app that knows your login, so you should ask.
 
-**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself. If you connect an AI program, that program starts `modranth mcp`, which ends together with it.
+**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, usually `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself. If you connect an AI program, that program starts `modranth mcp`, which ends together with it.
 
-**On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
+**On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, or the app has another version, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
 **What it changes in your instances.** Nothing by itself. These features change something, and only after you click:
 
@@ -287,7 +287,7 @@ Modranth uses the app's own functions for all of it. Your notes and the history 
 
 **What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, and make a backup of it. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
@@ -303,16 +303,16 @@ Modranth updates itself. When it finds a new version, it uses it from the next s
 
 For everything else, open **Modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps. On macOS, move Modranth from Applications to the Trash after you uninstalled it.
 
-Uninstalling leaves your Modranth settings in the app. To remove them too, click "Reset all settings" on the Modranth page before you uninstall. Only your notes on mods, the history of updates and what "Put back" needs stay.
+Uninstalling leaves your Modranth settings in the app. To remove them too, use "Reset all settings" on the Modranth page before you uninstall. Only your notes on mods, the history of updates, ignored problems, an unfinished crash search and what "Put back" needs stay.
 
-When the **Modrinth App** updates itself, you don't have to do anything. Modranth checks the new version at the next start and carries on. If an update changed something a feature needs, only that feature switches off, and Modranth tells you. Only if you replace the app by hand on a Mac, open Modranth and click **Repair**.
+When the **Modrinth App** updates itself, you don't have to do anything. Modranth checks the new version at the next start and carries on, or asks you first if you chose that. If an update changed something a feature needs, only that feature switches off, and Modranth tells you. Only if you replace the app by hand on a Mac, open Modranth and click **Repair**.
 
 <details>
 <summary>Commands, if you prefer a terminal</summary>
 
 | Command | What it does |
 |---|---|
-| `modranth update` | Look for a new version now |
+| `modranth update` | Install a new version now, if there is one |
 | `modranth repair` | Put missing or damaged files back |
 | `modranth uninstall` | Remove Modranth |
 | `modranth safe-start on` | Start the app without Modranth; `off` brings it back |
@@ -364,12 +364,12 @@ The app draws the ad in a window of its own, above the page. Modranth can't put 
 | Windows 11, x64 and ARM | Works, same download for both |
 | Linux x64: AppImage, deb and rpm | Works |
 | Linux on ARM: AppImage, deb and rpm | Works, own download |
-| macOS 26 and 27, Intel and Apple chip | Works, same download for both |
+| macOS 26 on Intel, macOS 26 and 27 on Apple chip | Works, same download for both |
 | Windows 10, macOS 15 and older | Not tested |
 
-The ARM versions for Windows and Linux were tested on GitHub's machines. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
+Earlier ARM versions for Windows and Linux were tested on GitHub's machines. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
 
-Tested with the Modrinth App 0.25.1, the features against ads and offers also with 0.25.0, and always signed out. The parts that need a Modrinth login (Notification bell, Follow and save, your own collections, Hosting for your own servers) still need testers.
+Tested with the Modrinth App 0.25.1, the features against ads and offers also with 0.25.0, and always signed out of Modrinth. The parts that need a Modrinth login (Notification bell, Follow and save, your own collections, Hosting for your own servers) still need testers.
 
 ## Contributing
 

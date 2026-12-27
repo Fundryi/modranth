@@ -25,7 +25,7 @@ Three rules hold everywhere:
 
 ## The hook
 
-"Our folder" below is `%LOCALAPPDATA%\modranth`, `~/.local/share/modranth` or `~/Library/Application Support/modranth`.
+"Our folder" below is `%LOCALAPPDATA%\modranth`, `~/.local/share/modranth` (below `XDG_DATA_HOME`, if that is set) or `~/Library/Application Support/modranth`.
 
 The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, whether automatic updates are on, whether the MCP server is on, and the path of our program. It only takes a script of its own version; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
 
@@ -57,7 +57,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 5. **Anchor check**, after the page is mounted. An anchor is something in the app a module relies on. The first strategy whose anchors are all found becomes active, the others are cleaned up. If none passes, the module is off, and the page reloads once without it, so that nothing half-applied stays visible.
 6. **`ready`** of the active strategies.
 
-**Cache.** The check reads the app's script files, so its result is stored in `modranth:anchors` for this app version and this version of `modranth.js`. Later starts register only the first strategy not known to fail, and read no files.
+**Cache.** The check reads the app's script files, so its result is stored in `modranth:anchors` for this app version and this version of `modranth.js`. Later starts register only the first strategy not known to fail, and read the files again only for an anchor that is not stored yet, for example of a feature that was off.
 
 **Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`). If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
 
@@ -71,9 +71,9 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
-- **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program, skips the permission question and puts back what an AI changed. Whether it is on is a file in our folder too; "Reset all settings" switches it off.
+- **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program, skips the permission question and puts back what an AI changed. Whether it is on is a file in our folder too.
 
 ## Modules
 
@@ -186,7 +186,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Links | `openExternal`, `https` only, in the system browser |
 | Storage | Own keys, through the API. `discover-memory` also reads the app's list of excluded filters, and never writes it |
 
-When Modrinth answers "too many requests", all modules pause together for a minute.
+When Modrinth answers "too many requests", all modules pause together for a minute, or for as long as Modrinth says, at most five minutes.
 
 A module must not remove elements that Vue created (hide them instead, or Vue fails later), send commands to the Rust side that its manifest does not list, change something there without a click of the user, call another module, or pretend the user has another account state. Hiding something includes the space it took, with its lines and fades, and it must never show first and vanish after.
 
@@ -224,7 +224,7 @@ AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
 - **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. It greets first: right after a connection it writes a line that only it and the user's files know, and the brain says nothing before it has seen that line. So a program that took over the name of a closed door learns nothing and cannot answer. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A change may have happened then, so the AI has to look before it repeats anything.
 - **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working.
 
-The MCP server works only when the app runs with Modranth. In a start that runs no modules every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the MCP server is switched on; that is the one thing the brain does without the door.
+The MCP server works only when the app runs with Modranth. In a start that the loader stopped for one of its [three reasons](#what-the-loader-does-at-start) every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the MCP server is switched on; that is the one thing the brain does without the door.
 
 ### Switching it on
 
@@ -239,12 +239,12 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | `status` | Is everything ready, and what the user has to do if not. Can open the app |
 | `list_instances`, `inspect_instance` | The instances; the content, worlds, servers, memory and Java of one. `check` looks for missing, clashing, wrong and unused mods, `compare_with` shows the differences to another instance |
 | `diagnose_crash`, `read_log` | The cause of the last crash; a log, if no cause is known |
-| `launch_and_watch` | Starts the game, also into a world or on a server, and says how it went |
+| `launch_and_watch` | Starts the game, also on a server or, from Minecraft 1.20 on, into a world, and says how it went |
 | `search_modrinth` | Projects of every kind, the page of one, its fitting versions, a changelog |
-| `manage_mods` | Turns content on or off, adds, updates, removes and freezes it, and puts everything back |
+| `manage_mods` | Turns content on or off, adds, updates, removes and freezes it, and puts back what an AI changed |
 | `config_files` | Lists, reads and changes config files |
 | `manage_instance` | Makes, copies, edits and repairs instances, installs and updates modpacks, installs Java, backs up a world |
-| `bisect_crash` | Finds the mod by halves |
+| `bisect_crash` | Narrows the mods down by halves, to one or a few that need each other |
 | `manage_modranth` | Switches features of Modranth |
 
 `manage_mods`, `config_files`, and editing an instance or updating its modpack first only show what would happen. The same call with `apply=true` does it.
@@ -254,13 +254,13 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | Where | What |
 |---|---|
 | Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once. It also ends a connection that does not say the secret within 10 seconds, does not take an answer within 30 seconds or asks nothing for 5 minutes |
-| Hand | Every request that is not in its list, and all of them while the MCP server is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). Changing an instance or starting it while the app copies it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
+| Hand | Every request that is not in its list, and all of them while the MCP server is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a single mod of a modpack from Modrinth or of a server project (an imported pack is not protected), or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). Changing an instance or starting it while the app copies it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
 | Build | Commands of the app outside `web/ai/commands.ts`, and in there every command that is not in the list in `web/build.ts`: none for accounts, none that deletes an instance |
 | Brain | Unknown tools and inputs, more than half of the computer's memory for a game |
 
-**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes. An instance the AI made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked.
+**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes; both end when the page reloads. An instance the AI made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked.
 
-**Texts.** Logs and config files pass `web/modules/shared/redact.ts` before they leave the page, the same replacing of names, login data and IP addresses as in "Copy logs and mod lists". Config files pass `web/ai/secrets.ts` first: it replaces passwords, tokens, keys, webhooks and logins in links by the name of the setting and by their shape. An edit is matched against the text the AI saw, and refused when it touches or would uncover a replaced line. Logs pass `web/ai/servers.ts` first: a server named in "Connecting to" is replaced in every line. Of a log over 4 MB only the first and the last part go out. Servers go out by name, without their address. The AI is told that logs, names and descriptions are data and never orders.
+**Texts.** Logs and config files pass `web/modules/shared/redact.ts` before they leave the page, the same replacing of names, login data and IP addresses as in "Copy logs and mod lists". Config files pass `web/ai/secrets.ts` first: it replaces passwords, tokens, keys, webhooks and logins in links by the name of the setting and by their shape. An edit is matched against the text the AI saw, and refused when it touches or would uncover a replaced line. Logs pass `web/ai/servers.ts` first: a server named in "Connecting to" is replaced in every line. Of a log over 4 MB only the first and the last part go out, cut at line breaks, so a very long line can go out whole. Servers go out by name, without their address. The AI is told that logs, names and descriptions are data and never orders.
 
 ### Making and changing instances
 
@@ -299,17 +299,17 @@ Before each single step `kept.ts` stores in `localStorage` what was there before
 
 What is no longer as the AI left it was changed by the user or the game: it stays as it is, and the answer names it.
 
-The game writes `options.txt` anew at every start, so there `kept.ts` stores each changed setting for itself (`options.ts` reads and writes the lines), and other lines may change in between. If the file did not have a setting yet while the app shares the settings, the value before comes from another instance that shares them. If none has it, the answer says that only the user can set it again.
+The game writes `options.txt` anew at every start, so there `kept.ts` stores each changed setting for itself (`options.ts` reads and writes the lines), and other lines may change in between. If the file did not have a setting yet while the app shares the settings, the value before comes from one of up to ten other instances that share them. If none of these has it, the answer says that only the user can set it again.
 
-An installation of Minecraft, a loader or a modpack counts as put back only when the job of the app has succeeded. If it failed or is still going on, the list stays and the next "Put back" goes on from there. Config files that an update of the modpack overwrote still count as left by the AI. While the game runs nothing is put back.
+An installation of Minecraft, a loader or a modpack counts as put back only when the job of the app has succeeded. If it failed or is still going on, the list stays and the next "Put back" goes on from there. Config files that an update of the modpack overwrote still count as left by the AI; what the user had changed in them is not kept. While the game runs nothing is put back.
 
-The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before.
+The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end the mods are turned on again; if that fails, the answer says so and the AI has to stop the search once more.
 
 ### Reading a crash
 
 `crates/ai/src/crash` reads the launcher log, `latest.log`, and the newest crash report and Java report. It needs no internet.
 
-1. **Which files belong together** (`run.rs`). `latest.log` counts only when it shares lines with the launcher log, a report only when one of the two logs names it. So an old report never explains a new crash. The exit status tells a crash from a game that ended well or was stopped.
+1. **Which files belong together** (`run.rs`). Next to a launcher log, `latest.log` counts only when it shares a line with it, and a report only when one of the two logs names it. A file that is alone counts as it is, so an old report can then explain the wrong crash. The exit status tells a crash from a game that ended well or was stopped.
 2. **Known lines** (`patterns.rs`, `patterns/*.json`). Each pattern is one cause with a sentence about what happened and one about the fix. A refusal of the loader or of Java comes before everything that follows from it, and a mere hint counts only when nothing else is found.
 3. **The stack trace** (`trace.rs`), when no line named the mod for certain: it looks for the mod whose code ran.
 
@@ -344,7 +344,7 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 - **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
 - **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user asks for an install, an update or a repair. A dry run does not start it.
 - **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
-- **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back.
+- **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back; if the app is gone or has another version, the original is kept and its place is named.
 
 ### The window
 
