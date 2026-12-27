@@ -284,6 +284,8 @@ Links and files that are not text are refused, and so is changing a file over 25
 
 **Shared game settings.** A fresh Modrinth App shares the settings of the game between all instances. It watches `options.txt` and carries a change in one instance to the others by itself, as it does when the player changes something in the game. So the hand only writes the file, gives the app 2.5 seconds to see it, and tells how many instances share it. It refuses while the game runs in one of them, because that game would write its old settings again when it closes. A new `options.txt` gets a `version` line with a number above every version of the game: without it the game takes the file for a very old one, and the names of the keys make it drop all settings.
 
+**Graphics preset.** Since Minecraft 1.21.11 the game applies its `graphicsPreset` at every start and overwrites 18 settings with it, clouds and render distance among them. When one of these is changed, `options.ts` also sets the preset to `custom`, as the menu of the game does.
+
 ### Putting back
 
 Before each single step `kept.ts` stores in `localStorage` what was there before the first change of an AI and what will be there after it. If that fails, the step is not done. So it is known what the AI did even when the app closes in the middle. "Put back" on the Modranth page and `manage_mods put_back=true` go through that list (`back.ts`): first the version of Minecraft, loader or modpack, then the content, then the rest.
