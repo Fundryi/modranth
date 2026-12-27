@@ -238,6 +238,40 @@ fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_
 }
 
 #[test]
+fn an_error_that_only_follows_leads_to_the_one_before_it() {
+    let name = "crash-2026-12-26_20.05.00-client.txt";
+    let first = "[20:00:02] [main/WARN]: harmless
+java.lang.IllegalStateException: x
+\tat net.example.mosslib.Moss.look(Moss.java:1)
+[20:00:03] [main/ERROR]: Could not set up
+java.lang.ExceptionInInitializerError
+\tat net.example.indium.Paints.<clinit>(Paints.java:4)
+Caused by: java.lang.RuntimeException: x
+\tat net.example.indium.Colours.mix(Colours.java:9)
+";
+    let saved = format!(
+        "[20:05:00] [main/INFO]: #@!@# Game crashed! Crash report saved to: #@!@# /games/crash-reports/{name}"
+    );
+    let report = "---- Minecraft Crash Report ----
+Description: Unexpected error
+
+java.lang.NoClassDefFoundError: Could not initialize class net.example.indium.Paints
+\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)
+";
+    for (log, id, files) in [
+        (first, "mod-crashed", vec!["mods/indium-1.0.27.jar"]),
+        ("", "broke-here", vec![]),
+    ] {
+        let found = explained(vec![
+            launcher(&format!("{log}{saved}"), "exit code: 1"),
+            file(Kind::Crash, name, report),
+        ]);
+        assert_eq!(blamed(&found), [(id, files)]);
+        assert_eq!(found.causes[0].noticed_in[0].name, "Lantern Tweaks");
+    }
+}
+
+#[test]
 fn code_belongs_to_the_mod_whose_file_holds_it() {
     let home = std::env::temp_dir().join(format!("modranth-mod-files-{}", std::process::id()));
     fs::create_dir_all(home.join("mods")).expect("folder");

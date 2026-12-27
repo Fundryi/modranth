@@ -609,6 +609,7 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
 fn traces(log: &str) -> impl Iterator<Item = usize> {
     let mut at = 0;
     let mut head: Option<usize> = None;
+    let mut harmless = false;
     log.split_inclusive('\n').filter_map(move |line| {
         let here = at;
         at += line.len();
@@ -617,9 +618,10 @@ fn traces(log: &str) -> impl Iterator<Item = usize> {
             return head.take();
         }
         if bare.starts_with('[') && bare.contains("]: ") {
-            let harmless = line.contains("/WARN]") || line.contains("/INFO]");
-            head = (!harmless).then_some(here);
-        } else if head.is_none() && !bare.starts_with("Caused by: ") && is_error(bare) {
+            harmless = line.contains("/WARN]");
+            head = (!harmless && !line.contains("/INFO]")).then_some(here);
+        } else if !harmless && head.is_none() && !bare.starts_with("Caused by: ") && is_error(bare)
+        {
             head = Some(here);
         }
         None

@@ -222,10 +222,8 @@ impl Who {
 
     pub fn owners(&self, class: &str) -> Vec<Named> {
         let parts = package_of(class);
-        let shortest = parts.len().min(SHORTEST_PACKAGE);
-        (shortest..=parts.len())
+        (1..=parts.len())
             .rev()
-            .filter(|length| *length > 0)
             .map(|length| parts[..length].join("."))
             .find_map(|package| {
                 let own = self.files.own.get(&package);

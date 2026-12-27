@@ -311,7 +311,14 @@ The search by halves uses the stored search of the crash finder, so both can nev
 
 1. **Which files belong together** (`run.rs`). `latest.log` counts only when it shares lines with the launcher log, a report only when one of the two logs names it. So an old report never explains a new crash. The exit status tells a crash from a game that ended well or was stopped.
 2. **Known lines** (`patterns.rs`, `patterns/*.json`). Each pattern is one cause with a sentence about what happened and one about the fix. A refusal of the loader or of Java comes before everything that follows from it, and a mere hint counts only when nothing else is found.
-3. **The stack trace** (`trace.rs`), when no line named the mod for certain: it looks for the mod whose code ran.
+3. **The stack trace** (`trace.rs`), when no line named the mod for certain:
+   - A mixin error names the mod that wanted to change the game.
+   - An error that only says that something was never set up (`Could not initialize class`, a registry that is frozen or lacks an entry, a config that was not loaded, an empty field of the mod's own object) shows where the game broke, not why. It blames no mod. The mod stands in `noticed_in`, and the reader looks for the first error before it in the logs of the same run and for mods the loader marked with `ERROR`.
+   - Otherwise it is the mod whose code ran. A missing class or method has two sides, the mod that asks and the mod that should have it; which of the two is too old, the log cannot say. A library leads to the mod that used it. If only code of the game itself failed, up to three mods that change that part are named, never as sure.
+
+**Whose code it is** comes from the mod files (`mod_files.rs`). The page gives the folder of the instance to the brain, which reads the table of contents of every mod file that is switched on in `mods`, and the small files for the loader in it, also in libraries packed into a mod: ids, packages, mixin files, what it depends on. It only reads, follows no links, skips broken files and stops after two seconds. Without the files, or for a class that is in none of them, the name of the package is compared with the names of the mods; with the files such a guess counts as unsure. The folder can hold the name of the user, so it never gets into an answer or an error.
+
+**What changed.** When there is no cause or only an unsure one, `changed_since` names up to five mod files that are newer than the start of the last run that reached the menu or a world, by the older logs of the instance. It is never called the cause.
 
 The answer has at most three causes, each with how sure it is, the mods, the fix and the lines that prove it. If nothing is known, it says so and shows the last errors.
 
