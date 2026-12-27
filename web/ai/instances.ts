@@ -38,6 +38,7 @@ export interface Listed extends Item {
   source_kind?: string | null
   embedded_metadata?: { name?: string | null; version?: string | null } | null
   environment?: string | null
+  hash?: string | null
 }
 
 export interface PackInfo {

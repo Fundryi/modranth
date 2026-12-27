@@ -300,16 +300,18 @@ Before each single step `kept.ts` stores in `localStorage` what was there before
 |---|---|
 | Mods and other content: version, on or off, added, removed, frozen | New instances and copies |
 | Name, memory, Minecraft, loader and modpack version | Repairs, an installed Java, backups of worlds |
-| Config files, with their old text. Of `options.txt` the single settings that were changed | What the game wrote into a world or a config file |
+| Config files, with their old text. Of `options.txt` the single settings that were changed, or the whole file if it was removed and there is no new one yet | What the game wrote into a world or a config file |
 | Data packs that were added to a world | Features of Modranth that were switched |
 
-What is no longer as the AI left it was changed by the user or the game: it stays as it is, and the answer names it.
+What is no longer as the AI left it was changed by the user or the game: it stays as it is, and the answer names it. A mod, a frozen version and a data pack are known by the hash of their content, not by their name. Everything is read again right before it is written. Showing what "Put back" would do changes nothing in the list, and an entry of a running installation stays until that is over.
+
+A mod is updated or removed only if Modrinth still has exactly this file, looked up when the change is shown; otherwise the answer suggests turning it off. Nothing is put where another file has the name already, and a shader is not updated when its settings would overwrite the ones of another. The app adds what a new version needs by itself. `comesWith` in `plan.ts` asks Modrinth before the update what that can be, `kept.ts` stores it, and what was not there before counts as made by the AI, also when the page closed in the middle. "Put back" removes it again unless another mod needs it by then.
 
 The game writes `options.txt` anew at every start, so there `kept.ts` stores each changed setting for itself (`options.ts` reads and writes the lines), and other lines may change in between. If the file did not have a setting yet while the app shares the settings, the value before comes from another instance that shares them. If none has it, the answer says that only the user can set it again.
 
 An installation of Minecraft, a loader or a modpack counts as put back only when the job of the app has succeeded. If it failed or is still going on, the list stays and the next "Put back" goes on from there. Config files that an update of the modpack overwrote still count as left by the AI. While the game runs nothing is put back.
 
-The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before: the last answer and putting back are one step, and the stored search is deleted with it. If that was cut off, the status says which mods are still off.
+The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before: the last answer and putting back are one step, and the stored search is deleted with it. If that was cut off, the status says which mods are still off. "Put back" ends the search of an AI too and says so.
 
 A mod is named only after a crash with it and a start without it. If no round crashed, a last round runs with all mods on; if that works too, no mod is named. After two crashes at the beginning, one round runs with all mods off except those that a mod needs which cannot be turned off: if that crashes too, it is not a mod.
 

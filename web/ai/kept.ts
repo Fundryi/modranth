@@ -11,6 +11,7 @@ export interface Mod {
   version: string | null
   versionId: string | null
   enabled: boolean
+  hash?: string | null
 }
 
 export interface Entry {
@@ -18,6 +19,8 @@ export interface Entry {
   now: Mod | null
   or?: Mod | null
   beside?: string[]
+  brings?: string[] | null
+  by?: string | null
 }
 
 export type State = 'back' | 'ours' | 'users'
@@ -41,16 +44,15 @@ interface Kept {
 
 export const OPTION = 'option:'
 const KEY = 'kept.ai.'
+export const USERS = 'The user has changed it since, so it is left as it is.'
 
-export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled })
+export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled, hash: item.hash ?? null })
 
 const sameProject = (a: Mod, b: Mod) => a.project !== null && a.project === b.project
 
-export function isSame(a: Mod | null, b: Mod | null): boolean {
-  if (!a || !b) return a === b
-  const sameVersion = a.versionId && b.versionId ? a.versionId === b.versionId : a.file === b.file
-  return a.enabled === b.enabled && sameVersion && (a.file && b.file ? a.file === b.file : sameProject(a, b))
-}
+export const isSameContent = (a: Mod, b: Mod): boolean => (a.hash && b.hash ? a.hash === b.hash : a.versionId && b.versionId ? a.versionId === b.versionId : a.file === b.file)
+
+export const isSame = (a: Mod | null, b: Mod | null): boolean => (a && b ? a.enabled === b.enabled && isSameContent(a, b) : a === b)
 
 export function stateOf({ was, now, or }: Entry, mod: Mod | null): State {
   if (isSame(mod, was)) return 'back'
@@ -68,7 +70,7 @@ export function locate(entries: Entry[], mods: Mod[]): Array<Mod | null> {
   const byFile = entries.map((entry) => known(entry).reduce<Mod | null>((found, { file }) => found ?? (file ? take((mod) => mod.file === file) : null), null))
   return entries.map((entry, i) => {
     const own = (mod: Mod) => !entry.beside?.includes(mod.file ?? '') && known(entry).some((one) => sameProject(one, mod))
-    return byFile[i] ?? take((mod) => own(mod) && mod.versionId === entry.now?.versionId) ?? take(own)
+    return byFile[i] ?? take((mod) => !!mod.hash && !entry.beside?.includes(mod.file ?? '') && known(entry).some((one) => one.hash === mod.hash)) ?? take((mod) => own(mod) && mod.versionId === entry.now?.versionId) ?? take(own)
   })
 }
 
@@ -80,7 +82,21 @@ export function expect(entries: Entry[], mods: Mod[], target: Mod | null, next: 
   const ours = before && stateOf(before, target) === 'ours'
   const subject = target ?? next
   const beside = mods.flatMap((mod) => (mod !== target && mod.file && subject && sameProject(mod, subject) ? [mod.file] : []))
-  return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }) }]
+  return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }), ...(ours && before.by !== undefined && { by: before.by }) }]
+}
+
+export function adopt(entries: Entry[], mods: Mod[], before?: Mod[]): Entry[] {
+  const found = locate(entries, mods)
+  const free = new Set(mods.filter((mod) => !found.includes(mod)))
+  return entries.flatMap((entry, i): Entry[] => {
+    const { brings, ...rest } = entry
+    const mod = found[i]
+    if (brings === undefined || !entry.now || !mod || !isSameContent(mod, entry.now)) return [entry]
+    const by = entry.now.project
+    const along = [...free].filter(({ file, project }) => (brings ? !!project && brings.includes(project) : before && !before.some((one) => one.file === file)))
+    for (const one of along) free.delete(one)
+    return [rest, ...along.map((one) => ({ was: null, now: one, by }))]
+  })
 }
 
 export function settle(entries: Entry[], mods: Mod[]): Entry[] {
@@ -89,11 +105,11 @@ export function settle(entries: Entry[], mods: Mod[]): Entry[] {
   return entries.flatMap((entry, i) => {
     if (back[i]) return []
     const mod = found[i] ?? null
-    const { was, now } = entry
+    const { was, now, or, beside: _, ...rest } = entry
     const subject = was ?? now
     const twins = found.flatMap((one, at) => (back[at] && one?.file && subject && sameProject(one, subject) ? [one.file] : []))
     const beside = [...new Set([...(entry.beside ?? []), ...twins])]
-    return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod } : { now, ...('or' in entry && { or: entry.or }) }), ...(beside.length && { beside }) }]
+    return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod } : { now, ...(or !== undefined && { or }) }), ...(beside.length && { beside }), ...rest }]
   })
 }
 
@@ -112,16 +128,22 @@ export const writeValues = (app: App, instance: Pick<AppInstance, 'id' | 'name'>
 
 export const forget = (app: App, id: string) => save(app, { id, name: '' }, [], {})
 
-export function mark(value: unknown): string {
-  const text = JSON.stringify(value)
+function markCodes(length: number, codeAt: (i: number) => number): string {
   let a = 0xdeadbeef
   let b = 0x41c6ce57
-  for (let i = 0; i < text.length; i++) {
-    a = Math.imul(a ^ text.charCodeAt(i), 2654435761)
-    b = Math.imul(b ^ text.charCodeAt(i), 1597334677)
+  for (let i = 0; i < length; i++) {
+    a = Math.imul(a ^ codeAt(i), 2654435761)
+    b = Math.imul(b ^ codeAt(i), 1597334677)
   }
-  return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
+  return `${length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
 }
+
+export function mark(value: unknown): string {
+  const text = JSON.stringify(value)
+  return markCodes(text.length, (i) => text.charCodeAt(i))
+}
+
+export const markBytes = (bytes: ArrayLike<number>): string => markCodes(bytes.length, (i) => bytes[i] ?? 0)
 
 export const markOf = (key: string, value: unknown): string => mark(key.startsWith(OPTION) && typeof value === 'string' ? plainValue(value) : value)
 
@@ -156,12 +178,15 @@ export function expectValue(app: App, instance: AppInstance, key: string, curren
 }
 
 export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {
-  expectValue(app, instance, key, current, next)
+  const undo = expectValue(app, instance, key, current, next)
   try {
+    if (markOf(key, await look()) !== markOf(key, current)) throw new Refusal('REFUSED', 'It was changed by something else just now, so it was left as it is.')
     await work()
-  } finally {
-    writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, await look()))
+  } catch (e) {
+    if (markOf(key, await look()) !== markOf(key, next)) undo()
+    throw e
   }
+  writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, await look()))
 }
 
 function save(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries: Entry[], values: Values): void {

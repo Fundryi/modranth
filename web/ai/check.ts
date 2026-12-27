@@ -1,9 +1,9 @@
 import { loadersOf } from '../modules/shared/add.ts'
-import { loaderName } from '../modules/shared/content.ts'
-import { clashes, LOADER_APIS, loadNeeds } from '../modules/shared/needs.ts'
+import { loaderName, loadVersions } from '../modules/shared/content.ts'
+import { clashes, LOADER_APIS, loadNeeds, otherPin } from '../modules/shared/needs.ts'
 import type { Hand } from './api.ts'
 import type { App } from './app.ts'
-import { nameOf, readInstance, readItems, type Listed } from './instances.ts'
+import { nameOf, readInstance, readItems, versionOf, type Listed } from './instances.ts'
 import type { Project } from './plan.ts'
 
 interface Missing {
@@ -54,6 +54,16 @@ export const checkHands = (app: App): Record<string, Hand> => ({
         absent.set(project, entry)
       }
     }
+    const pins = known.flatMap((item) =>
+      [...new Set(needsOf(item).map(({ project }) => project))].flatMap((project) => {
+        const there = on.find((one) => one.project?.id === project)
+        const pin = there && otherPin(needsOf(item), project, there.version?.id)
+        return pin ? [{ item, there, pin }] : []
+      }),
+    )
+    const pinned = await loadVersions(app.api(), pins.map(({ pin }) => pin))
+    for (const { item, there, pin } of pins) wrong.push({ name: nameOf(there), file: there.file_path, why: `${nameOf(item)} asks for version ${pinned.get(pin)?.version_number ?? pin} of it on Modrinth, and this is ${versionOf(there) ?? 'another one'}. Leave it unless it causes a crash.` })
+
     const unnamed = [...absent.values()].filter(({ off }) => !off)
     const projects = new Map((unnamed.length ? await app.api().publicApi.getMany<Project>('/v2/projects', unnamed.map(({ project }) => project)) : []).map((project) => [project.id, project]))
     for (const entry of unnamed) {

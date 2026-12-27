@@ -4,16 +4,35 @@ import { changeValue, stateOfValue, valuesOf } from './kept.ts'
 
 export const FROZEN = 'frozen:'
 
-export const readFrozen = (items: Listed[], file: string): boolean | null => items.find((item) => fileOf(item.file_path) === fileOf(file))?.locked ?? null
+interface Lock {
+  locked: boolean
+  hash: string | null
+}
+
+type Seen = Lock | boolean | null
+
+export const isLockedIn = (seen: unknown): boolean => (typeof seen === 'boolean' ? seen : !!(seen as Lock | null)?.locked)
+
+export function readFrozen(app: App, id: string, items: Listed[], file: string): Seen {
+  const item = items.find((one) => fileOf(one.file_path) === fileOf(file))
+  if (!item) return null
+  const isFromBefore = typeof valuesOf(app, id)[FROZEN + fileOf(file)]?.was === 'boolean'
+  return isFromBefore ? !!item.locked : { locked: !!item.locked, hash: item.hash ?? null }
+}
 
 export function isFrozenByUs(app: App, id: string, item: Listed): boolean {
-  const value = valuesOf(app, id)[FROZEN + fileOf(item.file_path)]
-  return !!item.locked && !!value && value.was === false && stateOfValue(FROZEN + fileOf(item.file_path), value, true) === 'ours'
+  const key = FROZEN + fileOf(item.file_path)
+  const value = valuesOf(app, id)[key]
+  return !!item.locked && !!value && !isLockedIn(value.was) && stateOfValue(key, value, readFrozen(app, id, [item], key.slice(FROZEN.length))) === 'ours'
 }
 
 export async function changeFrozen(app: App, instance: AppInstance, file: string, locked: boolean): Promise<void> {
-  const items = await readItems(app, instance)
-  const projectPath = items.find((item) => fileOf(item.file_path) === fileOf(file))?.file_path ?? file
-  const look = async () => readFrozen(await readItems(app, instance), file)
-  await changeValue<boolean | null>(app, instance, FROZEN + fileOf(file), readFrozen(items, file), locked, () => app.call('freeze', { instanceId: instance.id, projectPath, locked }), look)
+  const { id } = instance
+  const look = async () => {
+    const items = await readItems(app, instance)
+    return { seen: readFrozen(app, id, items, file), path: items.find((item) => fileOf(item.file_path) === fileOf(file))?.file_path ?? file }
+  }
+  const { seen, path } = await look()
+  const next = seen && typeof seen === 'object' ? { ...seen, locked } : locked
+  await changeValue<Seen>(app, instance, FROZEN + fileOf(file), seen, next, () => app.call('freeze', { instanceId: id, projectPath: path, locked }), async () => (await look()).seen)
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { expect, locate, settle, stateOf, type Entry, type Mod } from '../../ai/kept.ts'
+import { adopt, expect, locate, settle, stateOf, type Entry, type Mod } from '../../ai/kept.ts'
 
 const mod = (project: string, version: number, enabled = true): Mod => ({ file: `mods/${project}-${version}.jar`, name: project, project, version: String(version), versionId: `${project}${version}`, enabled })
 const planned = (one: Mod): Mod => ({ ...one, file: null })
@@ -41,4 +41,19 @@ test('a change that was cut off is known, whether it happened or not', () => {
   assert.deepEqual(settle(entries, [after]), [{ was: before, now: after }])
   const again = expect(settle(entries, [after]), [after], after, null)
   assert.deepEqual(states(again, [after]), ['ours'])
+})
+
+test('another file with the same name or version belongs to the user, a renamed one is still the same', () => {
+  const [on, off] = [{ ...mod('foo', 1), hash: 'a' }, { ...mod('foo', 1, false), hash: 'a' }]
+  const entries = settle(expect([], [on], on, off), [off])
+  assert.deepEqual(states(entries, [{ ...off, hash: 'b' }]), ['users'])
+  assert.deepEqual(states(entries, [{ ...off, file: 'mods/renamed.jar' }]), ['ours'])
+  assert.deepEqual(states(entries, [{ ...on, file: 'mods/renamed.jar' }]), ['back'])
+})
+
+test('what an update brought along is known after a cut, what the user added is not taken for it', () => {
+  const [before, after, dep, own] = [mod('foo', 1), mod('foo', 2), mod('dep', 1), mod('own', 1)]
+  const cut = expect([], [before], before, planned(after)).map((entry) => ({ ...entry, brings: ['dep'] }))
+  assert.deepEqual(settle(adopt(cut, [before]), [before]), [])
+  assert.deepEqual(settle(adopt(cut, [after, dep, own]), [after, dep, own]), [{ was: before, now: after }, { was: null, now: dep, by: 'foo' }])
 })

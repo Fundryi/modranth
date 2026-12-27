@@ -1,18 +1,20 @@
-import type { Version } from '../modules/shared/content.ts'
-import { withoutSearch } from '../modules/shared/crash-search.ts'
+import { loadVersions, type Version } from '../modules/shared/content.ts'
+import { changes as switches, withoutSearch } from '../modules/shared/crash-search.ts'
+import { has, loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
-import { changeOptions, changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
-import { ensureClosed, ensureIdle, ensureInTime, holdMods, lockedWhy, sharingOptions, type Do } from './guards.ts'
-import { changeFrozen, FROZEN, isFrozenByUs, readFrozen } from './freeze.ts'
-import { packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
-import { findJob, untilDone, type Job } from './jobs.ts'
-import { asMod, entriesOf, forget, isReturn, isSame, locate, mark, OPTION, settle, settleValue, stateOf, stateOfValue, valuesOf, write, writeValues, type Value } from './kept.ts'
-import { carryOut, show, USERS, type Change } from './mods.ts'
+import { changeOptions, changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, PACK, readText, settleFiles } from './files.ts'
+import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy, sharesWithOthers, sharingOptions, type Do } from './guards.ts'
+import { changeFrozen, FROZEN, isFrozenByUs, isLockedIn, readFrozen } from './freeze.ts'
+import { nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
+import { findJob, installingIds, untilDone, type Job } from './jobs.ts'
+import { adopt, asMod, entriesOf, forget, isReturn, isSameContent, locate, mark, markOf, OPTION, settle, settleValue, stateOf, stateOfValue, USERS, valuesOf, write, writeValues, type Entry, type Mod, type Value } from './kept.ts'
+import { carryOut, show, type Change } from './mods.ts'
 import { isEmpty, linesOf, OPTIONS, setLines } from './options.ts'
-import type { Blocked, Plan, Step } from './plan.ts'
+import { readPackMark, removePack } from './packs.ts'
+import { lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
 import { changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
 
 interface ValueStep {
@@ -20,6 +22,7 @@ interface ValueStep {
   now: unknown
   was: unknown
   change: Change
+  isWhole?: boolean
 }
 
 interface Back<T> {
@@ -29,21 +32,44 @@ interface Back<T> {
 }
 
 const PASSES = 3
+const RESOURCE_PACKS = 'resourcepacks/'
 const DOOR_WAIT_MS = 60 * 1000
 const GAME_OPTIONS = FILE + OPTIONS
 const NO_VALUE_BEFORE = 'The app shares this setting between instances, and what it was before is not known, because the game had not written it yet. Only the user can set it again, in the game.'
 const NOT_YET = 'It is not back yet. Call this again.'
+const INSTALLING = 'The app is still installing it. Everything else follows when you call this again after that.'
+const SHARED_SINCE = 'The app shares the game settings between instances now, so the old file would get into the others too. Only the user can bring it back.'
+const USERS_SEARCH = 'The user has started a search with the crash finder in this instance. It has to be finished or stopped there first, on the page of the instance.'
 
-function planMods(app: App, instance: AppInstance, listed: Listed[]): Plan & Back<Step> {
+function looking(app: App): App {
+  const seen = new Map<string, string | null>()
+  const get = (key: string) => (seen.has(key) ? (seen.get(key) ?? null) : app.store.get(key))
+  return { ...app, told() {}, store: { ...app.store, get, set: (key, value) => void seen.set(key, value), remove: (key) => void seen.set(key, null) } }
+}
+
+async function stillUsedBy(app: App, items: Listed[], entries: Entry[], found: Array<Mod | null>): Promise<(entry: Entry, item: Listed) => Listed[]> {
+  if (!entries.some(({ by }) => by !== undefined)) return () => []
+  const { needs } = await loadNeeds(app.api(), items)
+  const files = new Set<string | null>(entries.flatMap(({ was }, i) => (was ? [] : (found[i]?.file ?? []))))
+  return ({ by }, item) => items.filter((one) => one.enabled && one !== item && one.project?.id !== by && !files.has(asMod(one).file) && needs.get(one.version?.id ?? '')?.some(({ project, type }) => type === 'required' && has(item, project)))
+}
+
+async function planMods(app: App, instance: AppInstance, listed: Listed[]): Promise<Plan & Back<Step> & { rest: Entry[] }> {
   const items = withoutSearch(storedSearch(app, instance.id), listed).map((item) => (isFrozenByUs(app, instance.id, item) ? { ...item, locked: false } : item))
   const mods = items.map(asMod)
-  const entries = settle(entriesOf(app, instance.id), mods)
+  const entries = settle(adopt(entriesOf(app, instance.id), mods), mods)
+  const found = locate(entries, mods)
   const steps: Step[] = []
   const blocked: Blocked[] = []
   const users: Blocked[] = []
-  for (const [i, mod] of locate(entries, mods).entries()) {
-    const entry = entries[i]
-    if (!entry) continue
+  const rest: Entry[] = []
+  const names = readNames(app, instance.id)
+  const wanted = entries.flatMap(({ was }, i) => (was?.versionId && !(found[i] && isSameContent(found[i], was)) ? [was.versionId] : []))
+  const versions = wanted.length ? await loadVersions(app.api(), wanted).catch(() => null) : new Map<string, Version>()
+  const usedBy = await stillUsedBy(app, items, entries, found).catch(() => null)
+  const isShared = entries.some(({ was }) => was?.file?.startsWith(RESOURCE_PACKS)) && (await sharesWithOthers(app, instance, 'resource_packs'))
+  for (const [i, entry] of entries.entries()) {
+    const mod = found[i] ?? null
     const { was } = entry
     const name = (was ?? mod ?? entry.now)?.name ?? ''
     if (stateOf(entry, mod) === 'users') {
@@ -51,21 +77,42 @@ function planMods(app: App, instance: AppInstance, listed: Listed[]): Plan & Bac
       continue
     }
     const item = mod ? items[mods.indexOf(mod)] : undefined
-    const step = (act: Do): Step => ({ do: act, name, file: item?.file_path ?? null, from: mod?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(was?.versionId && { version: { id: was.versionId } as Version }), ...(was?.project && { project: was.project }) })
-    const acts: Step[] = []
+    const others = !was && item && entry.by !== undefined ? (usedBy?.(entry, item) ?? null) : []
+    if (others?.length) {
+      users.push({ name, why: `The app added it with another mod, but now it is needed by ${listNames(others)}, so it stays.` })
+      continue
+    }
+    rest.push(entry)
+    if (!others) {
+      blocked.push({ name, why: 'Modrinth does not answer, so it is not known whether another mod needs it.' })
+      continue
+    }
+    const version = versions?.get(was?.versionId ?? '')
+    const step = (act: Do): Step => ({ do: act, name, file: item?.file_path ?? null, from: mod?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(was?.project && { project: was.project }) })
+    const get = async (act: 'add' | 'update'): Promise<Step | string> => {
+      if (!was?.versionId) return 'It was not from Modrinth, so only the user can bring it back.'
+      if (!versions) return NO_ANSWER
+      const lost = lostWhy(version, was.hash)
+      if (lost) return `${lost}, so only the user can bring it back.`
+      if (!mod && isShared && was.file?.startsWith(RESOURCE_PACKS)) return SHARED_PACKS
+      const place = `${(was.file ?? mod?.file ?? 'mods/').split('/')[0]}/${mainFile(version)?.filename}`
+      const other = was.file && otherName(version, was.file)
+      return (await takenWhy(names, place, mod?.file)) ?? { ...step(act), ...(version && { version }), place, ...(other && { because: `Its file had another name before, now it is ${other}.` }) }
+    }
+    const acts: Array<Step | string> = []
     if (!was) acts.push(step('remove'))
-    else if (!mod) acts.push(step('add'))
+    else if (!mod) acts.push(await get('add'))
     else {
-      if (!isSame({ ...mod, enabled: was.enabled }, was)) acts.push(step('update'))
+      if (!isSameContent(mod, was)) acts.push(await get('update'))
       if (mod.enabled !== was.enabled) acts.push(step(was.enabled ? 'on' : 'off'))
     }
     for (const act of acts) {
-      const why = item ? lockedWhy(instance, item, act.do) : act.version ? null : 'It was not from Modrinth, so only the user can bring it back.'
-      if (why) blocked.push({ name, why })
+      const why = typeof act === 'string' ? act : item && lockedWhy(instance, item, act.do)
+      if (typeof act === 'string' || why) blocked.push({ name, why: why ?? '' })
       else steps.push(act)
     }
   }
-  return { steps, blocked, users, needed: new Set() }
+  return { steps, blocked, users, rest }
 }
 
 const isSetting = (key: string): key is keyof Settings => key === 'name' || key === 'memory' || key === 'version'
@@ -74,26 +121,33 @@ const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', 
 function readValue(app: App, instance: AppInstance, key: string): Promise<unknown> | unknown {
   if (isSetting(key)) return settingsOf(instance)[key]
   if (key === 'pack') return packVersion(instance)
-  if (key.startsWith(FROZEN)) return readItems(app, instance).then((items) => readFrozen(items, key.slice(FROZEN.length)))
-  return key.startsWith(PACK) ? packSize(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
+  if (key.startsWith(FROZEN)) return readItems(app, instance).then((items) => readFrozen(app, instance.id, items, key.slice(FROZEN.length)))
+  return key.startsWith(PACK) ? readPackMark(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
-  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), was as boolean)
+  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was))
   if (key === GAME_OPTIONS) {
     return app.alone(OPTIONS_QUEUE, async () => {
-      for (const late of (await planOptions(app, instance)).steps) await changeOptions(app, instance, late.now as string | null, late.was as string | null)
+      const late = (await planOptions(app, instance)).steps[0]
+      if (!late || mark(late.now) !== mark(now)) throw new Refusal('REFUSED', USERS)
+      if (late.isWhole) await changeText(app, instance, OPTIONS, late.now as string | null, late.was as string | null)
+      else if (late.was !== null) await changeOptions(app, instance, late.now as string | null, late.was as string)
+      else {
+        await app.call('removeFile', { instanceId: instance.id, path: OPTIONS, recursive: false })
+        writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, instance.id)).filter(([name]) => !name.startsWith(OPTION))))
+      }
     })
   }
-  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as number) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
+  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
 }
 
 const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.startsWith(OPTION) ? `${OPTIONS}: ${key.slice(OPTION.length)}` : key.slice(key.indexOf(':') + 1))
 
 function describe(key: string, now: unknown, was: unknown): Change {
   if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was) }
-  if (key.startsWith(FROZEN)) return { do: was ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
+  if (key.startsWith(FROZEN)) return { do: isLockedIn(was) ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
   if (!isSetting(key)) {
     const file = key.slice(FILE.length)
     return { do: was === null ? 'remove' : now === null ? 'add' : 'edit', name: file, file, from: null, to: null }
@@ -110,11 +164,23 @@ const isUnfinished = async (app: App, key: string, value: Value): Promise<boolea
 
 async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
   const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
-  const own = Object.entries(valuesOf(app, instance.id)).filter(([key]) => key.startsWith(OPTION))
-  if (!own.length) return plan
+  const values = valuesOf(app, instance.id)
+  const own = Object.entries(values).filter(([key]) => key.startsWith(OPTION))
+  const whole = values[GAME_OPTIONS]
+  if (!own.length && !whole) return plan
   const now = await readText(app, instance.id, OPTIONS, MOST_KEPT)
   const isShared = (await sharingOptions(app, instance)).length > 0
-  const lines = linesOf(now)
+  let text = now
+  if (whole) {
+    const state = stateOfValue(GAME_OPTIONS, whole, now)
+    if (state === 'back') writeValues(app, instance, settleValue(values, GAME_OPTIONS, now))
+    else if (state === 'users' || isShared) plan.users.push({ name: OPTIONS, why: state === 'users' ? USERS : SHARED_SINCE })
+    else {
+      text = whole.was as string | null
+      plan.steps.push({ key: GAME_OPTIONS, now, was: text, change: describe(GAME_OPTIONS, now, text), isWhole: true })
+    }
+  }
+  const lines = linesOf(text)
   const wanted = new Map<string, string | null>()
   for (const [key, value] of own) {
     const name = key.slice(OPTION.length)
@@ -126,19 +192,21 @@ async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueS
     else wanted.set(name, value.was as string | null)
   }
   if (!wanted.size) return plan
-  const text = setLines(now ?? '', wanted)
-  const was = isEmpty(text) ? null : text
-  plan.steps.push({ key: GAME_OPTIONS, now, was, change: describe(GAME_OPTIONS, now, was) })
+  const next = setLines(text ?? '', wanted)
+  const was = !isShared && isEmpty(next) ? null : next
+  plan.steps.push({ key: GAME_OPTIONS, now: text, was, change: describe(GAME_OPTIONS, text, was) })
   return plan
 }
 
 async function planValues(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
   const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
   await settleFiles(app, instance)
+  const isInstalling = Object.values(valuesOf(app, instance.id)).some(({ job }) => job !== undefined) && (await installingIds(app)).has(instance.id)
   for (const [key, value] of Object.entries(valuesOf(app, instance.id))) {
-    if (key.startsWith(OPTION)) continue
+    if (key.startsWith(OPTION) || key === GAME_OPTIONS) continue
     const name = labelOf(key)
     try {
+      if (isInstalling && value.job !== undefined) throw new Refusal('NOT_READY', INSTALLING)
       const now = await readValue(app, instance, key)
       const seen = stateOfValue(key, value, now)
       const state = seen === 'back' && (await isUnfinished(app, key, value)) ? 'ours' : seen
@@ -155,11 +223,22 @@ async function planValues(app: App, instance: AppInstance): Promise<Back<ValueSt
   return { steps: [...plan.steps, ...options.steps], blocked: [...plan.blocked, ...options.blocked], users: [...plan.users, ...options.users] }
 }
 
+function endOfSearch(app: App, id: string, items: Listed[]): Back<Change> {
+  const search = storedSearch(app, id)
+  if (!search) return { steps: [], blocked: [], users: [] }
+  const { on } = switches({ ...search, back: search.back ?? [] }, items)
+  if (search.by !== 'ai') return { steps: [], blocked: search.back && !on.length ? [] : [{ name: 'Crash finder', why: USERS_SEARCH }], users: [] }
+  return { steps: [{ do: 'edit', name: 'bisect_crash', file: null, from: null, to: null, because: `The search ends.${on.length ? ` On again: ${listNames(on)}.` : ''}` }], blocked: [], users: [] }
+}
+
 async function planBack(app: App, instance: AppInstance) {
-  const [values, mods] = [await planValues(app, instance), planMods(app, instance, await readItems(app, instance))]
+  const items = await readItems(app, instance)
+  const search = endOfSearch(app, instance.id, items)
+  const values = await planValues(app, instance)
+  const mods = await planMods(app, instance, items)
   return {
-    changes: [...values.steps.filter(({ key }) => isVersion(key)).map(({ change }) => change), ...mods.steps.map(show), ...values.steps.filter(({ key }) => !isVersion(key)).map(({ change }) => change)],
-    blocked: [...values.blocked, ...mods.blocked],
+    changes: [...search.steps, ...values.steps.filter(({ key }) => isVersion(key)).map(({ change }) => change), ...mods.steps.map(show), ...values.steps.filter(({ key }) => !isVersion(key)).map(({ change }) => change)],
+    blocked: [...search.blocked, ...values.blocked, ...mods.blocked],
     users: [...values.users, ...mods.users],
   }
 }
@@ -168,20 +247,24 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   const { id } = instance
   const made: Change[] = []
   const blocked: Blocked[] = []
-  const answer = (users: Blocked[] = []) => ({ failed: blocked, answer: { changes: made, blocked: [...blocked, ...users], applied: made.length > 0 } })
+  const late: Blocked[] = []
+  const answer = (users: Blocked[] = []) => ({ failed: blocked, answer: { changes: made, blocked: [...blocked, ...late, ...users], applied: made.length > 0 } })
   const carry = async (step: ValueStep) => {
     try {
       await ensureClosed(app, instance)
+      if (markOf(step.key, step.now) !== markOf(step.key, await readValue(app, instance, step.key))) throw new Refusal('REFUSED', USERS)
       await putValue(app, instance, step)
       made.push(step.change)
-      return true
     } catch (e) {
-      blocked.push({ name: step.change.name, why: refusalOf(e).message })
-      return false
+      const { code, message } = refusalOf(e)
+      const list = code === 'REFUSED' ? late : blocked
+      list.push({ name: step.change.name, why: message })
     }
   }
 
+  const search = endOfSearch(app, id, await readItems(app, instance))
   await endSearch(app, instance)
+  made.push(...search.steps)
   for (const version of (await planValues(app, instance)).steps.filter(({ key }) => isVersion(key))) {
     let started: Job
     try {
@@ -202,16 +285,19 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
 
   const now = await readInstance(app, { id })
   for (const step of (await planValues(app, now)).steps.filter(isFreeze)) await carry(step)
-  let mods = planMods(app, now, await readItems(app, now))
-  let left = mods.blocked
-  for (let pass = 0; pass < PASSES && mods.steps.length; pass++) {
+  let mods = await planMods(app, now, await readItems(app, now))
+  let failed: Blocked[] = []
+  for (let pass = 0, before = ''; pass < PASSES && mods.steps.length && before !== JSON.stringify(mods.steps); pass++) {
+    before = JSON.stringify(mods.steps)
     const done = await carryOut(app, now, mods, true)
     made.push(...done.made)
-    mods = planMods(app, now, await readItems(app, now))
-    left = mods.steps.length ? done.failed : mods.blocked
+    failed = done.failed
+    mods = await planMods(app, now, await readItems(app, now))
     if (done.stopped) break
   }
-  blocked.push(...left)
+  const left = new Set(mods.steps.map(({ name }) => name))
+  const told = [...mods.blocked, ...failed.filter(({ name }) => left.has(name) && !mods.blocked.some((one) => one.name === name))]
+  blocked.push(...told, ...[...left].filter((name) => !told.some((one) => one.name === name)).map((name) => ({ name, why: NOT_YET })))
   const values = await planValues(app, now)
   blocked.push(...values.blocked)
   const isOpen = await ensureClosed(app, now).then(() => null, refusalOf)
@@ -225,11 +311,8 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   }
 
   const end = await readInstance(app, { id })
-  const listed = (await readItems(app, end)).map(asMod)
-  const entries = settle(entriesOf(app, id), listed)
-  const found = locate(entries, listed)
-  write(app, end, entries.filter((entry, i) => stateOf(entry, found[i] ?? null) !== 'users'))
-  const users = new Set(values.users.map(({ name }) => name))
+  write(app, end, mods.rest)
+  const users = new Set([...values.users, ...late].map(({ name }) => name))
   writeValues(app, end, Object.fromEntries(Object.entries(valuesOf(app, id)).filter(([key]) => !users.has(labelOf(key)))))
   return answer([...values.users, ...mods.users])
 }
@@ -254,7 +337,7 @@ export const backHands = (app: App): Record<string, Hand> => ({
     const id = textOf(args, 'id')
     const { instance, plan: { changes, blocked, users } } = await app.alone(id, async () => {
       const instance = await readInstance(app, args)
-      return { instance, plan: await planBack(app, instance) }
+      return { instance, plan: await planBack(looking(app), instance) }
     })
     if (args.apply !== true || (!changes.length && !users.length)) return { changes, blocked: [...blocked, ...users], applied: false }
     await ensureIdle(app, instance)

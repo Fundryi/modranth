@@ -30,6 +30,12 @@ export interface Dependency {
   dependency_type: string
 }
 
+export interface VersionFile {
+  filename: string
+  primary?: boolean
+  hashes?: { sha1?: string; sha512?: string }
+}
+
 export interface Version {
   id: string
   project_id: string
@@ -40,6 +46,7 @@ export interface Version {
   game_versions: string[]
   loaders: string[]
   dependencies?: Dependency[]
+  files?: VersionFile[]
   changelog?: string | null
 }
 
