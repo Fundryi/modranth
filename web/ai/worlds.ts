@@ -3,6 +3,7 @@ import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import type { Command } from './commands.ts'
+import { listInside } from './files.ts'
 import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
 import { readInstance, runningIds, type AppInstance } from './instances.ts'
 
@@ -21,7 +22,9 @@ export interface Play {
 
 interface Backup {
   work: Promise<number>
-  stamp: string
+  state: string
+  lacks: string[]
+  isOver: boolean
 }
 
 const BACKUP_WAIT_MS = 100 * 1000
@@ -69,19 +72,23 @@ export function worldHands(app: App): Record<string, Hand> {
     if (backups.get(key) === backup) backups.delete(key)
   }
 
-  const begin = (id: string, world: string, key: string, stamp: string): Backup => {
-    const backup = { work: app.call<number>('backupWorld', { instance: id, world }), stamp }
-    const later = () => void app.win.setTimeout(() => forget(key, backup), BACKUP_KNOWN_MS)
+  const begin = (id: string, world: string, key: string, seen: Pick<Backup, 'state' | 'lacks'>): Backup => {
+    const backup = { work: app.call<number>('backupWorld', { instance: id, world }), ...seen, isOver: false }
+    const later = () => {
+      backup.isOver = true
+      app.win.setTimeout(() => forget(key, backup), BACKUP_KNOWN_MS)
+    }
     backups.set(key, backup)
     holdWhile(id, backup.work)
     backup.work.then(later, later)
     return backup
   }
 
-  const readStamp = async ({ id, last_played: started }: AppInstance, world: string): Promise<string> => {
+  const lookAt = async ({ id, last_played: started }: AppInstance, world: string): Promise<Pick<Backup, 'state' | 'lacks'>> => {
     const found = (await readWorlds(app, id)).worlds.find(({ folder }) => folder === world)
     if (!found) throw new Refusal('NOT_FOUND', `There is no world in the folder "${world}".`)
-    return `${started ?? ''} ${found.lastPlayed ?? ''}`
+    const files = await listInside(app, id, [`saves/${world}`])
+    return { state: JSON.stringify([started, found.lastPlayed, files.map(({ path, size, modified }) => [path, size, modified])]), lacks: files.flatMap(({ path, type }) => (type === 'file' ? [] : [path])) }
   }
 
   return {
@@ -94,35 +101,39 @@ export function worldHands(app: App): Record<string, Hand> {
       const world = textOf(args, 'world')
       const key = `${id} ${world}`
       const until = Date.now() + BACKUP_WAIT_MS
-      const finish = async (backup: Backup): Promise<number> => {
+      const isAwaited = () => typeof args.until !== 'number' || Date.now() <= args.until
+      const finish = async (backup: Backup) => {
         const size = await Promise.race([backup.work, sleep(app.win, Math.max(until - Date.now(), 0)).then(() => null)]).catch((e) => {
-          forget(key, backup)
+          if (isAwaited()) forget(key, backup)
           throw e
         })
         if (size === null) throw new Refusal('NOT_READY', `The app is still making the backup of "${world}". Call again, it goes on.`)
-        forget(key, backup)
-        return size
+        if (isAwaited()) forget(key, backup)
+        return { made: true, size, ...(backup.lacks.length && { lacks: backup.lacks }) }
       }
+      const isStill = async (backup: Backup) => !app.starting.has(id) && !(await runningIds(app)).has(id) && (await lookAt(await readInstance(app, args), world)).state === backup.state
       const known = backups.get(key)
       if (known) {
-        const size = await finish(known)
-        const isOpen = app.starting.has(id) || (await runningIds(app)).has(id)
-        if (!isOpen && (await readStamp(await readInstance(app, args), world)) === known.stamp) return { made: true, size }
+        const answer = await finish(known)
+        if (await isStill(known)) return answer
+        forget(key, known)
       }
       const look = async () => {
         const instance = await readInstance(app, args)
-        const stamp = await readStamp(instance, world)
+        const seen = await lookAt(instance, world)
         await ensureClosed(app, instance)
-        return { instance, stamp }
+        return { instance, seen }
       }
       if (!backups.has(key)) await app.consent.allow((await app.alone(id, look)).instance)
       const backup = await app.alone(id, async () => {
         const other = backups.get(key)
-        if (other) return other
+        if (other && (!other.isOver || (await isStill(other)))) return other
         ensureInTime(args)
-        return begin(id, world, key, (await look()).stamp)
+        const { seen } = await look()
+        ensureInTime(args)
+        return begin(id, world, key, seen)
       })
-      return { made: true, size: await finish(backup) }
+      return finish(backup)
     },
   }
 }

@@ -78,16 +78,16 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
         Some(
             "Change one with file and edits. The mod may name it differently: compare with the menu of the game.",
         )
-    } else if found.is_empty()
-        && call
-            .text("search")
-            .is_none_or(|search| search.contains("option"))
-    {
-        Some(
-            "The game makes its files at the first start. Its own settings can be set before that: write options.txt with text, only the lines you want, for example renderDistance:12 and renderClouds:\"false\".",
-        )
     } else {
-        None
+        match call.text("search") {
+            None => Some(
+                "The game makes its files at the first start. Its own settings can be set before that: write options.txt with text, only the lines you want, for example renderDistance:12 and renderClouds:\"false\".",
+            ),
+            Some(search) if search.to_lowercase().contains("option") => Some(
+                "No match. Read file=options.txt first. If it is there, change it with edits. Only if exactly that file is missing, write it with text.",
+            ),
+            Some(_) => None,
+        }
     };
     Ok(Answer {
         say: format!(
@@ -163,17 +163,19 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
             "applied": applied,
             "lines": lines,
             "more_lines": (way != "remove" && all > CHANGED_LINES).then(|| all - CHANGED_LINES),
-            "next": if !applied {
+            "next": if !applied && answer["shared"].is_u64() {
+                "Nothing is changed yet. This can reach other instances too: ask the user whether that is wanted before you repeat it with apply=true.".to_owned()
+            } else if !applied {
                 "Nothing is changed yet. Call config_files again with the same inputs and apply=true."
                     .to_owned()
             } else if let Some(stays) = answer["stays"].as_array() {
                 let names: Vec<&str> = stays.iter().filter_map(Value::as_str).collect();
                 format!(
-                    "Test it with launch_and_watch. put_back cannot undo {}: the game never wrote what it was before. Only the user can set it again, in the game.",
+                    "Test it with launch_and_watch. manage_mods put_back=true undoes all saved changes an AI made in this instance, but not {}: the game never wrote what it was before. Only the user can set it again, in the game.",
                     names.join(", ")
                 )
             } else {
-                "Test it with launch_and_watch. manage_mods put_back=true undoes it.".to_owned()
+                "Test it with launch_and_watch. manage_mods put_back=true undoes all saved changes an AI made in this instance, not only this one.".to_owned()
             },
         }),
     })

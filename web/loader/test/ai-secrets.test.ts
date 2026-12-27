@@ -3,6 +3,7 @@ import test from 'node:test'
 import { jsonError } from '../../ai/json.ts'
 import { hideSecrets } from '../../ai/secrets.ts'
 import { withoutJoined } from '../../ai/servers.ts'
+import { tomlError } from '../../ai/toml.ts'
 
 const HIDDEN = '{REDACTED}'
 const cases: Array<[string, string]> = [
@@ -63,6 +64,12 @@ test('the line of a fault in deeply nested JSON is found without an overflow', (
   assert.equal(jsonError('{\n"a": [1, 2\n}'), 3)
   assert.equal(typeof jsonError('['.repeat(250_000)), 'number')
   assert.equal(jsonError(`${'['.repeat(300)}${']'.repeat(300)}`), null)
+})
+
+test('the line of a fault in TOML is found, and what mods write is accepted', () => {
+  const fine = '#General\r\n[general]\r\n\tsize = 10 # px\r\n\t"a b".c = \'x\'\r\n\tlist = [\r\n\t\t"a:b", # one\r\n\t\t{x = 1.5e3},\r\n\t]\r\n\ttext = \"\"\"a "b"\n\"\"\"\r\n[[item]]\r\nid = 1\r\n[item.more]\r\nk = 1\r\n[[item]]\r\nid = 2\r\n[item.more]\r\nat = 2024-01-02T03:04:05Z'
+  assert.equal(tomlError(fine), null)
+  for (const [text, line] of [['a = 1\nb = [\n', 3], ['a = 1\nb = "x\nc = 2', 2], ['a = 1\n\na = 2', 3], ['[a]\nb = yes', 2], ['[a]\n[b\n', 2], ['[a]\n[b]\n[a]\n', 3], ['a = 1 b = 2', 1], ['a', 1]] as const) assert.equal(tomlError(text), line, text)
 })
 
 test('the address of a server the user joined is out of every line of the log', () => {

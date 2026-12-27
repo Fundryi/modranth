@@ -1,13 +1,14 @@
 import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeOptions, changeText, decodeFile, list, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
+import { changeOptions, changeText, decodeFile, list, listInside, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
 import { jsonError } from './json.ts'
 import { ensureFree, ensureInTime, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
 import { OPTIONS, withCustomPreset } from './options.ts'
 import { hideSecrets, REPLACED } from './secrets.ts'
 import { nameWithoutServers, withoutServer } from './servers.ts'
+import { tomlError } from './toml.ts'
 import { readWorlds } from './worlds.ts'
 
 interface Edit {
@@ -48,6 +49,7 @@ const SEARCH_MS = 8000
 const SHOWN_SETTING = 200
 const ABOUT_KEYS = /key|bind|control|hotkey/i
 const KEY = /^key_((?!key\.debug\.)[^:]+):(key\.(?!keyboard\.unknown\b).+|-?[1-9]\d*(?::.+)?)$/
+const CHECKED = [['json', jsonError], ['toml', tomlError]] as const
 const PRIVATE = 'This would touch or show something private that was replaced before you saw it. Change other lines. This one only the user can change.'
 
 function readPath(args: Args): string {
@@ -67,21 +69,9 @@ async function listFiles(app: App, id: string) {
   const top = await list(app, id, '')
   const isFolder = (name: string) => top.some((one) => one.name === name && one.type === 'directory')
   const found = top.filter(({ name, type }) => type === 'file' && TOP_FILES.includes(name)).map((file) => ({ ...file, path: file.name }))
-  let folders = TOP_FOLDERS.filter(isFolder)
+  const folders = TOP_FOLDERS.filter(isFolder)
   if (isFolder('saves')) folders.push(...(await list(app, id, 'saves').catch(() => [])).filter(({ type }) => type === 'directory').slice(0, MOST_FOLDERS).map(({ name }) => `saves/${name}/serverconfig`))
-  let left = MOST_FOLDERS
-  while (folders.length && left > 0) {
-    const inside: string[] = []
-    for (let i = 0; i < folders.length && left > 0; i += LISTS_AT_ONCE) {
-      const lists = await Promise.all(folders.slice(i, i + LISTS_AT_ONCE).map((folder) => list(app, id, folder).then((files) => files.map((file) => ({ ...file, path: `${folder}/${file.name}` })), () => null)))
-      for (const files of lists.filter((one) => one !== null)) {
-        left--
-        found.push(...files.filter(({ name, type }) => type === 'file' && isText(name)))
-        inside.push(...files.flatMap(({ path, type }) => (type === 'directory' ? [path] : [])))
-      }
-    }
-    folders = inside
-  }
+  found.push(...(await listInside(app, id, folders)).filter(({ name, type }) => type === 'file' && isText(name)))
   return found.sort((a, b) => a.path.localeCompare(b.path))
 }
 
@@ -143,6 +133,19 @@ function diff(before: string, after: string): Line[] {
   return Array.from({ length: Math.max(from.length, to.length) }, (_, i) => ({ line: start + i + 1, from: from[i] ?? null, to: to[i] ?? null })).filter((line) => line.from !== line.to)
 }
 
+function findOnce(text: string, wanted: string, shown: string): { find: string; at: number } {
+  const lines = wanted.split(/\r?\n/).map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const found = [...text.matchAll(new RegExp(lines.join('\\r?\\n'), 'g'))]
+  if (!found[0] || found.length > 1) throw new Refusal('BAD_REQUEST', `The text to find is there ${found.length} times, it has to be there exactly once: ${shown.slice(0, LONGEST_LINE)}`)
+  return { find: found[0][0], at: found[0].index }
+}
+
+function withEnds(replace: string, find: string, above: string, below: string): string {
+  const ends = find.match(/\r?\n/g) ?? []
+  const usual = ends.at(-1) ?? below.match(/\r?\n/)?.[0] ?? above.match(/\r?\n/)?.[0] ?? '\n'
+  return replace.split(/\r?\n/).reduce((text, line, i) => text + (ends[i - 1] ?? usual) + line)
+}
+
 function carryOut(file: string, now: string | null, wish: Wish, servers: string[]): { next: string | null; lines: Line[] } {
   if (now === null && !('text' in wish)) throw new Refusal('NOT_FOUND', `There is no file "${file}".`)
   if ('remove' in wish) return { next: null, lines: [] }
@@ -160,9 +163,9 @@ function carryOut(file: string, now: string | null, wish: Wish, servers: string[
   let seen = shown
   const lines: Line[] = []
   for (const edit of wish.edits) {
-    const [find, replace] = [ends(edit.find), ends(edit.replace)]
-    const [above = '', ...rest] = seen.split(find)
-    if (rest.length !== 1) throw new Refusal('BAD_REQUEST', `The text to find is there ${rest.length} times, it has to be there exactly once: ${shownOf(edit.find).slice(0, LONGEST_LINE)}`)
+    const { find, at: from } = findOnce(seen, edit.find, shownOf(edit.find))
+    const [above, below] = [seen.slice(0, from), seen.slice(from + find.length)]
+    const replace = withEnds(edit.replace, find, above, below)
     const [real, visible] = [next.split('\n'), seen.split('\n')]
     const first = above.split('\n').length - 1
     const isJoined = !/(?:^|\n)$/.test(above + replace)
@@ -170,7 +173,7 @@ function carryOut(file: string, now: string | null, wish: Wish, servers: string[
     if (real.length !== visible.length || real.slice(first, first + touched).some((line, i) => line !== visible[first + i])) throw new Refusal('REFUSED', PRIVATE)
     const at = real.slice(0, first).join('\n').length + (above.length - visible.slice(0, first).join('\n').length)
     next = next.slice(0, at) + replace + next.slice(at + find.length)
-    seen = above + replace + rest[0]
+    seen = above + replace + below
     const after = shownOf(seen)
     lines.push(...diff(shown, after))
     shown = after
@@ -218,8 +221,9 @@ export const configHands = (app: App): Record<string, Hand> => ({
       const next = file === OPTIONS && asked !== null ? withCustomPreset(asked, now, instance.game_version) : asked
       if (asked !== null && next !== null && next !== asked) lines.push(...diff(asked, next))
       if (next !== null && new TextEncoder().encode(next).length > MOST_KEPT) throw new Refusal('REFUSED', `The file would be larger than ${MOST_KEPT / 1024} KB.`)
-      const wrong = next !== null && /\.json$/i.test(file) && (now === null || !jsonError(now)) ? jsonError(next) : null
-      if (wrong) throw new Refusal('BAD_REQUEST', `The file would not be valid JSON any more: line ${wrong}. Nothing was changed.`)
+      const [kind = '', errorIn = null] = CHECKED.find(([ending]) => file.toLowerCase().endsWith(`.${ending}`)) ?? []
+      const wrong = errorIn && next !== null && (now === null || !errorIn(now)) ? errorIn(next) : null
+      if (wrong) throw new Refusal('BAD_REQUEST', `The file would not be valid ${kind.toUpperCase()} any more: line ${wrong}. Nothing was changed.`)
       const part = (text: string | null) => text?.slice(0, LONGEST_LINE) ?? null
       return { instance, shared, now, next, lines: lines.slice(0, MOST_LINES).map(({ line, from, to }) => ({ line, from: part(from), to: part(to) })) }
     }
@@ -229,7 +233,8 @@ export const configHands = (app: App): Record<string, Hand> => ({
     const change = async () => {
       ensureInTime(args)
       const late = await look()
-      const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next) : await changeText(app, late.instance, file, late.now, late.next).then(() => [])
+      if (late.now === late.next) return { file, lines: [], applied: false, same: true, ...showSharing(late.shared) }
+      const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next, args) : await changeText(app, late.instance, file, late.now, late.next, args).then(() => [])
       return { file, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }
     }
     return app.alone(id, () => (file === OPTIONS ? app.alone(OPTIONS_QUEUE, change) : change()))
