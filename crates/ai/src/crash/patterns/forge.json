@@ -185,6 +185,16 @@
   },
   {
     "id": "broken-config",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "RuntimeException: Failed to read FML config"
+    ],
+    "what": "The settings file of the mod loader is damaged: config/fml.toml.",
+    "fix": "Delete that file, the loader writes a new one."
+  },
+  {
+    "id": "broken-config",
     "kind": "failed",
     "sure": "high",
     "find": [

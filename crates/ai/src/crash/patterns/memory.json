@@ -22,6 +22,16 @@
     "fix": "In the settings of the instance, under Java and memory, give it more memory, 6 to 8 GB for a large modpack, but not more than half of what the computer has."
   },
   {
+    "id": "out-of-memory",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "^Exception: java\\.lang\\.OutOfMemoryError thrown from the UncaughtExceptionHandler"
+    ],
+    "what": "The game ran out of memory, so completely that Java could not even write the error[; the instance may use {memory} MiB].",
+    "fix": "In the settings of the instance, under Java and memory, give it more memory. If it has enough there, look for a smaller -Xmx in the Java arguments."
+  },
+  {
     "id": "out-of-code-memory",
     "kind": "failed",
     "sure": "high",

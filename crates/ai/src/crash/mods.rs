@@ -3,8 +3,9 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::patterns::joined;
 use super::run::Text;
-use super::{Mod, Named};
+use super::{Evidence, Mod, Named};
 use crate::mod_files::{ModFiles, package_of, print_of};
 
 const NOT_MODS: [&str; 12] = [
@@ -32,6 +33,7 @@ const LOADERS: [&str; 9] = [
     "client",
     "universal",
 ];
+const BRIDGES: [&str; 3] = ["connector", "connectormod", "kilt"];
 const COMMON: [&str; 26] = [
     "client",
     "common",
@@ -65,10 +67,12 @@ const AUTHOR_PARTS: usize = 3;
 const MOST_ROWS: usize = 2000;
 const LONGEST_ID: usize = 100;
 const MOST_WORDS: usize = 12;
+const MOST_IGNORED: usize = 10;
 
 pub struct Who {
     known: Vec<Known>,
     files: Files,
+    loader: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -90,7 +94,14 @@ struct Known {
     keys: Vec<String>,
     endings: Vec<String>,
     inside: BTreeSet<String>,
+    loaders: Vec<&'static str>,
     on: bool,
+}
+
+pub struct Foreign {
+    pub named: Named,
+    pub made_for: String,
+    pub runs: &'static str,
 }
 
 static TABLES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -107,7 +118,8 @@ static TABLES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 });
 
 impl Who {
-    pub fn new(mods: &[Mod], files: &ModFiles, texts: &[Text]) -> Self {
+    pub fn new(evidence: &Evidence, texts: &[Text]) -> Self {
+        let (mods, files) = (&evidence.mods, &evidence.mod_files);
         let mut mods: Vec<&Mod> = mods.iter().collect();
         mods.sort_by_key(|entry| !entry.enabled);
         let mut known: Vec<Known> = mods
@@ -124,6 +136,7 @@ impl Who {
                     keys,
                     endings: endings(entry.slug.iter().chain([&entry.name])),
                     inside: BTreeSet::new(),
+                    loaders: Vec::new(),
                     on: entry.enabled,
                 }
             })
@@ -170,6 +183,7 @@ impl Who {
                         keys: vec![key(id), key(name)],
                         endings: endings([id, name].iter()),
                         inside: BTreeSet::new(),
+                        loaders: Vec::new(),
                         on: true,
                     });
                 }
@@ -178,7 +192,15 @@ impl Who {
         for entry in &mut known {
             entry.keys.retain(|key| key.len() > 2);
         }
-        Self { known, files }
+        let runs = evidence.instance.loader.as_deref().unwrap_or_default();
+        let loader = ["Fabric", "Quilt", "Forge", "NeoForge"]
+            .into_iter()
+            .find(|loader| loader.eq_ignore_ascii_case(runs));
+        Self {
+            known,
+            files,
+            loader,
+        }
     }
 
     pub fn named(&self, name: Option<&str>, id: Option<&str>, file: Option<&str>) -> Option<Named> {
@@ -255,6 +277,39 @@ impl Who {
             [one] => Some(self.known[**one].named()),
             _ => None,
         }
+    }
+
+    fn foreign(&self, entry: &Known) -> Option<Foreign> {
+        let runs = self.loader?;
+        let fits = |loader: &&str| *loader == runs || (runs == "Quilt" && *loader == "Fabric");
+        let has_bridge = || BRIDGES.iter().any(|id| self.exactly(id, true).is_some());
+        let is_foreign = entry.on && !entry.loaders.is_empty() && !entry.loaders.iter().any(fits);
+        (is_foreign && !has_bridge()).then(|| Foreign {
+            named: entry.named(),
+            made_for: joined(entry.loaders.iter().copied()),
+            runs,
+        })
+    }
+
+    pub fn foreign_by_id(&self, id: &str) -> Option<Foreign> {
+        self.foreign(self.exactly(id, true)?)
+    }
+
+    pub fn foreign_by_class(&self, class: &str) -> Option<Foreign> {
+        let (own, inside) = self.carriers(class);
+        let mut all = own.into_iter().chain(inside);
+        let first = self.foreign(&self.known[all.next()?])?;
+        all.all(|at| self.foreign(&self.known[at]).is_some())
+            .then_some(first)
+    }
+
+    pub fn for_another_loader(&self) -> Vec<String> {
+        let ignored = self.known.iter().filter_map(|entry| self.foreign(entry));
+        ignored
+            .filter(|found| (found.made_for.as_str(), found.runs) != ("Forge", "NeoForge"))
+            .map(|found| format!("{} ({})", found.named.name, found.made_for))
+            .take(MOST_IGNORED)
+            .collect()
     }
 
     pub fn damaged(&self) -> &[Named] {
@@ -406,6 +461,7 @@ impl Files {
                     name,
                     file: Some(format!("mods/{}{end}", file.file)),
                     inside: BTreeSet::new(),
+                    loaders: Vec::new(),
                     on: file.enabled,
                 });
                 known.len() - 1
@@ -414,6 +470,7 @@ impl Files {
             entry.id = file.own.ids.first().cloned();
             entry.keys.extend(file.own.ids.iter().map(|id| key(id)));
             entry.inside.clone_from(&file.inside.ids);
+            entry.loaders.clone_from(&file.loaders);
             if !file.enabled {
                 for class in file.own.classes.iter().chain(&file.inside.classes) {
                     table.off.entry(*class).or_default().insert(at);

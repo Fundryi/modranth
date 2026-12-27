@@ -127,6 +127,9 @@ export const logHands = (app: App): Record<string, Hand> => ({
     const debug = part.hits === 0 ? debugOf(files, file) : undefined
     return debug ? hiddenAlready({ ...part, lookIn: debug }, 'lines') : part
   },
+  async names({ names }) {
+    return { names }
+  },
   async evidence(args) {
     const about = await inspect(app, args)
     const { id } = about.instance

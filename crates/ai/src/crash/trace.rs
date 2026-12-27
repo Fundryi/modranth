@@ -562,6 +562,21 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
             format!("Install a version of {name} for this version of the game, or turn it off."),
         ));
     }
+    if lost.whole
+        && let Some(found) = who.foreign_by_class(class)
+    {
+        let (other, made_for, runs) = (&found.named.name, found.made_for, found.runs);
+        return Some(Misfit {
+            id: "wrong-loader-mod",
+            mods: vec![found.named.clone()],
+            ..misfit(
+                format!(
+                    "{what}. It is in the file of {other}, but that is a mod for {made_for}, and this game runs {runs}."
+                ),
+                format!("Replace {other} by its version for {runs}. Keep {name}."),
+            )
+        });
+    }
     let is_known = !owners.is_empty() || of_the_game(class);
     let by_name = who.by_class_or_guess(class).filter(|_| !is_known);
     if lost.whole && owners.is_empty() && !of_the_game(class) {

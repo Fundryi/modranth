@@ -8,7 +8,7 @@ use std::cmp::Reverse;
 use serde::{Deserialize, Serialize};
 
 use crate::mod_files::{ModFiles, Newer};
-use mods::Who;
+use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined};
 pub use run::files_of_run;
 use run::{End, Run, STOPPED};
@@ -85,6 +85,8 @@ pub struct Diagnosis {
     pub causes: Vec<Cause>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub newer_than_last_good_start: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ignored_for_another_loader: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -170,7 +172,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             ..Diagnosis::default()
         };
     }
-    let who = Who::new(&evidence.mods, &evidence.mod_files, &run.texts);
+    let who = Who::new(evidence, &run.texts);
     let mut found = patterns::search(&run.texts, &who);
     let last = trace::explain(&run.texts, &who);
     weigh(&mut found, &run.texts, last.as_ref());
@@ -262,6 +264,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         trace::native(&run.texts, &who, cause);
     }
     for (_, cause) in &mut causes {
+        for_another_loader(cause, &who);
         turned_off(cause, &who);
     }
     causes.sort_by_key(by_place);
@@ -299,6 +302,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .map(|exit| exit.replace(&format!(" ({STOPPED})"), "")),
         causes: causes.into_iter().map(|(_, cause)| cause).collect(),
         newer_than_last_good_start: Vec::new(),
+        ignored_for_another_loader: who.for_another_loader(),
     }
 }
 
@@ -421,6 +425,33 @@ fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
     ticking.mods = code.mods;
     ticking.proof.splice(0..0, code.proof);
     ticking.proof.truncate(3);
+}
+
+fn for_another_loader(cause: &mut Cause, who: &Who) {
+    if !["missing-mod", "missing-or-wrong-mod"].contains(&cause.id.as_str()) {
+        return;
+    }
+    let needs = cause.needs.iter();
+    let found: Vec<Foreign> = needs
+        .filter_map(|need| who.foreign_by_id(&need.name))
+        .collect();
+    let Some(Foreign { made_for, runs, .. }) = found.first() else {
+        return;
+    };
+    let names = joined(found.iter().map(|one| one.named.name.as_str()));
+    let what = cause.what.replace(", which is not installed", "");
+    let replace = format!("Replace {names} by its version for {runs}.");
+    cause.what = format!(
+        "{what} {names} is in the folder, but as a mod for {made_for}, and this game runs {runs}."
+    );
+    if found.len() == cause.needs.len() {
+        cause.id = "wrong-loader-mod".to_owned();
+        cause.fix = format!("{replace} Keep the mod that asks for it.");
+        cause.noticed_in.append(&mut cause.mods);
+        cause.mods = found.into_iter().map(|one| one.named).collect();
+    } else {
+        cause.fix = format!("{} {replace}", cause.fix);
+    }
 }
 
 fn turned_off(cause: &mut Cause, who: &Who) {

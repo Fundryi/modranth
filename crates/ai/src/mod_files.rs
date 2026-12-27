@@ -38,6 +38,12 @@ const PACKAGE_PARTS: usize = 5;
 const MOST_RUNS: usize = 5;
 const MOST_CHANGED: usize = 5;
 const STARTING: Duration = Duration::from_secs(60);
+const LOADERS: [(&str, &str); 4] = [
+    ("fabric.mod.json", "Fabric"),
+    ("quilt.mod.json", "Quilt"),
+    ("META-INF/mods.toml", "Forge"),
+    ("META-INF/neoforge.mods.toml", "NeoForge"),
+];
 const FAILURES: [&str; 4] = [
     "Crash report saved to",
     "crash report has been saved to",
@@ -58,6 +64,7 @@ pub struct ModFiles {
 pub struct ModFile {
     pub file: String,
     pub enabled: bool,
+    pub loaders: Vec<&'static str>,
     pub changed: Option<SystemTime>,
     pub own: Content,
     pub inside: Content,
@@ -234,6 +241,7 @@ fn open(path: &Path, name: &str, enabled: bool, budget: &mut Budget) -> Option<O
         file: ModFile {
             file: name.trim_end_matches(".disabled").to_owned(),
             enabled,
+            loaders: loaders_of(&list),
             changed: print.1.max(print.2),
             own,
             inside: Content::default(),
@@ -273,6 +281,14 @@ fn is_damaged(path: &Path, budget: &mut Budget) -> bool {
         .ok()
         .and_then(|mut jar| end_of(&mut jar, budget))
         .is_some_and(|end| list_in(&end).is_none())
+}
+
+fn loaders_of(list: &[Entry]) -> Vec<&'static str> {
+    LOADERS
+        .iter()
+        .filter(|(about, _)| list.iter().any(|entry| entry.name == *about))
+        .map(|(_, loader)| *loader)
+        .collect()
 }
 
 fn jars(entries: Vec<Entry>) -> Vec<Entry> {

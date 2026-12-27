@@ -48,5 +48,15 @@
     ],
     "what": "{mod} is in the mods folder more than once.",
     "fix": "Remove all files of {mod} but the newest."
+  },
+  {
+    "id": "broken-config",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Exception: (?P<why>[^\\n]*)\\n(?:[ \\t]+at [^\\n]*\\n){0,20}?[ \\t]+at [^\\n]*\\.QuiltOverrides\\.<init>"
+    ],
+    "what": "The settings file of the mod loader is damaged: config/quilt-loader-overrides.json[ ({why})].",
+    "fix": "Delete that file or repair it at that place. It only holds exceptions to what mods ask for, the loader starts without it."
   }
 ]

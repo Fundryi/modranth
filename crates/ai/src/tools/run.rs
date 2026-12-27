@@ -11,7 +11,7 @@ use super::place::{self, Place, TRIES_TO_JOIN, Tested, WATCHED, Way};
 use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
 use crate::Trouble;
 use crate::crash::{self, Evidence, Kind, files_of_run};
-use crate::mod_files;
+use crate::mod_files::{self, ModFiles};
 
 const PAUSE: Duration = Duration::from_millis(500);
 const SIGN_HOLDS: Duration = Duration::from_secs(WATCHED);
@@ -30,6 +30,7 @@ const MEMORY_SIGNS: [&str; 3] = [
 const BEHIND: &str = "Can't keep up!";
 const NO_REASON: &str = "Nothing shows why. The files of the game may be damaged: manage_instance do=repair, then launch again. The same again: tell the user that nothing shows why, and that a security program may block Java.";
 const APP_SAYS_WHY: &str = "The app says why. If files of the game are missing or damaged: manage_instance do=repair, then launch again. Otherwise tell the user the reason.";
+const IGNORED: &str = "The mods in ignored_for_another_loader do nothing here and are not the cause. If the user wants one, bring in its version for this loader: manage_mods do=update with file and version.";
 const PACK_DECIDES: &str = "The modpack decides the loader version. A newer version of the pack may bring the right one, or take a version of the mod for the loader that is there.";
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
@@ -104,6 +105,9 @@ fn diagnose(
     })?;
     if let Some(folder) = folder.as_ref().and_then(Value::as_str) {
         evidence.mod_files = mod_files::read(Path::new(folder));
+        if hide_names(call, instance, &mut evidence).is_none() {
+            evidence.mod_files = ModFiles::default();
+        }
     }
     let mut diagnosis = crash::explain(&evidence);
     if diagnosis.is_unsure() {
@@ -170,7 +174,44 @@ fn diagnose(
             computer,
         )
     });
+    if data["ignored_for_another_loader"].is_array()
+        && diagnosis
+            .causes
+            .iter()
+            .all(|cause| cause.id != "wrong-loader-mod")
+        && let Some(next) = data["next"].as_str()
+    {
+        data["next"] = json!(format!("{next} {IGNORED}"));
+    }
     Ok((Some(place), data))
+}
+
+fn hide_names(call: &Call, instance: &Value, evidence: &mut Evidence) -> Option<()> {
+    let is_listed = |name: &str| {
+        evidence.mods.iter().any(|one| {
+            let file = one.file.trim_end_matches(".disabled");
+            file.rsplit(['/', '\\']).next() == Some(name)
+        })
+    };
+    let ModFiles { files, damaged, .. } = &mut evidence.mod_files;
+    let mut unseen: Vec<&mut String> = files
+        .iter_mut()
+        .map(|file| &mut file.file)
+        .chain(damaged)
+        .filter(|name| !is_listed(name))
+        .collect();
+    if unseen.is_empty() {
+        return Some(());
+    }
+    let with = json!({"id": instance["id"], "names": unseen});
+    let shown = list(&mut call.ask("names", with).ok()?, "names");
+    if shown.len() != unseen.len() {
+        return None;
+    }
+    for (name, shown) in unseen.iter_mut().zip(shown) {
+        shown.as_str()?.clone_into(name);
+    }
+    Some(())
 }
 
 fn way_out(
@@ -203,6 +244,12 @@ fn way_out(
         "broken-data-pack" => {
             return format!(
                 "{}Then tell the user the name of the pack and of the world: he takes it out of the datapacks folder of the world, manage_mods cannot do that. Only a pack you added yourself: manage_mods put_back=true. {test}",
+                place.save_first()
+            );
+        }
+        "wrong-minecraft" | "wrong-loader-mod" => {
+            return format!(
+                "{}search_modrinth with instance and project shows whether the mod has a version for this Minecraft and loader. Then manage_mods do=update with its file and that version. None there: turn it off. {test}",
                 place.save_first()
             );
         }
