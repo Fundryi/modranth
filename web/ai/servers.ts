@@ -24,7 +24,7 @@ const WITH_PORT = new RegExp(`(?<![\\w.-])(${DOMAIN}):(\\d{2,5})(?![\\w.])`, 'gi
 const IN_FIELD = new RegExp(`((?:host(?:name)?|addr(?:ess)?|server(?:[_ -]?(?:ip|name))?|(?:\\b|_)ip|domain)["']?\\s*[:=]\\s*["']?)(${DOMAIN})(?=["'\\s,;:/}\\]]|$)`, 'gi')
 const IN_LINK = new RegExp(`((?:\\{REDACTED\\}@|\\b(?:mysql|mariadb|postgres(?:ql)?|mongodb(?:\\+srv)?|rediss?|amqps?|mqtts?|sqlserver|s?ftp|ssh|smtps?|minecraft)://))([\\w-]+(?:\\.[\\w-]+)*)`, 'gi')
 const NOT_A_FILE = '(?<!\\.(?:so|sh|cc|id|in|is|no|my))'
-const ANY_DOMAIN = new RegExp(`(?<![\\w.@$-])(${DOMAIN})${NOT_A_FILE}(?![\\w$-]|\\.\\w)`, 'gi')
+const ANY_DOMAIN = new RegExp(`(?<![\\w.@$-])(${DOMAIN})${NOT_A_FILE}(?![\\w$-]|\\.(?!(?:jar|zip)\\b)\\w)`, 'gi')
 const ANY_IN_NAME = new RegExp(`(?<![A-Za-z\\d.-])(${DOMAIN})${NOT_A_FILE}(?![\\w-])`, 'gi')
 const NAMED_AFTER = new RegExp(`(?<=multiplayer_|servers/)(${DOMAIN})(?![\\w-])`, 'gi')
 const IN_NAME = /(?<!\d|\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g
