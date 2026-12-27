@@ -3,15 +3,26 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import type { App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { hideInLines, hideSecrets, REPLACED } from './secrets.ts'
-import { joinedIn, learnJoined, NO_SERVERS, readServers, withJoined, withoutServers, type Servers } from './servers.ts'
+import { joinedIn, learnJoined, NO_SERVERS, readServers, withJoined, withoutSaved, withoutServers, type Servers } from './servers.ts'
 
 interface Memory extends Known {
   joined: Set<string>
   shown: Map<string, Set<string>>
 }
 
-const READS_PRIVATE_PATHS = ['configs', 'config', 'configEdit']
 const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder' }
+const CHOICES: Record<string, Record<string, string>> = {
+  start: { world: 'worlds.folder', server: 'servers.name' },
+  backupWorld: { world: 'worlds.folder' },
+  log: { name: 'files.name' },
+  change: { file: 'file', world: 'worlds.folder' },
+}
+const PLACES = Object.fromEntries(Object.values(CHOICES).flatMap((fields) => Object.values(fields).map((place) => [place, true])))
+const GOES_OUT = ['query', 'project', 'version', 'pack', 'minecraft', 'loader', 'loaderVersion']
+const OWN_WORDS = ['file', 'name', 'world', 'server', 'kind', 'id', 'project', 'version']
+const SAYS_WHAT_WAS_ASKED = ['NOT_FOUND', 'BAD_REQUEST', 'EXISTS']
+const VERSION_FIELD = /^(?:version|loaderVersion|java|number|from|to|update)$/
+const VERSION = /^v?\d[\w.+-]*$/
 const LONGEST_NAME = 300
 const MOST_SHOWN = 5000
 
@@ -26,25 +37,32 @@ export function memoryOf(app: App): Memory {
 
 export function learnLog(app: App, text: string) {
   const memory = memoryOf(app)
-  learn(text, memory)
+  learn(text, memory, true)
   learnJoined(text, memory.joined)
 }
 
-export function hideText(text: string, known: Known = learn(text), servers: Servers = NO_SERVERS): string {
-  return withoutServers(redact(hideInLines(text), known), withJoined(servers, joinedIn(text)))
+export function hideText(text: string, known: Known = learn(text, undefined, true), servers: Servers = NO_SERVERS): string {
+  return withoutServers(redact(hideInLines(text), known, true), withJoined(servers, joinedIn(text)))
 }
 
 export function hideFile(file: string, text: string, whole: string, servers: Servers, app?: App): string {
-  const own = learn(whole)
-  const { players, ids } = app ? memoryOf(app) : own
-  const known = { ...own, players: new Set([...own.players, ...players]), ids: new Set([...own.ids, ...ids]) }
-  return withoutServers(redact(hideSecrets(text, file), known).replace(/^(\uFEFF?lastServer:)[^\r\n]+/gm, '$1{SERVER_ADDRESS}'), withJoined(servers, joinedIn(text)))
+  const known = learn(whole, undefined, true)
+  const memory = app && memoryOf(app)
+  if (memory) for (const key of ['people', 'computers', 'own', 'players', 'ids'] as const) addTo(known[key], memory[key])
+  const hidden = redact(hideSecrets(text, file), known, true).replace(/^(\uFEFF?lastServer:)[^\r\n]+/gm, '$1{SERVER_ADDRESS}')
+  return withoutServers(hidden, withJoined(servers, [...joinedIn(text), ...(memory?.joined ?? [])]))
+}
+
+export function hideName(app: App, name: string, servers: Servers): string {
+  const memory = memoryOf(app)
+  const all = withJoined(servers, memory.joined)
+  return hideText(withoutSaved(name, all), memory, all)
 }
 
 export async function hideLog(app: App, id: string, text: string): Promise<string> {
   const memory = memoryOf(app)
   const servers = withJoined(await readServers(app, id), memory.joined)
-  return withoutServers(redact(hideInLines(text), memory), servers)
+  return withoutServers(redact(hideInLines(text), memory, true), servers)
 }
 
 export function hiddenAlready<T extends object>(answer: T, ...keys: string[]): T {
@@ -52,49 +70,76 @@ export function hiddenAlready<T extends object>(answer: T, ...keys: string[]): T
   return answer
 }
 
-function realNames(app: App, id: string, asked: unknown): unknown {
-  if (typeof asked === 'string' && REPLACED.test(asked)) {
-    const real = [...(memoryOf(app).shown.get(`${id}\n${asked}`) ?? [])]
-    if (real.length > 1) throw new Refusal('REFUSED', `More than one thing here is shown as "${asked}", because the private part of the name was replaced. Only the user can choose one.`)
-    return real[0] ?? asked
-  }
-  if (Array.isArray(asked)) return asked.map((one) => realNames(app, id, one))
-  if (asked && typeof asked === 'object' && !(asked instanceof AbortSignal)) return Object.fromEntries(Object.entries(asked).map(([key, value]) => [key, realNames(app, id, value)]))
+function realName(app: App, scope: string, asked: string): string {
+  const real = [...(memoryOf(app).shown.get(`${scope}\n${asked}`) ?? [])]
+  if (real.length > 1) throw new Refusal('REFUSED', `More than one thing here is shown as "${asked}", because the private part of the name was replaced. Only the user can choose one.`)
+  return real[0] ?? asked
+}
+
+function mapFields(asked: unknown, change: (key: string, text: string) => string, key = ''): unknown {
+  if (typeof asked === 'string') return change(key, asked)
+  if (Array.isArray(asked)) return asked.map((one) => mapFields(one, change, key))
+  if (asked && typeof asked === 'object' && !(asked instanceof AbortSignal)) return Object.fromEntries(Object.entries(asked).map(([name, value]) => [name, mapFields(value, change, name)]))
   return asked
 }
 
+async function serversInNames(app: App, answer: unknown): Promise<Servers> {
+  const { instances = [] } = (answer ?? {}) as { instances?: Array<{ id: string; name?: string; modpack?: string | null }> }
+  const all = await Promise.all(instances.filter(({ name, modpack }) => /\w[._-]\w/.test(`${name} ${modpack}`)).map(({ id }) => readServers(app, id)))
+  return { hosts: all.flatMap(({ hosts }) => hosts), isComplete: all.every(({ isComplete }) => isComplete) }
+}
+
 export function guarded(app: App, hands: Record<string, Hand>): Record<string, Hand> {
-  const guard = (name: string, hand: Hand): Hand => async (args: Args) => {
-    const id = typeof args.id === 'string' ? args.id : ''
-    const reading = id ? readServers(app, id) : Promise.resolve(NO_SERVERS)
+  const guard = (name: string, hand: Hand): Hand => async (given: Args) => {
     const memory = memoryOf(app)
+    const id = typeof given.id === 'string' ? realName(app, 'id', given.id) : ''
+    const reading = id ? readServers(app, id) : Promise.resolve(NO_SERVERS)
+    const asked = new Set<string>()
+    const words = new Set<string>()
+    mapFields(given, (key, text) => {
+      if (OWN_WORDS.includes(key)) words.add(text).add(text.replaceAll('\\', '/'))
+      if (name === 'change' || key === 'name') asked.add(text)
+      return text
+    })
     const hideWith = (servers: Servers) => {
       addTo(memory.joined, servers.hosts)
       const all = withJoined(servers, memory.joined)
-      const hide = (text: string): string => {
-        const shown = hideText(text, memory, all)
-        if (shown !== text && text.length <= LONGEST_NAME) {
-          const key = `${id}\n${shown}`
+      const hide = (text: string): string => hideText(withoutSaved(text, all), memory, all)
+      const show = (text: string, key: string, parent: string): string => {
+        if (asked.has(text) && name !== 'instances') return text
+        if (VERSION_FIELD.test(key) && VERSION.test(text)) return text
+        const shown = hide(text)
+        const place = key === 'file' ? key : ['id', 'running'].includes(key) ? 'id' : `${parent}.${key}`
+        if (shown !== text && (['id', 'file'].includes(place) || place in PLACES)) {
+          const scope = `${place === 'id' ? '' : id}${place}\n${shown}`
           if (memory.shown.size > MOST_SHOWN) memory.shown.clear()
-          memory.shown.set(key, (memory.shown.get(key) ?? new Set()).add(text))
+          memory.shown.set(scope, (memory.shown.get(scope) ?? new Set()).add(text))
         }
         return shown
       }
-      const walk = (value: unknown, open: string[]): unknown => {
-        if (typeof value === 'string') return hide(value)
-        if (Array.isArray(value)) return value.map((one) => walk(one, []))
+      const walk = (value: unknown, open: string[], key = '', parent = ''): unknown => {
+        if (typeof value === 'string') return show(value, key, parent)
+        if (Array.isArray(value)) return value.map((one) => walk(one, [], key, parent))
         if (!value || typeof value !== 'object') return value
         const kept = [...open, ...(done.get(value) ?? [])]
-        return Object.fromEntries(Object.entries(value).map(([key, one]) => (kept.includes(key) ? [key, one] : [hide(key), walk(one, [])])))
+        return Object.fromEntries(Object.entries(value).map(([field, one]) => (kept.includes(field) ? [field, one] : [hide(field), walk(one, [], field, key)])))
       }
       return { hide, walk }
     }
     try {
-      const answer = await hand(READS_PRIVATE_PATHS.includes(name) ? args : (realNames(app, id, args) as Args))
-      return hideWith(await reading).walk(answer, ONLY_FOR_OUR_PROGRAM[name] ? [ONLY_FOR_OUR_PROGRAM[name]] : [])
+      const choices = CHOICES[name] ?? {}
+      const args = mapFields(given, (key, text) => {
+        if (!REPLACED.test(text)) return text
+        if (GOES_OUT.includes(key)) throw new Refusal('REFUSED', `"${text}" stands for something private that was replaced before you saw it. It is not sent to Modrinth.`)
+        return choices[key] ? realName(app, `${id}${choices[key]}`, text) : text
+      }) as Args
+      const answer = await hand(id ? { ...args, id } : args)
+      return hideWith(name === 'instances' ? await serversInNames(app, answer) : await reading).walk(answer, ONLY_FOR_OUR_PROGRAM[name] ? [ONLY_FOR_OUR_PROGRAM[name]] : [])
     } catch (e) {
       const { code, message } = refusalOf(e)
-      throw new Refusal(code, hideWith(await reading).hide(message))
+      const own = [...words].filter((word) => word && message.includes(`"${word}"`) && (SAYS_WHAT_WAS_ASKED.includes(code) || word.includes('/')))
+      const marked = own.reduce((text, word, i) => text.replaceAll(`"${word}"`, `"\uE000${i}\uE000"`), message)
+      throw new Refusal(code, hideWith(await reading).hide(marked).replace(/\uE000(\d+)\uE000/g, (_, i) => own[Number(i)] ?? ''))
     }
   }
   return Object.fromEntries(Object.entries(hands).map(([name, hand]) => [name, guard(name, hand)]))

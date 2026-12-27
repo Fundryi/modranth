@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { App } from '../../ai/app.ts'
+import { Refusal } from '../../ai/api.ts'
 import { configHands } from '../../ai/configs.ts'
 import { logHands } from '../../ai/logs.ts'
 import { guarded } from '../../ai/private.ts'
@@ -57,16 +58,23 @@ test('a preview shows the words of the AI as they are, whether or not they fit s
 test('nothing private leaves with any answer or error, and a hidden name still leads to the thing', async () => {
   const asked: unknown[] = []
   const hands = guarded(appWith({}), {
-    list: async () => ({ all: ['World 198.51.100.7', 'Twin 198.51.100.8', 'Twin 198.51.100.9'], said: `${SERVER} ${['demo', 'mail.example'].join('@')} ${HOME.join('\\')}` }),
-    open: async (args) => asked.push(args.world),
+    worlds: async () => ({ worlds: ['World 198.51.100.7', 'Twin 198.51.100.8', 'Twin 198.51.100.9'].map((folder) => ({ folder })), said: `${SERVER} ${['demo', 'mail.example'].join('@')} ${HOME.join('\\')}` }),
+    start: async (args) => asked.push(args.world),
+    search: async (args) => asked.push(args.query),
+    log: async (args) => asked.push(args.search),
+    missing: async (args) => { throw new Refusal('NOT_FOUND', `There is no world "${args.world}".`) },
     broken: async () => { throw new Error(`No answer of ${SERVER}`) },
   })
-  const { all, said } = await hands.list?.({ id: 'one' }) as { all: string[]; said: string }
+  const { worlds, said } = await hands.worlds?.({ id: 'one' }) as { worlds: Array<{ folder: string }>; said: string }
+  const all = worlds.map(({ folder }) => folder)
   assert.deepEqual(all, ['World {IPV4_ADDRESS}', 'Twin {IPV4_ADDRESS}', 'Twin {IPV4_ADDRESS}'])
   assert.equal(said, '{SERVER_ADDRESS} {EMAIL_ADDRESS} C:\\Users\\{COMPUTER_USERNAME}\\x')
-  await hands.open?.({ id: 'one', world: all[0] })
-  assert.deepEqual(asked, ['World 198.51.100.7'])
-  await assert.rejects(hands.open?.({ id: 'one', world: all[1] }) ?? Promise.resolve(), { code: 'REFUSED' })
+  await hands.start?.({ id: 'one', world: all[0] })
+  await hands.log?.({ id: 'one', search: '{SERVER_ADDRESS}' })
+  assert.deepEqual(asked, ['World 198.51.100.7', '{SERVER_ADDRESS}'])
+  await assert.rejects(hands.search?.({ id: 'one', query: all[0] }) ?? Promise.resolve(), { code: 'REFUSED' })
+  for (const world of [SERVER, 'other.example']) await assert.rejects(hands.missing?.({ id: 'one', world }) ?? Promise.resolve(), { message: `There is no world "${world}".` })
+  await assert.rejects(hands.start?.({ id: 'one', world: all[1] }) ?? Promise.resolve(), { code: 'REFUSED' })
   await assert.rejects(hands.broken?.({ id: 'one' }) ?? Promise.resolve(), { message: 'No answer of {SERVER_ADDRESS}' })
 })
 

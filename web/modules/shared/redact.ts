@@ -5,24 +5,36 @@ const SPACED = `${CHAR}+(?: (?!-)${CHAR}+){1,3}`
 const START = '(?<![\\w.~\\\\/])'
 const PROFILES = '(?:[Uu][Ss][Ee][Rr][Ss]|[Dd]ocuments(?: |%20)and(?: |%20)[Ss]ettings)'
 const WITH_SPACES = `(?:[A-Za-z](?::|%3[Aa]|\\$)${GAP}${PROFILES}|\\\\{2,16}[\\w.-]+\\\\{1,16}Users|${START}(?:${GAP}(?:System${GAP}Volumes${GAP}Data|Volumes${GAP}[^\\\\/\\r\\n]+|(?:mnt${GAP}|cygdrive${GAP})?[A-Za-z]))?${GAP}Users)${GAP}`
-const WITHOUT_SPACES = `(?:(?:[A-Za-z]:|${START}(?:${GAP}(?:var|usr|export))?)${GAP}home|${START}(?:${GAP}run)?${GAP}media)${GAP}|hsperfdata_|[\\\\/]runtime-`
+const WITHOUT_SPACES = `(?:(?:[A-Za-z]:|${START}(?:${GAP}(?:var|usr|export))?)${GAP}home|${START}(?:${GAP}run)?${GAP}media)${GAP}|${START}${GAP}var${GAP}(?:spool${GAP})?mail${GAP}|hsperfdata_|[\\\\/]runtime-`
 const SETTING = `(?<![\\w.])(?:-D)?user\\.name["']?(?: *[=:] *)["']?|(?<![A-Za-z0-9])(?:USERNAME|USER|LOGNAME)(?:["']?=["']?|["']: *["'])`
 const NAMES = [
   new RegExp(`((?:user\\.home|HOMEPATH|HOME|USERPROFILE)["']?[=:] *["']?${WITH_SPACES})(${SPACED})(?= +-|["']?[ \\t]*$)`, 'gmu'),
-  new RegExp(`(=[ \\t]*["']?${WITH_SPACES})(${CHAR}+ (?!-)${CHAR}+)(?=["']?[ \\t]*$)`, 'gmu'),
+  new RegExp(`([=:][ \\t]*["']?${WITH_SPACES})(${SPACED})(?=["']?[ \\t]*$)`, 'gmu'),
   new RegExp(`(${WITH_SPACES})(${SPACED}(?=[\\\\/"]|%5[Cc]|%2[Ff]|'(?!\\w))|${CHAR}+(?: ${CHAR}+){0,3} \\([^()\\\\/\\r\\n]{1,30}\\)(?=[\\\\/])|${CHAR}+${SURNAME})`, 'gu'),
   new RegExp(`(${WITHOUT_SPACES})(${CHAR}+)`, 'gu'),
   new RegExp(`(${SETTING})(${SPACED}(?=["'])|(?:\\{COMPUTER_USERNAME\\}${CHAR}*|${CHAR}+)${SURNAME})`, 'gu'),
 ]
-const PATH_HINT = /users|settings|home|media|hsperfdata_|runtime-|user\.name|USER|LOGNAME/i
-const IN_GAME = /(?:command|cmd|alias|icon|image|texture|sound|model|logo|endpoint|route|permission)\w*["']?\s*[:=]\s*\[?\s*["']?$/i
+const PROFILE_HINT = /users|settings/i
+const NAME_HINTS = [PROFILE_HINT, PROFILE_HINT, PROFILE_HINT, /home|media|mail|hsperfdata_|runtime-/, /user\.name|USER|LOGNAME/]
+const namesIn = (text: string): RegExp[] => NAMES.filter((_, i) => NAME_HINTS[i]?.test(text))
+const IN_GAME = /(?<=(?:command|cmd|alias)\w*["']?\s*[:=]\s*\[?\s*["']?)\/home\/\w+(?![\w\\/])|\/media\/(?:icons?|images?|sounds?|textures?|audio|music|models?)\//iy
 const COMPUTER = /((?<![A-Za-z0-9])(?:USERDOMAIN(?:_ROAMINGPROFILE)?|USERDNSDOMAIN|LOGONSERVER|COMPUTERNAME|HOSTNAME)["']?[=:] *["']?\\*|^Host: (?=[\w.-]+, )|^Host: "(?=[\w.-]+")|^uname: ?\w+ (?=[\w.-]+ \d))([\w-][\w.-]+)/gm
-const SHARE = /((?<![\w:\\?])\\{4}|(?<=^|[\s=;,"'(])\\\\)([\w-][\w.-]+)(?=\\(?:\\?)[\w$])/gm
+const SHARE = /((?<![\w:\\?])\\{4}(?=[\w-][\w.-]+\\\\(?!\\))|(?<=^|[\s=;,"'(])\\\\(?=[\w-][\w.-]+\\(?!\\)))([\w-][\w.-]+)(?=\\{1,2}[\w$])/gm
 const NOBODY = new Set(['public', 'shared', 'default', 'all users', 'null'])
-const WORDS = new Set('net com org dev java javax error warn warning info debug trace fatal main client server render thread sound mixin mixins minecraft mojang forge neoforge fabric quilt mod mods modid world level player entity block item user null none true false loading loaded loader failed crash game time system config data resource resources assets texture textures model shader opengl openal lwjgl root home admin local localhost host desktop launcher the and for not with from version class file path unknown default'.split(' '))
-const PLAYER = /(?:Setting user: |--username["']?[ ,=]+["']?|Player\['|UUID of player (?=\w+ is )|\[CHAT\] <)((?!-)[^\s"',>\]{}/]{1,64})(?!\w)/g
+const WORDS = new Set('net com org java javax error warn warning info debug trace fatal main client server render thread sound mixin mixins minecraft forge neoforge fabric quilt mod mods world player entity block item null none true false loader failed crash caused exception game'.split(' '))
+const OWN_PLAYER = /(?:Setting user: |--username["']?[ ,=]+["']?)(\w{1,64})(?!\w)/g
+const NAME = '[^\\s"\',>\\]{}/|]{1,64}'
+const NO_NAME = '(?!(?:init|clinit|null|unknown|none)\\b)'
+const PLAYER_PLACES = [
+  new RegExp(`((?:Player\\w*\\[')|Player\\w*\\{name=|UUID of player (?=[^\\r\\n]{1,64} is ))(${NAME})(?!\\w)`, 'g'),
+  new RegExp(`(\\bGameProfile(?:@\\w+)?[\\[{][^\\]}\\r\\n]{0,120}?\\bname='?)(${NAME})(?=[',\\]}])`, 'g'),
+  new RegExp(`((?:^|\\]:? |\\[CHAT\\] )<)${NO_NAME}(\\w{2,16})(?=> )`, 'gm'),
+  new RegExp(`((?:^|: |\\] ))${NO_NAME}(\\w{2,16})(?=(?: \\(formerly known as \\w+\\))? (?:joined|left) the game\\b| lost connection: | \\(/|\\[/|\\[local)`, 'gm'),
+]
+const ABOUT_PLAYERS = /Player|UUID of|GameProfile|> |the game|lost connection|\(\/|\[\/|\[local/
+const OTHER_PLACES = '(?:Entity Name: |chat session from |Disconnecting |Kicked |Banned |[Pp]layer )'
 const ID = '[0-9a-fA-F]{8}-?(?:[0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}'
-const ACCOUNT = new RegExp(`(?:--uuid["']?[ ,=]+["']?|UUID of player [^\\r\\n]{1,64} is )(${ID})`, 'g')
+const ACCOUNT = new RegExp(`(?:--uuid["']?[ ,=]+["']?|UUID of player [^\\r\\n]{1,64} is |\\bGameProfile(?:@\\w+)?[\\[{]id=)(${ID})`, 'g')
 
 const COMPUTER_NAME = '{COMPUTER_USERNAME}'
 const COMPUTER_ITSELF = '{COMPUTER_NAME}'
@@ -34,42 +46,56 @@ const LONGEST_NAME = 256
 const MOST_NAMES = 256
 const OPEN_ADDRESS = /^(?:127\.|1\.[01]\.[01]\.1$|8\.8\.[84]\.[84]$)/
 const IPV4 = /(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g
+const IPV6 = /(?<![A-Za-z0-9.])[0-9A-Fa-f]{0,4}:[0-9A-Fa-f:.]*[0-9A-Fa-f:](?:%[\w-]+)?(?![A-Za-z0-9])/g
 const PRIVATE_NET = /^(?:10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./
-const ABOUT_VERSION = 'versions?|ver|java|jdk|jre|jvm|vm|lwjgl|opengl|driver|build|loader|forge|neoforge|fabric|quilt|minecraft|mod|requires?|required|needs?|depends?|dependency|found|installed|currently|between|range|above|below|schema|expected|wanted|library|api|release|update|upgrade|downgrade'
-const ABOUT_NET = 'hosts?|hostname|address|addr|ip|ips|servers?|connect|connecting|connection|connected|connects|join|joined|joining|ping|pinging|bind|bindaddress|remote|peer|socket|multiplayer|lan|dns|gateway|proxy|reach|lost|disconnected|refused|login'
-const ABOUT = new RegExp(`\\b(?:(${ABOUT_VERSION})|(?:${ABOUT_NET}))\\b`, 'g')
-const PORT = /^:\d{2,5}(?![\d.:])/
-const RESOLVED = /(?:^|[\s(=,"'[:])(?:[\w-]+\.[\w.-]+)?\/$/
-const AFTER_ADDRESS = /(?:(?:\d{1,3}\.){3}\d{1,3}|[\da-f]*:[\da-f]*:[\da-f:]*),\s*$/i
-const BEFORE_ADDRESS = /^,\s*(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\))/
-const LOG_PLACE = /^(?:\s*\[[^\]\r\n]*\])+:?/
-const BEFORE_VERSION = /(?:[A-Za-z]|\d[-+]|[<>~^]=?\s*|==\s*|\|\s*)$|^\s*(?:[-|\\*]+\s*)+[\w' -]{1,60}:? ?$/
-const AFTER_VERSION = /^(?:[\w.+-]*\.(?:jar|zip|disabled)\b|,\s*[)\]\d]|\s+(?:or|and) (?:above|later|newer|higher|below|older|earlier)\b)/
-const REAL_IPV6 = /^(?:[23][0-9a-f]{3}|f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]|64:ff9b|::ffff):/i
-const MAIL = /(?<![\w.+-])([\w.+-]{1,64})@((?:[\w-]{1,63}\.){1,8}(?:[a-z]{2,24}|[A-Z]{2,24}))(?![\w-]|\.\w)/g
-const NO_MAIL_HOST = /^(?:\d|(?:com|net|org|io|dev|me)\.)|^[^.]+$/i
-const FILE_ENDING = /\.(?:jar|zip|json|toml|class|java|kt|js|ts|png|jpe?g|gif|webp|svg|ogg|txt|log|cfg|ya?ml)$/i
 const HIGHEST_VERSION = 64
-const LONGEST_LEAD = 300
-const LONGEST_HINT = 60
+const before = (...forms: string[]) => new RegExp(`(?<=${forms.join('|')})`, 'imy')
+const after = (...forms: string[]) => new RegExp(forms.join('|'), 'imy')
+const QUOTE_OR_SPACE = '["\']?\\s{0,2}[:=]?\\s{0,2}["\'(\\[]{0,2}'
+const LOADERS = 'forge|neoforge|fabric|quilt'
+const PORT = after(':\\d{2,5}(?![\\d.:])')
+const RESOLVED = before('(?:^|[\\s(=,"\'\\[:])(?:[\\w-]+\\.[\\w.-]+)?/')
+const NAMED_NET = before('(?:hosts?|address|addr|ip|servers?|multiplayer|disconnect|lan|node\\d*|relay|proxy)[_-]')
+const DRIVER = before('\\bdriver["\']?[ :=(]{1,3}["\']?')
+const VERSION_BEFORE = before(`versions?${QUOTE_OR_SPACE}`, '\\bver["\']?\\s?[:=]\\s?["\']?', '\\b(?:java|jdk|jre|jvm|vm|openjdk|lwjgl|opengl|platform binary|loader|environment|build)["\']?[ :(@/=]{1,3}(?:["\']|\\d+/)?', '[<>=]=\\s?', '[~^]', '\\.(?:jar|zip)[^\\r\\n]{0,200}\\|\\s*')
+const VERSION_AFTER = after('(?:[-+.][\\w.+-]*)?\\.(?:jar|zip|disabled)\\b', ',\\s?[)\\]]', '\\+\\w')
+const MODULE = before('\\w@')
+const IN_MODULE = after('/[a-z]\\w*[./]')
+const JOINED_VERSION = before('\\d[-_]', `(?:${LOADERS})[-_]`)
+const LISTED = after(',\\s*(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\d.]*\\))')
+const WANTED = before('^\\s*(?:[-*|\\\\]+\\s*)+[\\w-]{2,40}:? ', '\\b(?:requires?|required|needs?|depends on)\\s(?:mod\\s)?[\\w-]{2,40}(?: version)?\\s', '\\bbetween (?:\\d[\\w.]{2,20} and )?')
+const WANTED_AFTER = after('\\s(?:or|and) (?:above|later|newer|higher|below|older|earlier)\\b')
+const IN_CELL = before('\\|\\s*')
+const END_OF_CELL = after('\\s*\\|')
+const IN_VERSION_PLACE = before('\\|\\s*', `\\b(?:found|installed|currently|current|expected|wanted|loaded|upgrade to|this is|${LOADERS}|minecraft|mod|pack|schema|format|protocol|release|revision|api)${QUOTE_OR_SPACE}`, '\\bcurrently, [\\w-]{1,40} is ')
+const IN_VERSION_PLACE_AFTER = after('\\s\\([a-z][\\w-]*\\)', ',\\s?\\d[\\w.]*\\)')
+const GLOBAL_IPV6 = /^(?:[23][0-9a-f]{3}|f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]|64:ff9b|::ffff):/i
+const MAIL = /(?<![\w.+-])([\w.+-]{1,64})@((?:[\w-]{1,63}\.){1,8}[a-z]{2,24})(?![\w-]|\.\w)/gi
+const NO_MAIL_HOST = /^(?:mc|v)?\d+\.\d|^(?:com|net|org|io|dev|me)\.\w+\.(?!(?:com|net|org|io|de|eu|uk|fr)$)|\.\d+$|^[^.]+$/i
+const FILE_ENDING = /\.(?:jar|zip|json|toml|class|java|kt|js|ts|png|jpe?g|gif|webp|svg|ogg|txt|log|cfg|ya?ml|snbt)$/i
 
 export interface Known {
   people: Set<string>
   computers: Set<string>
+  own: Set<string>
   players: Set<string>
   ids: Set<string>
 }
 
-export const nothingKnown = (): Known => ({ people: new Set(), computers: new Set(), players: new Set(), ids: new Set() })
+export const nothingKnown = (): Known => ({ people: new Set(), computers: new Set(), own: new Set(), players: new Set(), ids: new Set() })
 
 const escaped = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 const anyOf = (names: string[]): string => names.sort((a, b) => b.length - a.length).map(escaped).join('|')
-const isWord = (name: string): boolean => name.length < 3 || WORDS.has(name.toLowerCase())
+const isWord = (name: string): boolean => WORDS.has(name.toLowerCase())
 const nameIn = (match: string): string => {
   const name = match.replace(/\.+$/, '')
   return NOBODY.has(name.toLowerCase()) ? '' : name
 }
-const isInGame = (text: string, before: string, at: number): boolean => /home|media/.test(before) && IN_GAME.test(text.slice(Math.max(at - LONGEST_HINT, 0), at))
+
+const stands = (place: RegExp, text: string, at: number): boolean => {
+  place.lastIndex = at
+  return place.test(text)
+}
 
 export function addTo(names: Set<string>, more: Iterable<string>) {
   for (const name of more) if (name && name.length <= LONGEST_NAME && !name.startsWith('{')) names.add(name)
@@ -79,43 +105,57 @@ export function addTo(names: Set<string>, more: Iterable<string>) {
   }
 }
 
-export function learn(text: string, known: Known = nothingKnown()): Known {
-  if (PATH_HINT.test(text)) addTo(known.people, NAMES.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => (isInGame(text, match[1] ?? '', match.index) ? '' : nameIn(match[2] ?? '')))))
-  addTo(known.computers, [COMPUTER, SHARE].flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[2] ?? '')))
-  addTo(known.players, [...text.matchAll(PLAYER)].map((match) => match[1] ?? ''))
+export function learn(text: string, known: Known = nothingKnown(), isForAi = false): Known {
+  addTo(known.people, namesIn(text).flatMap((pattern) => [...text.matchAll(pattern)].map((match) => (isForAi && stands(IN_GAME, text, match.index) ? '' : nameIn(match[2] ?? '')))))
+  addTo(known.computers, [...text.matchAll(COMPUTER)].map((match) => match[2] ?? ''))
+  addTo(known.own, [...text.matchAll(OWN_PLAYER)].map((match) => match[1] ?? ''))
+  if (ABOUT_PLAYERS.test(text)) addTo(known.players, PLAYER_PLACES.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[2] ?? '')))
   addTo(known.ids, [...text.matchAll(ACCOUNT)].map((match) => (match[1] ?? '').replaceAll('-', '')))
   return known
 }
 
-export function isAddress(address: string, before: string, after: string): boolean {
+export function couldBeAddress(address: string): boolean {
   const parts = address.split('.')
   const first = Number(parts[0])
-  if (parts.some((part) => Number(part) > 255 || /^0\d/.test(part)) || first === 0 || first >= 224 || OPEN_ADDRESS.test(address)) return false
-  if (PORT.test(after) || RESOLVED.test(before) || AFTER_ADDRESS.test(before) || BEFORE_ADDRESS.test(after)) return true
-  if (first < HIGHEST_VERSION && (BEFORE_VERSION.test(before) || AFTER_VERSION.test(after))) return false
-  const words = before.replace(LOG_PLACE, '').slice(-LONGEST_HINT).replace(/([a-z\d])([A-Z])/g, '$1 $2').replaceAll('_', ' ').toLowerCase()
-  const last = [...words.matchAll(ABOUT)].at(-1)
-  return last ? !last[1] : first >= 32 || PRIVATE_NET.test(address)
+  return !parts.some((part) => Number(part) > 255 || /^0\d/.test(part)) && first > 0 && first < 224 && !OPEN_ADDRESS.test(address)
 }
 
-function realIpv6(candidate: string): boolean {
+function isAddress(text: string, at: number, address: string, isForAi: boolean): boolean {
+  if (!couldBeAddress(address)) return false
+  const end = at + address.length
+  const first = Number.parseInt(address, 10)
+  const [last, next] = [text[at - 1] ?? '', text[end] ?? '']
+  if ((next === ':' && stands(PORT, text, end)) || (last === '/' && stands(RESOLVED, text, at))) return true
+  if (/[A-Za-z]/.test(last)) return false
+  const isJoined = last === '-' || last === '_'
+  if (isJoined && stands(NAMED_NET, text, at)) return true
+  const isPrivate = PRIVATE_NET.test(address)
+  if (!isPrivate && stands(DRIVER, text, at)) return false
+  if (isForAi && !isPrivate && stands(IN_CELL, text, at) && stands(END_OF_CELL, text, end)) return false
+  if (first >= HIGHEST_VERSION) return true
+  if (stands(VERSION_BEFORE, text, at) || ('-+.,'.includes(next) && stands(VERSION_AFTER, text, end)) || (last === '@' && stands(MODULE, text, at) && stands(IN_MODULE, text, end))) return false
+  if (isJoined) return !stands(JOINED_VERSION, text, at) && (first >= 32 || isPrivate)
+  if (!isForAi || (next === ',' && stands(LISTED, text, end))) return true
+  if (last === ' ' && (stands(WANTED, text, at) || stands(WANTED_AFTER, text, end))) return false
+  return isPrivate || !(address.endsWith('.0') || stands(IN_VERSION_PLACE, text, at) || (' ,'.includes(next) && stands(IN_VERSION_PLACE_AFTER, text, end)))
+}
+
+function realIpv6(candidate: string, isForAi: boolean): boolean {
   const address = candidate.split('%')[0] ?? ''
-  return (address.includes('::') || address.split(':').length === 8) && REAL_IPV6.test(address) && URL.canParse(`http://[${address}]`)
+  return (address.includes('::') || address.split(':').length === 8) && !/^[0:]*1?$/.test(address) && (!isForAi || GLOBAL_IPV6.test(address)) && URL.canParse(`http://[${address}]`)
 }
 
-function withoutPlayers(text: string, players: string[]): string {
-  const [words, names] = [players.filter(isWord), players.filter((name) => !isWord(name))]
-  let out = text
-  if (names.length) out = out.replace(new RegExp(`(?<![\\w$]|\\w\\.)(?:${anyOf(names)})(?![\\w$]|\\.(?:[a-z_]\\w*[.$(]|[A-Z]))`, 'gi'), PLAYER_NAME)
-  if (words.length) {
-    const any = anyOf(words)
-    out = out.replace(new RegExp(`(Setting user: |--username["']?[ ,=]+["']?|Player\\['|UUID of player |<)(?:${any})(?!\\w)|(?<=^|: |\\] )(?:${any})(?= (?:joined|left) the game| lost connection| logged in|\\[/|\\[local)`, 'gm'), (_, before: string = '') => before + PLAYER_NAME)
-  }
-  return out
+function withoutPlayers(text: string, own: string[], players: string[], isForAi: boolean): string {
+  const everywhere = isForAi ? own.filter((name) => !isWord(name)) : own
+  const inPlaces = [...new Set([...own, ...players])]
+  let out = everywhere.length ? text.replace(new RegExp(`(?<!\\w)(?:${anyOf(everywhere)})(?!\\w)`, 'gi'), PLAYER_NAME) : text
+  if (own.length > everywhere.length) out = out.replace(OWN_PLAYER, (all: string, name: string) => all.slice(0, -name.length) + PLAYER_NAME)
+  if (ABOUT_PLAYERS.test(text)) for (const place of PLAYER_PLACES) out = out.replace(place, `$1${PLAYER_NAME}`)
+  return inPlaces.length ? out.replace(new RegExp(`(${OTHER_PLACES})(?:${anyOf(inPlaces)})(?!\\w)`, 'g'), `$1${PLAYER_NAME}`) : out
 }
 
-export function redact(text: string, whole: string | Known): string {
-  const { people, computers, players, ids } = typeof whole === 'string' ? learn(whole) : whole
+export function redact(text: string, whole: string | Known, isForAi = false): string {
+  const { people, computers, own, players, ids } = typeof whole === 'string' ? learn(whole, nothingKnown(), isForAi) : whole
   let out = text
     .replace(/eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)*/g, TOKEN)
     .replace(/\(Session ID is token:[^:\r\n]+:[^)\r\n]+\)/g, `(Session ID is token:${TOKEN}:${PLAYER_ID})`)
@@ -130,25 +170,19 @@ export function redact(text: string, whole: string | Known): string {
       return name === 'git' || NO_MAIL_HOST.test(ending ? host.slice(0, -ending.length) : host) ? all : `{EMAIL_ADDRESS}${ending}`
     })
     .replace(COMPUTER, `$1${COMPUTER_ITSELF}`)
-    .replace(SHARE, `$1${COMPUTER_ITSELF}`)
-    .replace(IPV4, (address: string, at: number, all: string) => {
-      const end = at + address.length
-      return isAddress(address, all.slice(Math.max(all.lastIndexOf('\n', at) + 1, at - LONGEST_LEAD), at), all.slice(end, end + LONGEST_HINT)) ? '{IPV4_ADDRESS}' : address
-    })
-    .replace(/(?<![A-Za-z0-9.:])[0-9A-Fa-f]{0,4}:[0-9A-Fa-f:.]*[0-9A-Fa-f:](?:%[\w-]+)?(?![A-Za-z0-9])/g, (address) => (realIpv6(address) ? '{IPV6_ADDRESS}' : address))
-  const own = [...people].filter((name) => !isWord(name))
-  const machines = [...computers].filter((name) => !isWord(name))
-  if (own.length) out = out.replace(new RegExp(`(?<=[\\\\/]|%5C|%2F)(?:${anyOf(own)})(?=[\\\\/"'\\s;:,.)\\]%]|$)`, 'gim'), COMPUTER_NAME)
+    .replace(IPV4, (address: string, at: number, all: string) => (isAddress(all, at, address, isForAi) ? '{IPV4_ADDRESS}' : address))
+  if (out.includes('\\\\')) out = out.replace(SHARE, `$1${COMPUTER_ITSELF}`)
+  if (/::|(?:[0-9a-f]{1,4}:){7}/i.test(out)) out = out.replace(IPV6, (address) => (realIpv6(address, isForAi) ? '{IPV6_ADDRESS}' : address))
+  const names = [...people].filter((name) => !isForAi || !isWord(name))
+  const machines = [...computers].filter((name) => /[-\d]/.test(name) && name.length > 4)
+  if (names.length) out = out.replace(new RegExp(`(?<=[\\\\/]|%5C|%2F)(?:${anyOf(names)})(?=[\\\\/"'\\s;:,.)\\]%]|$)`, 'gim'), COMPUTER_NAME)
   if (machines.length) out = out.replace(new RegExp(`(?<![\\w.-])(?:${anyOf(machines)})(?![\\w-])`, 'gi'), COMPUTER_ITSELF)
-  if (PATH_HINT.test(out)) {
-    for (const pattern of NAMES) {
-      out = out.replace(pattern, (all: string, before: string, match: string, at: number, within: string) => {
-        const name = nameIn(match)
-        return name && !isInGame(within, before, at) ? before + COMPUTER_NAME + match.slice(name.length) : all
-      })
-    }
+  for (const pattern of namesIn(out)) {
+    out = out.replace(pattern, (all: string, before: string, match: string, at: number, within: string) => {
+      const name = nameIn(match)
+      return name && !(isForAi && stands(IN_GAME, within, at)) ? before + COMPUTER_NAME + match.slice(name.length) : all
+    })
   }
-  if (players.size) out = withoutPlayers(out, [...players])
-  if (ids.size) out = out.replace(new RegExp([...ids].map((id) => id.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-?$2-?$3-?$4-?')).join('|'), 'gi'), PLAYER_ID)
-  return out
+  out = withoutPlayers(out, [...own], [...players], isForAi)
+  return ids.size ? out.replace(new RegExp([...ids].map((id) => id.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-?$2-?$3-?$4-?')).join('|'), 'gi'), PLAYER_ID) : out
 }
