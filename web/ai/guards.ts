@@ -48,6 +48,11 @@ export async function sharesWithOthers(app: App, instance: AppInstance, what: 'g
   return !!instance.synced_options?.[what] && !!(await app.call<Partial<Record<typeof what, boolean>>>('shared'))[what]
 }
 
+export async function sharingOptions(app: App, instance: AppInstance): Promise<AppInstance[]> {
+  if (!(await sharesWithOthers(app, instance, 'game_options'))) return []
+  return (await app.call<AppInstance[]>('instances')).filter((one) => one.synced_options?.game_options)
+}
+
 export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string | null {
   if (instance.shared_instance?.role === 'member' && SHARED_SOURCES.includes(item.source_kind ?? '')) return 'It belongs to an instance that somebody shares with the user, so it cannot be changed here.'
   if (item.synced_pack) return 'It is shared with other instances. Only the user can change it, in the app.'

@@ -8,7 +8,7 @@ export const readFrozen = (items: Listed[], file: string): boolean | null => ite
 
 export function isFrozenByUs(app: App, id: string, item: Listed): boolean {
   const value = valuesOf(app, id)[FROZEN + fileOf(item.file_path)]
-  return !!item.locked && !!value && value.was === false && stateOfValue(value, true) === 'ours'
+  return !!item.locked && !!value && value.was === false && stateOfValue(FROZEN + fileOf(item.file_path), value, true) === 'ours'
 }
 
 export async function changeFrozen(app: App, instance: AppInstance, file: string, locked: boolean): Promise<void> {

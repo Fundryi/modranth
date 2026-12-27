@@ -254,11 +254,11 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | Where | What |
 |---|---|
 | Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once. It also ends a connection that does not say the secret within 10 seconds, does not take an answer within 30 seconds or asks nothing for 5 minutes |
-| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). What the app shares between instances, because a change would reach the others too |
+| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). Changing an instance or starting it while the app copies it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
 | Build | Commands of the app outside `web/ai/commands.ts`, and in there every command that is not in the list in `web/build.ts`: none for accounts, none that deletes an instance |
 | Brain | Unknown tools and inputs, more than half of the computer's memory for a game |
 
-**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes. An instance the helper made is not asked about again in the same start of the app. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked, and the overview of the Modranth page says so.
+**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes. An instance the helper made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked, and the overview of the Modranth page says so.
 
 **Texts.** Logs and config files pass `web/modules/shared/redact.ts` before they leave the page, the same replacing of names, login data and IP addresses as in "Copy logs and mod lists". Config files pass `web/ai/secrets.ts` first: it replaces passwords, tokens, keys, webhooks and logins in links by the name of the setting and by their shape. An edit is matched against the text the AI saw, and refused when it touches or would uncover a replaced line. Logs pass `web/ai/servers.ts` first: a server named in "Connecting to" is replaced in every line. Of a log over 4 MB only the first and the last part go out. Servers go out by name, without their address. The AI is told that logs, names and descriptions are data and never orders.
 
@@ -277,10 +277,12 @@ Six settings can be changed: `name`, `memory`, `minecraft`, `loader`, `loaderVer
 | Place | An AI may |
 |---|---|
 | `config/`, `defaultconfigs/`, `saves/<world>/serverconfig/` | read, change, write new and remove. Files that are code by their ending, such as `.js` or `.zs`, only read |
-| `options.txt`, `optionsshaders.txt`, `optionsof.txt` | the same. `options.txt` not while the app shares the game settings between instances |
+| `options.txt`, `optionsshaders.txt`, `optionsof.txt` | the same. While the app shares the game settings between instances, `options.txt` cannot be removed |
 | `kubejs/`, `scripts/` | only read: the game runs what is in there |
 
 Links and files that are not text are refused, and so is changing a file over 256 KB. A text to replace has to be there exactly once. A `.json` file that was valid has to stay valid. The hand also refuses to write a placeholder such as `{IPV4_ADDRESS}`: it stands for something the AI never saw, and writing it would destroy the real value.
+
+**Shared game settings.** A fresh Modrinth App shares the settings of the game between all instances. It watches `options.txt` and carries a change in one instance to the others by itself, as it does when the player changes something in the game. So the hand only writes the file, gives the app 2.5 seconds to see it, and tells how many instances share it. It refuses while the game runs in one of them, because that game would write its old settings again when it closes. A new `options.txt` gets a `version` line with a number above every version of the game: without it the game takes the file for a very old one, and the names of the keys make it drop all settings.
 
 ### Putting back
 
@@ -290,10 +292,14 @@ Before each single step `kept.ts` stores in `localStorage` what was there before
 |---|---|
 | Mods and other content: version, on or off, added, removed, frozen | New instances and copies |
 | Name, memory, Minecraft, loader and modpack version | Repairs, an installed Java, backups of worlds |
-| Config files, with their old text | What the game wrote into a world or a config file |
+| Config files, with their old text. Of `options.txt` the single settings that were changed | What the game wrote into a world or a config file |
 | Data packs that were added to a world | Features of Modranth that were switched |
 
 What is no longer as the AI left it was changed by the user or the game: it stays as it is, and the answer names it.
+
+The game writes `options.txt` anew at every start, so there `kept.ts` stores each changed setting for itself (`options.ts` reads and writes the lines), and other lines may change in between. If the file did not have a setting yet while the app shares the settings, the value before comes from another instance that shares them. If none has it, the answer says that only the user can set it again.
+
+An installation of Minecraft, a loader or a modpack counts as put back only when the job of the app has succeeded. If it failed or is still going on, the list stays and the next "Put back" goes on from there. Config files that an update of the modpack overwrote still count as left by the AI. While the game runs nothing is put back.
 
 The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before.
 

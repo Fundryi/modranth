@@ -2,6 +2,7 @@ import { optionKey } from '../loader/src/settings.ts'
 import { Refusal, type Change } from './api.ts'
 import { keep, MODULE, readStored, type App } from './app.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
+import { plainValue } from './options.ts'
 
 export interface Mod {
   file: string | null
@@ -37,6 +38,7 @@ interface Kept {
   values?: Values
 }
 
+export const OPTION = 'option:'
 const KEY = 'kept.ai.'
 
 export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled })
@@ -120,26 +122,28 @@ export function mark(value: unknown): string {
   return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`
 }
 
-export function stateOfValue({ was, now, or }: Value, current: unknown): State {
-  const seen = mark(current)
-  return seen === mark(was) ? 'back' : seen === now || seen === or ? 'ours' : 'users'
+export const markOf = (key: string, value: unknown): string => mark(key.startsWith(OPTION) && typeof value === 'string' ? plainValue(value) : value)
+
+export function stateOfValue(key: string, { was, now, or }: Value, current: unknown): State {
+  const seen = markOf(key, current)
+  return seen === markOf(key, was) ? 'back' : seen === now || seen === or ? 'ours' : 'users'
 }
 
 export function settleValue(values: Values, key: string, current: unknown): Values {
   const { [key]: value, ...others } = values
   if (!value) return values
-  const state = stateOfValue(value, current)
+  const state = stateOfValue(key, value, current)
   const { was, pack } = value
-  return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was, now: mark(current), ...(pack !== undefined && { pack }) } } : values
+  return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was, now: markOf(key, current), ...(pack !== undefined && { pack }) } } : values
 }
 
 export const isReturn = ({ was, now }: Value): boolean => now === mark(was)
 
-export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown, job?: string): () => void {
+export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown, job?: string, first = current): () => void {
   const values = valuesOf(app, instance.id)
   const before = values[key]
-  const { was, pack } = before && stateOfValue(before, current) === 'ours' ? before : { was: current, pack: undefined }
-  writeValues(app, instance, { ...values, [key]: { was, now: mark(next), or: mark(current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } })
+  const { was, pack } = before && stateOfValue(key, before, current) === 'ours' ? before : { was: first, pack: undefined }
+  writeValues(app, instance, { ...values, [key]: { was, now: markOf(key, next), or: markOf(key, current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } })
   return () => {
     const { [key]: _, ...others } = valuesOf(app, instance.id)
     writeValues(app, instance, before ? { ...others, [key]: before } : others)

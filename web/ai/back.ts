@@ -4,13 +4,14 @@ import { Refusal, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
-import { changeText, FILE, MOST_KEPT, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
-import { ensureClosed, ensureIdle, holdMods, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
+import { changeOptions, changeText, FILE, MOST_KEPT, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
+import { ensureClosed, ensureIdle, holdMods, lockedWhy, sharingOptions, type Do } from './guards.ts'
 import { changeFrozen, FROZEN, isFrozenByUs, readFrozen } from './freeze.ts'
 import { packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, untilDone, type Job } from './jobs.ts'
-import { asMod, entriesOf, forget, isReturn, isSame, locate, mark, settle, settleValue, stateOf, stateOfValue, valuesOf, write, writeValues, type Value } from './kept.ts'
+import { asMod, entriesOf, forget, isReturn, isSame, locate, mark, OPTION, settle, settleValue, stateOf, stateOfValue, valuesOf, write, writeValues, type Value } from './kept.ts'
 import { carryOut, show, USERS, type Change } from './mods.ts'
+import { isEmpty, linesOf, OPTIONS, setLines } from './options.ts'
 import type { Blocked, Plan, Step } from './plan.ts'
 import { changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
 
@@ -29,8 +30,8 @@ interface Back<T> {
 
 const PASSES = 3
 const DOOR_WAIT_MS = 60 * 1000
-const GAME_OPTIONS = `${FILE}options.txt`
-const SHARED_OPTIONS = 'The app shares the game settings between instances now, so putting this file back would change the others too. When the user has turned that off, call this again.'
+const GAME_OPTIONS = FILE + OPTIONS
+const NO_VALUE_BEFORE = 'The app shares this setting between instances, and what it was before is not known, because the game had not written it yet. Only the user can set it again, in the game.'
 const NOT_YET = 'It is not back yet. Call this again.'
 
 function planMods(app: App, instance: AppInstance, listed: Listed[]): Plan & Back<Step> {
@@ -80,10 +81,11 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<void> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), was as boolean)
+  if (key === GAME_OPTIONS) return changeOptions(app, instance, now as string | null, was as string | null)
   return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as number) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
 }
 
-const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.slice(key.indexOf(':') + 1))
+const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.startsWith(OPTION) ? `${OPTIONS}: ${key.slice(OPTION.length)}` : key.slice(key.indexOf(':') + 1))
 
 function describe(key: string, now: unknown, was: unknown): Change {
   if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was) }
@@ -102,26 +104,51 @@ const isFreeze = ({ key }: ValueStep) => key.startsWith(FROZEN)
 const isUnfinished = async (app: App, key: string, value: Value): Promise<boolean> =>
   isVersion(key) && value.job !== undefined && isReturn(value) && !(value.job && (await findJob(app, value.job))?.status === 'succeeded')
 
+async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
+  const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
+  const own = Object.entries(valuesOf(app, instance.id)).filter(([key]) => key.startsWith(OPTION))
+  if (!own.length) return plan
+  const now = await readText(app, instance.id, OPTIONS, MOST_KEPT)
+  const isShared = (await sharingOptions(app, instance)).length > 0
+  const lines = linesOf(now)
+  const wanted = new Map<string, string | null>()
+  for (const [key, value] of own) {
+    const name = key.slice(OPTION.length)
+    const current = lines.get(name) ?? null
+    const state = stateOfValue(key, value, current)
+    if (state === 'back') writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, current))
+    else if (state === 'users') plan.users.push({ name: labelOf(key), why: USERS })
+    else if (value.was === null && isShared) plan.users.push({ name: labelOf(key), why: NO_VALUE_BEFORE })
+    else wanted.set(name, value.was as string | null)
+  }
+  if (!wanted.size) return plan
+  const text = setLines(now ?? '', wanted)
+  const was = isEmpty(text) ? null : text
+  plan.steps.push({ key: GAME_OPTIONS, now, was, change: describe(GAME_OPTIONS, now, was) })
+  return plan
+}
+
 async function planValues(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
   const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
   await settleFiles(app, instance)
   for (const [key, value] of Object.entries(valuesOf(app, instance.id))) {
+    if (key.startsWith(OPTION)) continue
     const name = labelOf(key)
     try {
       const now = await readValue(app, instance, key)
-      const seen = stateOfValue(value, now)
+      const seen = stateOfValue(key, value, now)
       const state = seen === 'back' && (await isUnfinished(app, key, value)) ? 'ours' : seen
       if (state === 'back') writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, now))
       if (state === 'users') plan.users.push({ name, why: USERS })
-      if (state === 'ours' && key === GAME_OPTIONS && (await sharesWithOthers(app, instance, 'game_options'))) plan.blocked.push({ name, why: SHARED_OPTIONS })
-      else if (state === 'ours') plan.steps.push({ key, now, was: value.was, change: describe(key, now, value.was) })
+      if (state === 'ours') plan.steps.push({ key, now, was: value.was, change: describe(key, now, value.was) })
     } catch (e) {
       const { code, message } = refusalOf(e)
       if (code === 'REFUSED') plan.users.push({ name, why: message })
       else plan.blocked.push({ name, why: message })
     }
   }
-  return plan
+  const options = await planOptions(app, instance).catch((e): Back<ValueStep> => ({ steps: [], blocked: [{ name: OPTIONS, why: refusalOf(e).message }], users: [] }))
+  return { steps: [...plan.steps, ...options.steps], blocked: [...plan.blocked, ...options.blocked], users: [...plan.users, ...options.users] }
 }
 
 async function planBack(app: App, instance: AppInstance) {

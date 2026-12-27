@@ -1,10 +1,11 @@
 import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeText, list, MOST_KEPT, readText } from './files.ts'
+import { changeOptions, changeText, list, MOST_KEPT, readText } from './files.ts'
 import { jsonError } from './json.ts'
-import { ensureFree, sharesWithOthers } from './guards.ts'
-import { readInstance } from './instances.ts'
+import { ensureFree, sharingOptions } from './guards.ts'
+import { readInstance, type AppInstance } from './instances.ts'
+import { OPTIONS } from './options.ts'
 import { hideSecrets, REPLACED } from './secrets.ts'
 
 interface Edit {
@@ -123,6 +124,9 @@ function carryOut(file: string, now: string | null, wish: Wish): { next: string 
   return { next, lines }
 }
 
+const countSharing = async (app: App, instance: AppInstance, file: string) => (file === OPTIONS ? (await sharingOptions(app, instance)).length : 0)
+const showSharing = (shared: number) => shared > 1 && { shared }
+
 export const configHands = (app: App): Record<string, Hand> => ({
   async configs(args) {
     const { id } = await readInstance(app, args)
@@ -132,13 +136,13 @@ export const configHands = (app: App): Record<string, Hand> => ({
     return { files: found.slice(0, MOST_FILES).map(({ path, size, modified }) => ({ file: path, size: size ?? null, at: isoOf(modified) })), ...(more > 0 && { more }) }
   },
   async config(args) {
-    const { id } = await readInstance(app, args)
+    const instance = await readInstance(app, args)
     const file = readPath(args)
-    const text = await readText(app, id, file)
+    const text = await readText(app, instance.id, file)
     if (text === null) throw new Refusal('NOT_FOUND', `There is no file "${file}".`)
     const shown = hide(file, text, text).replace(BOM, '').replaceAll('\r\n', '\n')
     const cut = shown.length > MOST_KEPT
-    return { file, text: cut ? shown.slice(0, shown.lastIndexOf('\n', MOST_KEPT) + 1 || MOST_KEPT) : shown, cut }
+    return { file, text: cut ? shown.slice(0, shown.lastIndexOf('\n', MOST_KEPT) + 1 || MOST_KEPT) : shown, cut, ...showSharing(await countSharing(app, instance, file)) }
   },
   async configEdit(args) {
     const file = readPath(args)
@@ -147,7 +151,8 @@ export const configHands = (app: App): Record<string, Hand> => ({
     return app.alone(textOf(args, 'id'), async () => {
       const look = async () => {
         const instance = await readInstance(app, args)
-        if (file === 'options.txt' && (await sharesWithOthers(app, instance, 'game_options'))) throw new Refusal('REFUSED', 'The app shares the game settings of the user between his instances, so a change here would reach the others too. Only the user can change them.')
+        const shared = await countSharing(app, instance, file)
+        if (shared && 'remove' in wish) throw new Refusal('REFUSED', 'The app shares the game settings and writes this file again before the next start, so removing it changes nothing. Change single lines.')
         if (args.apply === true) await ensureFree(app, instance)
         const now = await readText(app, instance.id, file, MOST_KEPT)
         const { next, lines } = carryOut(file, now, wish)
@@ -155,14 +160,14 @@ export const configHands = (app: App): Record<string, Hand> => ({
         const wrong = next !== null && /\.json$/i.test(file) && (now === null || !jsonError(now)) ? jsonError(next) : null
         if (wrong) throw new Refusal('BAD_REQUEST', `The file would not be valid JSON any more: line ${wrong}. Nothing was changed.`)
         const part = (text: string | null) => text?.slice(0, LONGEST_LINE) ?? null
-        return { instance, now, next, lines: lines.slice(0, MOST_LINES).map(({ line, from, to }) => ({ line, from: part(from), to: part(to) })) }
+        return { instance, shared, now, next, lines: lines.slice(0, MOST_LINES).map(({ line, from, to }) => ({ line, from: part(from), to: part(to) })) }
       }
-      const { instance, now, next, lines } = await look()
-      if (args.apply !== true || now === next) return { file, lines, applied: false }
+      const { instance, shared, now, next, lines } = await look()
+      if (args.apply !== true || now === next) return { file, lines, applied: false, ...showSharing(shared) }
       await app.consent.allow(instance)
       const late = await look()
-      await changeText(app, late.instance, file, late.now, late.next)
-      return { file, lines: late.lines, applied: true }
+      await (file === OPTIONS ? changeOptions(app, late.instance, late.now, late.next) : changeText(app, late.instance, file, late.now, late.next))
+      return { file, lines: late.lines, applied: true, ...showSharing(late.shared) }
     })
   },
 })

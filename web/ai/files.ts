@@ -1,9 +1,11 @@
 import { Refusal } from './api.ts'
-import type { App } from './app.ts'
-import type { AppInstance } from './instances.ts'
+import { sleep, type App } from './app.ts'
+import { sharingOptions } from './guards.ts'
+import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
-import { changeValue, mark, settleValue, stateOfValue, valuesOf, writeValues } from './kept.ts'
+import { changeValue, expectValue, markOf, OPTION, settleValue, stateOfValue, valuesOf, writeValues } from './kept.ts'
 import type { AppFile } from './logs.ts'
+import { changedKeys, isAlike, linesOf, OPTIONS, withVersion } from './options.ts'
 
 export const FILE = 'file:'
 export const PACK = 'pack:'
@@ -12,6 +14,8 @@ const MOST_READ = 4 * 1024 * 1024
 const MOST_PACK = 32 * 1024 * 1024
 const PACK_NAME = /^(?!\.)[^\\/:*?"<>|\x00-\x1f]+\.zip$/i
 const SAFE_PLACE = 'https://cdn.modrinth.com/'
+const APP_TAKES_OVER_MS = 2500
+const MOST_ASKED = 10
 
 export interface PackFile {
   url: string
@@ -69,19 +73,26 @@ async function keptPath(app: App, id: string, asked: string): Promise<string> {
   return other && (await works(list(app, id, top.toUpperCase()))) ? other.slice(FILE.length) : path
 }
 
+const isFile = (key: string) => key.startsWith(FILE) || key.startsWith(OPTION)
+const pathOf = (key: string) => (key.startsWith(OPTION) ? OPTIONS : key.slice(FILE.length))
+
+async function readKept(app: App, id: string, key: string): Promise<string | null> {
+  const text = await readText(app, id, pathOf(key), MOST_KEPT)
+  return key.startsWith(OPTION) ? (linesOf(text).get(key.slice(OPTION.length)) ?? null) : text
+}
+
 export async function settleFiles(app: App, instance: AppInstance): Promise<void> {
   const { id } = instance
   for (const [key, { job: began, ...value }] of Object.entries(valuesOf(app, id))) {
-    if (!key.startsWith(FILE) || !began) continue
-    const path = key.slice(FILE.length)
+    if (!isFile(key) || !began) continue
     const job = await findJob(app, began)
     if (job && isActive(job)) continue
     let next = { ...valuesOf(app, id), [key]: value }
     if (job?.status === 'succeeded') {
       try {
-        const file = await findFile(app, id, path)
-        const text = await readText(app, id, path, MOST_KEPT)
-        if (!file || file.modified <= Date.parse(job.finished ?? '') / 1000) next = settleValue({ ...next, [key]: { ...value, now: mark(text) } }, key, text)
+        const file = await findFile(app, id, pathOf(key))
+        const text = await readKept(app, id, key)
+        if (!file || file.modified <= Date.parse(job.finished ?? '') / 1000) next = settleValue({ ...next, [key]: { ...value, now: markOf(key, text) } }, key, text)
       } catch (e) {
         if (!(e instanceof Refusal && e.code === 'REFUSED')) throw e
       }
@@ -94,8 +105,8 @@ export async function ownFiles(app: App, instance: AppInstance): Promise<string[
   await settleFiles(app, instance)
   const own: string[] = []
   for (const [key, value] of Object.entries(valuesOf(app, instance.id))) {
-    if (!key.startsWith(FILE)) continue
-    const isOurs = await readText(app, instance.id, key.slice(FILE.length), MOST_KEPT).then((text) => stateOfValue(value, text) === 'ours', () => false)
+    if (!isFile(key)) continue
+    const isOurs = await readKept(app, instance.id, key).then((text) => stateOfValue(key, value, text) === 'ours', () => false)
     if (isOurs) own.push(key)
   }
   return own
@@ -103,12 +114,58 @@ export async function ownFiles(app: App, instance: AppInstance): Promise<string[
 
 const showFiles = (app: App, id: string) => app.api().refreshQuery(['instances', 'summary', id, 'files'])
 
+const writeText = (app: App, id: string, path: string, now: string | null, next: string | null) =>
+  next === null ? removeFile(app, id, path) : writeBytes(app, id, path, new TextEncoder().encode(next), now === null)
+
 export async function changeText(app: App, instance: AppInstance, asked: string, now: string | null, next: string | null): Promise<void> {
   const { id } = instance
   await settleFiles(app, instance)
   const path = await keptPath(app, id, asked)
-  const work = () => (next === null ? removeFile(app, id, path) : writeBytes(app, id, path, new TextEncoder().encode(next), now === null))
-  await changeValue(app, instance, FILE + path, now, next, work, () => readText(app, id, path, MOST_KEPT))
+  await changeValue(app, instance, FILE + path, now, next, () => writeText(app, id, path, now, next), () => readText(app, id, path, MOST_KEPT))
+  showFiles(app, id)
+}
+
+async function readFirst(app: App, { id, game_version: version }: AppInstance, sharing: AppInstance[], now: Map<string, string>, next: Map<string, string>, keys: string[]): Promise<Map<string, string | null>> {
+  const others = sharing.filter((one) => one.id !== id).sort((a, b) => Number(b.game_version === version) - Number(a.game_version === version))
+  const first = new Map<string, string | null>(keys.map((key) => [key, now.get(key) ?? null]))
+  const isMissing = (key: string) => first.get(key) === null
+  for (const other of others.slice(0, MOST_ASKED)) {
+    if (!keys.some(isMissing)) break
+    const lines = linesOf(await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null))
+    for (const key of keys.filter(isMissing)) {
+      const value = lines.get(key)
+      if (value !== undefined && (other.game_version === version || isAlike(value, next.get(key) ?? ''))) first.set(key, value)
+    }
+  }
+  for (const other of others) {
+    const kept = valuesOf(app, other.id)
+    for (const [key, seen] of first) {
+      const value = kept[OPTION + key]
+      if (value && seen !== null && stateOfValue(OPTION + key, value, seen) === 'ours') first.set(key, value.was as string | null)
+    }
+  }
+  return first
+}
+
+export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null): Promise<void> {
+  const { id } = instance
+  await settleFiles(app, instance)
+  const sharing = await sharingOptions(app, instance)
+  const running = sharing.length ? await runningIds(app) : new Set<string>()
+  const open = sharing.find((one) => running.has(one.id))
+  if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
+  const next = asked === null ? null : withVersion(asked, now)
+  const [before, after] = [linesOf(now), linesOf(next)]
+  const keys = changedKeys(before, after)
+  const first = await readFirst(app, instance, sharing, before, after, keys)
+  for (const key of keys) expectValue(app, instance, OPTION + key, before.get(key) ?? null, after.get(key) ?? null, undefined, first.get(key))
+  try {
+    await writeText(app, id, OPTIONS, now, next)
+  } finally {
+    const lines = linesOf(await readText(app, id, OPTIONS, MOST_KEPT))
+    writeValues(app, instance, keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
+  }
+  if (sharing.length) await sleep(app.win, APP_TAKES_OVER_MS)
   showFiles(app, id)
 }
 

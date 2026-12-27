@@ -37,9 +37,16 @@ pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
             let mut answer = excerpt(call, text(&found, "text"), LINES, false)?;
             answer.data["file"] = found["file"].clone();
             answer.data["cut"] = json!((found["cut"] == true).then_some(true));
+            answer.say += &sharing(&found);
             Ok(answer)
         }
     }
+}
+
+fn sharing(answer: &Value) -> String {
+    answer["shared"].as_u64().map_or_else(String::new, |all| {
+        format!(" The app shares the game settings, so a change here changes them in all {all} instances that share them.")
+    })
 }
 
 fn files(call: &Call) -> Result<Answer, Trouble> {
@@ -115,9 +122,9 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
     };
     Ok(Answer {
         say: if applied {
-            format!("{what} {be} {done}.")
+            format!("{what} {be} {done}.{}", sharing(&answer))
         } else {
-            format!("{what} would be {done}.")
+            format!("{what} would be {done}.{}", sharing(&answer))
         },
         data: json!({
             "file": answer["file"],
