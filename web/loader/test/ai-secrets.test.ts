@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { jsonError } from '../../ai/json.ts'
-import { hideSecrets } from '../../ai/secrets.ts'
+import { hideInLines, hideSecrets } from '../../ai/secrets.ts'
 import { withoutJoined } from '../../ai/servers.ts'
 import { tomlError } from '../../ai/toml.ts'
 
@@ -40,6 +40,14 @@ test('secrets of letters only are found in addresses, after comments, in plural 
     ['a.json5', '{ apiKey: /* a\n b */ // c\n  "HIDE", name: "ok1" }'],
     ['a.toml', '[webhook]\nurls = ["https://hooks.example.org/x/HIDE"]\n[x]\nname = "ok1"\nsecrets = ["HIDE"]'],
     ['a.xml', '<c><entry value="HIDE" key="apiKey"/><entry key="name" value="ok1"/></c>'],
+    ['a.xml', '<c><password><![CDATA[a<b>HIDE]]></password><name>ok1</name></c>'],
+    ['a.yml', "password: 'it''s HIDE'\nname: ok1"],
+    ['a.yml', 'credentials:\n  discord:\n    bot: HIDE\nname: ok1'],
+    ['a.hjson', '{\n  password:\n  "HIDE"\n  name: ok1\n}'],
+    ['a.js', 'const apiKey =\n  "HIDE"\nclient.setPassword("HIDE")\nheaders.set("Authorization", "HIDE")\nconst name = "ok1"'],
+    ['a.conf', 'mysqlpass = HIDE\ntokens += "HIDE"\n"rcon key" = HIDE\nname = ok1'],
+    ['a.json', '{"password": "off", "url": "db://u:p@HIDE@host/x?password=HIDE&name=ok1"}'.replace('"off"', '"HIDE"')],
+    ['forwarding-secret.txt', '# ok1\nHIDE'],
   ]
   for (const [file, text] of texts) {
     const shown = hideSecrets(text, file)
@@ -55,9 +63,15 @@ test('normal settings stay readable', () => {
     ['options.txt', 'key_key.attack:key.mouse.left\nkey_key.voice.secret:key.keyboard.p\nfov:0.5\n'],
     ['a.json', '{"monkey": "x1", "tokenizer": "bpe2", "secret": null, "keys": ["a1", "b2"], "tokenRadius": 5}'],
     ['a.yml', '# The password: it is asked for when a player joins\n# tokens:\n  name: r2\npassword-required: true\nkeyboard:\n  key: r2\n'],
+    ['a.toml', '[tokens]\ndrop_chance = "15%"\nicon = "coin_1"\n[auth]\npassword_regex = "^[a-z0-9]{8,}$"\napi_key_header = "X-Custom-1"\nsecret_door_id = "door_1"\nbypass = "all1"\n'],
     ['a.js', 'function getToken() {\n  return player.name + "x1"\n}\nItems.token => { event.add("minecraft:stone") }\n'],
   ]
   for (const [file, text] of normal) assert.equal(hideSecrets(text, file), text)
+})
+
+test('passwords and tokens in a log are replaced, the rest of the line stays', () => {
+  const log = 'Parsing error at line 4: password = "hunter7secretvalue"\nGET https://example.org/a?token=hunter7secretvalue&v=2\nX-Api-Key: hunter7secretvalue\nat demo.TokenManager.get(TokenManager.java:12)\nUnexpected token: \'}\' (using password: YES)'
+  assert.equal(hideInLines(log), log.replaceAll('hunter7secretvalue', HIDDEN))
 })
 
 test('the line of a fault in deeply nested JSON is found without an overflow', () => {

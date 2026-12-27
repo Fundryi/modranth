@@ -78,6 +78,18 @@ test('the name of the computer user is found in every form of a home folder', ()
   for (const words of ['The user name is wrong, go /home or /home/ now', 'GET https://example.com/users/list and assets/demo/home/door.png', 'C:\\Users\\Public\\x', 'USER: ready, home is set', `at ${NAME} Users/x`]) assert.equal(redact(words, words), words)
 })
 
+test('versions with four numbers stay, addresses do not', () => {
+  const versions = ['| jei-1.20.1-forge-15.2.0.27.jar |jei |19.21.0.247 |', 'mod foo requires jei 10.2.1.9 or later', 'range [40.1.60.2,)', 'at TRANSFORMER/jei@19.56.0.4/mezz', 'found 1.20.1.4', '"schema": "2.1.0.0", "color": "255.128.64.255"', 'OpenJDK Server VM (25.0.4.1)', 'at Cafe::add']
+  for (const text of versions) assert.equal(redact(text, text), text)
+  const addresses = ['Lost /198.51.100.9:25565', 'Loaded map Multiplayer_198.51.100.9', 'bind_address=198.51.100.9', 'resolved to [198.51.100.9, 198.51.100.9]', 'play.example.net/198.51.100.9']
+  for (const text of addresses) assert.doesNotMatch(redact(text, text), /198/, text)
+})
+
+test('a name that is also a word of the log does not break the log', () => {
+  const log = ['Setting user: Mixin', ['C:', 'Users', 'Error', 'mods'].join('\\'), '[main/ERROR]: Mixin apply failed at net.minecraft.Main', 'Mixin joined the game'].join('\n')
+  assert.equal(redact(log, log), ['Setting user: {MINECRAFT_USERNAME}', 'C:\\Users\\{COMPUTER_USERNAME}\\mods', '[main/ERROR]: Mixin apply failed at net.minecraft.Main', '{MINECRAFT_USERNAME} joined the game'].join('\n'))
+})
+
 test('a list names the instance, marks what is disabled and keeps markdown intact', () => {
   const about = { name: 'My pack', minecraft: '26.4.1', loader: 'neoforge', loaderVersion: '26.4.3' }
   const mods: Listed[] = [

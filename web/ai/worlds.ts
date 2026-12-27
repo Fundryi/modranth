@@ -1,11 +1,12 @@
 import { compareVersions } from '../loader/src/facts.ts'
-import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import type { Command } from './commands.ts'
 import { listInside } from './files.ts'
 import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
 import { readInstance, runningIds, type AppInstance } from './instances.ts'
+import { hideText } from './private.ts'
+import { withoutServer } from './servers.ts'
 
 interface AppWorld {
   type: 'singleplayer' | 'server'
@@ -30,21 +31,12 @@ interface Backup {
 const BACKUP_WAIT_MS = 100 * 1000
 const BACKUP_KNOWN_MS = 2 * 60 * 1000
 const WORLD_SINCE = '1.20'
-const ADDRESS = '{SERVER_ADDRESS}'
-
-function hideAddress(name: string, address: string): string {
-  const clean = address.trim()
-  const host = clean.replace(/^(\[.*\]|[^:]+):\d+$/, '$1').replace(/\.$/, '')
-  if (!host) return redact(name, name)
-  const either = [clean, host].map((one) => one.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-  return redact(name.replace(new RegExp(either, 'gi'), ADDRESS), name)
-}
 
 export async function readWorlds(app: App, id: string) {
   const all = await app.call<AppWorld[]>('worlds', { instanceId: id })
   return {
     worlds: all.flatMap(({ type, name, path, last_played }) => (type === 'singleplayer' && path ? [{ name, folder: path, lastPlayed: last_played ?? null }] : [])),
-    servers: all.flatMap(({ type, name, address }) => (type === 'server' && address ? [{ name: hideAddress(name, address), address }] : [])),
+    servers: all.flatMap(({ type, name, address }) => (type === 'server' && address ? [{ name: hideText(withoutServer(name, address)), address }] : [])),
   }
 }
 
