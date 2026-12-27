@@ -73,6 +73,7 @@ export const withSpare = (args: Args): Args => (typeof args.until === 'number' ?
 export async function whileAwaited<T>(app: App, args: Args, work: Promise<T>, most: number): Promise<{ result: T } | null> {
   const { signal } = args
   const left = timeLeft(withSpare(args), most)
+  const until = Date.now() + left
   let end = () => {}
   const over = new Promise<null>((resolve, reject) => {
     const timer = left === Infinity ? null : app.win.setTimeout(() => resolve(null), left)
@@ -85,7 +86,8 @@ export async function whileAwaited<T>(app: App, args: Args, work: Promise<T>, mo
     stop()
   })
   try {
-    return await Promise.race([work.then((result) => ({ result })), over])
+    const told = await Promise.race([work.then((result) => ({ result })), over])
+    return Date.now() > until ? null : told
   } finally {
     end()
   }

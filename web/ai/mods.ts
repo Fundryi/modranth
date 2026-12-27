@@ -4,7 +4,7 @@ import { textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { changeFrozen } from './freeze.ts'
-import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
+import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, STOPS, toggle, type Do } from './guards.ts'
 import { addPack, loadPack } from './packs.ts'
 import { adopt, asMod, entriesOf, expect, isSame, settle, USERS, write, type Mod } from './kept.ts'
 import { comesWith, mainFile, makePlan, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
@@ -27,30 +27,22 @@ interface Done {
 }
 
 const ORDER: Do[] = ['unfreeze', 'remove', 'add', 'update', 'off', 'on', 'freeze']
-const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
 export const show = ({ do: act, name, file, from, to, because }: Step): Change => ({ do: act, name, file, from, to, ...(because && { because }) })
 
-export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact = false, args: Args = {}): Promise<Done> {
+export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact: boolean, args: Args): Promise<Done> {
   const { id } = instance
   const made: Change[] = []
   const failed = [...blocked]
   const moved = new Map<Listed, Mod>()
 
-  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: () => Promise<unknown>, brings?: string[] | null) => {
-    ensureInTime(args)
+  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: (note: () => void) => Promise<unknown>, brings?: string[] | null) => {
     const mods = items.map(asMod)
     const at = mods.findIndex((mod) => mod.file === target?.file)
     const expected = expect(adopt(entriesOf(app, id), mods), mods, mods[at] ?? null, next)
-    write(app, instance, expected.map((entry, i) => (brings !== undefined && i === expected.length - 1 ? { ...entry, brings } : entry)))
     let wanted = next
-    try {
-      const path = await work()
-      if (next && typeof path === 'string') {
-        wanted = { ...next, file: fileOf(path) }
-        write(app, instance, entriesOf(app, id).map((entry) => (isSame(entry.now, next) ? { ...entry, now: wanted } : entry)))
-      }
-    } finally {
+    let isSent = false
+    const see = async () => {
       const after = await readItems(app, instance)
       const now = after.map(asMod)
       const entries = settle(adopt(entriesOf(app, id), now, mods), now)
@@ -62,6 +54,18 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       if (there === null || there >= 0) made.push({ ...show(step), file: there === null ? step.file : (after[there]?.file_path ?? step.file), to: there === null ? null : (now[there]?.version ?? null) })
       if (step.item && there !== null && now[there]) moved.set(step.item, now[there])
       for (const mod of along) made.push({ do: 'add', name: mod.name, file: after[now.indexOf(mod)]?.file_path ?? null, from: null, to: mod.version, because: `The app added it with ${step.name}, which needs it.` })
+    }
+    try {
+      const path = await work(() => {
+        write(app, instance, expected.map((entry, i) => (brings !== undefined && i === expected.length - 1 ? { ...entry, brings } : entry)))
+        isSent = true
+      })
+      if (next && typeof path === 'string') {
+        wanted = { ...next, file: fileOf(path) }
+        write(app, instance, entriesOf(app, id).map((entry) => (isSame(entry.now, next) ? { ...entry, now: wanted } : entry)))
+      }
+    } finally {
+      if (isSent) await see()
     }
   }
 
@@ -82,9 +86,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     await ensureClosed(app, instance)
     if (pack && file) {
       const bytes = await loadPack(app, pack)
-      await ensureClosed(app, instance)
-      ensureInTime(args)
-      await addPack(app, instance, file, bytes)
+      await addPack(app, instance, file, bytes, args)
       made.push(show(step))
       return null
     }
@@ -96,7 +98,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
         why = place ? await takenWhy(readNames(app, id), place) : null
         const items = await readItems(app, instance)
         if (items.some((one) => one.project?.id === project && (!exact || one.version?.id === version.id))) why = null
-        else if (!why) await act(step, items, null, { file: null, name: step.name, project, version: step.to, versionId: version.id, enabled: true, hash }, () => app.call('addVersion', { instanceId: id, versionId: version.id, reason: 'standalone' }))
+        else if (!why) await act(step, items, null, { file: null, name: step.name, project, version: step.to, versionId: version.id, enabled: true, hash }, (note) => app.change('addVersion', { instanceId: id, versionId: version.id, reason: 'standalone' }, args, note))
       })
       return why
     }
@@ -115,7 +117,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
         const current = find(items)
         why = current ? (lockedWhy(instance, current, step.do) ?? why) : USERS
         if (why || !current) return
-        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, () => app.call('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }), brings)
+        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, (note) => app.change('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }, args, note), brings)
       })
       return why
     }
@@ -126,11 +128,10 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (why) return why
     const target = asMod(current)
     if (step.do === 'freeze' || step.do === 'unfreeze') {
-      ensureInTime(args)
-      await changeFrozen(app, instance, current.file_path, step.do === 'freeze')
+      await changeFrozen(app, instance, current.file_path, step.do === 'freeze', args)
       made.push(show(step))
-    } else if (step.do === 'remove') await act(step, items, target, null, () => app.call('remove', { instanceId: id, projectPath: current.file_path }))
-    else await act(step, items, target, { ...target, enabled: step.do === 'on' }, () => toggle(app, instance, current, step.do === 'on'))
+    } else if (step.do === 'remove') await act(step, items, target, null, (note) => app.change('remove', { instanceId: id, projectPath: current.file_path }, args, note))
+    else await act(step, items, target, { ...target, enabled: step.do === 'on' }, (note) => toggle(app, instance, current, step.do === 'on', args, note))
     return null
   }
 

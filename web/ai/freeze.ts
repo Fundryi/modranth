@@ -1,3 +1,4 @@
+import type { Args } from './api.ts'
 import type { App } from './app.ts'
 import { fileOf, readItems, type AppInstance, type Listed } from './instances.ts'
 import { changeValue, stateOfValue, valuesOf } from './kept.ts'
@@ -26,7 +27,7 @@ export function isFrozenByUs(app: App, id: string, item: Listed): boolean {
   return !!item.locked && !!value && !isLockedIn(value.was) && stateOfValue(key, value, readFrozen(app, id, [item], key.slice(FROZEN.length))) === 'ours'
 }
 
-export async function changeFrozen(app: App, instance: AppInstance, file: string, locked: boolean): Promise<void> {
+export async function changeFrozen(app: App, instance: AppInstance, file: string, locked: boolean, args: Args): Promise<void> {
   const { id } = instance
   const look = async () => {
     const items = await readItems(app, instance)
@@ -34,5 +35,5 @@ export async function changeFrozen(app: App, instance: AppInstance, file: string
   }
   const { seen, path } = await look()
   const next = seen && typeof seen === 'object' ? { ...seen, locked } : locked
-  await changeValue<Seen>(app, instance, FROZEN + fileOf(file), seen, next, () => app.call('freeze', { instanceId: id, projectPath: path, locked }), async () => (await look()).seen)
+  await changeValue<Seen>(app, instance, FROZEN + fileOf(file), seen, next, (note) => app.change('freeze', { instanceId: id, projectPath: path, locked }, args, note), async () => (await look()).seen)
 }

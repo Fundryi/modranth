@@ -1,7 +1,7 @@
 import { compareVersions } from '../loader/src/facts.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
-import type { Command } from './commands.ts'
+import type { ChangingCommand } from './commands.ts'
 import { listInside } from './files.ts'
 import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
 import { whileAwaited } from './jobs.ts'
@@ -18,7 +18,7 @@ interface AppWorld {
 }
 
 export interface Play {
-  command: Command
+  command: ChangingCommand
   args: Record<string, unknown>
 }
 
@@ -65,15 +65,19 @@ export function worldHands(app: App): Record<string, Hand> {
     if (backups.get(key) === backup) backups.delete(key)
   }
 
-  const begin = (id: string, world: string, key: string, seen: Pick<Backup, 'state' | 'lacks'>): Backup => {
-    const backup = { work: app.call<number>('backupWorld', { instance: id, world }), ...seen, isOver: false }
+  const begin = (id: string, world: string, key: string, seen: Pick<Backup, 'state' | 'lacks'>, args: Args): Backup => {
+    let isSent = false
+    const work = app.change<number>('backupWorld', { instance: id, world }, args, () => {
+      isSent = true
+      holdWhile(id, work)
+    })
+    const backup = { work, ...seen, isOver: false }
     const later = () => {
       backup.isOver = true
       app.win.setTimeout(() => forget(key, backup), BACKUP_KNOWN_MS)
     }
     backups.set(key, backup)
-    holdWhile(id, backup.work)
-    backup.work.then(later, later)
+    work.then(later, () => (isSent ? later() : forget(key, backup)))
     return backup
   }
 
@@ -120,8 +124,7 @@ export function worldHands(app: App): Record<string, Hand> {
         if (other && (!other.isOver || (await isStill(other)))) return other
         ensureInTime(args)
         const { seen } = await look()
-        ensureInTime(args)
-        return begin(id, world, key, seen)
+        return begin(id, world, key, seen, args)
       })
       return finish(backup)
     },

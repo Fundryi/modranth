@@ -67,21 +67,32 @@ export function gameHands(app: App): Record<string, Hand> {
     return { why: new Refusal(code, [head, ...lines].join('\n')), log, after: secondsNow() + 1 }
   }
 
-  const begin = (id: string, play: Play, args: Args): { run: Run; started: Promise<void> } => {
+  const begin = async (id: string, play: Play, args: Args): Promise<{ run: Run; started: Promise<void> }> => {
     const run: Run = { uuid: null, by: args.by, place: placeOf(args), at: new Date().toISOString(), failed: null, closed: false, isTold: false }
     const since = secondsNow()
-    runs.set(id, run)
-    keepAddress(id, play)
-    app.starting.add(id)
-    const started = app.call<Process>(play.command, play.args).then(
+    let isSent = false
+    let tell = (_: unknown) => {}
+    const refused = new Promise<unknown>((resolve) => {
+      tell = resolve
+    })
+    const started = app.change<Process>(play.command, play.args, withSpare(args), () => {
+      runs.set(id, run)
+      keepAddress(id, play)
+      app.starting.add(id)
+      isSent = true
+      tell(null)
+    }).then(
       (process) => {
         run.uuid = process.uuid
         run.at = process.start_time
       },
       async (e) => {
-        run.failed = await failure(id, e, since)
+        if (isSent) run.failed = await failure(id, e, since)
+        else tell(e)
       },
-    ).finally(() => app.starting.delete(id))
+    ).finally(() => isSent && app.starting.delete(id))
+    const why = await refused
+    if (why) throw why
     return { run, started }
   }
 
@@ -122,7 +133,6 @@ export function gameHands(app: App): Record<string, Hand> {
         return app.alone(OPTIONS_QUEUE, async () => {
           ensureInTime(args)
           const play = await readPlay(app, await readReady(args), args)
-          ensureInTime(withSpare(args))
           return begin(id, play, args)
         })
       })
@@ -177,10 +187,7 @@ export function gameHands(app: App): Record<string, Hand> {
       if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in "${name}", so only that one or the user can close it.`)
       await app.consent.allow({ id, name }, args)
       return app.alone(id, async () => {
-        if (await isOpen()) {
-          ensureInTime(args)
-          await app.call('kill', { uuid })
-        }
+        if (await isOpen()) await app.change('kill', { uuid }, args)
         for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
         if (await isOpen()) throw new Refusal('APP_ERROR', `The game in "${name}" did not close.`)
         return { stopped: true }

@@ -52,6 +52,37 @@ export const COMMANDS = {
 
 export type Command = keyof typeof COMMANDS
 
+type Sent = Record<string, unknown>
+const inInstance = ({ instanceId }: Sent) => instanceId
+const anytime = () => null
+
+export const CHANGES = {
+  toggle: inInstance,
+  remove: inInstance,
+  switchVersion: inInstance,
+  addVersion: inInstance,
+  freeze: inInstance,
+  writeFile: inInstance,
+  removeFile: inInstance,
+  install: inInstance,
+  edit: inInstance,
+  updatePack: inInstance,
+  repairPack: inInstance,
+  copy: ({ request }: Sent) => (request as Sent).sourceInstanceId,
+  backupWorld: ({ instance }: Sent) => instance,
+  create: anytime,
+  createPack: anytime,
+  run: anytime,
+  runWorld: anytime,
+  runServer: anytime,
+  kill: anytime,
+  installJava: anytime,
+  useJava: anytime,
+} satisfies Partial<Record<Command, (sent: Sent) => unknown>>
+
+export type ChangingCommand = keyof typeof CHANGES
+export type ReadingCommand = Exclude<Command, ChangingCommand>
+
 const UNKNOWN_COMMAND = /command [\w|:]+ not found|command not found|plugin [\w-]+ not found|not allowed by ACL|invalid args `|commands of the app not reachable/i
 
 export function refusalOf(e: unknown): Refusal {
