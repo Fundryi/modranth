@@ -15,7 +15,7 @@ use crate::auto_update;
 use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
-    aside_path, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic,
+    self, aside_path, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic,
     write_temp,
 };
 use crate::last_run;
@@ -410,6 +410,7 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
 pub fn place_while_running(options: &Options) -> Result<(), Failure> {
     let app = find_app(options, None)?;
     platform::check_policy()?;
+    settle(&options.home, &app.path);
     let plan = Plan::new(options, app)?;
     if plan.installed_is_newer() {
         return Ok(());
@@ -430,7 +431,15 @@ fn prepare(
         }
     };
     platform::check_policy()?;
+    if !options.dry_run {
+        settle(&options.home, &app.path);
+    }
     Ok((Plan::new(options, app)?, turn))
+}
+
+pub fn settle(home: &Path, app: &Path) {
+    files::settle(&platform::hook_path(app, home));
+    files::settle(&home.join(PROGRAM_FILE));
 }
 
 fn take_turn(
@@ -724,7 +733,11 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     let ai_folder = home.join(AI_FOLDER);
     files.extend(AI_FILES.map(|name| ai_folder.join(name)));
     files.extend([temp_path(&program_path), temp_path(&record_path)]);
-    let mut last_files = vec![record_path.clone(), program_path.clone()];
+    let mut last_files = vec![
+        record_path.clone(),
+        aside_path(&program_path),
+        program_path.clone(),
+    ];
     let mut folders = Vec::new();
     for list in [&mut files, &mut last_files] {
         list.retain(|path| path.symlink_metadata().is_ok());

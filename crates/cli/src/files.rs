@@ -71,13 +71,48 @@ pub fn replace_in_use(temp: &Path, path: &Path) -> Result<(), Failure> {
     let Err(error) = rename(temp, path) else {
         return Ok(());
     };
-    let Ok(aside) = platform::set_aside(path) else {
-        let _ = fs::remove_file(temp);
-        return Err(Failure::io("replace", path, error));
+    let result = if cfg!(windows) && path.exists() {
+        swap_in_use(temp, path)
+    } else {
+        Err(Failure::io("replace", path, error))
     };
-    commit_temp(temp, path).inspect_err(|_| {
-        let _ = fs::rename(&aside, path);
+    result.inspect_err(|_| {
+        let _ = fs::remove_file(temp);
     })
+}
+
+fn swap_in_use(temp: &Path, path: &Path) -> Result<(), Failure> {
+    let aside = aside_path(path);
+    if aside.exists() {
+        let _ = platform::discard(&aside);
+    }
+    if fs::hard_link(path, &aside).is_ok() {
+        if rename(temp, path).is_ok() {
+            return Ok(());
+        }
+        let _ = fs::remove_file(&aside);
+    }
+    rename(path, &aside).at("replace", path)?;
+    let Err(error) = rename(temp, path) else {
+        return Ok(());
+    };
+    let mut failure = Failure::io("write", path, error);
+    if fs::rename(&aside, path).is_err() {
+        failure.message.push_str(&format!(
+            "\nThe old file could not be put back. It is here: {}",
+            aside.display()
+        ));
+    }
+    Err(failure)
+}
+
+pub fn settle(path: &Path) {
+    let aside = aside_path(path);
+    if path.exists() {
+        let _ = fs::remove_file(aside);
+    } else {
+        let _ = fs::rename(aside, path);
+    }
 }
 
 pub fn read_if_present(path: &Path) -> Result<Option<Vec<u8>>, Failure> {

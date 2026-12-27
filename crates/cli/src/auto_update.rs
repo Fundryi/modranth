@@ -9,7 +9,7 @@ use hook_core::{LAST_CHECK_FILE, SELF_UPDATE_COMMAND, auto_update_is_on, self_up
 use crate::Options;
 use crate::commands;
 use crate::failure::{Code, Failure, IoContext};
-use crate::files::{aside_path, remove_if_present};
+use crate::files::remove_if_present;
 use crate::platform::{self, PROGRAM_FILE};
 use crate::record::Record;
 use crate::release::{TEST_BUILD, VERSION, is_newer};
@@ -67,8 +67,8 @@ pub fn check(home: &Path) -> Result<(), Failure> {
         return Ok(());
     }
     let record = Record::read(home).ok_or_else(stopped)?;
+    commands::settle(home, &record.app);
     platform::sweep();
-    let _ = fs::remove_file(aside_path(&platform::hook_path(&record.app, home)));
     let completed = if is_unfinished(home) || is_newer(VERSION, &record.modranth_version) {
         place_as_recorded(home, record.app)
     } else {
