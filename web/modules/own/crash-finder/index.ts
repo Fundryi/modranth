@@ -2,7 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { answer, asSearch, begin, changes, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, roundsOf, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
@@ -191,7 +191,7 @@ const content: StrategyHooks = {
         element.append(head)
 
         if (!search.end && !search.back) {
-          const about = search.round - 1 + roundsFor(search.suspects.length)
+          const about = roundsOf(search)
           const bar = el(document, 'div', { class: 'modranth-crash-finder-bar', attrs: { 'aria-hidden': 'true' } }, [el(document, 'span')])
           bar.style.setProperty('--modranth-done', `${Math.round((search.round / about) * 100)}%`)
           head.append(el(document, 'span', { text: strings.round({ round: search.round, about }) }))
@@ -201,7 +201,7 @@ const content: StrategyHooks = {
 
         if (state.kind === 'round' || (state.kind === 'wrong' && state.switching)) {
           const off = search.suspects.filter((i) => !search.on.includes(i)).length
-          say(`${leftText(search.suspects.length, started, off)} ${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
+          say(`${allOn(search) ? strings.allOn : allOff(search) ? strings.noneOn : leftText(search.suspects.length, started, off)} ${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
           buttons(...(search.by === 'ai' ? [] : [button(strings.crashes, reply(true)), button(strings.works, reply(false))]), stop())
         } else if (state.kind === 'wrong') {
           say(quiet ?? strings.notSwitched)
@@ -234,7 +234,7 @@ const content: StrategyHooks = {
           if (more.length) say(more.join(' '))
           buttons(button(others.length ? strings.putBackWithout({ count: suspects.length }) : strings.putBackWithoutOne({ mod: only }), putBack((found) => [...found.suspects, ...dependents(found)]), 'main'), button(strings.putBack, putBack()))
         } else {
-          say(`${state.kind === 'none' ? strings.none : strings.allGone} ${quiet ?? ''}`.trim())
+          say(`${state.kind === 'none' ? strings.none : state.kind === 'never' ? strings.never : strings.allGone} ${quiet ?? ''}`.trim())
           buttons(button(strings.putBack, putBack(), 'main'))
         }
         report.round = search.round
@@ -273,14 +273,15 @@ const content: StrategyHooks = {
             status.textContent = text
           }
           try {
-            const { needs, has } = await loadNeeds(api, mods)
+            const staysOn = items.filter((item) => item.project_type === 'mod' && item.enabled && !mods.includes(item))
+            const { needs, has } = await loadNeeds(api, [...mods, ...staysOn])
             if (!open) return
             const now = place()
             const listed = now && allItems(api, page)
             const files = (all: Item[]) => all.map((item) => `${item.file_name} ${item.version?.id}`).sort().join()
             if (!now || !listed || now.search || isSwitching(now.id) || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods)) return fail(strings.changed)
             if (gameRuns()) return fail(strings.runningEnd)
-            const search = begin(switchable(now.manager, listed), (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)))
+            const search = begin(switchable(now.manager, listed), (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)), staysOn)
             if (!save(now.id, search)) {
               save(now.id, null)
               return fail(strings.notSaved)

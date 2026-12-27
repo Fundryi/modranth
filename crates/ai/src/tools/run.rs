@@ -6,18 +6,28 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::look::numbered;
+use super::place::{self, Place, TRIES_TO_JOIN, WATCHED, report_of_run};
 use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
 use crate::Trouble;
 use crate::crash::{self, Evidence, Kind};
 
 const PAUSE: Duration = Duration::from_millis(500);
-const SIGN_HOLDS: Duration = Duration::from_secs(15);
+const SIGN_HOLDS: Duration = Duration::from_secs(WATCHED);
 const QUIET: Duration = Duration::from_secs(25);
 const LAST_LINES_WRITTEN: Duration = Duration::from_secs(1);
 const LAST_LINE_LIMIT: usize = 200;
 const QUIET_AFTER_ERROR: Duration = Duration::from_secs(5);
 const ERROR_LINES: usize = 12;
-const TRIES_TO_JOIN: &str = "Connecting to ";
+const MEMORY_LINES: usize = 3;
+const MEMORY_SIGNS: [&str; 3] = [
+    "OutOfMemoryError",
+    "GC overhead",
+    "Failed to allocate memory",
+];
+const BEHIND: &str = "Can't keep up!";
+const NO_REASON: &str = "Nothing shows why. The files of the game may be damaged: manage_instance do=repair, then launch again. The same again: tell the user that nothing shows why, and that a security program may block Java.";
+const APP_SAYS_WHY: &str = "The app says why. If files of the game are missing or damaged: manage_instance do=repair, then launch again. Otherwise tell the user the reason.";
+const PACK_DECIDES: &str = "The modpack decides the loader version. A newer version of the pack may bring the right one, or take a version of the mod for the loader that is there.";
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
 #[derive(Deserialize)]
@@ -26,9 +36,9 @@ struct Sign {
     reaches: Goal,
 }
 
-#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
-enum Goal {
+pub enum Goal {
     Menu,
     World,
     Server,
@@ -37,7 +47,7 @@ enum Goal {
 static SIGNS: LazyLock<Vec<Sign>> =
     LazyLock::new(|| serde_json::from_str(include_str!("signs.json")).unwrap_or_default());
 
-fn shows(line: &str, goal: Goal) -> bool {
+pub fn shows(line: &str, goal: Goal) -> bool {
     SIGNS
         .iter()
         .any(|sign| sign.reaches == goal && sign.line.iter().all(|part| line.contains(part)))
@@ -45,8 +55,15 @@ fn shows(line: &str, goal: Goal) -> bool {
 
 pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
-    let (crashed, data) = diagnose(call, &instance)?;
+    let (crashed, mut data) = diagnose(call, &instance)?;
     let running = instance["running"] == true;
+    if !crashed {
+        data["next"] = json!(format!(
+            "It crashes: {}. It stutters or lags: ask whether only the picture hangs (then render distance, shaders, frame limit) or mobs and blocks too (then server_behind, memory), and change one thing at a time. No line in the log proves nothing.",
+            place::test_unknown()
+        ));
+        settings(call, &instance, &mut data);
+    }
     let say = match data["causes"].as_array().map_or(0, Vec::len) {
         _ if running => "The game runs right now, so this is about the log until now.".to_owned(),
         0 if crashed => "The game crashed. No known cause.".to_owned(),
@@ -54,6 +71,13 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
         causes => format!("{}, most likely first.", count(causes, "cause")),
     };
     Ok(Answer { say, data })
+}
+
+pub fn where_it_crashed(call: &Call, instance: &Value) -> Option<Place> {
+    place::last(instance).or_else(|| {
+        diagnose(call, instance).ok()?;
+        place::last(instance)
+    })
 }
 
 fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
@@ -71,27 +95,47 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
     let crashed = diagnosis.crashed;
     let unknown = diagnosis.causes.is_empty();
     let mut data = json!(&diagnosis);
-    add_what_the_app_knows(&mut data, &installed);
+    add_what_the_app_knows(&mut data, &installed, !instance["modpack"].is_null());
     data["instance"] = instance["name"].clone();
-    if unknown {
-        let (file, lines) = last_errors(&evidence);
-        data["last_errors"] = json!({"file": file, "lines": lines});
-        data["next"] = json!(if crashed {
-            "Read more with read_log. If that does not show the cause, find the mod with bisect_crash."
-        } else {
-            "Start the game with launch_and_watch to see whether it crashes."
-        });
-    } else {
-        data["next"] = json!(way_out(
-            &diagnosis.causes[0].id,
-            evidence.instance.memory,
-            computer
-        ));
+    if !crashed {
+        data["lag"] = lag(&evidence);
+        return Ok((crashed, data));
     }
+    let place = place::learn(call, instance, &evidence);
+    data["crashed_in"] = json!(place.name());
+    data["next"] = json!(if unknown {
+        let (file, lines) = last_errors(&evidence);
+        let is_silent = lines.is_empty();
+        data["last_errors"] = json!({"file": file, "lines": lines});
+        if is_silent {
+            NO_REASON.to_owned()
+        } else {
+            format!(
+                "Read more with read_log once. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.",
+                place.save_first(),
+                place.test()
+            )
+        }
+    } else {
+        way_out(
+            &diagnosis.causes[0].id,
+            &place,
+            !instance["modpack"].is_null(),
+            evidence.instance.memory,
+            computer,
+        )
+    });
     Ok((crashed, data))
 }
 
-fn way_out(cause: &str, memory: Option<u32>, computer: Option<u64>) -> String {
+fn way_out(
+    cause: &str,
+    place: &Place,
+    in_pack: bool,
+    memory: Option<u32>,
+    computer: Option<u64>,
+) -> String {
+    let test = format!("Then test it with {}.{}", place.test(), place.untested());
     let way = match cause {
         "wrong-java" | "java-too-new" => {
             "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one, only the user can choose it: in the settings of the instance, under Java and memory"
@@ -100,11 +144,14 @@ fn way_out(cause: &str, memory: Option<u32>, computer: Option<u64>) -> String {
             let now = memory.map_or_else(String::new, |now| format!(", now {now}"));
             let most = computer.map_or_else(String::new, |all| format!(", at most {}", all / 2));
             return format!(
-                "Follow fix with manage_instance do=edit memory=<MiB>{now}{most}. Then test it with launch_and_watch and close=true."
+                "Follow fix with manage_instance do=edit memory=<MiB>{now}{most}. {test}"
             );
         }
         "broken-config" => {
             "config_files: find the file with search, then file=... remove=true, the mod makes a new one"
+        }
+        "wrong-loader-version" if in_pack => {
+            "manage_instance do=update_modpack, or with manage_mods and another version of the mod"
         }
         "wrong-loader-version" => "manage_instance do=edit loader_version=...",
         "wrong-java-options"
@@ -120,15 +167,18 @@ fn way_out(cause: &str, memory: Option<u32>, computer: Option<u64>) -> String {
             return "This is something for the user: tell him the fix.".to_owned();
         }
         "debug-crash" => return "Nothing to fix.".to_owned(),
-        _ => "manage_mods",
+        _ => return format!("{}Fix it with manage_mods. {test}", place.save_first()),
     };
-    format!("Fix it with {way}. Then test it with launch_and_watch and close=true.")
+    format!("Fix it with {way}. {test}")
 }
 
-fn add_what_the_app_knows(data: &mut Value, installed: &Value) {
+fn add_what_the_app_knows(data: &mut Value, installed: &Value, in_pack: bool) {
     let installed = installed.as_array().map_or(&[][..], Vec::as_slice);
     let causes = data["causes"].as_array_mut().into_iter().flatten();
     for cause in causes {
+        if in_pack && cause["id"] == "wrong-loader-version" {
+            cause["fix"] = json!(PACK_DECIDES);
+        }
         for blamed in cause["mods"].as_array_mut().into_iter().flatten() {
             if installed
                 .iter()
@@ -151,7 +201,69 @@ fn add_what_the_app_knows(data: &mut Value, installed: &Value) {
     }
 }
 
+fn lag(evidence: &Evidence) -> Value {
+    let log = [Kind::Launcher, Kind::Game]
+        .iter()
+        .find_map(|kind| evidence.files.iter().find(|file| file.kind == *kind));
+    let lines: Vec<&str> = log.map_or_else(Vec::new, |log| log.text.lines().collect());
+    let late: Vec<u64> = lines
+        .iter()
+        .filter(|line| line.contains(BEHIND))
+        .filter_map(|line| {
+            line.split("Running ")
+                .nth(1)?
+                .split("ms")
+                .next()?
+                .parse()
+                .ok()
+        })
+        .collect();
+    let memory: Vec<usize> = (0..lines.len())
+        .filter(|&line| MEMORY_SIGNS.iter().any(|sign| lines[line].contains(sign)))
+        .take(MEMORY_LINES)
+        .collect();
+    json!({
+        "memory_mb": evidence.instance.memory,
+        "server_behind": late.iter().max().map(|worst| json!({"times": late.len(), "worst_ms": worst})),
+        "memory_lines": numbered(&lines, &memory),
+    })
+}
+
+fn settings(call: &Call, instance: &Value, data: &mut Value) {
+    let with = json!({"id": instance["id"], "file": "options.txt"});
+    let Ok(options) = call.ask("config", with) else {
+        return;
+    };
+    for (key, name) in [
+        ("renderDistance", "render_distance"),
+        ("simulationDistance", "simulation_distance"),
+        ("maxFps", "frame_limit"),
+        ("enableVsync", "vsync"),
+    ] {
+        data["lag"][name] = json!(
+            text(&options, "text")
+                .lines()
+                .find_map(|line| line.strip_prefix(key)?.strip_prefix(':'))
+        );
+    }
+}
+
 fn last_errors(evidence: &Evidence) -> (&str, Vec<String>) {
+    if let Some(report) = report_of_run(&evidence.files) {
+        let lines: Vec<&str> = report.text.lines().collect();
+        let first = |sign: &str| lines.iter().position(|line| line.starts_with(sign));
+        let about = first("Description:");
+        let error = about.and_then(|about| {
+            (about + 1..lines.len()).find(|&line| !lines[line].trim().is_empty())
+        });
+        let shown: Vec<usize> = [about, error, first("Caused by:")]
+            .into_iter()
+            .flatten()
+            .collect();
+        if !shown.is_empty() {
+            return (&report.name, numbered(&lines, &shown));
+        }
+    }
     for kind in [Kind::Launcher, Kind::Game] {
         let Some(file) = evidence.files.iter().find(|file| file.kind == kind) else {
             continue;
@@ -205,7 +317,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return Ok(never_began(text(&answer, "why")));
             }
             Ok(Some(answer)) if answer["started"] != true => {
-                return ended(call, &instance, None, answer["why"].as_str());
+                return ended(call, &instance, goal, None, answer["why"].as_str());
             }
             Err(trouble) if trouble.code != "RUNNING" || goal != Goal::Menu => {
                 return Err(trouble);
@@ -263,37 +375,37 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
         match text(&answer, "state") {
             "ended" => {
                 sleep(LAST_LINES_WRITTEN);
-                return ended(call, &instance, reached, None);
+                return ended(call, &instance, goal, reached, None);
             }
-            _ if holds(inside) => {
-                return settled(call, id, "in_game", "The game is in the world and runs.");
-            }
+            _ if holds(inside) => return settled(call, &instance, true),
             _ if goal == Goal::Menu && inside.is_none() && holds(menu) => {
-                return settled(call, id, "menu", "The game reached the main menu.");
+                return settled(call, &instance, false);
             }
             "running" if inside.is_none() && last_news.elapsed() >= QUIET => {
-                return if tries_to_join {
-                    settled(
-                        call,
-                        id,
-                        "menu",
-                        "The game tried to join the server, but there is no sign that it got in. The server may be offline or may have turned the player away, so ask the user what the game shows.",
+                let (state, say) = if tries_to_join {
+                    (
+                        "not_joined",
+                        "The game tried to join the server, but there is no sign that it got in. The server may be offline or may have turned the player away.",
                     )
                 } else if reached.is_some() {
-                    settled(
-                        call,
-                        id,
-                        "menu",
+                    (
+                        "not_joined",
                         "The game reached the main menu, but there is no sign that it went on into the world or to the server. At the very first start of an instance Minecraft shows a welcome screen, and the user has to click Continue there.",
                     )
                 } else {
-                    settled(
-                        call,
-                        id,
+                    (
                         "running",
-                        "The game runs and is quiet. No known sign of the main menu, so ask the user whether it is there.",
+                        "The game runs and is quiet, without a known sign of the main menu.",
                     )
                 };
+                return Ok(Answer {
+                    say: say.to_owned(),
+                    data: json!({
+                        "state": state,
+                        "last_line": last_line,
+                        "next": "This is neither a crash nor a success. The game stays open: ask the user what it shows, and to close it before a change.",
+                    }),
+                });
             }
             _ => {}
         }
@@ -333,6 +445,7 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }
     data["state"] = json!("crashed");
     data["reached_menu"] = json!(false);
+    in_search(call, instance, "crashed", &mut data);
     let stopped = call.ask_with_consent("stop", json!({"id": instance["id"]}));
     let say = match stopped {
         Ok(_) => "The game did not start. Its error window is closed again.",
@@ -347,11 +460,32 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }))
 }
 
-fn settled(call: &Call, id: &Value, state: &str, say: &str) -> Result<Answer, Trouble> {
-    let mut say = say.to_owned();
+fn settled(call: &Call, instance: &Value, is_inside: bool) -> Result<Answer, Trouble> {
+    let is_menu = !is_inside;
+    let state = if is_menu { "menu" } else { "in_game" };
+    let place = place::last(instance).filter(|place| !place.is_start());
     let mut data = json!({"state": state});
+    let mut say = match (&place, is_menu) {
+        (Some(_), true) => {
+            "The game starts and reached the main menu. It did not crash there but later, so this proves nothing yet.".to_owned()
+        }
+        (None, true) => "The game starts and reached the main menu. More is not tested.".to_owned(),
+        _ => format!("The game was in the world or on the server for {WATCHED} seconds and ran."),
+    };
+    data["next"] = json!(match (&place, is_menu) {
+        (Some(place), true) => Some(format!(
+            "Test it with {}.{}",
+            place.test(),
+            place.untested()
+        )),
+        (Some(place), false) => Some(place.untested().trim().to_owned()),
+        _ => None,
+    });
+    if place.is_none() || !is_menu {
+        in_search(call, instance, "worked", &mut data);
+    }
     if call.flag("close") {
-        match call.ask_with_consent("stop", json!({"id": id})) {
+        match call.ask_with_consent("stop", json!({"id": instance["id"]})) {
             Ok(_) => {
                 say.push_str(" It is closed again.");
                 data["closed"] = json!(true);
@@ -364,26 +498,47 @@ fn settled(call: &Call, id: &Value, state: &str, say: &str) -> Result<Answer, Tr
     Ok(Answer { say, data })
 }
 
+fn in_search(call: &Call, instance: &Value, step: &str, data: &mut Value) {
+    let search = call.ask("bisect", json!({"id": instance["id"], "do": "status"}));
+    if search.is_ok_and(|search| search["state"] == "searching") {
+        data["next"] = json!(format!(
+            "A search is going on: bisect_crash step=\"{step}\"."
+        ));
+    }
+}
+
 fn ended(
     call: &Call,
     instance: &Value,
+    goal: Goal,
     reached: Option<&str>,
     why: Option<&str>,
 ) -> Result<Answer, Trouble> {
-    let (crashed, mut data) = diagnose(call, instance)?;
-    let crashed = crashed || why.is_some();
+    let (found, mut data) = diagnose(call, instance)?;
+    let crashed = found || why.is_some();
     data["state"] = json!(if crashed { "crashed" } else { "closed" });
     data["reached_menu"] = json!(reached.is_some());
     data["why"] = json!(why.map(|why| short(why, 2 * LAST_LINE_LIMIT)));
-    let say = match (crashed, reached.is_some()) {
-        (true, true) if reached == Some("in_game") => "The game crashed in the world.",
-        (true, true) => "The game crashed after the main menu.",
-        (true, false) => "The game crashed before the main menu.",
-        (false, true) => "The game was closed without a crash.",
-        (false, false) => "The game ended before the main menu, without a sign of a crash.",
+    let say = match (crashed, reached) {
+        (true, Some("in_game")) => "The game crashed in the world.",
+        (true, Some(_)) => "The game crashed after the main menu.",
+        (true, None) => "The game crashed before the main menu.",
+        (false, Some("in_game")) => "The game was closed in the world, without a crash.",
+        (false, Some(_)) if goal != Goal::Menu => {
+            "The game was closed without a crash, but it did not get into the world or to the server."
+        }
+        (false, Some(_)) => "The game was closed without a crash.",
+        (false, None) => "The game ended before the main menu, without a sign of a crash.",
     };
-    if !crashed {
-        data["next"] = Value::Null;
+    if !found && reached.is_none() {
+        data["next"] = json!(if why.is_some() {
+            APP_SAYS_WHY
+        } else {
+            NO_REASON
+        });
+    }
+    if crashed {
+        in_search(call, instance, "crashed", &mut data);
     }
     Ok(Answer {
         say: say.to_owned(),

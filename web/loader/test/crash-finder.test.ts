@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { answer, begin, changes, dependents, find, missing, type Search } from '../../modules/shared/crash-search.ts'
+import { allOff, allOn, answer, begin, changes, dependents, find, missing, type Search } from '../../modules/shared/crash-search.ts'
 
 interface Mod {
   file_name: string
@@ -46,7 +46,7 @@ test('one bad mod is found wherever it is, and everything is on again', () => {
       const items = list(count)
       const search = play(items, () => isOn(items, bad))
       assert.deepEqual([search.end, titles(search)], ['found', [`Mod ${bad}`]])
-      assert.ok(search.round <= Math.ceil(Math.log2(count)) + 1)
+      assert.ok(search.round <= Math.max(2, Math.ceil(Math.log2(count)) + 1))
     }
   }
 })
@@ -76,9 +76,23 @@ test('two mods that crash only together: one of them is found', () => {
   assert.ok(['Mod 5', 'Mod 60'].includes(titles(play(items, () => isOn(items, 5) && isOn(items, 60)))[0] ?? ''))
 })
 
-test('the same answer in every round comes to an end', () => {
-  assert.equal(play(list(73), () => false).suspects.length, 1)
-  assert.equal(play(list(73), () => true).end, 'none')
+test('no mod is named without a crash with it and a start without it', () => {
+  const never = play(list(73), () => false)
+  assert.equal(never.end, 'never')
+  const none = play(list(73), () => true)
+  assert.deepEqual([none.end, none.round], ['none', 3])
+
+  let search = start(list(4))
+  while (!allOn(search)) search = answer(search, false, list(4))
+  assert.equal(answer(search, true, list(4)).end, 'found')
+})
+
+test('with all mods off, a library stays on for a mod that cannot be turned off', () => {
+  const locked = mod(50, [0])
+  const items = list(9)
+  let search = begin(items, (item, other) => !!other.project && item.needs.includes(other.project.id), [locked])
+  while (!allOff(search)) search = answer(search, true, items)
+  assert.deepEqual([search.round, search.on], [3, [0]])
 })
 
 test('mods that were off stay off, and removed, added and updated mods lose nothing', () => {

@@ -1,6 +1,7 @@
 mod change;
 mod files;
 mod look;
+mod place;
 mod run;
 mod setup;
 

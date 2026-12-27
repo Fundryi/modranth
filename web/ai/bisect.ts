@@ -1,4 +1,4 @@
-import { answer, asSearch, begin, changes, dependents, FINDER, missing, roundsFor, searchKey, type Search } from '../modules/shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, dependents, FINDER, missing, roundsOf, searchKey, type Search } from '../modules/shared/crash-search.ts'
 import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Hand } from './api.ts'
 import { keep, readStored, textOf, type App } from './app.ts'
@@ -16,19 +16,21 @@ const isBack = (search: Search, items: Listed[]) => {
 
 const usersOwn = () => new Refusal('REFUSED', 'The user has started a search with the crash finder in this instance. It has to be finished or stopped there, on the page of the instance.')
 
-const NONE = { state: 'none', round: 0, rounds: 0, off: [], culprit: null, needs: [] }
+const NONE = { state: 'none', round: 0, rounds: 0, test: null, why: null, off: [], culprit: null, needs: [] }
 
 function view(search: Search | null) {
   if (!search || search.back) return NONE
-  const { mods, suspects, on, round, end } = search
+  const { mods, on, round, end } = search
   const title = (i: number) => mods[i]?.title ?? ''
   const found = end === 'found'
   return {
     state: !end ? 'searching' : found ? 'found' : 'nothing',
     round,
-    rounds: end ? round : round - 1 + roundsFor(suspects.length),
+    rounds: end ? round : roundsOf(search),
+    test: end ? null : allOn(search) ? 'all_on' : allOff(search) ? 'all_off' : 'some_off',
+    why: end && !found ? end : null,
     off: mods.flatMap((mod, i) => (mod.on && !on.includes(i) ? [mod.title] : [])),
-    culprit: found ? suspects.map(title).join(', ') : null,
+    culprit: found ? search.suspects.map(title).join(', ') : null,
     needs: found ? dependents(search).map(title) : [],
   }
 }
@@ -67,13 +69,15 @@ export function ensureNoSearch(app: App, { id }: AppInstance, items: Listed[], s
 }
 
 async function start(app: App, instance: AppInstance, items: Listed[]): Promise<Search> {
-  const mods = items.filter((item) => item.project_type === 'mod' && !lockedWhy(instance, item, 'off'))
+  const all = items.filter((item) => item.project_type === 'mod')
+  const mods = all.filter((item) => !lockedWhy(instance, item, 'off'))
+  const staysOn = all.filter((item) => item.enabled && !mods.includes(item))
   const on = mods.filter((item) => item.enabled)
   if (on.length < LEAST) throw new Refusal('REFUSED', 'There are not enough mods turned on to search among them.')
-  const { needs, has } = await loadNeeds(app.api(), on)
+  const { needs, has } = await loadNeeds(app.api(), [...on, ...staysOn])
   const files = (all: Listed[]) => all.map((item) => `${item.file_path} ${item.version?.id}`).sort().join()
   if (files(await readItems(app, instance)) !== files(items)) throw new Refusal('NOT_READY', 'The mods were changed just now. Nothing was turned off. Try again.')
-  return { ...begin(mods, (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project))), by: 'ai' }
+  return { ...begin(mods, (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)), staysOn), by: 'ai' }
 }
 
 export const bisectHands = (app: App): Record<string, Hand> => ({

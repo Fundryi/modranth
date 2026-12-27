@@ -15,7 +15,8 @@ export interface Search {
   on: number[]
   round: number
   worked: boolean
-  end: 'found' | 'none' | 'gone' | null
+  seen?: boolean
+  end: 'found' | 'none' | 'never' | 'gone' | null
   back: number[] | null
   by?: 'ai'
 }
@@ -44,6 +45,8 @@ const without = (all: number[], some: Iterable<number>) => {
   return all.filter((i) => !out.has(i))
 }
 
+const ROUNDS_BEFORE_ALL_OFF = 2
+
 const started = (search: Search) => search.mods.flatMap((mod, i) => (mod.on ? [i] : []))
 
 function withNeeds(mods: Mod[], from: Iterable<number>): Set<number> {
@@ -70,13 +73,14 @@ function next(search: Search): Search {
   const { mods, crashed, suspects, worked } = search
   if (!suspects.length) return { ...search, end: 'gone' }
   const rest = without(crashed, suspects)
-  const part = half(mods, suspects)
-  if (!part && worked) return { ...search, end: 'found' }
+  const part = !worked && search.round === ROUNDS_BEFORE_ALL_OFF ? null : half(mods, suspects)
+  if (!part && worked && search.seen) return { ...search, end: 'found' }
+  if (!part && worked) return { ...search, round: search.round + 1, on: crashed }
   const known = new Set(crashed)
   return { ...search, round: search.round + 1, on: [...withNeeds(mods, [...rest, ...(part ?? [])])].filter((i) => known.has(i)) }
 }
 
-export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) => boolean): Search {
+export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) => boolean, staysOn: T[] = []): Search {
   const mods = items.map((item) => ({
     file: fileOf(item),
     project: item.project?.id ?? null,
@@ -85,14 +89,15 @@ export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) =
     needs: item.enabled ? items.flatMap((other, i) => (other !== item && other.enabled && needs(item, other) ? [i] : [])) : [],
   }))
   const all = mods.flatMap((mod, i) => (mod.on ? [i] : []))
-  return next({ mods, crashed: all, suspects: all, on: all, round: 0, worked: false, end: null, back: null })
+  const kept = withNeeds(mods, all.filter((i) => staysOn.some((item) => needs(item, items[i] as T))))
+  return next({ mods, crashed: all, suspects: without(all, kept), on: all, round: 0, worked: false, end: null, back: null })
 }
 
 export function answer(search: Search, crashes: boolean, items: Listed[]): Search {
   const suspects = crashes ? search.suspects.filter((i) => search.on.includes(i)) : without(search.suspects, search.on)
-  if (!suspects.length) return { ...search, suspects, end: 'none' }
+  if (!suspects.length) return { ...search, suspects, end: crashes ? 'none' : 'never' }
   const there = find(search, items)
-  return next({ ...search, crashed: (crashes ? search.on : search.crashed).filter((i) => there.has(i)), suspects: suspects.filter((i) => there.has(i)), worked: search.worked || !crashes })
+  return next({ ...search, crashed: (crashes ? search.on : search.crashed).filter((i) => there.has(i)), suspects: suspects.filter((i) => there.has(i)), worked: search.worked || !crashes, seen: search.seen || crashes })
 }
 
 export function find<T extends Listed>(search: Search, items: T[]): Map<number, T> {
@@ -134,6 +139,11 @@ export function changes<T extends Listed>(search: Search, items: T[], there = fi
 export const missing = (search: Search, items: Listed[], there = find(search, items)): Mod[] => started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))
 
 export const roundsFor = (suspects: number) => Math.max(1, Math.ceil(Math.log2(suspects)))
+
+export const allOn = ({ suspects, on }: Search): boolean => suspects.every((i) => on.includes(i))
+export const allOff = ({ suspects, on, worked }: Search): boolean => !worked && !suspects.some((i) => on.includes(i))
+
+export const roundsOf = (search: Search): number => search.round + (allOn(search) ? 0 : roundsFor(search.suspects.length) - (allOff(search) && search.suspects.length > 1 ? 0 : 1))
 
 export function dependents(search: Search): number[] {
   const { mods, suspects } = search
