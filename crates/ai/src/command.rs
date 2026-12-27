@@ -68,7 +68,7 @@ fn inputs(words: &[&str]) -> Result<Map<String, Value>, Trouble> {
 
 fn overview() -> String {
     let mut text =
-        "Tools for AI programs. They need the Modrinth App and its AI helper, except status.\n\
+        "Tools for AI programs. They need the Modrinth App with the MCP server switched on, except status.\n\
         Usage: modranth ai <tool> [name=value ...]   or one JSON object   -> prints JSON\n\n"
             .to_owned();
     for tool in &TOOLS {

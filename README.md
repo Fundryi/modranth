@@ -236,7 +236,7 @@ These two need a Modrinth login.
 
 ## MCP server: let an AI help
 
-Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such as Claude, Codex or Cursor use other programs. Your game crashes and you don't know why? Tell your AI: "My game crashes, can you help me?" With the AI helper of Modranth it can:
+Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such as Claude, Codex or Cursor use other programs. Your game crashes and you don't know why? Tell your AI: "My game crashes, can you help me?" Then it can:
 
 - **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
 - **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again.
@@ -247,9 +247,9 @@ Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such
 
 **Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for each program are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
 
-The AI helper is off until you switch it on:
+The MCP server is off until you switch it on:
 
-1. In the app, click the Modranth button and go to **Modranth itself**. Under "AI helper", switch on **Let an AI program help**.
+1. In the Modrinth App, open the Modranth page and switch on **Turn on the MCP server**.
 2. Click **Copy text for your AI** and paste it into your AI program. The text tells it how to connect. If that does not work, pick your program below the button and do what it says there.
 3. Leave the Modrinth App open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.
 
@@ -279,15 +279,15 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Unfreeze with one click** unfreezes that one project.
 - **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
-If you switch on the [AI helper](#mcp-server-let-an-ai-help), an AI program can start your game, change your mods, settings files and instances, and make new instances, after you said yes in the app. It can also switch features of Modranth on and off, after a question of its own.
+If you switch on the [MCP server](#mcp-server-let-an-ai-help), an AI program can start your game, change your mods, settings files and instances, and make new instances, after you said yes in the app. It can also switch features of Modranth on and off, after a question of its own.
 
 Modranth uses the app's own functions for all of it. Your notes and the history of updates stay on your computer.
 
 **What is in a copied log.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. Nothing is uploaded. Still, look over a log before you post it.
 
-**What it never touches.** The app's database. Your worlds neither, unless you use the AI helper: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, and make a backup of it. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
+**What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, and make a backup of it. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the AI helper. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
@@ -318,7 +318,7 @@ When the **Modrinth App** updates itself, you don't have to do anything. Modrant
 | `modranth safe-start on` | Start the app without Modranth; `off` brings it back |
 | `modranth auto-update off` | Stop Modranth from updating itself; `on` allows it again |
 | `modranth status` | Show versions and the state of every part |
-| `modranth ai` | List what an AI program can do in a terminal, with the [AI helper](#mcp-server-let-an-ai-help) switched on |
+| `modranth ai` | List what an AI program can do in a terminal, with the [MCP server](#mcp-server-let-an-ai-help) switched on |
 | `modranth mcp` | The same for AI programs that use MCP. They start it themselves |
 
 `modranth --help` shows the rest. If Linux does not know the command yet, log out and in again once. On macOS there is no short command: type `~/Library/Application\ Support/modranth/Modranth.app/Contents/MacOS/modranth` instead of `modranth`.

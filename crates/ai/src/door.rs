@@ -46,7 +46,7 @@ fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
         return Err(if home.join(BUNDLE_FILE).exists() {
             Trouble::new(
                 "SWITCHED_OFF",
-                "The AI helper is switched off. Only the user can switch it on: in the Modrinth App, page \"Modranth\", then \"Modranth itself\", the switch \"Let an AI program help\".",
+                "The MCP server is switched off in the Modrinth App. Only the user can switch it on there: open the Modranth page and switch on \"Turn on the MCP server\".",
             )
         } else {
             Trouble::new(

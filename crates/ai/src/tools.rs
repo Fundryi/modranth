@@ -90,7 +90,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "status",
         title: "State of Modranth and the app",
-        about: "Is the Modrinth App open, is the AI helper on, which games run, and what the user must do if something is missing. Call it after APP_CLOSED, SWITCHED_OFF or NOT_INSTALLED.",
+        about: "Is the Modrinth App open, is the MCP server on, which games run, and what the user must do if something is missing. Call it after APP_CLOSED, SWITCHED_OFF or NOT_INSTALLED.",
         inputs: &[optional(
             "open_app",
             Kind::Flag,

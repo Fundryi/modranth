@@ -59,7 +59,7 @@ export function refusalOf(e: unknown): Refusal {
   const said = typeof message === 'string' && message ? message : typeof e === 'string' ? e : 'The app gave no reason.'
   const text = redact(said, said)
   if (code === 'not_logged_in') return new Refusal('SIGNED_OUT', 'No Minecraft account is signed in. The user has to sign in, in the Modrinth App.')
-  if (UNKNOWN_COMMAND.test(text)) return new Refusal('CHANGED', `This version of the Modrinth App does not work with the AI helper here: ${text}`)
+  if (UNKNOWN_COMMAND.test(text)) return new Refusal('CHANGED', `This version of the Modrinth App does not work with the MCP server here: ${text}`)
   if (isOutage(e)) return new Refusal('APP_ERROR', `Modrinth does not answer right now: ${text}`)
   return new Refusal('APP_ERROR', text)
 }

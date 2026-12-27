@@ -51,7 +51,7 @@ body:
         - Follow and save from the Discover page
         - Quick search
         - Snowfall
-        - AI helper
+        - MCP server
         - All of them
     validations:
       required: true
@@ -60,7 +60,7 @@ body:
     attributes:
       label: Report
       description: |
-        In the app, click the Modranth button (three sliders, above the settings gear), go to "Modranth itself" and click **Copy report**. Paste it here. It names what Modranth could not find, and that is what we need most.
+        In the app, click the Modranth button (three sliders, above the settings gear), go to "Overview" and click **Copy report**. Paste it here. It names what Modranth could not find, and that is what we need most.
 
         No Modranth button in the app? Open Modranth from the Start menu, the app menu or Applications and click **Copy report** at the bottom.
       render: text

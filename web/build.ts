@@ -152,7 +152,7 @@ const AI_COMMANDS = [
 
 function checkAi(): void {
   const wrong = Object.values(COMMANDS).find((command) => !AI_COMMANDS.includes(command))
-  if (wrong) throw new Error(`web/ai/commands.ts: "${wrong}" is not a command the AI helper may use`)
+  if (wrong) throw new Error(`web/ai/commands.ts: "${wrong}" is not a command the MCP server may use`)
   const folder = join(root, 'ai')
   for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(join(folder, name), 'utf8')

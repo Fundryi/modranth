@@ -50,7 +50,7 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
 
   const answer = async (question: string): Promise<unknown> => {
     try {
-      if (!on) throw new Refusal('SWITCHED_OFF', 'The AI helper is switched off.')
+      if (!on) throw new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
       const { do: name, with: args } = readQuestion(question)
       const hand = typeof name === 'string' && Object.hasOwn(hands, name) ? hands[name] : undefined
       if (!hand) throw new Refusal('BAD_REQUEST', `Unknown request ${String(name)}.`)

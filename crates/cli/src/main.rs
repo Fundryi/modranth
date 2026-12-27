@@ -45,7 +45,7 @@ Commands:
   safe-start on|off    Start the app without Modranth, or with it again
   auto-update on|off   Let Modranth update itself, or not (default: on)
   licenses             Show the licence and the third-party licences
-  mcp                  Serve the tools of the AI helper to an AI program (MCP)
+  mcp                  Run the MCP server; your AI program starts this itself
   ai [tool]            The same tools for an AI program in a terminal
 
 Options:

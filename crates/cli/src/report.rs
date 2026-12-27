@@ -57,7 +57,7 @@ pub fn report(options: &Options) -> String {
     let auto_update = if auto_update_is_on(home) { "on" } else { "off" };
     lines.push(("Updates itself:", auto_update.to_owned()));
     let helper = if ai_is_on(home) { "on" } else { "off" };
-    lines.push(("AI helper:", helper.to_owned()));
+    lines.push(("MCP server:", helper.to_owned()));
     lines.extend(platform::status_lines(
         home,
         app.as_ref().ok().map(|a| a.path.as_path()),

@@ -34,7 +34,7 @@ export interface Ai {
   open(): void
 }
 
-export const aiManifest: ModuleManifest = { id: MODULE, title: 'AI helper', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
+export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
 
 const ASKS = 'asks'
 

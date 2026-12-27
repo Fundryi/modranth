@@ -2,6 +2,13 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### Better
+
+- **One page for the settings.** The settings of Modranth are in "Overview" now, the first entry on the Modranth page. Before, they had their own entry at the bottom of the list.
+- **The MCP server has its real name.** It was called "AI helper" before. It stands near the top of "Overview" now, and you switch it on with "Turn on the MCP server".
+
 ## 1.6.0
 
 Released: 2026-12-27

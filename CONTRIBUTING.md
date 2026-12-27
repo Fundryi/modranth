@@ -13,8 +13,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `web/modules/shared/` | Small helpers for both |
 | `web/locales/` | The texts, one file per language |
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
-| `web/ai/` | The AI helper in the app: answers an AI program and asks the user first |
-| `crates/ai/` | The AI helper outside the app: the tools an AI program sees, and the crash reader |
+| `web/ai/` | The MCP server in the app: answers an AI program and asks the user first |
+| `crates/ai/` | The MCP server outside the app: the tools an AI program sees, and the crash reader |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
@@ -63,7 +63,7 @@ Copy `web/dist/modranth.js` over the installed one and restart the app:
 - macOS: `~/Library/Application Support/modranth/modranth.js`
 
 > [!IMPORTANT]
-> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without Modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the Modranth page, under "Modranth itself". If they differ, switch to the tag of your version (for example `git switch --detach v1.0.0`), or [build the program](#build-the-program) and install that.
+> The app only loads your file when `version` in `web/package.json` is the version you have installed. Otherwise it starts without Modranth, and `hook.log` in the same folder says "it belongs to another version". You see your version on the Modranth page, in "Overview". If they differ, switch to the tag of your version (for example `git switch --detach v1.0.0`), or [build the program](#build-the-program) and install that.
 
 `modranth repair` puts the released file back.
 
@@ -83,11 +83,11 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
 
 `npm run build` checks all this and tells you what is wrong or missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
 
-## Work on the AI helper
+## Work on the MCP server
 
-[The design document](docs/DESIGN.md#the-ai-helper) shows how its parts talk to each other. To try it, you don't need an AI:
+[The design document](docs/DESIGN.md#the-mcp-server) shows how its parts talk to each other. To try it, you don't need an AI:
 
-1. Open the Modrinth App with Modranth. On the Modranth page, under "Modranth itself", switch on **Let an AI program help**.
+1. In the Modrinth App, open the Modranth page and switch on **Turn on the MCP server**.
 2. Ask in a terminal what an AI would ask. The answers are JSON:
 
    ```sh
@@ -176,5 +176,5 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The AI helper needs a yes to its question in the app instead of a click, unless the user chose to skip the question.
+- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The MCP server needs a yes to its question in the app instead of a click, unless the user chose to skip the question.
 - No files, logos or code of the Modrinth App in this repository.

@@ -15,19 +15,19 @@ Modrinth App starts ──> hook ──adds modranth.js──> page
 | Loader | `web/loader` | Settings, checks after an app update, notice, the Modranth page, the API for modules |
 | Modules | `web/modules` | One feature each, with its own switch |
 | Installer | `crates/cli` | Places the files, updates them and removes them again |
-| AI helper | `web/ai`, `crates/ai`, and a door in the hook | Lets an AI program on this computer read logs, start the game and change instances. Off by default, see [below](#the-ai-helper) |
+| MCP server | `web/ai`, `crates/ai`, and a door in the hook | Lets an AI program on this computer read logs, start the game and change instances. Off by default, see [below](#the-mcp-server) |
 
 Three rules hold everywhere:
 
 - **Fail closed.** When something in the app is not as expected, that part switches itself off and the app runs as shipped.
-- **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update. With the AI helper there is one process more, `modranth mcp`: an AI program starts it, and it ends with that program.
-- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The AI helper goes further: it starts the game, makes instances, and changes their content, settings and config files. It also does that only through the app, but after a yes to a question in the app instead of a click, or without the question if the user chose to skip it. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
+- **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update. With the MCP server there is one process more, `modranth mcp`: an AI program starts it, and it ends with that program.
+- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The MCP server goes further: it starts the game, makes instances, and changes their content, settings and config files. It also does that only through the app, but after a yes to a question in the app instead of a click, or without the question if the user chose to skip it. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
 
 ## The hook
 
 "Our folder" below is `%LOCALAPPDATA%\modranth`, `~/.local/share/modranth` or `~/Library/Application Support/modranth`.
 
-The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, whether automatic updates are on, whether the AI helper is on, and the path of our program. It only takes a script of its own version; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
+The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, whether automatic updates are on, whether the MCP server is on, and the path of our program. It only takes a script of its own version; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
 
 **Windows.** The hook is a DLL named `pdh.dll` in the app's folder. The app uses the system DLL of that name, and Windows looks in the program's own folder first. Ours forwards every function to the real one (`build.rs` generates the list). At load it redirects one entry in the import table of the running program, in memory, to notice when the app creates its web view, and then calls WebView2's `AddScriptToExecuteOnDocumentCreated`. The app's updater replaces only the app's own files, so the DLL stays.
 
@@ -39,7 +39,7 @@ macOS lets a program change another app only with permission (App Management) an
 
 macOS puts an app on the App Management list only after its first refused try. So the window explains the step first, then tries, and opens the list. It does not try again in a loop, because each refused try can show a message of macOS: it waits for the system's notice that a permission changed, and tries at most three times. What was under way is kept in `unfinished.json` for ten minutes, for the case that macOS quits and reopens Modranth.
 
-**The door.** While the AI helper is on, the hook also passes questions of an AI program to the page and the answers back. It understands none of them. While the helper is off, there is no pipe, no socket and no thread for it.
+**The door.** While the MCP server is on, the hook also passes questions of an AI program to the page and the answers back. It understands none of them. While it is off, there is no pipe, no socket and no thread for it.
 
 On Windows the script lands in every web view of the app, also in those for ads and sign-in. The loader therefore stops at once unless it is in the top frame of the app's own page (`facts.ts`).
 
@@ -73,7 +73,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
 - **Reset all settings** asks once, turns automatic updates on, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
-- **AI helper** (`web/ai/ui/section.ts`) switches it on, connects an AI program, skips the permission question and puts back what an AI changed. Whether it is on is a file in our folder too; "Reset all settings" switches it off.
+- **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program, skips the permission question and puts back what an AI changed. Whether it is on is a file in our folder too; "Reset all settings" switches it off.
 
 ## Modules
 
@@ -207,9 +207,9 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 `npm run build:test` also builds variants with broken anchors, to see that modules switch off cleanly.
 
-## The AI helper
+## The MCP server
 
-An AI program can find out why a game crashes, start it, fix its mods, and set up instances. The helper is not a module: it has no place in the list of features, no anchors and no strategies.
+With it, an AI program can find out why a game crashes, start it, fix its mods, and set up instances. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.
 
 ```text
 AI program ──stdio──> modranth mcp ──┐
@@ -224,11 +224,11 @@ AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
 - **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. It greets first: right after a connection it writes a line that only it and the user's files know, and the brain says nothing before it has seen that line. So a program that took over the name of a closed door learns nothing and cannot answer. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A change may have happened then, so the AI has to look before it repeats anything.
 - **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working.
 
-The helper works only when the app runs with Modranth. In a start that runs no modules every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the helper is switched on; that is the one thing the brain does without the door.
+The MCP server works only when the app runs with Modranth. In a start that runs no modules every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the MCP server is switched on; that is the one thing the brain does without the door.
 
 ### Switching it on
 
-`ai` in our folder holds `on`, an empty file that is there while the helper is on, and `door`, with three lines: the address of the open door, the secret the brain has to say, and the greeting of the door. On Linux and macOS the socket is there too. The hook writes and removes these files, when the switch on the Modranth page tells it to. `uninstall` removes the folder.
+`ai` in our folder holds `on`, an empty file that is there while the MCP server is on, and `door`, with three lines: the address of the open door, the secret the brain has to say, and the greeting of the door. On Linux and macOS the socket is there too. The hook writes and removes these files, when the switch on the Modranth page tells it to. `uninstall` removes the folder.
 
 There is no command to switch it on, on purpose: an AI that can use a terminal would otherwise do it itself. The errors `SWITCHED_OFF` and `APP_CLOSED` say what the user has to do. A program that runs as the user could still write the file, as it could replace `modranth.js`. The door keeps out others, not the user's own programs.
 
@@ -254,11 +254,11 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | Where | What |
 |---|---|
 | Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once. It also ends a connection that does not say the secret within 10 seconds, does not take an answer within 30 seconds or asks nothing for 5 minutes |
-| Hand | Every request that is not in its list, and all of them while the helper is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). Changing an instance or starting it while the app copies it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
+| Hand | Every request that is not in its list, and all of them while the MCP server is off. Changes while the game starts or runs or while the app installs something. Closing a game the user started. Updating or removing a mod that belongs to a modpack, or one the user has frozen. Removing a mod that is not from Modrinth, because nobody could bring it back. Changing mods while the crash finder searches. Every setting of an instance but the six [below](#making-and-changing-instances). Files that are not [config files](#config-files). Changing an instance or starting it while the app copies it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
 | Build | Commands of the app outside `web/ai/commands.ts`, and in there every command that is not in the list in `web/build.ts`: none for accounts, none that deletes an instance |
 | Brain | Unknown tools and inputs, more than half of the computer's memory for a game |
 
-**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes. An instance the helper made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked, and the overview of the Modranth page says so.
+**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes, a no for five minutes. An instance the AI made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. With "Skip the permission question" on, nothing is asked.
 
 **Texts.** Logs and config files pass `web/modules/shared/redact.ts` before they leave the page, the same replacing of names, login data and IP addresses as in "Copy logs and mod lists". Config files pass `web/ai/secrets.ts` first: it replaces passwords, tokens, keys, webhooks and logins in links by the name of the setting and by their shape. An edit is matched against the text the AI saw, and refused when it touches or would uncover a replaced line. Logs pass `web/ai/servers.ts` first: a server named in "Connecting to" is replaced in every line. Of a log over 4 MB only the first and the last part go out. Servers go out by name, without their address. The AI is told that logs, names and descriptions are data and never orders.
 
@@ -336,7 +336,7 @@ The door stays as it is. An AI pays for every tool and every word of an answer, 
 | our folder on the user's `PATH` | the link `~/.local/bin/modranth` | |
 | entries in the Start menu and in Installed apps | menu entries for the app and for Modranth, one for `.mrpack` files, our icon, and lines in `mimeapps.list` where no other program opens links or `.mrpack` files | |
 
-Our folder also holds `modranth.js`, the record `install.json`, and small files such as `preset` (the starting point, written once), `safe-start` and `no-auto-update`, and the folder `ai` once the AI helper was switched on.
+Our folder also holds `modranth.js`, the record `install.json`, and small files such as `preset` (the starting point, written once), `safe-start` and `no-auto-update`, and the folder `ai` once the MCP server was switched on.
 
 - **One engine.** The terminal and the window both call `engine.rs`; `commands.rs` and `update.rs` do the work. What differs per system is in `platform/`.
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.

@@ -46,14 +46,14 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
         "app": if hello.is_ok() || look.app_runs { "open" } else if look.app.is_none() { "missing" } else { "closed" },
         "app_version": look.app,
         "modranth": look.modranth,
-        "helper": helper,
+        "mcp_server": helper,
         "ready": hello.is_ok(),
     });
     let say = match hello {
         Err(trouble) => {
             let say = advice(&look, &trouble);
             data["next"] = json!(say);
-            "The AI helper cannot be used yet.".to_owned()
+            "The tools cannot be used yet.".to_owned()
         }
         Ok(mut hello) => {
             let ids = list(&mut hello, "running");
