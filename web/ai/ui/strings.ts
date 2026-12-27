@@ -33,6 +33,7 @@ export const strings = defineTexts('ai', {
   putBack: 'Put back',
   putBackOf: 'Put back the changes in {name}',
   notPutBack: 'This could not be put back.',
+  leftOut: 'Not put back in {name}: {what}{more, plural, =0 {} other { and # more}}.',
   question: 'An AI wants to start and change "{name}".',
   questionText: 'It may start the game, change its mods, settings and files, and install the Java it needs, until you close the app.',
   questionNew: 'An AI wants to create new instances.',

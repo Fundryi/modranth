@@ -16,7 +16,7 @@ export interface AiHelper {
   turn(on: boolean): Promise<boolean>
   setAsks(on: boolean): void
   changes(): Change[]
-  putBack(instance: string): Promise<void>
+  putBack(instance: string): Promise<string[]>
   onChange(fn: () => void): () => void
 }
 

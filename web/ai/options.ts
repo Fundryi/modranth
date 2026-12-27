@@ -4,6 +4,11 @@ export const OPTIONS = 'options.txt'
 
 type Lines = Map<string, string>
 
+export interface Texts {
+  was: string | null
+  left: string | null
+}
+
 const VERSION = 'version'
 const ABOVE_EVERY_VERSION = '99999'
 const PRESET = 'graphicsPreset'
@@ -41,10 +46,8 @@ export function setLines(text: string, wanted: Map<string, string | null>): stri
 
 export function withVersion(next: string, now: string | null): string {
   const version = now === null ? ABOVE_EVERY_VERSION : linesOf(now).get(VERSION)
-  return version === undefined || (now === null && linesOf(next).has(VERSION)) ? next : setLines(next, new Map([[VERSION, version]]))
+  return version === undefined ? next : setLines(next, new Map([[VERSION, version]]))
 }
-
-export const isEmpty = (text: string): boolean => [...linesOf(text).keys()].every((key) => key === VERSION)
 
 export function changedKeys(now: Lines, next: Lines): string[] {
   return [...new Set([...now.keys(), ...next.keys()])].filter((key) => key !== VERSION && now.get(key) !== next.get(key))
@@ -56,6 +59,38 @@ export function withCustomPreset(next: string, now: string | null, minecraft: st
   if (preset === CUSTOM || (preset !== undefined && preset !== was)) return next
   if (was === undefined && preset === undefined && compareVersions(minecraft, PRESET_SINCE) < 0) return next
   return changedKeys(before, after).some((key) => IN_PRESET.has(key) && after.has(key)) ? setLines(next, new Map([[PRESET, CUSTOM]])) : next
+}
+
+const isAlikeIn = (a: Lines, b: Lines, key: string): boolean => {
+  const [one, other] = [a.get(key), b.get(key)]
+  return one === undefined || other === undefined ? one === other : plainValue(one) === plainValue(other)
+}
+
+const differing = (a: Lines, b: Lines): string[] => changedKeys(a, b).filter((key) => !isAlikeIn(a, b, key))
+
+const pick = (from: Lines, keys: string[]) => new Map(keys.map((key) => [key, from.get(key) ?? null]))
+
+function ownBack({ was, left }: Texts, now: string): Map<string, string | null> {
+  const [before, ours, seen] = [linesOf(was), linesOf(left), linesOf(now)]
+  const own = pick(before, differing(before, ours).filter((key) => isAlikeIn(ours, seen, key)))
+  const [first, version] = [before.get(VERSION), ours.get(VERSION)]
+  if (first !== undefined && first !== version && seen.get(VERSION) === version) own.set(VERSION, first)
+  if (own.has(PRESET) && ours.get(PRESET) === CUSTOM && [...IN_PRESET].some((key) => !isAlikeIn(ours, seen, key))) own.delete(PRESET)
+  return own
+}
+
+export function carryOver(texts: Texts, now: string | null): string | null {
+  if (now === texts.left) return texts.was
+  return now === null || texts.left === null ? now : setLines(now, ownBack(texts, now))
+}
+
+export function putBackLines(texts: Texts, now: string, isShared: boolean): { text: string; users: string[]; unknown: string[] } {
+  const own = ownBack(texts, now)
+  const unknown = isShared ? [...own].flatMap(([key, value]) => (value === null ? [key] : [])) : []
+  for (const key of unknown) own.delete(key)
+  const [before, ours, seen] = [linesOf(texts.was), linesOf(texts.left), linesOf(now)]
+  const users = differing(before, ours).filter((key) => !isAlikeIn(ours, seen, key) && !isAlikeIn(before, seen, key))
+  return { text: setLines(now, own), users, unknown }
 }
 
 export function plainValue(value: string): string {

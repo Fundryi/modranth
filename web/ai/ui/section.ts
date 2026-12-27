@@ -11,6 +11,7 @@ interface Parts {
 }
 
 export const AI_PART = 'ai-helper'
+const MOST_NAMES = 5
 
 let forget = () => {}
 
@@ -72,20 +73,24 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
   const skipping = line(strings.skip, strings.skipText, skip)
 
   const changes = el(doc, 'div')
+  const left = status('')
+  const say = (text: string) => {
+    left.textContent = text
+    left.hidden = !text
+  }
   const change = ({ instance, name, count }: Change) => {
-    const problem = status(strings.notPutBack)
     const back = button(doc, strings.putBack, async () => {
       back.disabled = true
       try {
-        await ai.putBack(instance)
-        draw()
+        const names = await ai.putBack(instance)
+        say(names.length ? strings.leftOut({ name, what: names.slice(0, MOST_NAMES).join(', '), more: Math.max(names.length - MOST_NAMES, 0) }) : '')
       } catch {
-        back.disabled = false
-        problem.hidden = false
+        say(strings.notPutBack)
       }
+      draw()
     })
     back.setAttribute('aria-label', strings.putBackOf({ name }))
-    return line(name, strings.changed({ count }), row(back), [problem])
+    return line(name, strings.changed({ count }), row(back))
   }
 
   const draw = () => {
@@ -98,6 +103,7 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     }
     setSwitch(skip, !ai.asks)
     connect.hidden = skipping.hidden = changes.hidden = !ai.on
+    if (!ai.on) say('')
     changes.replaceChildren(...ai.changes().map(change))
     if (inside) (changes.querySelector('button') ?? skip).focus()
   }
@@ -105,7 +111,7 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
   forget()
   forget = ai.onChange(draw)
 
-  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, skipping, changes])
+  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, skipping, changes, left])
   part.id = AI_PART
   return part
 }

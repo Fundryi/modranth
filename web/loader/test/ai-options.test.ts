@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isEmpty, linesOf, plainValue, setLines, withCustomPreset, withVersion } from '../../ai/options.ts'
+import { carryOver, linesOf, plainValue, putBackLines, setLines, withCustomPreset, withVersion } from '../../ai/options.ts'
 
 test('single lines of options.txt are set, added and taken out, the rest stays as it is', () => {
   const file = 'version:4700\r\nfov:0.5\r\nnote without a value\r\nkey_key.jump:key.keyboard.space:CONTROL\r\n'
@@ -13,7 +13,7 @@ test('single lines of options.txt are set, added and taken out, the rest stays a
 test('the game never takes a file for one of an old version', () => {
   const made = withVersion('renderClouds:"false"', null)
   assert.ok(Number(linesOf(made).get('version')) > 10000)
-  assert.ok(isEmpty(setLines(made, new Map([['renderClouds', null]]))))
+  assert.ok(Number(linesOf(withVersion('version:1\nfov:0.5\n', null)).get('version')) > 10000)
   assert.equal(linesOf(withVersion('fov:1.0\n', 'version:4700\nfov:0.5\n')).get('version'), '4700')
   assert.equal(withVersion('fov:1.0\n', 'fov:0.5\n'), 'fov:1.0\n')
 })
@@ -34,4 +34,15 @@ test('a graphics preset of the game does not overwrite a single setting at the n
   assert.equal(withCustomPreset(now, custom, '26.4.1'), now)
   assert.equal(linesOf(withCustomPreset('renderClouds:"false"\n', null, '26.4.1')).get('graphicsPreset'), '"custom"')
   assert.equal(withCustomPreset('renderClouds:"false"\n', null, '1.21.4'), 'renderClouds:"false"\n')
+})
+
+test('of the settings only the lines go back that are still as the AI left them', () => {
+  const was = 'version:4700\nrenderClouds:"true"\nfov:0.5\ngraphicsPreset:"fancy"\n'
+  const left = 'version:4700\nrenderClouds:"false"\nfov:0.9\ngraphicsPreset:"custom"\n'
+  assert.deepEqual(putBackLines({ was, left }, left.replace('0.9', '0.90').replace('4700', '4800'), false), { text: was.replace('4700', '4800'), users: [], unknown: [] })
+  const now = left.replace('"false"', '"fast"')
+  assert.deepEqual(putBackLines({ was, left }, now, false), { text: now.replace('0.9', '0.5'), users: ['renderClouds'], unknown: [] })
+  assert.equal(carryOver({ was, left }, null), null)
+  assert.equal(carryOver({ was: null, left }, left), null)
+  assert.notEqual(carryOver({ was: null, left }, `${left}lang:de_de\n`), null)
 })

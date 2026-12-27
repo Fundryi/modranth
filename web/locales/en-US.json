@@ -70,6 +70,7 @@
   "ai.howMerge": "If the file lists other servers already, add only the part named modranth to them.",
   "ai.howTerminal": "Run this in a terminal.",
   "ai.howVscode": "In VS Code, run the command \"MCP: Open User Configuration\" and put this into the file.",
+  "ai.leftOut": "Not put back in {name}: {what}{more, plural, =0 {} other { and # more}}.",
   "ai.notChanged": "This could not be changed.",
   "ai.notPutBack": "This could not be put back.",
   "ai.notRunning": "The MCP server could not start: {why}. Turn it on to try again.",

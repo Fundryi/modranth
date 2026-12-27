@@ -9,7 +9,7 @@ const states = (entries: Entry[], mods: Mod[]) => locate(entries, mods).map((fou
 test('a removed mod is not mistaken for the other file of the same project', () => {
   const [old, removed] = [mod('foo', 1, false), mod('foo', 2)]
   const entries = settle(expect([], [old, removed], removed, null), [old])
-  assert.deepEqual(entries, [{ was: removed, now: null, beside: [old.file] }])
+  assert.deepEqual(entries, [{ was: removed, now: null, beside: [{ file: old.file, project: 'foo', hash: undefined }] }])
   assert.deepEqual(states(entries, [old]), ['ours'])
   assert.deepEqual(settle(expect(entries, [old], null, planned(removed)), [old, removed]), [])
 })
@@ -43,11 +43,11 @@ test('a change that was cut off is known, whether it happened or not', () => {
   assert.deepEqual(states(again, [after]), ['ours'])
 })
 
-test('another file with the same name or version belongs to the user, a renamed one is still the same', () => {
+test('another file with the same name belongs to the user, a renamed one too unless it is as before', () => {
   const [on, off] = [{ ...mod('foo', 1), hash: 'a' }, { ...mod('foo', 1, false), hash: 'a' }]
   const entries = settle(expect([], [on], on, off), [off])
   assert.deepEqual(states(entries, [{ ...off, hash: 'b' }]), ['users'])
-  assert.deepEqual(states(entries, [{ ...off, file: 'mods/renamed.jar' }]), ['ours'])
+  assert.deepEqual(states(entries, [{ ...off, file: 'mods/renamed.jar' }]), ['users'])
   assert.deepEqual(states(entries, [{ ...on, file: 'mods/renamed.jar' }]), ['back'])
 })
 

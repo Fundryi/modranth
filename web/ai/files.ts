@@ -3,9 +3,9 @@ import { sleep, type App } from './app.ts'
 import { ensureClosed, ensureInTime, sharingOptions } from './guards.ts'
 import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
-import { changeValue, expected, markOf, OPTION, settleValue, stateOfValue, valuesOf, writeValues } from './kept.ts'
+import { changeValue, mark, markOf, OPTION, OPTIONS_NOTE, settleValue, stateOfValue, valuesOf, writeValues, type Value, type Values } from './kept.ts'
 import type { AppFile } from './logs.ts'
-import { changedKeys, isAlike, linesOf, OPTIONS, withVersion } from './options.ts'
+import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines, withVersion, type Texts } from './options.ts'
 
 export const FILE = 'file:'
 export const PACK = 'pack:'
@@ -113,13 +113,9 @@ async function locateKept(app: App, id: string, asked: string): Promise<{ path: 
   return { path, key: isSameFile ? other : FILE + path }
 }
 
-const isFile = (key: string) => key.startsWith(FILE) || key.startsWith(OPTION)
-const pathOf = (key: string) => (key.startsWith(OPTION) ? OPTIONS : key.slice(FILE.length))
-
-async function readKept(app: App, id: string, key: string): Promise<string | null> {
-  const text = await readText(app, id, pathOf(key), MOST_KEPT)
-  return key.startsWith(OPTION) ? (linesOf(text).get(key.slice(OPTION.length)) ?? null) : text
-}
+const isFile = (key: string) => key.startsWith(FILE) || key === OPTIONS_NOTE
+const pathOf = (key: string) => (key === OPTIONS_NOTE ? OPTIONS : key.slice(FILE.length))
+const readKept = (app: App, id: string, key: string) => readText(app, id, pathOf(key), MOST_KEPT)
 
 export async function settleFiles(app: App, instance: AppInstance): Promise<void> {
   const { id } = instance
@@ -132,7 +128,7 @@ export async function settleFiles(app: App, instance: AppInstance): Promise<void
       try {
         const file = await findFile(app, id, pathOf(key))
         const text = await readKept(app, id, key)
-        if (file && file.modified < Math.floor(Date.parse(job.finished ?? '') / 1000)) next = settleValue({ ...next, [key]: { ...value, now: markOf(key, text) } }, key, text)
+        if (file && file.modified < Math.floor(Date.parse(job.finished ?? '') / 1000)) next = settleValue({ ...next, [key]: { ...value, now: markOf(key, text), ...(key === OPTIONS_NOTE && { left: text }) } }, key, text)
       } catch (e) {
         if (!(e instanceof Refusal && e.code === 'REFUSED')) throw e
       }
@@ -172,6 +168,31 @@ export async function changeText(app: App, instance: AppInstance, asked: string,
   showFiles(app, id)
 }
 
+function noteOfOldLines(values: Values, now: string | null): Value | null {
+  const old = Object.entries(values).filter(([key]) => key.startsWith(OPTION))
+  if (!old.length) return null
+  const lines = linesOf(now)
+  const own = old.filter(([key, value]) => now !== null && stateOfValue(key, value, lines.get(key.slice(OPTION.length)) ?? null) === 'ours')
+  if (!own.length) return { was: null, left: '', now: '' }
+  const was = setLines(now ?? '', new Map(own.map(([key, value]) => [key.slice(OPTION.length), value.was as string | null])))
+  return { was, left: now, now: mark(now), ...(own.some(([, { shared }]) => shared) && { shared: true }) }
+}
+
+export function optionsNote(app: App, id: string, now: string | null): Value | null {
+  const values = valuesOf(app, id)
+  const note = values[OPTIONS_NOTE] ?? noteOfOldLines(values, now)
+  if (!note) return null
+  const { before, ...rest } = note
+  return before && now === before.left && now !== note.left ? { ...rest, ...before, now: mark(before.left) } : rest
+}
+
+export function writeOptionsNote(app: App, instance: AppInstance, note: Value | null): void {
+  const others = Object.fromEntries(Object.entries(valuesOf(app, instance.id)).filter(([key]) => key !== OPTIONS_NOTE && !key.startsWith(OPTION)))
+  writeValues(app, instance, note ? { ...others, [OPTIONS_NOTE]: note } : others)
+}
+
+export const textsOf = ({ was, left = null }: Value): Texts => ({ was: was as string | null, left })
+
 async function readFirst(app: App, { id, game_version: version }: AppInstance, sharing: AppInstance[], now: Map<string, string>, next: Map<string, string>, keys: string[]): Promise<Map<string, string | null>> {
   const others = sharing.filter((one) => one.id !== id).sort((a, b) => Number(b.game_version === version) - Number(a.game_version === version))
   const first = new Map<string, string | null>(keys.map((key) => [key, now.get(key) ?? null]))
@@ -185,55 +206,56 @@ async function readFirst(app: App, { id, game_version: version }: AppInstance, s
     }
   }
   for (const other of others) {
-    const kept = valuesOf(app, other.id)
+    const text = await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null)
+    const note = optionsNote(app, other.id, text)
+    if (!note?.shared) continue
+    const [was, left] = [linesOf(note.was as string | null), linesOf(note.left ?? null)]
     for (const [key, seen] of first) {
-      const value = kept[OPTION + key]
-      if (!value?.shared || seen === null || stateOfValue(OPTION + key, value, seen) !== 'ours') continue
-      const was = value.was as string | null
-      if (was === null || other.game_version === version || isAlike(was, next.get(key) ?? seen)) first.set(key, was)
+      const [before, ours] = [was.get(key) ?? null, left.get(key) ?? null]
+      if (seen === null || ours === null || before === ours || plainValue(ours) !== plainValue(seen)) continue
+      if (before === null || other.game_version === version || isAlike(before, next.get(key) ?? seen)) first.set(key, before)
     }
   }
   return first
 }
 
-export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null, args: Args): Promise<string[]> {
+export async function writeOptions(app: App, instance: AppInstance, now: string | null, next: string | null, args: Args, note = () => {}): Promise<void> {
+  await ensureUntouched(app, instance.id, OPTIONS, now)
+  const sharing = await sharingOptions(app, instance)
+  const running = sharing.length ? await runningIds(app) : new Set<string>()
+  const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
+  if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
+  await writeText(app, instance.id, OPTIONS, now, next, args, note)
+  if (sharing.length) await sleep(app.win, APP_TAKES_OVER_MS)
+  showFiles(app, instance.id)
+}
+
+export async function changeOptions(app: App, instance: AppInstance, now: string | null, next: string | null, args: Args): Promise<string[]> {
   const { id } = instance
   await settleFiles(app, instance)
   const sharing = await sharingOptions(app, instance)
-  if (!sharing.length && (asked === null || (now === null && valuesOf(app, id)[FILE + OPTIONS]))) {
-    await changeText(app, instance, OPTIONS, now, asked === null ? null : withVersion(asked, now), args)
-    return []
-  }
-  const next = asked === null ? null : withVersion(asked, now)
-  const [before, after] = [linesOf(now), linesOf(next)]
-  const keys = changedKeys(before, after)
-  const first = await readFirst(app, instance, sharing, before, after, keys)
-  const shared = sharing.length > 0
-  await ensureClosed(app, instance)
-  await ensureUntouched(app, id, OPTIONS, now)
-  const running = shared ? await runningIds(app) : new Set<string>()
-  const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
-  if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
-  const kept = valuesOf(app, id)
-  const expects = keys.map((key) => [OPTION + key, expected(OPTION + key, kept[OPTION + key], before.get(key) ?? null, after.get(key) ?? null, { was: first.get(key), shared })])
-  let isSent = false
-  const settleOptions = async () => {
-    const text = await readText(app, id, OPTIONS, MOST_KEPT)
-    const lines = linesOf(text)
-    const own = new Set(keys.map((key) => OPTION + key))
-    const entries = (values: typeof kept, isOwn: boolean) => Object.entries(values).filter(([key]) => own.has(key) === isOwn)
-    writeValues(app, instance, text === now ? Object.fromEntries([...entries(valuesOf(app, id), false), ...entries(kept, true)]) : keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
-  }
+  const isShared = sharing.length > 0
+  const note = optionsNote(app, id, now)
+  const first = note ? carryOver(textsOf(note), now) : now
+  const { shared, pack } = note ?? {}
+  const [seen, own] = [linesOf(now), linesOf(first)]
+  const fresh = isShared ? changedKeys(seen, linesOf(next)).filter((key) => own.get(key) === seen.get(key)) : []
+  const firsts = await readFirst(app, instance, sharing, seen, linesOf(next), fresh)
+  const apart = new Map([...firsts].filter(([key, value]) => value !== (seen.get(key) ?? null)))
+  const was = apart.size ? setLines(first ?? withVersion('', null), apart) : first
+  const before = { was: first, left: now }
+  const rest = { ...((shared || isShared) && { shared: true }), ...(pack !== undefined && { pack }) }
+  let isNoted = false
   try {
-    await writeText(app, id, OPTIONS, now, next, args, () => {
-      writeValues(app, instance, { ...kept, ...Object.fromEntries(expects) })
-      isSent = true
+    await writeOptions(app, instance, now, next, args, () => {
+      writeOptionsNote(app, instance, { was, left: next, now: mark(next), before, ...rest })
+      isNoted = true
     })
-  } finally {
-    if (isSent) await settleOptions()
+  } catch (e) {
+    if (isNoted && (await readText(app, id, OPTIONS, MOST_KEPT)) === now) writeOptionsNote(app, instance, first === now ? null : { ...before, now: mark(now), ...rest })
+    throw e
   }
-  if (shared) void app.alone(OPTIONS_QUEUE, () => sleep(app.win, APP_TAKES_OVER_MS))
-  showFiles(app, id)
-  const noted = valuesOf(app, id)
-  return shared ? keys.filter((key) => noted[OPTION + key]?.was === null) : []
+  writeOptionsNote(app, instance, was === next ? null : { was, left: next, now: mark(next), ...rest })
+  const known = linesOf(was)
+  return isShared ? changedKeys(seen, linesOf(next)).filter((key) => !known.has(key)) : []
 }

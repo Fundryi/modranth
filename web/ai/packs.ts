@@ -2,6 +2,7 @@ import { Refusal, type Args } from './api.ts'
 import type { App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { findFile, PACK, type PackFile } from './files.ts'
+import { ensureInTime, timeLeft } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 import { changeValue, markBytes } from './kept.ts'
 
@@ -22,16 +23,20 @@ export async function readPackMark(app: App, id: string, path: string): Promise<
   return markBytes(await app.call<number[]>('file', { instanceId: id, path }))
 }
 
-async function loadBytes({ win }: App, url: string, size: number): Promise<Uint8Array> {
+async function loadBytes({ win }: App, url: string, size: number, args: Args): Promise<Uint8Array> {
   const stop = new AbortController()
+  const { signal } = args
+  const giveUp = () => stop.abort()
+  if (signal instanceof AbortSignal) signal.addEventListener('abort', giveUp)
   const parts: Array<Uint8Array<ArrayBuffer>> = []
   let length = 0
   let timer = 0
   const expectMore = () => {
     win.clearTimeout(timer)
-    timer = win.setTimeout(() => stop.abort(), QUIET_MS)
+    timer = win.setTimeout(giveUp, timeLeft(args, QUIET_MS) + 1)
   }
   try {
+    ensureInTime(args)
     expectMore()
     const response = await win.fetch(url, { credentials: 'omit', signal: stop.signal })
     const reader = response.ok ? response.body?.getReader() : undefined
@@ -42,15 +47,17 @@ async function loadBytes({ win }: App, url: string, size: number): Promise<Uint8
     }
     return new Uint8Array(await new Blob(parts).arrayBuffer())
   } catch (e) {
+    ensureInTime(args)
     throw stop.signal.aborted ? new Refusal('APP_ERROR', `Modrinth sent nothing for ${QUIET_MS / 1000} seconds, so the file was not added. Try again.`) : refusalOf(e)
   } finally {
     win.clearTimeout(timer)
+    if (signal instanceof AbortSignal) signal.removeEventListener('abort', giveUp)
     stop.abort()
   }
 }
 
-export async function loadPack(app: App, { url, size, hashes }: PackFile): Promise<Uint8Array> {
-  const bytes = await loadBytes(app, url, size)
+export async function loadPack(app: App, { url, size, hashes }: PackFile, args: Args): Promise<Uint8Array> {
+  const bytes = await loadBytes(app, url, size, args)
   const { subtle } = app.win.crypto as { subtle?: SubtleCrypto }
   const hash = subtle && [...new Uint8Array(await subtle.digest('SHA-512', new Uint8Array(bytes)))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
   if (bytes.length !== size || (hash && hashes?.sha512 && hash !== hashes.sha512)) throw new Refusal('APP_ERROR', 'The file did not arrive complete. Try again.')
