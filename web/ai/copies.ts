@@ -27,6 +27,8 @@ interface Seen {
   there: Set<string>
   links: string[]
   shared: string[]
+  unlinked: Array<{ one: Shared; isOn: boolean }>
+  hasLink: boolean
 }
 
 export interface Copies {
@@ -47,11 +49,12 @@ const FIRST = ['saves', 'config']
 const NOT_NEEDED = ['logs', 'crash-reports', 'backups']
 const APPS_OWN = /^(?:mods|resourcepacks|shaderpacks|datapacks)\/[^/]+\.(?:jar|zip)(?:\.disabled)?$/i
 const SHARED = [
-  { option: 'multiplayer_servers', file: 'servers.dat', name: 'the server list' },
-  { option: 'creative_hotbars', file: 'hotbar.nbt', name: 'the saved hotbars' },
-  { option: 'command_history', file: 'command_history.txt', name: 'the command history' },
-  { option: 'game_options', file: null, name: 'most settings of the game' },
+  { option: 'multiplayer_servers', file: 'servers.dat', name: 'the server list', click: 'Sync multiplayer servers' },
+  { option: 'creative_hotbars', file: 'hotbar.nbt', name: 'the saved hotbars', click: 'Sync saved creative hotbars' },
+  { option: 'command_history', file: 'command_history.txt', name: 'the command history', click: 'Sync command history' },
+  { option: 'game_options', file: null, name: 'most settings of the game', click: null },
 ] as const
+type Shared = (typeof SHARED)[number]
 const MOST_COMPARED = 20
 const LARGEST_COMPARED = 1024 * 1024
 const LOOK_MS = 1000
@@ -82,7 +85,36 @@ async function lookAt(app: App, instance: AppInstance): Promise<Seen> {
     there: new Set([...items.map((item) => plain(item.file_path)), ...all.flatMap(({ path, type }) => (type === 'file' || APPS_OWN.test(path) ? [path] : []))]),
     links: others.flatMap(({ path, type }) => (type === 'file' ? [] : [path])),
     shared: shared.map(({ name }) => name),
+    unlinked: SHARED.flatMap((one, i) => (top.some(({ name, type }) => name === one.file && type === 'file') ? [{ one, isOn: !!on[i] }] : [])),
+    hasLink: top.some(({ name, type }) => type !== 'file' && SHARED.some(({ file }) => file === name)),
   }
+}
+
+async function inTheWay(app: App, { id }: AppInstance, { unlinked, hasLink }: Seen): Promise<Seen['unlinked']> {
+  if (!unlinked.length || (app.api().facts.os === 'windows' && !hasLink)) return []
+  const { capabilities } = await app.call<{ capabilities: Array<{ option: string; supported: boolean }> }>('sharing', { instanceId: id })
+  return unlinked.filter(({ one }) => capabilities.some(({ option, supported }) => supported && option === one.option))
+}
+
+const needsClick = (files: Shared[], isOn = false) => new Refusal('REFUSED', `The app cannot copy this instance: it shares ${files.map(({ name }) => name).join(', ')} between instances, and this one has a file of its own (${files.map(({ file }) => file).join(', ')}). Nothing was changed. The user can change that in the settings of the instance, under Syncing: switch ${files.map(({ click }) => `"${click}"`).join(', ')} ${isOn ? 'off and on again' : 'on'}.`)
+
+async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: Args): Promise<void> {
+  const readPlain = async () => {
+    const top = await list(app, id, '')
+    return files.filter(({ file }) => top.some(({ name, type }) => name === file && type === 'file'))
+  }
+  await app.change('linkShared', { instanceId: id }, args)
+  for (const { file: path } of await readPlain()) {
+    const bytes = await app.call<number[]>('file', { instanceId: id, path })
+    await app.change('removeFile', { instanceId: id, path, recursive: false }, args)
+    try {
+      await app.change('linkShared', { instanceId: id }, { until: Infinity })
+    } finally {
+      if (!(await list(app, id, '')).some(({ name }) => name === path)) await app.change('writeFile', { instanceId: id, path, bytes, createOnly: true }, { until: Infinity })
+    }
+  }
+  const left = await readPlain()
+  if (left.length) throw needsClick(left, true)
 }
 
 export function keepCopies(app: App): Copies {
@@ -137,7 +169,16 @@ export function keepCopies(app: App): Copies {
     return work
   }
 
+  const ensureNoOwnFile = async (source: AppInstance, seen: Seen): Promise<Shared[]> => {
+    const files = await inTheWay(app, source, seen)
+    const own = files.filter(({ isOn }) => !isOn)
+    if (own.length) throw needsClick(own.map(({ one }) => one))
+    return files.map(({ one }) => one)
+  }
+
   const make = async (source: AppInstance, name: string, memory: number | null, args: Args, seen: Seen, isKept: boolean) => {
+    const files = await ensureNoOwnFile(source, seen)
+    if (files.length) await linkShared(app, source, files, args)
     const copyWith = (icon: { path: null; config: null } | null) => app.change<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } }, args)
     const job = await copyWith(null).catch((e) => {
       if (!/instance icon/i.test(refusalOf(e).message)) throw e
@@ -173,11 +214,14 @@ export function keepCopies(app: App): Copies {
     if (seen.links.length) throw new Refusal('REFUSED', `Before this the app copies the whole instance, and it leaves out links to other places: ${listed(seen.links)}. So there would be no way back, and nothing was changed. Only the user can do this, in the app.`)
     const known = read().find((one) => one.source === source.id && one.state === seen.state && !one.job)
     const made = known && (await isThere(known.id))
-    if (!known || made?.install_stage !== 'installed' || made.last_played || !(await isAsCopied(seen, source.id, known))) return { seen, copy: null }
-    const { there } = await lookAt(app, made)
-    const lacks = seen.files.filter((path) => !there.has(path))
-    if (lacks.length && known.why) throw noWayBack(known.why)
-    return { seen, copy: lacks.length ? null : known }
+    if (known && made?.install_stage === 'installed' && !made.last_played && (await isAsCopied(seen, source.id, known))) {
+      const { there } = await lookAt(app, made)
+      const lacks = seen.files.filter((path) => !there.has(path))
+      if (!lacks.length) return { seen, copy: known }
+      if (known.why) throw noWayBack(known.why)
+    }
+    await ensureNoOwnFile(source, seen)
+    return { seen, copy: null }
   }
 
   for (const copy of read()) if (copy.job) void follow(copy)

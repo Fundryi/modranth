@@ -26,7 +26,7 @@ export interface JobState {
 
 const LOOK_MS = 1000
 const SPARE_MS = 1000
-const SHARED_FILES = 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list between instances, and this one still has its own file. Make a new instance and add the mods there.'
+const SHARED_FILES = 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list between instances, and this one has a file of its own. The user can change that in the settings of the instance, under Syncing: switch on "Sync saved creative hotbars" and "Sync multiplayer servers".'
 
 const begun = new Map<string, string>()
 
