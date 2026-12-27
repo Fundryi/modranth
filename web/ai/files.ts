@@ -226,7 +226,7 @@ export async function writeOptions(app: App, instance: AppInstance, now: string 
   const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
   if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
   await writeText(app, instance.id, OPTIONS, now, next, args, note)
-  if (sharing.length) await sleep(app.win, APP_TAKES_OVER_MS)
+  if (sharing.length) void app.alone(OPTIONS_QUEUE, () => sleep(app.win, APP_TAKES_OVER_MS))
   showFiles(app, instance.id)
 }
 

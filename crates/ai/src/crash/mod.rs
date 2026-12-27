@@ -8,6 +8,7 @@ use std::cmp::Reverse;
 use serde::{Deserialize, Serialize};
 
 use crate::mod_files::{ModFiles, Newer};
+use crate::tools::quoted;
 use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;
@@ -393,7 +394,7 @@ fn look_behind(
                     hit.mods.is_empty()
                 }
                 Behind::Another(named) => {
-                    hit.values.insert("mod".to_owned(), named.name.clone());
+                    hit.values.insert("mod".to_owned(), quoted(&named.name));
                     cleared.extend(hit.mods.iter().cloned());
                     hit.noticed_in = std::mem::replace(&mut hit.mods, vec![named]);
                     true
@@ -429,7 +430,7 @@ fn notice(causes: &mut Vec<(Place, Cause)>, hidden: Vec<(Named, Proof)>) {
         cause.noticed_in.extend(names);
         return;
     }
-    let joined = joined(names.iter().map(|named| named.name.as_str()));
+    let joined = names_of(&names);
     let cause = Cause {
         id: "mixin-failed".to_owned(),
         what: format!(
@@ -571,9 +572,10 @@ fn turned_off(cause: &mut Cause, who: &Who) {
         .iter()
         .filter_map(|need| who.turned_off_by_id(&need.name))
         .filter(|named| {
-            !cause
-                .what
-                .contains(&format!("{}, and that mod is turned off", named.name))
+            !cause.what.contains(&format!(
+                "{}, and that mod is turned off",
+                quoted(&named.name)
+            ))
         })
         .collect();
     if !known.is_empty() {

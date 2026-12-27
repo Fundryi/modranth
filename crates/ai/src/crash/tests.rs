@@ -742,7 +742,9 @@ fn only_a_whole_look_says_that_a_class_is_in_no_mod_and_a_turned_off_mod_is_name
     let (id, needs, what) = read("org/green/plants/Fern", true, &[]);
     assert!(id == "missing-mod" && needs == 0 && !what.contains("turned off"));
     let (id, needs, what) = read("org/green/plants/Moss", true, &[]);
-    assert!(id == "missing-mod" && needs == 1 && what.contains("Moss, and that mod is turned off"));
+    assert!(
+        id == "missing-mod" && needs == 1 && what.contains("\"Moss\", and that mod is turned off")
+    );
 
     let fabric = jar(&[("fabric.mod.json", br#"{"id": "moss_lib"}"#)]);
     let neoforge = jar(&[(
