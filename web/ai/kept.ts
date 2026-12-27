@@ -177,13 +177,15 @@ export function expectValue(app: App, instance: AppInstance, key: string, curren
   }
 }
 
-export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {
-  const undo = expectValue(app, instance, key, current, next)
+export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: (note: () => void) => Promise<unknown>, look: () => Promise<T>): Promise<void> {
+  if (markOf(key, await look()) !== markOf(key, current)) throw new Refusal('REFUSED', 'It was changed by something else just now, so it was left as it is.')
+  let undo: (() => void) | null = null
   try {
-    if (markOf(key, await look()) !== markOf(key, current)) throw new Refusal('REFUSED', 'It was changed by something else just now, so it was left as it is.')
-    await work()
+    await work(() => {
+      undo = expectValue(app, instance, key, current, next)
+    })
   } catch (e) {
-    if (markOf(key, await look()) !== markOf(key, next)) undo()
+    if (undo && markOf(key, await look()) !== markOf(key, next)) (undo as () => void)()
     throw e
   }
   writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, await look()))

@@ -94,8 +94,6 @@ export async function readText(app: App, id: string, path: string, most = MOST_R
   return text
 }
 
-const removeFile = (app: App, id: string, path: string) => app.call('removeFile', { instanceId: id, path, recursive: false })
-const writeBytes = (app: App, id: string, path: string, bytes: Uint8Array, createOnly: boolean) => app.call('writeFile', { instanceId: id, path, bytes: Array.from(bytes), createOnly })
 
 async function ignoresCase(app: App, id: string, [top = '']: string[]): Promise<boolean> {
   const other = top === top.toUpperCase() ? top.toLowerCase() : top.toUpperCase()
@@ -151,21 +149,21 @@ export async function ownFiles(app: App, instance: AppInstance): Promise<string[
 
 const showFiles = (app: App, id: string) => app.api().refreshQuery(['instances', 'summary', id, 'files'])
 
-const writeText = (app: App, id: string, path: string, now: string | null, next: string | null) =>
-  next === null ? removeFile(app, id, path) : writeBytes(app, id, path, new TextEncoder().encode(next), now === null)
+const writeText = (app: App, id: string, path: string, now: string | null, next: string | null, args: Args, note: () => void) =>
+  next === null
+    ? app.change('removeFile', { instanceId: id, path, recursive: false }, args, note)
+    : app.change('writeFile', { instanceId: id, path, bytes: Array.from(new TextEncoder().encode(next)), createOnly: now === null }, args, note)
 
 async function ensureUntouched(app: App, id: string, path: string, now: string | null): Promise<void> {
   if ((await readText(app, id, path, MOST_KEPT)) !== now) throw new Refusal('NOT_READY', `"${path}" was changed just now, so nothing was written. Read it again.`)
 }
 
-export async function changeText(app: App, instance: AppInstance, asked: string, now: string | null, next: string | null, args: Args = {}): Promise<void> {
+export async function changeText(app: App, instance: AppInstance, asked: string, now: string | null, next: string | null, args: Args): Promise<void> {
   const { id } = instance
   await settleFiles(app, instance)
   const { path, key } = await locateKept(app, id, asked)
-  await ensureClosed(app, instance)
   await ensureUntouched(app, id, path, now)
-  ensureInTime(args)
-  await changeValue(app, instance, key, now, next, () => writeText(app, id, path, now, next), () => readText(app, id, path, MOST_KEPT))
+  await changeValue(app, instance, key, now, next, (note) => writeText(app, id, path, now, next, args, note), () => readText(app, id, path, MOST_KEPT))
   showFiles(app, id)
 }
 
@@ -193,7 +191,7 @@ async function readFirst(app: App, { id, game_version: version }: AppInstance, s
   return first
 }
 
-export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null, args: Args = {}): Promise<string[]> {
+export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null, args: Args): Promise<string[]> {
   const { id } = instance
   await settleFiles(app, instance)
   const sharing = await sharingOptions(app, instance)
@@ -211,18 +209,23 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   const running = shared ? await runningIds(app) : new Set<string>()
   const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
   if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
-  ensureInTime(args)
   const kept = valuesOf(app, id)
   const expects = keys.map((key) => [OPTION + key, expected(OPTION + key, kept[OPTION + key], before.get(key) ?? null, after.get(key) ?? null, { was: first.get(key), shared })])
-  writeValues(app, instance, { ...kept, ...Object.fromEntries(expects) })
-  try {
-    await writeText(app, id, OPTIONS, now, next)
-  } finally {
+  let isSent = false
+  const settleOptions = async () => {
     const text = await readText(app, id, OPTIONS, MOST_KEPT)
     const lines = linesOf(text)
     const own = new Set(keys.map((key) => OPTION + key))
     const entries = (values: typeof kept, isOwn: boolean) => Object.entries(values).filter(([key]) => own.has(key) === isOwn)
     writeValues(app, instance, text === now ? Object.fromEntries([...entries(valuesOf(app, id), false), ...entries(kept, true)]) : keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
+  }
+  try {
+    await writeText(app, id, OPTIONS, now, next, args, () => {
+      writeValues(app, instance, { ...kept, ...Object.fromEntries(expects) })
+      isSent = true
+    })
+  } finally {
+    if (isSent) await settleOptions()
   }
   if (shared) await sleep(app.win, APP_TAKES_OVER_MS)
   showFiles(app, id)
