@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Modranth - Modrinth App without ads, for free</title>
+<title>Modranth - Modrinth App without ads, plus an MCP server</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com/repos/Fundryi/modranth https://api.github.com/repos/Fundryi/modranth/releases https://raw.githubusercontent.com/Fundryi/modranth/main/CHANGELOG.md; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Modranth is a free add-on that removes the ads from the Modrinth App. It also adds 39 themes, quick search and a dependency graph. For Windows, Linux and macOS.">
+<meta name="description" content="Free add-on for the Modrinth App: no ads, 39 themes, and an MCP server, so your AI can find out why a modpack crashes. For Windows, Linux and macOS.">
 <link rel="canonical" href="https://modranth.fundryi.de/">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
@@ -14,7 +14,7 @@
 <meta property="og:site_name" content="Modranth">
 <meta property="og:url" content="https://modranth.fundryi.de/">
 <meta property="og:title" content="The Modrinth App without the ads, for free">
-<meta property="og:description" content="Modranth is a free add-on, not a fork. No payment, no subscription. You keep the Modrinth App you have, and every feature has its own switch.">
+<meta property="og:description" content="Modranth is a free add-on, not a fork. You keep the Modrinth App you have. It also has an MCP server, so your AI can find out why a modpack crashes.">
 <meta property="og:image" content="https://modranth.fundryi.de/images/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -54,14 +54,15 @@
       "@type": "SoftwareApplication",
       "@id": "https://modranth.fundryi.de/#app",
       "name": "Modranth",
-      "description": "A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads and adds themes, quick search and a dependency graph. Not made by Modrinth.",
+      "description": "A free add-on for the Modrinth App, the launcher for Minecraft mods. It removes the ads, adds themes, quick search and a dependency graph, and has an MCP server for AI programs. Not made by Modrinth.",
       "url": "https://modranth.fundryi.de/",
       "image": "https://modranth.fundryi.de/images/share.png",
       "screenshot": "https://modranth.fundryi.de/images/app.webp",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 11, Linux, macOS",
-      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Going back after an update", "Finds the mod that crashes", "Finds missing and conflicting mods", "Compares two instances", "Picture view in Discover", "Lets your AI program find out why the game crashes"],
+      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Going back after an update", "Finds the mod that crashes", "Finds missing and conflicting mods", "Compares two instances", "Picture view in Discover", "MCP server: lets your AI program find out why a modpack crashes, fix the mods and manage instances"],
       "softwareRequirements": "Modrinth App",
+      "softwareHelp": { "@type": "WebPage", "url": "https://modranth.fundryi.de/mcp/" },
       "downloadUrl": "https://github.com/Fundryi/modranth/releases/latest",
       "license": "https://www.gnu.org/licenses/agpl-3.0.html",
       "isAccessibleForFree": true,
@@ -81,7 +82,7 @@
     <span class="brand-name">Modranth</span>
   </a>
   <nav aria-label="Page">
-    <a href="#ai">AI helper</a>
+    <a href="#ai">AI &amp; MCP</a>
     <a href="#safe">Is it safe?</a>
     <a href="#install">Install</a>
     <a href="#changes">What changed</a>
@@ -172,7 +173,7 @@
   </div>
 
   <div class="under pane">
-    <p>Modranth has 36 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod’s code. For your instances: a version check, a way back after an update, a check for missing mods, a finder for the mod that crashes, and a comparison of two instances. In Discover, large pictures instead of the list.</p>
+    <p>Modranth has 36 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod’s code. For your instances: a version check, a way back after an update, a check for missing mods, a finder for the mod that crashes, and a comparison of two instances. And <a href="/mcp/">an MCP server</a>, so your AI can help with all of that. In Discover, large pictures instead of the list.</p>
     <p>The app here is a copy, drawn for this page (<a href="NOTICE.txt">credits</a>). Nothing you flip changes your computer. The real one is in <a href="demo.mp4">this film</a>, 18 seconds without sound. The extras and the color themes are based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze, a browser extension for the Modrinth website. Thank you for it.</p>
   </div>
 </div></section>
@@ -191,38 +192,40 @@
   </div>
 </div></section>
 
-<section class="band open ai" id="ai" data-scene="deep"><div class="frame"><div class="pane ai-pane">
-  <div class="ai-say">
-    <h2>When the game crashes, ask your AI</h2>
-    <p>An AI program on your computer can find out why your game crashes, start it and fix the mods.</p>
-    <ul class="ai-points">
-      <li><b>Works with the AI you have</b>Claude, Codex, Cursor, VS Code and others that speak MCP.</li>
-      <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
-      <li><b>The app asks first</b>And one click puts the mods back as they were.</li>
-    </ul>
-  </div>
-  <div class="ai-play">
-    <div class="ai-chat">
-      <div class="ai-bar"><b>Your AI</b><button type="button" class="ai-again">Play</button></div>
-      <p class="ai-me" data-when="0"><span class="sr">You: </span>My game keeps crashing.</p>
-      <p class="ai-it" data-when="800"><span class="sr">The AI: </span>I’ll start Lantern Valley and watch it.</p>
-      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. Then it may start and stop the game there and turn on, turn off, add, update and remove mods, until you close the app. You click “Allow until the app closes”.</p>
-      <p class="ai-did" data-when="3300">Started. It crashed after 9 seconds.</p>
-      <p class="ai-it" data-when="4200"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
-      <p class="ai-did" data-when="5900">Candle Lib added. Started again.</p>
-      <p class="ai-it" data-when="6700"><span class="sr">The AI: </span>It runs now.</p>
-      <p class="ai-type" aria-hidden="true">Write to your AI</p>
-    </div>
-    <div class="ai-app" aria-hidden="true">
-      <div class="ai-ask" data-when="1500">
-        <small>Modranth: AI helper</small>
-        <b>An AI wants to start and change "Lantern Valley".</b>
-        <p>Then it may start and stop the game there and turn on, turn off, add, update and remove mods, until you close the app.</p>
-        <div><span>Allow until the app closes</span><span>Don't allow</span></div>
+<section class="band open ai" id="ai" data-scene="deep"><div class="sec frame">
+  <div class="pane ai-pane">
+    <h2>Let your AI fix your modpack</h2>
+    <p class="ai-lead">Modranth has an MCP server for the Modrinth App. With it, the AI program on your computer can find out why a modpack crashes, fix the mods and start the game to test it.</p>
+    <div class="ai-play">
+      <div class="ai-chat">
+        <div class="ai-bar"><b>Your AI</b><button type="button" class="ai-again">Play</button></div>
+        <p class="ai-me" data-when="0"><span class="sr">You: </span>My game keeps crashing.</p>
+        <p class="ai-it" data-when="800"><span class="sr">The AI: </span>I’ll start Lantern Valley and watch it.</p>
+        <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs. You click “Allow until the app closes”.</p>
+        <p class="ai-did" data-when="3300">Started. It crashed after 9 seconds.</p>
+        <p class="ai-it" data-when="4200"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
+        <p class="ai-did" data-when="5900">Candle Lib added. Started again.</p>
+        <p class="ai-it" data-when="6700"><span class="sr">The AI: </span>It runs now.</p>
+        <p class="ai-type" aria-hidden="true">Write to your AI</p>
+      </div>
+      <div class="ai-app" aria-hidden="true">
+        <div class="ai-ask" data-when="1500">
+          <small>Modranth: AI helper</small>
+          <b>An AI wants to start and change "Lantern Valley".</b>
+          <p>Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs.</p>
+          <div><span>Allow until the app closes</span><span>Don't allow</span></div>
+        </div>
       </div>
     </div>
+    <ul class="ai-points">
+      <li><b>Works with the AI you have</b>Claude, Codex, Cursor, VS Code and others that speak MCP.</li>
+      <li><b>Not only for crashes</b>It finds mods, installs modpacks, makes instances and changes settings.</li>
+      <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
+      <li><b>The app asks first</b>And you can put mods and settings back as they were.</li>
+    </ul>
+    <p class="ai-more"><a href="/mcp/">What the MCP server can do, and how to connect it</a></p>
   </div>
-</div></div></section>
+</div></section>
 
 <section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
   <div class="left"><h2>Is Modranth safe?</h2><div class="art"></div></div>
@@ -398,6 +401,8 @@
     <details><summary>How do I remove the ads from the Modrinth App?</summary><p>Install Modranth and pick Default. The next time the app opens, the ads are gone and the sidebar uses the space. Modrinth’s own paid plan, Modrinth+, removes them too.</p></details>
     <details><summary>Can I change the theme of the Modrinth App?</summary><p>With Modranth, yes. It has 39 themes, among them Nord, Dracula, Gruvbox, Catppuccin and Cherry Grove, and you can pick your own accent color.</p></details>
     <details><summary>Do I need another launcher?</summary><p>No. Modranth works inside the Modrinth App you already have. Your account, your instances and the app’s updates stay.</p></details>
+    <details><summary>Can an AI find out why my modpack crashes?</summary><p>Yes. Switch on the AI helper in Modranth and connect your AI program. It reads the logs, names the cause and can fix the mods and test the game. In a test with 38 crashes it had never seen, the crash reader named the right cause first in 30.</p></details>
+    <details><summary>Is there an MCP server for Modrinth?</summary><p>Modranth has one for the Modrinth App. It is free and not made by Modrinth. <a href="/mcp/">How to connect it</a>.</p></details>
     <details><summary>What happens when the Modrinth App updates?</summary><p>Modranth checks the new version at the next start and carries on. If the update changed something a feature needs, only that feature switches off, and Modranth tells you.</p></details>
     <details><summary>How do I get rid of Modranth?</summary><p>Open Modranth from the Start menu, the app menu on Linux, or Applications on macOS, and click Uninstall. On a Mac, move Modranth to the Trash after that. Turn off keeps it installed, but the app starts without it.</p></details>
     <details><summary>Does the AI helper send my data anywhere?</summary><p>Modranth sends nothing. The AI program you connect sees the names of your instances and mods and the game’s logs, in which your name and login data are replaced. What that program does with them is up to it. It never sees your accounts, and the helper is off until you switch it on.</p></details>
@@ -430,7 +435,7 @@
   <ul>
     <li><a href="https://github.com/Fundryi/modranth">Source</a></li>
     <li><a href="https://github.com/Fundryi/modranth/releases">Releases</a></li>
-    <li><a href="#ai">AI helper</a></li>
+    <li><a href="/mcp/">MCP server</a></li>
     <li><a href="#changes">Changelog</a></li>
     <li><a href="https://github.com/Fundryi/modranth/issues">Issues</a></li>
     <li><a href="https://github.com/Fundryi/modranth/blob/main/LICENSE">License</a></li>

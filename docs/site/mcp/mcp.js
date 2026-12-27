@@ -42,6 +42,25 @@
 
   if (!root.classList.contains('phone')) document.querySelector(`.last-get [data-os="${root.dataset.os}"]`)?.classList.add('mine')
 
+  const cave = document.querySelector('.m-world')
+  const load = (name) => new Promise((done, failed) => {
+    const script = document.createElement('script')
+    script.src = `../world/${name}.js`
+    script.onload = done
+    script.onerror = failed
+    document.head.append(script)
+  })
+  const wake = async () => {
+    await load('world')
+    await load('deep')
+    const world = window.createWorld()
+    world.mount(cave, 'gate')
+    world.keepClear(all('.m-chat, .m-app'))
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) root.classList.add('still')
+  else if (document.readyState === 'complete') wake().catch(() => {})
+  else addEventListener('load', () => wake().catch(() => {}), { once: true })
+
   const scene = document.querySelector('.m-scene')
   const ask = scene.querySelector('.m-ask')
   const allow = ask.querySelector('span')
