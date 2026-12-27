@@ -1,6 +1,6 @@
 import { fittingVersions, loadersOf } from '../modules/shared/add.ts'
 import { loadVersions, type Item, type Version } from '../modules/shared/content.ts'
-import { loadNeeds } from '../modules/shared/needs.ts'
+import { clashes, has, loadNeeds, type Need } from '../modules/shared/needs.ts'
 import { Refusal } from './api.ts'
 import type { App } from './app.ts'
 import { packPath, packSize, type PackFile } from './files.ts'
@@ -87,6 +87,8 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   const blocked: Blocked[] = []
   const will = new Map<Listed, boolean>()
   const coming = new Set<string>()
+  const newer = new Map<Listed, string>()
+  const byFile = new Map(items.map((item) => [fileOf(item.file_path), item]))
   const active = (item: Listed) => will.get(item) ?? item.enabled
   const fits = (version: Version, type: string) => version.game_versions.includes(target.gameVersion) && version.loaders.some((loader) => loadersOf(type, target.loader).includes(loader))
   const versionFor = async (id: string, project: string, type: string): Promise<Version | string> => {
@@ -96,9 +98,13 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   }
 
   let needsUnknown = false
+  const read = new Map<string, Need[]>()
   const needsOf = async (versions: string[]) => {
+    const unread = versions.filter((id) => !read.has(id))
     try {
-      return await loadNeeds(api, versions.map((id) => ({ version: { id } }) as Item))
+      const { needs } = unread.length ? await loadNeeds(api, unread.map((id) => ({ version: { id } }) as Item)) : { needs: read }
+      for (const id of unread) read.set(id, needs.get(id) ?? [])
+      return read
     } catch {
       needsUnknown = true
       return null
@@ -107,20 +113,17 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
 
   const clashOf = async (project: string, version: string, self?: Listed): Promise<string | null> => {
     const others = [
-      ...items.filter((item) => item !== self && active(item) && item.project && item.project.id !== project).map((item) => ({ name: nameOf(item), project: item.project?.id ?? '', version: steps.find((step) => step.item === item && step.version)?.version?.id ?? item.version?.id ?? '' })),
+      ...items.filter((item) => item !== self && active(item) && item.project && item.project.id !== project).map((item) => ({ name: nameOf(item), project: item.project?.id ?? '', version: newer.get(item) ?? item.version?.id ?? '' })),
       ...steps.flatMap((step) => (step.do === 'add' && step.project && step.version ? [{ name: step.name, project: step.project, version: step.version.id }] : [])),
     ]
     const known = await needsOf([version, ...others.flatMap((other) => other.version || [])])
-    const says = (from: string, about: { project: string; version: string }) => {
-      const declared = (known?.needs.get(from) ?? []).filter((need) => need.project === about.project)
-      return declared.some((need) => need.type === 'incompatible' && (!need.version || need.version === about.version)) && declared.every((need) => need.type === 'incompatible')
-    }
+    const says = (from: string, about: { project: string; version: string }) => clashes(known?.get(from) ?? [], about.project, about.version)
     const found = others.find((other) => says(version, other) || says(other.version, { project, version }))
     return found ? `It does not work with ${found.name}, as one of the two declares on Modrinth. Turn ${found.name} off first or in the same list.` : null
   }
 
   const change = async (wish: Wish): Promise<string | null> => {
-    const item = items.find((one) => fileOf(one.file_path) === fileOf(wish.file ?? ''))
+    const item = byFile.get(fileOf(wish.file ?? ''))
     if (!item) return 'This file is not in the instance.'
     const why = lockedWhy(instance, item, wish.do)
     if (why) return why
@@ -149,6 +152,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       if (typeof version === 'string') return version
       const clash = active(item) ? await clashOf(item.project?.id ?? '', version.id, item) : null
       if (clash && !(await clashOf(item.project?.id ?? '', item.version?.id ?? '', item))) return clash
+      newer.set(item, version.id)
       steps.push({ ...step, to: version.version_number, version })
     }
     return null
@@ -199,9 +203,14 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   }
 
   const asked = wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates() : [one]))
+  const wanted = asked.flatMap((wish) => (wish.do === 'update' ? (wish.version ?? byFile.get(fileOf(wish.file ?? ''))?.update_version_id ?? []) : []))
+  if (wanted.length > 1) {
+    await loadVersions(api, wanted)
+    await needsOf([...wanted, ...items.flatMap((item) => item.version?.id ?? [])])
+  }
   const place = ({ do: act }: Wish) => (act === 'add' ? 2 : act === 'update' ? 1 : 0)
   for (const wish of asked.sort((a, b) => place(a) - place(b))) {
-    const name = items.find((one) => fileOf(one.file_path) === fileOf(wish.file ?? ''))
+    const name = byFile.get(fileOf(wish.file ?? ''))
     const why = await (wish.do === 'add' ? add(wish) : change(wish))
     if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? ''), why })
   }
@@ -218,11 +227,11 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const next: typeof front = []
     const absent = new Map<string, string>()
     for (const { version, name, update, runs } of front) {
-      for (const { project, type } of known.needs.get(version) ?? []) {
+      for (const { project, type } of known.get(version) ?? []) {
         if (type !== 'required') continue
         needed.add(project)
         if (coming.has(project) || absent.has(project)) continue
-        const found = items.filter((item) => known.has(item, project))
+        const found = items.filter((item) => has(item, project))
         const appAdds = update && instance.loader !== 'quilt' && !found.some((item) => item.project?.id === project)
         if (!found.length || appAdds) {
           absent.set(project, name)
@@ -242,6 +251,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       const projects = new Map((await api.publicApi.getMany<Project>('/v2/projects', ids)).map((project) => [project.id, project]))
       const kind = (project: string) => projects.get(project)?.project_type ?? 'mod'
       const versions = await fittingVersions(api, ids.map((project) => ({ project, type: kind(project) })), target)
+      await needsOf([...versions.values()].map(({ id }) => id))
       for (const [project, parent] of absent) {
         const version = versions.get(project)
         const name = projects.get(project)?.title ?? project
@@ -263,7 +273,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const left = items.filter(active)
     const known = await needsOf(left.flatMap((item) => item.version?.id ?? []))
     for (const step of going) {
-      const users = left.filter((item) => known?.needs.get(item.version?.id ?? '')?.some(({ project, type }) => type === 'required' && !!step.item && known.has(step.item, project) && !left.some((other) => known.has(other, project))))
+      const users = left.filter((item) => known?.get(item.version?.id ?? '')?.some(({ project, type }) => type === 'required' && !!step.item && has(step.item, project) && !left.some((other) => has(other, project))))
       if (users.length) step.because = `Still turned on and will not start without it: ${listNames(users)}.`
     }
   }

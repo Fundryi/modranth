@@ -1,10 +1,10 @@
 import { loadersOf } from '../modules/shared/add.ts'
 import { loaderName } from '../modules/shared/content.ts'
-import { loadNeeds } from '../modules/shared/needs.ts'
+import { clashes, LOADER_APIS, loadNeeds } from '../modules/shared/needs.ts'
 import type { Hand } from './api.ts'
 import type { App } from './app.ts'
 import { nameOf, readInstance, readItems, type Listed } from './instances.ts'
-import { typeOf, type Project } from './plan.ts'
+import type { Project } from './plan.ts'
 
 interface Missing {
   name: string
@@ -27,15 +27,16 @@ export const checkHands = (app: App): Record<string, Hand> => ({
     const mods = on.filter((item) => item.project_type === 'mod')
     const known = mods.filter((item) => item.project && item.version)
     const { needs, versions, has } = await loadNeeds(app.api(), items)
+    const isRead = (item: Listed) => !!item.project && versions.has(item.version?.id ?? '')
     const needsOf = (item: Listed) => needs.get(item.version?.id ?? '') ?? []
 
     const loaders = loadersOf('mod', instance.loader)
-    const wrong = on.flatMap((item) => {
+    const wrong = mods.flatMap((item) => {
       const version = versions.get(item.version?.id ?? '')
       if (!version) return []
       const misfits = [
         ...(version.game_versions.includes(instance.game_version) ? [] : [`Minecraft ${version.game_versions.slice(-3).join(', ')}, not ${instance.game_version}`]),
-        ...(typeOf(item) !== 'mod' || version.loaders.some((loader) => loaders.includes(loader)) ? [] : [`${version.loaders.map(loaderName).join(', ')}, not ${loaderName(instance.loader)}`]),
+        ...(version.loaders.some((loader) => loaders.includes(loader)) ? [] : [`${version.loaders.map(loaderName).join(', ')}, not ${loaderName(instance.loader)}`]),
       ]
       return misfits.length ? [{ name: nameOf(item), file: item.file_path, why: `This version is made for ${misfits.join(' and for ')}.` }] : []
     })
@@ -60,20 +61,21 @@ export const checkHands = (app: App): Record<string, Hand> => ({
       const twin = known.slice(i + 1).find((one) => one.project?.id === item.project?.id)
       if (twin) conflicts.set(`twice ${item.project?.id}`, { a: item.file_path, b: twin.file_path, why: `${nameOf(item)} is there twice.` })
       for (const need of needsOf(item)) {
-        if (need.type !== 'incompatible' || needsOf(item).some((one) => one.project === need.project && one.type !== 'incompatible')) continue
-        const other = known.find((one) => one !== item && one.project?.id === need.project && (!need.version || one.version?.id === need.version))
+        const other = need.type === 'incompatible' && known.find((one) => one !== item && one.project?.id === need.project && clashes(needsOf(item), need.project, one.version?.id))
         const key = [item.project?.id, need.project].sort().join(' ')
         if (other && !conflicts.has(key)) conflicts.set(key, { a: nameOf(item), b: nameOf(other), why: `${nameOf(item)} says that it does not work with ${nameOf(other)}.` })
       }
     }
 
     const isUsed = (library: Listed) => items.some((item) => item !== library && needsOf(item).some(({ project, type }) => type !== 'incompatible' && has(library, project)))
+    const isTellable = items.every((item) => item.project_type !== 'mod' || isRead(item))
+    const isLeft = (item: Listed) => isLibrary(item) && !item.fromPack && !LOADER_APIS.includes(item.project?.id ?? '') && !isUsed(item)
     return {
       missing: [...absent.values()],
       conflicts: [...conflicts.values()],
       wrong,
-      leftover: known.filter((item) => isLibrary(item) && !isUsed(item)).map((item) => ({ name: nameOf(item), file: item.file_path })),
-      unknown: mods.length - known.length,
+      leftover: isTellable ? known.filter(isLeft).map((item) => ({ name: nameOf(item), file: item.file_path })) : null,
+      unknown: mods.filter((item) => !isRead(item)).length,
     }
   },
 })

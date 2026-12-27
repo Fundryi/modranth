@@ -24,6 +24,7 @@ const COMPUTER_ITSELF = '{COMPUTER_NAME}'
 const PLAYER_NAME = '{MINECRAFT_USERNAME}'
 const PLAYER_ID = '{MINECRAFT_UUID}'
 const TOKEN = '{MINECRAFT_ACCESS_TOKEN}'
+const SERVER = '{SERVER_ADDRESS}'
 const OPEN_ADDRESS = /^(?:127\.|0\.0\.0\.0$|1\.[01]\.[01]\.1$|8\.8\.[84]\.[84]$)/
 
 const escaped = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
@@ -52,6 +53,7 @@ export function redact(text: string, whole: string): string {
     .replace(/eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)*/g, TOKEN)
     .replace(/\(Session ID is token:[^:\r\n]+:[^)\r\n]+\)/g, `(Session ID is token:${TOKEN}:${PLAYER_ID})`)
     .replace(/(--accessToken["']?[ ,=]+["']?)[^\s"',\]]+/g, `$1${TOKEN}`)
+    .replace(/(--(?:quickPlayMultiplayer|server)["']?[ ,=]+["']?)[^\s"',\]]+/g, `$1${SERVER}`)
     .replace(/(accessToken["']?\s*[:=]\s*["']?)(?!\{)[^\s"',\]}]+/gi, `$1${TOKEN}`)
     .replace(/("authToken"\s*:\s*")[^"]+/g, '$1{AUTH_TOKEN}')
     .replace(/("refreshToken"\s*:\s*")[^"]+/g, '$1{REFRESH_TOKEN}')

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { jsonError } from '../../ai/json.ts'
+import { hideSecrets } from '../../ai/secrets.ts'
+
+const HIDDEN = '{REDACTED}'
+const cases: Array<[string, string]> = [
+  ['a.toml', 'botToken = "S1"\ntokens = ["S1", "S2"]\n[discord.token]\nvalue = "S1"\n[other]\nvalue = "ok"\napi_key = \'S1\' # note\nsecret = """\nS1\nS2"""\n'],
+  ['a.json', '{"password": "S1\\"S2", "name": "ok", "credentials": {"user": "S1", "port": 5, "list": ["S1", "S2"]}, "Bot Token":\n  "S1"}'],
+  ['a.json', '{"url": "mysql://root:S1@db/x?password=S1", "text": "{\\"token\\":\\"S1\\"}", "ok": 1}'],
+  ['a.properties', 'rcon.password=S1 S2, and "S1" # S2\nmysqlPass=S1\nmotd=ok\naccess token: S1\npassword=12345\n'],
+  ['a.yaml', 'secret: |\n  S1\n  S2: S1\nok: 1\nauth:\n  tokens:\n  - S1\n  - "S2"\n  mode: ok\npassword: S1 # note\n# token: S1\n'],
+  ['a.cfg', 'general {\n    S:"Bot Token"=S1 S2\n    S:apiKeys <\n        S1\n        S2\n     >\n    B:ok=true\n}\n'],
+  ['a.xml', '<config><password>S1</password><entry key="token">S1</entry><name>ok</name></config>'],
+  ['a.js', 'const token = "S1", name = "ok"\nconst secrets = { a: `S1`, b: \'S2\' }\n'],
+  ['a.txt', 'https://discord.com/api/webhooks/1/S1 ok\nAuthorization: Bearer S1S1S1S1S1S1S1S1\nPEM\nS1\nS2\n-----END PRIVATE KEY-----\n'.replace('PEM', ['-----BEGIN', 'PRIVATE', 'KEY-----'].join(' '))],
+]
+
+test('passwords, tokens, keys and webhooks of settings files are replaced, line by line', () => {
+  for (const [file, pattern] of cases) {
+    const text = pattern.replaceAll('S1', 'hunter7secretvalue').replaceAll('S2', 'x9y8z7w6v5')
+    const shown = hideSecrets(text, file)
+    assert.doesNotMatch(shown, /hunter7|x9y8/, `${file}: ${shown}`)
+    assert.match(shown, /ok/, file)
+    assert.equal(shown.split('\n').length, text.split('\n').length, file)
+    assert.equal(hideSecrets(shown, file), shown, file)
+  }
+  assert.equal(hideSecrets('password = "abc"\nurl = "https://discord.com/api/webhooks/1/abc"\n', 'a.toml'), `password = "${HIDDEN}"\nurl = "{DISCORD_WEBHOOK}"\n`)
+})
+
+test('normal settings stay readable', () => {
+  const normal: Array<[string, string]> = [
+    ['a.toml', 'keybind = "key.keyboard.r"\ntokenRadius = 5\npasswordless = true\ntokenItem = "mod:gold_token_2"\nmaxTokens = 4096\nsecretDoors = ["minecraft:stone", "minecraft:dirt"]\nshowPassword = false\ntoken = ""\n[passes]\nrenderPass = "translucent"\nmode = 1 # the token: see the wiki\n'],
+    ['options.txt', 'key_key.attack:key.mouse.left\nkey_key.voice.secret:key.keyboard.p\nfov:0.5\n'],
+    ['a.json', '{"monkey": "x1", "tokenizer": "bpe2", "secret": null, "keys": ["a1", "b2"], "tokenRadius": 5}'],
+    ['a.yml', '# The password: it is asked for when a player joins\n# tokens:\n  name: r2\npassword-required: true\nkeyboard:\n  key: r2\n'],
+    ['a.js', 'function getToken() {\n  return player.name + "x1"\n}\nItems.token => { event.add("minecraft:stone") }\n'],
+  ]
+  for (const [file, text] of normal) assert.equal(hideSecrets(text, file), text)
+})
+
+test('the line of a fault in deeply nested JSON is found without an overflow', () => {
+  assert.equal(jsonError('{\n"a": [1, 2\n}'), 3)
+  assert.equal(typeof jsonError('['.repeat(250_000)), 'number')
+  assert.equal(jsonError(`${'['.repeat(300)}${']'.repeat(300)}`), null)
+})

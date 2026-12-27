@@ -22,12 +22,23 @@ const KNOWN_CHARS = 256 * 1024
 const LAST_LINE = /# Process exited with status: /
 const RAW_LINES = /\s*Last output:\r?\n/
 
+const ADDRESS = '{SERVER_ADDRESS}'
+const SPECIAL = /[\\^$.*+?()[\]{}|]/g
+
 const secondsNow = () => Math.floor(Date.now() / 1000)
 
 export function gameHands(app: App): Record<string, Hand> {
   const runs = new Map<string, Run>()
   const known = new Map<string, string>()
   const lookedAt = new Map<string, number>()
+  const addresses = new Map<string, RegExp>()
+
+  const keepAddress = (id: string, { args: { address } }: Play) => {
+    if (typeof address !== 'string') return
+    const host = address.replace(/:\d+$/, '')
+    addresses.set(id, new RegExp(`(?<![\\w-])${host.replace(SPECIAL, '\\$&')}(?::\\d+)?(?![\\w-])`, 'gi'))
+  }
+  const withoutAddress = (id: string, text: string) => text.replace(addresses.get(id) ?? /(?!)/, ADDRESS)
 
   const processesOf = async (id: string): Promise<Process[]> => (await processes(app)).filter((process) => process.instance_id === id)
 
@@ -39,7 +50,7 @@ export function gameHands(app: App): Record<string, Hand> {
     const { text } = shorten(output)
     const whole = ((from && !fresh ? known.get(id) ?? '' : '') + output).slice(0, KNOWN_CHARS)
     known.set(id, whole)
-    return { from: cursor, lines: redact(text, `${whole}\n${output}`).split(/\r?\n/).filter((line) => line) }
+    return { from: cursor, lines: withoutAddress(id, redact(text, `${whole}\n${output}`)).split(/\r?\n/).filter((line) => line) }
   }
 
   const isLogSince = async (id: string, second: number): Promise<boolean> => {
@@ -49,7 +60,7 @@ export function gameHands(app: App): Record<string, Hand> {
 
   const failure = async (id: string, e: unknown, since: number): Promise<NonNullable<Run['failed']>> => {
     const { code, message } = refusalOf(e)
-    const [head = '', raw] = message.split(RAW_LINES)
+    const [head = '', raw] = withoutAddress(id, message).split(RAW_LINES)
     const log = await isLogSince(id, since)
     const lines = raw !== undefined && log ? await look(id, 0).then(({ lines }) => lines.slice(-FAILED_LINES), () => []) : []
     return { why: new Refusal(code, [head, ...lines].join('\n')), log, after: secondsNow() + 1 }
@@ -59,6 +70,7 @@ export function gameHands(app: App): Record<string, Hand> {
     const run: Run = { uuid: null, at: new Date().toISOString(), failed: null, closed: false }
     const since = secondsNow()
     runs.set(id, run)
+    keepAddress(id, play)
     app.starting.add(id)
     const started = app.call<Process>(play.command, play.args).then(
       (process) => {

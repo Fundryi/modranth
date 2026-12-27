@@ -205,9 +205,15 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
             "manage_mods: add what is missing by its project, or turn it on if off names its file; update or turn off the others.",
         )
     });
+    let unused = if data["leftover"].is_null() {
+        "whether a library is unused cannot be told, because Modrinth does not know every mod here"
+            .to_owned()
+    } else {
+        format!("{leftover} not needed by any mod")
+    };
     Ok(Answer {
         say: format!(
-            "{missing} missing, {}, {wrong} for another Minecraft or loader, {leftover} not needed by any mod.",
+            "{missing} missing, {}, {wrong} for another Minecraft or loader, {unused}.",
             count(conflicts, "conflict")
         ),
         data,
@@ -224,6 +230,7 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
                 .iter()
                 .find_map(|key| entry[key].as_str())
                 .unwrap_or_default()
+                .trim_end_matches(".disabled")
                 .to_owned();
             entries.entry(key).or_default()[side] = Some(entry);
         }
@@ -448,10 +455,15 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     if query.is_some() == project.is_some() {
         return Err(bad("Name one of query, project and version.".to_owned()));
     }
-    let instance = match call.text("instance") {
+    let mut instance = match call.text("instance") {
         Some(_) => call.instance()?,
-        None => json!({"minecraft": call.text("minecraft"), "loader": call.text("loader")}),
+        None => json!({}),
     };
+    for key in ["minecraft", "loader"] {
+        if let Some(wanted) = call.text(key) {
+            instance[key] = json!(wanted);
+        }
+    }
     let fitting: String = [(" for Minecraft ", "minecraft"), (" with ", "loader")]
         .iter()
         .filter(|(_, key)| instance[key].is_string())
@@ -459,7 +471,7 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
         .collect();
     let limit = call.number("limit").unwrap_or(5);
     if let Some(project) = project {
-        return page(call, project, &instance["id"], &fitting, limit);
+        return page(call, project, &instance, &fitting, limit);
     }
     let kind = call.text("type").unwrap_or("mod");
     let mut with = json!({
@@ -494,13 +506,20 @@ fn page(
     let mut data = call.ask("project", json!({"project": project}))?;
     data["text"] = json!(short(text(&data, "text"), PAGE_LIMIT));
     let name = text(&data, "name").to_owned();
-    if instance.is_null() {
+    if fitting.is_empty() {
         return Ok(Answer {
             say: format!("The page of {name}."),
             data,
         });
     }
-    let mut answer = call.ask("versions", json!({"id": instance, "project": project}))?;
+    let mut with = json!({
+        "id": instance["id"],
+        "project": project,
+        "minecraft": instance["minecraft"],
+        "loader": instance["loader"],
+    });
+    drop_empty(&mut with);
+    let mut answer = call.ask("versions", with)?;
     let mut versions = list(&mut answer, "versions");
     let say = format!(
         "The page of {name}. {}{fitting}, newest first.",

@@ -54,7 +54,8 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       const known = locate(entries, now)
       const along = step.do === 'update' ? now.filter((mod) => !known.includes(mod) && needed.has(mod.project ?? '') && !mods.some(({ file }) => file === mod.file)) : []
       write(app, instance, [...entries, ...along.map((mod) => ({ was: null, now: mod }))])
-      const there = wanted && now.findIndex((mod) => isSame(mod, wanted))
+      const isLeft = !wanted && now.some((mod) => isSame(mod, target))
+      const there = wanted ? now.findIndex((mod) => isSame(mod, wanted)) : isLeft ? -1 : null
       if (there === null || there >= 0) made.push({ ...show(step), file: there === null ? step.file : (after[there]?.file_path ?? step.file), to: there === null ? null : (now[there]?.version ?? null) })
       if (step.item && there !== null && now[there]) moved.set(step.item, now[there])
       for (const mod of along) made.push({ do: 'add', name: mod.name, file: after[now.indexOf(mod)]?.file_path ?? null, from: null, to: mod.version, because: `The app added it with ${step.name}, which needs it.` })

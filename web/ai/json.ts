@@ -1,5 +1,6 @@
 const STRING = /"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y
 const PLAIN = /true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y
+const DEEPEST = 512
 const SPACE = /[ \t\r\n]*/y
 
 export function jsonError(source: string): number | null {
@@ -9,6 +10,7 @@ export function jsonError(source: string): number | null {
     return null
   } catch {}
   let at = 0
+  let depth = 0
   const take = (pattern: RegExp): boolean => {
     pattern.lastIndex = at
     const found = pattern.exec(text)
@@ -21,10 +23,15 @@ export function jsonError(source: string): number | null {
     at++
     return true
   }
+  const closed = () => {
+    depth--
+    return true
+  }
   const list = (end: string, entry: () => boolean): boolean => {
-    if (sign(end)) return true
+    if (++depth > DEEPEST) return false
+    if (sign(end)) return closed()
     while (entry()) {
-      if (sign(end)) return true
+      if (sign(end)) return closed()
       if (!sign(',')) return false
     }
     return false

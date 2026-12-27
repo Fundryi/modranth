@@ -15,11 +15,19 @@ export interface Needs {
 }
 
 const FABRIC_API = 'P7dR8mSH'
+export const LOADER_APIS = [FABRIC_API, 'qvIfYCYJ', 'Aqlf1Shp']
 const STANDS_FOR: Record<string, string[]> = {
   qvIfYCYJ: [FABRIC_API],
   Aqlf1Shp: [FABRIC_API],
   lwVhp9o5: ['Ha28R6CL'],
   sk9rgfiA: ['AANobbMI'],
+}
+
+export const has = (item: Item, project: string): boolean => !!item.project && (item.project.id === project || !!STANDS_FOR[item.project.id]?.includes(project))
+
+export const clashes = (needs: Need[], project: string, version: string | undefined): boolean => {
+  const about = needs.filter((need) => need.project === project)
+  return about.some((need) => need.type === 'incompatible' && (need.version ? need.version === version : about.every((one) => one.type === 'incompatible')))
 }
 
 const merged = new WeakMap<Item[], { from: unknown[]; items: Item[] | null }>()
@@ -60,6 +68,6 @@ export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {
     items,
     versions,
     needs,
-    has: (item, project) => !!item.project && (item.project.id === project || !!STANDS_FOR[item.project.id]?.includes(project)),
+    has,
   }
 }
