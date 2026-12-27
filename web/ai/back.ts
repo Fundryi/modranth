@@ -140,8 +140,8 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep, args: Args): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key], args)
-  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was))
-  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
+  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was), args)
+  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string, args) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
 }
 
 const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key === OPTIONS_NOTE ? OPTIONS : key.slice(key.indexOf(':') + 1))
@@ -239,14 +239,13 @@ async function planBack(app: App, copies: Copies, instance: AppInstance): Promis
   }
 }
 
-const isLost = (e: unknown) => refusalOf(e).code === 'LOST'
-
 async function goBack(app: App, copies: Copies, instance: AppInstance, args: Args, planned: Change[]) {
   const { id } = instance
   const made: Change[] = []
   const blocked: Blocked[] = []
   const users: Blocked[] = []
   const answer = () => ({ changes: made, blocked: [...blocked, ...users], applied: made.length > 0 })
+  const isLost = (e: unknown) => refusalOf(e).code === 'LOST'
   const cutOff = () => {
     const names = made.map(({ name }) => name)
     const left = planned.map(({ name }) => name).filter((name) => !names.includes(name) || void names.splice(names.indexOf(name), 1))
@@ -266,7 +265,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
         }
         await ensureClosed(app, instance)
         if (version.key === 'version') await setVersion(app, instance, version.was as Settings['version'], args)
-        started = version.key === 'pack' ? await changePack(app, instance, String(version.was), args) : await installVersion(app, instance)
+        started = version.key === 'pack' ? await changePack(app, instance, String(version.was), args) : await installVersion(app, instance, args)
       } catch (e) {
         if (isLost(e)) throw e
         blocked.push({ name: version.change.name, why: refusalOf(e).message })

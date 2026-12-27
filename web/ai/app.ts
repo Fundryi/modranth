@@ -1,8 +1,9 @@
 import type { ReadyApi } from '../loader/src/api.ts'
 import { optionKey, type Store } from '../loader/src/settings.ts'
 import { Refusal, type Args } from './api.ts'
-import { COMMANDS, refusalOf, type Command } from './commands.ts'
+import { COMMANDS, refusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
 import type { Consent } from './consent.ts'
+import { passGate } from './gate.ts'
 
 export const MODULE = 'ai'
 
@@ -12,32 +13,39 @@ export interface App {
   consent: Consent
   starting: Set<string>
   api(): ReadyApi
-  call<T>(command: Command, args?: Record<string, unknown>): Promise<T>
+  call<T>(command: ReadingCommand, args?: Record<string, unknown>): Promise<T>
+  change<T>(command: ChangingCommand, args: Record<string, unknown>, request: Args, note?: () => void): Promise<T>
   alone<T>(instance: string, work: () => Promise<T>): Promise<T>
   told(): void
 }
 
-export function connectApp(win: Window, store: Store, consent: Consent, find: () => ReadyApi | null, told: () => void): App {
+export function connectApp(win: Window, store: Store, consent: Consent, find: () => ReadyApi | null, told: () => void, isOn = () => true): App {
   const queues = new Map<string, Promise<unknown>>()
   const api = () => {
     const found = find()
     if (!found) throw new Refusal('NOT_READY', 'Modranth is not running in this start of the app. The user can turn it on again on the page of Modranth.')
     return found
   }
-  return {
+  const send = async <T>(command: Command, args: Record<string, unknown>): Promise<T> => {
+    const ready = api()
+    try {
+      return await ready.appCommand<T>(COMMANDS[command], args)
+    } catch (e) {
+      throw refusalOf(e)
+    }
+  }
+  const app: App = {
     win,
     store,
     consent,
     starting: new Set(),
     api,
     told,
-    async call<T>(command: Command, args: Record<string, unknown> = {}): Promise<T> {
-      const ready = api()
-      try {
-        return await ready.appCommand<T>(COMMANDS[command], args)
-      } catch (e) {
-        throw refusalOf(e)
-      }
+    call: (command, args = {}) => send(command, args),
+    async change<T>(command: ChangingCommand, args: Record<string, unknown>, request: Args, note = () => {}): Promise<T> {
+      await passGate(app, command, args, request, isOn)
+      note()
+      return send<T>(command, args)
     },
     alone<T>(instance: string, work: () => Promise<T>): Promise<T> {
       const before = queues.get(instance) ?? Promise.resolve()
@@ -49,6 +57,7 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
       return mine
     },
   }
+  return app
 }
 
 export const sleep = (win: Window, ms: number): Promise<void> => new Promise((resolve) => win.setTimeout(resolve, ms))

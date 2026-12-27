@@ -64,13 +64,13 @@ export async function loadPack(app: App, { url, size, hashes }: PackFile, args: 
   return bytes
 }
 
-async function changePack(app: App, instance: AppInstance, path: string, now: string | null, next: string | null, work: () => Promise<unknown>): Promise<void> {
+async function changePack(app: App, instance: AppInstance, path: string, now: string | null, next: string | null, work: (note: () => void) => Promise<unknown>): Promise<void> {
   await changeValue(app, instance, PACK + path, now, next, work, () => readPackMark(app, instance.id, path))
   app.api().refreshQuery(['instances', 'summary', instance.id, 'files'])
 }
 
-export const addPack = (app: App, instance: AppInstance, path: string, bytes: Uint8Array): Promise<void> =>
-  changePack(app, instance, path, null, markBytes(bytes), () => app.call('writeFile', { instanceId: instance.id, path, bytes: Array.from(bytes), createOnly: true }))
+export const addPack = (app: App, instance: AppInstance, path: string, bytes: Uint8Array, args: Args): Promise<void> =>
+  changePack(app, instance, path, null, markBytes(bytes), (note) => app.change('writeFile', { instanceId: instance.id, path, bytes: Array.from(bytes), createOnly: true }, args, note))
 
-export const removePack = (app: App, instance: AppInstance, path: string, now: string): Promise<void> =>
-  changePack(app, instance, path, now, null, () => app.call('removeFile', { instanceId: instance.id, path, recursive: false }))
+export const removePack = (app: App, instance: AppInstance, path: string, now: string, args: Args): Promise<void> =>
+  changePack(app, instance, path, now, null, (note) => app.change('removeFile', { instanceId: instance.id, path, recursive: false }, args, note))
