@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -32,8 +32,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
             );
             Trouble::new("APP_ERROR", why)
         })?;
-        let start = Instant::now();
-        while start.elapsed() < OPEN_LIMIT && !(call.is_cancelled)() {
+        while call.begin.elapsed() < OPEN_LIMIT && !(call.is_cancelled)() {
             sleep(OPEN_CHECK);
             hello = call.ask("hello", json!({}));
             match &hello {
@@ -133,9 +132,20 @@ pub fn list_instances(call: &Call) -> Result<Answer, Trouble> {
     let mut answer = call.ask("instances", json!({}))?;
     let mut all = list(&mut answer, "instances");
     all.sort_by(|a, b| text(b, "lastPlayed").cmp(text(a, "lastPlayed")));
+    let more = all.len().saturating_sub(ENTRIES);
+    let cut = if more > 0 {
+        format!(
+            " Only the {ENTRIES} played last are shown, {more} are left out: name one of them, or a part of its name, in instance."
+        )
+    } else {
+        String::new()
+    };
     Ok(Answer {
-        say: format!("{}.", count(all.len(), "instance")),
-        data: json!({"instances": all.iter().map(instance).collect::<Vec<_>>()}),
+        say: format!("{}.{cut}", count(all.len(), "instance")),
+        data: json!({
+            "more": (more > 0).then_some(more),
+            "instances": all.iter().take(ENTRIES).map(instance).collect::<Vec<_>>(),
+        }),
     })
 }
 
@@ -207,7 +217,7 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
                     let mut all = list(&mut played, key);
                     if all.len() > WORLDS {
                         cut.push_str(&format!(
-                            " Only the first {WORLDS} of {} {key} are shown.",
+                            " Only the first {WORLDS} of {} {key} are shown, the user knows the names of the others.",
                             all.len()
                         ));
                         all.truncate(WORLDS);
@@ -271,8 +281,21 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     let mut data = call.ask("check", json!({"id": instance["id"]}))?;
     let [missing, conflicts, wrong, leftover] = ["missing", "conflicts", "wrong", "leftover"]
         .map(|key| data[key].as_array().map_or(0, Vec::len));
-    if let Some(all) = data["leftover"].as_array_mut() {
-        all.truncate(ENTRIES);
+    let mut cut = String::new();
+    for (key, all) in [
+        ("missing", missing),
+        ("conflicts", conflicts),
+        ("wrong", wrong),
+        ("leftover", leftover),
+    ] {
+        if let Some(shown) = data[key].as_array_mut()
+            && all > ENTRIES
+        {
+            shown.truncate(ENTRIES);
+            cut.push_str(&format!(
+                " Of {key} only the first {ENTRIES} are shown: deal with them, then check again."
+            ));
+        }
     }
     let is_good = missing + conflicts + wrong == 0;
     data["next"] = json!(if is_good {
@@ -288,11 +311,6 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     } else {
         format!("{leftover} not needed by any mod")
     };
-    let cut = if leftover > ENTRIES {
-        format!(" (the first {ENTRIES} are shown)")
-    } else {
-        String::new()
-    };
     let unchecked = match data["unknown"].as_u64().unwrap_or(0) {
         0 => String::new(),
         unknown => format!(
@@ -303,7 +321,7 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     };
     Ok(Answer {
         say: format!(
-            "{missing} missing, {}, {wrong} for another Minecraft, loader or version, {unused}{cut}.{unchecked}",
+            "{missing} missing, {}, {wrong} for another Minecraft, loader or version, {unused}.{cut}{unchecked}",
             count(conflicts, "conflict")
         ),
         data,
@@ -382,7 +400,7 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
         &mut several,
     ];
     if all.iter().any(|part| part.len() > ENTRIES) {
-        say.push_str(&format!(" Of each only the first {ENTRIES} are shown."));
+        say.push_str(&format!(" Of each only the first {ENTRIES} are shown. inspect_instance of both shows all, page by page."));
     }
     all.into_iter().for_each(|part| part.truncate(ENTRIES));
     let about = |of: &Value| {
@@ -439,7 +457,7 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
             "Name one with file."
         };
         let shown = if files.len() > ENTRIES {
-            format!(" The newest {ENTRIES} are shown.")
+            format!(" The newest {ENTRIES} are shown, an older one opens by its name.")
         } else {
             String::new()
         };
@@ -464,11 +482,17 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
             .take(20)
             .map(|file| text(file, "name"))
             .collect();
+        let more = files.len() - names.len();
         return Err(Trouble::new(
             "NOT_FOUND",
             format!(
-                "There is no log \"{wanted}\". There are: {}",
-                names.join(", ")
+                "There is no log \"{wanted}\". There are: {}{}",
+                names.join(", "),
+                if more > 0 {
+                    format!(" and {more} older ones")
+                } else {
+                    String::new()
+                }
             ),
         ));
     };
@@ -492,8 +516,12 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
     Ok(answer)
 }
 
-fn part_of(call: &Call, file: &Value, log: &Value, lines: &[Value]) -> Answer {
+fn part_of(call: &Call, file: &Value, log: &Value, all: &[Value]) -> Answer {
     let number = |line: Option<&Value>| line.map_or(0, |line| line["line"].as_u64().unwrap_or(0));
+    let lines = &all[..all.len().min(LINES)];
+    let next = all
+        .get(LINES)
+        .map_or_else(|| log["next"].clone(), |line| line["line"].clone());
     let say = match call.text("search") {
         Some(search) => {
             let hits = log["hits"].as_u64().unwrap_or(0) as usize;
@@ -513,7 +541,7 @@ fn part_of(call: &Call, file: &Value, log: &Value, lines: &[Value]) -> Answer {
             "at": file["at"],
             "lines_in_file": (!is_cut).then(|| log["linesInFile"].clone()),
             "searched_only_to_line": is_cut.then(|| log["linesInFile"].clone()),
-            "next_from": log["next"],
+            "next_from": next,
             "next": log["lookIn"].as_str().map(|other| format!("{other} is from the same run and holds more: read_log file={other}, same search.")),
             "lines": lines
                 .iter()

@@ -4,16 +4,16 @@ use std::time::Instant;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, GetSkillRequestParams, GetSkillResult,
-    Implementation, ListResourcesResult, ListSkillsResult, ListToolsResult, PaginatedRequestParams,
-    ProgressNotificationParam, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
-    Resource, ResourceContents, ServerCapabilities, ServerConfig, Skill, SkillFrontmatter,
-    SkillResource, SkillResources, ToolAnnotations,
+    Implementation, ListResourceTemplatesResult, ListResourcesResult, ListSkillsResult,
+    ListToolsResult, PaginatedRequestParams, ProgressNotificationParam, ReadResourceRequestParams,
+    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
+    ServerConfig, Skill, SkillFrontmatter, SkillResource, SkillResources, ToolAnnotations,
 };
 use rmcp::service::{RequestContext, ServerInitializeError};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-use crate::tools::{self, Answer, Effect, TOOLS, Tool};
+use crate::tools::{self, Effect, TOOLS, Tool};
 use crate::{Host, SKILL, Trouble};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
@@ -103,6 +103,15 @@ impl ServerHandler for Server {
         Ok(ListResourcesResult::with_all_items(vec![file]))
     }
 
+    async fn list_resource_templates(
+        &self,
+        page: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        only_page(page)?;
+        Ok(ListResourceTemplatesResult::with_all_items(Vec::new()))
+    }
+
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
@@ -161,14 +170,9 @@ fn work(
         let _ = tokio::runtime::Handle::current().block_on(context.peer.notify_progress(note));
     };
     match tool.run(host, inputs, &progress, &|| context.ct.is_cancelled()) {
-        Ok(answer) => answered(answer),
+        Ok(answer) => CallToolResult::structured(answer.json()),
         Err(trouble) => refused(&trouble),
     }
-}
-
-fn answered(Answer { say, mut data }: Answer) -> CallToolResult {
-    data["summary"] = json!(say);
-    CallToolResult::structured(data)
 }
 
 fn refused(trouble: &Trouble) -> CallToolResult {

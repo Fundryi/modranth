@@ -69,6 +69,9 @@ const STARTS_BEFORE_THE_END: Duration = Duration::from_secs(1);
 const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
 const NEWS_EVERY: Duration = Duration::from_secs(5);
 const ENTRIES: usize = 60;
+const NAMED: usize = 40;
+const MOST_ENTRIES: usize = 120;
+const SHORT_TEXT: usize = 500;
 const TYPES: [&str; 5] = ["mod", "resourcepack", "shader", "datapack", "modpack"];
 const LOADERS: [&str; 5] = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
 const APPLY: Input = optional("apply", Kind::Flag, "Do it. Default: only show it");
@@ -385,6 +388,24 @@ pub fn names() -> String {
     TOOLS.each_ref().map(|tool| tool.name).join(", ")
 }
 
+impl Answer {
+    pub fn json(self) -> Value {
+        let mut answer = Map::new();
+        answer.insert("summary".into(), json!(self.say));
+        if let Value::Object(data) = self.data {
+            let mut fields: Vec<(String, Value)> = data.into_iter().collect();
+            fields.sort_by_key(|(name, value)| match value {
+                _ if name == "next" => 0,
+                Value::Array(_) | Value::Object(_) => 2,
+                Value::String(text) if text.len() > SHORT_TEXT => 2,
+                _ => 1,
+            });
+            answer.extend(fields);
+        }
+        Value::Object(answer)
+    }
+}
+
 impl Tool {
     pub fn schema(&self) -> Map<String, Value> {
         let properties: Map<String, Value> = self
@@ -423,12 +444,13 @@ impl Tool {
             begin: Instant::now(),
         })?;
         drop_empty(&mut answer.data);
+        cut_lists(&mut answer.data, &mut answer.say);
         Ok(answer)
     }
 
     fn checked(&self, inputs: Map<String, Value>) -> Result<Map<String, Value>, Trouble> {
         let mut checked = Map::new();
-        for (name, value) in inputs.into_iter().filter(|(_, value)| !value.is_null()) {
+        for (name, value) in inputs {
             let Some(input) = self.inputs.iter().find(|input| input.name == name) else {
                 let known: Vec<&str> = self.inputs.iter().map(|input| input.name).collect();
                 return Err(bad(format!(
@@ -441,6 +463,9 @@ impl Tool {
                     }
                 )));
             };
+            if value.is_null() {
+                continue;
+            }
             let value = input
                 .kind
                 .read(value)
@@ -545,20 +570,20 @@ impl Kind {
 }
 
 fn is_change(change: &Value) -> bool {
-    let has = |key| change.get(key).is_some_and(Value::is_string);
+    let has = |key| change[key].as_str().is_some_and(|text| !text.is_empty());
+    let may_have = |key| change[key].is_null() || change[key].is_string();
     let known = change.as_object().is_some_and(|change| {
         change.keys().all(|key| {
             ["do", "file", "project", "version", "type", "world"].contains(&key.as_str())
         })
     });
     known
+        && ["file", "project", "version", "world"]
+            .into_iter()
+            .all(may_have)
+        && (change["type"].is_null() || CONTENT.iter().any(|known| change["type"] == *known))
         && match change["do"].as_str() {
-            Some("add") => {
-                has("project")
-                    && change
-                        .get("type")
-                        .is_none_or(|of| CONTENT.iter().any(|known| of == known))
-            }
+            Some("add") => has("project"),
             Some(action) => ACTIONS.contains(&action) && has("file"),
             None => false,
         }
@@ -591,7 +616,9 @@ impl Call<'_> {
     }
 
     fn ask(&self, what: &str, with: Value) -> Result<Value, Trouble> {
-        self.wait(CALL_LIMIT, what, with)?.ok_or_else(too_slow)
+        let left = || CALL_LIMIT.saturating_sub(self.begin.elapsed());
+        self.wait(CALL_LIMIT, what, with, left)?
+            .ok_or_else(too_slow)
     }
 
     fn ask_with_consent(&self, what: &str, with: Value) -> Result<Value, Trouble> {
@@ -610,7 +637,8 @@ impl Call<'_> {
         with: Value,
     ) -> Result<Option<Value>, Trouble> {
         loop {
-            match self.wait(limit, what, with.clone()) {
+            let left = || limit.saturating_sub(self.begin.elapsed() + STARTS_BEFORE_THE_END);
+            match self.wait(limit, what, with.clone(), left) {
                 Err(trouble)
                     if trouble.code == "WAITING_FOR_USER"
                         && self.begin.elapsed() < ASK_AGAIN_UNTIL =>
@@ -622,27 +650,35 @@ impl Call<'_> {
         }
     }
 
-    fn wait(&self, limit: Duration, what: &str, mut with: Value) -> Result<Option<Value>, Trouble> {
+    fn wait(
+        &self,
+        limit: Duration,
+        what: &str,
+        mut with: Value,
+        left: impl Fn() -> Duration,
+    ) -> Result<Option<Value>, Trouble> {
         let cancelled = || {
             (self.is_cancelled)()
                 .then(|| Trouble::new("CANCELLED", "The AI program cancelled this call."))
         };
+        let is_wanted = || !left().is_zero() && !(self.is_cancelled)();
+        let door = is_wanted().then(|| door::enter(self.host.home(), &is_wanted));
         if let Some(cancelled) = cancelled() {
             return Err(cancelled);
         }
-        let left = limit.saturating_sub(self.begin.elapsed() + STARTS_BEFORE_THE_END);
-        if left.is_zero() {
+        let left = left();
+        let Some(door) = door.filter(|_| !left.is_zero()) else {
             return Err(Trouble::new(
                 "NOT_READY",
-                "The Modrinth App was too slow, so this was not done. Call again.",
+                "The Modrinth App was too slow, so this call could not be finished. Call again. What it was to do last was not done.",
             ));
-        }
+        };
         with["within"] = json!(left.as_secs_f64());
         if ["start", "stop"].contains(&what) {
             with["by"] = json!(CALLER.get().map_or(TERMINAL, String::as_str));
         }
         let news = Cell::new(Instant::now());
-        let answer = door::ask(self.host.home(), what, with, &|| {
+        let answer = door::ask(door?, what, with, &|| {
             if news.get().elapsed() >= NEWS_EVERY {
                 news.set(Instant::now());
                 (self.progress)(WORKING);
@@ -691,11 +727,15 @@ impl Call<'_> {
         } else {
             ("Several instances fit. Name one by its id", found)
         };
-        let choice: Vec<String> = choice
+        let more = choice.len().saturating_sub(NAMED);
+        let mut choice: Vec<String> = choice
             .iter()
-            .take(40)
+            .take(NAMED)
             .map(|instance| format!("{} (id {})", text(instance, "name"), text(instance, "id")))
             .collect();
+        if more > 0 {
+            choice.push(format!("and {more} more: name a longer part of the name"));
+        }
         Err(Trouble::new(
             "NOT_FOUND",
             format!("{problem}: {}", choice.join(", ")),
@@ -747,6 +787,26 @@ fn drop_empty(value: &mut Value) {
             items.retain(|item| !item.is_null());
         }
         _ => {}
+    }
+}
+
+fn cut_lists(value: &mut Value, say: &mut String) {
+    let Some(fields) = value.as_object_mut() else {
+        return;
+    };
+    for (name, field) in fields {
+        if let Value::Array(items) = field {
+            if items.len() > MOST_ENTRIES {
+                say.push_str(&format!(
+                    " Of {name} only the first {MOST_ENTRIES} of {} are here: ask for less in one call to get the rest.",
+                    items.len()
+                ));
+                items.truncate(MOST_ENTRIES);
+            }
+            items.iter_mut().for_each(|item| cut_lists(item, say));
+        } else {
+            cut_lists(field, say);
+        }
     }
 }
 

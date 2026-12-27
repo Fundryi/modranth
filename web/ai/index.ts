@@ -47,8 +47,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     for (const fn of listeners) fn()
   }
   const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
-  const ask = createAsk(win)
-  const app = connectApp(win, store, createConsent(ask, asks), api, told, () => !!bridge?.on)
+  const app = connectApp(win, store, createConsent(createAsk(win), asks), api, told, () => !!bridge?.on)
   const copies = keepCopies(app)
   const hands: Record<string, Hand> = {
     hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
@@ -69,7 +68,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     throw refusalOf(e)
   })]))
   const bridge = openBridge(win, facts, safe, () => {
-    if (!bridge?.on) ask.end()
+    if (!bridge?.on) app.consent.end()
     told()
   })
   if (!bridge) return null

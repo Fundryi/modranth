@@ -18,6 +18,8 @@ p{margin-top:6px}
 
 interface Question {
   close(): void
+  name(title: string): void
+  isLeft: boolean
   waiting: Set<(answer: Consent) => void>
 }
 
@@ -58,7 +60,11 @@ export function createAsk(win: Window): AskUser {
       if (other) other.focus({ preventScroll: true })
       else if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
     }
-    const question: Question = { close, waiting: new Set() }
+    const heading = el(doc, 'h2', { text: title, attrs: { id: `ask-${number}` } })
+    const name = (title: string) => {
+      heading.textContent = title
+    }
+    const question: Question = { close, name, isLeft: false, waiting: new Set() }
     const answer = (consent: 'yes' | 'no') => () => {
       close()
       decide(consent)
@@ -66,7 +72,7 @@ export function createAsk(win: Window): AskUser {
     }
     const card = el(doc, 'section', { class: 'ask fade', attrs: { role: 'alertdialog', tabindex: '-1', 'aria-labelledby': `ask-${number}`, 'aria-describedby': `ask-text-${number}` } }, [
       el(doc, 'p', { class: 'from', text: `Modranth: ${strings.title}` }),
-      el(doc, 'h2', { text: title, attrs: { id: `ask-${number}` } }),
+      heading,
       el(doc, 'p', { text, attrs: { id: `ask-text-${number}` } }),
       el(doc, 'div', { class: 'actions' }, [
         el(doc, 'button', { class: 'btn', text: strings.allow, attrs: { type: 'button' }, onClick: answer('yes') }),
@@ -81,7 +87,9 @@ export function createAsk(win: Window): AskUser {
 
   const ask: AskUser = (about, decide, { until, signal }) => {
     const id = typeof about === 'string' ? about : about.id
-    let question = open.get(id)
+    const known = open.get(id)
+    if (typeof about !== 'string') known?.name(strings.question({ name: about.name }))
+    let question = known
     if (!question) {
       try {
         question = about === 'new' ? show(id, decide, strings.questionNew, strings.questionNewText)
@@ -93,6 +101,7 @@ export function createAsk(win: Window): AskUser {
       open.set(id, question)
     }
     const { waiting, close } = question
+    const shown = question
     const request = signal instanceof AbortSignal ? signal : null
     return new Promise((resolve, reject) => {
       const leave = () => {
@@ -106,10 +115,13 @@ export function createAsk(win: Window): AskUser {
       }
       const giveUp = () => {
         leave()
-        if (!waiting.size) close()
+        if (!waiting.size && !shown.isLeft) close()
         reject(request?.reason)
       }
-      const timer = win.setTimeout(() => tell('waiting'), typeof until === 'number' ? Math.min(WAIT_MS, until - Date.now()) : WAIT_MS)
+      const timer = win.setTimeout(() => {
+        shown.isLeft = true
+        tell('waiting')
+      }, typeof until === 'number' ? Math.min(WAIT_MS, until - Date.now()) : WAIT_MS)
       request?.addEventListener('abort', giveUp)
       waiting.add(tell)
     })

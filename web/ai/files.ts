@@ -15,7 +15,7 @@ const APP_TAKES_OVER_MS = 2500
 const MOST_ASKED = 10
 const MOST_FOLDERS = 400
 const LISTS_AT_ONCE = 8
-export const OPTIONS_QUEUE = 'about:options'
+export const OPTIONS_QUEUE = Symbol('options')
 
 export interface PackFile {
   url: string

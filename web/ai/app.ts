@@ -15,12 +15,12 @@ export interface App {
   api(): ReadyApi
   call<T>(command: ReadingCommand, args?: Record<string, unknown>): Promise<T>
   change<T>(command: ChangingCommand, args: Record<string, unknown>, request: Args, note?: () => void): Promise<T>
-  alone<T>(instance: string, work: () => Promise<T>): Promise<T>
+  alone<T>(what: string | symbol, work: () => Promise<T>): Promise<T>
   told(): void
 }
 
 export function connectApp(win: Window, store: Store, consent: Consent, find: () => ReadyApi | null, told: () => void, isOn = () => true): App {
-  const queues = new Map<string, Promise<unknown>>()
+  const queues = new Map<string | symbol, Promise<unknown>>()
   const api = () => {
     const found = find()
     if (!found) throw new Refusal('NOT_READY', 'Modranth is not running in this start of the app. The user can turn it on again on the page of Modranth.')
@@ -47,13 +47,13 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
       note()
       return send<T>(command, args)
     },
-    alone<T>(instance: string, work: () => Promise<T>): Promise<T> {
-      const before = queues.get(instance) ?? Promise.resolve()
+    alone<T>(what: string | symbol, work: () => Promise<T>): Promise<T> {
+      const before = queues.get(what) ?? Promise.resolve()
       const mine = before.then(work)
       const done = mine.catch(() => {}).then(() => {
-        if (queues.get(instance) === done) queues.delete(instance)
+        if (queues.get(what) === done) queues.delete(what)
       })
-      queues.set(instance, done)
+      queues.set(what, done)
       return mine
     },
   }

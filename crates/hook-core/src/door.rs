@@ -21,6 +21,7 @@ const GUEST_CHECK: Duration = Duration::from_millis(250);
 const FIRST_LINE_LIMIT: Duration = Duration::from_secs(10);
 const IDLE_LIMIT: Duration = Duration::from_secs(300);
 const TAKE_LIMIT: Duration = Duration::from_secs(30);
+const WHAT_IT_HOLDS: &str = "holds:true";
 const DOOR_FAILED: &str = "failed: ";
 const NO_ANSWER: &str = r#"{"error":{"code":"LOST","message":"The Modrinth App did not answer."}}"#;
 
@@ -73,6 +74,7 @@ impl Keys {
 
 struct Waiting {
     sender: Sender<String>,
+    openings: u64,
     is_asked: bool,
     is_in_doubt: bool,
 }
@@ -80,6 +82,7 @@ struct Waiting {
 #[derive(Default)]
 struct Questions {
     last: u64,
+    openings: u64,
     waiting: HashMap<u64, Waiting>,
 }
 
@@ -161,13 +164,27 @@ pub fn answered(ticket: u64, answer: &str) {
 
 pub fn page_opened(run_in_page: impl FnOnce(&str)) {
     let mut is_any = false;
-    for waiting in questions().waiting.values_mut() {
-        waiting.is_in_doubt |= waiting.is_asked;
-        is_any |= waiting.is_in_doubt;
+    {
+        let mut questions = questions();
+        questions.openings += 1;
+        for waiting in questions.waiting.values_mut() {
+            waiting.is_in_doubt |= waiting.is_asked;
+            is_any |= waiting.is_in_doubt;
+        }
     }
     if is_any {
-        run_in_page(&to_page("holds:true"));
+        run_in_page(&to_page(WHAT_IT_HOLDS));
     }
+}
+
+fn note_asked(ticket: u64) -> bool {
+    let mut questions = questions();
+    let openings = questions.openings;
+    questions.waiting.get_mut(&ticket).is_some_and(|waiting| {
+        waiting.is_asked = true;
+        waiting.is_in_doubt |= waiting.openings != openings;
+        waiting.is_in_doubt
+    })
 }
 
 pub fn page_holds(tickets: &[u64]) {
@@ -182,11 +199,11 @@ pub fn page_restarted() {
     questions().waiting.clear();
 }
 
-pub fn serve(guest: impl Guest, _place: Place, keys: &Keys, run_in_page: &dyn Fn(&str)) {
+pub fn serve(guest: impl Guest, _place: Place, keys: &Keys, run_in_page: &dyn Fn(&str) -> bool) {
     let _ = talk(guest, keys, run_in_page);
 }
 
-fn talk(mut guest: impl Guest, keys: &Keys, run_in_page: &dyn Fn(&str)) -> io::Result<()> {
+fn talk(mut guest: impl Guest, keys: &Keys, run_in_page: &dyn Fn(&str) -> bool) -> io::Result<()> {
     guest.give_up_after(FIRST_LINE_LIMIT);
     guest.write_all(format!("{}\n", keys.greeting).as_bytes())?;
     let mut guest = BufReader::new(guest);
@@ -205,18 +222,21 @@ fn talk(mut guest: impl Guest, keys: &Keys, run_in_page: &dyn Fn(&str)) -> io::R
             let ticket = questions.last;
             let waiting = Waiting {
                 sender,
+                openings: questions.openings,
                 is_asked: false,
                 is_in_doubt: false,
             };
             questions.waiting.insert(ticket, waiting);
             (ticket, answer)
         };
-        run_in_page(&to_page(&format!(
+        let is_sent = run_in_page(&to_page(&format!(
             "ticket:{ticket},question:{}",
             json_string(&question)
         )));
-        if let Some(waiting) = questions().waiting.get_mut(&ticket) {
-            waiting.is_asked = true;
+        if !is_sent {
+            questions().waiting.remove(&ticket);
+        } else if note_asked(ticket) {
+            run_in_page(&to_page(WHAT_IT_HOLDS));
         }
         let guest = guest.get_mut();
         let answer = wait_for(&answer, guest);
