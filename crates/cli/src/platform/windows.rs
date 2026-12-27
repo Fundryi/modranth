@@ -37,7 +37,7 @@ use windows_sys::Win32::System::Threading::{
 use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
-use crate::files::aside_path;
+use crate::files::free_aside;
 use crate::release::TEST_BUILD;
 
 pub use rights::{check_user, leave_own_console, offer_normal_start, restart_with_normal_rights};
@@ -201,7 +201,7 @@ fn set_aside(file: &Path) -> io::Result<PathBuf> {
             return Ok(place);
         }
     }
-    let place = aside_path(file);
+    let place = free_aside(file);
     fs::rename(file, &place).map(|()| place)
 }
 
@@ -358,12 +358,15 @@ pub fn is_in_place(file: &File, _path: &Path) -> bool {
 }
 
 pub fn is_open_here(app: &Path) -> bool {
+    running(Some(app)).is_ok_and(|found| found.into_iter().any(is_in_own_session))
+}
+
+fn is_in_own_session(pid: u32) -> bool {
     let session = |pid| {
         let mut session = 0;
         (unsafe { ProcessIdToSessionId(pid, &mut session) } != 0).then_some(session)
     };
-    let own = session(std::process::id());
-    running(Some(app)).is_ok_and(|found| found.into_iter().any(|pid| session(pid) == own))
+    session(pid) == session(std::process::id())
 }
 
 pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
@@ -384,10 +387,11 @@ pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
         while more != 0 {
             let pid = entry.th32ProcessID;
             let name = until_nul(&entry.szExeFile).to_string_lossy().to_lowercase();
-            let is_app = name == APP_EXE.to_lowercase();
-            let is_updater = !is_app && name.starts_with(&PRODUCT_NAME.to_lowercase());
+            let is_updater = name != APP_EXE.to_lowercase()
+                && name.starts_with(&PRODUCT_NAME.to_lowercase())
+                && is_in_own_session(pid);
             let is_ours =
-                is_updater || image_path(pid).map_or(is_app, |image| is_inside(&image, &folder));
+                is_updater || image_path(pid).is_some_and(|image| is_inside(&image, &folder));
             if is_ours && pid != own_pid {
                 found.push(pid);
             }

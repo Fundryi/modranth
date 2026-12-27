@@ -300,6 +300,7 @@ impl Window {
         let work = Unfinished {
             task: match action {
                 Action::Install => Task::Install,
+                Action::Update => Task::Update,
                 Action::Uninstall => Task::Uninstall,
                 _ => Task::Repair,
             },
@@ -355,9 +356,14 @@ impl Window {
                 return false;
             };
             match task {
-                Task::Install if state.health == Health::Absent => Action::Install,
+                Task::Install if matches!(state.health, Health::Absent | Health::Older) => {
+                    Action::Install
+                }
+                Task::Update if state.installed.is_some() => Action::Update,
                 Task::Repair if state.health == Health::Broken => Action::Repair,
-                Task::Uninstall if state.installed.is_some() => Action::Uninstall,
+                Task::Uninstall if state.installed.is_some() || state.health == Health::Broken => {
+                    Action::Uninstall
+                }
                 _ => return false,
             }
         };
@@ -370,7 +376,8 @@ impl Window {
     }
 
     fn leave(&self) {
-        if !self.engine.is_replaced(&self.session().options) {
+        let waits = matches!(self.session().view, View::Settings(..));
+        if !waits && !self.engine.is_replaced(&self.session().options) {
             self.forget();
         }
     }
@@ -670,6 +677,9 @@ impl Window {
     fn close_requested(&self) -> CloseRequestResponse {
         let mut session = self.session();
         if !session.working {
+            if matches!(session.view, View::Settings(..)) {
+                self.engine.forget(&session.options);
+            }
             return CloseRequestResponse::HideWindow;
         }
         session.closing = true;

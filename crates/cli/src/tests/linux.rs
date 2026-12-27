@@ -1,7 +1,8 @@
-use std::fs;
+use std::fs::{self, File};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use hook_core::PROGRAM_FILE;
 
@@ -11,7 +12,8 @@ use super::place::{Place, Snapshot};
 use crate::commands;
 use crate::engine::{Done, Health};
 use crate::failure::Code;
-use crate::platform::ASSET;
+use crate::platform::{self, ASSET};
+use crate::record::{self, Record};
 
 pub const USER: &str = "Jörg";
 pub const SHELL: &str = "/bin/sh";
@@ -212,6 +214,18 @@ cases! {
         let said = place.refuses(&place.options(), commands::install, Code::Io);
         assert!(said.contains("cannot be unpacked"), "{said}");
         assert_eq!(place.state().apps.len(), 1);
+    }
+
+    a_replaced_appimage_is_known_whatever_the_clock_says(place) {
+        place.install();
+        let links = Record::read(&place.home).unwrap().links;
+        assert!(platform::is_unchanged_image(&place.app, &links));
+        let record = File::options().write(true).open(place.home.join(record::FILE)).unwrap();
+        record.set_modified(SystemTime::now() + Duration::from_secs(3600)).unwrap();
+        let new = place.root.join("new");
+        fs::copy(&place.app, &new).unwrap();
+        fs::rename(&new, &place.app).unwrap();
+        assert!(!platform::is_unchanged_image(&place.app, &links));
     }
 
     a_command_of_another_program_stays(place) {

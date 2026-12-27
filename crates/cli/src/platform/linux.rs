@@ -8,8 +8,8 @@ use std::io::{self, Read};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::unix::{absolute_variable, may_run, output};
@@ -230,12 +230,22 @@ pub fn app_identity(app: &Path) -> Result<AppIdentity, Failure> {
     })
 }
 
-pub fn is_unchanged_image(app: &Path, record: &Path) -> bool {
-    let (Ok(image), Ok(record)) = (fs::metadata(app), fs::metadata(record)) else {
-        return false;
-    };
-    let changed = (image.ctime(), image.ctime_nsec());
-    is_image(app) && changed < (record.mtime(), record.mtime_nsec())
+pub fn is_unchanged_image(app: &Path, links: &Value) -> bool {
+    image_stamp(app).is_some_and(|stamp| links["image"] == stamp)
+}
+
+fn image_stamp(app: &Path) -> Option<String> {
+    let file = fs::metadata(app).ok().filter(|_| is_image(app))?;
+    Some(format!(
+        "{} {} {} {}.{} {}.{}",
+        file.dev(),
+        file.ino(),
+        file.size(),
+        file.mtime(),
+        file.mtime_nsec(),
+        file.ctime(),
+        file.ctime_nsec()
+    ))
 }
 
 pub fn check_place(app: &Path) -> Result<(), Failure> {
@@ -287,10 +297,7 @@ fn extract(image: &Path, inner: &str) -> Result<Option<Vec<u8>>, Failure> {
 }
 
 fn unpack_image(image: &Path, inner: &str) -> io::Result<Option<Vec<u8>>> {
-    static CALLS: AtomicU32 = AtomicU32::new(0);
-    let call = CALLS.fetch_add(1, Ordering::Relaxed);
-    let name = format!("modranth-{}-{call}", std::process::id());
-    let folder = std::env::temp_dir().join(name);
+    let folder = std::env::temp_dir().join(format!("modranth-{}", hook_core::new_secret()));
     DirBuilder::new().mode(0o700).create(&folder)?;
     let status = Command::new(image)
         .args([EXTRACT_OPTION, inner])

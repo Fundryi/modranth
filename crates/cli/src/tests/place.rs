@@ -189,7 +189,12 @@ fn without_history(record: &[u8]) -> String {
     let Ok(mut record) = serde_json::from_slice::<serde_json::Value>(record) else {
         return String::from_utf8_lossy(record).into_owned();
     };
-    for path in ["/installedAt", "/links/created", "/links/addedSection"] {
+    for path in [
+        "/installedAt",
+        "/links/created",
+        "/links/addedSection",
+        "/links/image",
+    ] {
         if let Some(value) = record.pointer_mut(path) {
             value.take();
         }

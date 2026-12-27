@@ -29,10 +29,16 @@ function changedSinceStart(win: Window): string | null {
 
 const switchedOff = () => new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
 
-function readQuestion(text: string): { do?: unknown; with?: Args } {
+interface Question {
+  do?: unknown
+  with?: Args
+  modranth?: unknown
+}
+
+function readQuestion(text: string): Question {
   try {
     const question: unknown = JSON.parse(text)
-    if (isRecord(question) && (question.with === undefined || question.with === null || isRecord(question.with))) return question as { do?: unknown; with?: Args }
+    if (isRecord(question) && (question.with === undefined || question.with === null || isRecord(question.with))) return question as Question
   } catch {}
   throw new Refusal('BAD_REQUEST', 'A question is a JSON object like {"do":"hello","with":{}}.')
 }
@@ -44,7 +50,7 @@ function tell(win: NativeWindow, ...parts: unknown[]) {
   else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
 }
 
-export function openBridge(win: Window, facts: unknown, hands: Record<string, Hand>, changed = () => {}): Bridge | null {
+export function openBridge(win: Window, facts: unknown, version: string, hands: Record<string, Hand>, changed = () => {}): Bridge | null {
   const { ai, program } = (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
   let on = (changedSinceStart(win) ?? ai) === 'on'
@@ -56,7 +62,8 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
   const answer = async (question: string, signal: AbortSignal): Promise<unknown> => {
     try {
       if (!on) throw switchedOff()
-      const { do: name, with: args } = readQuestion(question)
+      const { do: name, with: args, modranth } = readQuestion(question)
+      if (modranth !== version) throw new Refusal('OTHER_VERSION', `Modranth ${version} runs in the Modrinth App, but this MCP server is still another version, so nothing was done. Ask the user to close the AI program completely and start it again.`)
       const hand = typeof name === 'string' && Object.hasOwn(hands, name) ? hands[name] : undefined
       if (!hand) throw new Refusal('BAD_REQUEST', `Unknown request ${String(name)}.`)
       return { ok: (await hand({ ...args, signal })) ?? null }

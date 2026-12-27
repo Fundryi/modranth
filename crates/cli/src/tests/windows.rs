@@ -288,6 +288,29 @@ cases! {
         }
     }
 
+    files_in_use_leave_nothing_behind_on_another_drive(place) {
+        let temp = place.root.join("Temp");
+        fs::remove_dir(&temp).unwrap();
+        fs::write(&temp, "no folder").unwrap();
+        let stock = place.snapshot();
+        place.install();
+        let old = [&fs::read(SHELL).unwrap()[..], b"modranth-hook-version=0.0.9;"].concat();
+        let running: Vec<_> = (0..3)
+            .flat_map(|_| {
+                let files = [place.home.join(PROGRAM_FILE), place.hook()];
+                let running = files.map(|file| {
+                    fs::write(&file, &old).unwrap();
+                    place.start(&file)
+                });
+                commands::place_while_running(&place.options()).unwrap();
+                running
+            })
+            .collect();
+        running.into_iter().for_each(close);
+        place.uninstall();
+        place.expect(&stock, "");
+    }
+
     the_app_is_found_where_its_installer_registered_it(place) {
         let moved = place.root.join("Spiele für alle");
         fs::rename(&place.app, &moved).unwrap();

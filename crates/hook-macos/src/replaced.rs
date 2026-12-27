@@ -2,8 +2,8 @@ use std::ffi::{c_char, c_int};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::OnceLock;
-use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 use std::{fs, io};
@@ -19,6 +19,8 @@ const WAIT_CHECK: Duration = Duration::from_millis(50);
 static APP: OnceLock<PathBuf> = OnceLock::new();
 static FILE_NUMBER: AtomicU64 = AtomicU64::new(0);
 static WATCHER: AtomicI32 = AtomicI32::new(0);
+static TURN: Mutex<()> = Mutex::new(());
+static THREAD_AT_WORK: AtomicUsize = AtomicUsize::new(0);
 
 type SpawnFn = unsafe extern "C" fn(
     *mut libc::pid_t,
@@ -95,6 +97,17 @@ fn link_again_if_replaced() {
     if WATCHER.load(Ordering::Acquire) != unsafe { libc::getpid() } {
         return;
     }
+    let thread = unsafe { libc::pthread_self() } as usize;
+    if THREAD_AT_WORK.load(Ordering::Acquire) == thread {
+        return;
+    }
+    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    THREAD_AT_WORK.store(thread, Ordering::Release);
+    link_again();
+    THREAD_AT_WORK.store(0, Ordering::Release);
+}
+
+fn link_again() {
     let Some(app) = APP.get() else {
         return;
     };

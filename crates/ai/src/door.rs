@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use hook_core::{BUNDLE_FILE, ai_is_on, door_file, why_door_failed};
@@ -17,13 +18,48 @@ type Connection = fs::File;
 #[cfg(unix)]
 type Connection = std::os::unix::net::UnixStream;
 
+static SAME_VERSION: Mutex<String> = Mutex::new(String::new());
+
 pub fn ask(
     home: &Path,
+    version: &str,
     what: &str,
     with: Value,
     is_wanted: &dyn Fn() -> bool,
 ) -> Result<Option<Value>, Trouble> {
-    let question = json!({"do": what, "with": with}).to_string();
+    let same = || SAME_VERSION.lock().unwrap_or_else(PoisonError::into_inner);
+    let door = fs::read_to_string(door_file(home)).unwrap_or_default();
+    if *same() != door {
+        let first = json!({"within": with["within"]});
+        let Some(hello) = send(home, version, "hello", first, is_wanted)? else {
+            return Ok(None);
+        };
+        if hello["modranth"] != version {
+            return Err(other_version(&hello["modranth"], version));
+        }
+        *same() = door;
+    }
+    send(home, version, what, with, is_wanted)
+}
+
+fn other_version(app: &Value, version: &str) -> Trouble {
+    let app = app.as_str().unwrap_or("of another version");
+    Trouble::new(
+        "OTHER_VERSION",
+        format!(
+            "Modranth {app} still runs in the Modrinth App, but this MCP server is {version}, so nothing was done. Ask the user to close the Modrinth App completely and start it again."
+        ),
+    )
+}
+
+fn send(
+    home: &Path,
+    version: &str,
+    what: &str,
+    with: Value,
+    is_wanted: &dyn Fn() -> bool,
+) -> Result<Option<Value>, Trouble> {
+    let question = json!({"do": what, "with": with, "modranth": version}).to_string();
     if question.len() >= QUESTION_LIMIT {
         return Err(Trouble::new(
             "BAD_REQUEST",

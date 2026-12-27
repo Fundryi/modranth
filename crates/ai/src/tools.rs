@@ -642,7 +642,7 @@ impl Call<'_> {
             with["by"] = json!(CALLER.get().map_or(TERMINAL, String::as_str));
         }
         let news = Cell::new(Instant::now());
-        let answer = door::ask(self.host.home(), what, with, &|| {
+        let answer = door::ask(self.host.home(), self.host.version(), what, with, &|| {
             if news.get().elapsed() >= NEWS_EVERY {
                 news.set(Instant::now());
                 (self.progress)(WORKING);

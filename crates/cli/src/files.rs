@@ -106,12 +106,37 @@ fn swap_in_use(temp: &Path, path: &Path) -> Result<(), Failure> {
     Err(failure)
 }
 
-pub fn settle(path: &Path) {
+#[cfg(windows)]
+pub fn free_aside(path: &Path) -> PathBuf {
     let aside = aside_path(path);
+    (1..)
+        .map(|n| with_suffix(&aside, &format!("-{n}")))
+        .find(|place| place.symlink_metadata().is_err())
+        .unwrap_or(aside)
+}
+
+pub fn asides(path: &Path) -> Vec<PathBuf> {
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return Vec::new();
+    };
+    let start = format!("{}{ASIDE_SUFFIX}", name.to_string_lossy());
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|item| item.file_name().to_string_lossy().starts_with(&start))
+        .map(|item| item.path())
+        .collect()
+}
+
+pub fn settle(path: &Path) {
+    if !path.exists() {
+        let _ = fs::rename(aside_path(path), path);
+    }
     if path.exists() {
-        let _ = fs::remove_file(aside);
-    } else {
-        let _ = fs::rename(aside, path);
+        for aside in asides(path) {
+            let _ = fs::remove_file(aside);
+        }
     }
 }
 
