@@ -1,46 +1,68 @@
 {
   const LAMPS = [[-6, -1], [6, -1], [-4, 4], [4, 5], [-4, 8], [0, 10]]
   const FRAG = `
-uniform vec4 uGate,uStir,uLamp[${LAMPS.length}];
+uniform vec4 uGate,uStir,uGlow,uLamp[${LAMPS.length}];
 vec3 lay(vec3 c,vec3 ink,float a){return uDay>.5?mix(c,ink,clamp(a,0.,1.)):c+ink*a;}
-vec3 stone(float k){return uDay>.5?mix(c_rock,c_deep,clamp(k*1.25,0.,.8)):c_rock*k;}
+vec3 stone(float k){return mix(c_rock,c_deep,clamp(k*1.25,0.,.8));}
+vec3 rock(float day,float night){return uDay>.5?stone(day):c_rock*night;}
 float seam(vec2 f){vec2 e=min(f,1.-f);return .5+.5*smoothstep(0.,.1,min(e.x,e.y));}
+bool box(vec2 q,vec4 r){return q.x>=r.x&&q.x<r.z&&q.y>=r.y&&q.y<r.w;}
 vec3 scene(vec2 p,ivec2 id,float room){
-  vec2 g=vec2(p.x-uGate.x,uGate.y-p.y)/uGate.z+vec2(.5,0.),b=floor(g),f=g-b,m=g-vec2(.5,5.);
-  float power=uGate.w*(.93+.07*sin(uTime*.6)),r=hash(b+40.),ax=abs(b.x),line=seam(f),halo=exp(-dot(m,m)*.013);
-  vec3 c=lay(c_deep,c_haze,(.07+.34*power)*halo+.02);
+  vec2 g=vec2(p.x-uGate.x,uGate.y-p.y)/uGate.z+vec2(.5,0.),b=floor(g),f=g-b,m=g-vec2(.5,5.),q=vec2(g.x-.5,g.y);
+  float w=uGlow.w,flash=w>0.?exp(-(w-1.1)*(w-1.1)*14.):0.,power=(uGlow.x+.55*uGlow.y+.7*flash)*(.95+.05*sin(uTime*.6));
+  float r=hash(b+40.),ax=abs(b.x),line=seam(f),halo=exp(-dot(m,m)*.013),lamp=0.;
+  for(int i=0;i<${LAMPS.length};i++){vec2 d=g-uLamp[i].xy-.5;lamp+=uLamp[i].z*exp(-dot(d,d)*.2);}
+  vec3 c=lay(c_deep,c_haze,uDay>.5?(.07+.34*power)*halo+.02:(.025+.15*power)*halo+.008);
   vec2 a=g/.62,ab=floor(a);
   float far=hash(vec2(floor(ab.x/3.),3.)),top=far>.4?3.+15.*fract(far*7.)-floor(2.2*hash(vec2(ab.x,5.))):0.;
-  if(g.y>=0.&&ab.y<top)c=mix(c,c_far,.4+.12*hash(ab+9.));
+  if(g.y>=0.&&ab.y<top)c=mix(c,c_far,(.4+.12*hash(ab+9.))*(uDay>.5?1.:.2+.8*min(power+.3*lamp,1.)));
   float tall=ax>5.&&hash(vec2(b.x,11.))>.42?4.+floor(8.*hash(vec2(b.x,12.))):0.;
-  if(b.y>=0.&&b.y<tall)c=stone(mix(.2+.12*r,.14+.1*r,uDay))*line;
+  if(b.y>=0.&&b.y<tall)c=rock(.14+.1*r,(.03+.3*lamp+.07*power)*(.7+.6*r))*line;
   vec2 hang=floor(g/vec2(2.,1.));
   float drop=floor(6.*hash(vec2(hang.x,21.))*step(.45,hash(vec2(hang.x,22.))))*(abs(fract(g.x/2.)-.5)<.25?1.:.55);
-  if(g.y>13.5+3.5*exp(-g.x*g.x*.012)-drop)c=stone(mix(.13+.1*r,.08+.06*r,uDay))*line;
-  bool inside=ax<=2.&&b.y>=0.&&b.y<=9.;
-  if(inside){
-    float beam=noise(vec2(g.x*1.4,g.y*.4-uTime*.3)),low=smoothstep(11.,0.,g.y);
-    c=uDay>.5?mix(c_deep,c_glow,(.2+.75*power)*(.55+.45*beam)*(.6+.4*low)):mix(c_glow,c_fleck,.2+.5*beam*power)*(.15+2.8*power)*(.72+.28*beam)*(.7+.3*low);
-    if(beam*power>.72)spark=.5;
+  if(g.y>13.5+3.5*exp(-g.x*g.x*.012)-drop)c=rock(.08+.06*r,(.025+.22*lamp+.05*power*halo)*(.7+.6*r))*line;
+  bool open=abs(q.x)<2.5&&q.y>=0.&&q.y<9.;
+  if(open){
+    vec2 d=vec2(q.x,q.y-3.);
+    float side=abs(d.x)/2.5,up=d.y>0.?d.y/6.:-d.y/3.,s=max(side,up),ground=d.y<0.&&up>=side?1.:0.,rim=min(2.5-abs(q.x),9.-q.y);
+    float teal=.02+.04*power+(.07+.42*power)*exp(-rim*1.5)+ground*(.03+.16*power)*exp(-d.x*d.x/((.2+.9*s)*(.2+.9*s)));
+    float solid=0.,edge=0.;
+    for(int k=0;k<2;k++){
+      float S=k==0?.5:.23;
+      if(ground<.5&&s>=S&&s<S*1.4)solid=k==0?1.:.6;
+      if(ground<.5&&s<S&&s>S*.88)edge=k==0?.5:.9;
+      if(s<S)teal+=.02*power+.025*uGlow.z;
+    }
+    vec3 o=lay(uDay>.5?c_deep:vec3(0.),c_glow,teal);
+    if(solid>0.)o=uDay>.5?mix(o,c_rock,.6*solid):c_rock*(.1+.05*power)+c_glow*(.02+.12*(1.-solid))*(.4+.6*power);
+    o=lay(o,c_glow,edge*(.1+.3*power+.25*uGlow.z)+(.08+.3*uGlow.z)*exp(-s*s*30.));
+    if(rim<.2)o=lay(o,mix(c_glow,c_fleck,.25),.12+.95*power);
+    if(s<.1){o=lay(o,mix(c_glow,c_fleck,.35),.25+.9*uGlow.z);spark=.8*uGlow.z;}
+    if(w>0.){float ring=s-min(w,1.);o=lay(o,mix(c_glow,c_fleck,.3),1.1*exp(-ring*ring*70.)*smoothstep(1.5,1.,w));}
+    c=o;
   }
-  if(ax<=4.&&b.y>=0.&&b.y<=11.&&!inside&&b.x+b.y<14.){
-    float rim=ax==3.&&b.y<10.?step(.72,b.x>0.?1.-f.x:f.x):b.y==10.&&ax<3.?step(.72,1.-f.y):0.;
-    c=stone(mix(.4+.22*r,.06+.06*r,uDay))*line;
-    c=lay(c,mix(c_glow,c_fleck,.3),rim*(.15+1.1*power));
+  if(abs(q.x)<5.5&&q.y>=0.&&q.y<12.&&!open&&b.x+b.y<13.){
+    vec2 sc=vec2((q.x+5.5+mod(floor(q.y/2.),2.)*1.5)/3.,q.y/2.),sf=fract(sc);
+    float tone=.7+.6*hash(floor(sc)+70.),joint=min(min(sf.x,1.-sf.x)*3.,min(sf.y,1.-sf.y)*2.)<.09?.3:1.;
+    float t=max(max((abs(q.x)-2.5)/3.,(q.y-9.)/3.),0.);
+    c=rock(.02+.05*tone,(.05+.3*lamp)*tone)*(uDay>.5?mix(.85,.5,1.-joint):joint);
+    c=lay(c,c_glow,power*(.012+.3*exp(-t*3.4))*tone*joint);
   }
-  if(b.y<0.){
-    bool tread=b.y==-1.&&ax<=5.||b.y==-2.&&ax<=6.;
-    vec2 q=(floor(g*3.)+.5)/3.-vec2(.5,-.4);
-    float rho=length(q*vec2(1.,1.9)),web=noise(vec2(atan(q.x,.7-q.y)*4.4+.9*noise(vec2(rho*.45,3.)),rho*.09+5.));
-    float vein=smoothstep(.055,.015,abs(web-.5))*smoothstep(30.,2.,rho)*(tread?0.:1.);
-    float wx=q.x/(2.6+max(-q.y,0.)*1.2),ring=rho-uStir.x,pool=power*exp(-wx*wx)*exp(q.y*.34);
+  if(q.y<0.){
+    bool tread=q.y>=-1.2&&abs(q.x)<5.6-q.y*1.1,riser=q.y<-1.2&&q.y>=-2.&&abs(q.x)<6.92;
+    vec2 v=(floor(g*3.)+.5)/3.-vec2(.5,-.4);
+    float rho=length(v*vec2(1.,1.9)),web=noise(vec2(atan(v.x,.7-v.y)*4.4+.9*noise(vec2(rho*.45,3.)),rho*.07+5.));
+    float vein=smoothstep(.038,.012,abs(web-.5))*smoothstep(44.,2.,rho)*(tread||riser?0.:1.);
+    float wx=v.x/(2.6+max(-v.y,0.)*1.2),ring=rho-uStir.x,pool=power*exp(-wx*wx)*exp(v.y*.34);
     float pulse=.6+.25*sin(uTime*.9-rho*.55)+uStir.y*exp(-ring*ring*.3);
-    c=stone(mix(.09,.5,uDay)+.07*r+(tread&&f.y>.6?.5*power*exp(-ax*.2):0.))*line;
-    c=lay(c,c_glow,pool*(tread&&f.y<=.6?.05:.34));
+    float lie=tread?smoothstep(2.6-q.y*.9,2.3-q.y*.9,abs(q.x))*exp(q.y*1.9)*power:0.;
+    c=rock(.5+.07*r,(tread?.06+.3*lamp:riser?.03+.16*lamp:.03+.12*lamp+.05*power)*(.7+.6*r))*(tread||riser?.6+.4*smoothstep(0.,.07,abs(fract(q.x/2.+floor(q.y+2.)*.5)-.5)):line);
+    c=lay(c,c_glow,lie*.6);
+    c=lay(c,c_glow,pool*(tread||riser?.03:uDay>.5?.34:.2));
     c=lay(c,mix(c_glow,c_fleck,.35),vein*pulse*2.4);
     if(vein*pulse>.8)spark=.6;
   }
-  if(b==vec2(5.,0.))c=stone(mix(.34,.1,uDay))*line;
+  if(box(q,vec4(2.9,-1.,3.9,0.))||box(q,vec4(4.4,-.95,5.2,-.3))||box(q,vec4(1.3,-3.2,2.4,-2.2)))c=rock(.1,.05+.3*lamp)+c_glow*power*.1*(1.-uDay);
   for(int i=0;i<${LAMPS.length};i++){
     vec4 L=uLamp[i];
     vec2 d=g-L.xy-.5,u=abs(f-.5)*2.;
@@ -95,10 +117,13 @@ vec3 scene(vec2 p,ivec2 id,float room){
       if (s.seenX === undefined || moved > 80) { s.seenX = pointer.x; s.seenY = pointer.y }
       if (lit > (s.lit ?? lit)) s.pulse = [clock, 1.7]
       else if (age > 2 && (age > 8 || (moved > 80 && pointer.y > s.top && pointer.y < s.bottom))) s.pulse = [clock, 0.7]
+      if (lit === LAMPS.length && (s.lit ?? lit) < lit) s.wave = clock
       s.lit = lit
       const run = clock - (s.pulse?.[0] ?? clock - 9)
-      const power = 0.2 + 0.04 * s.level.slice(0, -1).reduce((a, v) => a + v, 0) + 0.6 * s.level.at(-1)
-      gl.uniform4f(p.at('uGate'), s.gate[0], s.gate[1], s.unit, power)
+      const wave = s.wave === undefined ? 9 : (clock - s.wave) / 0.85
+      const last = s.level.at(-1)
+      gl.uniform4f(p.at('uGate'), s.gate[0], s.gate[1], s.unit, 0)
+      gl.uniform4f(p.at('uGlow'), 0.1 + 0.07 * s.level.slice(0, -1).reduce((a, v) => a + v, 0), last * Math.min(1, Math.max(0, (wave - 0.7) / 0.45)), 0.3 + 0.7 * last, wave < 1.8 ? wave : -1)
       gl.uniform4f(p.at('uStir'), 24 * (1 - run / 1.4), run < 1.4 ? s.pulse[1] * Math.sin(Math.PI * Math.min(1, run / 1.4)) ** 0.5 : 0, s.edge, 0)
       gl.uniform4fv(p.at('uLamp'), LAMPS.flatMap(([x, y], i) => [x, y, s.level[i], 0]))
     }
