@@ -185,7 +185,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
 | **What changed since your version** | The update windows show the changes of up to 20 versions you skipped, not only of the newest one |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
-| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, or a few that need each other. At the end you put everything back |
+| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, or a few that need each other. If your answers do not fit together, it names none. At the end you put everything back |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: not for this instance, something to fix, needed by other mods, may be left over, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
@@ -239,9 +239,9 @@ These two need a Modrinth login.
 Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such as Claude, Codex or Cursor use other programs. Your game crashes and you don't know why? Tell your AI: "My game crashes, can you help me?" Then it can:
 
 - **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
-- **Try the game.** It starts the game, watches if it gets to the main menu, and can close it again.
+- **Try the game.** It starts the game, watches if it gets to the main menu, or into the world or onto the server where it crashed, and can close it again.
 - **Fix your mods.** It turns mods on or off, and adds, updates or removes them.
-- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left, or a few that need each other. Then it turns the others on again.
+- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left, or a few that need each other, and checks that once more. If the answers do not fit together, it names none. At the end all mods are on again.
 - **Set up instances.** It makes a new one, installs or updates a modpack, copies or repairs one, makes a backup of a world, or changes name, memory, Minecraft or loader.
 - **Change settings.** It finds, reads and changes settings of the game and the mods, and sees which keys are bound twice.
 
@@ -255,9 +255,9 @@ The MCP server is off until you switch it on:
 
 **The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game, if the app shares them, and a Java it installs reach your other instances too. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
-**What leaves your computer.** Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
+**What leaves your computer.** Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys, tokens and the addresses of your servers. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
-An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it. Have the instance copied before an AI updates a modpack: settings files you changed can be lost.
+An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it. Before an AI updates or repairs a modpack, the app copies the instance, so the settings files you changed are not lost.
 
 ## Is it safe?
 
