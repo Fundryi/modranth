@@ -237,7 +237,11 @@ export function setupHands(app: App): Record<string, Hand> {
       const name = readName(args.name ?? `${source.name.slice(0, LONGEST_NAME - 7)} (copy)`)
       const { job, answer } = await makeNew(name, async () => {
         await ensureIdle(app, source)
-        return app.call<Job>('copy', { request: { sourceInstanceId: source.id, name, icon: null } })
+        const copyWith = (icon: { path: null; config: null } | null) => app.call<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } })
+        return copyWith(null).catch((e) => {
+          if (!/instance icon/i.test(refusalOf(e).message)) throw e
+          return copyWith({ path: null, config: null })
+        })
       })
       const memory = source.memory?.maximum
       if (memory) void keepMemory(job, answer.id, memory).catch((e) => app.api().report(`memory of the copy not set (${refusalOf(e).message})`))
