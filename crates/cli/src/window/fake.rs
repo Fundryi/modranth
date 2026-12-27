@@ -23,6 +23,7 @@ fn sleep(_: Duration) {}
 enum Online {
     Same,
     Newer,
+    Withdrawn,
     Unreachable,
 }
 
@@ -127,6 +128,7 @@ impl Fake {
             "offline" => fake.online = Online::Unreachable,
             "older" => state.make(Health::Older, OLD.into()),
             "update" => fake.online = Online::Newer,
+            "update-withdrawn" => fake.online = Online::Withdrawn,
             "update-off" => {
                 fake.online = Online::Newer;
                 state.turned_off = true;
@@ -259,6 +261,7 @@ fn state(health: Health, installed: Option<String>) -> State {
         auto_update: true,
         preset: Preset::NoAds,
         detail: String::new(),
+        cannot_load: false,
     }
 }
 
@@ -291,7 +294,7 @@ impl Engine for Fake {
         sleep(Duration::from_millis(900));
         match self.online {
             Online::Same => Ok(None),
-            Online::Newer => Ok(Some(later(1))),
+            Online::Newer | Online::Withdrawn => Ok(Some(later(1))),
             Online::Unreachable => Err(Failure::new(Code::Io, "no network")),
         }
     }
@@ -311,6 +314,13 @@ impl Engine for Fake {
     }
 
     fn update(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+        if matches!(self.online, Online::Withdrawn) {
+            self.walk(&[Step::Checking], reporter)?;
+            let mut done = self.done(format!("Modranth is up to date ({VERSION})."));
+            done.unchanged = true;
+            done.version = Some(VERSION.into());
+            return Ok(done);
+        }
         let steps = [
             Step::Checking,
             Step::Downloading,
@@ -319,7 +329,9 @@ impl Engine for Fake {
         ];
         self.walk(&steps, reporter)?;
         self.change(|state| state.make(Health::Newer, later(1)));
-        Ok(self.done(format!("Modranth {} is installed.", later(1))))
+        let mut done = self.done(format!("Modranth {} is installed.", later(1)));
+        done.version = Some(later(1));
+        Ok(done)
     }
 
     fn repair(&self, options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {

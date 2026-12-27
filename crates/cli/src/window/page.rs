@@ -41,7 +41,9 @@ pub fn of(session: &Session) -> Page {
 pub fn version(session: &Session) -> &str {
     let installed = session.state.as_ref().and_then(|s| s.installed.as_deref());
     match (&session.view, &session.newer) {
-        (View::Done(Action::Update, _), Newer::Known(Some(online))) => online,
+        (View::Done(Action::Update, done), _) => {
+            done.version.as_deref().or(installed).unwrap_or(VERSION)
+        }
         (View::Done(Action::TurnOn | Action::TurnOff, _), _) => installed.unwrap_or(VERSION),
         (View::Done(..), _) => VERSION,
         _ => installed.unwrap_or(VERSION),
@@ -330,6 +332,13 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
             running,
             texts::TURNED_ON.to_owned(),
             texts::TURNED_ON_HELP,
+            BACK,
+            OPEN,
+        ),
+        Action::Update if done.unchanged => (
+            current(session),
+            texts::GOOD.to_owned(),
+            texts::GOOD_LATEST,
             BACK,
             OPEN,
         ),

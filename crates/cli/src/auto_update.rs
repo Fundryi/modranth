@@ -1,5 +1,5 @@
-use std::fs::{self, File, OpenOptions, TryLockError};
-use std::path::Path;
+use std::fs::{self, OpenOptions};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -9,17 +9,16 @@ use hook_core::{LAST_CHECK_FILE, SELF_UPDATE_COMMAND, auto_update_is_on, self_up
 use crate::Options;
 use crate::commands;
 use crate::failure::{Code, Failure, IoContext};
-use crate::files::aside_path;
+use crate::files::{aside_path, remove_if_present};
 use crate::platform::{self, PROGRAM_FILE};
 use crate::record::Record;
 use crate::release::{TEST_BUILD, VERSION, is_newer};
-use crate::update;
+use crate::turn;
+use crate::update::{self, Downloads};
 
-pub const FOLDER: &str = "self-update";
 const PLACE_COMMAND: &str = "self-update-place";
 const LOOK_LIMIT: Duration = Duration::from_secs(20 * 60);
 const PLACE_LIMIT: Duration = Duration::from_secs(2 * 60);
-const TURN_CHECK: Duration = Duration::from_millis(100);
 const UNFINISHED: SystemTime = UNIX_EPOCH;
 
 pub fn run_hidden_command() -> Option<ExitCode> {
@@ -50,79 +49,96 @@ pub fn run_hidden_command() -> Option<ExitCode> {
     })
 }
 
-pub fn wait_for_turn(home: &Path, cancelled: &dyn Fn() -> bool) -> Option<File> {
-    let file = OpenOptions::new()
-        .write(true)
-        .open(home.join(LAST_CHECK_FILE))
-        .ok()?;
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Some(file),
-            Err(TryLockError::WouldBlock) if !cancelled() => thread::sleep(TURN_CHECK),
-            Err(_) => return None,
-        }
-    }
-}
-
 fn look() -> Result<(), Failure> {
     let home = platform::home()?;
     let own = std::env::current_exe().at("find", Path::new("this program"))?;
-    let stamp = home.join(LAST_CHECK_FILE);
     if !platform::same_path(&own, &home.join(PROGRAM_FILE)) || !self_update_is_due(&home) {
         return Ok(());
     }
-    let unfinished = modified(&stamp) == Some(UNFINISHED);
-    claim(&stamp)?;
     platform::lower_priority();
-    let result = search(&home, unfinished);
+    check(&home)
+}
+
+pub fn check(home: &Path) -> Result<(), Failure> {
+    let Some(turn) = turn::take(home, &|| false)? else {
+        return Err(stopped());
+    };
+    if !self_update_is_due(home) {
+        return Ok(());
+    }
+    let record = Record::read(home).ok_or_else(stopped)?;
+    platform::sweep();
+    let _ = fs::remove_file(aside_path(&platform::hook_path(&record.app, home)));
+    let completed = if is_unfinished(home) || is_newer(VERSION, &record.modranth_version) {
+        place_as_recorded(home, record.app)
+    } else {
+        set_last_check(home, SystemTime::now())
+    };
+    drop(turn);
+    let result = search(home, completed);
     let said = match &result {
         Ok(said) => said,
         Err(failure) => &failure.message,
     };
-    let time = modified(&stamp);
-    let _ = fs::write(&stamp, format!("{} {said}\n", hook_core::now()));
-    if let (Some(time), Ok(file)) = (time, OpenOptions::new().write(true).open(&stamp)) {
-        let _ = file.set_modified(time);
-    }
+    note(home, said);
     result.map(|_| ())
+}
+
+fn note(home: &Path, said: &str) {
+    let stamp = home.join(LAST_CHECK_FILE);
+    let Ok(Some(_turn)) = turn::take(home, &|| false) else {
+        return;
+    };
+    if let Some(time) = modified(&stamp)
+        && fs::write(&stamp, format!("{} {said}\n", hook_core::now())).is_ok()
+    {
+        let _ = set_last_check(home, time);
+    }
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).and_then(|file| file.modified()).ok()
 }
 
-fn claim(stamp: &Path) -> Result<(), Failure> {
-    let file = OpenOptions::new()
+fn set_last_check(home: &Path, time: SystemTime) -> Result<(), Failure> {
+    let stamp = home.join(LAST_CHECK_FILE);
+    OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
-        .open(stamp)
-        .at("write", stamp)?;
-    file.try_lock()
-        .map_err(|error| Failure::io("lock", stamp, error))?;
-    file.set_modified(SystemTime::now()).at("write", stamp)
+        .open(&stamp)
+        .and_then(|file| {
+            file.set_modified(time)?;
+            file.sync_all()
+        })
+        .at("write", &stamp)
 }
 
-fn search(home: &Path, unfinished: bool) -> Result<String, Failure> {
-    let record = Record::read(home).ok_or_else(stopped)?;
-    platform::sweep();
-    let _ = fs::remove_file(aside_path(&platform::hook_path(&record.app, home)));
-    if unfinished || is_newer(VERSION, &record.modranth_version) {
-        let _ = place();
+pub fn is_unfinished(home: &Path) -> bool {
+    modified(&home.join(LAST_CHECK_FILE)) == Some(UNFINISHED)
+}
+
+pub fn begin_change(home: &Path) -> Result<Option<SystemTime>, Failure> {
+    let last_check = modified(&home.join(LAST_CHECK_FILE)).filter(|time| *time != UNFINISHED);
+    set_last_check(home, UNFINISHED)?;
+    Ok(last_check)
+}
+
+pub fn end_change(home: &Path, last_check: Option<SystemTime>) -> Result<(), Failure> {
+    match last_check {
+        Some(time) => set_last_check(home, time),
+        None => remove_if_present(&home.join(LAST_CHECK_FILE)).map(|_| ()),
     }
+}
+
+fn search(home: &Path, completed: Result<(), Failure>) -> Result<String, Failure> {
     let newest = update::newest()?;
     if !is_newer(&newest, VERSION) {
-        return Ok(format!("Modranth is up to date ({VERSION})."));
+        return completed.map(|()| format!("Modranth is up to date ({VERSION})."));
     }
-    let folder = home.join(FOLDER);
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).at("create", &folder)?;
-    let result = fetch(home, &folder, &newest);
-    let _ = fs::remove_dir_all(&folder);
-    if !home.join(PROGRAM_FILE).exists() {
-        let _ = fs::remove_dir(home);
-    }
-    result.map(|()| format!("Modranth was updated to {newest}."))
+    let folder = Downloads::new(home)?;
+    fetch(home, folder.path(), &newest)?;
+    Ok(format!("Modranth was updated to {newest}."))
 }
 
 fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
@@ -142,7 +158,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
         .status()
         .at("start", &program)?;
     let placed = Record::read(home).is_some_and(|record| record.modranth_version == version);
-    if status.success() && placed {
+    if status.success() && placed && !is_unfinished(home) {
         return Ok(());
     }
     Err(Failure::new(
@@ -153,23 +169,24 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
 
 fn place() -> Result<(), Failure> {
     let home = platform::home()?;
-    let turn = wait_for_turn(&home, &|| false).ok_or_else(stopped)?;
+    let _turn = turn::take(&home, &|| false)?;
     let record = Record::read(&home)
         .filter(|_| auto_update_is_on(&home))
         .ok_or_else(stopped)?;
-    let stamp = home.join(LAST_CHECK_FILE);
-    turn.set_modified(UNFINISHED).at("write", &stamp)?;
-    let result = commands::place_while_running(&Options {
-        app: Some(record.app),
-        home,
+    place_as_recorded(&home, record.app)
+}
+
+fn place_as_recorded(home: &Path, app: PathBuf) -> Result<(), Failure> {
+    commands::place_while_running(&Options {
+        app: Some(app),
+        home: home.to_path_buf(),
         dry_run: false,
         verbose: false,
         allow_unknown_app: TEST_BUILD,
         wait_for_app: false,
         preset: None,
-    });
-    turn.set_modified(SystemTime::now()).at("write", &stamp)?;
-    result
+    })?;
+    set_last_check(home, SystemTime::now())
 }
 
 fn stopped() -> Failure {

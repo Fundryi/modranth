@@ -12,6 +12,7 @@ mod report;
 mod terminal;
 #[cfg(test)]
 mod tests;
+mod turn;
 mod unfinished;
 mod update;
 mod window;
@@ -131,7 +132,17 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         return Err(failure);
     }
     #[cfg(target_os = "macos")]
-    if !only_prints {
+    if !options.dry_run
+        && matches!(
+            command,
+            Command::Window { .. }
+                | Command::Install
+                | Command::Update
+                | Command::Repair
+                | Command::Uninstall
+                | Command::AppUpdated
+        )
+    {
         platform::finish_move(&options.home);
     }
     match command {

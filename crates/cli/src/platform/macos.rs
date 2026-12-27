@@ -9,8 +9,12 @@ use std::io::{self, IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::unix::{absolute_variable, same_path};
-use super::{AppIdentity, PRODUCT_NAME, PROGRAM_FILE, SETTINGS_STAY, STOCK, hidden_command};
+use serde_json::Value;
+
+use super::unix::{absolute_variable, may_run, same_path};
+use super::{
+    AppIdentity, PRODUCT_NAME, PROGRAM_FILE, SETTINGS_STAY, STOCK, Unlinked, hidden_command,
+};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
 use hook_core::PROGRAM_BUNDLE;
@@ -175,7 +179,11 @@ pub fn remember_own_program() {
 }
 
 pub fn program_is_whole(program: &Path) -> bool {
-    bundle::is_whole(program)
+    bundle::is_whole(program) && may_run(program)
+}
+
+pub fn unlink(_home: &Path, _record: Option<&Value>, _dry_run: bool) -> Result<Unlinked, Failure> {
+    Ok(Unlinked::default())
 }
 
 pub fn place_program(program: &Path, _data: &[u8]) -> Result<(), Failure> {
@@ -202,14 +210,14 @@ pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
     Ok(app)
 }
 
-pub fn app_identity(app: &Path) -> AppIdentity {
+pub fn app_identity(app: &Path) -> Result<AppIdentity, Failure> {
     let identifier = info(app, "CFBundleIdentifier");
-    AppIdentity {
+    Ok(AppIdentity {
         product: identifier
             .filter(|name| name == APP_IDENTIFIER)
             .map(|_| PRODUCT_NAME.to_owned()),
         version: info(app, "CFBundleShortVersionString"),
-    }
+    })
 }
 
 fn info(app: &Path, key: &str) -> Option<String> {
@@ -247,8 +255,16 @@ pub fn architecture(image: &[u8]) -> Option<&'static str> {
 }
 
 pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
+    processes("-axo", app)
+}
+
+pub fn is_open_here(app: &Path) -> bool {
+    processes("-xo", Some(app)).is_ok_and(|found| !found.is_empty())
+}
+
+fn processes(whose: &str, app: Option<&Path>) -> io::Result<Vec<u32>> {
     let output = hidden_command("/bin/ps")
-        .args(["-axo", "pid=,comm="])
+        .args([whose, "pid=,comm="])
         .output()?;
     let binary = app.map(|app| app.join(BINARY));
     Ok(String::from_utf8_lossy(&output.stdout)

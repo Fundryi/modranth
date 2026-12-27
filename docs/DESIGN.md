@@ -367,9 +367,10 @@ Our folder also holds `modranth.js`, the record `install.json`, and small files 
 - **One plan.** `install`, `repair` and the state use the same list of parts, each to keep, place or replace. What it would change is what is broken.
 - **Refusals.** It changes nothing while the app runs (the window and a terminal wait, a script gets exit code 5), when a file with the name of ours is not ours, or when the processor of the app does not fit. On Windows it also refuses to run as administrator (the window offers to start itself again through Explorer, without those rights) and while Smart App Control is on or in evaluation mode, on Linux and macOS as root, on macOS when the app is not signed by Modrinth, was never opened, or is in use by the Modranth of another user.
 - **Files.** `files.rs` writes each file next to its place, forces it to the disk and then renames it, so a power cut leaves the old file or the new one.
-- **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user asks for an install, an update or a repair. A dry run does not start it.
+- **One at a time.** Whoever changes the installation holds the file `lock` in our folder, from before the plan until the end or the way back, and then deletes it. A dry run and `status` take no lock and change nothing.
+- **AppImages.** An AppImage tells its version only by running. One that is only found by name, neither recorded nor chosen, is shown without a version until the user asks for an install, an update or a repair. A dry run does not start it. As long as the recorded file has not changed since `install.json` was written, the version comes from there.
 - **Libraries on Windows.** The first call in `main` limits the search to the system folder, because the program usually lies in Downloads. A library that pulls in others before `main`, such as `secur32.dll`, has to be delay-loaded in `build.rs`.
-- **`uninstall`** removes all of it, itself included, but not the settings in the page. On macOS the original app comes back.
+- **`uninstall`** removes all of it, itself included, but not the settings in the page. What works inside the app goes first, the ways to start Modranth go last, so it can be started again when something fails. A folder in the place of one of our files stays and is named. On macOS the original app comes back; the saved one is deleted only when Modrinth's own app stands in its place, otherwise it stays and its place is told.
 
 ### The window
 
@@ -389,7 +390,7 @@ Once a day, 10 seconds after the app started, the hook starts `modranth self-upd
 2. Download the program for this system, only over HTTPS and only from GitHub, and compare its SHA-256 with `SHA256SUMS` of the same release.
 3. Start the new program, which places its own parts with the plan above. An automatic update does this while the app runs: the app keeps the old hook and script in memory, and the next start uses the new ones.
 
-An update that breaks off is finished at the next start, or leaves the old version.
+An update that breaks off is finished at the next start, or leaves the old version. Before the first change `last-update-check` gets the date 1970, and its old date only when everything is in place. While it has that date, the next start of the app and `modranth update` place all parts again.
 
 **Trust.** Every release holds a file `SHA256SUMS` with one line per program: 64 lowercase hex digits, two spaces, the file name. The updater loads it from the release it takes the program from. Without the file, without the line or with another sum it changes nothing. This catches damaged and incomplete downloads. It is no protection against someone who controls the GitHub account, because both files come from there.
 

@@ -33,6 +33,7 @@ pub struct Done {
     pub notes: Vec<String>,
     pub hints: Vec<String>,
     pub unchanged: bool,
+    pub version: Option<String>,
 }
 
 impl Done {
@@ -79,6 +80,7 @@ pub struct State {
     pub auto_update: bool,
     pub preset: Preset,
     pub detail: String,
+    pub cannot_load: bool,
 }
 
 pub trait Engine {

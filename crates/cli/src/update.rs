@@ -1,23 +1,95 @@
 mod http;
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 use crate::Options;
+use crate::auto_update;
 use crate::commands;
 use crate::engine::{Done, Reporter, Step};
 use crate::failure::{Code, Failure, IoContext};
+use crate::files::temp_path;
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
 use crate::release::{VERSION, is_newer, is_version, releases};
 use crate::terminal::NO_HINTS;
 use http::Trouble;
 
-pub const FOLDER: &str = "update";
+const FOLDER: &str = "update";
+const FOLDERS: [&str; 2] = [FOLDER, "self-update"];
+const ABANDONED: Duration = Duration::from_secs(24 * 60 * 60);
 const UNCHANGED: &str = "Nothing was changed.";
 const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
 const SUMS: &str = "SHA256SUMS";
 const SUMS_LIMIT: u64 = 64 * 1024;
+
+pub struct Downloads(PathBuf);
+
+impl Downloads {
+    pub fn new(home: &Path) -> Result<Self, Failure> {
+        let folder = home.join(FOLDER);
+        clear_downloads(&folder, |run| {
+            let written = fs::metadata(run).and_then(|data| data.modified());
+            written.is_ok_and(|time| time.elapsed().is_ok_and(|age| age > ABANDONED))
+        });
+        let run = folder.join(std::process::id().to_string());
+        let _ = fs::remove_dir_all(&run);
+        fs::create_dir_all(&run).at("create", &run)?;
+        Ok(Self(run))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Downloads {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+        for folder in self.0.ancestors().skip(1).take(2) {
+            let _ = fs::remove_dir(folder);
+        }
+    }
+}
+
+pub fn remove_downloads(home: &Path) {
+    for name in FOLDERS {
+        let folder = home.join(name);
+        clear_downloads(&folder, |_| true);
+        let _ = fs::remove_dir(folder);
+    }
+}
+
+fn clear_downloads(folder: &Path, is_wanted: impl Fn(&Path) -> bool) {
+    if folder.is_symlink() {
+        return;
+    }
+    let program = match Path::new(PROGRAM_FILE).components().next() {
+        Some(Component::Normal(name)) => Path::new(name),
+        _ => return,
+    };
+    let ours = [
+        SUMS.into(),
+        ASSET.into(),
+        program.into(),
+        temp_path(program),
+    ];
+    for item in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let name = PathBuf::from(item.file_name());
+        let is_run = name.to_string_lossy().parse::<u32>().is_ok();
+        let path = item.path();
+        if !(is_run || ours.contains(&name)) || !is_wanted(&path) {
+            continue;
+        }
+        let may_be_folder = is_run || cfg!(target_os = "macos");
+        let _ = if may_be_folder && item.file_type().is_ok_and(|kind| kind.is_dir()) {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        };
+    }
+}
 
 pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
     let record = Record::read(&options.home);
@@ -27,6 +99,12 @@ pub fn newer_version(options: &Options) -> Result<Option<String>, Failure> {
 }
 
 pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
+    let mut done = bring_newest(options, reporter)?;
+    done.version = Record::read(&options.home).map(|record| record.modranth_version);
+    Ok(done)
+}
+
+fn bring_newest(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {
     reporter.step(Step::Checking);
     commands::find_installed_app(options, reporter)?;
     let installed =
@@ -35,10 +113,12 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     let cancelled = || reporter.cancelled();
     let newest = http::unless_cancelled(&cancelled, newest).ok_or_else(commands::cancelled)??;
     if !is_newer(&newest, current) {
-        if is_newer(VERSION, &installed) {
+        if is_newer(VERSION, &installed) || auto_update::is_unfinished(&options.home) {
             return commands::install(options, reporter);
         }
-        return Ok(Done::new(format!("Modranth is up to date ({current}).")));
+        let mut done = Done::new(format!("Modranth is up to date ({current})."));
+        done.unchanged = true;
+        return Ok(done);
     }
     if options.dry_run {
         return Ok(Done::new(format!(
@@ -46,17 +126,11 @@ pub fn update(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
         )));
     }
     reporter.step(Step::Downloading);
-    let folder = options.home.join(FOLDER);
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).at("create", &folder)?;
-    let program = download(&newest, &folder, &|| reporter.cancelled());
-    let result = program.and_then(|program| {
-        commands::find_installed_app(options, reporter)?;
-        reporter.step(Step::Placing);
-        start(&program, options)
-    });
-    let _ = fs::remove_dir_all(&folder);
-    result
+    let folder = Downloads::new(&options.home)?;
+    let program = download(&newest, folder.path(), &|| reporter.cancelled())?;
+    commands::find_installed_app(options, reporter)?;
+    reporter.step(Step::Placing);
+    start(&program, options)
 }
 
 fn newer_of<'a>(installed: &'a str, own: &'a str) -> &'a str {
@@ -163,7 +237,6 @@ fn start(program: &Path, options: &Options) -> Result<Done, Failure> {
             .next()
             .unwrap_or_else(|| "Modranth was updated.".to_owned()),
         notes: lines.collect(),
-        hints: Vec::new(),
-        unchanged: false,
+        ..Done::default()
     })
 }

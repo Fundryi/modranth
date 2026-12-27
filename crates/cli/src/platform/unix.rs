@@ -1,6 +1,6 @@
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Read};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -42,6 +42,16 @@ pub fn hook_path(_app: &Path, home: &Path) -> PathBuf {
 
 pub fn allow_running(program: &Path) -> io::Result<()> {
     fs::set_permissions(program, fs::Permissions::from_mode(0o755))
+}
+
+pub(super) fn may_run(program: &Path) -> bool {
+    fs::metadata(program).is_ok_and(|file| file.mode() & 0o100 != 0)
+}
+
+pub fn is_in_place(file: &File, path: &Path) -> bool {
+    let place = |data: fs::Metadata| (data.dev(), data.ino());
+    file.metadata()
+        .is_ok_and(|open| fs::metadata(path).is_ok_and(|found| place(found) == place(open)))
 }
 
 #[cfg(target_os = "linux")]

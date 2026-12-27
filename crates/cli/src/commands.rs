@@ -1,12 +1,13 @@
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use hook_core::{
-    AI_FOLDER, BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE,
-    PRESET_FILE, PROGRAM_FILE, Preset, SAFE_START_FILE, auto_update_is_on,
+    AI_DOOR_FILE, AI_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE,
+    LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset, SAFE_START_FILE,
+    auto_update_is_on,
 };
 
 use crate::Options;
@@ -22,6 +23,7 @@ use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
 use crate::record::{self, Placed, Record};
 use crate::release::{BUNDLE, HOOKS, VERSION, is_newer};
 use crate::report;
+use crate::turn::{self, Turn};
 use crate::unfinished;
 use crate::update;
 
@@ -32,6 +34,7 @@ const RECORD_MISSING: &str =
     "Modranth is installed, but the installation record is missing or damaged.";
 pub const LEFT_OUT: &str =
     "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in.";
+const AI_FILES: [&str; 3] = [AI_ON_FILE, AI_DOOR_FILE, "socket"];
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
 pub enum HookState {
@@ -194,6 +197,14 @@ impl Plan {
             .is_some_and(|version| is_newer(VERSION, version))
     }
 
+    fn loads_in_app(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if !self.links.is_app_linked() {
+            return false;
+        }
+        self.hook.action == Action::Keep && self.bundle.action == Action::Keep
+    }
+
     fn parts(&self) -> Vec<&Part> {
         [&self.hook, &self.bundle, &self.program, &self.record]
             .into_iter()
@@ -247,9 +258,10 @@ impl Plan {
             )?,
             links: self.links.record(),
         };
-        let done = self.place(home, &record, &hook_path);
-        let Err(mut failure) = done else {
-            return Ok(());
+        fs::create_dir_all(home).at("create", home)?;
+        let last_check = auto_update::begin_change(home)?;
+        let Err(mut failure) = self.place(home, &record, &hook_path) else {
+            return auto_update::end_change(home, last_check);
         };
         let first_install = [&self.hook, &self.bundle, &self.record]
             .iter()
@@ -264,6 +276,7 @@ impl Plan {
                     &program_path,
                     &home.join(record::FILE),
                     &home.join(PRESET_FILE),
+                    &home.join(LAST_CHECK_FILE),
                 ],
             )
         {
@@ -275,7 +288,6 @@ impl Plan {
     }
 
     fn place(&self, home: &Path, record: &Record, hook_path: &Path) -> Result<(), Failure> {
-        fs::create_dir_all(home).at("create", home)?;
         if let Some(preset) = self.first_preset {
             write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
         }
@@ -409,7 +421,7 @@ pub fn place_while_running(options: &Options) -> Result<(), Failure> {
 fn prepare(
     options: &Options,
     reporter: &mut dyn Reporter,
-) -> Result<(Plan, Option<File>), Failure> {
+) -> Result<(Plan, Option<Turn>), Failure> {
     reporter.step(Step::Checking);
     let (app, turn) = loop {
         let app = find_closed_app(options, Record::read(&options.home).as_ref(), reporter)?;
@@ -425,8 +437,12 @@ fn take_turn(
     options: &Options,
     app: Option<&Path>,
     reporter: &dyn Reporter,
-) -> Result<Option<Option<File>>, Failure> {
-    let turn = auto_update::wait_for_turn(&options.home, &|| reporter.cancelled());
+) -> Result<Option<Option<Turn>>, Failure> {
+    let turn = if options.dry_run {
+        None
+    } else {
+        turn::take(&options.home, &|| reporter.cancelled())?
+    };
     if reporter.cancelled() {
         return Err(cancelled());
     }
@@ -517,7 +533,15 @@ pub fn state(options: &Options) -> State {
             let mut apps = Vec::new();
             if options.app.is_none() && failure.code == Code::AppNotFound {
                 apps = platform::found_apps().into_iter().map(identify).collect();
+            } else if failure.code == Code::Io
+                && let Ok(path) = app_path(options, record.as_ref())
+            {
+                apps.push(AppInfo {
+                    path,
+                    version: None,
+                });
             }
+            let app_running = matches!(&apps[..], [app] if platform::is_open_here(&app.path));
             let (health, detail) = if apps.len() > 1 {
                 (
                     Health::SeveralApps,
@@ -541,18 +565,20 @@ pub fn state(options: &Options) -> State {
             return State {
                 health,
                 apps,
-                app_running: false,
+                app_running,
                 installed,
                 turned_off,
                 auto_update,
                 preset,
                 detail,
+                cannot_load: false,
             };
         }
     };
-    let app_running = platform::running(Some(&app.path)).is_ok_and(|found| !found.is_empty());
+    let app_running = platform::is_open_here(&app.path);
     let apps = vec![app.clone()];
     let is_unread = is_unread(options, record.as_ref(), &app.path);
+    let mut cannot_load = false;
     let (health, installed, detail) = if !is_installed(home, &app.path) {
         let detail = "Modranth is not installed.".to_owned();
         (Health::Absent, None, detail)
@@ -561,9 +587,13 @@ pub fn state(options: &Options) -> State {
         (Health::Broken, installed, detail)
     } else {
         match Plan::new(options, app) {
-            Err(failure) => (Health::Broken, installed, first_line(&failure)),
+            Err(failure) => {
+                cannot_load = failure.code != Code::Io;
+                (Health::Broken, installed, first_line(&failure))
+            }
             Ok(plan) => {
                 let (health, detail) = judge(home, &plan, turned_off, app_running);
+                cannot_load = health == Health::Broken && !plan.loads_in_app();
                 (health, plan.installed.or(installed), detail)
             }
         }
@@ -577,6 +607,7 @@ pub fn state(options: &Options) -> State {
         auto_update,
         preset,
         detail,
+        cannot_load,
     }
 }
 
@@ -652,23 +683,29 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     };
     let record = Record::read(home);
     reporter.step(Step::Removing);
-    platform::sweep();
-    let mut remove = Vec::new();
+    if !options.dry_run {
+        platform::sweep();
+    }
+    let mut files = Vec::new();
     let mut foreign = Vec::new();
     let mut hook_found = false;
     if !platform::HOME_FILES.contains(&HOOK_FILE)
         && let Some(app) = &app
     {
         let hook_path = platform::hook_path(app, home);
-        remove.extend([temp_path(&hook_path), aside_path(&hook_path)]);
-        match hook_state(&hook_path, record.as_ref())? {
-            HookState::Absent => {}
-            HookState::Ours(_) => {
-                hook_found = true;
-                remove.push(hook_path);
+        if is_folder(&hook_path) {
+            files.push(hook_path.clone());
+        } else {
+            match hook_state(&hook_path, record.as_ref())? {
+                HookState::Absent => {}
+                HookState::Ours(_) => {
+                    hook_found = true;
+                    files.push(hook_path.clone());
+                }
+                HookState::Foreign => foreign.push(hook_path.clone()),
             }
-            HookState::Foreign => foreign.push(hook_path),
         }
+        files.extend([temp_path(&hook_path), aside_path(&hook_path)]);
     }
     let program_path = home.join(PROGRAM_FILE);
     let record_path = home.join(record::FILE);
@@ -682,30 +719,37 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         unfinished::FILE,
     ]) {
         let path = home.join(name);
-        remove.extend([temp_path(&path), path]);
+        files.extend([temp_path(&path), path]);
     }
-    remove.extend([
-        home.join(AI_FOLDER),
-        temp_path(&program_path),
-        temp_path(&record_path),
-        record_path.clone(),
-        program_path.clone(),
-    ]);
-    remove.retain(|path| path.exists());
+    let ai_folder = home.join(AI_FOLDER);
+    files.extend(AI_FILES.map(|name| ai_folder.join(name)));
+    files.extend([temp_path(&program_path), temp_path(&record_path)]);
+    let mut last_files = vec![record_path.clone(), program_path.clone()];
+    let mut folders = Vec::new();
+    for list in [&mut files, &mut last_files] {
+        list.retain(|path| path.symlink_metadata().is_ok());
+        folders.extend(list.extract_if(.., |path| is_folder(path)));
+    }
 
     let links = record.as_ref().map(|r| &r.links);
-    let unlinked = platform::take_out(app.as_deref(), home, links, options.dry_run)?;
-    if remove.is_empty() && unlinked.lines.is_empty() && unlinked.kept.is_none() {
+    let mut unlinked = platform::unlink(home, links, true)?;
+    let taken_out = platform::take_out(app.as_deref(), home, options.dry_run)?;
+    let is_absent = files.is_empty()
+        && last_files.is_empty()
+        && folders.is_empty()
+        && [&unlinked, &taken_out]
+            .iter()
+            .all(|part| part.lines.is_empty() && part.kept.is_none());
+    if is_absent {
         if let Some(path) = foreign.first() {
             return Err(foreign_hook(path));
         }
-        if !options.dry_run && fs::remove_dir(home).is_ok() {
+        if !options.dry_run && turn::remove_home(home) {
             platform::clean_up(links, false);
         }
         return Ok(Done::new("Modranth is not installed. Nothing was changed."));
     }
-    foreign.extend(unlinked.foreign);
-    let app = unlinked.app.or(app);
+    let app = taken_out.app.or(app);
     let mut done = Done::new(if options.dry_run {
         "Dry run, nothing is changed. It would delete:"
     } else {
@@ -716,42 +760,48 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
             done.notes.push(format!("  {line}"));
         }
     };
+    taken_out.lines.into_iter().for_each(&mut say);
+    for path in &files {
+        if !options.dry_run {
+            remove_if_present(path)?;
+        }
+        say(path.display().to_string());
+    }
+    if !options.dry_run {
+        let _ = fs::remove_dir(&ai_folder);
+        unlinked = platform::unlink(home, links, false)?;
+    }
     unlinked.lines.into_iter().for_each(&mut say);
-    for path in &remove {
+    for path in &last_files {
         if !options.dry_run {
             if *path == record_path {
                 platform::clean_up(links, false)
                     .into_iter()
                     .for_each(&mut say);
-            }
-            if *path == program_path {
-                platform::discard(path).at("delete", path)?;
-            } else if path.is_dir() {
-                fs::remove_dir_all(path).at("delete", path)?;
-            } else {
                 remove_if_present(path)?;
+            } else {
+                platform::discard(path).at("delete", path)?;
             }
         }
         say(path.display().to_string());
     }
-    let mut kept: Vec<String> = unlinked.kept.into_iter().collect();
+    foreign.extend(unlinked.foreign);
+    let mut kept: Vec<String> = taken_out.kept.into_iter().chain(unlinked.kept).collect();
+    kept.extend(folders.iter().map(|path| {
+        format!(
+            "Kept {}: it is a folder where Modranth would have a file.",
+            path.display()
+        )
+    }));
     if options.dry_run {
         say(format!("{} (when empty)", home.display()));
     } else {
-        let downloads = [update::FOLDER, auto_update::FOLDER];
-        for folder in downloads {
-            let _ = fs::remove_dir_all(home.join(folder));
-        }
-        let holds_other_files = || {
-            fs::read_dir(home).is_ok_and(|items| {
-                items
-                    .flatten()
-                    .any(|item| !downloads.iter().any(|name| item.file_name() == *name))
-            })
-        };
-        if fs::remove_dir(home).is_ok() {
+        update::remove_downloads(home);
+        if turn::remove_home(home) {
             say(home.display().to_string());
-        } else if !unlinked.keeps_original && holds_other_files() {
+        } else if !taken_out.keeps_original
+            && fs::read_dir(home).is_ok_and(|mut items| items.next().is_some())
+        {
             kept.push(format!(
                 "Kept {}: it holds files Modranth did not create.",
                 home.display()
@@ -777,6 +827,10 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         platform::add_closing(&mut done, app.as_deref(), hook_found);
     }
     Ok(done)
+}
+
+fn is_folder(path: &Path) -> bool {
+    path.symlink_metadata().is_ok_and(|found| found.is_dir())
 }
 
 pub fn turn(options: &Options, on: bool) -> Result<Done, Failure> {
@@ -918,7 +972,9 @@ fn identify(path: PathBuf) -> AppInfo {
     let version = if platform::runs_to_tell_version(&path) {
         None
     } else {
-        platform::app_identity(&path).version
+        platform::app_identity(&path)
+            .ok()
+            .and_then(|app| app.version)
     };
     AppInfo { path, version }
 }
@@ -942,7 +998,17 @@ fn find_app(options: &Options, record: Option<&Record>) -> Result<AppInfo, Failu
 }
 
 fn checked_app(options: &Options, path: PathBuf) -> Result<AppInfo, Failure> {
-    let identity = platform::app_identity(&path);
+    if let Some(record) = Record::read(&options.home)
+        && record.app_version.is_some()
+        && platform::same_path(&record.app, &path)
+        && platform::is_unchanged_image(&path, &options.home.join(record::FILE))
+    {
+        return Ok(AppInfo {
+            path,
+            version: record.app_version,
+        });
+    }
+    let identity = platform::app_identity(&path)?;
     if !options.allow_unknown_app && identity.product.as_deref() != Some(PRODUCT_NAME) {
         let product = identity
             .product
