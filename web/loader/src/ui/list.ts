@@ -6,7 +6,7 @@ import type { PanelModel, PanelModule } from './panel.ts'
 import { button, glyph, pageStrings, setSwitch, switchButton } from './parts.ts'
 
 export const OVERVIEW = 'overview'
-export const ITSELF = 'itself'
+export const SERVER = 'mcp-server'
 
 interface ListSpec {
   modules: PanelModule[]
@@ -63,8 +63,9 @@ export function createList(doc: Document, spec: ListSpec): List {
     },
   }, [glyph(doc, 'clear')])
   const overview = single(OVERVIEW, pageStrings.overview, 'single')
-  const itself = single(ITSELF, pageStrings.itself, 'single last')
-  const scroll = el(doc, 'div', { class: 'scroll' }, [overview, ...groups.map((g) => g.element), itself])
+  const server = single(SERVER, spec.found, 'single')
+  server.hidden = true
+  const scroll = el(doc, 'div', { class: 'scroll' }, [overview, server, ...groups.map((g) => g.element)])
 
   const column = (kind: string) => [...scroll.querySelectorAll<HTMLElement>(kind)].filter((n) => n.getClientRects().length > 0)
 
@@ -108,9 +109,7 @@ export function createList(doc: Document, spec: ListSpec): List {
     filter(hits) {
       clear.hidden = hits === null
       overview.hidden = hits !== null
-      itself.hidden = hits !== null && !hits.has(ITSELF)
-      itself.className = hits === null ? 'single last' : 'single'
-      names.get(ITSELF)?.replaceChildren(hits === null ? pageStrings.itself : spec.found)
+      server.hidden = !hits?.has(SERVER)
       for (const { element, own } of groups) {
         for (const feature of own) feature.element.hidden = hits !== null && !hits.has(feature.id)
         element.hidden = own.every((f) => f.element.hidden)

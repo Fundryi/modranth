@@ -5,15 +5,14 @@ import { words } from '../../../modules/shared/words.ts'
 import { applyImport, exportMessage, exportSettings, importMessage, readImport } from '../backup.ts'
 import { defineTexts } from '../texts.ts'
 import { el } from './dom.ts'
-import type { Mode, PanelActions } from './panel.ts'
-import { button, chooseWithArrows, copier, linkButton, pageStrings, setChosen, setSwitch, setText, switchButton, type OpenLink, type View } from './parts.ts'
+import type { Mode, PanelActions, PanelModel } from './panel.ts'
+import { button, chooseWithArrows, copier, linkButton, pageStrings, setChosen, setSwitch, setText, switchButton, type OpenLink } from './parts.ts'
 
 const PROJECT = 'https://github.com/Fundryi/modranth'
 export const NEWEST_VERSION = `${PROJECT}/releases/latest`
 const TRANSLATE = `${PROJECT}/blob/main/CONTRIBUTING.md#translate`
 
 const strings = defineTexts('itself', {
-  about: 'Updates, moving your settings, and help when something is wrong.',
   updates: 'Updates',
   autoUpdate: 'Update Modranth automatically',
   autoUpdateText: 'Looks for a new Modranth version once a day and uses it from the next start of the app.',
@@ -69,7 +68,13 @@ interface GeneralSpec {
   refresh(): void
 }
 
-export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: open, report, refresh }: GeneralSpec): View {
+interface General {
+  server: HTMLElement | null
+  sets: HTMLElement[]
+  update(model: PanelModel): void
+}
+
+export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: open, report, refresh }: GeneralSpec): General {
   const doc = win.document
   const first = actions.model()
 
@@ -183,20 +188,17 @@ export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: 
   const about = line('Modranth', strings.openSource, row(linkButton(doc, strings.projectPage, PROJECT, open), linkButton(doc, strings.newestVersion, NEWEST_VERSION, open)))
   const aboutTitle = about.querySelector('b')
 
-  const heading = el(doc, 'h1', { text: pageStrings.itself, attrs: { tabindex: '-1' } })
   return {
-    element: el(doc, 'div', { class: 'inner' }, [
-      el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, el(doc, 'p', { class: 'quiet', text: strings.about })])]),
+    server: ai ? aiSection(win, ai, { line, row, set }) : null,
+    sets: [
       set(strings.updates, [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
-      ...(ai ? [aiSection(win, ai, { line, row, set })] : []),
       set(strings.settings, [language, ...(first.readable ? [backup(), reset()] : [])]),
       set(strings.help, [
         line(strings.without, strings.withoutText, row(start)),
         problem(),
       ]),
       set(strings.aboutTitle, [about]),
-    ]),
-    heading,
+    ],
     update(model) {
       setChosen(modes.map((m) => m.node), modes.find((m) => m.mode === model.mode)?.node)
       start.disabled = !model.canRunStock

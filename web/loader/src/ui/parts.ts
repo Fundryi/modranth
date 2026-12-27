@@ -9,7 +9,6 @@ export const pageStrings = defineTexts('page', {
   allFeatures: 'All features',
   saved: 'Saved. A reload of the app applies your changes.',
   overview: 'Overview',
-  itself: 'Modranth itself',
   features: 'Features',
   search: 'Search',
   searchFeatures: 'Search features and settings',

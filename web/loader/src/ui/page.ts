@@ -8,8 +8,7 @@ import type { AutoUpdate } from '../auto-update.ts'
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { createHost, el, type Host } from './dom.ts'
 import { createFeature } from './feature.ts'
-import { createGeneral } from './general.ts'
-import { createList, ITSELF, OVERVIEW } from './list.ts'
+import { createList, OVERVIEW, SERVER } from './list.ts'
 import { createOverview, isStopped, type StartsOn } from './overview.ts'
 import { PAGE_CSS } from './page-css.ts'
 import type { PanelActions } from './panel.ts'
@@ -95,15 +94,15 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     list.input.focus()
   }
 
-  const goAi = () => {
-    go(ITSELF)
+  const goServer = () => {
+    go(OVERVIEW)
     const part = stage.querySelector<HTMLElement>(`#${AI_PART}`)
     part?.scrollIntoView()
     part?.querySelector<HTMLElement>('.sw')?.focus({ preventScroll: true })
   }
-  const helper = spec.ai ? { id: ITSELF, title: aiStrings.title, text: aiStrings.find, words: () => [aiStrings.title, aiStrings.find, aiStrings.words].join(' '), open: goAi } : null
-  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, found: aiStrings.title, open: (id) => (id === ITSELF && list.input.value.trim() !== '' ? goAi() : go(id, list.element)), toggle, search: () => search() })
-  const results = createResults(doc, { modules: ordered, features: spec.features, more: helper, open: (id) => go(id), toggle, clear: clearSearch })
+  const server = spec.ai ? { id: SERVER, title: aiStrings.title, text: aiStrings.find, words: () => [aiStrings.title, aiStrings.find, aiStrings.words].join(' '), open: goServer } : null
+  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, found: aiStrings.title, open: (id) => (id === SERVER ? goServer() : go(id, list.element)), toggle, search: () => search() })
+  const results = createResults(doc, { modules: ordered, features: spec.features, more: server, open: (id) => go(id), toggle, clear: clearSearch })
   const views = new Map<string, View>()
   const viewOf = (id: string): View => {
     const known = views.get(id)
@@ -111,13 +110,11 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     const module = first.modules.find((m) => m.id === id)
     const info = spec.features[id]
     const common = { actions, openLink: spec.openLink, report, refresh: () => refresh() }
-    const view = module && info ? createFeature(win, module, info, common)
-      : id === ITSELF ? createGeneral(win, { ...common, autoUpdate: spec.autoUpdate, ai: spec.ai })
-      : createOverview(doc, { ...spec, open: (feature) => go(feature), openAi: goAi, refresh: () => refresh() })
+    const view = module && info ? createFeature(win, module, info, common) : createOverview(win, { ...spec, ...common, open: (feature) => go(feature) })
     views.set(id, view)
     return view
   }
-  const known = (id: string) => id === OVERVIEW || id === ITSELF || ordered.some((m) => m.id === id)
+  const known = (id: string) => id === OVERVIEW || ordered.some((m) => m.id === id)
 
   const allFeatures = el(doc, 'button', { class: 'back', attrs: { type: 'button' }, onClick: () => {
     split.classList.remove('inside')
@@ -203,7 +200,7 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
       shownAs = as
       close.hidden = as === 'route'
       const asked = target ?? (win.location.pathname === PAGE_PATH ? new URLSearchParams(win.location.search).get('show') : null)
-      const id = asked !== null && known(asked) ? asked : null
+      const id = asked === 'itself' ? OVERVIEW : asked !== null && known(asked) ? asked : null
       choose(id ?? OVERVIEW, id !== null)
       if (target) remember(id)
       target = null

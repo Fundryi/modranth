@@ -1,13 +1,13 @@
 import type { AiHelper } from '../../../ai/api.ts'
-import { strings as aiStrings } from '../../../ai/ui/strings.ts'
 import type { Preset } from '../api.ts'
-import type { FeatureGroup, FeatureInfo } from '../modules.ts'
+import type { AutoUpdate } from '../auto-update.ts'
 import type { OptionValue } from '../settings.ts'
 import { hasProblem, type OffReason } from '../status.ts'
-import { defineTexts, forIntl } from '../texts.ts'
+import { defineTexts } from '../texts.ts'
 import { el } from './dom.ts'
+import { createGeneral } from './general.ts'
 import type { PanelActions, PanelModel, PanelModule } from './panel.ts'
-import { button, chooseWithArrows, glyph, pictureOf, setChosen, setText, troubleCard, type Trouble, type View } from './parts.ts'
+import { button, chooseWithArrows, glyph, pictureOf, setChosen, setText, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
 import { colourAppTile, themeTile, tileStrings } from './tile.ts'
 
 export type StartsOn = (preset: Preset, module: string) => boolean
@@ -45,7 +45,6 @@ const strings = defineTexts('overview', {
   oneProblemText: 'It is running, but something did not go as planned. Parts of it may be missing.',
   someProblemsText: 'They are running, but something did not go as planned. Parts of them may be missing.',
   show: 'Show it',
-  alsoOn: 'Also on: {features}.',
 })
 
 const STARTS = [
@@ -67,20 +66,22 @@ export function stoppedTrouble(doc: Document, model: PanelModel, actions: PanelA
 
 interface OverviewSpec {
   actions: PanelActions
-  features: Record<string, FeatureInfo>
-  groups: FeatureGroup[]
   pictures: Record<string, string>
   startsOn: StartsOn
   updatedTo: string | null
   os: string
+  autoUpdate: AutoUpdate | null
   ai?: AiHelper | null
+  openLink: OpenLink
+  report(): string
   open(id: string): void
-  openAi(): void
   refresh(): void
 }
 
-export function createOverview(doc: Document, { actions, features, groups, pictures, startsOn, updatedTo, os, ai, open, openAi, refresh }: OverviewSpec): View {
+export function createOverview(win: Window, { actions, pictures, startsOn, updatedTo, os, autoUpdate, ai, openLink, report, open, refresh }: OverviewSpec): View {
+  const doc = win.document
   const first = actions.model()
+  const general = createGeneral(win, { actions, autoUpdate, ai, openLink, report, refresh })
   const heading = el(doc, 'h1', { text: 'Modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
   const statusText = el(doc, 'span')
@@ -154,13 +155,6 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
   ])
   themes.hidden = tiles.length === 0
 
-  const helperText = el(doc, 'span')
-  const helperLink = button(doc, '', openAi, 'link')
-  const helper = el(doc, 'p', { class: 'quiet' }, [helperText, ' ', helperLink])
-
-  const also = el(doc, 'p', { class: 'also' })
-  const named = groups.filter((g) => !g.major).flatMap((g) => g.features)
-
   const trouble = (list: PanelModule[], oneTitle: 'oneNotRunning' | 'oneProblem', someTitle: 'someNotRunning' | 'someProblems', one: string, more: string): Trouble | null => {
     const [only] = list
     if (!only) return null
@@ -176,9 +170,9 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
     notRunning.element,
     problems.element,
     el(doc, 'section', { class: 'part' }, [startBox, line]),
+    ...(general.server ? [general.server] : []),
     themes,
-    ...(ai ? [helper] : []),
-    also,
+    ...general.sets,
   ])
 
   return {
@@ -221,22 +215,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       setChosen(buttons, buttons[at])
       for (const tile of tiles) if (tile.value === 'none') colourAppTile(tile, theme !== 'none')
       themesOff.hidden = module?.on !== false
-      setText(helperText, !ai?.on ? aiStrings.find : ai.asks ? aiStrings.isOn : aiStrings.isOnSkips)
-      setText(helperLink, ai?.on ? aiStrings.settings : aiStrings.setUp)
-
-      const running = named.flatMap((id) => model.modules.find((m) => m.id === id && m.run.kind === 'active' && m.on) ?? [])
-      also.hidden = running.length === 0
-      const key = running.map((m) => m.id).join()
-      if (also.dataset.ids === key) return
-      also.dataset.ids = key
-      const links = running.map((m) => button(doc, features[m.id]?.about.inText ?? m.title, () => open(m.id), ''))
-      const list = new Intl.ListFormat(forIntl(), { type: 'conjunction' }).formatToParts(links.map((_link, i) => String(i)))
-      const pieces = strings.alsoOn.parts({ features: list.map(({ type, value }) => (type === 'element' ? links[Number(value)] ?? '' : value)) }).flat()
-      const punctuation = (piece: Node | string | undefined) => (typeof piece === 'string' ? /^\S*/.exec(piece)?.[0] ?? '' : '')
-      also.replaceChildren(...pieces.map((piece, i) => {
-        if (typeof piece !== 'string') return el(doc, 'span', {}, [piece, punctuation(pieces[i + 1])])
-        return typeof pieces[i - 1] === 'object' ? piece.slice(punctuation(piece).length) : piece
-      }))
+      general.update(model)
     },
   }
 }
