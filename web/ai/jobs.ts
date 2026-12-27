@@ -22,6 +22,7 @@ export interface JobState {
 }
 
 const LOOK_MS = 1000
+const SHARED_FILES = 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list between instances, and this one still has its own file. Make a new instance and add the mods there.'
 
 const isActive = ({ status }: Job) => status === 'queued' || status === 'running'
 
@@ -40,11 +41,12 @@ export function stateOf(job: Job): JobState {
   if (job.status === 'succeeded') return { state: 'ready' }
   if (job.status === 'canceled') return { state: 'failed', why: 'It was cancelled in the app.' }
   const why = [job.error, job.rollback_error].flatMap((error) => error?.message ?? []).join('\n')
+  if (/overwrite a symbolic link/i.test(why)) return { state: 'failed', why: SHARED_FILES }
   return { state: 'failed', why: redact(why, why) || 'The app gave no reason.' }
 }
 
-export async function newestJob(app: App, id: string): Promise<Job | undefined> {
-  return (await readJobs(app, true)).filter((job) => instanceOf(job) === id).sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
+export async function newestJob(app: App, id: string, madeBy?: string): Promise<Job | undefined> {
+  return (await readJobs(app, true)).filter((job) => instanceOf(job) === id || job.job_id === madeBy).sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
 }
 
 export async function untilDone(app: App, job: Job, ms: number): Promise<JobState> {

@@ -168,6 +168,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
 
 export function setupHands(app: App): Record<string, Hand> {
   const finishing = new Set<string>()
+  const madeBy = new Map<string, string>()
   const javas = new Map<number, Promise<void>>()
 
   const ensureNew = async (name: string) => {
@@ -183,6 +184,7 @@ export function setupHands(app: App): Record<string, Hand> {
     const id = instanceOf(job)
     if (!id) throw new Refusal('APP_ERROR', 'The app did not say which instance it made. Look for it in the list.')
     app.consent.own(id)
+    madeBy.set(id, job.job_id)
     return { job, answer: { id, name, state: stateOf(job).state } }
   }
 
@@ -204,11 +206,11 @@ export function setupHands(app: App): Record<string, Hand> {
 
   const jobNow = async (id: string): Promise<JobState> => {
     if (finishing.has(id)) {
-      const job = await newestJob(app, id)
+      const job = await newestJob(app, id, madeBy.get(id))
       const seen = job && stateOf(job)
       return seen && seen.state !== 'ready' ? seen : { state: 'working', step: 'finalizing' }
     }
-    const job = await newestJob(app, id)
+    const job = await newestJob(app, id, madeBy.get(id))
     if (job) return stateOf(job)
     const { install_stage: stage } = await readInstance(app, { id })
     return stage === 'installed' ? { state: 'ready' } : { state: 'failed', why: 'It is not installed completely. Repair it.' }
