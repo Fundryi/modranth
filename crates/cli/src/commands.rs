@@ -811,7 +811,9 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         if turn::remove_home(home) {
             say(home.display().to_string());
         } else if !taken_out.keeps_original
-            && fs::read_dir(home).is_ok_and(|mut items| items.next().is_some())
+            && fs::read_dir(home).is_ok_and(|mut items| {
+                items.any(|item| item.is_ok_and(|item| item.file_name() != turn::FILE))
+            })
         {
             kept.push(format!(
                 "Kept {}: it holds files Modranth did not create.",

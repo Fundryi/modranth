@@ -7,11 +7,11 @@ use std::time::Duration;
 use crate::failure::{Failure, IoContext};
 use crate::platform;
 
-const FILE: &str = "lock";
+pub const FILE: &str = "lock";
 const CHECK: Duration = Duration::from_millis(100);
 
 pub struct Turn {
-    file: File,
+    file: Option<File>,
     home: PathBuf,
     new_folders: Vec<PathBuf>,
 }
@@ -38,7 +38,7 @@ pub fn take(home: &Path, cancelled: &dyn Fn() -> bool) -> Result<Option<Turn>, F
             match file.try_lock() {
                 Ok(()) if platform::is_in_place(&file, &path) => {
                     return Ok(Some(Turn {
-                        file,
+                        file: Some(file),
                         home: home.to_path_buf(),
                         new_folders,
                     }));
@@ -61,9 +61,13 @@ pub fn remove_home(home: &Path) -> bool {
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        if platform::is_in_place(&self.file, &self.home.join(FILE)) {
-            remove_home(&self.home);
+        let path = self.home.join(FILE);
+        if let Some(file) = self.file.take()
+            && platform::is_in_place(&file, &path)
+        {
+            let _ = fs::remove_file(&path);
         }
+        let _ = fs::remove_dir(&self.home);
         for folder in &self.new_folders {
             let _ = fs::remove_dir(folder);
         }
