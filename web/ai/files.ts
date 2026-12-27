@@ -3,7 +3,7 @@ import { sleep, type App } from './app.ts'
 import { sharingOptions } from './guards.ts'
 import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
-import { changeValue, expectValue, markOf, OPTION, settleValue, stateOfValue, valuesOf, writeValues } from './kept.ts'
+import { changeValue, expected, markOf, OPTION, settleValue, stateOfValue, valuesOf, writeValues } from './kept.ts'
 import type { AppFile } from './logs.ts'
 import { changedKeys, isAlike, linesOf, OPTIONS, withVersion } from './options.ts'
 
@@ -16,6 +16,7 @@ const PACK_NAME = /^(?!\.)[^\\/:*?"<>|\x00-\x1f]+\.zip$/i
 const SAFE_PLACE = 'https://cdn.modrinth.com/'
 const APP_TAKES_OVER_MS = 2500
 const MOST_ASKED = 10
+export const OPTIONS_QUEUE = 'about:options'
 
 export interface PackFile {
   url: string
@@ -27,9 +28,10 @@ export interface PackFile {
 export const list = (app: App, id: string, path: string) => app.call<AppFile[]>('files', { instanceId: id, path })
 
 const works = (request: Promise<unknown>): Promise<boolean> => request.then(() => true, () => false)
+const tooLarge = (path: string, most: number) => new Refusal('REFUSED', `"${path}" is larger than ${most / 1024} KB.`)
 const isSameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-async function locateFile(app: App, id: string, path: string): Promise<{ path: string; file: AppFile | null }> {
+async function locateFile(app: App, id: string, path: string, most = MOST_READ): Promise<{ path: string; file: AppFile | null }> {
   const parts = path.split('/')
   const real: string[] = []
   for (const [i, name] of parts.entries()) {
@@ -37,6 +39,7 @@ async function locateFile(app: App, id: string, path: string): Promise<{ path: s
     const asked = [...real, name].join('/')
     const alike = async () => {
       const other = all.find((one) => isSameName(one.name, name))
+      if (other?.type === 'file' && (other.size ?? 0) > most) throw tooLarge(path, most)
       return other && (await works(other.type === 'directory' ? list(app, id, asked) : app.call('file', { instanceId: id, path: asked }))) ? other : undefined
     }
     const found = all.find((one) => one.name === name) ?? (await alike())
@@ -49,12 +52,12 @@ async function locateFile(app: App, id: string, path: string): Promise<{ path: s
   return { path, file: null }
 }
 
-export const findFile = async (app: App, id: string, path: string): Promise<AppFile | null> => (await locateFile(app, id, path)).file
+export const findFile = async (app: App, id: string, path: string, most?: number): Promise<AppFile | null> => (await locateFile(app, id, path, most)).file
 
 export async function readText(app: App, id: string, path: string, most = MOST_READ): Promise<string | null> {
-  const file = await findFile(app, id, path)
+  const file = await findFile(app, id, path, most)
   if (!file) return null
-  if ((file.size ?? 0) > most) throw new Refusal('REFUSED', `"${path}" is larger than ${most / 1024} KB.`)
+  if ((file.size ?? 0) > most) throw tooLarge(path, most)
   const bytes = new Uint8Array(await app.call<number[]>('file', { instanceId: id, path }))
   try {
     if (!bytes.includes(0)) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -141,7 +144,9 @@ async function readFirst(app: App, { id, game_version: version }: AppInstance, s
     const kept = valuesOf(app, other.id)
     for (const [key, seen] of first) {
       const value = kept[OPTION + key]
-      if (value && seen !== null && stateOfValue(OPTION + key, value, seen) === 'ours') first.set(key, value.was as string | null)
+      if (!value?.shared || seen === null || stateOfValue(OPTION + key, value, seen) !== 'ours') continue
+      const was = value.was as string | null
+      if (was === null || other.game_version === version || isAlike(was, next.get(key) ?? seen)) first.set(key, was)
     }
   }
   return first
@@ -152,25 +157,30 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   await settleFiles(app, instance)
   const sharing = await sharingOptions(app, instance)
   const running = sharing.length ? await runningIds(app) : new Set<string>()
-  const open = sharing.find((one) => running.has(one.id))
+  const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
   if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
   const next = asked === null ? null : withVersion(asked, now)
   const [before, after] = [linesOf(now), linesOf(next)]
   const keys = changedKeys(before, after)
   const first = await readFirst(app, instance, sharing, before, after, keys)
-  for (const key of keys) expectValue(app, instance, OPTION + key, before.get(key) ?? null, after.get(key) ?? null, undefined, first.get(key))
+  const shared = sharing.length > 0
+  const kept = valuesOf(app, id)
+  const expects = keys.map((key) => [OPTION + key, expected(OPTION + key, kept[OPTION + key], before.get(key) ?? null, after.get(key) ?? null, { was: first.get(key), shared })])
+  writeValues(app, instance, { ...kept, ...Object.fromEntries(expects) })
   try {
     await writeText(app, id, OPTIONS, now, next)
   } finally {
-    const lines = linesOf(await readText(app, id, OPTIONS, MOST_KEPT))
-    writeValues(app, instance, keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
+    const text = await readText(app, id, OPTIONS, MOST_KEPT)
+    const lines = linesOf(text)
+    writeValues(app, instance, text === now ? kept : keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
   }
-  if (sharing.length) await sleep(app.win, APP_TAKES_OVER_MS)
+  if (shared) await sleep(app.win, APP_TAKES_OVER_MS)
   showFiles(app, id)
-  return sharing.length ? keys.filter((key) => first.get(key) === null) : []
+  const noted = valuesOf(app, id)
+  return shared ? keys.filter((key) => noted[OPTION + key]?.was === null) : []
 }
 
-export const packSize = async (app: App, id: string, path: string): Promise<number | null> => (await findFile(app, id, path))?.size ?? null
+export const packSize = async (app: App, id: string, path: string): Promise<number | null> => (await findFile(app, id, path, MOST_PACK))?.size ?? null
 
 export const packPath = (world: string, { filename, url, size }: PackFile): string | null =>
   PACK_NAME.test(filename) && url.startsWith(SAFE_PLACE) && size <= MOST_PACK ? `saves/${world}/datapacks/${filename}` : null

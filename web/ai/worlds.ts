@@ -4,7 +4,7 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import type { Command } from './commands.ts'
 import { ensureClosed, ensureNotInUse, holdWhile } from './guards.ts'
-import { readInstance, type AppInstance } from './instances.ts'
+import { readInstance, runningIds, type AppInstance } from './instances.ts'
 
 interface AppWorld {
   type: 'singleplayer' | 'server'
@@ -19,14 +19,21 @@ export interface Play {
   args: Record<string, unknown>
 }
 
+interface Backup {
+  work: Promise<number>
+  stamp: string
+}
+
 const BACKUP_WAIT_MS = 100 * 1000
 const BACKUP_KNOWN_MS = 2 * 60 * 1000
 const WORLD_SINCE = '1.20'
 const ADDRESS = '{SERVER_ADDRESS}'
 
 function hideAddress(name: string, address: string): string {
-  const host = address.replace(/^(\[.*\]|[^:]+):\d+$/, '$1')
-  const either = [address, host].map((one) => one.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  const clean = address.trim()
+  const host = clean.replace(/^(\[.*\]|[^:]+):\d+$/, '$1').replace(/\.$/, '')
+  if (!host) return redact(name, name)
+  const either = [clean, host].map((one) => one.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
   return redact(name.replace(new RegExp(either, 'gi'), ADDRESS), name)
 }
 
@@ -56,19 +63,25 @@ export async function readPlay(app: App, instance: AppInstance, { world, server 
 }
 
 export function worldHands(app: App): Record<string, Hand> {
-  const backups = new Map<string, Promise<number>>()
+  const backups = new Map<string, Backup>()
 
-  const forget = (key: string, work: Promise<number>) => {
-    if (backups.get(key) === work) backups.delete(key)
+  const forget = (key: string, backup: Backup) => {
+    if (backups.get(key) === backup) backups.delete(key)
   }
 
-  const begin = (id: string, world: string, key: string): Promise<number> => {
-    const work = app.call<number>('backupWorld', { instance: id, world })
-    const later = () => void app.win.setTimeout(() => forget(key, work), BACKUP_KNOWN_MS)
-    backups.set(key, work)
-    holdWhile(id, work)
-    work.then(later, later)
-    return work
+  const begin = (id: string, world: string, key: string, stamp: string): Backup => {
+    const backup = { work: app.call<number>('backupWorld', { instance: id, world }), stamp }
+    const later = () => void app.win.setTimeout(() => forget(key, backup), BACKUP_KNOWN_MS)
+    backups.set(key, backup)
+    holdWhile(id, backup.work)
+    backup.work.then(later, later)
+    return backup
+  }
+
+  const readStamp = async ({ id, last_played: started }: AppInstance, world: string): Promise<string> => {
+    const found = (await readWorlds(app, id)).worlds.find(({ folder }) => folder === world)
+    if (!found) throw new Refusal('NOT_FOUND', `There is no world in the folder "${world}".`)
+    return `${started ?? ''} ${found.lastPlayed ?? ''}`
   }
 
   return {
@@ -80,27 +93,34 @@ export function worldHands(app: App): Record<string, Hand> {
       const id = textOf(args, 'id')
       const world = textOf(args, 'world')
       const key = `${id} ${world}`
-      const now = () => {
-        const work = backups.get(key)
-        return work && { work }
+      const until = Date.now() + BACKUP_WAIT_MS
+      const finish = async (backup: Backup): Promise<number> => {
+        const size = await Promise.race([backup.work, sleep(app.win, Math.max(until - Date.now(), 0)).then(() => null)]).catch((e) => {
+          forget(key, backup)
+          throw e
+        })
+        if (size === null) throw new Refusal('NOT_READY', `The app is still making the backup of "${world}". Call again, it goes on.`)
+        forget(key, backup)
+        return size
       }
-      const { work } = now() ?? (await app.alone(id, async () => {
+      const known = backups.get(key)
+      if (known) {
+        const size = await finish(known)
+        const isOpen = app.starting.has(id) || (await runningIds(app)).has(id)
+        if (!isOpen && (await readStamp(await readInstance(app, args), world)) === known.stamp) return { made: true, size }
+      }
+      const backup = await app.alone(id, async () => {
         const instance = await readInstance(app, args)
-        const known = now()
-        if (known) return known
-        if (!(await readWorlds(app, id)).worlds.some(({ folder }) => folder === world)) throw new Refusal('NOT_FOUND', `There is no world in the folder "${world}".`)
+        const other = backups.get(key)
+        if (other) return other
+        await readStamp(instance, world)
         await ensureClosed(app, instance)
         await app.consent.allow(instance)
+        const stamp = await readStamp(await readInstance(app, args), world)
         await ensureClosed(app, instance)
-        return { work: begin(id, world, key) }
-      }))
-      const size = await Promise.race([work, sleep(app.win, BACKUP_WAIT_MS).then(() => null)]).catch((e) => {
-        forget(key, work)
-        throw e
+        return begin(id, world, key, stamp)
       })
-      if (size === null) throw new Refusal('NOT_READY', `The app is still making the backup of "${world}". Call again, it goes on.`)
-      forget(key, work)
-      return { made: true, size }
+      return { made: true, size: await finish(backup) }
     },
   }
 }

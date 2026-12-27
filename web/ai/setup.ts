@@ -9,7 +9,7 @@ import { ownFiles } from './files.ts'
 import { ensureIdle, holdWhile } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
-import { changeValue, expectValue, mark, valuesOf, writeValues } from './kept.ts'
+import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues } from './kept.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
 
@@ -76,10 +76,17 @@ export async function setVersion(app: App, instance: AppInstance, version: GameV
   }
 }
 
+async function settleReturn(app: App, instance: AppInstance, key: 'version' | 'pack', job: Job): Promise<void> {
+  const { state } = await untilDone(app, job, Infinity, true)
+  const { [key]: value, ...others } = valuesOf(app, instance.id)
+  if (state === 'ready' && value?.job === job.job_id && isReturn(value)) writeValues(app, instance, others)
+}
+
 export async function installVersion(app: App, instance: AppInstance): Promise<Job> {
   const job = await install(app, instance, false)
   const { version, ...others } = valuesOf(app, instance.id)
   if (version) writeValues(app, instance, { ...others, version: { ...version, job: job.job_id } })
+  void settleReturn(app, instance, 'version', job).catch(() => {})
   return job
 }
 
@@ -105,7 +112,7 @@ export function changePack(app: App, instance: AppInstance, version: string): Pr
       undo()
       throw e
     })
-    void untilDone(app, job, Infinity, true).then(() => app.api().refreshQuery(['linkedModpackInfo', id])).catch(() => {})
+    void settleReturn(app, instance, 'pack', job).then(() => app.api().refreshQuery(['linkedModpackInfo', id])).catch(() => {})
     return job
   })
 }
@@ -278,7 +285,7 @@ export function setupHands(app: App): Record<string, Hand> {
       const location = { type: 'fromVersionId', project_id: project.id, version_id: version.id, title: name, icon_url: project.icon_url ?? null }
       return (await makeNew(name, () => app.call<Job>('createPack', { location, postInstallEdit: null }))).answer
     }),
-    copy: (args) => app.alone(NEW, () => app.alone(textOf(args, 'id'), async () => {
+    copy: (args) => readInstance(app, args).then(() => app.alone(NEW, () => app.alone(textOf(args, 'id'), async () => {
       const source = await readInstance(app, args)
       app.consent.check(source)
       await ensureIdle(app, source)
@@ -297,7 +304,7 @@ export function setupHands(app: App): Record<string, Hand> {
       const memory = source.memory?.maximum
       if (memory) void keepMemory(copied, answer.id, memory).catch((e) => app.api().report(`memory of the copy not set (${refusalOf(e).message})`))
       return { ...answer, state: 'working' }
-    })),
+    }))),
     async job(args) {
       const id = textOf(args, 'id')
       const wait = typeof args.wait === 'number' ? Math.min(Math.max(args.wait, 0), LONGEST_WAIT_S) : 0

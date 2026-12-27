@@ -1,7 +1,7 @@
 import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeOptions, changeText, list, MOST_KEPT, readText } from './files.ts'
+import { changeOptions, changeText, list, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
 import { jsonError } from './json.ts'
 import { ensureFree, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
@@ -166,9 +166,12 @@ export const configHands = (app: App): Record<string, Hand> => ({
       const { instance, shared, now, next, lines } = await look()
       if (args.apply !== true || now === next) return { file, lines, applied: false, ...showSharing(shared) }
       await app.consent.allow(instance)
-      const late = await look()
-      const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next) : await changeText(app, late.instance, file, late.now, late.next).then(() => [])
-      return { file, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }
+      const change = async () => {
+        const late = await look()
+        const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next) : await changeText(app, late.instance, file, late.now, late.next).then(() => [])
+        return { file, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }
+      }
+      return file === OPTIONS ? app.alone(OPTIONS_QUEUE, change) : change()
     })
   },
 })

@@ -4,7 +4,7 @@ import { Refusal, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
-import { changeOptions, changeText, FILE, MOST_KEPT, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
+import { changeOptions, changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
 import { ensureClosed, ensureIdle, holdMods, lockedWhy, sharingOptions, type Do } from './guards.ts'
 import { changeFrozen, FROZEN, isFrozenByUs, readFrozen } from './freeze.ts'
 import { packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
@@ -81,7 +81,11 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), was as boolean)
-  if (key === GAME_OPTIONS) return changeOptions(app, instance, now as string | null, was as string | null)
+  if (key === GAME_OPTIONS) {
+    return app.alone(OPTIONS_QUEUE, async () => {
+      for (const late of (await planOptions(app, instance)).steps) await changeOptions(app, instance, late.now as string | null, late.was as string | null)
+    })
+  }
   return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as number) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
 }
 

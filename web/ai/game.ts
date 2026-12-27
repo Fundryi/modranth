@@ -2,6 +2,7 @@ import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
+import { OPTIONS_QUEUE } from './files.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { shorten, type AppFile } from './logs.ts'
 import { readPlay, type Play } from './worlds.ts'
@@ -32,7 +33,7 @@ export function gameHands(app: App): Record<string, Hand> {
   const addresses = new Map<string, string>()
 
   const keepAddress = (id: string, { args: { address } }: Play) => {
-    if (typeof address === 'string') addresses.set(id, address)
+    if (typeof address === 'string') addresses.set(id, address.trim())
   }
   const withoutAddress = (id: string, text: string) => withoutServer(text, addresses.get(id) ?? '')
 
@@ -95,8 +96,10 @@ export function gameHands(app: App): Record<string, Hand> {
       const instance = await readReady(args)
       await readPlay(app, instance, args)
       await app.consent.allow(instance)
-      await readReady(args)
-      const { run, started } = begin(id, await readPlay(app, instance, args))
+      const { run, started } = await app.alone(OPTIONS_QUEUE, async () => {
+        await readReady(args)
+        return begin(id, await readPlay(app, instance, args))
+      })
       await Promise.race([started, sleep(app.win, STARTING_MS)])
       if (!run.failed) return { started: true }
       const { why, log } = run.failed
