@@ -150,19 +150,19 @@ export function find<T extends Listed>(search: Search, all: T[]): Map<number, T>
   const items = all.filter(isMod)
   const files = new Map(items.map((item) => [fileOf(item), item]))
   let renamed: T[] | null = null
-  const renamedOf = (project: string): T | undefined => {
+  const updatedOf = ({ project, hash }: Mod): T | undefined => {
     if (!renamed) {
       const known = new Set(search.mods.map((mod) => mod.file))
       renamed = items.filter((item) => item.project && !known.has(fileOf(item)))
     }
-    const at = renamed.findIndex((item) => item.project?.id === project)
+    const at = renamed.findIndex((item) => item.project?.id === project && !(hash && item.hash === hash))
     return at < 0 ? undefined : renamed.splice(at, 1)[0]
   }
   const found = new Map<number, T>()
   search.mods.forEach((mod, i) => {
     const same = files.get(mod.file)
     const isOther = !!mod.hash && !!same?.hash && mod.hash !== same.hash && (!mod.project || mod.project !== same.project?.id)
-    const item = (isOther ? undefined : same) ?? (mod.project ? renamedOf(mod.project) : undefined)
+    const item = (isOther ? undefined : same) ?? (mod.project ? updatedOf(mod) : undefined)
     if (item) found.set(i, item)
   })
   return found
