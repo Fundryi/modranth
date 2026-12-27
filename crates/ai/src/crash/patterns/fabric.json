@@ -138,7 +138,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends minecraft @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+      "(?:Immediate reason: \\[HARD_DEP_(?:NO_CANDIDATE|INCOMPATIBLE_PRESELECTED)|\\bReason: \\[HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends minecraft @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
     ],
     "what": "{mod} does not fit this Minecraft; it needs {version}.",
     "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
@@ -148,7 +148,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends java @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+      "(?:Immediate reason: \\[HARD_DEP_(?:NO_CANDIDATE|INCOMPATIBLE_PRESELECTED)|\\bReason: \\[HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends java @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
     ],
     "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
     "fix": "In the settings of the instance, under Java and memory, choose that Java."
@@ -158,7 +158,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends fabricloader @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+      "(?:Immediate reason: \\[HARD_DEP_(?:NO_CANDIDATE|INCOMPATIBLE_PRESELECTED)|\\bReason: \\[HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends fabricloader @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
     ],
     "what": "{mod} needs Fabric Loader {version}.",
     "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
@@ -168,7 +168,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{breaks (?P<id2>[A-Za-z0-9_.-]+) @ "
+      "(?:Immediate reason: \\[HARD_DEP_INCOMPATIBLE_PRESELECTED|\\bReason: \\[NEG_HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{breaks (?P<id2>[A-Za-z0-9_.-]+) @ "
     ],
     "what": "{mod} does not work together with {mod2}.",
     "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."
@@ -178,7 +178,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "Immediate reason: \\[[A-Z_]+ (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends (?P<need>[A-Za-z0-9_.-]+) @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
+      "(?:Immediate reason: \\[HARD_DEP_(?:NO_CANDIDATE|INCOMPATIBLE_PRESELECTED)|\\bReason: \\[HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends (?P<need>[A-Za-z0-9_.-]+) @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
     ],
     "what": "{mod} needs {need}[ ({version})], which is missing or there in another version.",
     "fix": "Install {need} in a version that fits, or another version of {mod}."
