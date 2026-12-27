@@ -46,8 +46,8 @@
     "find": [
       "ClassFormatError: Incompatible magic value [0-9]+ in class file (?P<class>(?:java|javax|jdk|sun)/[^ \\n]+)"
     ],
-    "what": "Java itself is damaged: its part {class} cannot be read.",
-    "fix": "Install Java again and choose it in the settings of the instance, under Java and memory."
+    "what": "Java could not read its class {class}: the file it comes from is damaged.",
+    "fix": "Check the file that class comes from. The log does not say which one that is; most likely it is the Java this instance uses."
   },
   {
     "id": "broken-mod-file",
@@ -56,8 +56,8 @@
     "find": [
       "ClassFormatError: Incompatible magic value [0-9]+ in class file (?P<class>[^ \\n]+)"
     ],
-    "what": "The file with the code {class}[ of {mod2}] is damaged.",
-    "fix": "Download [{mod2}|the mod it belongs to] again."
+    "what": "Java could not read the class {class}: the file it comes from is damaged.",
+    "fix": "Check the file that class comes from[, by its name {mod2}], and get it again."
   },
   {
     "id": "java-too-new",

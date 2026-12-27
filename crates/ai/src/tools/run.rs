@@ -108,7 +108,9 @@ fn diagnose(
             call.ask(what, with).ok()
         };
         let good = |line: &str| shows(line, Goal::Menu) || shows(line, Goal::World);
-        diagnosis.add_changes(mod_files::changed_since_it_worked(&evidence, ask, good));
+        diagnosis.add_newer(mod_files::newer_than_the_last_good_start(
+            &evidence, ask, good,
+        ));
     }
     let crashed = diagnosis.crashed;
     let unknown = diagnosis.causes.is_empty();

@@ -31,9 +31,10 @@ const kindOf = (folder: string, name: string): Kind | null => {
 
 export function shorten(text: string): { text: string; cut: boolean } {
   if (text.length <= START_CHARS + END_CHARS) return { text, cut: false }
-  const head = text.slice(0, text.lastIndexOf('\n', START_CHARS) + 1)
+  const head = text.slice(0, text.lastIndexOf('\n', START_CHARS) + 1 || START_CHARS)
   const from = text.length - END_CHARS
-  return { text: head + text.slice(text.indexOf('\n', from) + 1), cut: true }
+  const line = text.indexOf('\n', from) + 1
+  return { text: `${head.trimEnd()}\n${text.slice(line && line < text.length ? line : from)}`, cut: true }
 }
 
 async function listLogs(app: App, id: string): Promise<LogFile[]> {

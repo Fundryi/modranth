@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use super::*;
+use crate::mod_files::ModFile;
 
 const FABRIC_START: &str = "# Minecraft launcher log started at 2026-12-26 20:00:00
 # Instance: Test
@@ -308,8 +309,6 @@ Caused by: java.lang.{missing}
 
 #[test]
 fn code_belongs_to_the_mod_whose_file_holds_it() {
-    let home = std::env::temp_dir().join(format!("modranth-mod-files-{}", std::process::id()));
-    fs::create_dir_all(home.join("mods")).expect("folder");
     let library = jar(&[
         ("com/example/glow/Glow.class", b""),
         (
@@ -327,23 +326,23 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
         ("fabric.mod.json", br#"{"id": "moss_lib"}"#),
         ("org/green/plants/Moss.class", b""),
     ]);
-    for (name, bytes) in [
-        ("lanterntweaks-2.0.jar", lantern.as_slice()),
-        ("moss_lib-fabric-1.4.jar", &moss),
-        ("broken.jar", &moss[..moss.len() / 2]),
-        ("sodium-fabric-0.4.10.jar.disabled", &moss),
-    ] {
-        fs::write(home.join("mods").join(name), bytes).expect("mod");
-    }
-    let mod_files = crate::mod_files::read(&home);
-    fs::remove_dir_all(&home).expect("clean");
-    assert_eq!(mod_files.len(), 2);
+    let mod_files = look(&mods_folder(
+        "owners",
+        &[
+            ("lanterntweaks-2.0.jar", &lantern),
+            ("moss_lib-fabric-1.4.jar", &moss),
+            ("broken.jar", &moss[..moss.len() / 2]),
+            ("sodium-fabric-0.4.10.jar.disabled", &moss),
+        ],
+    ));
+    assert_eq!((mod_files.files.len(), mod_files.complete), (3, false));
 
     let mut evidence = Evidence {
         mods: ["lanterntweaks-2.0.jar", "moss_lib-fabric-1.4.jar"]
             .map(|file| Mod {
                 name: file.split('-').next().unwrap_or_default().to_owned(),
                 file: format!("mods/{file}"),
+                enabled: true,
                 ..Mod::default()
             })
             .into(),
@@ -351,11 +350,6 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
         ..Evidence::default()
     };
     for (trace, sure, blamed) in [
-        (
-            "java.lang.NoClassDefFoundError: io/absent/api/Lamp\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)",
-            Sure::Medium,
-            vec!["lanterntweaks"],
-        ),
         (
             "java.lang.RuntimeException: x\n\tat com.example.glow.Glow.on(Glow.java:1)",
             Sure::Medium,
@@ -377,11 +371,209 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
             "crash.txt",
             &format!("---- Minecraft Crash Report ----\nDescription: x\n\n{trace}\n"),
         )];
-        let cause = &explain(&evidence).causes[0];
+        let found = explain(&evidence);
+        let cause = &found.causes[0];
         let names: Vec<&str> = cause.mods.iter().map(|named| named.name.as_str()).collect();
         assert_eq!((cause.sure, names), (sure, blamed), "{trace}");
-        assert_eq!(cause.id == "missing-mod", trace.contains("absent"));
     }
+}
+
+fn mods_folder(name: &str, files: &[(&str, &[u8])]) -> std::path::PathBuf {
+    let home = std::env::temp_dir().join(format!("modranth-{name}-{}", std::process::id()));
+    fs::create_dir_all(home.join("mods")).expect("folder");
+    for (file, bytes) in files {
+        fs::write(home.join("mods").join(file), bytes).expect("mod");
+    }
+    home
+}
+
+fn look(home: &Path) -> ModFiles {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let found = crate::mod_files::look(home, end);
+    fs::remove_dir_all(home).expect("clean");
+    found
+}
+
+#[test]
+fn only_a_whole_look_says_that_a_class_is_in_no_mod_and_a_turned_off_mod_is_named() {
+    let lantern = jar(&[
+        ("fabric.mod.json", br#"{"id": "lanterntweaks"}"#),
+        ("dev/somebody/lights/Lamp.class", b""),
+    ]);
+    let moss = jar(&[
+        ("fabric.mod.json", br#"{"id": "moss_lib"}"#),
+        ("org/green/plants/Moss.class", b""),
+    ]);
+    let broken = jar(&[("META-INF/jars/inner.jar", b"no jar")]);
+    let entry = |name: &str, file: &str, enabled| Mod {
+        name: name.to_owned(),
+        file: format!("mods/{file}"),
+        enabled,
+        ..Mod::default()
+    };
+    let read = |missing: &str, off: bool, more: &[(&str, &[u8])]| {
+        let mut files = vec![("lantern.jar", lantern.as_slice())];
+        let mut mods = vec![entry("Lantern", "lantern.jar", true)];
+        if off {
+            files.push(("moss.jar.disabled", &moss));
+            mods.push(entry("Moss", "moss.jar.disabled", false));
+        }
+        files.extend(more);
+        let trace = format!(
+            "java.lang.NoClassDefFoundError: {missing}\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)"
+        );
+        let found = explain(&Evidence {
+            files: vec![file(
+                Kind::Crash,
+                "crash.txt",
+                &format!("---- Minecraft Crash Report ----\n\n{trace}\n"),
+            )],
+            mods,
+            mod_files: look(&mods_folder("look", &files)),
+            ..Evidence::default()
+        });
+        let cause = found.causes.into_iter().next().expect("cause");
+        assert_eq!(cause.mods[0].name, "Lantern");
+        assert_eq!(cause.mods.len(), 1);
+        (cause.id, cause.needs.len(), cause.what)
+    };
+    let (id, _, what) = read("io/absent/api/Thing", false, &[]);
+    assert!(id == "missing-mod" && what.contains("in none of the installed mods"));
+    let (id, _, what) = read("io/absent/api/Thing", false, &[("broken.jar", &broken)]);
+    assert!(id == "mods-do-not-fit" && !what.contains("none of the installed"));
+    let (id, needs, what) = read("org/green/plants/Moss", true, &[]);
+    assert!(id == "missing-mod" && needs == 1 && what.contains("Moss, and that mod is turned off"));
+}
+
+#[test]
+fn the_error_that_ended_the_game_counts_and_not_the_one_it_survived() {
+    let survived = "[20:00:05] [main/ERROR]: Mixin apply for mod indium failed indium.mixins.json:LightMixin from mod indium -> net.minecraft.class_1297: InvalidInjectionException cannot inject into net/minecraft/class_1297::tick()V merged by net.example.sodium.mixin.EntityMixin with priority 900
+";
+    let last = "[20:00:09] [main/ERROR]: Minecraft has crashed!
+java.lang.RuntimeException: Mixin transformation of net.minecraft.class_1043 failed
+\tat net.fabricmc.loader.impl.launch.knot.Knot.load(Knot.java:1)
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InjectionError: Critical injection failure: Redirector glow(III)V in lanterntweaks.mixins.json:Glow from mod lanterntweaks failed injection check, (0/1) succeeded.
+\tat org.spongepowered.asm.mixin.injection.struct.InjectionInfo.postInject(InjectionInfo.java:468)
+";
+    let found = explained(vec![launcher(&format!("{survived}{last}"), "exit code: 1")]);
+    assert_eq!(
+        blamed(&found),
+        [("mixin-failed", vec!["mods/lanterntweaks-2.0.jar"])]
+    );
+    assert!(found.causes[0].proof[0].text.contains("Redirector glow"));
+    let refused =
+        "[20:00:03] [main/ERROR]: Caught exception during event X dispatch for modid indium
+[20:01:00] [Server thread/INFO]: Player[local] logged in with entity id 7 at (0, 0, 0)
+";
+    let other = "[20:09:00] [main/ERROR]: Reported exception thrown!
+java.lang.IllegalStateException: x
+\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)
+";
+    let found = explained(vec![launcher(&format!("{refused}{other}"), "exit code: 1")]);
+    assert_eq!(
+        blamed(&found),
+        [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
+    );
+}
+
+#[test]
+fn the_code_that_failed_is_to_blame_and_not_the_block_that_called_it() {
+    let report = |frame: &str| {
+        let text = format!(
+            "---- Minecraft Crash Report ----
+Time: 2026-12-26 20:05:00
+Description: Ticking block entity
+
+java.lang.NullPointerException: x
+\tat {frame}
+
+A detailed walkthrough of the error
+
+-- Block entity being ticked --
+Details:
+\tName: indium:saw // net.example.indium.Saw
+\tBlock location: World: (1,2,3), Section: x
+
+---- Minecraft Crash Report ----
+Time: 2026-12-26 20:09:00
+
+java.lang.NoClassDefFoundError: net/example/sodium/Other
+\tat net.example.mosslib.Moss.grow(Moss.java:1)
+"
+        );
+        let found = explained(vec![file(Kind::Crash, "crash.txt", &text)]);
+        assert_eq!(found.causes.len(), 1);
+        let cause = found.causes.into_iter().next().expect("cause");
+        assert_eq!(cause.id, "ticking-block");
+        let names =
+            |all: &[Named]| -> Vec<String> { all.iter().map(|one| one.name.clone()).collect() };
+        (names(&cause.mods), names(&cause.noticed_in), cause.fix)
+    };
+    let (mods, noticed_in, _) = report("net.example.indium.Saw.tick(Saw.java:1)");
+    assert_eq!((mods, noticed_in), (vec!["Indium".to_owned()], vec![]));
+    for (frame, blamed) in [
+        (
+            "net.example.mosslib.Moss.grow(Moss.java:1)",
+            vec!["Moss Library".to_owned()],
+        ),
+        ("nobody.knows.This.run(This.java:1)", vec![]),
+        ("net.minecraft.class_1.method_2(class_1.java:1)", vec![]),
+    ] {
+        let (mods, noticed_in, fix) = report(frame);
+        assert_eq!(
+            (mods, noticed_in),
+            (blamed, vec!["Indium".to_owned()]),
+            "{frame}"
+        );
+        assert!(!fix.contains("Indium"), "{fix}");
+    }
+}
+
+#[test]
+fn a_run_worked_only_when_no_failure_is_in_its_log() {
+    use crate::mod_files::newer_than_the_last_good_start;
+    use serde_json::json;
+    let now = std::time::SystemTime::now();
+    let ago = |days: u64| now - std::time::Duration::from_secs(days * 86_400);
+    let one = |file: &str, days| ModFile {
+        file: file.to_owned(),
+        enabled: true,
+        changed: Some(ago(days)),
+        own: Default::default(),
+        inside: Default::default(),
+    };
+    let since_1970 = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("time")
+        .as_secs();
+    assert!(since_1970 > 1_760_000_000);
+    let evidence = Evidence {
+        mod_files: ModFiles {
+            files: vec![one("old.jar", 20_000), one("new.jar", 1)],
+            complete: true,
+        },
+        ..Evidence::default()
+    };
+    let newer = |end: &str| {
+        let ask = |what: &str, _: serde_json::Value| {
+            Some(match what {
+                "logs" => json!({"files": [
+                    {"kind": "game", "name": "2026-12-27-1.log.gz", "at": "2025-06-02T10:00:00.000Z"},
+                    {"kind": "game", "name": "2026-12-26-1.log.gz", "at": "2025-06-01T10:00:00.000Z"},
+                ]}),
+                _ => {
+                    json!({"text": format!("[12:34:06.222] [Render thread/INFO]: Sound engine started\n{end}")})
+                }
+            })
+        };
+        newer_than_the_last_good_start(&evidence, ask, |line| line.contains("Sound engine")).names
+    };
+    assert_eq!(
+        newer("[12:40:00] [Render thread/INFO]: Stopping!"),
+        ["new.jar"]
+    );
+    let failed = "[12:34:06.809] [Render thread/FATAL] [net.neoforged.neoforge.client.loading.ClientModLoader/]: Crash report saved to x";
+    assert!(newer(failed).is_empty());
 }
 
 fn jar(files: &[(&str, &[u8])]) -> Vec<u8> {

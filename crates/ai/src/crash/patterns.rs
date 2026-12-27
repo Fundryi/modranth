@@ -55,6 +55,8 @@ pub struct Hit {
     pub values: Values,
     pub proof: Proof,
     pub in_report: bool,
+    pub in_last: bool,
+    pub survived: bool,
 }
 
 pub type Values = HashMap<String, String>;
@@ -189,6 +191,8 @@ fn hit(text: &Text, find: &Regex, found: &Captures, who: &Who) -> Hit {
         values,
         proof: text.proof(at),
         in_report: matches!(text.kind, Kind::Crash | Kind::Java),
+        in_last: false,
+        survived: false,
     }
 }
 
@@ -291,7 +295,7 @@ pub fn proof_line(line: &str) -> String {
 }
 
 impl Need {
-    fn new(id: &str, title: Option<&str>, version: Option<&str>) -> Self {
+    pub fn new(id: &str, title: Option<&str>, version: Option<&str>) -> Self {
         let part_of_fabric_api = ["fabric", "fabric-api"].contains(&id) || part_of_fabric_api(id);
         Self {
             name: if part_of_fabric_api { "fabric-api" } else { id }.to_owned(),

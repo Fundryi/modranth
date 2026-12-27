@@ -29,7 +29,7 @@
       "Attach error for #?(?:[^ :\\n]+:)?(?P<config>[^ :\\n]+):[^ \\n]+ from mod (?P<id>[^ \\n]+)[^\\n]*\\n(?:[^\\n]*\\n){0,40}?Caused by: [^\\n]*ClassNotFoundException: (?P<class>[A-Za-z0-9_.$/]+)"
     ],
     "what": "{mod} uses {class}[, a part of {mod2},|,] which is not there: a mod it builds on is missing or has another version.",
-    "fix": "Install the mod that {class} belongs to in a version that fits, or turn off {mod}."
+    "fix": "Check the mod that {class} belongs to: it is missing, or {mod} wants another version of it. Or turn off {mod}."
   },
   {
     "id": "mixin-failed",

@@ -34,8 +34,15 @@ impl<'a> Text<'a> {
         Self {
             kind: file.kind,
             name: &file.name,
-            body: plain(&file.text),
+            body: match file.kind {
+                Kind::Crash => first_report(plain(&file.text)),
+                _ => plain(&file.text),
+            },
         }
+    }
+
+    pub fn after(&self, line: usize) -> impl Iterator<Item = &str> {
+        self.body.lines().skip(line)
     }
 
     pub fn line_start(&self, at: usize) -> usize {
@@ -126,6 +133,18 @@ pub fn files_of_run(evidence: &Evidence) -> Vec<&LogFile> {
             .any(|text| text.kind == file.kind && text.name == file.name)
     };
     evidence.files.iter().filter(is_part).collect()
+}
+
+fn first_report(mut text: String) -> String {
+    let second = |sign: &str| text.match_indices(sign).nth(1).map(|(at, _)| at);
+    let end = [second(REPORTS[0]), second("\nTime: ")]
+        .into_iter()
+        .flatten()
+        .min();
+    if let Some(end) = end {
+        text.truncate(text[..end].rfind('\n').map_or(end, |line| line + 1));
+    }
+    text
 }
 
 fn plain(text: &str) -> String {
