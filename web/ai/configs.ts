@@ -1,11 +1,11 @@
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeOptions, changeText, decodeFile, list, listInside, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
+import { changeOptions, changeText, decodeFile, findFile, list, listInside, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
 import { jsonError } from './json.ts'
 import { ensureFree, ensureInTime, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
 import { linesOf, OPTIONS, withCustomPreset, withVersion } from './options.ts'
-import { hiddenAlready, hideFile, hideText } from './private.ts'
+import { hiddenAlready, hideFile, hideName } from './private.ts'
 import { REPLACED } from './secrets.ts'
 import { nameWithoutServers, NO_SERVERS, readServers, type Servers } from './servers.ts'
 import { tomlError } from './toml.ts'
@@ -60,11 +60,12 @@ function readPath(args: Args): string {
   return path
 }
 
+const noFile = (file: string) => `There is no file "${file}" that an AI can open.`
 const isText = (name: string) => SETTINGS.test(name) || ONLY_READ.test(name)
-const nameOf = (path: string, servers: Servers) => hideText(nameWithoutServers(path, servers), undefined, servers)
+const nameOf = (app: App, path: string, servers: Servers) => hideName(app, nameWithoutServers(path, servers), servers)
 async function readOpenServers(app: App, id: string, file: string): Promise<Servers> {
   const servers = await readServers(app, id)
-  if (REPLACED.test(nameOf(file, servers))) throw new Refusal('REFUSED', PRIVATE_NAME)
+  if (REPLACED.test(nameOf(app, file, servers)) && (await findFile(app, id, file))) throw new Refusal('NOT_FOUND', noFile(file))
   return servers
 }
 const visibleParts = (shown: string): string[] => shown.split(REPLACED)
@@ -102,6 +103,7 @@ async function findSettings(app: App, id: string, files: Array<Awaited<ReturnTyp
       else found.push(...hideFile(path, text, text, servers, app).replace(BOM, '').split(/\r?\n/).flatMap((line, i) => (fits(line) ? [{ file: shown, line: i + 1, text: line.trim().slice(0, SHOWN_SETTING) }] : [])))
     }
   }
+  found.sort((a, b) => Number(b.file === OPTIONS) - Number(a.file === OPTIONS) || a.file.localeCompare(b.file) || a.line - b.line)
   return { settings: found.slice(0, MOST_SETTINGS), moreSettings: Math.max(found.length - MOST_SETTINGS, 0), notSearched: skipped + open.length }
 }
 
@@ -137,10 +139,10 @@ function diff(before: string, after: string): Line[] {
   return Array.from({ length: Math.max(from.length, to.length) }, (_, i) => ({ line: start + i + 1, from: from[i] ?? null, to: to[i] ?? null })).filter((line) => line.from !== line.to)
 }
 
-function findOnce(text: string, wanted: string, shown: string): { find: string; at: number } {
+function findOnce(text: string, wanted: string, nth: string): { find: string; at: number } {
   const lines = wanted.split(/\r?\n/).map((line) => line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const found = [...text.matchAll(new RegExp(lines.join('\\r?\\n'), 'g'))]
-  if (!found[0] || found.length > 1) throw new Refusal('BAD_REQUEST', `The text to find is there ${found.length} times, it has to be there exactly once: ${shown.slice(0, LONGEST_LINE)}`)
+  if (!found[0] || found.length > 1) throw new Refusal('BAD_REQUEST', `The text to find is there ${found.length} times, it has to be there exactly once: the ${nth} of "edits".`)
   return { find: found[0][0], at: found[0].index }
 }
 
@@ -151,7 +153,7 @@ function withEnds(replace: string, find: string, above: string, below: string): 
 }
 
 function carryOut(app: App, file: string, now: string | null, wish: Wish, servers: Servers): { next: string | null; lines: Line[] } {
-  if (now === null && !('text' in wish)) throw new Refusal('NOT_FOUND', `There is no file "${file}".`)
+  if (now === null && !('text' in wish)) throw new Refusal('NOT_FOUND', noFile(file))
   if ('remove' in wish) return { next: null, lines: [] }
   const before = now ?? ''
   const shownOf = (text: string) => hideFile(file, text, before, servers, app)
@@ -168,8 +170,8 @@ function carryOut(app: App, file: string, now: string | null, wish: Wish, server
   let seen = shown
   let visibleNow = shownAsAsked(shown)
   const lines: Line[] = []
-  for (const edit of wish.edits) {
-    const { find, at: from } = findOnce(seen, edit.find, shownAsAsked(edit.find))
+  for (const [i, edit] of wish.edits.entries()) {
+    const { find, at: from } = findOnce(seen, edit.find, `number ${i + 1}`)
     const [above, below] = [seen.slice(0, from), seen.slice(from + find.length)]
     const replace = withEnds(edit.replace, find, above, below)
     const [real, visible] = [next.split('\n'), seen.split('\n')]
@@ -196,7 +198,7 @@ export const configHands = (app: App): Record<string, Hand> => ({
     const { id } = await readInstance(app, args)
     const search = typeof args.search === 'string' ? args.search.toLowerCase() : ''
     const servers = await readServers(app, id)
-    const all = (await listFiles(app, id)).map((file) => ({ ...file, shown: nameOf(file.path, servers) }))
+    const all = (await listFiles(app, id)).map((file) => ({ ...file, shown: nameOf(app, file.path, servers) })).sort((a, b) => a.shown.localeCompare(b.shown))
     const inside = squeeze(search) ? await findSettings(app, id, all, search, servers) : {}
     const same = ABOUT_KEYS.test(search) ? await sameKeys(app, id, servers) : []
     const found = all.filter(({ shown }) => visibleParts(shown).some((part) => part.toLowerCase().includes(search)))
@@ -208,7 +210,7 @@ export const configHands = (app: App): Record<string, Hand> => ({
     const file = readPath(args)
     const servers = await readOpenServers(app, instance.id, file)
     const text = await readText(app, instance.id, file)
-    if (text === null) throw new Refusal('NOT_FOUND', `There is no file "${file}".`)
+    if (text === null) throw new Refusal('NOT_FOUND', noFile(file))
     const shown = hideFile(file, text, text, servers, app).replace(BOM, '').replaceAll('\r\n', '\n')
     const cut = shown.length > MOST_KEPT
     return hiddenAlready({ file, text: cut ? shown.slice(0, shown.lastIndexOf('\n', MOST_KEPT) + 1 || MOST_KEPT) : shown, cut, ...showSharing(await countSharing(app, instance, file)) }, 'text')

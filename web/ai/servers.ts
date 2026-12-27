@@ -1,4 +1,4 @@
-import { addTo, isAddress } from '../modules/shared/redact.ts'
+import { addTo, couldBeAddress } from '../modules/shared/redact.ts'
 import type { App } from './app.ts'
 
 export interface Servers {
@@ -13,24 +13,27 @@ const KNOWN_MS = 10 * 1000
 const WAIT_MS = 5000
 
 const TOP = 'com|net|org|io|gg|me|dev|app|xyz|info|biz|online|site|store|shop|club|fun|games?|play|pro|live|world|space|tech|host|cloud|network|zone|land|city|life|lol|wtf|one|top|vip|link|page|website|work|team|social|media|tv|cc|co|to|sh|so|gs|us|uk|ca|au|nz|ie|de|at|ch|fr|be|nl|lu|it|es|pt|pl|cz|sk|hu|ro|bg|gr|tr|ru|su|ua|by|kz|lt|lv|ee|fi|se|no|dk|is|eu|asia|br|ar|mx|cl|cn|jp|kr|tw|hk|sg|my|id|th|vn|ph|in|ir|il|za|example|test|invalid|local|lan|home|internal|localdomain'
+const KNOWN_TOP = new RegExp(`\\.(?:${TOP})$`, 'i')
 const DOMAIN = `(?:[\\w-]{1,63}\\.){1,8}(?:${TOP})`
-const PUBLIC = /(?:^|\.)(?:modrinth\.com|mojang\.com|minecraft\.net|minecraftservices\.com|minecraft-services\.net|playfabapi\.com|minecraftforge\.net|neoforged\.net|fabricmc\.net|quiltmc\.org|spongepowered\.org|papermc\.io|curseforge\.com|forgecdn\.net|github\.com|githubusercontent\.com|github\.io|gitlab\.com|jitpack\.io|maven\.org|apache\.org|lwjgl\.org|oracle\.com|java\.net|openjdk\.org|adoptium\.net|azul\.com|microsoft\.com|live\.com|xboxlive\.com|google\.com|googleapis\.com|cloudflare\.com|amazonaws\.com|discord\.(?:com|gg)|discordapp\.com|slack\.com|sentry\.io)$/i
+const PUBLIC = /(?:^|\.)(?:modrinth\.com|mojang\.com|minecraft\.net|minecraftservices\.com|minecraft-services\.net|playfabapi\.com|minecraftforge\.net|neoforged\.net|fabricmc\.net|quiltmc\.org|spongepowered\.org|papermc\.io|curseforge\.com|forgecdn\.net|github\.com|githubusercontent\.com|github\.io|gitlab\.com|jitpack\.io|maven\.org|apache\.org|lwjgl\.org|oracle\.com|java\.net|openjdk\.org|adoptium\.net|azul\.com|microsoft\.com|live\.com|xboxlive\.com|google\.com|googleapis\.com|cloudflare\.com|discord\.(?:com|gg)|discordapp\.com|slack\.com|sentry\.io)$/i
 const REVERSED = /^(?:com|net|org|io|dev|me|de|eu|gg|info|xyz|ru|uk|fr|it|nl|pl|cn|jp|br|ca|us|cc|co|app|games?)\./i
 const OWN = /^(?:localhost|127\.[\d.]+|0\.0\.0\.0|\[?::1?\]?)$/i
 const WEB_PORT = /^(?:80|443)$/
 
 const JOINED = /\bConnecting to ([^\s,{]{1,255})(?:, |:)\d+/g
-const WITH_PORT = new RegExp(`(?<![\\w.-])(${DOMAIN}):(\\d{2,5})(?![\\w.])`, 'gi')
-const IN_FIELD = new RegExp(`((?:host(?:name)?|addr(?:ess)?|server(?:[_ -]?(?:ip|name))?|(?:\\b|_)ip|domain)["']?\\s*[:=]\\s*["']?)(${DOMAIN})(?=["'\\s,;:/}\\]]|$)`, 'gi')
-const IN_LINK = new RegExp(`((?:\\{REDACTED\\}@|\\b(?:mysql|mariadb|postgres(?:ql)?|mongodb(?:\\+srv)?|rediss?|amqps?|mqtts?|sqlserver|s?ftp|ssh|smtps?|minecraft)://))([\\w-]+(?:\\.[\\w-]+)*)`, 'gi')
+const HOST = '(?:[\\w-]{1,63}\\.){1,8}[a-z][a-z-]{1,23}'
+const FILE = /\.(?:java|kts?|scala|groovy|clj|[cm]?[jt]s|zs|py|rs|c|cc|cpp|h|hpp|m|mm|so|dll|dylib|exe|jar|zip|class|json5?|toml|ya?ml|cfg|conf|properties|txt|log|xml|png|ogg|vsh|fsh|glsl)$/i
+const WITH_PORT = new RegExp(`(?<![\\w.-])(${HOST}):(\\d{2,5})(?![\\w.])`, 'gi')
+const IN_FIELD = new RegExp(`((?:host(?:name)?|addr(?:ess)?|server(?:[_ -]?(?:ip|name))?|(?:\\b|_)ip|domain)["']?\\s*[:=]\\s*["']?)(${HOST})(?=["'\\s,;:/}\\]]|$)`, 'gi')
+const IN_LINK = new RegExp(`(\\{REDACTED\\}@|(?<![\\w:])(?:jdbc:)?(?!(?:https?|file|jar|union|modjar|jrt|resource):)[a-z][a-z\\d+]{1,15}://)([\\w-]+(?:\\.[\\w-]+)*)`, 'gi')
 const NOT_A_FILE = '(?<!\\.(?:so|sh|cc|id|in|is|no|my))'
-const ANY_DOMAIN = new RegExp(`(?<![\\w.@$-])(${DOMAIN})${NOT_A_FILE}(?![\\w$-]|\\.(?!(?:jar|zip)\\b)\\w)`, 'gi')
-const ANY_IN_NAME = new RegExp(`(?<![A-Za-z\\d.-])(${DOMAIN})${NOT_A_FILE}(?![\\w-])`, 'gi')
-const NAMED_AFTER = new RegExp(`(?<=multiplayer_|servers/)(${DOMAIN})(?![\\w-])`, 'gi')
+const ANY_DOMAIN = new RegExp(`(?<![\\w.@$-])(${DOMAIN})${NOT_A_FILE}(?![\\w$-]|\\.\\w)`, 'gi')
+const NAMED_AFTER = new RegExp(`(?<=multiplayer_|servers/|/mp/)(${HOST})(?=\\.\\w+(?!\\w|\\.\\w)|/)`, 'gi')
 const IN_NAME = /(?<!\d|\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g
 
 const isOwn = (host: string) => OWN.test(host)
 const isOpen = (host: string) => isOwn(host) || PUBLIC.test(host)
+const isHost = (host: string) => !isOpen(host) && !FILE.test(host) && (KNOWN_TOP.test(host) || (host === host.toLowerCase() && !REVERSED.test(host) && !/^javax?\./.test(host)))
 const hideUnknown = (host: string) => (isOpen(host) || REVERSED.test(host) ? host : ADDRESS)
 function hostOf(address: string): string {
   const host = address.trim().replace(/^(\[.*\]|[^:]+):\d+$/, '$1').replace(/\.$/, '')
@@ -57,29 +60,39 @@ export function withoutServer(text: string, address: string): string {
 }
 
 export function joinedIn(text: string): string[] {
-  const named = [...text.matchAll(WITH_PORT)].flatMap(([, host = '', port = '']) => (isOpen(host) || REVERSED.test(host) || WEB_PORT.test(port) ? [] : [host]))
+  const named = [...text.matchAll(WITH_PORT)].flatMap(([, host = '', port = '']) => (isHost(host) && (KNOWN_TOP.test(host) ? !WEB_PORT.test(port) : port.length > 3) ? [host] : []))
   return [...new Set([...[...text.matchAll(JOINED)].map(([, host = '']) => host), ...named])]
 }
 
 export const withoutJoined = (text: string, whole: string): string => joinedIn(whole).reduce(withoutServer, text)
 
 export function withoutServers(text: string, { hosts, isComplete }: Servers): string {
-  const hide = (all: string, before: string, host: string) => (isOpen(host) || REVERSED.test(host) ? all : before + ADDRESS)
-  const out = [...new Set(hosts)].sort((a, b) => b.length - a.length).reduce(withoutServer, text).replace(IN_LINK, hide).replace(IN_FIELD, hide)
-  return isComplete ? out : out.replace(ANY_DOMAIN, hideUnknown)
+  const hide = (all: string, before: string, host: string) => (isHost(host) && (before.endsWith('@') || host.includes('.')) ? before + ADDRESS : all)
+  const out = [...new Set(hosts)].sort((a, b) => b.length - a.length).reduce(withoutServer, text).replace(IN_FIELD, hide)
+  const all = /:\/\/|\{REDACTED\}@/.test(out) ? out.replace(IN_LINK, hide) : out
+  return isComplete ? all : all.replace(ANY_DOMAIN, hideUnknown)
 }
 
-export function nameWithoutServers(name: string, { hosts, isComplete }: Servers): string {
-  const saved = hosts.map(hostOf).filter((host) => /[.:]/.test(host)).reduce((now, host) => {
-    const written = escaped(host.replace(/^\[|\]$/g, '')).replace(/\\\.|:/g, (sign) => (sign === ':' ? '[:._-]' : '[._-]'))
-    return now.replace(new RegExp(`\\[?(?<![A-Za-z\\d])${written}(?![A-Za-z\\d])\\]?`, 'gi'), ADDRESS)
-  }, name)
-  const single = hosts.map(hostOf).filter((host) => host && !/[.:]/.test(host)).reduce((now, host) => now.replace(new RegExp(`(?<=servers?/|multiplayer_)${escaped(host)}(?=\\.\\w+$|$)`, 'gi'), ADDRESS), saved)
-  const out = single
-    .replace(NAMED_AFTER, (host) => (isOpen(host) ? host : ADDRESS))
-    .replace(IN_NAME, (address) => (isAddress(address, 'ip ', '') ? ADDRESS : address))
-  return isComplete ? out : out.replace(ANY_IN_NAME, hideUnknown)
+let written: { of: string; pattern: RegExp | null } = { of: '', pattern: null }
+function writtenAs(hosts: readonly string[]): RegExp | null {
+  const of = hosts.join('\n')
+  if (written.of !== of) {
+    const all = [...new Set(hosts.map(hostOf))].filter(Boolean).sort((a, b) => b.length - a.length).map((host) => {
+      const literal = escaped(host.replace(/^\[|\]$/g, ''))
+      return /[.:]/.test(host) ? `\\[?(?<![A-Za-z\\d])${literal.replace(/\\\.|:/g, (sign) => (sign === ':' ? '[:._-]' : '[._-]'))}(?![A-Za-z\\d])\\]?` : `(?<=servers?/|multiplayer_)${literal}(?=\\.\\w+$|/|$)`
+    })
+    written = { of, pattern: all.length ? new RegExp(all.join('|'), 'gi') : null }
+  }
+  return written.pattern
 }
+
+export function withoutSaved(name: string, { hosts }: Servers): string {
+  const pattern = writtenAs(hosts)
+  return (pattern ? name.replace(pattern, ADDRESS) : name).replace(NAMED_AFTER, (host) => (isOpen(host) ? host : ADDRESS))
+}
+
+export const nameWithoutServers = (name: string, servers: Servers): string =>
+  withoutSaved(name, servers).replace(IN_NAME, (address) => (couldBeAddress(address) ? ADDRESS : address))
 
 const known = new WeakMap<App, Map<string, { until: number; servers: Servers }>>()
 

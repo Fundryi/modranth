@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::LazyLock;
 use std::thread::sleep;
@@ -255,18 +256,45 @@ fn hide_names(call: &Call, instance: &Value, evidence: &mut Evidence) -> Option<
         .chain(damaged)
         .filter(|name| !is_listed(name))
         .collect();
-    if unseen.is_empty() {
-        return Some(());
-    }
-    let with = json!({"id": instance["id"], "names": unseen});
-    let shown = list(&mut call.ask("names", with).ok()?, "names");
-    if shown.len() != unseen.len() {
-        return None;
-    }
+    let names: Vec<String> = unseen.iter().map(|name| name.to_string()).collect();
+    let shown = shown_names(call, instance, &names)?;
     for (name, shown) in unseen.iter_mut().zip(shown) {
-        shown.as_str()?.clone_into(name);
+        **name = shown;
+    }
+    let is_plain = |id: &str| {
+        id.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+    };
+    let odd: BTreeSet<String> = files
+        .iter()
+        .flat_map(|file| file.own.ids.iter().chain(&file.inside.ids))
+        .filter(|id| !is_plain(id))
+        .cloned()
+        .collect();
+    let odd: Vec<String> = odd.into_iter().collect();
+    let shown = shown_names(call, instance, &odd)?;
+    for (id, shown) in odd.iter().zip(&shown).filter(|(id, shown)| id != shown) {
+        for file in files.iter_mut() {
+            for ids in [&mut file.own.ids, &mut file.inside.ids] {
+                if ids.remove(id) {
+                    ids.insert(shown.clone());
+                }
+            }
+        }
     }
     Some(())
+}
+
+fn shown_names(call: &Call, instance: &Value, names: &[String]) -> Option<Vec<String>> {
+    if names.is_empty() {
+        return Some(Vec::new());
+    }
+    let with = json!({"id": instance["id"], "names": names});
+    let shown: Vec<String> = list(&mut call.ask("names", with).ok()?, "names")
+        .iter()
+        .filter_map(|name| name.as_str().map(str::to_owned))
+        .collect();
+    (shown.len() == names.len()).then_some(shown)
 }
 
 fn way_out(
