@@ -196,7 +196,11 @@ pub static TOOLS: [Tool; 12] = [
         about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if an instance is named, or a changelog (version).",
         inputs: &[
             optional("instance", Kind::Text, "Only what fits this instance"),
-            optional("query", Kind::Text, "What to search for"),
+            optional(
+                "query",
+                Kind::Text,
+                "What to search for; without it the most downloaded",
+            ),
             optional("project", Kind::Text, "Id or slug"),
             optional("version", Kind::Text, "Version id: its changelog"),
             optional("type", Kind::OneOf(&TYPES), "Default mod"),

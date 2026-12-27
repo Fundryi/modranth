@@ -65,13 +65,13 @@ async function readReleases(app: App, args: Args): Promise<string[]> {
 
 export const searchHands = (app: App): Record<string, Hand> => ({
   async search(args) {
-    const query = textOf(args, 'query')
+    const query = typeof args.query === 'string' ? args.query : ''
     const type = args.type ?? 'mod'
     if (typeof type !== 'string' || !TYPES.includes(type)) throw new Refusal('BAD_REQUEST', `"type" is one of ${TYPES.join(', ')}.`)
     const { instance, minecraft, loader } = await readTarget(app, args)
     const limit = typeof args.limit === 'number' ? Math.min(Math.max(Math.floor(args.limit), 1), MOST) : MOST
     const fitting = [...(minecraft ? [[`versions:${minecraft}`]] : []), ...(loader && WITH_LOADER.includes(type) ? [loadersOf(type, loader).map((one) => `categories:${one}`)] : [])]
-    const find = async (facets: string[][]) => (await app.api().publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(query)}&limit=${limit}&facets=${encodeURIComponent(JSON.stringify([[`project_type:${type}`], ...facets]))}`)).hits
+    const find = async (facets: string[][]) => (await app.api().publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(query)}&index=${query ? 'relevance' : 'downloads'}&limit=${limit}&facets=${encodeURIComponent(JSON.stringify([[`project_type:${type}`], ...facets]))}`)).hits
     const [items, good] = await Promise.all([instance ? readItems(app, instance) : [], find(fitting)])
     const known = new Set(good.map((hit) => hit.project_id))
     const others = fitting.length && good.length < limit ? (await find([])).filter((hit) => !known.has(hit.project_id)) : []

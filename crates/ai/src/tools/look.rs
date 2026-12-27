@@ -452,8 +452,14 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
             data,
         });
     }
-    if query.is_some() == project.is_some() {
-        return Err(bad("Name one of query, project and version.".to_owned()));
+    let is_popular = ["type", "instance"]
+        .iter()
+        .any(|key| call.text(key).is_some());
+    if query.is_some() && project.is_some() || query.or(project).is_none() && !is_popular {
+        return Err(bad(
+            "Name one of query, project and version, or a type alone for the most downloaded."
+                .to_owned(),
+        ));
     }
     let mut instance = match call.text("instance") {
         Some(_) => call.instance()?,
@@ -488,8 +494,15 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     for project in &mut projects {
         project["about"] = json!(short(text(project, "about"), ABOUT_LIMIT));
     }
-    let next = (kind == "modpack" && !projects.is_empty())
-        .then_some("Install one with manage_instance do=install_modpack.");
+    let next = if projects.is_empty() && query.is_some() {
+        Some(
+            "Without query you get the most downloaded of a type. If the user meant one of the instances, name it in instance.",
+        )
+    } else if kind == "modpack" && !projects.is_empty() {
+        Some("Install one with manage_instance do=install_modpack.")
+    } else {
+        None
+    };
     Ok(Answer {
         say: format!("{}{fitting}.", count(projects.len(), "project")),
         data: json!({"projects": projects, "next": next}),
