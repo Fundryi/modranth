@@ -148,8 +148,7 @@
     "sure": "high",
     "find": [
       "Missing License Information in file (?:Mod File: |file://)?(?P<file>[^\\n]+)",
-      "Mod candidate (?P<file>[^\\n]+?) contains a corrupt or misconfigured toml",
-      "File (?P<file>[^\\n]+?) constructed [0-9]+ mods: \\["
+      "Mod candidate (?P<file>[^\\n]+?) contains a corrupt or misconfigured toml"
     ],
     "what": "{mod} is built wrongly, the loader cannot use its description.",
     "fix": "Install another version of {mod} or turn it off."
@@ -162,6 +161,16 @@
       "Invalid modId found in file (?P<file>[^\\n]+?) - "
     ],
     "what": "{mod} is built wrongly and was left out.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "File (?P<file>[^\\n]+?) constructed [0-9]+ mods: \\["
+    ],
+    "what": "{mod} is built wrongly, the loader cannot use its description.",
     "fix": "Install another version of {mod} or turn it off."
   },
   {
@@ -183,6 +192,26 @@
     ],
     "what": "The settings file {config_file} of {mod} is damaged.",
     "fix": "Delete that file, the mod writes a new one."
+  },
+  {
+    "id": "broken-config",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "^[^\\n]*?(?P<config_file>[^\\s\"'/\\\\:]+\\.toml)\\b[^\\n]*\\n(?:[ \\t]+(?:at |\\.\\.\\. )[^\\n]*\\n){0,60}Caused by: com\\.electronwill\\.nightconfig\\.core\\.io\\.ParsingException"
+    ],
+    "what": "The settings file {config_file} is damaged.",
+    "fix": "Delete that file, the mod writes a new one."
+  },
+  {
+    "id": "unknown-broken-config",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "com\\.electronwill\\.nightconfig\\.core\\.io\\.ParsingException: [^\\n]*"
+    ],
+    "what": "A settings file is damaged; the log does not say which.",
+    "fix": "Look in the settings files (config) for one that is empty or cut off. Delete only that one, its mod writes a new one."
   },
   {
     "id": "mod-crashed",

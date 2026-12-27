@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
-use std::fs::{self, File};
+use std::collections::{BTreeSet, HashSet};
+use std::fs::{self, File, Metadata};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{Cursor, ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -9,17 +10,18 @@ use std::sync::mpsc::channel;
 use std::thread::Builder;
 use std::time::{Duration, Instant, SystemTime};
 
+use flate2::Crc;
 use flate2::read::DeflateDecoder;
 use regex::Regex;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use crate::crash::{Evidence, Kind, files_of_run};
+use crate::crash::{Evidence, Kind, SIGNS_OF_A_CRASH, files_of_run};
 
 const LONGEST: Duration = Duration::from_secs(2);
 const LONGEST_LOOK: Duration = Duration::from_millis(1800);
 const MOST_BYTES: usize = 1024 * 1024 * 1024;
 const MOST_ENTRIES: usize = 2_000_000;
-const MOST_PACKAGES: usize = 50_000;
+const MOST_NAMES: usize = 60_000;
 const MOST_OF_ONE: usize = 3000;
 const MOST_TABLES: usize = 4;
 const LONGEST_NAME: usize = 512;
@@ -29,21 +31,18 @@ const LARGEST_LIST: usize = 16 * 1024 * 1024;
 const LARGEST_TEXT: usize = 1024 * 1024;
 const LARGEST_NESTED: usize = 16 * 1024 * 1024;
 const LONGEST_END: u64 = 65_557;
+const SHORTEST_END: usize = 22;
 const STORED: usize = 0;
 const DEFLATED: usize = 8;
 const PACKAGE_PARTS: usize = 5;
 const MOST_RUNS: usize = 5;
 const MOST_CHANGED: usize = 5;
 const STARTING: Duration = Duration::from_secs(60);
-const FAILURES: [&str; 8] = [
-    "/FATAL]",
-    "---- Minecraft Crash Report ----",
+const FAILURES: [&str; 4] = [
     "Crash report saved to",
+    "crash report has been saved to",
     "Game crashed!",
-    "Exception in thread \"",
-    "Reported exception thrown",
-    "Unreported exception thrown",
-    "Minecraft has crashed!",
+    "# A fatal error has been detected",
 ];
 
 static IS_LOOKING: AtomicBool = AtomicBool::new(false);
@@ -51,6 +50,7 @@ static IS_LOOKING: AtomicBool = AtomicBool::new(false);
 #[derive(Debug, Default)]
 pub struct ModFiles {
     pub files: Vec<ModFile>,
+    pub damaged: Vec<String>,
     pub complete: bool,
 }
 
@@ -67,6 +67,7 @@ pub struct ModFile {
 pub struct Content {
     pub ids: BTreeSet<String>,
     pub packages: BTreeSet<String>,
+    pub classes: HashSet<u64>,
     pub configs: BTreeSet<String>,
     pub depends: BTreeSet<String>,
 }
@@ -75,8 +76,18 @@ struct Entry {
     name: String,
     packed: usize,
     method: usize,
+    sum: usize,
     at: u64,
 }
+
+struct Opened {
+    file: ModFile,
+    path: PathBuf,
+    list: Vec<Entry>,
+    print: Print,
+}
+
+type Print = (u64, Option<SystemTime>, Option<SystemTime>);
 
 pub fn package_of(class: &str) -> Vec<&str> {
     class
@@ -84,6 +95,12 @@ pub fn package_of(class: &str) -> Vec<&str> {
         .take_while(|part| !part.starts_with(char::is_uppercase))
         .take(PACKAGE_PARTS)
         .collect()
+}
+
+pub fn print_of(class: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    class.hash(&mut hasher);
+    hasher.finish()
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -96,7 +113,7 @@ struct Budget {
     end: Instant,
     bytes: usize,
     entries: usize,
-    packages: usize,
+    names: usize,
     complete: bool,
 }
 
@@ -140,7 +157,7 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
         end,
         bytes: MOST_BYTES,
         entries: MOST_ENTRIES,
-        packages: MOST_PACKAGES,
+        names: MOST_NAMES,
         complete: true,
     };
     let folder = instance.join("mods");
@@ -162,60 +179,100 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
         }
         let name = file.file_name().to_string_lossy().into_owned();
         let is_off = name.ends_with(".jar.disabled");
-        let is_mod = is_off || name.ends_with(".jar");
-        if kind.is_file() && is_mod {
+        if kind.is_file() && (is_off || name.ends_with(".jar")) {
             names.push((is_off, name));
-        } else if is_mod || !kind.is_file() {
-            budget.complete = false;
+        } else {
+            let name = name.to_lowercase();
+            let is_mod = name.ends_with(".jar") || name.ends_with(".jar.disabled");
+            budget.complete &= kind.is_file() && !is_mod;
         }
     }
     names.sort();
     let mut found = Vec::new();
-    let mut nested: Vec<(usize, PathBuf, Vec<Entry>)> = Vec::new();
+    let mut damaged = Vec::new();
     for (is_off, name) in names {
+        if budget.is_over() {
+            break;
+        }
         let path = folder.join(&name);
-        let Some((file, jars)) = open(&path, name, !is_off, &mut budget) else {
-            budget.complete = false;
-            if Instant::now() > budget.end {
-                break;
+        match open(&path, &name, !is_off, &mut budget) {
+            Some(opened) => found.push(opened),
+            None => {
+                budget.complete = false;
+                if !is_off && is_damaged(&path, &mut budget) {
+                    damaged.push(name);
+                }
             }
-            continue;
-        };
-        found.push(file);
-        if !jars.is_empty() {
-            nested.push((found.len() - 1, path, jars));
         }
     }
-    for (at, path, jars) in nested {
-        match File::open(path) {
-            Ok(mut jar) => inside(&mut jar, &jars, 1, &mut found[at].inside, &mut budget),
-            Err(_) => budget.complete = false,
+    for opened in &mut found {
+        if opened.list.is_empty() {
+            continue;
+        }
+        if budget.is_over() {
+            break;
+        }
+        if nested(opened, &mut budget).is_none() {
+            budget.complete = false;
+            (opened.file.own, opened.file.inside) = Default::default();
         }
     }
     ModFiles {
-        files: found,
+        files: found.into_iter().map(|opened| opened.file).collect(),
+        damaged,
         complete: budget.complete,
     }
 }
 
-fn open(
-    path: &Path,
-    name: String,
-    enabled: bool,
-    budget: &mut Budget,
-) -> Option<(ModFile, Vec<Entry>)> {
+fn open(path: &Path, name: &str, enabled: bool, budget: &mut Budget) -> Option<Opened> {
     let mut jar = File::open(path).ok()?;
-    let about = jar.metadata().ok()?;
-    let entries = entries(&mut jar, budget)?;
-    let times = [about.modified().ok(), about.created().ok()];
-    let file = ModFile {
-        file: name.trim_end_matches(".disabled").to_owned(),
-        enabled,
-        changed: times.into_iter().flatten().max(),
-        own: content(&mut jar, &entries, budget),
-        inside: Content::default(),
-    };
-    Some((file, jars(entries)))
+    let print = print(&jar.metadata().ok()?);
+    let (raw, list) = entries(&mut jar, budget)?;
+    let own = content(&mut jar, &list, !enabled, budget);
+    let is_same = entries(&mut jar, budget)?.0 == raw && is_unchanged(path, &print);
+    is_same.then(|| Opened {
+        file: ModFile {
+            file: name.trim_end_matches(".disabled").to_owned(),
+            enabled,
+            changed: print.1.max(print.2),
+            own,
+            inside: Content::default(),
+        },
+        path: path.to_owned(),
+        list: jars(list),
+        print,
+    })
+}
+
+fn nested(opened: &mut Opened, budget: &mut Budget) -> Option<()> {
+    let mut jar = File::open(&opened.path).ok()?;
+    if print(&jar.metadata().ok()?) != opened.print {
+        return None;
+    }
+    let file = &mut opened.file;
+    inside(
+        &mut jar,
+        &opened.list,
+        (1, !file.enabled),
+        &mut file.inside,
+        budget,
+    );
+    is_unchanged(&opened.path, &opened.print).then_some(())
+}
+
+fn print(about: &Metadata) -> Print {
+    (about.len(), about.modified().ok(), about.created().ok())
+}
+
+fn is_unchanged(path: &Path, before: &Print) -> bool {
+    fs::metadata(path).is_ok_and(|about| print(&about) == *before)
+}
+
+fn is_damaged(path: &Path, budget: &mut Budget) -> bool {
+    File::open(path)
+        .ok()
+        .and_then(|mut jar| end_of(&mut jar, budget))
+        .is_some_and(|end| list_in(&end).is_none())
 }
 
 fn jars(entries: Vec<Entry>) -> Vec<Entry> {
@@ -226,31 +283,37 @@ fn jars(entries: Vec<Entry>) -> Vec<Entry> {
 fn inside(
     jar: &mut (impl Read + Seek),
     entries: &[Entry],
-    depth: usize,
+    (depth, with_classes): (usize, bool),
     found: &mut Content,
     budget: &mut Budget,
 ) {
     for entry in entries {
         let library = unpack(jar, entry, LARGEST_NESTED, budget).map(Cursor::new);
         let listed = library.and_then(|mut library| {
-            let entries = self::entries(&mut library, budget)?;
+            let (_, entries) = self::entries(&mut library, budget)?;
             Some((library, entries))
         });
         let Some((mut library, entries)) = listed else {
             budget.complete = false;
-            if Instant::now() > budget.end {
+            if budget.is_over() {
                 return;
             }
             continue;
         };
-        found.add(content(&mut library, &entries, budget));
+        found.add(content(&mut library, &entries, with_classes, budget));
         let deeper = jars(entries);
         if deeper.is_empty() {
             continue;
         }
         if depth < DEEPEST {
             let mut library: Box<dyn ReadSeek> = Box::new(library);
-            inside(&mut library, &deeper, depth + 1, found, budget);
+            inside(
+                &mut library,
+                &deeper,
+                (depth + 1, with_classes),
+                found,
+                budget,
+            );
         } else {
             budget.complete = false;
         }
@@ -274,6 +337,24 @@ impl Budget {
         (self.bytes, self.entries) = (bytes, entries);
         Some(())
     }
+
+    fn is_over(&mut self) -> bool {
+        self.spend(0, 0).is_none()
+    }
+
+    fn keep(&mut self, names: &mut BTreeSet<String>, name: &str) -> Option<()> {
+        if names.contains(name) {
+            return Some(());
+        }
+        let left = self.names.checked_sub(1);
+        let Some(left) = left.filter(|_| name.len() <= LONGEST_NAME) else {
+            self.complete = false;
+            return None;
+        };
+        self.names = left;
+        names.insert(name.to_owned());
+        Some(())
+    }
 }
 
 pub fn newer_than_the_last_good_start(
@@ -293,7 +374,10 @@ pub fn newer_than_the_last_good_start(
         .filter(|log| log["kind"] == "game" && log["name"].as_str().is_some_and(is_old_run))
         .take(MOST_RUNS + 1)
         .collect();
-    let failed = |line: &str| FAILURES.iter().any(|failure| line.contains(failure));
+    let failed = |line: &str| {
+        let mut signs = FAILURES.iter().chain(&SIGNS_OF_A_CRASH);
+        signs.any(|sign| line.contains(sign))
+    };
     let worked = |text: &str| text.lines().any(&good) && !text.lines().any(failed);
     let of_this_run = files_of_run(evidence);
     let of_the_run_before = evidence.files.iter().find(|log| {
@@ -322,7 +406,10 @@ pub fn newer_than_the_last_good_start(
     if newer.len() > MOST_CHANGED {
         return Newer::default();
     }
-    let is_clear = newer.len() < files.len()
+    let dated = files.iter().filter(|file| file.enabled);
+    let dated = dated.filter(|file| file.changed.is_some()).count();
+    let is_clear = evidence.mod_files.complete
+        && newer.len() < dated
         && newer
             .iter()
             .all(|(changed, _)| *changed <= SystemTime::now());
@@ -361,12 +448,18 @@ impl Content {
     fn add(&mut self, other: Self) {
         self.ids.extend(other.ids);
         self.packages.extend(other.packages);
+        self.classes.extend(other.classes);
         self.configs.extend(other.configs);
         self.depends.extend(other.depends);
     }
 }
 
-fn content(jar: &mut (impl Read + Seek), entries: &[Entry], budget: &mut Budget) -> Content {
+fn content(
+    jar: &mut (impl Read + Seek),
+    entries: &[Entry],
+    with_classes: bool,
+    budget: &mut Budget,
+) -> Content {
     let mut content = Content::default();
     let mut tables = 0;
     for entry in entries {
@@ -387,33 +480,31 @@ fn content(jar: &mut (impl Read + Seek), entries: &[Entry], budget: &mut Budget)
                 Some(class) => class.split_once('/').map_or(class, |(_, class)| class),
                 None => class,
             };
+            if with_classes {
+                content.classes.insert(print_of(class));
+            }
             if let Some((package, _)) = class.rsplit_once('/') {
                 let parts: Vec<&str> = package.split('/').take(PACKAGE_PARTS).collect();
-                if content.packages.insert(parts.join(".")) {
-                    match budget.packages.checked_sub(1) {
-                        Some(left) => budget.packages = left,
-                        None => {
-                            budget.complete = false;
-                            break;
-                        }
-                    }
+                if budget
+                    .keep(&mut content.packages, &parts.join("."))
+                    .is_none()
+                {
+                    break;
                 }
             }
         } else if name.ends_with(".json") && name.contains("mixin") && !name.contains("refmap") {
             let config = name.rsplit('/').next().unwrap_or(name);
-            content.configs.insert(config.to_owned());
-        } else if is_json {
+            if budget.keep(&mut content.configs, config).is_none() {
+                break;
+            }
+        } else if is_json || is_toml {
+            let read = if is_json { read_json } else { read_toml };
             let about = text(jar, entry, budget);
             if about
-                .and_then(|about| read_json(&about, &mut content))
+                .and_then(|about| read(&about, &mut content, budget))
                 .is_none()
             {
                 budget.complete = false;
-            }
-        } else if is_toml {
-            match text(jar, entry, budget) {
-                Some(about) => read_toml(&about, &mut content),
-                None => budget.complete = false,
             }
         }
     }
@@ -425,59 +516,84 @@ fn text(jar: &mut (impl Read + Seek), entry: &Entry, budget: &mut Budget) -> Opt
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn read_json(about: &str, content: &mut Content) -> Option<()> {
+fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
     let about: Value = serde_json::from_str(about.trim_start_matches('\u{feff}')).ok()?;
     let quilt = &about["quilt_loader"];
     let id = about["id"].as_str().or_else(|| quilt["id"].as_str());
-    content.ids.extend(id.map(str::to_owned));
-    let provides = [&about["provides"], &quilt["provides"]];
-    let provided = provides
-        .into_iter()
-        .filter_map(Value::as_array)
-        .flatten()
-        .filter_map(|one| one.as_str().or_else(|| one["id"].as_str()));
-    content.ids.extend(provided.map(str::to_owned));
-    let depends = about["depends"].as_object();
-    content
-        .depends
-        .extend(depends.into_iter().flat_map(|list| list.keys().cloned()));
-    let depends = quilt["depends"].as_array().into_iter().flatten();
-    content.depends.extend(
-        depends
-            .filter_map(|one| one.as_str().or_else(|| one["id"].as_str()))
-            .map(|id| id.rsplit(':').next().unwrap_or(id).to_owned()),
-    );
+    budget.keep(&mut content.ids, id?)?;
+    let named = |one: &Value| {
+        let id = one.as_str().or_else(|| one["id"].as_str());
+        id.map(str::to_owned)
+    };
+    let list = |all: &Value| -> Vec<String> {
+        let all = all.as_array().into_iter().flatten();
+        all.filter_map(named).collect()
+    };
+    for id in list(&about["provides"])
+        .iter()
+        .chain(&list(&quilt["provides"]))
+    {
+        budget.keep(&mut content.ids, id)?;
+    }
+    for id in about["depends"].as_object().into_iter().flat_map(Map::keys) {
+        budget.keep(&mut content.depends, id)?;
+    }
+    for id in &list(&quilt["depends"]) {
+        budget.keep(&mut content.depends, id.rsplit(':').next().unwrap_or(id))?;
+    }
     Some(())
 }
 
-fn read_toml(about: &str, content: &mut Content) {
+fn read_toml(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
     static ID: LazyLock<Option<Regex>> =
         LazyLock::new(|| Regex::new(r#"^\s*modId\s*=\s*["']([^"']+)["']"#).ok());
     let mut dependency = false;
+    let mut is_named = false;
     for line in about.lines() {
         if line.trim_start().starts_with('[') {
             dependency = line.contains("dependencies");
         }
-        let id = ID.as_ref().and_then(|id| id.captures(line));
-        if let Some(id) = id.map(|id| id[1].to_owned()) {
-            let list = if dependency {
-                &mut content.depends
-            } else {
-                &mut content.ids
-            };
-            list.insert(id);
-        }
+        let Some(id) = ID.as_ref()?.captures(line) else {
+            if line.trim_start().starts_with("modId") {
+                return None;
+            }
+            continue;
+        };
+        let list = if dependency {
+            &mut content.depends
+        } else {
+            is_named = true;
+            &mut content.ids
+        };
+        budget.keep(list, &id[1])?;
     }
+    is_named.then_some(())
 }
 
-fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<Vec<Entry>> {
+fn end_of(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<Vec<u8>> {
+    budget.spend(0, 0)?;
     let size = jar.seek(SeekFrom::End(0)).ok()?;
     let start = size.saturating_sub(LONGEST_END);
-    let end = bytes(jar, start, (size - start) as usize, budget)?;
+    bytes(jar, start, (size - start) as usize, budget)
+}
+
+fn list_in(end: &[u8]) -> Option<(usize, usize, u64)> {
     let at = end.windows(4).rposition(|sign| sign == b"PK\x05\x06")?;
-    let count = number(&end, at + 10, 2)?;
-    let length = number(&end, at + 12, 4).filter(|length| *length <= LARGEST_LIST)?;
-    let list = bytes(jar, number(&end, at + 16, 4)? as u64, length, budget)?;
+    let note = number(end, at + 20, 2)?;
+    let list = (
+        number(end, at + 10, 2)?,
+        number(end, at + 12, 4)?,
+        number(end, at + 16, 4)? as u64,
+    );
+    (at + SHORTEST_END + note <= end.len()).then_some(list)
+}
+
+fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>, Vec<Entry>)> {
+    let (count, length, at) = list_in(&end_of(jar, budget)?)?;
+    if length > LARGEST_LIST {
+        return None;
+    }
+    let list = bytes(jar, at, length, budget)?;
     let mut entries = Vec::with_capacity(count);
     let (mut at, mut seen) = (0, 0);
     while list.get(at..at + 4) == Some(b"PK\x01\x02") {
@@ -494,11 +610,12 @@ fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<Vec<Entr
             name: String::from_utf8_lossy(list.get(at + 46..at + 46 + name)?).into_owned(),
             packed: number(&list, at + 20, 4)?,
             method: number(&list, at + 10, 2)?,
+            sum: number(&list, at + 16, 4)?,
             at: number(&list, at + 42, 4)? as u64,
         });
         at += 46 + name + more;
     }
-    (at == length && seen >= count).then_some(entries)
+    (at == length && seen >= count).then_some((list, entries))
 }
 
 fn unpack(
@@ -513,15 +630,16 @@ fn unpack(
         return None;
     }
     let packed = bytes(jar, entry.at + start as u64, entry.packed, budget)?;
-    if entry.method == STORED {
-        return Some(packed);
-    }
-    let unpacked = pieces(
-        &mut DeflateDecoder::new(packed.as_slice()),
-        largest + 1,
-        budget,
-    )?;
-    (unpacked.len() <= largest).then_some(unpacked)
+    let unpacked = if entry.method == STORED {
+        packed
+    } else {
+        let mut packed = DeflateDecoder::new(packed.as_slice());
+        pieces(&mut packed, largest + 1, budget)?
+    };
+    let mut sum = Crc::new();
+    sum.update(&unpacked);
+    let is_whole = entry.sum == 0 || sum.sum() as usize == entry.sum;
+    (is_whole && unpacked.len() <= largest).then_some(unpacked)
 }
 
 fn bytes(
@@ -530,6 +648,7 @@ fn bytes(
     length: usize,
     budget: &mut Budget,
 ) -> Option<Vec<u8>> {
+    budget.spend(0, 0)?;
     jar.seek(SeekFrom::Start(at)).ok()?;
     pieces(jar, length, budget).filter(|out| out.len() == length)
 }

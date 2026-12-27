@@ -182,11 +182,22 @@ fn way_out(
             let now = memory.map_or_else(String::new, |now| format!(", now {now}"));
             let most = computer.map_or_else(String::new, |all| format!(", at most {}", all / 2));
             return format!(
-                "Follow fix with manage_instance do=edit memory=<MiB>{now}{most}. {test}"
+                "Follow fix. Memory is changed with manage_instance do=edit memory=<MiB>{now}{most}. {test}"
             );
         }
         "broken-config" => {
             "config_files: find the file with search, then file=... remove=true, the mod makes a new one"
+        }
+        "unknown-broken-config" => {
+            return format!(
+                "Find the damaged file first: read the settings files with config_files. Only when one is empty or cut off: config_files file=... remove=true. {test}"
+            );
+        }
+        "broken-data-pack" => {
+            return format!(
+                "{}Then tell the user the name of the pack and of the world: he takes it out of the datapacks folder of the world, manage_mods cannot do that. Only a pack you added yourself: manage_mods put_back=true. {test}",
+                place.save_first()
+            );
         }
         "wrong-loader-version" if *pack == Pack::Updates => {
             "manage_instance do=update_modpack, or with manage_mods and another version of the mod"
@@ -195,23 +206,29 @@ fn way_out(
             "manage_mods and another version of the mod. Else only the user can bring in a newer version of the modpack"
         }
         "wrong-loader-version" => "manage_instance do=edit loader_version=...",
-        "wrong-java-options"
-        | "java-crash"
-        | "native-crash"
-        | "graphics-driver"
-        | "no-opengl"
-        | "not-responding"
-        | "disk-full"
-        | "world-open-twice"
-        | "world-broken"
-        | "world-other-version" => {
+        "wrong-java-options" | "java-crash" | "native-crash" | "graphics-driver" | "no-opengl"
+        | "not-responding" | "out-of-code-memory" | "shader-broken" | "disk-full"
+        | "world-open-twice" => {
             return "This is something for the user: tell him the fix.".to_owned();
+        }
+        "world-broken" | "world-other-version" => {
+            return format!(
+                "{}This is something for the user: tell him the fix.",
+                place.save_first()
+            );
         }
         "broken-game-file" => "manage_instance do=repair",
         "debug-crash" => return "Nothing to fix.".to_owned(),
         "broke-here" => {
             return "Change nothing yet: follow fix and look for the first error with read_log."
                 .to_owned();
+        }
+        "mod-crashed" | "mods-do-not-fit" | "mods-conflict" | "mixin-failed"
+        | "broken-mod-file" | "ticking-block" | "ticking-entity" => {
+            return format!(
+                "If the first cause has no mods or is only sure=low: change nothing yet, follow fix and read_log. Else: {}Fix it with manage_mods. {test}",
+                place.save_first()
+            );
         }
         _ => return format!("{}Fix it with manage_mods. {test}", place.save_first()),
     };

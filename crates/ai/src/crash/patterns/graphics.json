@@ -1,5 +1,15 @@
 [
   {
+    "id": "shader-broken",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "ShaderCompileException: (?P<shader>[^\\s:]+\\.(?:fsh|vsh|gsh|csh|tcs|tes)):"
+    ],
+    "what": "The shader {shader} could not be compiled. The graphics card or this version of the shader mod does not take it.",
+    "fix": "Turn the shader pack off first, then try another version of it. Only if it also happens without a shader pack, look at the shader mod."
+  },
+  {
     "id": "graphics-driver",
     "kind": "failed",
     "sure": "high",

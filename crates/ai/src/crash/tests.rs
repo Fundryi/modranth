@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use super::*;
-use crate::mod_files::ModFile;
+use crate::mod_files::{Content, ModFile};
 
 const FABRIC_START: &str = "# Minecraft launcher log started at 2026-12-26 20:00:00
 # Instance: Test
@@ -36,6 +36,10 @@ fn launcher(text: &str, exit: &str) -> LogFile {
 }
 
 fn explained(files: Vec<LogFile>) -> Diagnosis {
+    explained_with(files, ModFiles::default())
+}
+
+fn explained_with(files: Vec<LogFile>, mod_files: ModFiles) -> Diagnosis {
     let mods = [
         ("Indium", "mods/indium-1.0.27.jar", "indium"),
         ("Sodium", "mods/sodium-fabric-0.4.10.jar", "sodium"),
@@ -56,6 +60,7 @@ fn explained(files: Vec<LogFile>) -> Diagnosis {
     explain(&Evidence {
         files,
         mods: mods.into(),
+        mod_files,
         ..Evidence::default()
     })
 }
@@ -127,11 +132,103 @@ fn a_game_that_runs_ended_well_or_was_stopped_did_not_crash() {
         "exit status: 0",
         "exit code: 1",
         "signal: 9 (SIGKILL)",
+        "exitcode=0",
+        "exitcode=1",
+        "signal=9",
     ] {
         let found = explained(vec![launcher(&playing, exit)]);
         assert!(!found.crashed && found.causes.is_empty(), "{exit}");
     }
-    assert!(explained(vec![launcher(&playing, "exit code: 0xc0000005")]).crashed);
+    for exit in [
+        "exit code: 0xc0000005",
+        "exitcode=0x0xc0000005",
+        "signal=11",
+    ] {
+        let found = explained(vec![launcher(&playing, exit)]);
+        let exit = found.exit.unwrap_or_default();
+        assert!(found.crashed && exit.contains("a native library touched memory"));
+    }
+    let broken_off =
+        "[20:09:01] [Render thread/ERROR]: Uncaught exception in thread \"Render thread\"
+java.lang.OutOfMemoryError: Java heap space
+\tat java.base/java.util.ArrayList.grow(Arr";
+    let text = format!("{FABRIC_START}{playing}{broken_off}");
+    let found = explained(vec![file(Kind::Launcher, "launcher_log.txt", &text)]);
+    assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
+}
+
+#[test]
+fn a_report_counts_only_when_this_run_saved_it() {
+    let name = "crash-2026-12-01_10.00.00-client.txt";
+    let report = file(
+        Kind::Crash,
+        name,
+        "---- Minecraft Crash Report ----\nTime: 2026-12-01\n\njava.lang.IllegalStateException: x\n\tat net.example.indium.Paints.mix(Paints.java:4)\n",
+    );
+    let crashed = |line: &str, exit: &str| {
+        let report = file(report.kind, &report.name, &report.text);
+        let found = explained(vec![launcher(line, exit), report]);
+        (found.crashed, found.causes.len())
+    };
+    let seen = format!("[20:00:01] [main/INFO]: found the report {name} of an earlier game");
+    assert_eq!(crashed(&seen, "exit code: 0"), (false, 0));
+    assert_eq!(crashed(&seen, "exit code: 3"), (true, 0));
+    let saved = format!("This crash report has been saved to: /games/crash-reports/{name}");
+    assert_eq!(crashed(&saved, "exit code: 3"), (true, 1));
+}
+
+#[test]
+fn an_error_of_the_system_or_the_loader_is_known_by_its_exception_and_its_frame() {
+    for (trace, id) in [
+        (
+            "java.io.IOException: Auf dem Datentr\u{e4}ger steht nicht genug Speicherplatz zur Verf\u{fc}gung
+\tat java.base/sun.nio.ch.FileDispatcherImpl.pwrite0(Native Method)
+\tat net.example.indium.Paints.save(Paints.java:4)",
+            "disk-full",
+        ),
+        (
+            "java.nio.file.FileSystemException: saves/New World/session.lock: Der Prozess kann nicht auf die Datei zugreifen
+\tat java.base/sun.nio.fs.WindowsException.translateToIOException(WindowsException.java:92)
+\tat net.minecraft.util.DirectoryLock.create(DirectoryLock.java:42)",
+            "world-open-twice",
+        ),
+        (
+            "java.util.zip.ZipException: Not in GZIP format
+\tat java.base/java.util.zip.GZIPInputStream.readHeader(GZIPInputStream.java:166)
+\tat net.minecraft.nbt.NbtIo.readCompressed(NbtIo.java:42)
+\tat net.minecraft.world.level.storage.LevelStorageSource.readLightweightData(LevelStorageSource.java:244)",
+            "world-broken",
+        ),
+        (
+            "java.lang.RuntimeException: Failed to compile shader program composite1
+\tat net.example.indium.Paints.compile(Paints.java:42)
+Caused by: net.example.indium.ShaderCompileException: composite1.fsh: 0(184) : error C1115: no such function
+\tat net.example.indium.Paints.shader(Paints.java:74)",
+            "shader-broken",
+        ),
+        (
+            "java.lang.RuntimeException: Cannot read config/indium-client.toml
+\tat net.example.indium.Paints.load(Paints.java:42)
+Caused by: com.electronwill.nightconfig.core.io.ParsingException: Not enough data available
+\tat com.electronwill.nightconfig.core.io.ParsingException.notEnoughData(ParsingException.java:22)",
+            "broken-config",
+        ),
+        (
+            "com.electronwill.nightconfig.core.io.ParsingException: Not enough data available
+\tat com.electronwill.nightconfig.core.io.ParsingException.notEnoughData(ParsingException.java:22)
+\tat net.example.indium.Paints.load(Paints.java:42)",
+            "unknown-broken-config",
+        ),
+        (
+            "java.lang.RuntimeException: Cannot find launch target fmlclient, unable to launch
+\tat cpw.mods.modlauncher.LaunchServiceHandler.launch(LaunchServiceHandler.java:58)",
+            "broken-game-file",
+        ),
+    ] {
+        let text = format!("---- Minecraft Crash Report ----\n\n{trace}\n");
+        let found = explained(vec![file(Kind::Crash, "crash.txt", &text)]);
+        assert_eq!(blamed(&found), [(id, vec![])]);
+    }
 }
 
 #[test]
@@ -147,7 +244,21 @@ fn a_crash_nobody_knows_has_no_cause() {
 fn a_mixin_names_the_mod_that_changes_and_the_mod_that_was_there_first() {
     let clash = "[20:00:05] [main] [FabricLoader/Mixin/ERROR]: Mixin apply for mod lantern-tweaks failed lanterntweaks.mixins.json:LightMixin from mod lantern-tweaks -> net.minecraft.class_1297: InvalidInjectionException @At(\"INVOKE\") cannot inject into net/minecraft/class_1297::tick()V merged by net.example.mosslib.mixin.EntityMixin with priority 900
 ";
-    let found = explained(vec![launcher(clash, "exit code: 1")]);
+    let moss = ModFile {
+        file: "moss_lib-fabric-1.4.jar".to_owned(),
+        enabled: true,
+        changed: None,
+        own: Content {
+            packages: ["net.example.mosslib.mixin".to_owned()].into(),
+            ..Content::default()
+        },
+        inside: Content::default(),
+    };
+    let files = ModFiles {
+        files: vec![moss],
+        ..ModFiles::default()
+    };
+    let found = explained_with(vec![launcher(clash, "exit code: 1")], files);
     assert_eq!(
         blamed(&found),
         [(
@@ -305,6 +416,20 @@ Caused by: java.lang.{missing}
     ] {
         assert_eq!(blamed(&entry(missing)), [(id, files)], "{missing}");
     }
+    let two = "[20:00:03] [worker/ERROR]: Failed to create mod instance. ModID: indium, class net.example.indium.Start
+java.lang.NoClassDefFoundError: org/absent/Api
+\tat net.example.indium.Paints.<clinit>(Paints.java:4)
+\tat net.example.indium.Start.<init>(Start.java:3)
+[20:00:04] [worker/ERROR]: Failed to create mod instance. ModID: sodium, class net.example.sodium.Start
+java.lang.NoClassDefFoundError: Could not initialize class net.example.indium.Paints
+\tat net.example.sodium.Start.<init>(Start.java:3)
+";
+    let found = explained(vec![launcher(two, "exit code: 1")]);
+    assert_eq!(
+        blamed(&found),
+        [("mods-do-not-fit", vec!["mods/indium-1.0.27.jar"])]
+    );
+    assert_eq!(found.causes[0].noticed_in[0].name, "Sodium");
 }
 
 #[test]
@@ -443,11 +568,24 @@ fn only_a_whole_look_says_that_a_class_is_in_no_mod_and_a_turned_off_mod_is_name
         (cause.id, cause.needs.len(), cause.what)
     };
     let (id, _, what) = read("io/absent/api/Thing", false, &[]);
-    assert!(id == "missing-mod" && what.contains("in none of the installed mods"));
+    assert!(id == "missing-mod" && what.contains("I found no mod with this class"));
     let (id, _, what) = read("io/absent/api/Thing", false, &[("broken.jar", &broken)]);
-    assert!(id == "mods-do-not-fit" && !what.contains("none of the installed"));
+    assert!(id == "mods-do-not-fit" && !what.contains("I found no mod"));
+    let (id, needs, what) = read("org/green/plants/Fern", true, &[]);
+    assert!(id == "missing-mod" && needs == 0 && !what.contains("turned off"));
     let (id, needs, what) = read("org/green/plants/Moss", true, &[]);
     assert!(id == "missing-mod" && needs == 1 && what.contains("Moss, and that mod is turned off"));
+
+    let zip = "[20:00:02] [main/ERROR]: Error during early discovery\njava.util.zip.ZipException: zip END header not found\n";
+    let files = [("lantern.jar", lantern.as_slice()), ("empty.jar", b"")];
+    let found = explained_with(
+        vec![launcher(zip, "exit code: 1")],
+        look(&mods_folder("empty", &files)),
+    );
+    assert_eq!(
+        blamed(&found),
+        [("broken-mod-file", vec!["mods/empty.jar"])]
+    );
 }
 
 #[test]
@@ -476,14 +614,14 @@ java.lang.IllegalStateException: x
 ";
     let found = explained(vec![launcher(&format!("{refused}{other}"), "exit code: 1")]);
     assert_eq!(
-        blamed(&found),
-        [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
+        blamed(&found)[0],
+        ("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])
     );
 }
 
 #[test]
 fn the_code_that_failed_is_to_blame_and_not_the_block_that_called_it() {
-    let report = |frame: &str| {
+    let report = |frame: &str, second: &str| {
         let text = format!(
             "---- Minecraft Crash Report ----
 Time: 2026-12-26 20:05:00
@@ -498,9 +636,7 @@ A detailed walkthrough of the error
 Details:
 \tName: indium:saw // net.example.indium.Saw
 \tBlock location: World: (1,2,3), Section: x
-
----- Minecraft Crash Report ----
-Time: 2026-12-26 20:09:00
+{second}Time: 2026-12-26 20:09:00
 
 java.lang.NoClassDefFoundError: net/example/sodium/Other
 \tat net.example.mosslib.Moss.grow(Moss.java:1)
@@ -514,7 +650,7 @@ java.lang.NoClassDefFoundError: net/example/sodium/Other
             |all: &[Named]| -> Vec<String> { all.iter().map(|one| one.name.clone()).collect() };
         (names(&cause.mods), names(&cause.noticed_in), cause.fix)
     };
-    let (mods, noticed_in, _) = report("net.example.indium.Saw.tick(Saw.java:1)");
+    let (mods, noticed_in, _) = report("net.example.indium.Saw.tick(Saw.java:1)", "");
     assert_eq!((mods, noticed_in), (vec!["Indium".to_owned()], vec![]));
     for (frame, blamed) in [
         (
@@ -524,7 +660,7 @@ java.lang.NoClassDefFoundError: net/example/sodium/Other
         ("nobody.knows.This.run(This.java:1)", vec![]),
         ("net.minecraft.class_1.method_2(class_1.java:1)", vec![]),
     ] {
-        let (mods, noticed_in, fix) = report(frame);
+        let (mods, noticed_in, fix) = report(frame, "---- Minecraft Crash Report ----\n");
         assert_eq!(
             (mods, noticed_in),
             (blamed, vec!["Indium".to_owned()]),
@@ -555,6 +691,7 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
     let mut evidence = Evidence {
         mod_files: ModFiles {
             files: vec![one("old.jar", 20_000), one("new.jar", 1), between],
+            damaged: Vec::new(),
             complete: true,
         },
         ..Evidence::default()

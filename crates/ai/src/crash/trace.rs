@@ -7,7 +7,7 @@ use super::patterns::{joined, short};
 use super::run::Text;
 use super::{Cause, Kind, Named, Need, Proof, Sure};
 
-const STARTS: [&str; 11] = [
+pub const SIGNS_OF_A_CRASH: [&str; 11] = [
     "---- Minecraft Crash Report ----",
     "Exception in thread \"",
     "Uncaught exception in thread",
@@ -107,6 +107,7 @@ const MISSING: [&str; 6] = [
 ];
 const MIXIN: &str = "org.spongepowered.asm.mixin.";
 const LONGEST: usize = 400;
+const LEAST_PARTS: usize = 3;
 const NEAR_GAME: usize = 5;
 const MOST_CHANGERS: usize = 3;
 const OWN_PARTS: usize = 4;
@@ -125,10 +126,11 @@ struct Block<'a> {
 
 pub struct Last {
     file: String,
+    is_report: bool,
     from: usize,
     to: usize,
-    by_mixin: bool,
     configs: Vec<String>,
+    changed: Vec<String>,
 }
 
 struct Lost {
@@ -154,6 +156,7 @@ struct Parts {
     marked: Regex,
     changer: Regex,
     config: Regex,
+    target: Regex,
     note: Regex,
     file: Regex,
 }
@@ -168,17 +171,57 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         note: Regex::new(r"pl:mixin:A(?:PP)?:([^:,}]+\.json5?):[^ ,}]+(?: from mod ([A-Za-z0-9_-]+))?").ok()?,
         file: Regex::new(r"\b([a-z][a-z0-9_-]+):([a-z0-9_./-]+/[a-z0-9_.-]+\.(?:json|png|ogg|nbt|fsh|vsh|mcmeta))\b").ok()?,
         changer: Regex::new(r"\bfrom mod ([A-Za-z0-9_-]+)").ok()?,
-        config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?)\b").ok()?,
+        config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?\b|[A-Za-z0-9_.-]+\.json5?:[A-Za-z])").ok()?,
+        target: Regex::new(r"Mixin transformation of ([A-Za-z0-9_.$]+) failed").ok()?,
     })
 });
 
 pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
     let (text, blocks, ended_the_game) = last_trace(texts)?;
-    mixin(text, &blocks, who).or_else(|| {
+    let mut cause = mixin(text, &blocks, who).or_else(|| {
         ended_the_game
             .then(|| blame(texts, text, &blocks, who))
             .flatten()
-    })
+    })?;
+    doubt(&mut cause);
+    Some(cause)
+}
+
+fn doubt(cause: &mut Cause) {
+    let guessed = cause.mods.iter().filter(|named| named.is_guess);
+    let names = joined(guessed.map(|named| named.name.as_str()));
+    if !names.is_empty() {
+        cause.sure = Sure::Low;
+        cause.fix = format!(
+            "{names} is a guess from the name of the code. Look at the error with read_log, and change a mod only when it shows why."
+        );
+    }
+}
+
+pub fn follow_from_another(places: &[(&Text, usize)]) -> Vec<bool> {
+    let traces: Vec<Vec<Block>> = places.iter().map(|(text, at)| blocks(text, *at)).collect();
+    let needs = |blocks: &[Block]| {
+        blocks
+            .iter()
+            .rev()
+            .find_map(|block| never_built(block.head))
+    };
+    traces
+        .iter()
+        .map(|blocks| {
+            needs(blocks).is_some_and(|class| {
+                let builds = |block: &Block| block.frames.iter().any(|(at, _)| at.contains(&class));
+                traces
+                    .iter()
+                    .any(|other| needs(other).as_ref() != Some(&class) && other.iter().any(builds))
+            })
+        })
+        .collect()
+}
+
+fn never_built(error: &str) -> Option<String> {
+    let (_, class) = error.split_once("Could not initialize class ")?;
+    Some(format!("{}.<clinit>", class.split_whitespace().next()?))
 }
 
 fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>, bool)> {
@@ -189,7 +232,7 @@ fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>
     if text.kind == Kind::Crash {
         return Some((text, blocks(text, 0), true));
     }
-    let mut starts: Vec<usize> = STARTS
+    let mut starts: Vec<usize> = SIGNS_OF_A_CRASH
         .iter()
         .filter_map(|start| text.body.rfind(start))
         .collect();
@@ -217,11 +260,15 @@ impl Last {
             .map(|block| message(text, block));
         Some(Self {
             file: text.name.to_owned(),
+            is_report: text.kind == Kind::Crash,
             from: text.proof(first.at).line,
             to: text.proof(end).line,
-            by_mixin: blocks.iter().any(|block| block.head.contains("ixin")),
             configs: messages
-                .filter_map(|message| Some(parts.config.captures(&message)?[1].to_owned()))
+                .filter_map(|message| config(parts, &message))
+                .collect(),
+            changed: blocks
+                .iter()
+                .filter_map(|block| Some(parts.target.captures(block.head)?[1].to_owned()))
                 .collect(),
         })
     }
@@ -230,12 +277,22 @@ impl Last {
         proof.file == self.file && (self.from..=self.to).contains(&proof.line)
     }
 
-    pub fn is_about(&self, config: &str) -> bool {
+    pub fn is_after(&self, proof: &Proof) -> bool {
+        self.is_report || (proof.file == self.file && proof.line < self.from)
+    }
+
+    pub fn is_about(&self, config: &str, line: &str) -> bool {
         match self.configs.as_slice() {
-            [] => self.by_mixin,
-            configs => configs.iter().any(|one| config.ends_with(one.as_str())),
+            [] => self.changed.iter().any(|class| line.contains(class)),
+            configs => configs.iter().any(|one| config == one),
         }
     }
+}
+
+fn config(parts: &Parts, message: &str) -> Option<String> {
+    let found = parts.config.captures(message)?;
+    let config = found[1].split(':').next()?;
+    Some(config.to_owned())
 }
 
 fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
@@ -254,9 +311,10 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
     let guilty = lost
         .as_ref()
         .filter(|_| kind(error) == "AbstractMethodError")
-        .map(|lost| match who.by_class_or_guess(&lost.class) {
-            Some((named, is_guess)) => (Owner::Mod(named), error_at, !is_guess),
-            None => (Owner::Nobody(package(&lost.class)), error_at, true),
+        .map(|lost| {
+            let owner = who.by_class_or_guess(&lost.class).map(Owner::Mod);
+            let owner = owner.unwrap_or_else(|| Owner::Nobody(package(&lost.class)));
+            (owner, error_at, true)
         });
     let frames = traced.iter().flat_map(|block| &block.frames);
     let blamed = match guilty {
@@ -267,15 +325,16 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
         && let Some((owner, at, _)) = &blamed
     {
         let proof = vec![text.proof(error_at), text.proof(*at)];
-        return Some(broke_here(owner.named(), proof));
+        return Some(broke_here(owner.named(), block, proof));
     }
     if follows(block)
         && let Some((owner, at, _)) = &blamed
     {
         let victim = owner.named();
         return Some(
-            earlier(texts, text, block, &victim, who)
-                .unwrap_or_else(|| broke_here(victim, vec![text.proof(error_at), text.proof(*at)])),
+            earlier(texts, text, block, &victim, who).unwrap_or_else(|| {
+                broke_here(victim, block, vec![text.proof(error_at), text.proof(*at)])
+            }),
         );
     }
     if !missing && let Some(cause) = file_of_a_mod(text, blocks, blamed.as_ref(), who) {
@@ -284,7 +343,9 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
     let outer = || {
         let outer = blocks.iter().find(|block| !block.frames.is_empty())?;
         match owner_of(outer.frames.iter().copied(), who)? {
-            (Owner::Mod(named), _, true) if outer.at != block.at => Some((named, outer.at)),
+            (Owner::Mod(named), _, true) if outer.at != block.at && !named.is_guess => {
+                Some((named, outer.at))
+            }
             _ => None,
         }
     };
@@ -294,16 +355,12 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
             let caller = frames
                 .take(CALLERS)
                 .find_map(|(frame, _)| match owner(frame, who) {
-                    Some((Owner::Mod(named), _)) => Some(named),
+                    Some(Owner::Mod(named)) => Some(named),
                     _ => None,
                 });
-            let own = caller
-                .as_ref()
-                .and_then(|named| Some((named.clone(), is_code_of(&package, named)?)));
-            if let Some((caller, is_guess)) = own {
-                let sure = if is_guess { Sure::Low } else { Sure::Medium };
+            if let Some(caller) = caller.clone().filter(|named| is_code_of(&package, named)) {
                 let proof = vec![text.proof(error_at), text.proof(at)];
-                return Some(ran(caller, missing, sure, error, proof));
+                return Some(ran(caller.guessed(), missing, Sure::Low, error, proof));
             }
             if let Some((user, at)) = outer() {
                 let proof = vec![text.proof(at), text.proof(error_at)];
@@ -345,8 +402,8 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
             let class = short(&lost.class, 100);
             let off = who.turned_off(&lost.class).filter(|_| lost.whole);
             let (what, fix) = match &off {
-                Some((off, _)) => (
-                    format!("A mod uses {class}. It belongs to {}, and that mod is turned off.", off.name),
+                Some(off) => (
+                    format!("A mod uses {class}. It is in the file of {}, and that mod is turned off.", off.name),
                     format!("Turn {} on again.", off.name),
                 ),
                 None if lost.whole => (
@@ -371,7 +428,7 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
                 noticed_in: Vec::new(),
                 needs: off
                     .iter()
-                    .map(|(off, _)| Need::new(&off.name, None, None))
+                    .map(|off| Need::new(&off.name, None, None))
                     .collect(),
                 fix,
                 proof: vec![text.proof(error_at)],
@@ -410,19 +467,20 @@ fn asked_by_another(
     who: &Who,
     proof: &[Proof],
 ) -> Option<Cause> {
-    let asker = block
-        .frames
-        .iter()
-        .find(|(frame, _)| {
-            class_of(frame).is_some_and(|class| {
-                !["java.", "jdk.", "sun."]
-                    .iter()
-                    .any(|java| class.starts_with(java))
+    let mut asking = block.frames.iter().filter(|(frame, _)| {
+        !LOADING.iter().any(|loading| frame.contains(loading))
+            && class_of(frame).is_some_and(|class| {
+                let java = ["java.", "jdk.", "sun."];
+                !java.iter().any(|java| class.starts_with(java))
             })
-        })
-        .filter(|_| !lost.whole)?;
+    });
+    let (asker, _) = if lost.whole {
+        asking.find(|(frame, _)| owner(frame, who).is_some())?
+    } else {
+        asking.next()?
+    };
     let owns = who.by_class_or_guess(&lost.class);
-    if owns.is_some_and(|(owner, _)| owner == *named) {
+    if !lost.whole && owns.is_some_and(|owner| owner == *named) {
         return None;
     }
     let brought: Vec<Named> = who
@@ -430,11 +488,18 @@ fn asked_by_another(
         .into_iter()
         .filter(|owner| owner != named)
         .collect();
-    let (asker, mut mods) = match owner(asker.0, who) {
-        Some((Owner::Mod(asker), _)) if asker == *named => return None,
-        Some((Owner::Nobody(_), _)) => return None,
-        Some((Owner::Mod(asker), _)) => (asker.name.clone(), vec![asker]),
-        None => (package(class_of(asker.0)?), Vec::new()),
+    let (asker, mut mods) = match owner(asker, who) {
+        Some(Owner::Mod(asker)) if asker == *named => return None,
+        Some(Owner::Mod(asker)) if lost.whole => {
+            let mut cause = misfit(&asker, "needs", lost, who)?.cause(Sure::Medium, proof.to_vec());
+            cause.what.push_str(failed);
+            cause.noticed_in = vec![named.clone()];
+            return Some(cause);
+        }
+        Some(Owner::Mod(asker)) => (asker.name.clone(), vec![asker]),
+        Some(Owner::Nobody(package)) if is_of_the_entry(&package, block) => return None,
+        Some(Owner::Nobody(package)) => (package, Vec::new()),
+        None => (package(class_of(asker)?), Vec::new()),
     };
     mods.extend(brought.iter().take(MOST_CHANGERS).cloned());
     let inside = if brought.is_empty() {
@@ -456,10 +521,22 @@ fn asked_by_another(
         needs: Vec::new(),
         fix: format!(
             "Find out which mod brings {} in another version than {asker} asks for.",
-            short(&package(&lost.class), 100)
+            if lost.class.is_empty() {
+                "that code".to_owned()
+            } else {
+                short(&package(&lost.class), 100)
+            }
         ),
         proof: proof.to_vec(),
     })
+}
+
+fn is_of_the_entry(package: &str, block: &Block) -> bool {
+    let author = |package: &str| package.split('.').take(2).collect::<Vec<_>>().join(".");
+    let mut classes = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
+    classes
+        .rfind(|class| !of_the_game(class))
+        .is_some_and(|entry| author(entry) == author(package))
 }
 
 fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> {
@@ -488,15 +565,13 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
     let is_known = !owners.is_empty() || of_the_game(class);
     let by_name = who.by_class_or_guess(class).filter(|_| !is_known);
     if lost.whole && owners.is_empty() && !of_the_game(class) {
-        let off = who.turned_off(class);
-        if let Some((off, is_fact)) = off.filter(|(_, is_fact)| *is_fact || by_name.is_none()) {
+        if let Some(off) = who.turned_off(class) {
             return Some(Misfit {
                 id: "missing-mod",
-                most: if is_fact { Sure::High } else { Sure::Low },
                 needs: vec![Need::new(&off.name, None, None)],
                 ..misfit(
                     format!(
-                        "{what}. It belongs to {}, and that mod is turned off.",
+                        "{what}. It is in the file of {}, and that mod is turned off.",
                         off.name
                     ),
                     format!("Turn {} on again, or turn off {name} too.", off.name),
@@ -508,18 +583,18 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
                 id: "missing-mod",
                 most: Sure::Medium,
                 ..misfit(
-                    format!("{what}: it is in none of the installed mods."),
+                    format!("{what}. I found no mod with this class in the files."),
                     format!(
-                        "Look up which mod that class belongs to and which version of it {name} asks for. It is not installed, or in a version without that class."
+                        "Look up which mod or library that class belongs to and which version of it {name} asks for."
                     ),
                 )
             });
         }
     }
-    let (other, is_guess) = match owners.as_slice() {
-        [] => by_name.unzip(),
-        [owner] => (Some(owner.clone()), Some(false)),
-        _ => (None, None),
+    let other = match owners.as_slice() {
+        [] => by_name,
+        [owner] => Some(owner.clone()),
+        _ => None,
     };
     let Some(other) = other else {
         let (why, fix) = if of_the_game(class) {
@@ -542,8 +617,11 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
     if other == *named {
         return None;
     }
-    let is_guess = is_guess == Some(true);
-    let by = if is_guess { "By its name that" } else { "That" };
+    let by = if other.is_guess {
+        "By its name that"
+    } else {
+        "That"
+    };
     let mods = if who.builds_on(&other, named) {
         vec![other.clone(), named.clone()]
     } else {
@@ -551,7 +629,6 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
     };
     Some(Misfit {
         mods,
-        most: if is_guess { Sure::Low } else { Sure::High },
         ..misfit(
             format!("{what}. {by} class belongs to {}.", other.name),
             format!(
@@ -581,6 +658,10 @@ impl Lost {
     fn that(&self) -> String {
         let class = short(&self.class, 100);
         match &self.member {
+            Some(member) if class.is_empty() => format!(
+                "{}; the log does not say in which class. It is there, but in another version",
+                short(member, 60)
+            ),
             _ if self.whole => format!("the class {class}, which is not there"),
             Some(member) => format!(
                 "{} in the class {class}; the class is there, but in another version without it",
@@ -598,7 +679,8 @@ fn file_of_a_mod(
     who: &Who,
 ) -> Option<Cause> {
     let parts = PARTS.as_ref()?;
-    let (block, id, path) = blocks.iter().find_map(|block| {
+    let main = blocks.iter().filter(|block| !block.suppressed);
+    let (block, id, path) = main.into_iter().find_map(|block| {
         let file = parts.file.captures(block.head)?;
         Some((block, file.get(1)?.as_str(), file.get(2)?.as_str()))
     })?;
@@ -732,9 +814,9 @@ fn changed(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
                 .iter()
                 .take_while(|line| !line.trim().is_empty() && depth(line) > depth(list[head]))
                 .filter_map(|line| {
-                    let config = parts.config.captures(line)?.get(1)?.as_str();
+                    let config = config(parts, line)?;
                     let id = parts.changer.captures(line).and_then(|id| id.get(1));
-                    changer(config, id.map(|id| id.as_str()), who)
+                    changer(&config, id.map(|id| id.as_str()), who)
                 })
                 .collect();
             (!ids.is_empty()).then_some((ids, *at))
@@ -795,7 +877,7 @@ fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     let (block, message) = blocks
         .iter()
         .rev()
-        .filter(|block| block.head.starts_with(MIXIN))
+        .filter(|block| block.head.starts_with(MIXIN) && !block.suppressed)
         .map(|block| (block, message(text, block)))
         .find(|(_, message)| {
             [&parts.changer, &parts.config]
@@ -809,7 +891,8 @@ fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     } else {
         Sure::Medium
     };
-    let named = by_id.or_else(|| part(&parts.config).and_then(|config| who.by_config(&config)))?;
+    let named =
+        by_id.or_else(|| config(parts, &message).and_then(|config| who.by_config(&config)))?;
     let lost = blocks
         .iter()
         .rev()
@@ -844,11 +927,7 @@ fn message(text: &Text, block: &Block) -> String {
 }
 
 fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who) -> Option<Cause> {
-    let never_built = block
-        .head
-        .split_once("Could not initialize class ")
-        .and_then(|(_, class)| class.split_whitespace().next())
-        .map(|class| format!("{class}.<clinit>"));
+    let never_built = never_built(block.head);
     let mut first: Option<(Vec<Named>, Proof, Sure)> = None;
     for log in texts.iter().filter(|text| text.kind != Kind::Java) {
         let end = if std::ptr::eq(log, last) {
@@ -856,7 +935,9 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
         } else {
             log.body.rfind(block.head).unwrap_or(log.body.len())
         };
-        for at in traces(&log.body[..end]).take(MOST_TRACES) {
+        let traces: Vec<usize> = traces(&log.body[..end]).collect();
+        for at in &traces[traces.len().saturating_sub(MOST_TRACES)..] {
+            let at = *at;
             let blocks = blocks(log, at);
             let Some(root) = blocks.iter().rev().find(|block| !block.frames.is_empty()) else {
                 continue;
@@ -971,12 +1052,15 @@ fn marked(text: &Text, who: &Who) -> Option<(Vec<Named>, Proof, Sure)> {
     })
 }
 
-fn broke_here(named: Named, proof: Vec<Proof>) -> Cause {
+fn broke_here(named: Named, block: &Block, proof: Vec<Proof>) -> Cause {
     let name = &named.name;
+    let empty = own_empty_field(block).map_or_else(String::new, |(field, method)| {
+        format!(": {field} was empty in {method}")
+    });
     Cause {
         id: "broke-here".to_owned(),
         what: format!(
-            "It broke in {name}. That is where, not why: something {name} needs was not there yet, and the log does not say why."
+            "It broke in {name}{empty}. That is where, not why: something {name} needs was not there yet, and the log does not say why."
         ),
         sure: Sure::Low,
         mods: Vec::new(),
@@ -990,21 +1074,21 @@ fn broke_here(named: Named, proof: Vec<Proof>) -> Cause {
 
 fn follows(block: &Block) -> bool {
     let head = block.head;
-    let own_field_is_empty = || {
-        head.split_once("because ").is_some_and(|(_, field)| {
-            let field = field.trim_start_matches('"');
-            let field = field.split('"').next().unwrap_or_default();
-            field.starts_with("this.") || (field.contains('.') && of_a_class(field))
-        }) && block
-            .frames
-            .iter()
-            .filter_map(|(frame, _)| class_of(frame))
-            .find(|class| !class.starts_with("java."))
-            .is_some_and(|class| !of_the_game(class))
-    };
     FOLLOWS.iter().any(|sign| head.contains(sign))
         || (kind(head) == "ExceptionInInitializerError" && !head.contains(": Exception "))
-        || (kind(head) == "NullPointerException" && own_field_is_empty())
+        || own_empty_field(block).is_some()
+}
+
+fn own_empty_field<'a>(block: &Block<'a>) -> Option<(&'a str, &'a str)> {
+    let (_, field) = block.head.split_once("because ")?;
+    let field = field.trim_start_matches('"').split('"').next()?;
+    let is_own = field.starts_with("this.") || (field.contains('.') && of_a_class(field));
+    let mut code = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
+    let code = code.find(|class| !class.starts_with("java."))?;
+    let is_empty = kind(block.head) == "NullPointerException" && is_own && !of_the_game(code);
+    let class = code.rsplit_once('.').map_or(code, |(class, _)| class);
+    let start = class.rfind('.').map_or(0, |at| at + 1);
+    is_empty.then_some((field, &code[start..]))
 }
 
 fn got_nothing(block: &Block) -> bool {
@@ -1041,15 +1125,7 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
     let report = (text.kind == Kind::Crash).then_some(0);
     let found = [Some(at), report].into_iter().flatten().find_map(|at| {
         let blocks = blocks(text, at);
-        let depth = |block: &Block| {
-            let line = &text.body[block.at..];
-            line.len() - line.trim_start_matches([' ', '\t']).len()
-        };
-        let first = blocks.first().map(depth)?;
-        let mut main: Vec<&Block> = blocks
-            .iter()
-            .filter(|block| !block.suppressed && depth(block) == first)
-            .collect();
+        let mut main: Vec<&Block> = blocks.iter().filter(|block| !block.suppressed).collect();
         if main.len() < 2 {
             main = blocks.iter().collect();
         }
@@ -1063,9 +1139,7 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
         return;
     };
     let said = cause.proof.first().map_or("", |proof| proof.text.as_str());
-    let own: Vec<&str> = lost.class.split('.').collect();
-    let own = own[..own.len().saturating_sub(1).min(OWN_PARTS)].join(".");
-    if lost.whole && said.contains(&format!("{own}.")) {
+    if lost.whole && is_own(&lost.class, said) {
         return;
     }
     let named = cause.mods[0].clone();
@@ -1073,6 +1147,7 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
         let misfit = misfit(&named, "needs", &lost, who);
         if let Some(misfit) = misfit.filter(|misfit| !misfit.needs.is_empty()) {
             *cause = misfit.cause(cause.sure, cause.proof.clone());
+            doubt(cause);
         }
         return;
     }
@@ -1089,15 +1164,28 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
         other.noticed_in.extend(rest.iter().cloned());
         *cause = other;
     } else if let Some(misfit) = misfit(&named, "could not load: it needs", &lost, who) {
-        let rest = rest.to_vec();
+        let noticed_in = [&cause.noticed_in, rest].concat();
         *cause = misfit.cause(cause.sure, proof);
         cause.what.push_str(&failed);
-        for named in rest {
-            if !cause.mods.contains(&named) {
-                cause.mods.push(named);
-            }
-        }
+        cause.noticed_in = noticed_in;
     }
+    doubt(cause);
+}
+
+fn is_own(class: &str, said: &str) -> bool {
+    let package = |class: &str| -> Vec<String> {
+        let parts = class.split(['.', '/']);
+        let parts = parts.take_while(|part| !part.starts_with(char::is_uppercase));
+        parts.take(OWN_PARTS).map(str::to_owned).collect()
+    };
+    let lost = package(class);
+    said.split(|letter: char| !(letter.is_alphanumeric() || "._$/".contains(letter)))
+        .filter(|word| word.contains('.'))
+        .map(package)
+        .filter(|entry| entry.len() > 1)
+        .any(|entry| {
+            lost.starts_with(&entry) || (lost.len() >= LEAST_PARTS && entry.starts_with(&lost))
+        })
 }
 
 pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
@@ -1118,7 +1206,7 @@ pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
         .filter(|line| line.starts_with("j ") || line.starts_with("J "))
         .filter_map(|line| line.split_whitespace().find(|word| word.contains('(')));
     let caller = match owner_of(calls.map(|call| (call, 0)), who) {
-        Some((Owner::Mod(named), _, _)) => Some(named),
+        Some((Owner::Mod(named), ..)) => Some(named),
         _ => None,
     };
     match (cause.id.as_str(), library, caller) {
@@ -1140,6 +1228,7 @@ pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
         ("native-crash", None, None) => cause.sure = Sure::Low,
         _ => {}
     }
+    doubt(cause);
 }
 
 enum Owner {
@@ -1151,10 +1240,7 @@ impl Owner {
     fn named(&self) -> Named {
         match self {
             Self::Mod(named) => named.clone(),
-            Self::Nobody(package) => Named {
-                name: package.clone(),
-                file: None,
-            },
+            Self::Nobody(package) => Named::new(package, None),
         }
     }
 }
@@ -1174,11 +1260,11 @@ fn owner_of<'a>(
             mixin |= PARTS
                 .as_ref()
                 .is_some_and(|parts| found.is_none() && parts.mixin.is_match(frame));
-            found.map(|(owner, sure)| (owner, at, near && sure))
+            found.map(|owner| (owner, at, near))
         })
 }
 
-fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
+fn owner(frame: &str, who: &Who) -> Option<Owner> {
     let parts = PARTS.as_ref()?;
     let group = |find: &Regex| {
         let found = find.captures(frame)?;
@@ -1192,10 +1278,10 @@ fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
     let by_id = |id| who.named(None, Some(id), None);
     if parts.mixin.is_match(frame) {
         let id = group(&parts.handler).filter(|id| !part_of_fabric_api(id))?;
-        return by_id(id).map(|named| (Owner::Mod(named), true));
+        return by_id(id).map(Owner::Mod);
     }
     if let Some(named) = group(&parts.module).and_then(by_id) {
-        return Some((Owner::Mod(named), true));
+        return Some(Owner::Mod(named));
     }
     let class = class_of(frame)?;
     if of_the_game(class) || class.split('.').count() < 3 {
@@ -1203,23 +1289,16 @@ fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
     }
     let jar = group(&parts.jar);
     let known = jar.and_then(|jar| who.with_file(jar));
-    if let Some(named) = known {
-        return Some((Owner::Mod(named), true));
-    }
-    if let Some(named) = who.wrote(class) {
-        return Some((Owner::Mod(named), true));
+    if let Some(named) = known.or_else(|| who.wrote(class)) {
+        return Some(Owner::Mod(named));
     }
     if !who.owners(class).is_empty() {
         return None;
     }
-    if let Some((named, is_guess)) = who.by_name_of_class(class) {
-        return Some((Owner::Mod(named), !is_guess && !who.has_files()));
-    }
-    let unknown = jar.and_then(|jar| who.named(None, None, Some(jar)));
-    Some((
-        unknown.map_or_else(|| Owner::Nobody(package(class)), Owner::Mod),
-        false,
-    ))
+    let named = who
+        .by_name_of_class(class)
+        .or_else(|| jar.and_then(|jar| who.named(None, None, Some(jar))));
+    Some(named.map_or_else(|| Owner::Nobody(package(class)), Owner::Mod))
 }
 
 fn of_the_game(class: &str) -> bool {
@@ -1276,7 +1355,14 @@ fn lost(error: &str) -> Option<Lost> {
             None => method(said)?,
         },
         "NoSuchFieldError" => {
-            let said = said.strip_prefix("Class ")?;
+            let Some(said) = said.strip_prefix("Class ") else {
+                let field = said.split_whitespace().next()?;
+                return Some(Lost {
+                    class: String::new(),
+                    member: Some(format!("the field {field}")),
+                    whole: false,
+                });
+            };
             let (class, field) = said.split_once(" does not have member field ")?;
             let field = field.trim_matches('\'').rsplit(' ').next()?;
             (class.replace('/', "."), format!("the field {field}"))
@@ -1314,15 +1400,12 @@ fn short_line(line: &str) -> &str {
 fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut at = text.line_start(start);
-    let (mut heads, mut times) = (0, 0);
-    let is_report = start == 0 || text.body[start..].starts_with(REPORT);
+    let mut suppressed = None;
     for line in text.body[at..].lines().take(LONGEST) {
         let here = at;
         at += line.len() + 1;
         let bare = line.trim_start();
-        heads += usize::from(line.contains(REPORT));
-        times += usize::from(line.starts_with("Time: "));
-        if heads.max(times) > usize::from(is_report) {
+        if line.contains(REPORT) && here > start {
             break;
         }
         let next_entry = bare.starts_with('[')
@@ -1332,6 +1415,7 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
             break;
         }
         let bare = short_line(bare);
+        let indent = line.len() - line.trim_start().len();
         if let Some(frame) = bare.strip_prefix("at ") {
             if let Some(block) = blocks.last_mut() {
                 block.frames.push((frame, here));
@@ -1340,11 +1424,16 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
             || bare.contains("Error")
             || bare.starts_with("Caused by: ")
         {
+            if bare.starts_with("Suppressed: ") {
+                suppressed = Some(indent.max(1));
+            } else if suppressed.is_some_and(|by| indent < by) {
+                suppressed = None;
+            }
             blocks.push(Block {
                 head: bare
                     .trim_start_matches("Suppressed: ")
                     .trim_start_matches("Caused by: "),
-                suppressed: bare.starts_with("Suppressed: "),
+                suppressed: suppressed.is_some(),
                 at: here,
                 frames: Vec::new(),
             });
