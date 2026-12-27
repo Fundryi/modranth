@@ -5,7 +5,7 @@ use regex::Regex;
 use super::mods::Who;
 use super::patterns::short;
 use super::run::Text;
-use super::{Cause, Kind, Named, Sure};
+use super::{Cause, Kind, Named, Proof, Sure};
 
 const STARTS: [&str; 11] = [
     "---- Minecraft Crash Report ----",
@@ -20,7 +20,8 @@ const STARTS: [&str; 11] = [
     "Minecraft has crashed!",
     "-- Crash --",
 ];
-const FOLLOWS: [&str; 5] = [
+const FOLLOWS: [&str; 6] = [
+    "Could not initialize class",
     "Registry Object not present",
     "Registry is already frozen",
     "No model for layer",
@@ -170,7 +171,14 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         Some(owner) => Some((owner, error_at, true)),
         None => owner_of(frames.clone().map(|(frame, at)| (*frame, *at)), who),
     };
-    let follows = FOLLOWS.iter().any(|head| error.contains(head));
+    if follows(block)
+        && let Some((owner, at, _)) = &blamed
+    {
+        return Some(broke_here(
+            owner,
+            vec![text.proof(error_at), text.proof(*at)],
+        ));
+    }
     let (named, at, near) = match blamed {
         Some((Owner::Mod(named), at, near)) => (named, at, near),
         Some((Owner::Nobody(package), at, _)) => {
@@ -196,6 +204,7 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
                 ),
                 sure: Sure::Low,
                 mods: caller.into_iter().collect(),
+                noticed_in: Vec::new(),
                 needs: Vec::new(),
                 fix: "Look up which mod this code belongs to, then update that mod or turn it off."
                     .to_owned(),
@@ -209,6 +218,7 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
                 what: format!("A mod uses {}, which is not there: a mod it builds on is missing or has another version.", short(lost, 100)),
                 sure: Sure::Low,
                 mods: Vec::new(),
+                noticed_in: Vec::new(),
                 needs: Vec::new(),
                 fix: "Search for the mod that contains this code and install it, or turn off the mod that was added last.".to_owned(),
                 proof: vec![text.proof(error_at)],
@@ -238,15 +248,6 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
             ),
             format!("Install another version of {name} or turn it off."),
         ),
-        _ if follows => (
-            "mod-crashed",
-            format!(
-                "Code of {name} missed something that is made while the game loads; this often only follows from another mod that failed before."
-            ),
-            format!(
-                "Look in the log for the first error while loading; if there is none, update {name} or turn it off."
-            ),
-        ),
         _ => (
             "mod-crashed",
             format!(
@@ -259,16 +260,67 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
     Some(Cause {
         id: id.to_owned(),
         what,
-        sure: if near && !follows {
-            Sure::Medium
-        } else {
-            Sure::Low
-        },
+        sure: if near { Sure::Medium } else { Sure::Low },
         mods,
+        noticed_in: Vec::new(),
         needs: Vec::new(),
         fix,
         proof: vec![text.proof(error_at), text.proof(at)],
     })
+}
+
+fn broke_here(owner: &Owner, proof: Vec<Proof>) -> Cause {
+    let named = match owner {
+        Owner::Mod(named) => named.clone(),
+        Owner::Nobody(package) => Named {
+            name: package.clone(),
+            file: None,
+        },
+    };
+    let name = &named.name;
+    Cause {
+        id: "broke-here".to_owned(),
+        what: format!(
+            "It broke in {name}, but that is where, not why: something {name} needs was never set up, because something went wrong earlier."
+        ),
+        sure: Sure::Low,
+        mods: Vec::new(),
+        fix: format!(
+            "Find the first error before this one with read_log. Only if there is none, update {name} or turn it off."
+        ),
+        noticed_in: vec![named],
+        needs: Vec::new(),
+        proof,
+    }
+}
+
+fn follows(block: &Block) -> bool {
+    let head = block.head;
+    let own_field_is_empty = || {
+        head.split_once("because \"").is_some_and(|(_, field)| {
+            let field = field.split('"').next().unwrap_or_default();
+            field.starts_with("this.") || (field.contains('.') && of_a_class(field))
+        }) && block
+            .frames
+            .iter()
+            .filter_map(|(frame, _)| class_of(frame))
+            .find(|class| !class.starts_with("java."))
+            .is_some_and(|class| !of_the_game(class))
+    };
+    FOLLOWS.iter().any(|sign| head.contains(sign))
+        || (kind(head) == "ExceptionInInitializerError" && !head.contains(": Exception "))
+        || (kind(head) == "NullPointerException" && own_field_is_empty())
+}
+
+fn of_a_class(field: &str) -> bool {
+    field
+        .rsplit_once('.')
+        .and_then(|(class, _)| class.rsplit_once('.'))
+        .is_some_and(|(_, class)| class.starts_with(char::is_uppercase))
+}
+
+fn class_of(frame: &str) -> Option<&str> {
+    frame.split('(').next()?.rsplit('/').next()
 }
 
 pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
@@ -355,7 +407,7 @@ fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
     {
         return Some((Owner::Mod(named), true));
     }
-    let class = frame.split('(').next()?.rsplit('/').next()?;
+    let class = class_of(frame)?;
     if of_the_game(class) || class.split('.').count() < 3 {
         return None;
     }

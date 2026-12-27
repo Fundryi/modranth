@@ -80,6 +80,8 @@ pub struct Cause {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Named>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub noticed_in: Vec<Named>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<Need>,
     pub fix: String,
     pub proof: Vec<Proof>,
@@ -238,6 +240,7 @@ fn cause(
         what: String::new(),
         sure,
         mods: Vec::new(),
+        noticed_in: Vec::new(),
         needs: Vec::new(),
         fix: String::new(),
         proof: Vec::new(),
