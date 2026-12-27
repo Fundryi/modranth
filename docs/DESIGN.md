@@ -305,7 +305,7 @@ The search by halves uses the stored search of the crash finder, so both can nev
 
 ### Reading a crash
 
-`crates/ai/src/crash` gets the launcher log, `latest.log`, and the newest crash report and Java report, without a request to the internet.
+`crates/ai/src/crash` reads the launcher log, `latest.log`, and the newest crash report and Java report. It needs no internet.
 
 1. **Which files belong together** (`run.rs`). `latest.log` counts only when it shares lines with the launcher log, a report only when one of the two logs names it. So an old report never explains a new crash. The exit status tells a crash from a game that ended well or was stopped.
 2. **Known lines** (`patterns.rs`, `patterns/*.json`). Each pattern is one cause with a sentence about what happened and one about the fix. A refusal of the loader or of Java comes before everything that follows from it, and a mere hint counts only when nothing else is found.

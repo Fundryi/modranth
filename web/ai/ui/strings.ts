@@ -9,7 +9,7 @@ export const strings = defineTexts('ai', {
   settings: 'Settings',
   words: 'ai crash crashes log claude codex cursor copilot chatgpt opencode mcp agent assistant',
   use: 'Let an AI program help',
-  useText: 'An AI program on this computer can find out why your game crashes, set up instances and change their mods and settings. It sees your instances, mods, settings files and logs, never your accounts. Nothing leaves this computer except through the AI program you connect.',
+  useText: 'An AI program on this computer can find out why your game crashes, set up instances and change their mods and settings. It sees your instances, mods, worlds, servers, settings files and logs, never your accounts. Only the AI program you connect can send them on. What it searches for goes to Modrinth.',
   notChanged: 'This could not be changed.',
   connect: 'Connect your AI',
   connectText: 'Copy this text and paste it into your AI program. It then sets itself up.',

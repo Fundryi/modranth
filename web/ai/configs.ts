@@ -99,6 +99,7 @@ function carryOut(file: string, now: string | null, wish: Wish): { next: string 
   const ends = (text: string) => (windows ? text.replace(/\r?\n/g, '\r\n') : text)
   let shown = shownOf(before)
   if ('text' in wish) {
+    if (REPLACED.test(shown)) throw new Refusal('REFUSED', PRIVATE)
     const next = (before.startsWith(BOM) && !wish.text.startsWith(BOM) ? BOM : '') + ends(wish.text)
     return { next, lines: diff(shown, shownOf(next)) }
   }

@@ -6,11 +6,11 @@ What changed for people who use Modranth, newest version first.
 
 ### New
 
-- **Your AI can set up whole instances.** It makes a new one, installs a modpack, copies one, and changes the name, memory, Minecraft version or loader. It can also update or repair a modpack.
+- **Your AI can set up whole instances.** It makes a new one, installs a modpack, copies one, and changes the name, memory, Minecraft version or loader. It can also update a modpack, repair an instance and install the Java it needs.
 - **The MCP server has its own page.** [What it can do and how to connect your AI](https://modranth.fundryi.de/mcp/).
 - **Settings files.** Your AI can read and change the settings of the game and of your mods. Scripts, such as those of KubeJS, it can only read.
-- **More than mods.** It also adds resource packs, shaders and data packs, and updates everything at once.
-- **Find problems before you play.** It sees which mods are missing, don't work together or don't fit, and what is different between two instances.
+- **More than mods.** It also adds resource packs, shaders and data packs, updates everything at once, and keeps a mod at its version if you want.
+- **Find problems before you play.** It sees which mods are missing, don't work together, don't fit or are not needed, and what is different between two instances.
 - **Test right in a world or on a server.** It can also make a backup of a world first.
 
 ### Better

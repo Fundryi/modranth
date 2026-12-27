@@ -112,7 +112,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "inspect_instance",
         title: "Look into an instance",
-        about: "What is in one instance: mods, resource packs, shaders and data packs (version, file, off, update), worlds, servers, memory, Java. 60 entries at a time. check: is something missing, in conflict or left over.",
+        about: "What is in one instance: mods, resource packs, shaders and data packs (version, file, off, update), worlds, servers, memory, Java. 60 entries at a time. check: is something missing, in conflict, for another version or left over.",
         inputs: &[
             INSTANCE,
             optional(
@@ -193,7 +193,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "search_modrinth",
         title: "Search Modrinth",
-        about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if an instance is named, or a changelog (version).",
+        about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if instance, minecraft or loader is named, or a changelog (version).",
         inputs: &[
             optional("instance", Kind::Text, "Only what fits this instance"),
             optional(
@@ -276,7 +276,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_instance",
         title: "Make, set up and repair instances",
-        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version; without apply only shown), repair (install game and loader again), install_java (the one it needs), update_modpack (newest or version; without apply only shown), backup_world (world), wait (for work not done after 50 s). copy before you edit minecraft or loader.",
+        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version; without apply only shown), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version; without apply only shown), backup_world (world), wait (for work not done after 50 s). copy before you edit minecraft or loader.",
         inputs: &[
             required(
                 "do",

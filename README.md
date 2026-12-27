@@ -242,7 +242,7 @@ Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such
 - **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again.
 - **Fix your mods.** It turns mods on or off, and adds, updates or removes them.
 - **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left. Then your mods are back as they were.
-- **Set up instances.** It makes a new one, installs a modpack, copies one, or changes memory, Minecraft or loader.
+- **Set up instances.** It makes a new one, installs or updates a modpack, copies or repairs one, makes a backup of a world, or changes name, memory, Minecraft or loader.
 - **Change settings.** It reads and changes the settings files of the game and the mods.
 
 **Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for each program are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
@@ -253,7 +253,7 @@ The AI helper is off until you switch it on:
 2. Click **Copy text for your AI** and paste it into your AI program. The text tells it how to connect. If that does not work, pick your program below the button and do what it says there.
 3. Leave the Modrinth App open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.
 
-**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
+**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game reach your other instances too, if the app shares them. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
 **What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
