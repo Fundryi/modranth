@@ -33,9 +33,10 @@
 <script src="app/app.js" defer></script>
 <script src="world/world.js" defer></script>
 <script src="world/fire.js" defer></script>
-<script src="world/calm.js" defer></script>
+<script src="world/deep.js" defer></script>
 <script src="world/surface.js" defer></script>
 <script src="world/void.js" defer></script>
+<script src="world/calm.js" defer></script>
 <script src="site.js" defer></script>
 <script type="application/ld+json">
 {
@@ -81,10 +82,10 @@
   </a>
   <nav aria-label="Page">
     <a href="#ai">AI helper</a>
-    <a href="#install">Install</a>
     <a href="#safe">Is it safe?</a>
-    <a href="#questions">Questions</a>
+    <a href="#install">Install</a>
     <a href="#changes">What changed</a>
+    <a href="#questions">Questions</a>
     <a class="gh" href="https://github.com/Fundryi/modranth" aria-label="Modranth on GitHub" title="Modranth on GitHub"><svg class="gh-mark" viewBox="0 .15 24 24" aria-hidden="true"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></svg><svg class="gh-star" viewBox="0 -.41 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg><b>1</b></a>
   </nav>
 </div></header>
@@ -190,8 +191,8 @@
   </div>
 </div></section>
 
-<section class="band ai" id="ai"><div class="sec frame">
-  <div class="left ai-say">
+<section class="band open ai" id="ai" data-scene="deep"><div class="frame"><div class="pane ai-pane">
+  <div class="ai-say">
     <h2>When the game crashes, ask your AI</h2>
     <p>An AI program on your computer can find out why your game crashes, start it and fix the mods.</p>
     <ul class="ai-points">
@@ -200,7 +201,7 @@
       <li><b>The app asks first</b>And one click puts the mods back as they were.</li>
     </ul>
   </div>
-  <div class="sec-body ai-play">
+  <div class="ai-play">
     <div class="ai-chat">
       <div class="ai-bar"><b>Your AI</b><button type="button" class="ai-again">Play</button></div>
       <p class="ai-me" data-when="0"><span class="sr">You: </span>My game keeps crashing.</p>
@@ -220,6 +221,20 @@
         <div><span>Allow until the app closes</span><span>Don't allow</span></div>
       </div>
     </div>
+  </div>
+</div></div></section>
+
+<section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
+  <div class="left"><h2>Is Modranth safe?</h2><div class="art"></div></div>
+  <div class="sec-body">
+    <p class="big">Modranth loads its own code into an app that knows your login, so you should ask.</p>
+    <dl class="facts">
+      <div><dt>What it changes</dt><dd>On Windows and Linux the app’s own files stay as they are, and Modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app’s folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads Modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
+      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, turn off or remove projects in Discover, add projects from a collection or from another instance, unfreeze a project, and mark an instance as a favorite. The crash finder turns mods off and on again and puts everything back at the end. With the AI helper switched on, an AI program you connect can start the game and change mods after you allow it in the app, and one click puts the mods back. Your notes and the history of updates stay on your computer. A copied log is not uploaded anywhere.</dd></div>
+      <div><dt>What it never touches</dt><dd>Your worlds and the app’s database. Only two features can change something in your Modrinth account, the notification bell and “Follow and save”, and only when you click.</dd></div>
+      <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new Modranth and installs it. You can switch that off. Some features load project data and pictures from Modrinth, and Quick search sends what you type there. If you are logged in, some also load your notifications, what you follow and your collections. There is no telemetry.</dd></div>
+      <div><dt>What you have to trust</dt><dd>The script runs inside the app’s page, so it could reach your login. Modranth’s code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>
+    </dl>
   </div>
 </div></section>
 
@@ -362,17 +377,17 @@
   </div>
 </div></section>
 
-<section class="band calm" id="safe" data-scene="stone"><div class="sec frame">
-  <div class="left"><h2>Is Modranth safe?</h2><div class="art"></div></div>
-  <div class="sec-body">
-    <p class="big">Modranth loads its own code into an app that knows your login, so you should ask.</p>
-    <dl class="facts">
-      <div><dt>What it changes</dt><dd>On Windows and Linux the app’s own files stay as they are, and Modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app’s folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads Modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
-      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, turn off or remove projects in Discover, add projects from a collection or from another instance, unfreeze a project, and mark an instance as a favorite. The crash finder turns mods off and on again and puts everything back at the end. With the AI helper switched on, an AI program you connect can start the game and change mods after you allow it in the app, and one click puts the mods back. Your notes and the history of updates stay on your computer. A copied log is not uploaded anywhere.</dd></div>
-      <div><dt>What it never touches</dt><dd>Your worlds and the app’s database. Only two features can change something in your Modrinth account, the notification bell and “Follow and save”, and only when you click.</dd></div>
-      <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new Modranth and installs it. You can switch that off. Some features load project data and pictures from Modrinth, and Quick search sends what you type there. If you are logged in, some also load your notifications, what you follow and your collections. There is no telemetry.</dd></div>
-      <div><dt>What you have to trust</dt><dd>The script runs inside the app’s page, so it could reach your login. Modranth’s code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>
-    </dl>
+<section class="band calm" id="changes" data-scene="layers" aria-labelledby="changes-title"><div class="frame">
+  <div class="pane log">
+    <div class="log-side">
+      <h2 id="changes-title">What changed</h2>
+      <div class="log-list" role="tablist" aria-label="Versions" aria-orientation="vertical"></div>
+      <a class="log-all" href="https://github.com/Fundryi/modranth/releases">All releases on GitHub</a>
+      <div class="art"></div>
+    </div>
+    <div class="log-body" id="log-body">
+      <p class="log-none">Every version and what it changed is in the <a href="https://github.com/Fundryi/modranth/releases">releases on GitHub</a>.</p>
+    </div>
   </div>
 </div></section>
 
@@ -390,19 +405,6 @@
     <details><summary>Is Modrinth okay with this?</summary><p>We don’t know. Modrinth’s <a href="https://modrinth.com/legal/terms">terms</a> forbid software that “interferes with the proper working of the Service”, and they don’t say whether hiding an ad in the app counts. Modranth changes only the app on your own computer. It does not pretend that you have Modrinth+.</p></details>
     <details><summary>The app does not start properly any more</summary><p>Open Modranth and click Turn off. If the app is fine then, it was us: click Copy report and paste it into <a href="https://github.com/Fundryi/modranth/issues/new/choose">a new issue</a>. Please tell us, not Modrinth.</p></details>
     <details><summary>Why is it called Modranth?</summary><p>It is “mod rant” with an h on the end. The rant was about the ads.</p></details>
-  </div>
-</section>
-
-<section class="frame" id="changes" aria-labelledby="changes-title">
-  <div class="pane log">
-    <div class="log-side">
-      <h2 id="changes-title">What changed</h2>
-      <div class="log-list" role="tablist" aria-label="Versions" aria-orientation="vertical"></div>
-      <a class="log-all" href="https://github.com/Fundryi/modranth/releases">All releases on GitHub</a>
-    </div>
-    <div class="log-body" id="log-body">
-      <p class="log-none">Every version and what it changed is in the <a href="https://github.com/Fundryi/modranth/releases">releases on GitHub</a>.</p>
-    </div>
   </div>
 </section>
 

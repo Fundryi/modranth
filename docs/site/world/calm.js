@@ -209,6 +209,24 @@ vec3 scene(vec2 p,ivec2 id,float room){
   return col;
 }
 `
+  const LAYERS = `
+vec3 scene(vec2 p,ivec2 id,float room){
+  float W=uView.x,H=uView.w,u=22.;
+  vec2 g=vec2(p.x,H-p.y)/u,c=floor(g),f=fract(g);
+  float rows=H/u,t=c.x*u/W;
+  float top=floor(rows*(.16+.66*smoothstep(.12,.92,t))+1.6*hash(vec2(c.x,3.))*step(.55,hash(vec2(c.x,9.))));
+  if(c.y>top)return mix(vec3(0),c_paper,uDay);
+  float k=(c.y+floor(c.x*.16)+.5)/(rows*.98+2.),r=hash(c+17.),seam=0.;
+  vec3 a=k<.15?c_crust:k<.23?mix(c_glow,c_hot,r):k<.44?c_rock:k<.6?c_pillar:k<.68?c_vein:k<.84?c_under:c_stone;
+  if(k>=.15&&k<.23||k>=.6&&k<.68)seam=1.;
+  if(seam<.5&&hash(c+41.)>.93){a=k<.44?c_hot:c_vein;seam=1.;}
+  float edge=smoothstep(0.,.1,min(f.x,f.y)),lid=c.y==top?smoothstep(.55,.62,f.y):0.;
+  vec3 col=a*(seam>.5?1.7+.7*r:1.2+.8*r)*mix(.45,1.,edge)*(.8+.5*c.y/rows);
+  col=mix(col,a*3.2+.05,lid*(1.-seam));
+  if(seam>.5&&r>.72)spark=.4;
+  return col*mix(1.,1.5,uDay);
+}
+`
   const blend = (a, b, k) => [0, 2, 4].map((i) => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, '0')).join('')
   const scene = (name, colors, pale, frag, tones) => {
     const night = {}, day = {}
@@ -233,4 +251,8 @@ gruvbox-dark 1.3 f8f0e0 8f7c68 d4b496 564636 5c88d8 d090c0 ffa020
 catppuccin-mocha 1.25 f3f0f8 7f7ca6 b8b0dc 484668 5c80ff cba6f7 fab387
 cherry-grove 1.3 f9eff4 8f7c90 d0b4cc 54405a a890f0 ff90c4 ffb070`)
   createWorld.scenes.basalt.sparkles = createWorld.scenes.stone.sparkles = true
+  const { fire, void: end } = createWorld.scenes
+  const taken = (line, names) => { const w = line.split(/\s+/); return names.map((n) => `${n} ${w[w.indexOf(n) + 1]}`).join(' ') }
+  const between = (time, light) => Object.fromEntries(Object.keys(fire[time]).map((id) => [id, `${taken(fire[time][id], ['paper', 'crust', 'glow', 'hot', 'rock'])} flake ffffff ${taken(end[time][id], ['pillar', 'vein', 'under', 'stone'])} | exposure ${light}`]))
+  createWorld.scenes.layers = { calm: true, fade: [60, 0, 60, 200], colors: ['crust', 'glow', 'hot', 'rock', 'pillar', 'vein', 'under', 'stone'], night: between('night', 1.3), day: between('day', 1.5), frag: LAYERS }
 }

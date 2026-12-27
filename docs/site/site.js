@@ -96,6 +96,7 @@
   const clear = () => world.keepClear(all(stacked.matches ? '.stick, .rail, .pane' : '.stage, .status, .rail, .pane'))
   clear()
   stacked.addEventListener('change', clear)
+  stacked.addEventListener('change', mount)
 
   let flown = -Infinity
   place.addEventListener('burst', ({ detail: { ad, away, colors } }) => {
@@ -629,6 +630,8 @@
   let helper = null
   let added = null
   let clocks = []
+  const cave = window.createWorld?.scenes.deep
+  const lamps = (lit) => cave && (cave.lit = lit)
   const addRow = () => {
     if (!helper || added) return
     const rows = helper.part('.items').querySelectorAll('.item:not(.labels)')
@@ -647,6 +650,7 @@
     for (const part of parts) part.classList.add('on')
     ask.classList.toggle('gone', !whole)
     finger.classList.remove('on', 'press')
+    lamps(6)
     addRow()
     again.textContent = whole ? 'Play' : 'Again'
   }
@@ -655,7 +659,12 @@
     added?.remove()
     added = null
     again.textContent = 'Skip'
+    lamps(6)
     const at = (ms, work) => clocks.push(setTimeout(work, ms))
+    for (let n = 0; n < 6; n++) {
+      at(3300 + n * 140, () => lamps(5 - n))
+      at(4500 + n * 400, () => lamps(n + 1))
+    }
     for (const part of parts) at(Number(part.dataset.when), () => part.classList.add('on'))
     const allow = ask.querySelector('span')
     const to = [ask.offsetLeft + allow.offsetLeft + allow.offsetWidth / 2, ask.offsetTop + allow.offsetTop + allow.offsetHeight / 2]
