@@ -6,6 +6,9 @@ use super::place::{self, Place};
 use super::{Answer, Call, ENTRIES, bad, count, list, run, text};
 use crate::Trouble;
 
+const UNDO: &str = "manage_mods put_back=true undoes every saved change of an AI in this instance, not only this one: look at it without apply first, and ask the user before it undoes work that is not from this task.";
+const GONE: &str = "missing are mods that were on at the start and are not in the list any more, so they could not be put back: tell the user. A renamed file may still be off.";
+
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
     if call.flag("only_mods") && !call.flag("update_all") {
@@ -47,14 +50,19 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let next = match (applied, changes.is_empty()) {
         (_, true) => None,
         (true, _) if put_back => None,
-        (true, _) => Some(match place::last(&instance) {
-            Some(place) => format!(
-                "Test it with {}.{} put_back=true undoes it.",
-                place.test(),
-                place.untested()
-            ),
-            None => "Test it with launch_and_watch, in the world or on the server if it crashed there. put_back=true undoes it.".to_owned(),
-        }),
+        (true, _) => Some(format!(
+            "{} {UNDO}",
+            place::last(&instance).map_or_else(
+                || "Test it with launch_and_watch, in the world or on the server if it crashed there.".to_owned(),
+                |place| format!("Test it with {}.{}", place.test(), place.untested()),
+            )
+        )),
+        (false, _) if put_back => Some(
+            "Nothing is changed yet. This puts back every saved change of an AI in this instance, not only the last one. If some of it is not from this task, ask the user first. Then the same with apply=true.".to_owned(),
+        ),
+        (false, _) if !blocked.is_empty() => Some(
+            "Only some of these changes are possible, and nothing is changed yet. Read blocked and make a new list: never apply only the removal of a mod whose replacement is blocked. For another version of a mod use one update with file and version, not remove and add.".to_owned(),
+        ),
         (false, _) if changes.iter().any(is_loss) => Some(
             "Nothing is changed yet. A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_instance do=backup_world. Then the same with apply=true.".to_owned(),
         ),
@@ -106,21 +114,34 @@ pub fn summary(changes: usize, blocked: usize, applied: bool) -> String {
 pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
     let step = call.text("step").unwrap_or_default();
-    let with = json!({"id": instance["id"], "do": step});
+    let mut with = json!({"id": instance["id"], "do": step});
+    match step {
+        "start" => with["place"] = json!(run::where_it_crashed(call, &instance)),
+        "crashed" | "worked" => {
+            with["place"] = json!(place::last(&instance));
+            if let Some(turn) = place::turn(&instance) {
+                with["turn"] = json!(turn);
+            }
+        }
+        _ => {}
+    }
     let mut data = if step == "status" {
         call.ask("bisect", with)?
     } else {
         call.ask_with_consent("bisect", with)?
     };
+    if data["turn"].is_string() {
+        place::keep_search(&instance, &data);
+    }
+    let is_gone = data["missing"]
+        .as_array()
+        .is_some_and(|all| !all.is_empty());
     let is_over = ["found", "nothing"].contains(&text(&data, "state"));
     let is_back = data["back"].take() == true;
     let off = data["off"].as_array().map_or(0, Vec::len);
-    let place = if ["stop", "status"].contains(&step) {
-        place::last(&instance)
-    } else {
-        run::where_it_crashed(call, &instance)
-    };
-    let test = place.as_ref().map_or_else(place::test_unknown, Place::test);
+    let test = place::last(&instance)
+        .as_ref()
+        .map_or_else(place::test_unknown, Place::test);
     let round = format!("Round {} of about {}", data["round"], data["rounds"]);
     let (say, next) = match (text(&data, "state"), text(&data, "test"), text(&data, "why")) {
         ("searching", kind, _) => (
@@ -131,11 +152,28 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
                 "all_on" => format!(
                     "{round}: it never crashed in this search, so all mods are on again, to see whether it crashes at all."
                 ),
+                "without" => format!(
+                    "{round}: one more check before a mod is named, all mods are on but {}.",
+                    count(off, "mod")
+                ),
+                "with" => format!("{round}: last check, the mods of the last crash are on again."),
                 _ => format!("{round}, {} off.", count(off, "mod")),
             },
             format!(
-                "{test}, then bisect_crash with step \"crashed\" or \"worked\". starting, running and not_joined are neither."
+                "{}{test}, then bisect_crash with step \"crashed\" or \"worked\". starting, running and not_joined are neither.",
+                if data["changed"] == true && !["without", "with"].contains(&kind) {
+                    "The mods in the instance were changed during the search, so the result is checked once more at the end. "
+                } else {
+                    ""
+                }
             ),
+        ),
+        ("unfinished", ..) => (
+            format!(
+                "{round} is not ready: switching the mods was cut off, {} off.",
+                count(off, "mod")
+            ),
+            "Do not test it like this. When the game is closed: bisect_crash step=\"start\" goes on with this round, step=\"stop\" puts all mods back.".to_owned(),
         ),
         ("found", ..) => (
             "The mod is found: with it the game crashed, without it it ran.".to_owned(),
@@ -151,6 +189,15 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
             "It crashes with all these mods off too, so none of them is behind it.".to_owned(),
             "Change no mods. read_log for the last error, inspect_instance for memory, Java and loader, manage_instance do=repair if the log names files of the game. Else tell the user what the log says.".to_owned(),
         ),
+        ("nothing", _, "unclear" | "changed") => (
+            if data["changed"] == true {
+                "No mod is named: the mods in the instance were changed during the search, and the answers do not fit together."
+            } else {
+                "No mod is named, because the answers do not fit together: another mod crashes too, it crashes only sometimes, or an answer was wrong."
+            }
+            .to_owned(),
+            "Turn nothing off. Tell the user, and ask whether it crashes every time. bisect_crash step=\"start\" searches again.".to_owned(),
+        ),
         ("nothing", ..) => (
             "The mods that could still be the one are gone from the instance.".to_owned(),
             "Start the search again if it still crashes.".to_owned(),
@@ -159,13 +206,22 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
             format!("The search is over, but not everything is back: {} off.", count(off, "mod")),
             "bisect_crash step=\"stop\" puts them back.".to_owned(),
         ),
+        _ if step == "stop" && is_gone => (
+            "The search is over. All mods that are still there are back.".to_owned(),
+            String::new(),
+        ),
         _ if step == "stop" => ("The search is over. All mods are back.".to_owned(), String::new()),
         _ => ("No search is going on.".to_owned(), String::new()),
     };
-    for only_for_us in ["test", "why"] {
+    let next = if is_gone {
+        format!("{next} {GONE}").trim_start().to_owned()
+    } else {
+        next
+    };
+    for only_for_us in ["test", "why", "place", "turn", "changed"] {
         data[only_for_us] = Value::Null;
     }
-    data["mods_are_back"] = json!(is_over.then_some(is_back));
+    data["mods_are_back"] = json!(is_over.then_some(is_back && !is_gone));
     data["off"] = json!((off > 0 && !is_back).then_some(off));
     data["next"] = json!(if is_over && !is_back {
         format!("Call bisect_crash with step \"stop\" first, that puts all mods back. {next}")
