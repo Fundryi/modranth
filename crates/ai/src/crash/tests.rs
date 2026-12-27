@@ -155,6 +155,9 @@ java.lang.OutOfMemoryError: Java heap space
     let text = format!("{FABRIC_START}{playing}{broken_off}");
     let found = explained(vec![file(Kind::Launcher, "launcher_log.txt", &text)]);
     assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
+    let last_words = "Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread \"main\"";
+    let found = explained(vec![launcher(last_words, "exit status: 1")]);
+    assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
 }
 
 #[test]
@@ -179,6 +182,45 @@ fn a_report_counts_only_when_this_run_saved_it() {
 
 #[test]
 fn an_error_of_the_system_or_the_loader_is_known_by_its_exception_and_its_frame() {
+    for (sentence, namespaces, id) in [
+        (
+            "accessWidener file",
+            "(intermediary) does not match current runtime namespace (official)",
+            "wrong-minecraft",
+        ),
+        (
+            "classTweaker file",
+            "(official) does not match current runtime namespace (intermediary)",
+            "wrong-minecraft",
+        ),
+        (
+            "classTweaker",
+            "(named) does not match current runtime namespace (official)",
+            "broken-mod-file",
+        ),
+    ] {
+        let log = format!(
+            "java.lang.RuntimeException: Failed to read {sentence} from mod indium
+\tat net.example.loader.Loader.load(Loader.java:543)
+Caused by: net.example.loader.FormatException: line 1: Namespace {namespaces}
+\tat net.example.loader.Reader.error(Reader.java:332)
+"
+        );
+        let found = explained(vec![launcher(&log, "exit code: 1")]);
+        assert_eq!(blamed(&found), [(id, vec!["mods/indium-1.0.27.jar"])]);
+    }
+    let parse = "net.fabricmc.loader.impl.FormattedException: Failed to parse /games/config/fabric_loader_dependencies.json
+\tat net.fabricmc.loader.impl.metadata.DependencyOverrides.<init>(DependencyOverrides.java:56)
+Caused by: java.io.EOFException: End of input at line 1 column 37 path $.overrides.sodium
+";
+    let quilt = "org.quiltmc.parsers.json.ParseException: overrides must be an array of objects!
+\tat org.quiltmc.loader.impl.metadata.qmj.QuiltOverrides.<init>(QuiltOverrides.java:95)
+";
+    for (log, why) in [(parse, "line 1 column 37"), (quilt, "must be an array")] {
+        let found = explained(vec![launcher(log, "exit code: 1")]);
+        assert_eq!(blamed(&found), [("broken-config", vec![])]);
+        assert!(found.causes[0].what.contains(why));
+    }
     for (trace, id) in [
         (
             "java.io.IOException: Auf dem Datentr\u{e4}ger steht nicht genug Speicherplatz zur Verf\u{fc}gung
@@ -247,6 +289,7 @@ fn a_mixin_names_the_mod_that_changes_and_the_mod_that_was_there_first() {
     let moss = ModFile {
         file: "moss_lib-fabric-1.4.jar".to_owned(),
         enabled: true,
+        loaders: Vec::new(),
         changed: None,
         own: Content {
             packages: ["net.example.mosslib.mixin".to_owned()].into(),
@@ -576,6 +619,43 @@ fn only_a_whole_look_says_that_a_class_is_in_no_mod_and_a_turned_off_mod_is_name
     let (id, needs, what) = read("org/green/plants/Moss", true, &[]);
     assert!(id == "missing-mod" && needs == 1 && what.contains("Moss, and that mod is turned off"));
 
+    let fabric = jar(&[("fabric.mod.json", br#"{"id": "moss_lib"}"#)]);
+    let neoforge = jar(&[(
+        "META-INF/neoforge.mods.toml",
+        b"[[mods]]\nmodId = \"moss_lib\"\n",
+    )]);
+    let fabric_asks = "[20:00:02] [main/ERROR]: Incompatible mods found!
+\t - Mod 'Lantern' (lanterntweaks) 1.0 requires version 1.2 or later of moss_lib, which is missing!
+";
+    let neoforge_asks = "[20:00:02] [main/ERROR]: Loading errors encountered:
+\t- Mod lanterntweaks requires moss_lib 1.2 or above
+\t  Currently, moss_lib is not installed
+";
+    for (loader, log, moss, id) in [
+        ("fabric", fabric_asks, &neoforge, "wrong-loader-mod"),
+        ("neoforge", neoforge_asks, &fabric, "wrong-loader-mod"),
+        ("quilt", fabric_asks, &fabric, "missing-mod"),
+    ] {
+        let files = [("lantern.jar", lantern.as_slice()), ("moss.jar", moss)];
+        let found = explain(&Evidence {
+            instance: Instance {
+                loader: Some(loader.to_owned()),
+                ..Instance::default()
+            },
+            files: vec![launcher(log, "exit code: 1")],
+            mods: vec![
+                entry("Lantern", "lantern.jar", true),
+                entry("Moss", "moss.jar", true),
+            ],
+            mod_files: look(&mods_folder(loader, &files)),
+        });
+        let cause = &found.causes[0];
+        let is_foreign = id == "wrong-loader-mod";
+        assert_eq!(cause.id, id, "{loader}");
+        assert_eq!(cause.mods[0].name == "Moss", is_foreign);
+        assert_eq!(found.ignored_for_another_loader.is_empty(), !is_foreign);
+    }
+
     let zip = "[20:00:02] [main/ERROR]: Error during early discovery\njava.util.zip.ZipException: zip END header not found\n";
     let files = [("lantern.jar", lantern.as_slice()), ("empty.jar", b"")];
     let found = explained_with(
@@ -679,6 +759,7 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
     let one = |file: &str, days| ModFile {
         file: file.to_owned(),
         enabled: true,
+        loaders: Vec::new(),
         changed: Some(ago(days)),
         own: Default::default(),
         inside: Default::default(),

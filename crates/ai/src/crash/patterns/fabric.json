@@ -222,5 +222,36 @@
     ],
     "what": "A message of {mod} could not be read, most likely the server has another version of it.",
     "fix": "Install the same version of {mod} as the server."
+  },
+  {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Failed to read (?:accessWidener|classTweaker)(?: file)? from mod (?P<id>[^ \\n]+)(?:\\n[ \\t]+[^\\n]*){0,40}\\nCaused by: [^\\n]*Namespace \\((?P<made_for>intermediary|official)\\) does not match current runtime namespace \\((?P<runs>intermediary|official)\\)"
+    ],
+    "what": "{mod} is made for another Minecraft: it uses the names {made_for}, and this Minecraft uses {runs}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Failed to read (?:accessWidener|classTweaker)(?: file)? from mod (?P<id>[^ \\n]+)",
+      "(?:Missing accessWidener file|Failed to find classTweaker) [^\\n]*?from mod (?P<id>[^ \\n]+)"
+    ],
+    "what": "{mod} is built wrongly or for another Minecraft, the loader cannot read its list of changes to the game.",
+    "fix": "Install another version of {mod} or turn it off."
+  },
+  {
+    "id": "broken-config",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "FormattedException: [^\\n]*[/\\\\](?P<config_file>fabric_loader_dependencies\\.json)[^\\n]*(?:(?:\\n[ \\t]+[^\\n]*){0,40}\\nCaused by: [^\\n:]*: (?P<why>[^\\n]+))?"
+    ],
+    "what": "The settings file of the mod loader is damaged: config/{config_file}[ ({why})].",
+    "fix": "Delete that file or repair it at that place. It only holds exceptions to what mods ask for, the loader starts without it."
   }
 ]
