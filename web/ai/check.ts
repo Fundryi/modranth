@@ -40,7 +40,7 @@ export const checkHands = (app: App): Record<string, Hand> => ({
         ...(version.game_versions.includes(instance.game_version) ? [] : [`Minecraft ${version.game_versions.slice(-3).join(', ')}, not ${instance.game_version}`]),
         ...(version.loaders.some((loader) => loaders.includes(loader)) ? [] : [`${version.loaders.map(loaderName).join(', ')}, not ${loaderName(instance.loader)}`]),
       ]
-      return misfits.length ? [{ name: nameOf(item), file: item.file_path, why: `This version is made for ${misfits.join(' and for ')}.` }] : []
+      return misfits.length ? [{ name: nameOf(item), file: item.file_path, why: `This version is made for ${misfits.join(' and for ')}.${item.fromPack ? ' The modpack comes with it like that, so leave it unless it causes a crash.' : ''}` }] : []
     })
 
     const inside = new Set(known.flatMap((item) => needsOf(item).flatMap(({ project, type }) => (type === 'embedded' ? [project] : []))))
