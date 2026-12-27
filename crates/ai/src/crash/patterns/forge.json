@@ -206,7 +206,7 @@
   {
     "id": "unknown-broken-config",
     "kind": "failed",
-    "sure": "high",
+    "sure": "medium",
     "find": [
       "com\\.electronwill\\.nightconfig\\.core\\.io\\.ParsingException: [^\\n]*"
     ],

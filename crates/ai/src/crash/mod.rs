@@ -11,8 +11,8 @@ use crate::mod_files::{ModFiles, Newer};
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
 pub use run::files_of_run;
-pub use trace::SIGNS_OF_A_CRASH;
 use run::{End, Run, STOPPED};
+pub use trace::SIGNS_OF_A_CRASH;
 
 const TICKING: &str = "ticking-";
 const LOADING_FAILED: &str = "mod-crashed";
@@ -209,7 +209,11 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         {
             name_the_damaged(&mut found.1, who.damaged());
         }
-        explained |= ended_it && found.0.0 == Weight::Failed && found.0.2.0 == Sure::High;
+        explained |= ended_it
+            && found.0.0 == Weight::Failed
+            && found.1.mods.is_empty()
+            && !found.1.id.starts_with(TICKING)
+            && found.1.sure > Sure::Low;
         if found.1.id.starts_with(TICKING) {
             found.0.2 = Reverse(Sure::Low);
             found.1.sure = Sure::Low;
@@ -217,13 +221,14 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         }
         causes.push(found);
     }
-    let named_by_log = explained || causes.iter().any(|((weight, outside, sure, _), cause)| {
-        *weight == Weight::Refused
-            || (*weight == Weight::Failed
-                && !outside
-                && *sure == Reverse(Sure::High)
-                && !cause.mods.is_empty())
-    });
+    let named_by_log = explained
+        || causes.iter().any(|((weight, outside, sure, _), cause)| {
+            *weight == Weight::Refused
+                || (*weight == Weight::Failed
+                    && !outside
+                    && *sure == Reverse(Sure::High)
+                    && !cause.mods.is_empty())
+        });
     if !named_by_log && let Some(cause) = last {
         let known = causes.iter().any(|((weight, outside, ..), other)| {
             *weight == Weight::Failed
@@ -271,11 +276,11 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     {
         causes.retain(|(_, cause)| cause.sure > Sure::Low);
     }
-    let explained: Vec<(String, Vec<Named>)> = causes
+    let all: Vec<(String, Sure, Vec<Named>)> = causes
         .iter()
-        .map(|(_, cause)| (cause.id.clone(), cause.mods.clone()))
+        .map(|(_, cause)| (cause.id.clone(), cause.sure, cause.mods.clone()))
         .collect();
-    causes.retain(|(_, cause)| !is_only_general(cause, &explained));
+    causes.retain(|(_, cause)| !is_only_general(cause, &all));
     let mut said: Vec<String> = Vec::new();
     causes.retain(|(_, cause)| {
         let new =
@@ -314,7 +319,10 @@ fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<
                 (Weight::Refused, ..) => {
                     let is_another = |cause: &Cause| {
                         let named = [&cause.mods, &cause.noticed_in];
-                        !named.into_iter().flatten().any(|one| hit.mods.contains(one))
+                        !named
+                            .into_iter()
+                            .flatten()
+                            .any(|one| hit.mods.contains(one))
                     };
                     died_in_java
                         || was_played_after(texts, &hit.proof)
@@ -341,11 +349,12 @@ fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<
     }
 }
 
-fn is_only_general(cause: &Cause, all: &[(String, Vec<Named>)]) -> bool {
-    all.iter().any(|(id, mods)| match cause.id.as_str() {
+fn is_only_general(cause: &Cause, all: &[(String, Sure, Vec<Named>)]) -> bool {
+    all.iter().any(|(id, sure, mods)| match cause.id.as_str() {
         "unknown-broken-config" => id == "broken-config",
         LOADING_FAILED => {
             id != LOADING_FAILED
+                && *sure >= cause.sure
                 && !cause.mods.is_empty()
                 && cause.mods.iter().all(|named| mods.contains(named))
         }
@@ -385,7 +394,10 @@ fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {
 }
 
 fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
-    if code.mods.is_empty() && !ticking.noticed_in.is_empty() && is_its_own_code(ticking, &code) {
+    if code.mods.iter().all(|named| named.is_guess)
+        && !ticking.noticed_in.is_empty()
+        && is_its_own_code(ticking, &code)
+    {
         code.mods.clone_from(&ticking.noticed_in);
         code.sure = Sure::Medium;
         let names = joined(code.mods.iter().map(|named| named.name.as_str()));

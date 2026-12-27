@@ -203,15 +203,8 @@ fn way_out(
             "manage_mods and another version of the mod. Else only the user can bring in a newer version of the modpack"
         }
         "wrong-loader-version" => "manage_instance do=edit loader_version=...",
-        "wrong-java-options"
-        | "java-crash"
-        | "native-crash"
-        | "graphics-driver"
-        | "no-opengl"
-        | "not-responding"
-        | "out-of-code-memory"
-        | "shader-broken"
-        | "disk-full"
+        "wrong-java-options" | "java-crash" | "native-crash" | "graphics-driver" | "no-opengl"
+        | "not-responding" | "out-of-code-memory" | "shader-broken" | "disk-full"
         | "world-open-twice" => {
             return "This is something for the user: tell him the fix.".to_owned();
         }
@@ -227,8 +220,8 @@ fn way_out(
             return "Change nothing yet: follow fix and look for the first error with read_log."
                 .to_owned();
         }
-        "mod-crashed" | "mods-do-not-fit" | "mods-conflict" | "mixin-failed" | "ticking-block"
-        | "ticking-entity" => {
+        "mod-crashed" | "mods-do-not-fit" | "mods-conflict" | "mixin-failed"
+        | "broken-mod-file" | "ticking-block" | "ticking-entity" => {
             return format!(
                 "If the first cause has no mods or is only sure=low: change nothing yet, follow fix and read_log. Else: {}Fix it with manage_mods. {test}",
                 place.save_first()

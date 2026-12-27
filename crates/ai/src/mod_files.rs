@@ -307,7 +307,13 @@ fn inside(
         }
         if depth < DEEPEST {
             let mut library: Box<dyn ReadSeek> = Box::new(library);
-            inside(&mut library, &deeper, (depth + 1, with_classes), found, budget);
+            inside(
+                &mut library,
+                &deeper,
+                (depth + 1, with_classes),
+                found,
+                budget,
+            );
         } else {
             budget.complete = false;
         }
@@ -479,7 +485,10 @@ fn content(
             }
             if let Some((package, _)) = class.rsplit_once('/') {
                 let parts: Vec<&str> = package.split('/').take(PACKAGE_PARTS).collect();
-                if budget.keep(&mut content.packages, &parts.join(".")).is_none() {
+                if budget
+                    .keep(&mut content.packages, &parts.join("."))
+                    .is_none()
+                {
                     break;
                 }
             }
@@ -520,7 +529,10 @@ fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<
         let all = all.as_array().into_iter().flatten();
         all.filter_map(named).collect()
     };
-    for id in list(&about["provides"]).iter().chain(&list(&quilt["provides"])) {
+    for id in list(&about["provides"])
+        .iter()
+        .chain(&list(&quilt["provides"]))
+    {
         budget.keep(&mut content.ids, id)?;
     }
     for id in about["depends"].as_object().into_iter().flat_map(Map::keys) {
@@ -576,10 +588,7 @@ fn list_in(end: &[u8]) -> Option<(usize, usize, u64)> {
     (at + SHORTEST_END + note <= end.len()).then_some(list)
 }
 
-fn entries(
-    jar: &mut (impl Read + Seek),
-    budget: &mut Budget,
-) -> Option<(Vec<u8>, Vec<Entry>)> {
+fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>, Vec<Entry>)> {
     let (count, length, at) = list_in(&end_of(jar, budget)?)?;
     if length > LARGEST_LIST {
         return None;

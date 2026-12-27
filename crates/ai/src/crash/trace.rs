@@ -200,7 +200,12 @@ fn doubt(cause: &mut Cause) {
 
 pub fn follow_from_another(places: &[(&Text, usize)]) -> Vec<bool> {
     let traces: Vec<Vec<Block>> = places.iter().map(|(text, at)| blocks(text, *at)).collect();
-    let needs = |blocks: &[Block]| blocks.iter().rev().find_map(|block| never_built(block.head));
+    let needs = |blocks: &[Block]| {
+        blocks
+            .iter()
+            .rev()
+            .find_map(|block| never_built(block.head))
+    };
     traces
         .iter()
         .map(|blocks| {
@@ -327,10 +332,9 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
     {
         let victim = owner.named();
         return Some(
-            earlier(texts, text, block, &victim, who)
-                .unwrap_or_else(|| {
-                    broke_here(victim, block, vec![text.proof(error_at), text.proof(*at)])
-                }),
+            earlier(texts, text, block, &victim, who).unwrap_or_else(|| {
+                broke_here(victim, block, vec![text.proof(error_at), text.proof(*at)])
+            }),
         );
     }
     if !missing && let Some(cause) = file_of_a_mod(text, blocks, blamed.as_ref(), who) {
@@ -529,10 +533,9 @@ fn asked_by_another(
 
 fn is_of_the_entry(package: &str, block: &Block) -> bool {
     let author = |package: &str| package.split('.').take(2).collect::<Vec<_>>().join(".");
-    let classes = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
+    let mut classes = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
     classes
-        .filter(|class| !of_the_game(class))
-        .last()
+        .rfind(|class| !of_the_game(class))
         .is_some_and(|entry| author(entry) == author(package))
 }
 
@@ -888,7 +891,8 @@ fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     } else {
         Sure::Medium
     };
-    let named = by_id.or_else(|| config(parts, &message).and_then(|config| who.by_config(&config)))?;
+    let named =
+        by_id.or_else(|| config(parts, &message).and_then(|config| who.by_config(&config)))?;
     let lost = blocks
         .iter()
         .rev()

@@ -165,9 +165,7 @@ pub fn files_of_run(evidence: &Evidence) -> Vec<&LogFile> {
 
 fn with_known_exit(mut text: String) -> String {
     if let Some(at) = text.rfind(EXIT).map(|at| at + EXIT.len()) {
-        let known = NEW_EXIT
-            .iter()
-            .find(|(new, _)| text[at..].starts_with(new));
+        let known = NEW_EXIT.iter().find(|(new, _)| text[at..].starts_with(new));
         if let Some((new, old)) = known {
             text.replace_range(at..at + new.len(), old);
         }
@@ -190,7 +188,12 @@ fn was_saved_now(log: &str, report: &str) -> bool {
 
 fn breaks_off(log: &Text) -> bool {
     let entry = |line: &str| line.starts_with('[') && line.contains("]: ");
-    let last = log.body.lines().rev().take(MOST_LINES).find(|line| entry(line));
+    let last = log
+        .body
+        .lines()
+        .rev()
+        .take(MOST_LINES)
+        .find(|line| entry(line));
     last.is_some_and(|line| ENDS_THE_GAME.iter().any(|sign| line.contains(sign)))
 }
 
@@ -217,9 +220,7 @@ fn second_report(text: &str) -> Option<usize> {
     let first_frame = text.find("\n\tat ").unwrap_or(text.len());
     let mut times = text.match_indices("\nTime: ").map(|(at, _)| at + 1);
     let time = times.next().filter(|at| *at > first_frame);
-    head.into_iter()
-        .chain(time.or_else(|| times.next()))
-        .min()
+    head.into_iter().chain(time.or_else(|| times.next())).min()
 }
 
 fn plain(text: &str) -> String {
