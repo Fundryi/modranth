@@ -13,6 +13,7 @@ const SHOWN_MS = 3000
 export const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
 const inUse = new Set<string>()
+const showing = new Map<string, Promise<void>>()
 
 export function ensureInTime({ until, signal }: Args): void {
   if (signal instanceof AbortSignal && signal.aborted) throw signal.reason
@@ -83,15 +84,19 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
 export const toggle = (app: App, instance: AppInstance, item: Listed, on: boolean, args: Args, note?: () => void) => app.change('toggle', { instanceId: instance.id, projectPath: item.file_path, desiredEnabled: on }, args, note)
 
 export async function holdMods<T>(app: App, instance: AppInstance, work: () => Promise<T>): Promise<T> {
+  await showing.get(instance.id)
   const release = holdSwitches(instance.id)
   if (!release) throw new Refusal('NOT_READY', `The user is switching mods of "${instance.name}" right now. Try again in a moment.`)
   tellFinder(app)
   try {
     return await work()
   } finally {
-    await showInApp(app, instance).catch(() => {})
-    release()
-    tellFinder(app)
+    const shown = showInApp(app, instance).catch(() => {}).then(() => {
+      showing.delete(instance.id)
+      release()
+      tellFinder(app)
+    })
+    showing.set(instance.id, shown)
   }
 }
 

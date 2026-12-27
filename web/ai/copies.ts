@@ -3,9 +3,9 @@ import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { list, listInside } from './files.ts'
 import { GOES_ON } from './gate.ts'
-import { holdWhile, sharesWithOthers, timeLeft } from './guards.ts'
+import { holdWhile, sharesWithOthers } from './guards.ts'
 import { readInstance, readItems, type AppInstance } from './instances.ts'
-import { instanceOf, untilDone, type Job } from './jobs.ts'
+import { instanceOf, untilDone, whileAwaited, type Job } from './jobs.ts'
 import { mark } from './kept.ts'
 
 interface Copy {
@@ -36,10 +36,11 @@ export interface Copies {
   tellWhy(id: string): string | null
   awaitCopyOf(source: string, args: Args): Promise<string | null>
   ensureCopyable(source: AppInstance): Promise<string[]>
-  saveBefore(source: AppInstance, args: Args): Promise<{ name: string; isDone: boolean }>
+  saveBefore(source: AppInstance, args: Args, isMade?: boolean): Promise<{ name: string; isDone: boolean }>
 }
 
 export const LONGEST_NAME = 100
+export const cutName = (name: string, most = LONGEST_NAME): string => name.slice(0, most).replace(/[\ud800-\udbff]$/, '')
 export const stillCopying = (copy: string) => ({ changes: [], blocked: [], applied: false, state: 'working', copy })
 const COPIES = 'kept.copies'
 const FIRST = ['saves', 'config']
@@ -105,15 +106,17 @@ export function keepCopies(app: App): Copies {
 
   const isThere = (id: string) => readInstance(app, { id }).then((found) => found, () => null)
 
+  const setMemory = (id: string, memory: number | null): Promise<string | null> => app.alone(id, async () => {
+    const now = await readInstance(app, { id })
+    if (memory && !now.memory) await app.change('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } }, GOES_ON.copy)
+  }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
+
   const finish = async ({ id, source, job, memory, state: kept }: Copy, seen?: Seen): Promise<string | null> => {
     while (!isReady()) await sleep(app.win, LOOK_MS)
     const { state, why } = await untilDone(app, { job_id: job ?? '' }, Infinity, true)
     const made = await isThere(id)
     if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
-    const withoutMemory = await app.alone(id, async () => {
-      const now = await readInstance(app, { id })
-      if (memory && !now.memory) await app.change('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } }, GOES_ON.copy)
-    }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
+    const withoutMemory = await setMemory(id, memory)
     const original = seen || !source ? null : await isThere(source)
     const wanted = seen ?? (original && (await lookAt(app, original)))
     if (!wanted) return withoutMemory
@@ -127,7 +130,7 @@ export function keepCopies(app: App): Copies {
       .catch((e) => `It is not known whether the copy is complete: ${refusalOf(e).message}`)
       .then((why) => {
         going.delete(copy.id)
-        save(copy.id, why || copy.state ? { ...copy, job: null, memory: null, why } : null)
+        save(copy.id, why || copy.state ? { ...copy, job: null, why } : null)
       })
     going.set(copy.id, work)
     if (copy.source) holdWhile(copy.source, work)
@@ -151,11 +154,6 @@ export function keepCopies(app: App): Copies {
     return { job, id, work: follow(copy, seen) }
   }
 
-  const waitFor = (work: Promise<void>, args: Args): Promise<void> => {
-    const left = timeLeft(args, LONGEST_WAIT_MS)
-    return left === Infinity ? work : Promise.race([work, sleep(app.win, left)])
-  }
-
   const isAsCopied = async ({ state, own }: Seen, source: string, copy: Copy): Promise<boolean> => {
     if (state !== copy.state) return false
     const newer = own.filter(({ modified }) => !(modified < copy.at))
@@ -168,15 +166,18 @@ export function keepCopies(app: App): Copies {
     return true
   }
 
+  const noWayBack = (why: string) => new Refusal('APP_ERROR', `${why} So there would be no way back, and nothing was changed.`)
+
   const prepare = async (source: AppInstance): Promise<{ seen: Seen; copy: Copy | null }> => {
     const seen = await lookAt(app, source)
     if (seen.links.length) throw new Refusal('REFUSED', `Before this the app copies the whole instance, and it leaves out links to other places: ${listed(seen.links)}. So there would be no way back, and nothing was changed. Only the user can do this, in the app.`)
     const known = read().find((one) => one.source === source.id && one.state === seen.state && !one.job)
     const made = known && (await isThere(known.id))
     if (!known || made?.install_stage !== 'installed' || made.last_played || !(await isAsCopied(seen, source.id, known))) return { seen, copy: null }
-    if (known.why) throw new Refusal('APP_ERROR', `${known.why} So there would be no way back, and nothing was changed.`)
     const { there } = await lookAt(app, made)
-    return { seen, copy: seen.files.every((path) => there.has(path)) ? known : null }
+    const lacks = seen.files.filter((path) => !there.has(path))
+    if (lacks.length && known.why) throw noWayBack(known.why)
+    return { seen, copy: lacks.length ? null : known }
   }
 
   for (const copy of read()) if (copy.job) void follow(copy)
@@ -198,25 +199,31 @@ export function keepCopies(app: App): Copies {
       const copy = read().find((one) => one.source === source && going.has(one.id))
       const work = copy && going.get(copy.id)
       if (!work) return null
-      await waitFor(work, args)
+      await whileAwaited(app, args, work, LONGEST_WAIT_MS)
       return going.has(copy.id) ? copy.name : null
     },
     ensureCopyable: async (source) => (await prepare(source)).seen.shared,
-    async saveBefore(source, args) {
+    async saveBefore(source, args, isMade = false) {
       const { seen, copy } = await prepare(source)
-      if (copy) return { name: copy.name, isDone: true }
+      if (copy) {
+        const why = await setMemory(copy.id, copy.memory)
+        if (why) throw noWayBack(`The copy "${copy.name}" is not complete. ${why}`)
+        return { name: copy.name, isDone: true }
+      }
+      if (isMade) {
+        const made = read().find((one) => one.source === source.id && one.state)
+        if (made?.why) throw new Refusal('APP_ERROR', `The copy "${made.name}" did not work, so nothing was changed. ${made.why}`)
+        throw new Refusal('NOT_READY', `"${source.name}" was changed while the app copied it, so nothing was updated. Try again.`)
+      }
       const names = new Set((await app.call<AppInstance[]>('instances')).map((one) => one.name.trim().toLowerCase()))
-      const nameWith = (end: string) => `${source.name.slice(0, LONGEST_NAME - end.length)}${end}`
+      const nameWith = (end: string) => `${cutName(source.name, LONGEST_NAME - end.length)}${end}`
       let name = nameWith(' (before update)')
       for (let i = 2; names.has(name.toLowerCase()); i++) name = nameWith(` (before update ${i})`)
       const { id, work } = await make(source, name, null, args, seen, true)
       if (!id || !work) throw new Refusal('APP_ERROR', 'The app did not say which copy it made, so nothing was changed.')
-      await waitFor(work, args)
-      if (going.has(id)) return { name, isDone: false }
-      const made = read().find((one) => one.id === id)
-      if (made?.why) throw new Refusal('APP_ERROR', `The copy "${name}" did not work, so nothing was changed. ${made.why}`)
-      if (!made || !(await isAsCopied(await lookAt(app, await readInstance(app, { id: source.id })), source.id, made))) throw new Refusal('NOT_READY', `"${source.name}" was changed while the app copied it, so nothing was updated. Try again.`)
-      return { name, isDone: true }
+      if (args.until !== Infinity) return { name, isDone: false }
+      await work
+      return this.saveBefore(source, args, true)
     },
   }
 }

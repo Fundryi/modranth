@@ -1,5 +1,6 @@
-import { Refusal } from './api.ts'
+import { Refusal, type Args } from './api.ts'
 import { sleep, type App } from './app.ts'
+import { timeLeft } from './guards.ts'
 import { hideText } from './private.ts'
 
 export interface Job {
@@ -24,6 +25,7 @@ export interface JobState {
 }
 
 const LOOK_MS = 1000
+const SPARE_MS = 1000
 const SHARED_FILES = 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list between instances, and this one still has its own file. Make a new instance and add the mods there.'
 
 const begun = new Map<string, string>()
@@ -64,6 +66,31 @@ export async function newestJob(app: App, id: string): Promise<Job | undefined> 
   const [all, mine] = await Promise.all([readJobs(app, true), own ? findJob(app, own) : null])
   const others = all.filter((job) => instanceOf(job) === id && job.job_id !== own).reverse()
   return [...(mine ? [mine] : []), ...others].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
+}
+
+export const withSpare = (args: Args): Args => (typeof args.until === 'number' ? { ...args, until: args.until - SPARE_MS } : args)
+
+export async function whileAwaited<T>(app: App, args: Args, work: Promise<T>, most: number): Promise<{ result: T } | null> {
+  const { signal } = args
+  const left = timeLeft(withSpare(args), most)
+  const until = Date.now() + left
+  let end = () => {}
+  const over = new Promise<null>((resolve, reject) => {
+    const timer = left === Infinity ? null : app.win.setTimeout(() => resolve(null), left)
+    const stop = () => signal instanceof AbortSignal && signal.aborted && reject(signal.reason)
+    if (signal instanceof AbortSignal) signal.addEventListener('abort', stop)
+    end = () => {
+      if (timer !== null) app.win.clearTimeout(timer)
+      if (signal instanceof AbortSignal) signal.removeEventListener('abort', stop)
+    }
+    stop()
+  })
+  try {
+    const told = await Promise.race([work.then((result) => ({ result })), over])
+    return Date.now() > until ? null : told
+  } finally {
+    end()
+  }
 }
 
 export async function untilDone(app: App, { job_id: id }: Pick<Job, 'job_id'>, ms: number, evenPaused = false): Promise<JobState> {

@@ -5,12 +5,12 @@ import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
-import { LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
+import { cutName, LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
 import { ensureStill, ownFiles } from './files.ts'
 import { GOES_ON } from './gate.ts'
-import { ensureIdle, ensureInTime, timeLeft } from './guards.ts'
+import { ensureIdle, ensureInTime, STOPS } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
-import { instanceOf, newestJob, noteBegun, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
+import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
@@ -37,8 +37,10 @@ interface Java {
 
 const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack']
 const VERSION_SETTINGS = ['minecraft', 'loader', 'loaderVersion']
+const NOT_IN_NAMES = /[\p{Cc}\p{Cs}\u2028-\u202e\u2066-\u2069]/u
 const NEWEST = 'newest'
 const LEAST_MEMORY = 512
+const MOST_UNKNOWN = 8192
 const LONGEST_WAIT_S = 20
 const JAVA_WAIT_MS = 100 * 1000
 const MODPACK = 'Its modpack decides the Minecraft version and the loader. Newer ones come with a newer version of the pack.'
@@ -139,7 +141,7 @@ const repairPack = (app: App, instance: AppInstance, args: Args) => overwriteFil
 
 function readName(value: unknown): string {
   const name = typeof value === 'string' ? value.trim() : ''
-  if (!/[\p{L}\p{N}]/u.test(name) || name.length > LONGEST_NAME) throw new Refusal('BAD_REQUEST', `"name" is a text of 1 to ${LONGEST_NAME} characters, with a letter or a number.`)
+  if (!/[\p{L}\p{N}]/u.test(name) || NOT_IN_NAMES.test(name) || name.length > LONGEST_NAME) throw new Refusal('BAD_REQUEST', `"name" is one line of 1 to ${LONGEST_NAME} characters, with a letter or a number.`)
   return name
 }
 
@@ -191,6 +193,14 @@ async function findPack(app: App, instance: AppInstance, wanted: string): Promis
   return { id: next.id, from: info.version?.version_number ?? null, to: next.version_number }
 }
 
+async function readMost(app: App): Promise<{ most: number; why: string }> {
+  try {
+    const most = Math.floor((await app.call<number>('computerMemory')) / 1024 / 2)
+    if (most > 0) return { most, why: `It has to be between ${LEAST_MEMORY} and ${most} MiB, half of this computer.` }
+  } catch {}
+  return { most: MOST_UNKNOWN, why: `The app could not say how much memory this computer has, so it has to be between ${LEAST_MEMORY} and ${MOST_UNKNOWN} MiB.` }
+}
+
 async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   const now = settingsOf(instance)
   const next: Partial<Settings> = {}
@@ -198,13 +208,17 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   const blocked: Blocked[] = []
   let mods: Awaited<ReturnType<typeof modsFor>> | undefined
   if (wanted.name !== undefined && wanted.name !== now.name) {
-    next.name = wanted.name
-    changes.push({ what: 'name', from: now.name, to: wanted.name })
+    const isTaken = (await app.call<AppInstance[]>('instances')).some(({ id, name }) => id !== instance.id && name.trim().toLowerCase() === wanted.name?.toLowerCase())
+    if (isTaken) blocked.push({ name: 'name', why: `There is an instance with the name "${wanted.name}" already.` })
+    else {
+      next.name = wanted.name
+      changes.push({ what: 'name', from: now.name, to: wanted.name })
+    }
   }
   if (wanted.memory !== undefined && wanted.memory !== null) {
-    const most = Math.floor((await app.call<number>('computerMemory')) / 1024)
+    const { most, why } = await readMost(app)
     const from = now.memory ?? (await app.call<{ memory?: { maximum: number } }>('settings')).memory?.maximum ?? null
-    if (wanted.memory < LEAST_MEMORY || wanted.memory > most) blocked.push({ name: 'memory', why: `It has to be between ${LEAST_MEMORY} and ${most} MiB on this computer.` })
+    if (wanted.memory < LEAST_MEMORY || wanted.memory > most) blocked.push({ name: 'memory', why })
     else if (wanted.memory !== from) {
       next.memory = wanted.memory
       changes.push({ what: 'memory', from, to: wanted.memory })
@@ -238,16 +252,24 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
 
 export function setupHands(app: App, copies: Copies): Record<string, Hand> {
   const javas = new Map<number, Promise<void>>()
+  const failedJavas = new Map<number, unknown>()
 
   const ensureNew = async (name: string) => {
     const all = await app.call<AppInstance[]>('instances')
     if (all.some((one) => one.name.trim().toLowerCase() === name.toLowerCase())) throw new Refusal('EXISTS', `There is an instance with the name "${name}" already. Use that one or take another name.`)
   }
 
+  const withCopy = async <T>(id: string, args: Args, work: (isMade: boolean) => Promise<T | null>) => {
+    const done = await app.alone(id, () => work(false))
+    if (done) return done
+    const copying = await copies.awaitCopyOf(id, args)
+    return copying ? stillCopying(copying) : app.alone(id, () => work(true))
+  }
+
   const readMemory = async ({ memory }: Args): Promise<number | null> => {
     if (memory === undefined || memory === null) return null
-    const most = Math.floor((await app.call<number>('computerMemory')) / 1024 / 2)
-    if (typeof memory !== 'number' || !Number.isSafeInteger(memory) || memory < LEAST_MEMORY || memory > most) throw new Refusal('BAD_REQUEST', `"memory" is a whole number from ${LEAST_MEMORY} to ${most} MiB, half of this computer.`)
+    const { most, why } = await readMost(app)
+    if (typeof memory !== 'number' || !Number.isSafeInteger(memory) || memory < LEAST_MEMORY || memory > most) throw new Refusal('BAD_REQUEST', `"memory" is a whole number of MiB. ${why}`)
     return memory
   }
 
@@ -300,7 +322,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const project = await readProject(app, textOf(args, 'project'))
       if (!project) throw new Refusal('NOT_FOUND', 'There is no such project on Modrinth.')
       if (project.project_type !== 'modpack') throw new Refusal('BAD_REQUEST', `"${project.title}" is not a modpack.`)
-      const name = readName(args.name ?? project.title.slice(0, LONGEST_NAME))
+      const name = readName(args.name ?? cutName(project.title))
       const all = [...(await app.api().publicApi.get<Version[]>(`/v2/project/${project.id}/version?include_changelog=false`))].sort((a, b) => b.date_published.localeCompare(a.date_published))
       const version = args.version ? all.find(({ id }) => id === args.version) : (all.find((one) => one.version_type === 'release') ?? all[0])
       if (!version) throw new Refusal('NOT_FOUND', `"${project.title}" has no such version.`)
@@ -312,7 +334,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const source = await readInstance(app, args)
       app.consent.check(source)
       await ensureIdle(app, source)
-      const name = readName(args.name ?? `${source.name.slice(0, LONGEST_NAME - 7)} (copy)`)
+      const name = readName(args.name ?? `${cutName(source.name, LONGEST_NAME - 7)} (copy)`)
       const memory = await readMemory(args)
       const answer = await makeNew(args, name, () => app.alone(source.id, async () => {
         app.consent.check(source)
@@ -357,11 +379,11 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       })
       if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
       await app.consent.allow(instance, args)
-      return app.alone(id, async () => {
+      return withCopy(id, args, async (isMade) => {
         ensureInTime(args)
         const { instance: now, next, pack, changes, blocked, mods } = await look()
-        const copy = pack ? await copies.saveBefore(now, args) : null
-        if (copy && !copy.isDone) return stillCopying(copy.name)
+        const copy = pack ? await copies.saveBefore(now, args, isMade) : null
+        if (copy && !copy.isDone) return null
         const made = new Set<string>()
         let state: JobState['state'] = 'ready'
         const carry = async (name: string, whats: string[], work: () => Promise<unknown>) => {
@@ -398,7 +420,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (copying) return stillCopying(copying)
       await ensureIdle(app, found)
       await app.consent.allow(found, args)
-      return app.alone(found.id, async () => {
+      return withCopy(found.id, args, async (isMade) => {
         ensureInTime(args)
         const instance = await readInstance(app, args)
         await ensureIdle(app, instance)
@@ -406,8 +428,8 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           return { state: stateOf(await install(app, instance, true, args)).state }
         }
         const shared = await copies.ensureCopyable(instance)
-        const copy = await copies.saveBefore(instance, args)
-        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name, shared } : stillCopying(copy.name)
+        const copy = await copies.saveBefore(instance, args, isMade)
+        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name, shared } : null
       })
     },
     async java(args) {
@@ -421,13 +443,17 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const now = await look()
       if (now.installed || args.install !== true) return now
       if (instance.java_path) throw new Refusal('REFUSED', `"${instance.name}" has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. Only the user can change it, in the settings of the instance, under Java and memory.`)
+      if (STOPS.includes(refusalOf(failedJavas.get(needs)).code)) failedJavas.delete(needs)
       if (!javas.has(needs)) {
         await app.consent.allow(instance, args)
         ensureInTime(args)
-        if (!javas.has(needs)) javas.set(needs, loadJava(needs, args).finally(() => javas.delete(needs)))
+        if (!javas.has(needs) && !failedJavas.has(needs)) javas.set(needs, loadJava(needs, args).catch((e) => void failedJavas.set(needs, e)).finally(() => javas.delete(needs)))
       }
-      const isDone = await Promise.race([javas.get(needs)?.then(() => true), sleep(app.win, timeLeft(args, JAVA_WAIT_MS)).then(() => false)])
-      return isDone === false ? { ...now, loading: true } : look()
+      if (!(await whileAwaited(app, args, javas.get(needs) ?? Promise.resolve(), JAVA_WAIT_MS))) return { ...now, loading: true }
+      const failed = failedJavas.get(needs)
+      failedJavas.delete(needs)
+      if (failed) throw failed
+      return look()
     },
   }
 }

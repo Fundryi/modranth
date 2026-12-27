@@ -2,8 +2,9 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { OPTIONS_QUEUE } from './files.ts'
-import { ensureInTime } from './guards.ts'
+import { ensureInTime, isAwaited } from './guards.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
+import { whileAwaited, withSpare } from './jobs.ts'
 import { shorten, type AppFile } from './logs.ts'
 import { readPlay, type Play } from './worlds.ts'
 import { hiddenAlready, hideLog, learnLog } from './private.ts'
@@ -16,6 +17,7 @@ interface Run {
   at: string
   failed: { why: Refusal; log: boolean; after: number } | null
   closed: boolean
+  isTold: boolean
 }
 
 const STARTING_MS = 60 * 1000
@@ -65,21 +67,32 @@ export function gameHands(app: App): Record<string, Hand> {
     return { why: new Refusal(code, [head, ...lines].join('\n')), log, after: secondsNow() + 1 }
   }
 
-  const begin = (id: string, play: Play, args: Args): { run: Run; started: Promise<void> } => {
-    const run: Run = { uuid: null, by: args.by, place: placeOf(args), at: new Date().toISOString(), failed: null, closed: false }
+  const begin = async (id: string, play: Play, args: Args): Promise<{ run: Run; started: Promise<void> }> => {
+    const run: Run = { uuid: null, by: args.by, place: placeOf(args), at: new Date().toISOString(), failed: null, closed: false, isTold: false }
     const since = secondsNow()
-    runs.set(id, run)
-    keepAddress(id, play)
-    app.starting.add(id)
-    const started = app.change<Process>(play.command, play.args, args).then(
+    let isSent = false
+    let tell = (_: unknown) => {}
+    const refused = new Promise<unknown>((resolve) => {
+      tell = resolve
+    })
+    const started = app.change<Process>(play.command, play.args, withSpare(args), () => {
+      runs.set(id, run)
+      keepAddress(id, play)
+      app.starting.add(id)
+      isSent = true
+      tell(null)
+    }).then(
       (process) => {
         run.uuid = process.uuid
         run.at = process.start_time
       },
       async (e) => {
-        run.failed = await failure(id, e, since)
+        if (isSent) run.failed = await failure(id, e, since)
+        else tell(e)
       },
-    ).finally(() => app.starting.delete(id))
+    ).finally(() => isSent && app.starting.delete(id))
+    const why = await refused
+    if (why) throw why
     return { run, started }
   }
 
@@ -97,6 +110,12 @@ export function gameHands(app: App): Record<string, Hand> {
     return true
   }
 
+  const tellFailure = (run: Run, why: Refusal, args: Args): Refusal => {
+    if (run.isTold) return new Refusal('NOT_READY', `Nothing was started since the last try, which failed: ${why.message} Start it again without go_on.`)
+    run.isTold = isAwaited(args)
+    return why
+  }
+
   return {
     async start(args) {
       const id = textOf(args, 'id')
@@ -109,19 +128,21 @@ export function gameHands(app: App): Record<string, Hand> {
       })
       if (!instance) return { started: true }
       await app.consent.allow(instance, args)
-      return app.alone(id, async () => {
-        if (isOnItsWay(id, args)) return { started: true }
-        const { run, started } = await app.alone(OPTIONS_QUEUE, async () => {
+      const begun = await app.alone(id, async () => {
+        if (isOnItsWay(id, args)) return null
+        return app.alone(OPTIONS_QUEUE, async () => {
           ensureInTime(args)
           const play = await readPlay(app, await readReady(args), args)
           return begin(id, play, args)
         })
-        await Promise.race([started, sleep(app.win, STARTING_MS)])
-        if (!run.failed) return { started: true }
-        const { why, log } = run.failed
-        if (NEVER_BEGAN.includes(why.code)) throw why
-        return { started: false, why: why.message, log }
       })
+      if (!begun) return { started: true }
+      const { run, started } = begun
+      await whileAwaited(app, args, started, STARTING_MS)
+      if (!run.failed) return { started: true }
+      const { why, log } = run.failed
+      if (NEVER_BEGAN.includes(why.code)) throw tellFailure(run, why, args)
+      return { started: false, why: why.message, log }
     },
     async watch(args) {
       const { id } = await readInstance(app, args)
@@ -144,7 +165,7 @@ export function gameHands(app: App): Record<string, Hand> {
           await sleep(app.win, LOOK_MS)
           continue
         }
-        if (!process && run?.failed && NEVER_BEGAN.includes(run.failed.why.code)) throw run.failed.why
+        if (!process && run?.failed && NEVER_BEGAN.includes(run.failed.why.code)) throw tellFailure(run, run.failed.why, args)
         if (!process && run?.failed) return { state: 'ended', from, lines: run.failed.why.message.split(/\r?\n/), at, log: run.failed.log }
         let seen = await look(id, from)
         if (!process) {
