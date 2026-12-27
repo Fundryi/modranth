@@ -4,6 +4,8 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.7.0
 
+Released: 2026-12-27
+
 ### New
 
 - **Find a setting by its name.** Your AI finds "render distance" or "auto jump" in the settings files, and sees which keys are bound twice.
