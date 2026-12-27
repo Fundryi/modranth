@@ -1,9 +1,15 @@
+import { compareVersions } from '../loader/src/facts.ts'
+
 export const OPTIONS = 'options.txt'
 
 type Lines = Map<string, string>
 
 const VERSION = 'version'
 const ABOVE_EVERY_VERSION = '99999'
+const PRESET = 'graphicsPreset'
+const PRESET_SINCE = '1.21.11'
+const CUSTOM = '"custom"'
+const IN_PRESET = new Set(['ao', 'biomeBlendRadius', 'cloudRange', 'cutoutLeaves', 'entityDistanceScaling', 'entityShadows', 'improvedFog', 'improvedTransparency', 'maxAnisotropyBit', 'menuBackgroundBlurriness', 'mipmapLevels', 'particles', 'prioritizeChunkUpdates', 'renderClouds', 'renderDistance', 'simulationDistance', 'textureFiltering', 'weatherRadius'])
 const NUMBER = /^-?\d+(?:\.\d+)?$/
 
 function partsOf(line: string): [key: string, value: string] {
@@ -42,6 +48,14 @@ export const isEmpty = (text: string): boolean => [...linesOf(text).keys()].ever
 
 export function changedKeys(now: Lines, next: Lines): string[] {
   return [...new Set([...now.keys(), ...next.keys()])].filter((key) => key !== VERSION && now.get(key) !== next.get(key))
+}
+
+export function withCustomPreset(next: string, now: string | null, minecraft: string): string {
+  const [before, after] = [linesOf(now), linesOf(next)]
+  const [was, preset] = [before.get(PRESET), after.get(PRESET)]
+  if (preset === CUSTOM || (preset !== undefined && preset !== was)) return next
+  if (was === undefined && preset === undefined && compareVersions(minecraft, PRESET_SINCE) < 0) return next
+  return changedKeys(before, after).some((key) => IN_PRESET.has(key) && after.has(key)) ? setLines(next, new Map([[PRESET, CUSTOM]])) : next
 }
 
 export function plainValue(value: string): string {

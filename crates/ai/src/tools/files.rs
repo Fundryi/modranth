@@ -45,7 +45,7 @@ pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
 
 fn sharing(answer: &Value) -> String {
     answer["shared"].as_u64().map_or_else(String::new, |all| {
-        format!(" The app keeps the game settings of its instances the same: {} more get this change too, as when the user changes it in the game.", all.saturating_sub(1))
+        format!(" The app shares most settings of the game between instances, so up to {} more get this change too, as when the user changes it in the game.", all.saturating_sub(1))
     })
 }
 

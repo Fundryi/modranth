@@ -274,7 +274,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                         call,
                         id,
                         "menu",
-                        "The game reached the main menu, but there is no sign that it went on into the world or to the server.",
+                        "The game reached the main menu, but there is no sign that it went on into the world or to the server. At the very first start of an instance Minecraft shows a welcome screen, and the user has to click Continue there.",
                     )
                 } else {
                     settled(

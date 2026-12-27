@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isEmpty, linesOf, plainValue, setLines, withVersion } from '../../ai/options.ts'
+import { isEmpty, linesOf, plainValue, setLines, withCustomPreset, withVersion } from '../../ai/options.ts'
 
 test('single lines of options.txt are set, added and taken out, the rest stays as it is', () => {
   const file = 'version:4700\r\nfov:0.5\r\nnote without a value\r\nkey_key.jump:key.keyboard.space:CONTROL\r\n'
@@ -22,4 +22,16 @@ test('a value the game writes in its own way is still the same value', () => {
   assert.equal(plainValue('1'), plainValue('1.0'))
   assert.equal(plainValue('false'), plainValue('"false"'))
   assert.notEqual(plainValue('"fast"'), plainValue('"false"'))
+})
+
+test('a graphics preset of the game does not overwrite a single setting at the next start', () => {
+  const now = 'graphicsPreset:"fancy"\nrenderClouds:"true"\nfov:0.5\n'
+  const off = now.replace('"true"', '"false"')
+  const custom = off.replace('"fancy"', '"custom"')
+  assert.equal(withCustomPreset(off, now, '26.4.1'), custom)
+  assert.equal(withCustomPreset(now.replace('0.5', '1.0'), now, '26.4.1'), now.replace('0.5', '1.0'))
+  assert.equal(withCustomPreset(off.replace('"fancy"', '"fast"'), now, '26.4.1'), off.replace('"fancy"', '"fast"'))
+  assert.equal(withCustomPreset(now, custom, '26.4.1'), now)
+  assert.equal(linesOf(withCustomPreset('renderClouds:"false"\n', null, '26.4.1')).get('graphicsPreset'), '"custom"')
+  assert.equal(withCustomPreset('renderClouds:"false"\n', null, '1.21.4'), 'renderClouds:"false"\n')
 })

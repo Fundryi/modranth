@@ -5,7 +5,7 @@ import { changeOptions, changeText, list, MOST_KEPT, OPTIONS_QUEUE, readText } f
 import { jsonError } from './json.ts'
 import { ensureFree, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
-import { OPTIONS } from './options.ts'
+import { OPTIONS, withCustomPreset } from './options.ts'
 import { hideSecrets, REPLACED } from './secrets.ts'
 
 interface Edit {
@@ -157,7 +157,9 @@ export const configHands = (app: App): Record<string, Hand> => ({
         if (shared && 'remove' in wish) throw new Refusal('REFUSED', 'The app shares the game settings and writes this file again before the next start, so removing it changes nothing. Change single lines.')
         if (args.apply === true) await ensureFree(app, instance)
         const now = await readText(app, instance.id, file, MOST_KEPT)
-        const { next, lines } = carryOut(file, now, wish)
+        const { next: asked, lines } = carryOut(file, now, wish)
+        const next = file === OPTIONS && asked !== null ? withCustomPreset(asked, now, instance.game_version) : asked
+        if (asked !== null && next !== null && next !== asked) lines.push(...diff(asked, next))
         if (next !== null && new TextEncoder().encode(next).length > MOST_KEPT) throw new Refusal('REFUSED', `The file would be larger than ${MOST_KEPT / 1024} KB.`)
         const wrong = next !== null && /\.json$/i.test(file) && (now === null || !jsonError(now)) ? jsonError(next) : null
         if (wrong) throw new Refusal('BAD_REQUEST', `The file would not be valid JSON any more: line ${wrong}. Nothing was changed.`)
