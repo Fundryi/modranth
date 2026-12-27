@@ -298,7 +298,24 @@ fn was_played_after(texts: &[run::Text], proof: &Proof) -> bool {
         })
 }
 
-fn blame_the_code(ticking: &mut Cause, code: Cause) {
+fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {
+    let word = |proof: Option<&Proof>, before: &str| {
+        let (_, class) = proof?.text.rsplit_once(before)?;
+        let class = class.split(['(', ')', ' ']).next()?;
+        (class.split('.').count() > 2).then(|| trace::package(class))
+    };
+    let thing = ticking.proof.first();
+    let class = word(thing, "// ").or_else(|| word(thing, "("));
+    code.id == "mod-crashed" && class.is_some() && class == word(code.proof.get(1), "at ")
+}
+
+fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
+    if code.mods.is_empty() && is_its_own_code(ticking, &code) {
+        code.mods.clone_from(&ticking.noticed_in);
+        code.sure = Sure::Medium;
+        let names = joined(code.mods.iter().map(|named| named.name.as_str()));
+        code.fix = format!("Update {names} or turn it off.");
+    }
     ticking.what = if code.mods.is_empty() {
         format!("{} {}", ticking.what, code.what)
     } else {
@@ -320,6 +337,12 @@ fn blame_the_code(ticking: &mut Cause, code: Cause) {
 }
 
 fn turned_off(cause: &mut Cause, who: &Who) {
+    let mut said: Vec<Named> = Vec::new();
+    cause.noticed_in.retain(|named| {
+        let is_new = !said.contains(named);
+        said.push(named.clone());
+        is_new
+    });
     let (off, on): (Vec<Named>, Vec<Named>) =
         cause.mods.drain(..).partition(|named| who.is_off(named));
     cause.mods = on;

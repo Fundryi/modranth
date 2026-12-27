@@ -413,6 +413,10 @@ fn asked_by_another(
             })
         })
         .filter(|_| !lost.whole)?;
+    let owns = who.by_class_or_guess(&lost.class);
+    if owns.is_some_and(|(owner, _)| owner == *named) {
+        return None;
+    }
     let brought: Vec<Named> = who
         .owners(&lost.class)
         .into_iter()
@@ -942,7 +946,7 @@ fn broke_here(named: Named, proof: Vec<Proof>) -> Cause {
     Cause {
         id: "broke-here".to_owned(),
         what: format!(
-            "It broke in {name}. That is where, not why: something {name} needs was not there yet, and the log shows no earlier error."
+            "It broke in {name}. That is where, not why: something {name} needs was not there yet, and the log does not say why."
         ),
         sure: Sure::Low,
         mods: Vec::new(),
@@ -1197,7 +1201,7 @@ fn of_the_game(class: &str) -> bool {
     NOT_MODS.iter().any(|prefix| class.starts_with(prefix))
 }
 
-fn package(class: &str) -> String {
+pub fn package(class: &str) -> String {
     let class = class.replace('/', ".");
     let parts: Vec<&str> = class
         .split('.')
@@ -1208,6 +1212,13 @@ fn package(class: &str) -> String {
         class
     } else {
         parts.join(".")
+    }
+}
+
+fn called(method: &str) -> String {
+    match method {
+        "<init>" => "a constructor".to_owned(),
+        name => format!("the method {name}"),
     }
 }
 
@@ -1223,8 +1234,9 @@ fn lost(error: &str) -> Option<Lost> {
     let method = |text: &str| {
         let (method, _) = text.split_once('(')?;
         let (class, name) = method.rsplit(' ').next()?.rsplit_once('.')?;
-        Some((class.replace('/', "."), format!("the method {name}")))
+        Some((class.replace('/', "."), called(name)))
     };
+    let name = |text: &str| Some(called(text.split_once('(')?.0.rsplit([' ', '.']).next()?));
     let (class, member) = match kind(error) {
         "NoClassDefFoundError" | "ClassNotFoundException" => {
             return Some(Lost {
@@ -1233,7 +1245,10 @@ fn lost(error: &str) -> Option<Lost> {
                 whole: true,
             });
         }
-        "NoSuchMethodError" => method(said)?,
+        "NoSuchMethodError" => match said.split_once(": method '") {
+            Some((class, method)) => (class.replace('/', "."), name(method)?),
+            None => method(said)?,
+        },
         "NoSuchFieldError" => {
             let said = said.strip_prefix("Class ")?;
             let (class, field) = said.split_once(" does not have member field ")?;
@@ -1241,7 +1256,10 @@ fn lost(error: &str) -> Option<Lost> {
             (class.replace('/', "."), format!("the field {field}"))
         }
         "AbstractMethodError" => match said.split_once("resolved method '") {
-            Some((receiver, resolved)) => (word(receiver)?, method(resolved)?.1),
+            Some((receiver, resolved)) => {
+                let class = word(receiver.split("$$Lambda").next()?)?;
+                (class, name(resolved)?)
+            }
             None => method(said)?,
         },
         _ => {

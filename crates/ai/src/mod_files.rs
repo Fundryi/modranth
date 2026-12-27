@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io::{Cursor, Read, Seek, SeekFrom};
+use std::io::{Cursor, ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,7 +20,7 @@ const LONGEST_LOOK: Duration = Duration::from_millis(1800);
 const MOST_BYTES: usize = 1024 * 1024 * 1024;
 const MOST_ENTRIES: usize = 2_000_000;
 const DEEPEST: usize = 3;
-const PIECE: usize = 256 * 1024;
+const PIECE: usize = 64 * 1024;
 const LARGEST_LIST: usize = 16 * 1024 * 1024;
 const LARGEST_TEXT: usize = 1024 * 1024;
 const LARGEST_NESTED: usize = 16 * 1024 * 1024;
@@ -491,14 +491,18 @@ fn bytes(
 
 fn pieces(from: &mut impl Read, most: usize, budget: &mut Budget) -> Option<Vec<u8>> {
     let mut out = Vec::new();
+    let mut piece = vec![0; PIECE.min(most)];
     while out.len() < most {
-        let next = PIECE.min(most - out.len());
         budget.spend(0, 0)?;
-        let read = from.by_ref().take(next as u64).read_to_end(&mut out).ok()?;
+        let next = PIECE.min(most - out.len());
+        let read = match from.read(&mut piece[..next]) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => return None,
+        };
         budget.spend(read, 0)?;
-        if read < next {
-            break;
-        }
+        out.extend_from_slice(&piece[..read]);
     }
     Some(out)
 }
