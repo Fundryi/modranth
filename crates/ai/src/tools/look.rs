@@ -152,7 +152,13 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     data["java"] = answer["java"].take();
     data["computer_memory_mb"] = answer["memoryOfComputer"].take();
     if answer["pack"].is_object() {
-        data["modpack"] = answer["pack"].take();
+        let mut pack = answer["pack"].take();
+        if let Some(update) = pack["updateId"].take().as_str() {
+            data["next"] = json!(format!(
+                "What is new in the modpack: search_modrinth version={update}. Update it: manage_instance do=update_modpack version={update}."
+            ));
+        }
+        data["modpack"] = pack;
     }
     if from == 0 && wanted.is_none() {
         match call.ask("worlds", json!({"id": found["id"]})) {
@@ -202,7 +208,7 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
         None
     } else {
         Some(
-            "manage_mods: add what is missing by its project, or turn it on if off names its file; update or turn off the others.",
+            "manage_mods: add what is missing by its project, or turn it on if off names its file; update what clashes or is wrong. wrong is only what Modrinth lists: turn such a mod off only if a crash names it.",
         )
     });
     let unused = if data["leftover"].is_null() {
@@ -447,8 +453,13 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     let (query, project) = (call.text("query"), call.text("project"));
     if let Some(version) = call.text("version") {
         let data = call.ask("versions", json!({"version": version}))?;
+        let what = if text(&data, "changelog").is_empty() {
+            "There are no notes for"
+        } else {
+            "The changelog of"
+        };
         return Ok(Answer {
-            say: format!("The changelog of {}.", text(&data, "number")),
+            say: format!("{what} {}.", text(&data, "number")),
             data,
         });
     }
@@ -496,7 +507,7 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     }
     let next = if projects.is_empty() && query.is_some() {
         Some(
-            "Without query you get the most downloaded of a type. If the user meant one of the instances, name it in instance.",
+            "No match: check the name. If the user meant one of the instances, name it in instance.",
         )
     } else if kind == "modpack" && !projects.is_empty() {
         Some("Install one with manage_instance do=install_modpack.")

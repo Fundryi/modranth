@@ -8,7 +8,8 @@ use crate::Trouble;
 
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
-    let update_all = json!([{"do": "update", "all": true}]);
+    let only_mods = call.flag("only_mods").then_some("mod");
+    let update_all = json!([{"do": "update", "all": true, "type": only_mods}]);
     let changes = call.inputs.get("changes");
     let put_back = call.flag("put_back");
     let (what, mut with) = match (changes, call.flag("update_all"), put_back) {

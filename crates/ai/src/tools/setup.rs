@@ -9,7 +9,7 @@ use crate::Trouble;
 
 const PAUSE: Duration = Duration::from_millis(500);
 const TEST_IT: &str = "Start it with launch_and_watch.";
-const UPDATE_THE_MODS: &str = "Now manage_mods update_all=true with apply=true, then turn off the mods in mods_without_version, then launch_and_watch with close=true.";
+const UPDATE_THE_MODS: &str = "Now manage_mods update_all=true with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
 
 pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
@@ -185,6 +185,7 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         .any(|name| set.get(name).is_some());
     let new_pack = set.get("pack").is_some();
     let instance = call.instance()?;
+    let in_pack = !instance["modpack"].is_null();
     if let Some(memory) = set["memory"].as_u64() {
         let looked = call.ask("instance", json!({"id": instance["id"]}))?;
         if let Some(computer) = looked["memoryOfComputer"].as_u64()
@@ -209,21 +210,25 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     let blocked = list(&mut answer, "blocked");
     let mods = list(&mut answer, "mods");
     let applied = answer["applied"] == true;
-    let without: Vec<Value> = mods
-        .iter()
-        .filter(|one| one["fits"] != true)
-        .map(|one| json!({"name": one["name"], "file": one["file"]}))
-        .collect();
+    let which = |fits: Value| -> Vec<Value> {
+        mods.iter()
+            .filter(|one| one["fits"] == fits)
+            .map(|one| json!({"name": one["name"], "file": one["file"]}))
+            .collect()
+    };
+    let [unlisted, unknown] = [json!(false), Value::Null].map(which);
     let mut say = summary(changes.len(), blocked.len(), applied);
     if !mods.is_empty() {
         say.push_str(&format!(
-            " {} of {} mods have a version for it.",
-            mods.len() - without.len(),
-            mods.len()
+            " {} of {} mods have a version for it. None listed: {}. Not known to Modrinth: {}.",
+            mods.len() - unlisted.len() - unknown.len(),
+            mods.len(),
+            unlisted.len(),
+            unknown.len()
         ));
     }
     let mut data = json!({});
-    if new_version && changes.is_empty() && !blocked.is_empty() && instance["modpack"].is_null() {
+    if new_version && changes.is_empty() && !blocked.is_empty() && !in_pack {
         say = with_versions(call, bad(say), &instance).message;
     }
     if applied && (new_version || new_pack) {
@@ -245,15 +250,20 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         say = format!("{say} {}", done.say);
         data = done.data;
     } else {
+        let changelog = format!(
+            "Nothing is changed yet. What is new: search_modrinth version={0}. First make a copy with do=copy, it keeps settings and worlds; do=backup_world saves only a world. Then do=update_modpack version={0} apply=true.",
+            changes.first().map_or("", |pack| text(pack, "version"))
+        );
         data["next"] = json!(match (changes.is_empty(), applied) {
+            (true, _) if new_version && in_pack => {
+                "Look for a newer version of the modpack: manage_instance do=update_modpack."
+            }
             (true, _) => "",
             (_, true) => TEST_IT,
             (_, false) if new_version => {
                 "Nothing is changed yet. Better make a copy with do=copy and edit the copy: this instance and its worlds stay safe. Then the same with apply=true."
             }
-            (_, false) if new_pack => {
-                "Nothing is changed yet. First save the worlds with do=backup_world, or make a copy with do=copy. Then the same with apply=true."
-            }
+            (_, false) if new_pack => &changelog,
             (_, false) => {
                 "Nothing is changed yet. Call manage_instance again with the same inputs and apply=true."
             }
@@ -262,7 +272,14 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     data["applied"] = json!(applied);
     data["changes"] = json!(changes);
     data["blocked"] = json!(blocked);
-    data["mods_without_version"] = json!(without.iter().take(ENTRIES).collect::<Vec<_>>());
+    for (name, all) in [
+        ("no_version_listed", unlisted),
+        ("not_on_modrinth", unknown),
+    ] {
+        data[name] = json!(all.iter().take(ENTRIES).collect::<Vec<_>>());
+        data[format!("more_{name}")] =
+            json!(all.len().checked_sub(ENTRIES + 1).map(|more| more + 1));
+    }
     Ok(Answer { say, data })
 }
 

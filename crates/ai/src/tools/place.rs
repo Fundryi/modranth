@@ -33,7 +33,7 @@ pub fn last(instance: &Value) -> Option<Place> {
     known.get(text(instance, "id")).cloned()
 }
 
-pub fn learn(call: &Call, instance: &Value, evidence: &Evidence) -> Place {
+pub fn learn(call: &Call, instance: &Value, evidence: &Evidence, tested: Option<Place>) -> Place {
     let place = match read(&evidence.files) {
         Some((Goal::Server, _)) => Place::Server,
         Some((_, after)) => Place::World {
@@ -43,7 +43,7 @@ pub fn learn(call: &Call, instance: &Value, evidence: &Evidence) -> Place {
                 .filter(|minecraft| !opens_worlds(minecraft))
                 .map(str::to_owned),
         },
-        None => Place::Start,
+        None => tested.unwrap_or(Place::Start),
     };
     if let Ok(mut known) = LAST.lock() {
         known.insert(text(instance, "id").to_owned(), place.clone());
@@ -149,7 +149,7 @@ impl Place {
 
     pub fn test(&self) -> String {
         match self {
-            Place::Start => "launch_and_watch close=true".to_owned(),
+            Place::Start => "launch_and_watch close=true (with world= or server= if the user says that it crashes there)".to_owned(),
             Place::Server => {
                 "launch_and_watch server=<name from inspect_instance> close=true (the menu proves nothing here)".to_owned()
             }

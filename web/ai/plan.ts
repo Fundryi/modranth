@@ -190,9 +190,9 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return null
   }
 
-  const updates = (): Wish[] => {
+  const updates = (kind?: string): Wish[] => {
     const named = new Set(wishes.map(({ file }) => fileOf(file ?? '')))
-    const waiting = items.filter((item) => item.has_update && !item.locked && !named.has(fileOf(item.file_path)))
+    const waiting = items.filter((item) => item.has_update && !item.locked && (!kind || typeOf(item) === kind) && !named.has(fileOf(item.file_path)))
     const locked = new Map<string, Listed[]>()
     for (const item of waiting) {
       const why = lockedWhy(instance, item, 'update')
@@ -202,7 +202,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return waiting.filter((item) => !lockedWhy(instance, item, 'update')).map((item) => ({ do: 'update', file: item.file_path }))
   }
 
-  const asked = wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates() : [one]))
+  const asked = wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates(one.type) : [one]))
   const wanted = asked.flatMap((wish) => (wish.do === 'update' ? (wish.version ?? byFile.get(fileOf(wish.file ?? ''))?.update_version_id ?? []) : []))
   if (wanted.length > 1) {
     await loadVersions(api, wanted)

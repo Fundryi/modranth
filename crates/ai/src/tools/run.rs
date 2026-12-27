@@ -55,11 +55,11 @@ pub fn shows(line: &str, goal: Goal) -> bool {
 
 pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
-    let (crashed, mut data) = diagnose(call, &instance)?;
+    let (crashed, mut data) = diagnose(call, &instance, None)?;
     let running = instance["running"] == true;
     if !crashed {
         data["next"] = json!(format!(
-            "It crashes: {}. It stutters or lags: ask whether only the picture hangs (then render distance, shaders, frame limit) or mobs and blocks too (then server_behind, memory), and change one thing at a time. No line in the log proves nothing.",
+            "It crashes: {}. It stutters or lags: ask whether only the picture hangs (then render distance, shaders, frame limit) or mobs and blocks too (then server_behind, memory), and change one thing at a time. A log without such lines proves nothing.",
             place::test_unknown()
         ));
         settings(call, &instance, &mut data);
@@ -75,12 +75,16 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
 
 pub fn where_it_crashed(call: &Call, instance: &Value) -> Option<Place> {
     place::last(instance).or_else(|| {
-        diagnose(call, instance).ok()?;
+        diagnose(call, instance, None).ok()?;
         place::last(instance)
     })
 }
 
-fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
+fn diagnose(
+    call: &Call,
+    instance: &Value,
+    tested: Option<Place>,
+) -> Result<(bool, Value), Trouble> {
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
     let installed = found["mods"].clone();
@@ -101,7 +105,7 @@ fn diagnose(call: &Call, instance: &Value) -> Result<(bool, Value), Trouble> {
         data["lag"] = lag(&evidence);
         return Ok((crashed, data));
     }
-    let place = place::learn(call, instance, &evidence);
+    let place = place::learn(call, instance, &evidence, tested);
     data["crashed_in"] = json!(place.name());
     data["next"] = json!(if unknown {
         let (file, lines) = last_errors(&evidence);
@@ -439,7 +443,7 @@ fn never_began(why: &str) -> Answer {
 }
 
 fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>, Trouble> {
-    let (crashed, mut data) = diagnose(call, instance)?;
+    let (crashed, mut data) = diagnose(call, instance, None)?;
     if !crashed {
         return Ok(None);
     }
@@ -514,7 +518,17 @@ fn ended(
     reached: Option<&str>,
     why: Option<&str>,
 ) -> Result<Answer, Trouble> {
-    let (found, mut data) = diagnose(call, instance)?;
+    let tested = match goal {
+        Goal::Menu => None,
+        Goal::Server => Some(Place::Server),
+        Goal::World => Some(Place::World {
+            folder: call.text("world").map(str::to_owned),
+            after: None,
+            too_old: None,
+        }),
+    };
+    let (found, mut data) = diagnose(call, instance, tested)?;
+    data["lag"] = Value::Null;
     let crashed = found || why.is_some();
     data["state"] = json!(if crashed { "crashed" } else { "closed" });
     data["reached_menu"] = json!(reached.is_some());

@@ -140,7 +140,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "diagnose_crash",
         title: "Explain the last crash",
-        about: "The game crashed: reads all logs of the last run and names cause, mods, proof and fix. Does not start the game.",
+        about: "Reads the newest logs. A crash: cause, mods, proof and fix. No crash: memory, render distance, server lag. Does not start the game.",
         inputs: &[INSTANCE],
         effect: Effect::Reads,
         online: false,
@@ -149,7 +149,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "read_log",
         title: "Read a log",
-        about: "Only if diagnose_crash found no cause. Without file: the list of logs. With file: up to 80 lines, around the hits of search, from a line on, or the end.",
+        about: "What diagnose_crash does not show. Without file: the list of logs. With file: up to 80 lines, around the hits of search, from a line on, or the end.",
         inputs: &[
             INSTANCE,
             optional("file", Kind::Text, "Name from the list, e.g. latest.log"),
@@ -163,7 +163,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "launch_and_watch",
         title: "Start the game and watch it",
-        about: "Starts the game, or goes on watching it, for up to 50 s. state: starting (call again with go_on), menu (it works), in_game (in the world or on the server), running (no known sign of the menu), crashed (with the diagnosis), closed (ended without a crash), not_started (with the reason).",
+        about: "Starts the game, or goes on watching it, for up to 50 s. state: starting (call again with go_on), menu (it starts, no more), in_game (in the world or on the server), not_joined (did not get there), running (no known sign of the menu), crashed (with the diagnosis), closed, not_started (why).",
         inputs: &[
             INSTANCE,
             optional(
@@ -171,11 +171,7 @@ pub static TOOLS: [Tool; 12] = [
                 Kind::Flag,
                 "Only watch the run that was started before",
             ),
-            optional(
-                "close",
-                Kind::Flag,
-                "Close the game once it works, ready for the next try",
-            ),
+            optional("close", Kind::Flag, "Close it when it got there"),
             optional(
                 "world",
                 Kind::Text,
@@ -220,7 +216,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_mods",
         title: "Change mods and other content",
-        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Without apply it only shows what would happen, needed mods included; then call it again with apply=true. Prefer off to remove.",
+        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Without apply it only shows what would happen, needed mods included. Prefer off to remove.",
         inputs: &[
             INSTANCE,
             optional("changes", Kind::Changes, "Changes to make together"),
@@ -229,6 +225,7 @@ pub static TOOLS: [Tool; 12] = [
                 Kind::Flag,
                 "Update everything that has an update",
             ),
+            optional("only_mods", Kind::Flag, "With update_all: only mods"),
             optional(
                 "put_back",
                 Kind::Flag,
@@ -254,7 +251,7 @@ pub static TOOLS: [Tool; 12] = [
             optional(
                 "search",
                 Kind::Text,
-                "Text in the file, or in the paths of the list",
+                "Text in the file; without file in all paths and settings; key also finds keys bound twice",
             ),
             optional("from", Kind::Number(1, 100_000_000), "First line"),
             optional(
@@ -332,7 +329,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "bisect_crash",
         title: "Find the mod by halving",
-        about: "Finds the mod behind a crash without a known cause: start turns half of the mods off, you test with launch_and_watch and report crashed or worked, until it says found. Then all mods are back. stop ends it early and puts them back too.",
+        about: "Finds the mod behind an unexplained crash: start turns mods off, you test the way it crashed and report crashed or worked, until it says found or nothing. Then all mods are back. stop ends it early.",
         inputs: &[
             INSTANCE,
             required(

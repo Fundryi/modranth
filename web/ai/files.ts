@@ -54,15 +54,22 @@ async function locateFile(app: App, id: string, path: string, most = MOST_READ):
 
 export const findFile = async (app: App, id: string, path: string, most?: number): Promise<AppFile | null> => (await locateFile(app, id, path, most)).file
 
+export async function decodeFile(app: App, id: string, path: string): Promise<string | null> {
+  const bytes = new Uint8Array(await app.call<number[]>('file', { instanceId: id, path }))
+  try {
+    return bytes.includes(0) ? null : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
 export async function readText(app: App, id: string, path: string, most = MOST_READ): Promise<string | null> {
   const file = await findFile(app, id, path, most)
   if (!file) return null
   if ((file.size ?? 0) > most) throw tooLarge(path, most)
-  const bytes = new Uint8Array(await app.call<number[]>('file', { instanceId: id, path }))
-  try {
-    if (!bytes.includes(0)) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
-  } catch {}
-  throw new Refusal('REFUSED', `"${path}" is not a text file.`)
+  const text = await decodeFile(app, id, path)
+  if (text === null) throw new Refusal('REFUSED', `"${path}" is not a text file.`)
+  return text
 }
 
 const removeFile = (app: App, id: string, path: string) => app.call('removeFile', { instanceId: id, path, recursive: false })

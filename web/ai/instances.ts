@@ -140,9 +140,9 @@ export async function inspect(app: App, args: Args) {
     app.call<number>('computerMemory').catch(() => null),
     isLocked(instance) ? readPack(app, instance).catch(() => null) : null,
   ])
-  const imported = link?.type === 'imported_modpack' ? { name: link.name ?? instance.name, version: link.version_number ?? null, update: null } : null
+  const imported = link?.type === 'imported_modpack' ? { name: link.name ?? instance.name, version: link.version_number ?? null, update: null, updateId: null } : null
   return {
-    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null } : imported },
+    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null, updateId: pack.update_version?.id ?? null } : imported },
     mods: items.map(describeMod),
   }
 }

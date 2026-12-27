@@ -40,7 +40,7 @@ const LEAST_MEMORY = 512
 const LONGEST_NAME = 100
 const LONGEST_WAIT_S = 20
 const JAVA_WAIT_MS = 100 * 1000
-const MODPACK = 'Its modpack decides the Minecraft version and the loader. Only the user can unlink it, in the settings of the instance.'
+const MODPACK = 'Its modpack decides the Minecraft version and the loader. Newer ones come with a newer version of the pack.'
 export const VERSION = 'Minecraft and loader'
 export const PACK_VERSION = 'Modpack version'
 
@@ -157,7 +157,7 @@ async function modsFor(app: App, items: Listed[], { minecraft, loader }: GameVer
   const fitting = loader === 'vanilla' ? new Map<string, Version>() : await fittingVersions(app.api(), mods.flatMap((item) => (item.project ? [{ project: item.project.id, type: typeOf(item) }] : [])), { gameVersion: minecraft, loader })
   return mods.map((item) => {
     const version = fitting.get(item.project?.id ?? '')
-    return { name: nameOf(item), file: item.file_path, fits: !!version, version: version?.version_number ?? null }
+    return { name: nameOf(item), file: item.file_path, fits: version ? true : item.project && item.version ? false : null, version: version?.version_number ?? null }
   })
 }
 
@@ -176,7 +176,7 @@ async function findPack(app: App, instance: AppInstance, wanted: string): Promis
 async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   const now = settingsOf(instance)
   const next: Partial<Settings> = {}
-  const changes: Array<{ what: string; from: unknown; to: unknown }> = []
+  const changes: Array<{ what: string; from: unknown; to: unknown; version?: string }> = []
   const blocked: Blocked[] = []
   let mods: Awaited<ReturnType<typeof modsFor>> | undefined
   if (wanted.name !== undefined && wanted.name !== now.name) {
@@ -212,7 +212,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
     if (typeof found === 'string') blocked.push({ name: PACK_VERSION, why: found })
     else {
       pack = found.id
-      changes.push({ what: 'pack', from: found.from, to: found.to })
+      changes.push({ what: 'pack', from: found.from, to: found.to, version: found.id })
     }
   }
   return { next, pack, changes, blocked, ...(mods && { mods }) }

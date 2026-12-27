@@ -7,6 +7,7 @@ use super::{Answer, Call, bad, count, list, short, text};
 use crate::Trouble;
 
 const FILES: usize = 100;
+const WITH_KEYS: usize = 10;
 const LINES: usize = 120;
 const CHANGED_LINES: usize = 40;
 const LINE_LIMIT: usize = 200;
@@ -57,10 +58,26 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
     }
     let mut answer = call.ask("configs", with)?;
     let found = list(&mut answer, "files");
+    let mut settings = list(&mut answer, "settings");
+    let same_keys = list(&mut answer, "sameKeys");
+    let lines = settings.len() + answer["moreSettings"].as_u64().unwrap_or(0) as usize;
+    if !same_keys.is_empty() {
+        settings.truncate(WITH_KEYS);
+    }
     let shown: Vec<&Value> = found.iter().take(FILES).map(|file| &file["file"]).collect();
     let more = answer["more"].as_u64().unwrap_or(0) as usize + found.len() - shown.len();
     let next = if more > 0 {
         Some("Narrow it down with search.")
+    } else if !same_keys.is_empty() {
+        Some(
+            "same_keys are bound to the same key, which is only a problem if both work at the same moment. Ask the user which one to change.",
+        )
+    } else if settings.is_empty() && !found.is_empty() {
+        None
+    } else if !settings.is_empty() {
+        Some(
+            "Change one with file and edits. The mod may name it differently: compare with the menu of the game.",
+        )
     } else if found.is_empty()
         && call
             .text("search")
@@ -74,11 +91,20 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
     };
     Ok(Answer {
         say: format!(
-            "{} of {}.",
+            "{} of {}{}.",
             count(found.len(), "config file"),
-            text(&instance, "name")
+            text(&instance, "name"),
+            if settings.is_empty() {
+                String::new()
+            } else {
+                format!(", {} inside", count(lines, "line"))
+            }
         ),
         data: json!({
+            "settings": settings,
+            "more_settings": (lines > settings.len()).then(|| lines - settings.len()),
+            "files_not_searched": answer["notSearched"].as_u64().filter(|files| *files > 0),
+            "same_keys": same_keys,
             "files": shown,
             "more": (more > 0).then_some(more),
             "next": next,

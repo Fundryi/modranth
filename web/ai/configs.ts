@@ -1,7 +1,7 @@
 import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeOptions, changeText, list, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
+import { changeOptions, changeText, decodeFile, list, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
 import { jsonError } from './json.ts'
 import { ensureFree, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
@@ -14,6 +14,12 @@ interface Edit {
 }
 
 type Wish = { edits: Edit[] } | { text: string } | { remove: true }
+
+interface Setting {
+  file: string
+  line: number
+  text: string
+}
 
 interface Line {
   line: number
@@ -34,6 +40,12 @@ const MOST_FOLDERS = 400
 const MOST_LINES = 200
 const LONGEST_LINE = 400
 const LISTS_AT_ONCE = 8
+const MOST_SETTINGS = 40
+const MOST_SEARCHED = 2 * 1024 * 1024
+const SEARCH_MS = 8000
+const SHOWN_SETTING = 200
+const ABOUT_KEYS = /key|bind|control|hotkey/i
+const KEY = /^key_((?!key\.debug\.)[^:]+):(key\.(?!keyboard\.unknown\b).+|-?[1-9]\d*(?::.+)?)$/
 const PRIVATE = 'This would touch or show something private that was replaced before you saw it. Change other lines. This one only the user can change.'
 
 function readPath(args: Args): string {
@@ -66,6 +78,41 @@ async function listFiles(app: App, id: string) {
     folders = inside
   }
   return found.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+const squeeze = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+async function findSettings(app: App, id: string, files: Awaited<ReturnType<typeof listFiles>>, search: string) {
+  const wanted = squeeze(search)
+  const fits = (text: string) => squeeze(text).includes(wanted)
+  const found: Setting[] = []
+  const open = files.filter(({ path }) => SETTINGS.test(path) && !CODE.test(path)).sort((a, b) => Number(b.path === OPTIONS) - Number(a.path === OPTIONS) || Number(fits(b.path)) - Number(fits(a.path)) || (a.size ?? 0) - (b.size ?? 0))
+  const until = Date.now() + SEARCH_MS
+  let left = MOST_SEARCHED
+  let skipped = 0
+  while (open.length && found.length < MOST_SETTINGS && Date.now() < until) {
+    const some = open.splice(0, LISTS_AT_ONCE).filter(({ size }) => {
+      const isSmall = (size ?? 0) <= Math.min(left, MOST_KEPT)
+      if (isSmall) left -= size ?? 0
+      else skipped++
+      return isSmall
+    })
+    const texts = await Promise.all(some.map(async ({ path }) => ({ path, text: await decodeFile(app, id, path).catch(() => null) })))
+    for (const { path, text } of texts) {
+      if (text === null) skipped++
+      else if (fits(text)) found.push(...hide(path, text, text).replace(BOM, '').split(/\r?\n/).flatMap((line, i) => (fits(line) ? [{ file: path, line: i + 1, text: line.trim().slice(0, SHOWN_SETTING) }] : [])))
+    }
+  }
+  return { settings: found.slice(0, MOST_SETTINGS), moreSettings: Math.max(found.length - MOST_SETTINGS, 0), notSearched: skipped + open.length }
+}
+
+async function sameKeys(app: App, id: string) {
+  const uses = new Map<string, string[]>()
+  for (const line of ((await decodeFile(app, id, OPTIONS).catch(() => null)) ?? '').split(/\r?\n/)) {
+    const [, name, key] = line.match(KEY) ?? []
+    if (name && key) uses.set(key, [...(uses.get(key) ?? []), name])
+  }
+  return [...uses].flatMap(([key, names]) => (names.length > 1 ? [{ key, names }] : []))
 }
 
 function readWish({ edits, text, remove }: Args): Wish {
@@ -133,9 +180,12 @@ export const configHands = (app: App): Record<string, Hand> => ({
   async configs(args) {
     const { id } = await readInstance(app, args)
     const search = typeof args.search === 'string' ? args.search.toLowerCase() : ''
-    const found = (await listFiles(app, id)).filter(({ path }) => path.toLowerCase().includes(search))
+    const all = await listFiles(app, id)
+    const inside = squeeze(search) ? await findSettings(app, id, all, search) : {}
+    const same = ABOUT_KEYS.test(search) ? await sameKeys(app, id) : []
+    const found = all.filter(({ path }) => path.toLowerCase().includes(search))
     const more = found.length - MOST_FILES
-    return { files: found.slice(0, MOST_FILES).map(({ path, size, modified }) => ({ file: path, size: size ?? null, at: isoOf(modified) })), ...(more > 0 && { more }) }
+    return { files: found.slice(0, MOST_FILES).map(({ path, size, modified }) => ({ file: path, size: size ?? null, at: isoOf(modified) })), ...(more > 0 && { more }), ...inside, ...(same.length && { sameKeys: same }) }
   },
   async config(args) {
     const instance = await readInstance(app, args)
