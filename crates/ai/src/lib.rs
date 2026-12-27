@@ -19,6 +19,9 @@ pub trait Host: Send + Sync {
     fn version(&self) -> &'static str;
     fn look(&self) -> Look;
     fn open_app(&self) -> Result<(), String>;
+    fn needs_repair(&self) -> bool {
+        false
+    }
 }
 
 pub struct Look {

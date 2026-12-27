@@ -36,6 +36,8 @@ const MOST_TEXT = 4000
 const MOST_CHANGELOG = 2000
 const MOST_RELEASES = 20
 
+const clip = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most)}…` : text)
+
 const plain = (markdown: string): string =>
   markdown
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -86,7 +88,7 @@ export const searchHands = (app: App): Record<string, Hand> => ({
       const id = textOf(args, 'version')
       const one = (await app.api().publicApi.getMany<Version>('/v2/versions?include_changelog=true', [id]))[0]
       if (!one) throw new Refusal('NOT_FOUND', `There is no version with the id "${id}".`)
-      return { version: one.id, project: one.project_id, number: one.version_number, at: one.date_published, channel: one.version_type, changelog: plain(one.changelog ?? '').slice(0, MOST_CHANGELOG) }
+      return { version: one.id, project: one.project_id, number: one.version_number, at: one.date_published, channel: one.version_type, changelog: clip(plain(one.changelog ?? ''), MOST_CHANGELOG) }
     }
     const { publicApi } = app.api()
     const { minecraft, loader } = await readTarget(app, args)
@@ -95,13 +97,14 @@ export const searchHands = (app: App): Record<string, Hand> => ({
     const loaders = loader ? loadersOf(kindOf(project), loader) : null
     const fits = (version: Version) => (!minecraft || version.game_versions.includes(minecraft)) && (!loaders || version.loaders.some((one) => loaders.includes(one)))
     const lists = Object.entries({ game_versions: minecraft && [minecraft], loaders }).flatMap(([name, list]) => (list ? [`${name}=${encodeURIComponent(JSON.stringify(list))}&`] : []))
-    const found = (await publicApi.get<Version[]>(`/v2/project/${project.id}/version?${lists.join('')}include_changelog=false`))
+    const fitting = (await publicApi.get<Version[]>(`/v2/project/${project.id}/version?${lists.join('')}include_changelog=false`))
       .filter(fits)
       .sort((a, b) => b.date_published.localeCompare(a.date_published))
-      .slice(0, MOST)
+    const found = fitting.slice(0, MOST)
     const needed = [...new Set(found.flatMap((version) => (version.dependencies ?? []).flatMap((need) => need.project_id ?? [])))]
     const names = new Map((needed.length ? await publicApi.getMany<Project>('/v2/projects', needed) : []).map(({ id, title }) => [id, title]))
     return {
+      found: fitting.length,
       versions: found.map((version) => ({
         version: version.id,
         number: version.version_number,
@@ -124,7 +127,7 @@ export const searchHands = (app: App): Record<string, Hand> => ({
       type: kindOf(page),
       author,
       about: page.description,
-      text: plain(page.body ?? '').slice(0, MOST_TEXT),
+      text: clip(plain(page.body ?? ''), MOST_TEXT),
       downloads: page.downloads,
       updated: page.updated,
       minecraft: page.game_versions.filter((version) => /^\d+(?:\.\d+)+$/.test(version)).sort((a, b) => compareVersions(b, a)).slice(0, MOST_VERSIONS),
