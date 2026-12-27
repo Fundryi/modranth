@@ -40,6 +40,26 @@
     "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
   },
   {
+    "id": "java-crash",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "ClassFormatError: Incompatible magic value [0-9]+ in class file (?P<class>(?:java|javax|jdk|sun)/[^ \\n]+)"
+    ],
+    "what": "Java itself is damaged: its part {class} cannot be read.",
+    "fix": "Install Java again and choose it in the settings of the instance, under Java and memory."
+  },
+  {
+    "id": "broken-mod-file",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "ClassFormatError: Incompatible magic value [0-9]+ in class file (?P<class>[^ \\n]+)"
+    ],
+    "what": "The file with the code {class}[ of {mod2}] is damaged.",
+    "fix": "Download [{mod2}|the mod it belongs to] again."
+  },
+  {
     "id": "java-too-new",
     "kind": "refused",
     "sure": "high",

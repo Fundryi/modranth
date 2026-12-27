@@ -171,6 +171,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     let given = given(&evidence.instance);
     let mut causes: Vec<(Place, Cause)> = Vec::new();
     let mut open: Vec<(&Pattern, Vec<Hit>)> = found;
+    let died_in_java = run.texts.iter().any(|text| text.kind == Kind::Java);
     while !open.is_empty() {
         let id = open[0].0.entry.id.clone();
         let weight = open[0].0.entry.kind;
@@ -179,7 +180,12 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .partition(|(pattern, _)| pattern.entry.id == id && pattern.entry.kind == weight);
         open = rest;
         let place = causes.len() + 1;
-        causes.push(cause(same, &given, has_report, place));
+        let mut found = cause(same, &given, has_report, place);
+        if died_in_java && weight == Weight::Refused && found.0.1 {
+            found.0 = (Weight::Failed, true, Reverse(Sure::Low), place);
+            found.1.sure = Sure::Low;
+        }
+        causes.push(found);
     }
     let named_by_log = causes.iter().any(|((weight, outside, sure, _), cause)| {
         *weight == Weight::Refused
@@ -198,7 +204,24 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         let others = causes.iter().any(|((weight, outside, ..), other)| {
             *weight == Weight::Failed && !outside && !other.mods.is_empty()
         });
-        if !known {
+        let ticking = causes
+            .iter_mut()
+            .find(|((_, outside, ..), other)| !outside && other.id.starts_with("ticking-"));
+        if !known
+            && cause.sure > Sure::Low
+            && cause.id == "mod-crashed"
+            && let Some((_, ticking)) = ticking
+        {
+            let names = joined(cause.mods.iter().map(|named| named.name.as_str()));
+            ticking.what = format!("{} The code that failed belongs to {names}.", ticking.what);
+            ticking.fix = format!(
+                "{} If the world still crashes, go back to a backup of the world.",
+                cause.fix
+            );
+            ticking.noticed_in = std::mem::replace(&mut ticking.mods, cause.mods);
+            ticking.proof.extend(cause.proof);
+            ticking.proof.truncate(3);
+        } else if !known {
             let fits = cause.id != "mods-do-not-fit";
             let place = if others && fits { causes.len() + 1 } else { 0 };
             causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
@@ -225,6 +248,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     });
     causes.truncate(MOST_CAUSES);
     if let Some((_, cause)) = causes.first_mut() {
+        trace::lacking(&run.texts, &who, cause);
         trace::native(&run.texts, &who, cause);
     }
     for (_, cause) in causes.iter_mut().skip(1) {

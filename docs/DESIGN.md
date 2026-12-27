@@ -314,9 +314,13 @@ The search by halves uses the stored search of the crash finder, so both can nev
 3. **The stack trace** (`trace.rs`), when no line named the mod for certain:
    - A mixin error names the mod that wanted to change the game.
    - An error that only says that something was never set up (`Could not initialize class`, a registry that is frozen or lacks an entry, a config that was not loaded, an empty field of the mod's own object) shows where the game broke, not why. It blames no mod. The mod stands in `noticed_in`, and the reader looks for the first error before it in the logs of the same run and for mods the loader marked with `ERROR`.
+   - If the loader says which mod did not load, the error behind that says what is missing: a class or method, and the mod it belongs to. When the mod files show that no installed mod has it, the answer is that a mod is missing.
+   - A file of a mod that cannot be read (`mod:path/file.json` in the message) leads to the mod that brings the file, not to the library that reads it.
    - Otherwise it is the mod whose code ran. A missing class or method has two sides, the mod that asks and the mod that should have it; which of the two is too old, the log cannot say. A library leads to the mod that used it. If only code of the game itself failed, up to three mods that change that part are named, never as sure.
 
 **Whose code it is** comes from the mod files (`mod_files.rs`). The page gives the folder of the instance to the brain, which reads the table of contents of every mod file that is switched on in `mods`, and the small files for the loader in it, also in libraries packed into a mod: ids, packages, mixin files, what it depends on. It only reads, follows no links, skips broken files and stops after two seconds. Without the files, or for a class that is in none of them, the name of the package is compared with the names of the mods; with the files such a guess counts as unsure. The folder can hold the name of the user, so it never gets into an answer or an error.
+
+A block or a being in the world that crashes the game is where it happened. If the code that failed belongs to another mod, that mod is named, and the mod of the block stands in `noticed_in`. When Java wrote a report of its own, an earlier refusal of the loader in the log does not count as the reason.
 
 **What changed.** When there is no cause or only an unsure one, `changed_since` names up to five mod files that are newer than the start of the last run that reached the menu or a world, by the older logs of the instance. It is never called the cause.
 

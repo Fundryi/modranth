@@ -272,6 +272,41 @@ java.lang.NoClassDefFoundError: Could not initialize class net.example.indium.Pa
 }
 
 #[test]
+fn a_mod_that_cannot_load_says_what_is_missing() {
+    let entry = |missing: &str| {
+        let log = format!(
+            "java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by 'lanterntweaks' at 'net.example.lanterntweaks.Start'!
+\tat net.fabricmc.loader.impl.FabricLoaderImpl.invokeEntrypoints(FabricLoaderImpl.java:401)
+\tSuppressed: java.lang.NoClassDefFoundError: net/example/sodium/Other
+\t\tat net.example.indium.Start.run(Start.java:3)
+Caused by: java.lang.{missing}
+\tat net.example.lanterntweaks.Start.run(Start.java:3)
+"
+        );
+        explained(vec![launcher(&log, "exit code: 1")])
+    };
+    for (missing, id, files) in [
+        (
+            "NoSuchMethodError: 'net.example.indium.Paint net.example.mosslib.Moss.grow(int)'",
+            "mods-do-not-fit",
+            vec!["mods/lanterntweaks-2.0.jar", "mods/moss_lib-fabric-1.4.jar"],
+        ),
+        (
+            "NoClassDefFoundError: net/minecraft/class_1",
+            "mods-do-not-fit",
+            vec!["mods/lanterntweaks-2.0.jar"],
+        ),
+        (
+            "NoClassDefFoundError: net/example/lanterntweaks/Own",
+            "mod-crashed",
+            vec!["mods/lanterntweaks-2.0.jar"],
+        ),
+    ] {
+        assert_eq!(blamed(&entry(missing)), [(id, files)], "{missing}");
+    }
+}
+
+#[test]
 fn code_belongs_to_the_mod_whose_file_holds_it() {
     let home = std::env::temp_dir().join(format!("modranth-mod-files-{}", std::process::id()));
     fs::create_dir_all(home.join("mods")).expect("folder");
@@ -317,6 +352,11 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
     };
     for (trace, sure, blamed) in [
         (
+            "java.lang.NoClassDefFoundError: io/absent/api/Lamp\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)",
+            Sure::Medium,
+            vec!["lanterntweaks"],
+        ),
+        (
             "java.lang.RuntimeException: x\n\tat com.example.glow.Glow.on(Glow.java:1)",
             Sure::Medium,
             vec!["lanterntweaks"],
@@ -340,6 +380,7 @@ fn code_belongs_to_the_mod_whose_file_holds_it() {
         let cause = &explain(&evidence).causes[0];
         let names: Vec<&str> = cause.mods.iter().map(|named| named.name.as_str()).collect();
         assert_eq!((cause.sure, names), (sure, blamed), "{trace}");
+        assert_eq!(cause.id == "missing-mod", trace.contains("absent"));
     }
 }
 

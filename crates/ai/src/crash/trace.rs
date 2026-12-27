@@ -126,6 +126,7 @@ struct Parts {
     changer: Regex,
     config: Regex,
     note: Regex,
+    file: Regex,
 }
 
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
@@ -136,6 +137,7 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
         marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
         note: Regex::new(r"pl:mixin:A(?:PP)?:([^:,}]+\.json5?):[^ ,}]+(?: from mod ([A-Za-z0-9_-]+))?").ok()?,
+        file: Regex::new(r"\b([a-z][a-z0-9_-]+):([a-z0-9_./-]+/[a-z0-9_.-]+\.(?:json|png|ogg|nbt|fsh|vsh|mcmeta))\b").ok()?,
         changer: Regex::new(r"\bfrom mod ([A-Za-z0-9_-]+)").ok()?,
         config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?)\b").ok()?,
     })
@@ -200,6 +202,9 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
             earlier(texts, text, block, &victim, who)
                 .unwrap_or_else(|| broke_here(victim, vec![text.proof(error_at), text.proof(*at)])),
         );
+    }
+    if !missing && let Some(cause) = file_of_a_mod(text, blocks, blamed.as_ref(), who) {
+        return Some(cause);
     }
     let outer = || {
         let outer = blocks.iter().find(|block| !block.frames.is_empty())?;
@@ -322,6 +327,38 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
         needs: Vec::new(),
         fix,
         proof,
+    })
+}
+
+fn file_of_a_mod(
+    text: &Text,
+    blocks: &[Block],
+    reader: Option<&(Owner, usize, bool)>,
+    who: &Who,
+) -> Option<Cause> {
+    let parts = PARTS.as_ref()?;
+    let (block, id, path) = blocks.iter().find_map(|block| {
+        let file = parts.file.captures(block.head)?;
+        Some((block, file.get(1)?.as_str(), file.get(2)?.as_str()))
+    })?;
+    let named = who.named(None, Some(id), None)?;
+    let reader = reader.map(|(owner, ..)| owner.named());
+    if reader.as_ref() == Some(&named) {
+        return None;
+    }
+    let name = &named.name;
+    Some(Cause {
+        id: "mod-crashed".to_owned(),
+        what: format!(
+            "The game crashed while it was reading {}, a file of {name}.",
+            short(path, 100)
+        ),
+        sure: Sure::Medium,
+        fix: format!("Update {name} or turn it off."),
+        mods: vec![named],
+        noticed_in: reader.into_iter().collect(),
+        needs: Vec::new(),
+        proof: vec![text.proof(block.at)],
     })
 }
 
@@ -665,9 +702,12 @@ fn broke_here(named: Named, proof: Vec<Proof>) -> Cause {
 fn follows(block: &Block) -> bool {
     let head = block.head;
     let own_field_is_empty = || {
-        head.split_once("because \"").is_some_and(|(_, field)| {
+        head.split_once("because ").is_some_and(|(_, field)| {
+            let field = field.trim_start_matches('"');
             let field = field.split('"').next().unwrap_or_default();
-            field.starts_with("this.") || (field.contains('.') && of_a_class(field))
+            field.starts_with("this.")
+                || of_the_same_mod(head, block)
+                || (field.contains('.') && of_a_class(field))
         }) && block
             .frames
             .iter()
@@ -680,6 +720,17 @@ fn follows(block: &Block) -> bool {
         || (kind(head) == "NullPointerException" && own_field_is_empty())
 }
 
+fn of_the_same_mod(head: &str, block: &Block) -> bool {
+    let Some((_, getter)) = head.split_once("because the return value of \"") else {
+        return false;
+    };
+    let mut frames = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
+    let first = |class: &str| package(class);
+    frames
+        .next()
+        .is_some_and(|class| class.contains(".<clinit>") && first(class) == first(getter))
+}
+
 fn of_a_class(field: &str) -> bool {
     field
         .rsplit_once('.')
@@ -689,6 +740,101 @@ fn of_a_class(field: &str) -> bool {
 
 fn class_of(frame: &str) -> Option<&str> {
     frame.split('(').next()?.rsplit('/').next()
+}
+
+pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
+    let crashed = cause.id == "mod-crashed" && cause.sure == Sure::High;
+    if cause.mods.is_empty() || !(crashed || cause.id == "mods-do-not-fit") {
+        return;
+    }
+    let Some(proof) = cause.proof.first() else {
+        return;
+    };
+    let Some(text) = texts.iter().find(|text| text.name == proof.file) else {
+        return;
+    };
+    let before = text.body.split_inclusive('\n').take(proof.line - 1);
+    let at = before.map(str::len).sum();
+    let report = (text.kind == Kind::Crash).then_some(0);
+    let found = [Some(at), report].into_iter().flatten().find_map(|at| {
+        let blocks = blocks(text, at);
+        let depth = |block: &Block| {
+            let line = &text.body[block.at..];
+            line.len() - line.trim_start_matches([' ', '\t']).len()
+        };
+        let first = blocks.first().map(depth)?;
+        let mut main: Vec<&Block> = blocks
+            .iter()
+            .filter(|block| !block.suppressed && depth(block) == first)
+            .collect();
+        if main.len() < 2 {
+            main = blocks.iter().collect();
+        }
+        let root = main.iter().rev().find(|block| is_missing(block.head))?;
+        let whole = ["NoClassDefFoundError", "ClassNotFoundException"].contains(&kind(root.head));
+        Some((lost(root.head)?.to_owned(), whole, text.proof(root.at)))
+    });
+    let Some((lost, whole, proof)) = found else {
+        return;
+    };
+    let names = joined(cause.mods.iter().map(|named| named.name.as_str()));
+    let class = lost.replace('/', ".");
+    let said = cause.proof.first().map_or("", |proof| proof.text.as_str());
+    if said.contains(&format!("{}.", package(&class))) {
+        return;
+    }
+    if whole && !of_the_game(&class) && who.has_nothing_of(&class) {
+        cause.id = "missing-mod".to_owned();
+        cause.what = format!(
+            "{names} needs {}, which is in none of the installed mods.",
+            short(&class, 100)
+        );
+        cause.fix = format!("Install the mod that this code belongs to, or turn off {names}.");
+        cause.proof.truncate(1);
+        cause.proof.push(proof);
+        return;
+    }
+    let other = who.by_class(&class).filter(|_| !of_the_game(&class));
+    if !crashed
+        || other
+            .as_ref()
+            .is_some_and(|other| cause.mods.contains(other))
+    {
+        return;
+    }
+    let mut what = short(&class, 100);
+    if cause.mods.len() > 1 {
+        what = format!("at least for one of them {what}");
+    }
+    let of_minecraft = ["net.minecraft.", "com.mojang."]
+        .iter()
+        .any(|game| class.starts_with(game));
+    (cause.what, cause.fix) = match &other {
+        _ if of_minecraft => (
+            format!("{names} could not load: {what} is not there in this version of the game."),
+            format!("Install a version of {names} for this version of the game, or turn it off."),
+        ),
+        Some(other) => (
+            format!(
+                "{names} could not load: {what}, a part of {}, is not there; one of them is too old or too new.",
+                other.name
+            ),
+            format!(
+                "Install versions of {names} and {} that fit together.",
+                other.name
+            ),
+        ),
+        None => (
+            format!(
+                "{names} could not load: {what} is not there; what this needs is missing or has another version."
+            ),
+            format!("Install what {names} builds on in a version that fits, or turn it off."),
+        ),
+    };
+    cause.id = "mods-do-not-fit".to_owned();
+    cause.mods.extend(other);
+    cause.proof.truncate(1);
+    cause.proof.push(proof);
 }
 
 pub fn native(texts: &[Text], who: &Who, cause: &mut Cause) {
@@ -781,10 +927,11 @@ fn owner(frame: &str, who: &Who) -> Option<(Owner, bool)> {
             .map(|part| part.as_str())
     };
     let by_id = |id| who.named(None, Some(id), None);
-    if let Some(named) = group(&parts.module)
-        .and_then(by_id)
-        .or_else(|| group(&parts.handler).and_then(by_id))
-    {
+    if parts.mixin.is_match(frame) {
+        let id = group(&parts.handler).filter(|id| !part_of_fabric_api(id))?;
+        return by_id(id).map(|named| (Owner::Mod(named), true));
+    }
+    if let Some(named) = group(&parts.module).and_then(by_id) {
         return Some((Owner::Mod(named), true));
     }
     let class = class_of(frame)?;
@@ -832,8 +979,18 @@ fn package(class: &str) -> String {
 
 fn lost(error: &str) -> Option<&str> {
     let (_, lost) = error.split_once(": ")?;
-    lost.trim_matches('\'')
-        .split([' ', '('])
+    let lost = lost.trim_matches('\'');
+    let method = lost
+        .split_once('(')
+        .filter(|_| kind(error) == "NoSuchMethodError");
+    let owner = method
+        .and_then(|(method, _)| method.rsplit(' ').next())
+        .and_then(|method| method.rsplit_once('.'));
+    if let Some((class, _)) = owner {
+        return Some(class);
+    }
+    lost.split([' ', '('])
+        .map(|word| word.trim_matches(['\'', ':', ',']))
         .find(|word| word.contains('.') || word.contains('/'))
 }
 

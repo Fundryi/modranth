@@ -74,6 +74,7 @@ struct Files {
     inside: HashMap<String, BTreeSet<usize>>,
     configs: HashMap<String, BTreeSet<usize>>,
     depends: HashMap<usize, BTreeSet<String>>,
+    complete: bool,
 }
 
 struct Known {
@@ -117,7 +118,8 @@ impl Who {
                 }
             })
             .collect();
-        let files = Files::new(files, &mut known);
+        let mut files = Files::new(files, &mut known);
+        files.complete = files.has_all(mods);
         let listed = known.len();
         for (text, table) in texts
             .iter()
@@ -235,6 +237,10 @@ impl Who {
             .collect()
     }
 
+    pub fn has_nothing_of(&self, class: &str) -> bool {
+        self.files.complete && self.owners(class).is_empty()
+    }
+
     pub fn has_files(&self) -> bool {
         !self.files.own.is_empty()
     }
@@ -265,7 +271,8 @@ impl Who {
             return None;
         }
         let own = |part: &String| part.len() > 2 && !COMMON.contains(&part.as_str());
-        let own = || parts.iter().skip(1).filter(|part| own(part));
+        let country = usize::from(parts.first().is_some_and(|first| first.len() < 5));
+        let own = || parts.iter().skip(country).filter(|part| own(part));
         own()
             .find_map(|part| self.known.iter().find(|entry| entry.keys.contains(part)))
             .or_else(|| {
@@ -300,6 +307,17 @@ impl Who {
 }
 
 impl Files {
+    fn has_all(&self, mods: &[Mod]) -> bool {
+        let is_mod = |entry: &Mod| {
+            entry.enabled && entry.file.starts_with("mods/") && entry.file.ends_with(".jar")
+        };
+        !self.own.is_empty()
+            && mods
+                .iter()
+                .enumerate()
+                .all(|(at, entry)| !is_mod(entry) || self.depends.contains_key(&at))
+    }
+
     fn new(files: &[ModFile], known: &mut Vec<Known>) -> Self {
         let mut table = Self::default();
         for file in files {
@@ -386,7 +404,9 @@ pub fn is_code_of(package: &str, named: &Named) -> bool {
     let name = key(&named.name);
     package
         .split('.')
-        .skip(1)
+        .enumerate()
+        .filter(|(at, part)| *at > 0 || part.len() > 4)
+        .map(|(_, part)| part)
         .filter(|part| !COMMON.contains(part))
         .any(|part| key(part) == name)
 }
