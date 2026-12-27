@@ -82,5 +82,15 @@
     ],
     "what": "The system refused to write a file; most often the disk is full.",
     "fix": "Make room on the disk with the instance and start again. If there is room, look at the message of the error."
+  },
+  {
+    "id": "out-of-memory",
+    "kind": "failed",
+    "sure": "medium",
+    "find": [
+      "java\\.lang\\.OutOfMemoryError(?:: (?P<said>(?:[^O\\n]|O[^u\\n])[^\\n]*))?$"
+    ],
+    "what": "The game ran out of memory[ ({said})][; the instance may use {memory} MiB].",
+    "fix": "In the settings of the instance, under Java and memory, give it more memory. If it comes back at the same place, turn shader packs off and look for a mod whose memory only grows."
   }
 ]

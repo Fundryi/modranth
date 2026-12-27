@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -62,6 +63,7 @@ pub struct Hit {
     pub in_last: bool,
     pub survived: bool,
     pub follows: bool,
+    pub noticed_in: Vec<Named>,
 }
 
 pub type Values = HashMap<String, String>;
@@ -185,6 +187,12 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
         }
         values.insert("need".to_owned(), joined(needs.iter().map(Need::readable)));
     }
+    if let Some(turn) = turn(&values) {
+        values.insert("turn".to_owned(), turn.to_owned());
+    }
+    if let Some(class) = values.get_mut("class") {
+        *class = class.replace('/', ".");
+    }
     if let Some(java) = values
         .get("classfile")
         .and_then(|class| class.parse::<u32>().ok())
@@ -211,6 +219,31 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
         in_last: false,
         survived: false,
         follows: false,
+        noticed_in: Vec::new(),
+    }
+}
+
+fn turn(values: &Values) -> Option<&'static str> {
+    let numbers = |name: &str| -> Option<Vec<u32>> {
+        let mut parts = values
+            .get(name)?
+            .split(|letter: char| !(letter.is_ascii_digit() || letter == '.'));
+        let version = parts.find(|part| {
+            part.contains('.') && part.starts_with(|first: char| first.is_ascii_digit())
+        })?;
+        Some(
+            version
+                .split('.')
+                .filter_map(|part| part.parse().ok())
+                .collect(),
+        )
+    };
+    let (wanted, found) = (numbers("version")?, numbers("found")?);
+    let length = wanted.len().min(found.len());
+    match found[..length].cmp(&wanted[..length]) {
+        Ordering::Greater => Some("an older"),
+        Ordering::Less => Some("a newer"),
+        Ordering::Equal => None,
     }
 }
 
@@ -265,12 +298,14 @@ pub fn fill(template: &str, values: &Values) -> String {
         rest = rest.get(close + 1..).unwrap_or_default();
     }
     out.push_str(&put(rest, values).unwrap_or_else(|text| text));
-    if template
-        .trim_start_matches(['[', '{'])
-        .split(['}', '|'])
-        .next()
-        .is_some_and(|name| values.contains_key(name))
-    {
+    let first = template.trim_start_matches('[').split(']').next();
+    let mut names = first.unwrap_or_default().split('|');
+    if names.any(|name| {
+        let name = name
+            .strip_prefix('{')
+            .and_then(|name| name.split('}').next());
+        name.is_some_and(|name| values.contains_key(name))
+    }) {
         return out;
     }
     let mut letters = out.chars();
@@ -338,13 +373,14 @@ impl Need {
 mod tests {
     use super::*;
 
-    const GIVEN: [&str; 6] = [
+    const GIVEN: [&str; 7] = [
         "minecraft",
         "loader",
         "loader_version",
         "memory",
         "java",
         "java_needed",
+        "turn",
     ];
 
     #[test]
