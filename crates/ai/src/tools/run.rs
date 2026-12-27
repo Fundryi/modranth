@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::look::numbered;
-use super::place::{self, Place, TRIES_TO_JOIN, Tested, WATCHED, Way};
+use super::place::{self, Place, Tested, WATCHED, Way};
 use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
 use crate::Trouble;
 use crate::crash::{self, Evidence, Kind, files_of_run};
@@ -27,6 +27,9 @@ const MEMORY_SIGNS: [&str; 3] = [
     "GC overhead",
     "Failed to allocate memory",
 ];
+const CHAT: &str = "[CHAT]";
+const GAME_LOGGERS: [&str; 4] = ["net.minecraft", "minecraft", "com.mojang", "fml"];
+const SHORT_NAME: usize = 5;
 const BEHIND: &str = "Can't keep up!";
 const NO_REASON: &str = "Nothing shows why. The files of the game may be damaged: manage_instance do=repair, then launch again. The same again: tell the user that nothing shows why, and that a security program may block Java.";
 const APP_SAYS_WHY: &str = "The app says why. If files of the game are missing or damaged: manage_instance do=repair, then launch again. Otherwise tell the user the reason.";
@@ -52,9 +55,55 @@ static SIGNS: LazyLock<Vec<Sign>> =
     LazyLock::new(|| serde_json::from_str(include_str!("signs.json")).unwrap_or_default());
 
 pub fn shows(line: &str, goal: Goal) -> bool {
-    SIGNS
-        .iter()
-        .any(|sign| sign.reaches == goal && sign.line.iter().all(|part| line.contains(part)))
+    let Some(said) = game_says(line) else {
+        return false;
+    };
+    let begins = |sign: &str| {
+        said.split_once(sign).is_some_and(|(before, _)| {
+            before.is_empty() != sign.starts_with(' ') && !before.contains(": ")
+        })
+    };
+    SIGNS.iter().any(|sign| {
+        sign.reaches == goal
+            && sign.line.first().is_some_and(|first| begins(first))
+            && sign.line.iter().all(|part| said.contains(part))
+    })
+}
+
+pub fn game_says(line: &str) -> Option<&str> {
+    let mut rest = line.trim();
+    let mut head = Vec::new();
+    while let Some((group, after)) = rest.strip_prefix('[').and_then(|rest| rest.split_once(']')) {
+        head.push(group);
+        rest = after.trim_start();
+        if let Some(said) = rest.strip_prefix(": ") {
+            rest = said;
+            break;
+        }
+    }
+    if let Some((logger, said)) = rest
+        .strip_prefix('(')
+        .and_then(|rest| rest.split_once(") "))
+    {
+        head.push(logger);
+        rest = said;
+    }
+    let time = head.iter().position(|group| group.contains(':'));
+    let loggers = head.iter().skip(time.map_or(1, |time| time + 2));
+    let is_game = !head.is_empty()
+        && !line.contains(CHAT)
+        && loggers.into_iter().all(|logger| is_of_game(logger));
+    is_game.then_some(rest)
+}
+
+fn is_of_game(logger: &str) -> bool {
+    let name = logger.trim_end_matches(|one: char| one.is_ascii_uppercase());
+    let name = if name.ends_with('/') { name } else { logger }.trim_end_matches('/');
+    let is_short = name.len() <= SHORT_NAME && !name.contains(|one: char| one.is_ascii_uppercase());
+    is_short
+        || GAME_LOGGERS
+            .iter()
+            .any(|own| name.to_lowercase().starts_with(own))
 }
 
 pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
@@ -88,7 +137,7 @@ pub fn where_it_crashed(call: &Call, instance: &Value) -> Option<Place> {
 fn diagnose(
     call: &Call,
     instance: &Value,
-    tested: Option<Place>,
+    way: Option<&Way>,
 ) -> Result<(Option<Place>, Value), Trouble> {
     let is_searching = search_of(call, instance).is_some();
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
@@ -125,17 +174,15 @@ fn diagnose(
     add_what_the_app_knows(&mut data, &installed, &Pack::of(instance));
     data["instance"] = instance["name"].clone();
     if !diagnosis.crashed {
-        let (reached, seconds) = place::went(&evidence);
+        let way = place::went(&evidence);
         let ended_well = diagnosis
             .exit
             .as_ref()
             .is_some_and(|exit| exit.ends_with(": 0"));
-        let is_fine = place::last(instance).is_some_and(|place| {
-            match place::tested(Some(&place), reached, None, seconds) {
-                Tested::Yes | Tested::Unsure => true,
-                Tested::TooShort => ended_well && place.after().is_none(),
-                _ => false,
-            }
+        let is_fine = place::last(instance).is_some_and(|place| match way.tested(Some(&place)) {
+            Tested::Yes | Tested::Unsure => true,
+            Tested::TooShort => ended_well && place.after().is_none(),
+            _ => false,
         });
         if is_fine && !is_searching {
             place::forget(instance);
@@ -144,7 +191,7 @@ fn diagnose(
         return Ok((None, data));
     }
     let cause = diagnosis.causes.first().map(|cause| cause.id.to_string());
-    let place = place::learn(call, instance, &evidence, tested, cause, is_searching);
+    let place = place::learn(call, instance, &evidence, way, cause, is_searching);
     data["crashed_in"] = json!(place.name());
     data["next"] = json!(if unknown {
         let (file, lines) = last_errors(&evidence);
@@ -440,6 +487,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     };
     let instance = call.instance()?;
     let id = &instance["id"];
+    let mut first = None;
     if !call.flag("go_on") && (instance["running"] != true || goal != Goal::Menu) {
         (call.progress)("Starting the game");
         if instance["running"] != true {
@@ -451,6 +499,9 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 with[name] = json!(value);
             }
         }
+        let ran_at = call
+            .ask("watch", json!({"id": id, "from": 0, "wait": 0}))
+            .map_or(Value::Null, |before| before["at"].clone());
         match call.ask_in_time("start", with) {
             Ok(Some(answer)) if answer["started"] != true && answer["log"] == false => {
                 return Ok(never_began(text(&answer, "why")));
@@ -459,8 +510,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return ended(
                     call,
                     &instance,
-                    &Way::to(goal),
-                    Duration::ZERO,
+                    &Way::of(call),
                     None,
                     answer["why"].as_str(),
                 );
@@ -470,12 +520,13 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             }
             Ok(None) => {
                 let now = call.ask("watch", json!({"id": id, "from": 0, "wait": 0}))?;
-                if now["state"] == "ended" && now.get("log").is_none() {
+                if now["state"] == "ended" && now.get("log").is_none() && now["at"] == ran_at {
                     return Err(Trouble::new(
                         "LOST",
                         "The app was busy for too long, so the game was not started. Look with status, then try again.",
                     ));
                 }
+                first = Some(now);
             }
             _ => {}
         }
@@ -485,19 +536,20 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let mut last_line = String::new();
     let mut last_news = Instant::now();
     let mut menu: Option<Duration> = None;
-    let mut inside = Duration::ZERO;
     let mut looked = Instant::now();
-    let mut way = Way::to(goal);
+    let mut way = Way::of(call);
     let mut has_new_error = false;
-    let mut tries_to_join = false;
-    while call.begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)() {
+    while first.is_some() || (call.begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)()) {
         let left = ANSWER_LIMIT
             .saturating_sub(call.begin.elapsed())
             .min(NEWS_EVERY);
-        let mut answer = call.ask(
-            "watch",
-            json!({"id": id, "from": mark, "wait": left.as_secs().max(1)}),
-        )?;
+        let mut answer = match first.take() {
+            Some(answer) => answer,
+            None => call.ask(
+                "watch",
+                json!({"id": id, "from": mark, "wait": left.as_secs().max(1)}),
+            )?,
+        };
         if (call.is_cancelled)() {
             break;
         }
@@ -506,7 +558,6 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             .unwrap_or_default();
         looked = Instant::now();
         menu = menu.map(|before| before + watched);
-        let (was_inside, visits) = (way.inside().is_some(), way.visits());
         let new = list(&mut answer, "lines");
         mark = answer["from"].take();
         lines += new.len();
@@ -514,15 +565,9 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
             if shows(line, Goal::Menu) {
                 menu = menu.or(Some(Duration::ZERO));
             }
-            way.see(line);
-            tries_to_join |= goal == Goal::Server && line.contains(TRIES_TO_JOIN);
             has_new_error |= ERROR_SIGNS.iter().any(|sign| line.contains(sign));
         }
-        if way.visits() != visits {
-            inside = Duration::ZERO;
-        } else if was_inside && way.inside().is_some() {
-            inside += watched;
-        }
+        way.look(new.iter().filter_map(Value::as_str), watched);
         if let Some(line) = new.last().and_then(Value::as_str) {
             last_news = Instant::now();
             last_line = short(line, LAST_LINE_LIMIT);
@@ -550,16 +595,16 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                     return Ok(never_began(why));
                 }
                 sleep(LAST_LINES_WRITTEN);
-                return ended(call, &instance, &way, inside, reached, why.as_deref());
+                return ended(call, &instance, &way, reached, why.as_deref());
             }
-            _ if way.inside().is_some() && inside >= SIGN_HOLDS => {
-                return settled(call, &instance, &way, inside.as_secs());
+            _ if way.inside().is_some() && way.watched() >= SIGN_HOLDS => {
+                return settled(call, &instance, &way);
             }
             _ if goal == Goal::Menu
                 && way.inside().is_none()
                 && menu.is_some_and(|menu| menu >= SIGN_HOLDS) =>
             {
-                return settled(call, &instance, &way, 0);
+                return settled(call, &instance, &way);
             }
             "running" if way.inside().is_none() && last_news.elapsed() >= QUIET => {
                 let (state, say) = if way.been().is_some() {
@@ -567,7 +612,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                         "running",
                         "The player was in the world or on the server and left it again before the test was over.",
                     )
-                } else if tries_to_join {
+                } else if way.joins() {
                     (
                         "not_joined",
                         "The game tried to join the server, but there is no sign that it got in. The server may be offline or may have turned the player away.",
@@ -612,11 +657,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
 }
 
 fn never_began(why: &str) -> Answer {
-    let next = if why.to_lowercase().contains("java") {
-        "Java is missing for this instance: manage_instance do=install_java, then start again."
-    } else {
-        "The game itself never ran, so there is no log of this start. Files of the game missing or damaged: manage_instance do=repair. Otherwise tell the user the reason."
-    };
+    let next = "The game itself never ran, so there is no log of this start. Only if the reason says that Java is missing: manage_instance do=install_java, once. Files of the game missing or damaged: manage_instance do=repair, once. Any other reason, or the same one again: tell the user the reason.";
     Answer {
         say: "The Modrinth App could not start the game.".to_owned(),
         data: json!({"state": "not_started", "why": short(why, 2 * LAST_LINE_LIMIT), "next": next}),
@@ -632,10 +673,11 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }
     data["state"] = json!("crashed");
     data["reached_menu"] = json!(false);
-    if let Some(search) = search {
-        data["next"] = json!(crash_in(&search, before.as_ref(), now.as_ref()));
-    }
     let stopped = call.ask_with_consent("stop", json!({"id": instance["id"]}));
+    if let Some(search) = search {
+        let next = crash_in(&search, before.as_ref(), now.as_ref(), stopped.is_err());
+        data["next"] = json!(next);
+    }
     let say = match stopped {
         Ok(_) => "The game did not start. Its error window is closed again.",
         Err(trouble) => {
@@ -649,11 +691,12 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }))
 }
 
-fn settled(call: &Call, instance: &Value, way: &Way, seconds: u64) -> Result<Answer, Trouble> {
+fn settled(call: &Call, instance: &Value, way: &Way) -> Result<Answer, Trouble> {
     let search = search_of(call, instance);
     let place = place::last(instance);
     let reached = way.inside().unwrap_or(Goal::Menu);
-    let tested = place::tested(place.as_ref(), reached, name_of(call, way), seconds);
+    let tested = way.tested(place.as_ref());
+    let seconds = way.seconds();
     let (state, mut say) = match reached {
         Goal::Menu => (
             "menu",
@@ -675,11 +718,7 @@ fn settled(call: &Call, instance: &Value, way: &Way, seconds: u64) -> Result<Ans
         _ if reached == Goal::Menu => say.push_str(" More is not tested."),
         _ => {}
     }
-    let next = what_now(place.as_ref(), tested, search.as_ref(), true, seconds);
-    let mut data = json!({"state": state, "next": next});
-    if tested == Tested::Yes && search.is_none() {
-        place::forget(instance);
-    }
+    let mut data = json!({"state": state});
     let goes_on = search.is_some() && tested == Tested::TooShort;
     if call.flag("close") && !goes_on && !(call.is_cancelled)() {
         match call.ask_with_consent("stop", json!({"id": instance["id"]})) {
@@ -692,13 +731,20 @@ fn settled(call: &Call, instance: &Value, way: &Way, seconds: u64) -> Result<Ans
     } else {
         say.push_str(" It stays open.");
     }
+    let is_open = data["closed"] != true;
+    data["next"] = json!(what_now(
+        place.as_ref(),
+        tested,
+        search.as_ref(),
+        is_open,
+        way
+    ));
+    if search.is_some() {
+        place::tried(instance, way);
+    } else if matches!(tested, Tested::Yes | Tested::Unsure) {
+        place::forget(instance);
+    }
     Ok(Answer { say, data })
-}
-
-fn name_of<'a>(call: &'a Call, way: &Way) -> Option<&'a str> {
-    call.text("world")
-        .or(call.text("server"))
-        .filter(|_| way.visits() <= 1)
 }
 
 fn what_now(
@@ -706,7 +752,7 @@ fn what_now(
     tested: Tested,
     search: Option<&Value>,
     is_open: bool,
-    seconds: u64,
+    way: &Way,
 ) -> Option<String> {
     let there = |place: &Place| format!("Test it with {}.{}", place.test(), place.untested());
     let Some(search) = search else {
@@ -721,33 +767,39 @@ fn what_now(
         return Some(NOT_SWITCHED.to_owned());
     }
     match (tested, place) {
-        (Tested::Yes, _) => Some(report_it("worked")),
-        (Tested::Unknown, _) | (_, None) => Some(
-            "A search is going on. Where and how late it crashed is not known here: bisect_crash step=\"worked\" only if this test went there for that long, else test it there.".to_owned(),
-        ),
+        (Tested::Yes, _) => Some(report_it("worked", is_open)),
+        (Tested::Unknown, _) | (_, None) => Some(format!(
+            "A search is going on. Where and how late it crashed is not known here: {}bisect_crash step=\"worked\" only if this test went there for that long, else test it there.",
+            close_first(is_open)
+        )),
         (Tested::Elsewhere, Some(place)) => {
             Some(format!("This round is not decided yet. {}", there(place)))
         }
-        (Tested::TooShort, Some(place)) => Some(place.play_on(is_open, seconds)),
+        (Tested::TooShort, Some(place)) => Some(place.play_on(is_open, way)),
         (Tested::Unsure, Some(place)) => Some(format!(
-            "A search is going on. {} If it was one: bisect_crash step=\"worked\". Else {}.",
+            "A search is going on. {} If it was one: {}bisect_crash step=\"worked\". Else {}.",
             place.only_the_same(),
+            close_first(is_open),
             place.test()
         )),
     }
 }
 
-fn crash_in(search: &Value, before: Option<&Place>, now: Option<&Place>) -> String {
+fn crash_in(search: &Value, before: Option<&Place>, now: Option<&Place>, is_open: bool) -> String {
     if is_unfinished(search) {
         return NOT_SWITCHED.to_owned();
     }
     match (before, now) {
-        (Some(before), Some(now)) if before.is_same_crash(now) => report_it("crashed"),
-        (None, _) => "A search is going on. Where it crashed at first is not known here: bisect_crash step=\"crashed\" only if this is the crash you search.".to_owned(),
+        (Some(before), Some(now)) if before.is_same_crash(now) => report_it("crashed", is_open),
+        (None, _) => format!(
+            "A search is going on. Where it crashed at first is not known here: {}bisect_crash step=\"crashed\" only if this is the crash you search.",
+            close_first(is_open)
+        ),
         (Some(before), now) => format!(
-            "A search is going on, but this may be another crash. The one you search: {}. This one: {}. The same one, for example in a copy of that world: bisect_crash step=\"crashed\". Another one: this round stays open, tell the user what happened and test the round again. Ask the user if you do not know.",
+            "A search is going on, but this may be another crash. The one you search: {}. This one: {}. The same one, for example in a copy of that world: {}bisect_crash step=\"crashed\". Another one: this round stays open, tell the user what happened and test the round again. Ask the user if you do not know.",
             before.crash(),
-            now.map_or_else(|| "nothing shows where".to_owned(), Place::crash)
+            now.map_or_else(|| "nothing shows where".to_owned(), Place::crash),
+            close_first(is_open)
         ),
     }
 }
@@ -758,8 +810,19 @@ fn is_unfinished(search: &Value) -> bool {
     search["state"] == "unfinished"
 }
 
-fn report_it(step: &str) -> String {
-    format!("A search is going on: bisect_crash step=\"{step}\".")
+fn close_first(is_open: bool) -> &'static str {
+    if is_open {
+        "ask the user to close the game, then "
+    } else {
+        ""
+    }
+}
+
+fn report_it(step: &str, is_open: bool) -> String {
+    format!(
+        "A search is going on: {}bisect_crash step=\"{step}\".",
+        close_first(is_open)
+    )
 }
 
 fn search_of(call: &Call, instance: &Value) -> Option<Value> {
@@ -775,25 +838,13 @@ fn ended(
     call: &Call,
     instance: &Value,
     way: &Way,
-    inside: Duration,
     reached: Option<&str>,
     why: Option<&str>,
 ) -> Result<Answer, Trouble> {
-    let (world, server) = (call.text("world"), call.text("server"));
-    let after = way.been().map_or(Some(0), |_| way.seconds());
-    let there = match (world, server) {
-        _ if reached.is_none() => None,
-        (Some(world), _) => Some(Place::tested_at(Goal::World, world, after)),
-        (_, Some(server)) => Some(Place::tested_at(
-            Goal::Server,
-            server,
-            way.been().and(after),
-        )),
-        _ => None,
-    };
     let search = search_of(call, instance);
     let before = place::last(instance);
-    let (now, mut data) = diagnose(call, instance, there)?;
+    let (now, mut data) = diagnose(call, instance, Some(way))?;
+    let is_asked = call.text("world").or(call.text("server")).is_some();
     let found = now.is_some();
     data["lag"] = Value::Null;
     let crashed = found || why.is_some();
@@ -807,7 +858,7 @@ fn ended(
         (false, Some("in_game")) => {
             "The game was closed in the world or on the server, without a crash."
         }
-        (false, Some(_)) if world.or(server).is_some() => {
+        (false, Some(_)) if is_asked => {
             "The game was closed without a crash, but it did not get into the world or to the server."
         }
         (false, Some(_)) => "The game was closed without a crash.",
@@ -821,20 +872,31 @@ fn ended(
         });
     }
     if crashed {
-        if let Some(search) = search {
-            data["next"] = json!(crash_in(&search, before.as_ref(), now.as_ref()));
+        if let Some(search) = &search {
+            data["next"] = json!(crash_in(search, before.as_ref(), now.as_ref(), false));
         }
     } else if reached.is_some() {
-        let seconds = way.played().max(inside.as_secs());
-        let been = way.been().unwrap_or(Goal::Menu);
-        let tested = place::tested(before.as_ref(), been, name_of(call, way), seconds);
         data["next"] = json!(what_now(
             before.as_ref(),
-            tested,
+            way.tested(before.as_ref()),
             search.as_ref(),
             false,
-            seconds
+            way
         ));
+    } else if let Some(search) = &search {
+        data["next"] = json!(if is_unfinished(search) {
+            NOT_SWITCHED.to_owned()
+        } else {
+            format!(
+                "A search is going on, and this start shows nothing, so this round is not decided. Test it again: {}. The same again: tell the user, bisect_crash step=\"stop\" puts all mods back.",
+                before
+                    .as_ref()
+                    .map_or_else(place::test_unknown, Place::test)
+            )
+        });
+    }
+    if search.is_some() {
+        place::tried(instance, way);
     }
     Ok(Answer {
         say: say.to_owned(),

@@ -131,7 +131,7 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
     match step {
         "start" => with["place"] = json!(run::where_it_crashed(call, &instance)),
         "crashed" | "worked" => {
-            with["place"] = json!(place::last(&instance));
+            with["place"] = json!(place::confirmed(&instance));
             if let Some(turn) = place::turn(&instance) {
                 with["turn"] = json!(turn);
             }
