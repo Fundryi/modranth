@@ -255,7 +255,7 @@ The AI helper is off until you switch it on:
 
 **The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
-**What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them. It does not recognize a password or key that you typed into the settings of a mod.
+**What leaves your computer.** Modranth uploads nothing. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
 An AI can be wrong, and so can the crash reader: in a test with 38 crashes it had never seen, it named the right cause first in 30. Before you play a world you care about with changed mods, make a backup of it.
 
