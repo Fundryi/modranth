@@ -8,7 +8,7 @@ What changed for people who use Modranth, newest version first.
 
 - **Find a setting by its name.** Your AI finds "render distance" or "auto jump" in the settings files, and sees which keys are bound twice.
 - **Ask about stutter.** Your AI looks at memory, render distance, frame limit and lag, and asks you what you see before it changes anything.
-- **A copy before a modpack update.** Before an AI updates or repairs a modpack, the app copies the whole instance. You can delete the copy later.
+- **A copy before a modpack update.** Before an AI updates or repairs a modpack, the app copies the instance. You can delete the copy later.
 
 ### Better
 
