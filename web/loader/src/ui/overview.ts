@@ -221,7 +221,7 @@ export function createOverview(doc: Document, { actions, features, groups, pictu
       setChosen(buttons, buttons[at])
       for (const tile of tiles) if (tile.value === 'none') colourAppTile(tile, theme !== 'none')
       themesOff.hidden = module?.on !== false
-      setText(helperText, ai?.on ? aiStrings.isOn : aiStrings.find)
+      setText(helperText, !ai?.on ? aiStrings.find : ai.asks ? aiStrings.isOn : aiStrings.isOnSkips)
       setText(helperLink, ai?.on ? aiStrings.settings : aiStrings.setUp)
 
       const running = named.flatMap((id) => model.modules.find((m) => m.id === id && m.run.kind === 'active' && m.on) ?? [])

@@ -64,11 +64,11 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     chosen,
   ])
 
-  const asks = switchButton(doc, strings.asks, (on) => {
-    ai.setAsks(on)
-    setSwitch(asks, ai.asks)
+  const skip = switchButton(doc, strings.skip, (on) => {
+    ai.setAsks(!on)
+    setSwitch(skip, !ai.asks)
   })
-  const asking = line(strings.asks, strings.asksText, asks)
+  const skipping = line(strings.skip, strings.skipText, skip)
 
   const changes = el(doc, 'div')
   const change = ({ instance, name, count }: Change) => {
@@ -91,16 +91,16 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     const root = changes.getRootNode() as Partial<DocumentOrShadowRoot>
     const inside = changes.contains(root.activeElement ?? null)
     setSwitch(toggle, ai.on)
-    setSwitch(asks, ai.asks)
-    connect.hidden = asking.hidden = changes.hidden = !ai.on
+    setSwitch(skip, !ai.asks)
+    connect.hidden = skipping.hidden = changes.hidden = !ai.on
     changes.replaceChildren(...ai.changes().map(change))
-    if (inside) (changes.querySelector('button') ?? asks).focus()
+    if (inside) (changes.querySelector('button') ?? skip).focus()
   }
   draw()
   forget()
   forget = ai.onChange(draw)
 
-  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, asking, changes])
+  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, skipping, changes])
   part.id = AI_PART
   return part
 }

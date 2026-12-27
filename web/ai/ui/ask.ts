@@ -37,7 +37,7 @@ export function createAsk(win: Window): AskUser {
   let said: HTMLElement | null = null
   let next = 0
 
-  const show = (id: string, name: string | null): Question => {
+  const show = (id: string, title: string, text: string): Question => {
     const question: Question = { answer: null, waiting: [] }
     if (!host || !stack || !said || !host.element.isConnected) {
       host = createHost(doc, 'ask', CSS)
@@ -49,7 +49,6 @@ export function createAsk(win: Window): AskUser {
     const box = stack
     const before = focused(doc)
     const number = next++
-    const title = name === null ? strings.questionModranth : strings.question({ name })
     const answer = (consent: Consent) => () => {
       const inside = card.contains(host?.root.activeElement ?? null)
       card.remove()
@@ -65,7 +64,7 @@ export function createAsk(win: Window): AskUser {
     const card = el(doc, 'section', { class: 'ask fade', attrs: { role: 'alertdialog', tabindex: '-1', 'aria-labelledby': `ask-${number}`, 'aria-describedby': `ask-text-${number}` } }, [
       el(doc, 'p', { class: 'from', text: `Modranth: ${strings.title}` }),
       el(doc, 'h2', { text: title, attrs: { id: `ask-${number}` } }),
-      el(doc, 'p', { text: name === null ? strings.questionModranthText : strings.questionText, attrs: { id: `ask-text-${number}` } }),
+      el(doc, 'p', { text, attrs: { id: `ask-text-${number}` } }),
       el(doc, 'div', { class: 'actions' }, [
         el(doc, 'button', { class: 'btn', text: strings.allow, attrs: { type: 'button' }, onClick: answer('yes') }),
         el(doc, 'button', { class: 'btn', text: strings.deny, attrs: { type: 'button' }, onClick: answer('no') }),
@@ -78,7 +77,7 @@ export function createAsk(win: Window): AskUser {
   }
 
   return (about) => {
-    const { id, name } = typeof about === 'string' ? { id: about, name: null } : about
+    const id = typeof about === 'string' ? about : about.id
     const known = open.get(id)
     if (known?.answer) {
       open.delete(id)
@@ -87,7 +86,9 @@ export function createAsk(win: Window): AskUser {
     let question = known
     if (!question) {
       try {
-        question = show(id, name)
+        question = about === 'new' ? show(id, strings.questionNew, strings.questionNewText)
+          : about === 'modranth' ? show(id, strings.questionModranth, strings.questionModranthText)
+          : show(id, strings.question({ name: about.name }), strings.questionText)
       } catch {
         return Promise.resolve('no')
       }
