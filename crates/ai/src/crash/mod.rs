@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::mod_files::{ModFiles, Newer};
 use mods::{Foreign, Who};
-use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined};
+use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;
 use run::{End, Run, STOPPED};
 pub use trace::SIGNS_OF_A_CRASH;
@@ -370,7 +370,7 @@ fn name_the_damaged(cause: &mut Cause, damaged: &[Named]) {
     if damaged.is_empty() {
         return;
     }
-    let names = joined(damaged.iter().map(|named| named.name.as_str()));
+    let names = names_of(damaged);
     cause.mods = damaged.to_vec();
     cause.what = format!("{} In the folder, {names} is empty or cut off.", cause.what);
     cause.fix = format!("Remove {names} and install it again.");
@@ -404,13 +404,13 @@ fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
     {
         code.mods.clone_from(&ticking.noticed_in);
         code.sure = Sure::Medium;
-        let names = joined(code.mods.iter().map(|named| named.name.as_str()));
+        let names = names_of(&code.mods);
         code.fix = format!("Update {names} or turn it off.");
     }
     ticking.what = if code.mods.is_empty() {
         format!("{} {}", ticking.what, code.what)
     } else {
-        let names = joined(code.mods.iter().map(|named| named.name.as_str()));
+        let names = names_of(&code.mods);
         format!("{} The code that failed belongs to {names}.", ticking.what)
     };
     ticking.fix = format!(
@@ -438,7 +438,7 @@ fn for_another_loader(cause: &mut Cause, who: &Who) {
     let Some(Foreign { made_for, runs, .. }) = found.first() else {
         return;
     };
-    let names = joined(found.iter().map(|one| one.named.name.as_str()));
+    let names = names_of(found.iter().map(|one| &one.named));
     let what = cause.what.replace(", which is not installed", "");
     let replace = format!("Replace {names} by its version for {runs}.");
     cause.what = format!(
@@ -465,7 +465,7 @@ fn turned_off(cause: &mut Cause, who: &Who) {
         cause.mods.drain(..).partition(|named| who.is_off(named));
     cause.mods = on;
     if !off.is_empty() {
-        let names = joined(off.iter().map(|named| named.name.as_str()));
+        let names = names_of(&off);
         cause.what = format!("{} By now {names} is turned off.", cause.what);
         cause.noticed_in.extend(off);
         if cause.mods.is_empty() {
@@ -484,7 +484,7 @@ fn turned_off(cause: &mut Cause, who: &Who) {
         })
         .collect();
     if !known.is_empty() {
-        let names = joined(known.iter().map(|named| named.name.as_str()));
+        let names = names_of(&known);
         cause.what = format!("{} {names} is installed, but turned off.", cause.what);
         cause.fix = format!(
             "Turn {names} on again, in the version that is asked for. {}",
@@ -585,7 +585,7 @@ fn cause(
         sentences.push(format!("And {more} more like this."));
     }
     if !victims.is_empty() {
-        let names = joined(victims.iter().map(|named| named.name.as_str()));
+        let names = names_of(&victims);
         sentences.push(format!("{names} broke only after that."));
     }
     cause.noticed_in = victims;

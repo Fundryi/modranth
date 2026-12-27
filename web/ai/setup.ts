@@ -1,6 +1,6 @@
 import { fittingVersions } from '../modules/shared/add.ts'
 import { loadVersions, type Version } from '../modules/shared/content.ts'
-import { Refusal, type Args, type Hand } from './api.ts'
+import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch, ensureNotSearching } from './bisect.ts'
 import { refusalOf } from './commands.ts'
@@ -321,11 +321,11 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
     async pack(args) {
       const project = await readProject(app, textOf(args, 'project'))
       if (!project) throw new Refusal('NOT_FOUND', 'There is no such project on Modrinth.')
-      if (project.project_type !== 'modpack') throw new Refusal('BAD_REQUEST', `"${project.title}" is not a modpack.`)
+      if (project.project_type !== 'modpack') throw new Refusal('BAD_REQUEST', `${quoted(project.title)} is not a modpack.`)
       const name = readName(args.name ?? cutName(project.title))
       const all = [...(await app.api().publicApi.get<Version[]>(`/v2/project/${project.id}/version?include_changelog=false`))].sort((a, b) => b.date_published.localeCompare(a.date_published))
       const version = args.version ? all.find(({ id }) => id === args.version) : (all.find((one) => one.version_type === 'release') ?? all[0])
-      if (!version) throw new Refusal('NOT_FOUND', `"${project.title}" has no such version.`)
+      if (!version) throw new Refusal('NOT_FOUND', `${quoted(project.title)} has no such version.`)
       const location = { type: 'fromVersionId', project_id: project.id, version_id: version.id, title: name, icon_url: project.icon_url ?? null }
       const memory = await readMemory(args)
       return makeNew(args, name, () => app.change<Job>('createPack', { location, postInstallEdit: null }, args), memory)
@@ -446,7 +446,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       }
       const now = await look()
       if (now.installed || args.install !== true) return now
-      if (instance.java_path) throw new Refusal('REFUSED', `"${instance.name}" has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. Only the user can change it, in the settings of the instance, under Java and memory.`)
+      if (instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. Only the user can change it, in the settings of the instance, under Java and memory.`)
       if (STOPS.includes(refusalOf(failedJavas.get(needs)).code)) failedJavas.delete(needs)
       if (!javas.has(needs)) {
         await app.consent.allow(instance, args)

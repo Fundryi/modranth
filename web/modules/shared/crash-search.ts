@@ -2,6 +2,7 @@ import type { Item } from './content.ts'
 
 export interface Mod {
   file: string
+  hash?: string | null
   project: string | null
   title: string
   on: boolean
@@ -13,6 +14,7 @@ export interface Search {
   crashed: number[]
   suspects: number[]
   on: number[]
+  out?: number[]
   round: number
   worked: boolean
   crashes?: number
@@ -42,7 +44,7 @@ export function holdSwitches(instance: string): (() => void) | null {
   return () => switching.delete(instance)
 }
 
-type Listed = Pick<Item, 'file_name' | 'enabled' | 'project' | 'project_type'>
+type Listed = Pick<Item, 'file_name' | 'enabled' | 'project' | 'project_type'> & { hash?: string | null }
 
 export function asSearch(stored: Search | null): Search | null {
   if (![stored?.mods, stored?.suspects, stored?.on, stored?.crashed].every(Array.isArray) || !stored) return null
@@ -61,6 +63,17 @@ const without = (all: number[], some: Iterable<number>) => {
 const ROUNDS_BEFORE_ALL_OFF = 2
 
 const started = (search: Search) => search.mods.flatMap((mod, i) => (mod.on ? [i] : []))
+
+const turnedOff = (search: Search): Set<number> => new Set([...(search.out ?? started(search)), ...without(started(search), search.on)])
+
+export const switched = (search: Search): Search => ({ ...search, out: [] })
+
+function withoutUsersOff(search: Search, there: Map<number, Listed>): Search {
+  const off = turnedOff(search)
+  const users = new Set(search.on.filter((i) => there.get(i)?.enabled === false && !off.has(i)))
+  const others = (all: number[]) => without(all, users)
+  return users.size ? { ...search, mods: search.mods.map((mod, i) => (users.has(i) ? { ...mod, on: false } : mod)), crashed: others(search.crashed), suspects: others(search.suspects), on: others(search.on) } : search
+}
 
 function withNeeds(mods: Mod[], from: Iterable<number>): Set<number> {
   const all = new Set(from)
@@ -100,6 +113,7 @@ function next(search: Search): Search {
 export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) => boolean, staysOn: T[] = []): Search {
   const mods = items.map((item) => ({
     file: fileOf(item),
+    ...(item.hash && { hash: item.hash }),
     project: item.project?.id ?? null,
     title: item.project?.title ?? fileOf(item),
     on: item.enabled,
@@ -108,15 +122,16 @@ export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) =
   const all = mods.flatMap((mod, i) => (mod.on ? [i] : []))
   const kept = withNeeds(mods, all.filter((i) => staysOn.some((item) => needs(item, items[i] as T))))
   const pack = packOf([...items.filter((item) => item.enabled), ...staysOn])
-  return next({ mods, crashed: all, suspects: without(all, kept), on: all, round: 0, worked: false, pack, end: null, back: null })
+  return next({ mods, crashed: all, suspects: without(all, kept), on: all, out: [], round: 0, worked: false, pack, end: null, back: null })
 }
 
-export function answer(before: Search, crashes: boolean, items: Listed[]): Search {
-  const there = find(before, items)
+export function answer(asked: Search, crashes: boolean, items: Listed[]): Search {
+  const there = find(asked, items)
+  const before = withoutUsersOff(asked, there)
   const own = new Set(started(before).map((i) => there.get(i)))
   const pack = packOf(items.filter((item) => isMod(item) && (item.enabled || own.has(item))))
   const isNew = before.pack !== pack
-  const search = { ...before, pack, changed: before.changed || isNew }
+  const search = { ...before, out: [...turnedOff(before)], pack, changed: before.changed || isNew }
   const present = (all: number[]) => all.filter((i) => there.has(i))
   if (search.check) {
     const now = { ...search, crashed: present(search.crashed), suspects: present(search.suspects) }
@@ -145,7 +160,9 @@ export function find<T extends Listed>(search: Search, all: T[]): Map<number, T>
   }
   const found = new Map<number, T>()
   search.mods.forEach((mod, i) => {
-    const item = files.get(mod.file) ?? (mod.project ? renamedOf(mod.project) : undefined)
+    const same = files.get(mod.file)
+    const isOther = !!mod.hash && !!same?.hash && mod.hash !== same.hash && (!mod.project || mod.project !== same.project?.id)
+    const item = (isOther ? undefined : same) ?? (mod.project ? renamedOf(mod.project) : undefined)
     if (item) found.set(i, item)
   })
   return found
@@ -153,18 +170,20 @@ export function find<T extends Listed>(search: Search, all: T[]): Map<number, T>
 
 export function withoutSearch<T extends Listed>(search: Search | null, items: T[]): T[] {
   if (!search || search.isDone) return items
-  const known = new Map([...find(search, items)].map(([i, item]) => [item, search.mods[i]?.on]))
+  const off = turnedOff(search)
+  const known = new Map([...find(search, items)].flatMap(([i, item]) => (off.has(i) ? [[item, search.mods[i]?.on] as const] : [])))
   return items.map((item) => ({ ...item, enabled: known.get(item) ?? item.enabled }))
 }
 
 export function changes<T extends Listed>(search: Search, items: T[], there = find(search, items)): { on: T[]; off: T[] } {
   if (search.isDone) return { on: [], off: [] }
   const all = started(search)
+  const off = turnedOff(search)
   const on = new Set(search.back ? without(all, search.back) : search.on)
   const wrong = (wanted: boolean) =>
     all.flatMap((i) => {
       const item = there.get(i)
-      return item && on.has(i) === wanted && item.enabled !== wanted ? [item] : []
+      return item && on.has(i) === wanted && item.enabled !== wanted && (!wanted || off.has(i)) ? [item] : []
     })
   return { on: wrong(true), off: wrong(false) }
 }

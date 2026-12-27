@@ -1,7 +1,7 @@
 import { loadersOf } from '../modules/shared/add.ts'
 import { loaderName, loadVersions } from '../modules/shared/content.ts'
 import { clashes, LOADER_APIS, loadNeeds, otherPin } from '../modules/shared/needs.ts'
-import type { Hand } from './api.ts'
+import { quoted, type Hand } from './api.ts'
 import type { App } from './app.ts'
 import { nameOf, readInstance, readItems, versionOf, type Listed } from './instances.ts'
 import type { Project } from './plan.ts'
@@ -62,7 +62,7 @@ export const checkHands = (app: App): Record<string, Hand> => ({
       }),
     )
     const pinned = await loadVersions(app.api(), pins.map(({ pin }) => pin))
-    for (const { item, there, pin } of pins) wrong.push({ name: nameOf(there), file: there.file_path, why: `${nameOf(item)} asks for version ${pinned.get(pin)?.version_number ?? pin} of it on Modrinth, and this is ${versionOf(there) ?? 'another one'}. Leave it unless it causes a crash.` })
+    for (const { item, there, pin } of pins) wrong.push({ name: nameOf(there), file: there.file_path, why: `${quoted(nameOf(item))} asks for version ${pinned.get(pin)?.version_number ?? pin} of it on Modrinth, and this is ${versionOf(there) ?? 'another one'}. Leave it unless it causes a crash.` })
 
     const unnamed = [...absent.values()].filter(({ off }) => !off)
     const projects = new Map((unnamed.length ? await app.api().publicApi.getMany<Project>('/v2/projects', unnamed.map(({ project }) => project)) : []).map((project) => [project.id, project]))
@@ -75,11 +75,11 @@ export const checkHands = (app: App): Record<string, Hand> => ({
     const conflicts = new Map<string, { a: string; b: string; why: string }>()
     for (const [i, item] of known.entries()) {
       const twin = known.slice(i + 1).find((one) => one.project?.id === item.project?.id)
-      if (twin) conflicts.set(`twice ${item.project?.id}`, { a: item.file_path, b: twin.file_path, why: `${nameOf(item)} is there twice.` })
+      if (twin) conflicts.set(`twice ${item.project?.id}`, { a: item.file_path, b: twin.file_path, why: `${quoted(nameOf(item))} is there twice.` })
       for (const need of needsOf(item)) {
         const other = need.type === 'incompatible' && known.find((one) => one !== item && one.project?.id === need.project && clashes(needsOf(item), need.project, one.version?.id))
         const key = [item.project?.id, need.project].sort().join(' ')
-        if (other && !conflicts.has(key)) conflicts.set(key, { a: nameOf(item), b: nameOf(other), why: `${nameOf(item)} says that it does not work with ${nameOf(other)}.` })
+        if (other && !conflicts.has(key)) conflicts.set(key, { a: nameOf(item), b: nameOf(other), why: `${quoted(nameOf(item))} says that it does not work with ${quoted(nameOf(other))}.` })
       }
     }
 

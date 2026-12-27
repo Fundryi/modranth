@@ -7,6 +7,7 @@ use serde::Deserialize;
 use super::mods::{Who, part_of_fabric_api};
 use super::run::Text;
 use super::{Kind, Named, Need, Proof, Sure};
+use crate::tools::quoted;
 
 pub const FILES: [(&str, &str); 8] = [
     ("java", include_str!("patterns/java.json")),
@@ -156,7 +157,7 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
         });
         values.remove(key);
         if let Some(named) = named.filter(|named| !mods.contains(named)) {
-            values.insert(key.to_owned(), named.name.clone());
+            values.insert(key.to_owned(), quoted(&named.name));
             mods.push(named);
         }
     }
@@ -169,10 +170,7 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
             .filter_map(|file| who.named(None, None, Some(file)))
             .collect();
         mods = listed;
-        values.insert(
-            "mod".to_owned(),
-            joined(mods.iter().map(|named| named.name.as_str())),
-        );
+        values.insert("mod".to_owned(), names_of(&mods));
     }
 
     let needs = needs(found, &values);
@@ -183,7 +181,8 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
         if !is_hidden && needs.iter().all(|need| need.version.is_none()) {
             values.remove("version");
         }
-        values.insert("need".to_owned(), joined(needs.iter().map(Need::readable)));
+        let needed: Vec<String> = needs.iter().map(|need| quoted(need.readable())).collect();
+        values.insert("need".to_owned(), joined(needed.iter().map(String::as_str)));
     }
     if let Some(java) = values
         .get("classfile")
@@ -229,6 +228,11 @@ fn needs(found: &Captures, values: &Values) -> Vec<Need> {
     id.map(|id| Need::new(id, readable.filter(|name| *name != id), version))
         .into_iter()
         .collect()
+}
+
+pub fn names_of<'a>(mods: impl IntoIterator<Item = &'a Named>) -> String {
+    let names: Vec<String> = mods.into_iter().map(|named| quoted(&named.name)).collect();
+    joined(names.iter().map(String::as_str))
 }
 
 pub fn joined<'a>(parts: impl Iterator<Item = &'a str>) -> String {

@@ -2,7 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { allOff, allOn, answer, asSearch, begin, changes, CHECKS, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, roundsOf, searchKey, SEARCHES, type Mod, type Search } from '../../shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, CHECKS, dependents, find, holdSwitches, isSwitching, missing, othersWereOn, roundsFor, roundsOf, searchKey, SEARCHES, switched, type Mod, type Search } from '../../shared/crash-search.ts'
 import { allItems, loadNeeds } from '../../shared/needs.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, openWindow } from '../../shared/window.ts'
@@ -124,9 +124,13 @@ const content: StrategyHooks = {
       return scanned
     }
     const settle = () => {
-      if (!loaded?.search?.back || isSwitching(loaded.id)) return
+      if (!loaded?.search || isSwitching(loaded.id) || !(loaded.search.back || loaded.search.out?.length)) return
       const now = current()
       if (!now) return
+      if (!now.search.back) {
+        if (!scan(now).wrong) save(now.id, switched(now.search))
+        return
+      }
       const { wrong, gone } = scan(now)
       if (wrong || (gone.length && now.search.isDone)) return
       if (gone.length || (!save(now.id, null) && !now.search.isDone)) save(now.id, { ...now.search, isDone: true })

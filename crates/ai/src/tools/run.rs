@@ -111,9 +111,17 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
     let (crash, mut data) = diagnose(call, &instance, None)?;
     let crashed = crash.is_some();
     let running = instance["running"] == true;
+    if running {
+        data["running"] = json!(true);
+    }
     if !crashed {
+        let first = if running {
+            "The game runs right now: watch it with launch_and_watch go_on=true, or ask the user to close it before a change. "
+        } else {
+            ""
+        };
         data["next"] = json!(format!(
-            "It crashes: {}. It stutters or lags: ask whether only the picture hangs (then render distance, shaders, frame limit) or mobs and blocks too (then server_behind, memory), and change one thing at a time. A log without such lines proves nothing.",
+            "{first}It crashes: {}. It stutters or lags: ask whether only the picture hangs (then render distance, shaders, frame limit) or mobs and blocks too (then server_behind, memory), and change one thing at a time. A log without such lines proves nothing.",
             place::test_unknown()
         ));
         settings(call, &instance, &mut data);
@@ -843,7 +851,21 @@ fn ended(
 ) -> Result<Answer, Trouble> {
     let search = search_of(call, instance);
     let before = place::last(instance);
-    let (now, mut data) = diagnose(call, instance, Some(way))?;
+    let (now, mut data) = match diagnose(call, instance, Some(way)) {
+        Err(trouble) if call.begin.elapsed() >= ANSWER_LIMIT => {
+            return Ok(Answer {
+                say: "The game has ended, but the time for this call was over before its logs were read.".to_owned(),
+                data: json!({
+                    "state": "ended",
+                    "reached_menu": reached.is_some(),
+                    "why": why.map(|why| short(why, 2 * LAST_LINE_LIMIT)),
+                    "not_read": trouble.message,
+                    "next": "Call launch_and_watch again with the same inputs and go_on=true: it says how the game ended.",
+                }),
+            });
+        }
+        found => found?,
+    };
     let is_asked = call.text("world").or(call.text("server")).is_some();
     let found = now.is_some();
     data["lag"] = Value::Null;

@@ -27,6 +27,13 @@ export interface AskUser {
   end(): void
 }
 
+const LONGEST_NAME = 80
+
+export const quoted = (name: string): string => {
+  const plain = [...name.replace(/[\p{C}\s]+/gu, ' ').trim().replaceAll('"', "'")]
+  return `"${plain.length > LONGEST_NAME ? `${plain.slice(0, LONGEST_NAME - 1).join('').replace(/\S*$/, '')}…` : plain.join('')}"`
+}
+
 export class Refusal extends Error {
   code: string
 

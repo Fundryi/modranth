@@ -1,7 +1,7 @@
 import { OPTION_EVENT } from '../loader/src/api-impl.ts'
 import { addingNow } from '../modules/shared/add.ts'
 import { FINDER, holdSwitches, SEARCHES } from '../modules/shared/crash-search.ts'
-import { Refusal, type Args } from './api.ts'
+import { quoted, Refusal, type Args } from './api.ts'
 import { sleep, type App } from './app.ts'
 import { installingIds } from './jobs.ts'
 import { isLocked, nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
@@ -31,7 +31,7 @@ export function isAwaited(args: Args): boolean {
 
 export const timeLeft = ({ until }: Args, most: number): number => (until === Infinity ? until : typeof until === 'number' ? Math.min(Math.max(until - Date.now(), 0), most) : most)
 
-const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
+const isBusy = (name: string) => new Refusal('NOT_READY', `${quoted(name)} is being installed or changed right now. Try again when that is done.`)
 
 export function holdWhile(id: string, work: Promise<unknown>): void {
   const free = () => inUse.delete(id)
@@ -40,19 +40,19 @@ export function holdWhile(id: string, work: Promise<unknown>): void {
 }
 
 export function ensureNotInUse({ id, name }: AppInstance): void {
-  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying "${name}" or one of its worlds. Try again when that is done.`)
+  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying ${quoted(name)} or one of its worlds. Try again when that is done.`)
 }
 
 export async function ensureClosed(app: App, instance: AppInstance): Promise<void> {
   const { id, name } = instance
   ensureNotInUse(instance)
-  if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in "${name}" is starting. Close it first.`)
-  if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in "${name}" is running. Close it first.`)
+  if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is starting. Close it first.`)
+  if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is running. Close it first.`)
 }
 
 export async function ensureIdle(app: App, instance: AppInstance): Promise<void> {
   const { id, name } = instance
-  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked "${name}".`)
+  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked ${quoted(name)}.`)
   if (addingNow(id) || (await installingIds(app)).has(id)) throw isBusy(name)
   await ensureClosed(app, instance)
 }
@@ -86,7 +86,7 @@ export const toggle = (app: App, instance: AppInstance, item: Listed, on: boolea
 export async function holdMods<T>(app: App, instance: AppInstance, work: () => Promise<T>): Promise<T> {
   await showing.get(instance.id)
   const release = holdSwitches(instance.id)
-  if (!release) throw new Refusal('NOT_READY', `The user is switching mods of "${instance.name}" right now. Try again in a moment.`)
+  if (!release) throw new Refusal('NOT_READY', `The user is switching mods of ${quoted(instance.name)} right now. Try again in a moment.`)
   tellFinder(app)
   try {
     return await work()
@@ -114,4 +114,4 @@ async function showInApp(app: App, instance: AppInstance): Promise<void> {
   for (const until = Date.now() + SHOWN_MS; !shown() && Date.now() < until;) await sleep(app.win, 100)
 }
 
-export const listNames = (items: Listed[]): string => items.map(nameOf).join(', ')
+export const listNames = (items: Listed[]): string => items.map((item) => quoted(nameOf(item))).join(', ')

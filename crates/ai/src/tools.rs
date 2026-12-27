@@ -780,7 +780,7 @@ fn short(text: &str, limit: usize) -> String {
     }
 }
 
-fn quoted(name: &str) -> String {
+pub(crate) fn quoted(name: &str) -> String {
     let plain = name.replace(char::is_control, " ").replace('"', "'");
     let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     format!("\"{}\"", short(&line, NAME_LIMIT - 1))

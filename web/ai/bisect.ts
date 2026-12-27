@@ -1,4 +1,4 @@
-import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, FINDER, missing, roundsOf, searchKey, type Search } from '../modules/shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, FINDER, missing, roundsOf, searchKey, switched, type Search } from '../modules/shared/crash-search.ts'
 import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { keep, readStored, textOf, type App } from './app.ts'
@@ -71,7 +71,10 @@ async function carryOut(app: App, instance: AppInstance, plan: Search, items: Li
       if (!search.back || STOPS.includes(refusalOf(e).code)) throw e
     })
   }
-  if (!search.back) return search
+  if (!search.back) {
+    keep(app.store, FINDER, searchKey(instance.id), switched(search))
+    return search
+  }
   if (!isBack(search, await readItems(app, instance))) throw new Refusal('APP_ERROR', 'Not every mod is back on. Try "stop" again.')
   clear(app, instance.id, search)
   return search

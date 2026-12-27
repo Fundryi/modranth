@@ -1,4 +1,4 @@
-import { Refusal, type Args, type Hand } from './api.ts'
+import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { OPTIONS_QUEUE } from './files.ts'
@@ -99,8 +99,8 @@ export function gameHands(app: App): Record<string, Hand> {
   const readReady = async (args: Args): Promise<AppInstance> => {
     const instance = await readInstance(app, args)
     const { id, name } = instance
-    if ((await processesOf(id)).length) throw new Refusal('RUNNING', `"${name}" is running already.`)
-    if (!canStart(instance)) throw new Refusal('NOT_READY', `"${name}" cannot be started: it is being installed, or the app blocks it.`)
+    if ((await processesOf(id)).length) throw new Refusal('RUNNING', `${quoted(name)} is running already.`)
+    if (!canStart(instance)) throw new Refusal('NOT_READY', `${quoted(name)} cannot be started: it is being installed, or the app blocks it.`)
     return instance
   }
 
@@ -179,17 +179,17 @@ export function gameHands(app: App): Record<string, Hand> {
     },
     async stop(args) {
       const { id, name } = await readInstance(app, args)
-      if (app.starting.has(id)) throw new Refusal('NOT_READY', `"${name}" is still starting. Try again in a moment.`)
+      if (app.starting.has(id)) throw new Refusal('NOT_READY', `${quoted(name)} is still starting. Try again in a moment.`)
       const { uuid, by } = runs.get(id) ?? {}
       const isOpen = async () => (await processesOf(id)).some((process) => process.uuid === uuid)
-      if (!uuid || (!(await isOpen()) && (await processesOf(id)).length)) throw new Refusal('REFUSED', `The game in "${name}" was not started by an AI, so only the user can close it.`)
+      if (!uuid || (!(await isOpen()) && (await processesOf(id)).length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so only the user can close it.`)
       if (!(await isOpen())) return { stopped: true }
-      if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in "${name}", so only that one or the user can close it.`)
+      if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in ${quoted(name)}, so only that one or the user can close it.`)
       await app.consent.allow({ id, name }, args)
       return app.alone(id, async () => {
         if (await isOpen()) await app.change('kill', { uuid }, args)
         for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
-        if (await isOpen()) throw new Refusal('APP_ERROR', `The game in "${name}" did not close.`)
+        if (await isOpen()) throw new Refusal('APP_ERROR', `The game in ${quoted(name)} did not close.`)
         return { stopped: true }
       })
     },

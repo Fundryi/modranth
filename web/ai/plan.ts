@@ -1,7 +1,7 @@
 import { fittingVersions, loadersOf } from '../modules/shared/add.ts'
 import { loadVersions, type Item, type Version, type VersionFile } from '../modules/shared/content.ts'
 import { clashes, has, loadNeeds, otherPin, quiltOwn, standsFor, type Need } from '../modules/shared/needs.ts'
-import { Refusal } from './api.ts'
+import { quoted, Refusal } from './api.ts'
 import type { App } from './app.ts'
 import { list, type PackFile } from './files.ts'
 import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
@@ -63,6 +63,8 @@ const PACK_TYPES: Record<string, string> = { shaderpack: 'shader' }
 const NO_PROJECT: Omit<Project, 'id'> = { slug: '', title: '', description: '', project_type: 'mod' }
 const FOLDERS: Record<string, string> = { resourcepack: 'resourcepacks', shader: 'shaderpacks' }
 const SHADERS = 'shaderpacks/'
+const SHADER_MOD = /\b(?:iris|oculus|optifine|canvas)\b/i
+const NO_SHADER_MOD = 'It does nothing here until a mod for shaders is turned on, such as Iris, and Minecraft without a loader takes only OptiFine.'
 export const SHARED_PACKS = 'The app shares the resource packs of the user between his instances, so it would get into the others too. Only the user can add it.'
 export const NO_ANSWER = 'Modrinth does not answer, so it is not certain that the old file can be had again. Try again later.'
 
@@ -226,7 +228,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const known = await needsOf([version, ...others.flatMap((other) => other.version || [])])
     const says = (from: string, about: { project: string; version: string }) => clashes(known?.get(from) ?? [], about.project, about.version)
     const found = others.find((other) => says(version, other) || says(other.version, { project, version }))
-    return found ? `It does not work with ${found.name}, as one of the two declares on Modrinth. Turn ${found.name} off first or in the same list.` : null
+    return found ? `It does not work with ${quoted(found.name)}, as one of the two declares on Modrinth. Turn ${quoted(found.name)} off first or in the same list.` : null
   }
 
   const change = async (wish: Wish): Promise<string | null> => {
@@ -314,7 +316,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       const why = lockedWhy(instance, item, 'update')
       if (why) locked.set(why, [...(locked.get(why) ?? []), item])
     }
-    blocked.push(...[...locked].map(([why, some]) => ({ name: some.length > 3 ? `${some.length} files` : listNames(some), why })))
+    blocked.push(...[...locked].map(([why, some]) => ({ name: some.length > 3 ? `${some.length} files` : some.map(nameOf).join(', '), why })))
     return waiting.filter((item) => !lockedWhy(instance, item, 'update')).map((item) => ({ do: 'update', file: item.file_path }))
   }
 
@@ -365,7 +367,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
           const pin = planned[0] === project && otherPin(needs, project, planned[1].id)
           const need = steps.find((one) => one.do === 'add' && one.project === planned[0])
           needing(step, need)
-          if (pin) await askedFor(step, need?.name ?? project, pin, planned[1].version_number)
+          if (pin) await askedFor(step, quoted(need?.name ?? project), pin, planned[1].version_number)
           continue
         }
         const pin = otherPin(needs, project, undefined)
@@ -373,7 +375,7 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
         if (before) {
           before.pin ??= pin
           before.parents.push(step)
-          if (pin && before.pin !== pin) await askedFor(step, `the project "${project}"`, pin, `the one ${before.parents[0]?.name} asks for`)
+          if (pin && before.pin !== pin) await askedFor(step, `the project "${project}"`, pin, `the one ${quoted(before.parents[0]?.name ?? '')} asks for`)
           continue
         }
         const found = items.filter((item) => has(item, project))
@@ -384,13 +386,13 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
         }
         const there = found.find((item) => item.project?.id === project)
         const other = there && otherPin(needs, project, newer.get(there) ?? there.version?.id)
-        if (other) await askedFor(step, nameOf(there), other, newer.has(there) ? steps.find((one) => one.item === there)?.to : versionOf(there))
+        if (other) await askedFor(step, quoted(nameOf(there)), other, newer.has(there) ? steps.find((one) => one.item === there)?.to : versionOf(there))
         if (runs) needing(step, steps.find((one) => one.do === 'on' && !!one.item && found.includes(one.item)))
         if (!runs || found.some((item) => active(item) || will.has(item))) continue
         const off = found.find((item) => !lockedWhy(instance, item, 'on'))
         if (off) {
           will.set(off, true)
-          const on: Step = { do: 'on', name: nameOf(off), file: off.file_path, from: versionOf(off), to: versionOf(off), because: `${step.name} needs it.`, item: off }
+          const on: Step = { do: 'on', name: nameOf(off), file: off.file_path, from: versionOf(off), to: versionOf(off), because: `${quoted(step.name)} needs it.`, item: off }
           steps.push(on)
           needing(step, on)
           if (off.version) next.push({ version: off.version.id, step: on, update: false, runs: true })
@@ -416,13 +418,13 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
         const why = typeof version === 'string' ? version : ((await cannotCome(app, instance, kind(project))) ?? (await clashOf(project, version.id)))
         const found = why || typeof version === 'string' ? why : await placeFor(FOLDERS[kind(project)] ?? 'mods', version)
         if (typeof version === 'string' || typeof found !== 'object' || !found) {
-          const lost = `It needs ${name}. ${found}`
+          const lost = `It needs ${quoted(name)}. ${found}`
           missed.set(asked, lost)
           for (const parent of parents) failed.set(parent, lost)
           continue
         }
         coming.set(project, version)
-        const step: Step = { do: 'add', name, file: null, from: null, to: version.version_number, because: `${parents[0]?.name} needs it.`, project, version, ...found }
+        const step: Step = { do: 'add', name, file: null, from: null, to: version.version_number, because: `${quoted(parents[0]?.name ?? '')} needs it.`, project, version, ...found }
         steps.push(step)
         for (const parent of parents) needing(parent, step)
         next.push({ version: version.id, step, update: false, runs: true })
@@ -455,6 +457,8 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       if (users.length) step.because = [`Still turned on and will not start without it: ${listNames(users)}.`, step.because].filter(Boolean).join(' ')
     }
   }
+  const hasShaderMod = items.some((item) => active(item) && SHADER_MOD.test(nameOf(item))) || steps.some((step) => step.do === 'add' && SHADER_MOD.test(step.name))
+  if (!hasShaderMod) for (const step of steps) if (step.do === 'add' && step.place?.startsWith(SHADERS)) step.because = [NO_SHADER_MOD, step.because].filter(Boolean).join(' ')
   if (needsUnknown) for (const step of steps) step.because ??= 'Modrinth does not answer, so it is not known what needs what.'
   return { steps, blocked }
 }

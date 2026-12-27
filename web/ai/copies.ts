@@ -1,4 +1,4 @@
-import { Refusal, type Args } from './api.ts'
+import { quoted, Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { list, listInside } from './files.ts'
@@ -17,6 +17,12 @@ interface Copy {
   state: string | null
   at: number
   why: string | null
+}
+
+interface Aside {
+  id: string
+  path: string
+  bytes: number[]
 }
 
 interface Seen {
@@ -45,6 +51,8 @@ export const LONGEST_NAME = 100
 export const cutName = (name: string, most = LONGEST_NAME): string => name.slice(0, most).replace(/[\ud800-\udbff]$/, '')
 export const stillCopying = (copy: string) => ({ changes: [], blocked: [], applied: false, state: 'working', copy })
 const COPIES = 'kept.copies'
+const ASIDE = 'kept.aside'
+const LINKING = Symbol('linking')
 const FIRST = ['saves', 'config']
 const NOT_NEEDED = ['logs', 'crash-reports', 'backups']
 const APPS_OWN = /^(?:mods|resourcepacks|shaderpacks|datapacks)\/[^/]+\.(?:jar|zip)(?:\.disabled)?$/i
@@ -58,6 +66,7 @@ type Shared = (typeof SHARED)[number]
 const MOST_COMPARED = 20
 const LARGEST_COMPARED = 1024 * 1024
 const LOOK_MS = 1000
+const BRING_BACK_MS = 5000
 const LONGEST_WAIT_MS = 100 * 1000
 const MOST_NAMED = 5
 
@@ -98,19 +107,37 @@ async function inTheWay(app: App, { id }: AppInstance, { unlinked, hasLink }: Se
 
 const needsClick = (files: Shared[], isOn = false) => new Refusal('REFUSED', `The app cannot copy this instance: it shares ${files.map(({ name }) => name).join(', ')} between instances, and this one has a file of its own (${files.map(({ file }) => file).join(', ')}). Nothing was changed. The user can change that in the settings of the instance, under Syncing: switch ${files.map(({ click }) => `"${click}"`).join(', ')} ${isOn ? 'off and on again' : 'on'}.`)
 
+const readAside = (app: App): Aside | null => readStored<Aside>(app.store, MODULE, ASIDE)
+
+async function writeBack(app: App): Promise<void> {
+  const aside = readAside(app)
+  if (!aside) return
+  const { id, path, bytes } = aside
+  if ((await readInstance(app, { id }).then(() => true, (e) => refusalOf(e).code !== 'NOT_FOUND')) && !(await list(app, id, '')).some(({ name }) => name === path)) {
+    await app.change('writeFile', { instanceId: id, path, bytes, createOnly: true }, { until: Infinity })
+  }
+  keep(app.store, MODULE, ASIDE, null)
+}
+
 async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: Args): Promise<void> {
+  await writeBack(app)
   const readPlain = async () => {
     const top = await list(app, id, '')
     return files.filter(({ file }) => top.some(({ name, type }) => name === file && type === 'file'))
   }
   await app.change('linkShared', { instanceId: id }, args)
   for (const { file: path } of await readPlain()) {
-    const bytes = await app.call<number[]>('file', { instanceId: id, path })
-    await app.change('removeFile', { instanceId: id, path, recursive: false }, args)
+    if (!path) continue
+    const bytes = Array.from(await app.call<number[]>('file', { instanceId: id, path }))
+    if (!keep(app.store, MODULE, ASIDE, { id, path, bytes } satisfies Aside)) {
+      keep(app.store, MODULE, ASIDE, null)
+      throw new Refusal('APP_ERROR', `"${path}" cannot be kept while the app links it anew, so nothing was changed.`)
+    }
     try {
+      await app.change('removeFile', { instanceId: id, path, recursive: false }, args)
       await app.change('linkShared', { instanceId: id }, { until: Infinity })
     } finally {
-      if (!(await list(app, id, '')).some(({ name }) => name === path)) await app.change('writeFile', { instanceId: id, path, bytes, createOnly: true }, { until: Infinity })
+      await writeBack(app)
     }
   }
   const left = await readPlain()
@@ -169,6 +196,11 @@ export function keepCopies(app: App): Copies {
     return work
   }
 
+  const bringBack = async () => {
+    while (!isReady()) await sleep(app.win, LOOK_MS)
+    while (readAside(app)) await app.alone(LINKING, () => writeBack(app)).catch(() => sleep(app.win, BRING_BACK_MS))
+  }
+
   const ensureNoOwnFile = async (source: AppInstance, seen: Seen): Promise<Shared[]> => {
     const files = await inTheWay(app, source, seen)
     const own = files.filter(({ isOn }) => !isOn)
@@ -178,7 +210,7 @@ export function keepCopies(app: App): Copies {
 
   const make = async (source: AppInstance, name: string, memory: number | null, args: Args, seen: Seen, isKept: boolean) => {
     const files = await ensureNoOwnFile(source, seen)
-    if (files.length) await linkShared(app, source, files, args)
+    if (files.length) await app.alone(LINKING, () => linkShared(app, source, files, args)).finally(() => void bringBack())
     const copyWith = (icon: { path: null; config: null } | null) => app.change<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } }, args)
     const job = await copyWith(null).catch((e) => {
       if (!/instance icon/i.test(refusalOf(e).message)) throw e
@@ -224,6 +256,7 @@ export function keepCopies(app: App): Copies {
     return { seen, copy: null }
   }
 
+  void bringBack()
   for (const copy of read()) if (copy.job) void follow(copy)
 
   return {
@@ -251,13 +284,13 @@ export function keepCopies(app: App): Copies {
       const { seen, copy } = await prepare(source)
       if (copy) {
         const why = await setMemory(copy.id, copy.memory)
-        if (why) throw noWayBack(`The copy "${copy.name}" is not complete. ${why}`)
+        if (why) throw noWayBack(`The copy ${quoted(copy.name)} is not complete. ${why}`)
         return { name: copy.name, isDone: true }
       }
       if (isMade) {
         const made = read().find((one) => one.source === source.id && one.state)
-        if (made?.why) throw new Refusal('APP_ERROR', `The copy "${made.name}" did not work, so nothing was changed. ${made.why}`)
-        throw new Refusal('NOT_READY', `"${source.name}" was changed while the app copied it, so nothing was updated. Try again.`)
+        if (made?.why) throw new Refusal('APP_ERROR', `The copy ${quoted(made.name)} did not work, so nothing was changed. ${made.why}`)
+        throw new Refusal('NOT_READY', `${quoted(source.name)} was changed while the app copied it, so nothing was updated. Try again.`)
       }
       const names = new Set((await app.call<AppInstance[]>('instances')).map((one) => one.name.trim().toLowerCase()))
       const nameWith = (end: string) => `${cutName(source.name, LONGEST_NAME - end.length)}${end}`

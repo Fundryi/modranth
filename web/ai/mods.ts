@@ -1,5 +1,5 @@
 import { takePlace } from '../modules/shared/add.ts'
-import { Refusal, type Args, type Hand } from './api.ts'
+import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
@@ -53,7 +53,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       const there = wanted ? (now.some(isThere) ? now.findIndex(isThere) : now.findIndex((mod) => isSame(mod, wanted))) : isLeft ? -1 : null
       if (there === null || there >= 0) made.push({ ...show(step), file: there === null ? step.file : (after[there]?.file_path ?? step.file), to: there === null ? null : (now[there]?.version ?? null) })
       if (step.item && there !== null && now[there]) moved.set(step.item, now[there])
-      for (const mod of along) made.push({ do: 'add', name: mod.name, file: after[now.indexOf(mod)]?.file_path ?? null, from: null, to: mod.version, because: `The app added it with ${step.name}, which needs it.` })
+      for (const mod of along) made.push({ do: 'add', name: mod.name, file: after[now.indexOf(mod)]?.file_path ?? null, from: null, to: mod.version, because: `The app added it with ${quoted(step.name)}, which needs it.` })
     }
     try {
       const path = await work(() => {
@@ -71,7 +71,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
 
   const inPlace = async (project: string, work: () => Promise<string | null>): Promise<string | null> => {
     const leave = takePlace(id, project)
-    if (!leave) throw new Refusal('NOT_READY', `The app is adding something to "${instance.name}" right now. Try again when that is done.`)
+    if (!leave) throw new Refusal('NOT_READY', `The app is adding something to ${quoted(instance.name)} right now. Try again when that is done.`)
     let added: string[] = []
     try {
       const why = await work()

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::run::{Goal, game_says, shows};
-use super::{Call, list, text};
+use super::{Call, list, quoted, text};
 use crate::crash::{Evidence, Kind, LogFile, files_of_run};
 
 pub const WATCHED: u64 = 15;
@@ -459,7 +459,7 @@ impl Place {
             self.name().unwrap_or_else(|| "at the start".to_owned()),
             self.name
                 .as_ref()
-                .map_or_else(String::new, |name| format!(", in \"{name}\"")),
+                .map_or_else(String::new, |name| format!(", in {}", quoted(name))),
             self.cause.as_deref().unwrap_or("no known cause")
         )
     }
@@ -469,7 +469,10 @@ impl Place {
             "ask the user which world it was{}",
             self.last_played
                 .as_ref()
-                .map_or_else(String::new, |world| format!(", last played is \"{world}\""))
+                .map_or_else(String::new, |world| format!(
+                    ", last played is {}",
+                    quoted(world)
+                ))
         )
     }
 
@@ -537,7 +540,7 @@ impl Place {
         };
         self.name.as_ref().map_or_else(
             || format!("{place} where it crashed{or_copy}"),
-            |name| format!("{place} \"{name}\"{or_copy}"),
+            |name| format!("{place} {}{or_copy}", quoted(name)),
         )
     }
 
