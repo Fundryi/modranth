@@ -464,7 +464,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   body{font-size:16px}
   .hero{padding-top:53px}
   .top .frame{height:auto;min-height:52px}
-  .top nav a:not(:last-child){display:none}
+  .top nav a:not(:last-child,.to-mcp){display:none}
+  .top nav{gap:14px}
+  .go a{flex:1 1 auto;padding:0 16px}
   h1{font-size:clamp(30px,9.2vw,40px)}
   .intro{gap:18px;padding:18px 0 20px}
   .lead{font-size:16px}
@@ -510,8 +512,17 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .ai .pane{grid-column:1;padding-block:clamp(20px,2vw,30px)}
 .ai-pane>h2{margin-bottom:10px}
 .ai-lead{max-width:44em;color:var(--muted)}
-.ai-more{margin-top:14px;font-size:15.5px}
-.ai-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:6px}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.go a{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 24px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line-2);font-weight:600;font-size:17px;text-decoration:none;transition:transform .16s var(--ease),filter .16s,background .16s}
+.go .main{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.go a:active{transform:translateY(1px)}
+@media (hover:hover){
+  .go a:hover{background:var(--panel-2)}
+  .go .main:hover{background:var(--accent);filter:brightness(1.07)}
+}
+.ai-pane .go{margin-top:16px}
+.ai-tag{display:block;margin-bottom:8px;font-size:15px;line-height:20px;letter-spacing:0;color:var(--accent)}
+.ai-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-top:10px}
 .ai-points li{padding:9px 0 10px;text-wrap:balance;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.45;color:var(--muted)}
 .ai-points b{display:block;font-weight:600;font-size:17px;line-height:24px;color:var(--text)}
 .ai-play{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,8fr);gap:14px;margin-top:16px}

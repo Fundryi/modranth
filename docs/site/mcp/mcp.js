@@ -42,7 +42,12 @@
 
   if (!root.classList.contains('phone')) document.querySelector(`.last-get [data-os="${root.dataset.os}"]`)?.classList.add('mine')
 
-  const cave = document.querySelector('.m-world')
+  for (const a of all('a[href^="#"]')) a.addEventListener('click', () => {
+    const fold = document.getElementById(a.hash.slice(1))
+    if (fold?.tagName === 'DETAILS') fold.open = true
+  })
+  if (location.hash === '#tools') document.getElementById('tools').open = true
+
   const load = (name) => new Promise((done, failed) => {
     const script = document.createElement('script')
     script.src = `../world/${name}.js`
@@ -51,14 +56,23 @@
     document.head.append(script)
   })
   const wake = async () => {
-    await load('world')
-    await load('deep')
+    for (const name of ['world', 'deep', 'fire', 'void', 'calm']) await load(name)
     const world = window.createWorld()
-    world.mount(cave, 'gate')
-    world.keepClear(all('.m-chat, .m-app'))
+    world.mount(document.querySelector('.m-world'), 'gate')
+    const mounted = new Set()
+    const mount = () => {
+      for (const part of all('[data-scene]')) {
+        const art = part.querySelector('.art')
+        if (mounted.has(part) || (art && !art.offsetHeight)) continue
+        mounted.add(part)
+        world.mount(part, part.dataset.scene)
+      }
+    }
+    mount()
+    matchMedia('(max-width: 699px)').addEventListener('change', mount)
+    world.keepClear(all('.m-chat, .m-app, .pane'))
   }
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) root.classList.add('still')
-  else if (document.readyState === 'complete') wake().catch(() => {})
+  if (document.readyState === 'complete') wake().catch(() => {})
   else addEventListener('load', () => wake().catch(() => {}), { once: true })
 
   const scene = document.querySelector('.m-scene')

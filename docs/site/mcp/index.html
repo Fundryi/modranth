@@ -63,7 +63,7 @@
     <span class="brand-name">Modranth</span>
   </a>
   <nav aria-label="Page">
-    <a href="/#ai">AI &amp; MCP</a>
+    <a class="to-mcp" href="/mcp/" aria-current="page">MCP server</a>
     <a href="/#safe">Is it safe?</a>
     <a href="/#install">Install</a>
     <a href="/#changes">What changed</a>
@@ -75,10 +75,12 @@
 <main id="main">
 <section class="m-hero"><div class="frame">
   <div class="m-say">
+    <p class="m-crumb"><a href="/">Modranth</a><span aria-hidden="true">/</span>MCP server</p>
     <h1>An MCP server for the Modrinth App</h1>
-    <p class="lead">Your game crashes and you don’t know which mod it is? With Modranth, the AI program on your computer can read the logs, find the cause, fix the mods and start the game to see if it works.</p>
-    <p class="m-go"><a class="main" href="/#install">Install Modranth</a><a href="#connect">Connect your AI</a></p>
-    <p class="fine">It is free and open source. Not made by Modrinth.</p>
+    <p class="lead">Your modpack crashes and you don’t know which mod it is? The AI program on your computer reads the logs, finds the cause, fixes the mods and starts the game to test it.</p>
+    <p class="go"><a class="main" href="/#install">Install Modranth</a><a href="#connect">Connect your AI</a></p>
+    <p class="fine">Free and open source. Part of <a href="/">Modranth</a>, not made by Modrinth.</p>
+    <p class="m-jump"><span>On this page</span><a href="#ask">What you can ask</a><a href="#connect">Connect</a><a href="#tools">Tools</a><a href="#questions">Questions</a></p>
   </div>
   <div class="m-scene">
     <div class="m-world" aria-hidden="true"></div>
@@ -87,7 +89,7 @@
       <p class="m-me" data-when="0"><span class="sr">You: </span>Lantern Valley keeps crashing.</p>
       <p class="m-did" data-when="900">Read the logs of the last run.</p>
       <p class="m-it" data-when="1700"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
-      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs. You click “Allow until the app closes”.</p>
+      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start the game, change its mods, settings and files, and install the Java it needs, until you close the app. You click “Allow until the app closes”.</p>
       <p class="m-did" data-when="4900">Candle Lib added. Game started.</p>
       <p class="m-it" data-when="5800"><span class="sr">The AI: </span>Candle Lib was missing. I added it, and the game starts now.</p>
       <p class="m-type" aria-hidden="true">Write to your AI</p>
@@ -112,70 +114,41 @@
       <div class="m-ask" data-when="2700">
         <small>Modranth: MCP server</small>
         <b>An AI wants to start and change "Lantern Valley".</b>
-        <p>Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs.</p>
+        <p>It may start the game, change its mods, settings and files, and install the Java it needs, until you close the app.</p>
         <div><span>Allow until the app closes</span><span>Don't allow</span></div>
       </div>
     </div>
   </div>
 </div></section>
 
-<section class="m-sec" id="what"><div class="sec frame">
-  <div class="left"><h2>What is it?</h2></div>
+<section class="band calm" id="ask" data-scene="basalt"><div class="sec frame">
+  <div class="left"><h2>What you can ask</h2><p class="m-hint">Click a sentence to copy it.</p><div class="art"></div></div>
   <div class="sec-body">
-    <p class="big">MCP is the way AI programs use other programs. An MCP server gives them tools.</p>
-    <p>Modranth is an add-on for the Modrinth App, the launcher for Minecraft mods, and it brings such a server. So Claude, Codex, Cursor and others can work with your instances: look at them, find mods on Modrinth, change them and start the game. It all happens through the app you already have.</p>
-    <p>Modranth is also known for removing the ads from the app. You don’t have to: pick “Default, with ads” or “Everything off” when you install it, and use only the MCP server.</p>
-  </div>
-</div></section>
-
-<section class="m-sec" id="ask"><div class="sec frame">
-  <div class="left"><h2>What you can ask</h2><p class="m-hint">Click a sentence to copy it.</p></div>
-  <div class="sec-body">
+    <p class="big">MCP is how AI programs use other programs. With this server, Claude, Codex, Cursor and others can work with the instances in your Modrinth App.</p>
     <ul class="m-asks">
       <li><span>My modpack crashes when it starts. Which mod is it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Read the last crash and tell me in plain words what went wrong.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>The game stutters. Does this pack have enough memory?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Make me a new instance with Sodium and a minimap.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Install Fabulously Optimized as a new instance.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Copy this instance and move the copy to a newer Minecraft. Which mods have no version for it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Turn off the clouds and set the render distance to 12.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Check this pack: is a mod missing, or do two mods not go together?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>What does my other instance have that this one does not?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Update this modpack to its newest version. Back up my world first.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Keep this mod at its version and update the rest.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>What changed in the newest version of this mod?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
     </ul>
   </div>
 </div></section>
 
-<section class="m-sec" id="example"><div class="sec frame">
-  <div class="left"><h2>An example</h2></div>
-  <div class="sec-body">
-    <p class="big">You write to your AI: “Lantern Valley keeps crashing.”</p>
-    <ol class="steps">
-      <li><b>It reads the logs</b><p>Moth Lamps needs Candle Lib, and that is missing.</p></li>
-      <li><b>The app asks you</b><p>An AI wants to start and change “Lantern Valley”. You allow it.</p></li>
-      <li><b>It adds Candle Lib</b><p>From Modrinth, in the version that fits.</p></li>
-      <li><b>It starts the game</b><p>And waits for the main menu.</p></li>
-      <li><b>It tells you</b><p>What was wrong and what it changed: “Candle Lib was missing. I added it, and the game starts now.”</p></li>
-    </ol>
-    <p class="note"><em>You don’t like it?</em> “Put back” undoes it.</p>
-    <p class="m-small">The names are made up.</p>
-  </div>
-</div></section>
-
-<section class="m-sec" id="connect"><div class="sec frame">
-  <div class="left"><h2>Connect your AI</h2></div>
-  <div class="sec-body">
+<section class="band open" id="connect" data-scene="fire"><div class="sec frame">
+  <div class="pane sec-body">
+    <h2>Connect your AI</h2>
     <p class="big">You need the <a href="https://modrinth.com/app">Modrinth App</a> and <a href="/#install">Modranth</a>.</p>
     <ol class="steps">
       <li><b>Switch it on</b><p>In the Modrinth App, open the Modranth page and switch on “Turn on the MCP server”.</p></li>
-      <li><b>Copy the text</b><p>Click “Copy text for your AI” and paste it into your AI program. The text tells it how to connect.</p></li>
-      <li><b>Ask</b><p>Leave the app open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.</p></li>
+      <li><b>Copy the text</b><p>Click “Copy text for your AI” and paste it into your AI program. It then sets itself up.</p></li>
+      <li><b>Ask</b><p>Leave the app open. To start the game, you have to be signed in to Minecraft in the app.</p></li>
     </ol>
-
-    <div class="pane m-self">
-      <p><b>If step 2 does not work, set it up yourself.</b> The app shows the text for each program, with the right path for your computer. It looks like this:</p>
+    <div class="faq m-own">
+      <details><summary>Or set it up yourself</summary>
       <div class="which m-progs" role="tablist" aria-label="Your AI program">
         <button type="button" role="tab" id="tab-claude-code" aria-controls="claude-code" data-prog-pick="claude-code">Claude Code</button>
         <button type="button" role="tab" id="tab-codex" aria-controls="codex" data-prog-pick="codex">Codex</button>
@@ -195,7 +168,6 @@
         <div class="m-line" data-os="windows"><small>Windows, in PowerShell</small><div class="cmd"><code>claude mcp add --scope user modranth -- "$env:LOCALAPPDATA\modranth\modranth.exe" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="linux"><small>Linux</small><div class="cmd"><code>claude mcp add --scope user modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="macos"><small>macOS</small><div class="cmd"><code>claude mcp add --scope user modranth -- "$HOME/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
-        <p class="m-small">This is the usual place of Modranth. The app shows the line with your own path.</p>
       </div>
 
       <div class="m-prog" id="codex" role="tabpanel" aria-labelledby="tab-codex">
@@ -209,7 +181,6 @@
         <div class="m-line" data-os="windows"><small>Windows, in PowerShell</small><div class="cmd"><code>codex mcp add modranth -- "$env:LOCALAPPDATA\modranth\modranth.exe" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="linux"><small>Linux</small><div class="cmd"><code>codex mcp add modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="macos"><small>macOS</small><div class="cmd"><code>codex mcp add modranth -- "$HOME/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
-        <p class="m-small">This is the usual place of Modranth. The app shows the line with your own path.</p>
       </div>
 
       <div class="m-prog" id="cursor" role="tabpanel" aria-labelledby="tab-cursor">
@@ -220,7 +191,6 @@
     "modranth": { "command": "<i>path from the app</i>", "args": ["mcp"] }
   }
 }</code></div>
-        <p class="m-small">Copy it in the app: there it has the path of Modranth on your computer.</p>
       </div>
 
       <div class="m-prog" id="vscode" role="tabpanel" aria-labelledby="tab-vscode">
@@ -231,7 +201,6 @@
     "modranth": { "type": "stdio", "command": "<i>path from the app</i>", "args": ["mcp"] }
   }
 }</code></div>
-        <p class="m-small">Copy it in the app: there it has the path of Modranth on your computer.</p>
       </div>
 
       <div class="m-prog" id="claude-desktop" role="tabpanel" aria-labelledby="tab-claude-desktop">
@@ -242,113 +211,90 @@
     "modranth": { "command": "<i>path from the app</i>", "args": ["mcp"] }
   }
 }</code></div>
-        <p class="m-small">Copy it in the app: there it has the path of Modranth on your computer.</p>
       </div>
-
-      <p class="m-more">The app also has the text for OpenCode and LM Studio. If the file lists other servers already, add only the part named <code>modranth</code>.</p>
-      <p class="m-more">Your AI can use a terminal, but not MCP? The command <code>modranth ai</code> has the same tools. On a Mac it needs the full path, which is in “Copy text for your AI”.</p>
+      <p class="m-more">The app has each text with the path on your computer, also for OpenCode and LM Studio. If the file lists other servers already, add only the part named <code>modranth</code>. No MCP in your AI program? The command <code>modranth ai</code> has the same tools.</p>
+      </details>
     </div>
   </div>
 </div></section>
 
-<section class="m-sec" id="tools"><div class="sec frame">
-  <div class="left"><h2>The twelve tools</h2><p class="m-hint">You don’t have to know them. Your AI picks the right one.</p></div>
+<section class="band calm m-flip" id="decide" data-scene="stone"><div class="sec frame">
   <div class="sec-body">
-    <table class="m-tools">
-      <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
-      <tbody>
-        <tr><th scope="rowgroup" colspan="2">Look</th></tr>
-        <tr><th scope="row"><code>status</code></th><td>Says if the app is open and the MCP server is on. It can open the app</td></tr>
-        <tr><th scope="row"><code>list_instances</code></th><td>Lists your instances with Minecraft version and loader</td></tr>
-        <tr><th scope="row"><code>inspect_instance</code></th><td>Shows the mods, memory, Java, worlds and servers of one instance. Checks it for mods that are missing, in conflict, made for another version or not needed, and compares it with another instance</td></tr>
-        <tr><th scope="row"><code>diagnose_crash</code></th><td>Reads the logs of the last run and names the cause, the mod and a fix</td></tr>
-        <tr><th scope="row"><code>read_log</code></th><td>Shows and searches a log, when the cause is not clear</td></tr>
-      </tbody>
-      <tbody>
-        <tr><th scope="rowgroup" colspan="2">Try and find</th></tr>
-        <tr><th scope="row"><code>launch_and_watch</code></th><td>Starts the game, also right into a world or server, and sees if it runs or crashes</td></tr>
-        <tr><th scope="row"><code>bisect_crash</code></th><td>Turns off half of the mods and tests again, until the one that crashes is found</td></tr>
-        <tr><th scope="row"><code>search_modrinth</code></th><td>Finds mods, modpacks, shaders, resource packs and data packs that fit, and shows what changed in a version</td></tr>
-      </tbody>
-      <tbody>
-        <tr><th scope="rowgroup" colspan="2">Change</th></tr>
-        <tr><th scope="row"><code>manage_mods</code></th><td>Turns mods, resource packs, shaders and data packs on or off, adds, updates and removes them, keeps a mod at its version, and puts everything back</td></tr>
-        <tr><th scope="row"><code>config_files</code></th><td>Reads and changes the settings files of the game and the mods</td></tr>
-        <tr><th scope="row"><code>manage_instance</code></th><td>Makes a new instance, installs or updates a modpack, copies or repairs an instance, installs the Java it needs, backs up a world, changes name, memory, Minecraft or loader</td></tr>
-        <tr><th scope="row"><code>manage_modranth</code></th><td>Switches the features of Modranth on and off</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div></section>
-
-<section class="m-sec" id="decide"><div class="sec frame">
-  <div class="left"><h2>You decide</h2></div>
-  <div class="sec-body">
+    <h2>You decide</h2>
     <ul class="m-points">
       <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
-      <li><b>The app asks first</b>Your yes counts for that one instance, until you close the app. It also asks once before it makes new instances, and once before it switches features of Modranth. You can switch the question off.</li>
-      <li><b>You can go back</b>Mods, settings, config files and added data packs can be put back as they were before the AI changed them. What the game did in a world stays.</li>
+      <li><b>The app asks first</b>Your yes counts for one instance, until you close the app.</li>
+      <li><b>You can go back</b>“Put back” restores mods, settings and config files as they were.</li>
+      <li id="leaves"><b>What leaves your computer</b>Modranth uploads nothing: only what the AI searches for goes to Modrinth. Your AI program reads the names of your instances, mods, worlds and servers and parts of logs and settings files, with the logins, passwords and keys Modranth recognizes replaced, and most programs send that to the company behind them.</li>
     </ul>
-  </div>
-</div></section>
-
-<section class="m-sec" id="cant"><div class="sec frame">
-  <div class="left"><h2>What it can’t do</h2></div>
-  <div class="sec-body">
+    <h3 id="cant">What it can’t do</h3>
     <ul class="m-cant">
-      <li>Delete an instance. There is no tool for that.</li>
-      <li>See your accounts or sign you in.</li>
-      <li>Update or remove a mod that belongs to a modpack, or one you have frozen. It can turn it off.</li>
-      <li>Change an instance while its game runs.</li>
-      <li>Change scripts, such as KubeJS. It can only read them.</li>
-      <li>Work without the Modrinth App. Instances of Prism Launcher or the CurseForge app are not covered.</li>
-      <li>Upload your own mods to Modrinth.</li>
+      <li>Delete an instance</li>
+      <li>See your accounts or sign you in</li>
+      <li>Change an instance while its game runs</li>
+      <li>Change scripts such as KubeJS</li>
+      <li>Update or remove a mod of a modpack</li>
+      <li>Work with other launchers</li>
     </ul>
   </div>
+  <div class="left"><div class="art"></div></div>
 </div></section>
 
-<section class="m-sec" id="right"><div class="m-two frame">
-  <div class="pane">
-    <h2>How often is it right?</h2>
-    <p class="m-fig" aria-hidden="true">30 <small>of 38</small></p>
-    <p>We gave the crash reader 38 crashes it had never seen. In 30 of them it named the right cause first. An AI can be wrong too. Before you play a world you care about with changed mods, make a backup of it.</p>
-  </div>
-  <div class="pane" id="leaves">
-    <h2>What leaves your computer?</h2>
-    <p><b>Modranth uploads nothing, it only sends Modrinth what the AI searches for.</b> But most AI programs send what they read to the company behind them. Here that is the names of your instances, mods, worlds and servers, and parts of logs and settings files. Where Modranth recognizes them, it replaces login data, your names and IP addresses in those files, the address of a server you joined, and passwords and keys in settings files. It cannot recognize every one.</p>
-  </div>
-</div></section>
-
-<section class="m-sec" id="questions"><div class="sec frame">
-  <div class="left"><h2>Questions</h2></div>
-  <div class="sec-body faq">
+<div class="band open end" data-scene="void">
+<section class="sec frame" id="questions">
+  <div class="pane sec-body faq">
+    <h2>Questions</h2>
     <details><summary>Is this the official Modrinth MCP server?</summary><p>No. Modranth is not made by Modrinth, and we don’t know of an MCP server that is.</p></details>
-    <details><summary>Are there other MCP servers for Modrinth?</summary><p>Yes. Most of them search the Modrinth website or upload mods, and they don’t need the app. If that is all you want, one of them is the better choice. Modranth is for the instances in your Modrinth App.</p></details>
     <details><summary>Does it cost anything?</summary><p>Modranth is free. Your AI program may need an account or a plan of its own.</p></details>
+    <details><summary>How often is it right?</summary><p>We gave the crash reader 38 crashes it had never seen: in 30 it named the right cause first. An AI can be wrong, so back up a world you care about first.</p></details>
+    <details><summary>Can I use it with the ChatGPT website?</summary><p>No. The AI program has to run on your computer, such as Codex or Claude Desktop.</p></details>
     <details><summary>Do I need a mod for it?</summary><p>No. Nothing is added to your modpack.</p></details>
-    <details><summary>Can I use it with the ChatGPT website?</summary><p>No. The server runs on your computer, so the AI program has to run there too, such as Codex or Claude Desktop.</p></details>
     <details><summary>Does it run in the background?</summary><p>No. Your AI program starts it, and it ends with that program.</p></details>
-    <details><summary>Can the AI play Minecraft or build for me?</summary><p>No. It looks after your mods and instances. For building in a world there are other MCP servers.</p></details>
+    <details id="tools"><summary>What are the twelve tools?</summary>
+      <p>You don’t have to know them. Your AI picks the right one.</p>
+      <table class="m-tools">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="2">Look</th></tr>
+          <tr><th scope="row"><code>status</code></th><td>Says if the app is open and the MCP server is on</td></tr>
+          <tr><th scope="row"><code>list_instances</code></th><td>Lists your instances</td></tr>
+          <tr><th scope="row"><code>inspect_instance</code></th><td>Shows the mods, memory, Java, worlds and servers of an instance, checks it for missing or conflicting mods and compares it with another</td></tr>
+          <tr><th scope="row"><code>diagnose_crash</code></th><td>Reads the logs of the last run and names the cause, the mod and a fix</td></tr>
+          <tr><th scope="row"><code>read_log</code></th><td>Shows and searches a log</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="2">Try and find</th></tr>
+          <tr><th scope="row"><code>launch_and_watch</code></th><td>Starts the game, also right into a world or server, and sees if it runs or crashes</td></tr>
+          <tr><th scope="row"><code>bisect_crash</code></th><td>Turns off half of the mods and tests again, until the one that crashes is found</td></tr>
+          <tr><th scope="row"><code>search_modrinth</code></th><td>Finds mods, modpacks, shaders, resource packs and data packs that fit</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="2">Change</th></tr>
+          <tr><th scope="row"><code>manage_mods</code></th><td>Turns content on or off, adds, updates and removes it, keeps a mod at its version, and puts everything back</td></tr>
+          <tr><th scope="row"><code>config_files</code></th><td>Reads and changes the settings files of the game and the mods</td></tr>
+          <tr><th scope="row"><code>manage_instance</code></th><td>Makes, copies and repairs instances, installs or updates a modpack, backs up a world, changes memory, Minecraft or loader</td></tr>
+          <tr><th scope="row"><code>manage_modranth</code></th><td>Switches the features of Modranth on and off</td></tr>
+        </tbody>
+      </table>
+    </details>
   </div>
-</div></section>
-
-<section class="m-sec m-end">
-  <div class="pane last frame">
-    <svg class="last-mark" viewBox="0 0 140 132" aria-hidden="true"><path d="M9 12H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 21a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM131 57H49.618a30 30 0 0 1 0 18H131a9 9 0 0 0 0-18zM0 66a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM9 102H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 111a21 21 0 1 1 42 0a21 21 0 1 1-42 0z"/></svg>
-    <div class="last-say">
-      <h2>Get Modranth</h2>
-      <p><b>Free, for Windows, Linux and macOS.</b> Open source, and not made by Modrinth.</p>
-    </div>
-    <ul class="last-get">
-      <li data-os="windows"><a href="/#windows">Windows</a></li>
-      <li data-os="linux"><a href="/#linux">Linux</a></li>
-      <li data-os="macos"><a href="/#mac">macOS</a></li>
-    </ul>
-  </div>
-  <p class="m-inside frame"><a href="https://github.com/Fundryi/modranth/blob/main/docs/DESIGN.md#the-mcp-server">How it works inside</a></p>
 </section>
-</main>
 
+<section class="pane last frame">
+    <svg class="last-mark" viewBox="0 0 140 132" aria-hidden="true"><path d="M9 12H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 21a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM131 57H49.618a30 30 0 0 1 0 18H131a9 9 0 0 0 0-18zM0 66a21 21 0 1 1 42 0a21 21 0 1 1-42 0zM9 102H90.382a30 30 0 0 0 0 18H9a9 9 0 0 1 0-18zM98 111a21 21 0 1 1 42 0a21 21 0 1 1-42 0z"/></svg>
+  <div class="last-say">
+    <h2>Get Modranth</h2>
+    <p><b>Free, for Windows, Linux and macOS.</b> Open source, and not made by Modrinth.</p>
+    <p class="where"><a href="/">See everything Modranth does</a></p>
+  </div>
+  <ul class="last-get">
+    <li data-os="windows"><a href="/#windows">Windows</a></li>
+    <li data-os="linux"><a href="/#linux">Linux</a></li>
+    <li data-os="macos"><a href="/#mac">macOS</a></li>
+  </ul>
+</section>
+</div>
+</main>
 <footer class="foot"><div class="frame">
   <p>Not made by Modrinth. Partly based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze.</p>
   <p class="by">With <span class="heart" role="img" aria-label="love">&#9829;&#65038;</span> by <a href="https://github.com/Fundryi" rel="author">Lynter</a></p>

@@ -82,7 +82,7 @@
     <span class="brand-name">Modranth</span>
   </a>
   <nav aria-label="Page">
-    <a href="#ai">AI &amp; MCP</a>
+    <a class="to-mcp" href="/mcp/">MCP server</a>
     <a href="#safe">Is it safe?</a>
     <a href="#install">Install</a>
     <a href="#changes">What changed</a>
@@ -194,14 +194,14 @@
 
 <section class="band open ai" id="ai" data-scene="deep"><div class="sec frame">
   <div class="pane ai-pane">
-    <h2>Let your AI fix your modpack</h2>
-    <p class="ai-lead">Modranth has an MCP server for the Modrinth App. With it, the AI program on your computer can find out why a modpack crashes, fix the mods and start the game to test it.</p>
+    <h2><span class="ai-tag">MCP server</span>Let your AI fix your modpack</h2>
+    <p class="ai-lead">The AI program on your computer finds out why a modpack crashes, fixes the mods and starts the game to test it.</p>
     <div class="ai-play">
       <div class="ai-chat">
         <div class="ai-bar"><b>Your AI</b><button type="button" class="ai-again">Play</button></div>
         <p class="ai-me" data-when="0"><span class="sr">You: </span>My game keeps crashing.</p>
         <p class="ai-it" data-when="800"><span class="sr">The AI: </span>I’ll start Lantern Valley and watch it.</p>
-        <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs. You click “Allow until the app closes”.</p>
+        <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start the game, change its mods, settings and files, and install the Java it needs, until you close the app. You click “Allow until the app closes”.</p>
         <p class="ai-did" data-when="3300">Started. It crashed after 9 seconds.</p>
         <p class="ai-it" data-when="4200"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
         <p class="ai-did" data-when="5900">Candle Lib added. Started again.</p>
@@ -212,18 +212,18 @@
         <div class="ai-ask" data-when="1500">
           <small>Modranth: MCP server</small>
           <b>An AI wants to start and change "Lantern Valley".</b>
-          <p>Then it may start and stop the game there and change its content, settings and config files, until you close the app. The app may install the Java it needs.</p>
+          <p>It may start the game, change its mods, settings and files, and install the Java it needs, until you close the app.</p>
           <div><span>Allow until the app closes</span><span>Don't allow</span></div>
         </div>
       </div>
     </div>
+    <p class="go"><a class="main" href="/mcp/">See what it can do</a><a href="/mcp/#connect">Connect your AI</a></p>
     <ul class="ai-points">
-      <li><b>Works with the AI you have</b>Claude, Codex, Cursor, VS Code and others that speak MCP.</li>
-      <li><b>Not only for crashes</b>It finds mods, installs modpacks, makes instances and changes settings.</li>
-      <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
-      <li><b>The app asks first</b>And you can put mods and settings back as they were.</li>
+      <li><b>Works with the AI you have</b>Claude, Codex, Cursor and others.</li>
+      <li><b>Not only for crashes</b>It finds mods, installs modpacks and changes settings.</li>
+      <li><b>Off until you switch it on</b>Only you can, in the app.</li>
+      <li><b>The app asks first</b>And “Put back” undoes it.</li>
     </ul>
-    <p class="ai-more"><a href="/mcp/">What the MCP server can do, and how to connect it</a></p>
   </div>
 </div></section>
 
@@ -401,11 +401,11 @@
     <details><summary>How do I remove the ads from the Modrinth App?</summary><p>Install Modranth and pick Default. The next time the app opens, the ads are gone and the sidebar uses the space. Modrinth’s own paid plan, Modrinth+, removes them too.</p></details>
     <details><summary>Can I change the theme of the Modrinth App?</summary><p>With Modranth, yes. It has 39 themes, among them Nord, Dracula, Gruvbox, Catppuccin and Cherry Grove, and you can pick your own accent color.</p></details>
     <details><summary>Do I need another launcher?</summary><p>No. Modranth works inside the Modrinth App you already have. Your account, your instances and the app’s updates stay.</p></details>
-    <details><summary>Can an AI find out why my modpack crashes?</summary><p>Yes. Switch on the MCP server in Modranth and connect your AI program. It reads the logs, names the cause and can fix the mods and test the game. In a test with 38 crashes it had never seen, the crash reader named the right cause first in 30.</p></details>
-    <details><summary>Is there an MCP server for Modrinth?</summary><p>Modranth has one for the Modrinth App. It is free and not made by Modrinth. <a href="/mcp/">How to connect it</a>.</p></details>
+    <details><summary>Can an AI find out why my modpack crashes?</summary><p>Yes. Switch on the MCP server in Modranth and connect your AI program. It reads the logs, names the cause, fixes the mods and tests the game. In a test with 38 crashes it had never seen, it named the right cause first in 30.</p></details>
+    <details><summary>Is there an MCP server for Modrinth?</summary><p>Modranth has one for the Modrinth App, free and not made by Modrinth. <a href="/mcp/">See what it can do</a>.</p></details>
     <details><summary>What happens when the Modrinth App updates?</summary><p>Modranth checks the new version at the next start and carries on. If the update changed something a feature needs, only that feature switches off, and Modranth tells you.</p></details>
     <details><summary>How do I get rid of Modranth?</summary><p>Open Modranth from the Start menu, the app menu on Linux, or Applications on macOS, and click Uninstall. On a Mac, move Modranth to the Trash after that. Turn off keeps it installed, but the app starts without it.</p></details>
-    <details><summary>Does the MCP server send my data anywhere?</summary><p>Modranth itself uploads nothing, it only sends Modrinth what the AI searches for there. The AI program you connect sees the names of your instances, mods, worlds and servers, and parts of your logs and settings files. In them, your names, login data, IP addresses, and the passwords and keys Modranth recognizes are replaced. What that program does with them is up to it. It never sees your accounts, and the MCP server is off until you switch it on.</p></details>
+    <details><summary>Does the MCP server send my data anywhere?</summary><p>Modranth uploads nothing: only what the AI searches for goes to Modrinth. The AI program you connect sees the names of your instances, mods, worlds and servers, and parts of your logs and settings files, with the names, logins, IP addresses, passwords and keys Modranth recognizes replaced. What it does with them is up to it. It never sees your accounts.</p></details>
     <details><summary>Does it block the ads on the Modrinth website?</summary><p>No. It works only in the app.</p></details>
     <details><summary>Is Modrinth okay with this?</summary><p>We don’t know. Modrinth’s <a href="https://modrinth.com/legal/terms">terms</a> forbid software that “interferes with the proper working of the Service”, and they don’t say whether hiding an ad in the app counts. Modranth changes only the app on your own computer. It does not pretend that you have Modrinth+.</p></details>
     <details><summary>The app does not start properly any more</summary><p>Open Modranth and click Turn off. If the app is fine then, it was us: click Copy report and paste it into <a href="https://github.com/Fundryi/modranth/issues/new/choose">a new issue</a>. Please tell us, not Modrinth.</p></details>
