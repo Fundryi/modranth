@@ -112,6 +112,7 @@ const AI_COMMANDS = [
   'plugin:install|install_create_modpack_instance',
   'plugin:install|install_duplicate_instance',
   'plugin:install|install_existing_instance',
+  'plugin:install|install_job_get',
   'plugin:install|install_job_list',
   'plugin:instance|instance_add_project_from_version',
   'plugin:instance|instance_edit',

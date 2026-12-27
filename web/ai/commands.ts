@@ -26,6 +26,7 @@ export const COMMANDS = {
   copy: 'plugin:install|install_duplicate_instance',
   install: 'plugin:install|install_existing_instance',
   jobs: 'plugin:install|install_job_list',
+  job: 'plugin:install|install_job_get',
   edit: 'plugin:instance|instance_edit',
   packInfo: 'plugin:instance|instance_get_linked_modpack_info',
   updatePack: 'plugin:instance|instance_update_managed_modrinth_version',

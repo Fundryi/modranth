@@ -12,6 +12,8 @@ export function isFrozenByUs(app: App, id: string, item: Listed): boolean {
 }
 
 export async function changeFrozen(app: App, instance: AppInstance, file: string, locked: boolean): Promise<void> {
+  const items = await readItems(app, instance)
+  const projectPath = items.find((item) => fileOf(item.file_path) === fileOf(file))?.file_path ?? file
   const look = async () => readFrozen(await readItems(app, instance), file)
-  await changeValue<boolean | null>(app, instance, FROZEN + fileOf(file), await look(), locked, () => app.call('freeze', { instanceId: instance.id, projectPath: file, locked }), look)
+  await changeValue<boolean | null>(app, instance, FROZEN + fileOf(file), readFrozen(items, file), locked, () => app.call('freeze', { instanceId: instance.id, projectPath, locked }), look)
 }

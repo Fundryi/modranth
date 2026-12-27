@@ -1,4 +1,5 @@
 import { redact } from '../modules/shared/redact.ts'
+import { Refusal } from './api.ts'
 import { sleep, type App } from './app.ts'
 
 export interface Job {
@@ -12,6 +13,7 @@ export interface Job {
   error: { message: string } | null
   rollback_error: { message: string } | null
   created: string
+  finished?: string | null
 }
 
 export interface JobState {
@@ -24,11 +26,23 @@ export interface JobState {
 const LOOK_MS = 1000
 const SHARED_FILES = 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list between instances, and this one still has its own file. Make a new instance and add the mods there.'
 
-const isActive = ({ status }: Job) => status === 'queued' || status === 'running'
+const begun = new Map<string, string>()
+
+export const isActive = ({ status }: Job) => status === 'queued' || status === 'running'
 
 export const instanceOf = (job: Job): string | null => job.instance_id ?? job.target?.instance_id ?? null
 
 const readJobs = (app: App, includeFinished: boolean) => app.call<Job[]>('jobs', { includeFinished })
+
+export const noteBegun = (id: string, job: Job): Job => {
+  begun.set(id, job.job_id)
+  return job
+}
+
+export const findJob = (app: App, jobId: string): Promise<Job | null> => app.call<Job>('job', { jobId }).catch((e) => {
+  if (e instanceof Refusal && e.code === 'CHANGED') throw e
+  return null
+})
 
 export const installingIds = async (app: App): Promise<Set<string>> => new Set((await readJobs(app, false)).filter(isActive).flatMap((job) => instanceOf(job) ?? []))
 
@@ -45,16 +59,19 @@ export function stateOf(job: Job): JobState {
   return { state: 'failed', why: redact(why, why) || 'The app gave no reason.' }
 }
 
-export async function newestJob(app: App, id: string, madeBy?: string): Promise<Job | undefined> {
-  return (await readJobs(app, true)).filter((job) => instanceOf(job) === id || job.job_id === madeBy).sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
+export async function newestJob(app: App, id: string): Promise<Job | undefined> {
+  const own = begun.get(id)
+  const [all, mine] = await Promise.all([readJobs(app, true), own ? findJob(app, own) : null])
+  const others = all.filter((job) => instanceOf(job) === id && job.job_id !== own).reverse()
+  return [...(mine ? [mine] : []), ...others].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
 }
 
-export async function untilDone(app: App, job: Job, ms: number): Promise<JobState> {
+export async function untilDone(app: App, { job_id: id }: Job, ms: number, evenPaused = false): Promise<JobState> {
   const until = Date.now() + ms
   for (;;) {
-    const now = (await readJobs(app, true)).find((one) => one.job_id === job.job_id)
+    const now = await findJob(app, id)
     const seen: JobState = now ? stateOf(now) : { state: 'failed', why: 'The app does not know this work any more.' }
-    if (seen.state !== 'working' || Date.now() >= until) return seen
+    if (seen.state !== 'working' || Date.now() >= until || (now?.paused && !evenPaused)) return seen
     await sleep(app.win, LOOK_MS)
   }
 }

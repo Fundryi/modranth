@@ -28,6 +28,7 @@ export interface AppInstance {
   launch_blocked?: boolean
   content_locked?: boolean
   memory?: { maximum: number } | null
+  java_path?: string | null
   synced_options?: { game_options?: boolean; resource_packs?: boolean } | null
 }
 

@@ -25,6 +25,8 @@ export interface Value {
   was: unknown
   now: string
   or?: string
+  job?: string
+  pack?: string | null
 }
 
 export type Values = Record<string, Value>
@@ -127,14 +129,21 @@ export function settleValue(values: Values, key: string, current: unknown): Valu
   const { [key]: value, ...others } = values
   if (!value) return values
   const state = stateOfValue(value, current)
-  return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was: value.was, now: mark(current) } } : values
+  const { was, pack } = value
+  return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was, now: mark(current), ...(pack !== undefined && { pack }) } } : values
 }
 
-export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown): void {
+export const isReturn = ({ was, now }: Value): boolean => now === mark(was)
+
+export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown, job?: string): () => void {
   const values = valuesOf(app, instance.id)
   const before = values[key]
-  const was = before && stateOfValue(before, current) === 'ours' ? before.was : current
-  writeValues(app, instance, { ...values, [key]: { was, now: mark(next), or: mark(current) } })
+  const { was, pack } = before && stateOfValue(before, current) === 'ours' ? before : { was: current, pack: undefined }
+  writeValues(app, instance, { ...values, [key]: { was, now: mark(next), or: mark(current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } })
+  return () => {
+    const { [key]: _, ...others } = valuesOf(app, instance.id)
+    writeValues(app, instance, before ? { ...others, [key]: before } : others)
+  }
 }
 
 export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {

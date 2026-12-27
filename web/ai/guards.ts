@@ -11,12 +11,26 @@ export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfree
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
 
-export async function ensureClosed(app: App, { id, name }: AppInstance): Promise<void> {
+const inUse = new Set<string>()
+
+const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
+
+export function holdWhile(id: string, work: Promise<unknown>): void {
+  const free = () => inUse.delete(id)
+  inUse.add(id)
+  work.then(free, free)
+}
+
+export function ensureNotInUse({ id, name }: AppInstance): void {
+  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying "${name}" or one of its worlds. Try again when that is done.`)
+}
+
+export async function ensureClosed(app: App, instance: AppInstance): Promise<void> {
+  const { id, name } = instance
+  ensureNotInUse(instance)
   if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in "${name}" is starting. Close it first.`)
   if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in "${name}" is running. Close it first.`)
 }
-
-const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
 
 export async function ensureIdle(app: App, instance: AppInstance): Promise<void> {
   const { id, name } = instance
