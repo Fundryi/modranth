@@ -52,6 +52,15 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
     let found = list(&mut answer, "files");
     let shown: Vec<&Value> = found.iter().take(FILES).map(|file| &file["file"]).collect();
     let more = answer["more"].as_u64().unwrap_or(0) as usize + found.len() - shown.len();
+    let next = if more > 0 {
+        Some("Narrow it down with search.")
+    } else if found.is_empty() && instance["lastPlayed"].is_null() {
+        Some(
+            "The game never ran, so it has not made its files yet. Its own settings can be set before that: write options.txt with text, only the lines you want, for example renderDistance:12. Files of mods come with the first start.",
+        )
+    } else {
+        None
+    };
     Ok(Answer {
         say: format!(
             "{} of {}.",
@@ -61,7 +70,7 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
         data: json!({
             "files": shown,
             "more": (more > 0).then_some(more),
-            "next": (more > 0).then_some("Narrow it down with search."),
+            "next": next,
         }),
     })
 }
