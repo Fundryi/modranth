@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::mods::Who;
+use super::mods::{Who, is_code_of, part_of_fabric_api};
 use super::patterns::{joined, short};
 use super::run::Text;
 use super::{Cause, Kind, Named, Proof, Sure};
@@ -104,6 +104,8 @@ const MISSING: [&str; 6] = [
     "IncompatibleClassChangeError",
 ];
 const LONGEST: usize = 400;
+const NEAR_GAME: usize = 5;
+const MOST_CHANGERS: usize = 3;
 const LONGEST_MESSAGE: usize = 6;
 const MOST_TRACES: usize = 50;
 const MOST_MARKED: usize = 3;
@@ -123,6 +125,7 @@ struct Parts {
     marked: Regex,
     changer: Regex,
     config: Regex,
+    note: Regex,
 }
 
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
@@ -132,6 +135,7 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
         marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
+        note: Regex::new(r"pl:mixin:A(?:PP)?:([^:,}]+\.json5?):[^ ,}]+(?: from mod ([A-Za-z0-9_-]+))?").ok()?,
         changer: Regex::new(r"\bfrom mod ([A-Za-z0-9_-]+)").ok()?,
         config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?)\b").ok()?,
     })
@@ -202,9 +206,45 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
                     Some((Owner::Mod(named), _)) => Some(named),
                     _ => None,
                 });
-            let called = caller
-                .as_ref()
-                .map_or_else(String::new, |caller| format!(", called by {}", caller.name));
+            if let Some(caller) = caller.clone().filter(|named| is_code_of(&package, named)) {
+                return Some(ran(
+                    caller,
+                    missing,
+                    error,
+                    vec![text.proof(error_at), text.proof(at)],
+                ));
+            }
+            let outer = blocks.iter().find(|block| !block.frames.is_empty());
+            let outer = outer
+                .filter(|outer| outer.at != block.at)
+                .and_then(|outer| {
+                    owner_of(outer.frames.iter().copied(), who).map(|found| (outer.at, found))
+                });
+            if let Some((outer_at, (Owner::Mod(named), _, true))) = outer {
+                return Some(Cause {
+                    id: "mod-crashed".to_owned(),
+                    what: format!(
+                        "{} failed while it used the library {package} ({}).",
+                        named.name,
+                        short(kind(error), 60)
+                    ),
+                    sure: Sure::Low,
+                    fix: format!("Update {} or turn it off.", named.name),
+                    mods: vec![named],
+                    noticed_in: Vec::new(),
+                    needs: Vec::new(),
+                    proof: vec![text.proof(outer_at), text.proof(error_at)],
+                });
+            }
+            let called = match lost.and_then(|class| who.by_class(class)) {
+                Some(other) => format!(
+                    ", which uses a part of {} that is not there in this version",
+                    other.name
+                ),
+                None => caller
+                    .as_ref()
+                    .map_or_else(String::new, |caller| format!(", called by {}", caller.name)),
+            };
             return Some(Cause {
                 id: if missing {
                     "mods-do-not-fit"
@@ -217,15 +257,15 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
                     short(kind(error), 60)
                 ),
                 sure: Sure::Low,
-                mods: caller.into_iter().collect(),
-                noticed_in: Vec::new(),
+                mods: Vec::new(),
+                noticed_in: caller.into_iter().collect(),
                 needs: Vec::new(),
                 fix: "Look up which mod this code belongs to, then update that mod or turn it off."
                     .to_owned(),
                 proof: vec![text.proof(error_at), text.proof(at)],
             });
         }
-        None => {
+        None if missing || follows(block) => {
             let lost = lost.filter(|class| !of_the_game(class))?;
             return Some(Cause {
                 id: "mods-do-not-fit".to_owned(),
@@ -238,6 +278,7 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
                 proof: vec![text.proof(error_at)],
             });
         }
+        None => return changed(text, block, who),
     };
     let mut mods = vec![named];
     let other = lost.and_then(|class| who.by_class(class));
@@ -247,7 +288,7 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         (true, Some(other)) => (
             "mods-do-not-fit",
             format!(
-                "{name} uses a part of {} that this version of it does not have.",
+                "{name} uses a part of {} that is not there; one of the two is too old or too new.",
                 other.name
             ),
             format!(
@@ -281,6 +322,129 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         fix,
         proof: vec![text.proof(error_at), text.proof(at)],
     })
+}
+
+fn ran(named: Named, missing: bool, error: &str, proof: Vec<Proof>) -> Cause {
+    let name = &named.name;
+    let (id, what, fix) = if missing {
+        (
+            "mods-do-not-fit",
+            format!(
+                "{name} uses code that is not there; it was made for another version of the game or of a mod."
+            ),
+            format!("Install another version of {name} or turn it off."),
+        )
+    } else {
+        (
+            "mod-crashed",
+            format!(
+                "The game crashed while code of {name} was running ({}).",
+                short(kind(error), 60)
+            ),
+            format!("Update {name} or turn it off."),
+        )
+    };
+    Cause {
+        id: id.to_owned(),
+        what,
+        sure: Sure::Medium,
+        mods: vec![named],
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        fix,
+        proof,
+    }
+}
+
+fn changed(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
+    let parts = PARTS.as_ref()?;
+    let game = || block.frames.iter().take(NEAR_GAME);
+    let noted = game().find_map(|(frame, at)| {
+        let ids: Vec<Named> = parts
+            .note
+            .captures_iter(frame)
+            .filter_map(|note| {
+                changer(
+                    note.get(1)?.as_str(),
+                    note.get(2).map(|id| id.as_str()),
+                    who,
+                )
+            })
+            .collect();
+        (!ids.is_empty()).then_some((ids, *at))
+    });
+    let listed = || {
+        let start = text.body.find("Mixins in Stacktrace:")?;
+        let list: Vec<&str> = text.body[start..].lines().skip(1).take(LONGEST).collect();
+        game().find_map(|(frame, at)| {
+            let class = class_of(frame)?.rsplit_once('.')?.0;
+            let class = class.split('$').next()?;
+            let head = list.iter().position(|line| {
+                line.trim()
+                    .strip_suffix(':')
+                    .is_some_and(|line| line.replace('/', ".") == class)
+            })?;
+            let depth = |line: &str| line.len() - line.trim_start().len();
+            let ids: Vec<Named> = list[head + 1..]
+                .iter()
+                .take_while(|line| !line.trim().is_empty() && depth(line) > depth(list[head]))
+                .filter_map(|line| {
+                    let config = parts.config.captures(line)?.get(1)?.as_str();
+                    let id = parts.changer.captures(line).and_then(|id| id.get(1));
+                    changer(config, id.map(|id| id.as_str()), who)
+                })
+                .collect();
+            (!ids.is_empty()).then_some((ids, *at))
+        })
+    };
+    let (found, at) = noted.or_else(listed)?;
+    let mut mods: Vec<Named> = Vec::new();
+    for named in found {
+        if !mods.contains(&named) {
+            mods.push(named);
+        }
+    }
+    if mods.len() > MOST_CHANGERS {
+        return None;
+    }
+    let names = joined(mods.iter().map(|named| named.name.as_str()));
+    let (id, change, fix) = if mods.len() == 1 {
+        (
+            "mod-crashed",
+            "changes it and may be",
+            format!("Update {names} or turn it off."),
+        )
+    } else {
+        (
+            "mods-conflict",
+            "all change it, and may be",
+            format!("Turn off {names} one after the other, to see whose change it is."),
+        )
+    };
+    Some(Cause {
+        id: id.to_owned(),
+        what: format!(
+            "A part of the game itself failed ({}). {names} {change} the reason.",
+            short(kind(block.head), 60)
+        ),
+        sure: Sure::Low,
+        mods,
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        fix,
+        proof: vec![text.proof(block.at), text.proof(at)],
+    })
+}
+
+fn changer(config: &str, id: Option<&str>, who: &Who) -> Option<Named> {
+    let own =
+        |id: &str| part_of_fabric_api(id) || ["neoforge", "forge", "fabric-api"].contains(&id);
+    match id {
+        Some(id) if own(id) => None,
+        Some(id) => who.named(None, Some(id), None),
+        None if config.starts_with("fabric-") || config.starts_with("neoforge") => None,
+        None => who.by_config(config),
+    }
 }
 
 fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {

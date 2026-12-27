@@ -257,6 +257,15 @@ pub fn part_of_fabric_api(id: &str) -> bool {
             .is_some_and(|number| number.parse::<u8>().is_ok())
 }
 
+pub fn is_code_of(package: &str, named: &Named) -> bool {
+    let name = key(&named.name);
+    package
+        .split('.')
+        .skip(1)
+        .filter(|part| !COMMON.contains(part))
+        .any(|part| key(part) == name)
+}
+
 fn ends_with(known: &[Known], key: &str) -> Option<usize> {
     if key.len() < 5 {
         return None;
