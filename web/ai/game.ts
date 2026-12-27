@@ -3,6 +3,7 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { OPTIONS_QUEUE } from './files.ts'
+import { ensureInTime } from './guards.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { shorten, type AppFile } from './logs.ts'
 import { readPlay, type Play } from './worlds.ts'
@@ -90,25 +91,32 @@ export function gameHands(app: App): Record<string, Hand> {
   }
 
   return {
-    start: async (args) => app.alone(textOf(args, 'id'), async () => {
+    async start(args) {
       const id = textOf(args, 'id')
-      if (app.starting.has(id)) return { started: true }
-      const instance = await readReady(args)
-      await readPlay(app, instance, args)
-      await app.consent.allow(instance)
-      const { run, started } = await app.alone(OPTIONS_QUEUE, async () => {
-        await readReady(args)
-        return begin(id, await readPlay(app, instance, args))
+      const instance = await app.alone(id, async () => {
+        if (app.starting.has(id)) return null
+        const ready = await readReady(args)
+        await readPlay(app, ready, args)
+        return ready
       })
-      await Promise.race([started, sleep(app.win, STARTING_MS)])
-      if (!run.failed) return { started: true }
-      const { why, log } = run.failed
-      if (['SIGNED_OUT', 'CHANGED'].includes(why.code)) {
-        runs.delete(id)
-        throw why
-      }
-      return { started: false, why: why.message, log }
-    }),
+      if (!instance) return { started: true }
+      await app.consent.allow(instance)
+      return app.alone(id, async () => {
+        if (app.starting.has(id)) return { started: true }
+        const { run, started } = await app.alone(OPTIONS_QUEUE, async () => {
+          ensureInTime(args)
+          return begin(id, await readPlay(app, await readReady(args), args))
+        })
+        await Promise.race([started, sleep(app.win, STARTING_MS)])
+        if (!run.failed) return { started: true }
+        const { why, log } = run.failed
+        if (['SIGNED_OUT', 'CHANGED'].includes(why.code)) {
+          runs.delete(id)
+          throw why
+        }
+        return { started: false, why: why.message, log }
+      })
+    },
     async watch(args) {
       const { id } = await readInstance(app, args)
       const seconds = typeof args.wait === 'number' ? Math.min(Math.max(args.wait, 0), LONGEST_WAIT_S) : 0
@@ -141,7 +149,7 @@ export function gameHands(app: App): Record<string, Hand> {
         if (seen.lines.length || Date.now() >= until) return { state: 'running', ...seen, at }
       }
     },
-    stop: async (args) => app.alone(textOf(args, 'id'), async () => {
+    async stop(args) {
       const { id, name } = await readInstance(app, args)
       if (app.starting.has(id)) throw new Refusal('NOT_READY', `"${name}" is still starting. Try again in a moment.`)
       const uuid = runs.get(id)?.uuid
@@ -149,10 +157,13 @@ export function gameHands(app: App): Record<string, Hand> {
       if (!uuid || (!(await isOpen()) && (await processesOf(id)).length)) throw new Refusal('REFUSED', `The game in "${name}" was not started by an AI, so only the user can close it.`)
       if (!(await isOpen())) return { stopped: true }
       await app.consent.allow({ id, name })
-      if (await isOpen()) await app.call('kill', { uuid })
-      for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
-      if (await isOpen()) throw new Refusal('APP_ERROR', `The game in "${name}" did not close.`)
-      return { stopped: true }
-    }),
+      return app.alone(id, async () => {
+        ensureInTime(args)
+        if (await isOpen()) await app.call('kill', { uuid })
+        for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
+        if (await isOpen()) throw new Refusal('APP_ERROR', `The game in "${name}" did not close.`)
+        return { stopped: true }
+      })
+    },
   }
 }

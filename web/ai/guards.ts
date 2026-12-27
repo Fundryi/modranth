@@ -1,7 +1,7 @@
 import { OPTION_EVENT } from '../loader/src/api-impl.ts'
 import { addingNow } from '../modules/shared/add.ts'
 import { FINDER, holdSwitches, SEARCHES } from '../modules/shared/crash-search.ts'
-import { Refusal } from './api.ts'
+import { Refusal, type Args } from './api.ts'
 import { sleep, type App } from './app.ts'
 import { installingIds } from './jobs.ts'
 import { isLocked, nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
@@ -12,6 +12,10 @@ const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack
 const SHOWN_MS = 3000
 
 const inUse = new Set<string>()
+
+export function ensureInTime({ until }: Args): void {
+  if (typeof until === 'number' && Date.now() > until) throw new Refusal('LOST', 'This waited too long for its turn, so it was not done.')
+}
 
 const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
 

@@ -76,6 +76,7 @@ export async function readItems(app: App, instance: AppInstance): Promise<Listed
 
 export const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
 export const isLocked = ({ link }: AppInstance) => LOCKED_PACKS.includes(link?.type ?? '')
+export const canUpdatePack = (instance: AppInstance) => isLocked(instance) && instance.shared_instance?.role !== 'member'
 export const packVersion = ({ link }: AppInstance): string | null => link?.content_version_id ?? link?.version_id ?? null
 export const readPack = (app: App, { id }: AppInstance) => app.call<PackInfo | null>('packInfo', { instanceId: id, cacheBehaviour: 'must_revalidate' })
 
@@ -105,6 +106,7 @@ function describe(instance: AppInstance, running: Set<string>, packs: Map<string
     running: running.has(instance.id),
     ...(installing.has(instance.id) && { installing: true }),
     lastPlayed: instance.last_played ?? null,
+    ...(canUpdatePack(instance) && { packUpdates: true }),
     modpack: packs.get(packOf(link) ?? '') ?? link?.name ?? (packOf(link) || link?.type === 'imported_modpack' ? instance.name : null),
   }
 }

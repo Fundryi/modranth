@@ -1,12 +1,12 @@
 import { fittingVersions } from '../modules/shared/add.ts'
 import { loadVersions, type Version } from '../modules/shared/content.ts'
-import { Refusal, type Hand } from './api.ts'
+import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { ownFiles } from './files.ts'
-import { ensureIdle, holdWhile } from './guards.ts'
+import { ensureIdle, ensureInTime, holdWhile } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues } from './kept.ts'
@@ -227,16 +227,19 @@ export function setupHands(app: App): Record<string, Hand> {
     if (all.some((one) => one.name.trim().toLowerCase() === name.toLowerCase())) throw new Refusal('EXISTS', `There is an instance with the name "${name}" already. Use that one or take another name.`)
   }
 
-  const makeNew = async (name: string, work: () => Promise<Job>, isOwn = () => true) => {
+  const makeNew = async (args: Args, name: string, work: () => Promise<Job>, isOwn = () => true) => {
     await ensureNew(name)
     await app.consent.allow({ id: NEW, name: 'new instances' })
-    await ensureNew(name)
-    const job = await work()
-    const id = instanceOf(job)
-    if (!id) throw new Refusal('APP_ERROR', 'The app did not say which instance it made. Look for it in the list.')
-    if (isOwn()) app.consent.own(id)
-    noteBegun(id, job)
-    return { job, answer: { id, name, state: stateOf(job).state } }
+    return app.alone(NEW, async () => {
+      ensureInTime(args)
+      await ensureNew(name)
+      const job = await work()
+      const id = instanceOf(job)
+      if (!id) throw new Refusal('APP_ERROR', 'The app did not say which instance it made. Look for it in the list.')
+      if (isOwn()) app.consent.own(id)
+      noteBegun(id, job)
+      return { id, name, state: stateOf(job).state }
+    })
   }
 
   const keepMemory = async (copied: Promise<JobState>, id: string, maximum: number) => {
@@ -269,12 +272,12 @@ export function setupHands(app: App): Record<string, Hand> {
   }
 
   return {
-    create: (args) => app.alone(NEW, async () => {
+    async create(args) {
       const name = readName(args.name)
       const { minecraft, loader, loaderVersion } = await resolveVersion(app, { minecraft: textOf(args, 'minecraft'), loader: textOf(args, 'loader'), ...(args.loaderVersion ? { loaderVersion: textOf(args, 'loaderVersion') } : {}) })
-      return (await makeNew(name, () => app.call<Job>('create', { request: { name, gameVersion: minecraft, loader, loaderVersion, iconPath: null, iconConfig: null, link: null } }))).answer
-    }),
-    pack: (args) => app.alone(NEW, async () => {
+      return makeNew(args, name, () => app.call<Job>('create', { request: { name, gameVersion: minecraft, loader, loaderVersion, iconPath: null, iconConfig: null, link: null } }))
+    },
+    async pack(args) {
       const project = await readProject(app, textOf(args, 'project'))
       if (!project) throw new Refusal('NOT_FOUND', 'There is no such project on Modrinth.')
       if (project.project_type !== 'modpack') throw new Refusal('BAD_REQUEST', `"${project.title}" is not a modpack.`)
@@ -283,28 +286,30 @@ export function setupHands(app: App): Record<string, Hand> {
       const version = args.version ? all.find(({ id }) => id === args.version) : (all.find((one) => one.version_type === 'release') ?? all[0])
       if (!version) throw new Refusal('NOT_FOUND', `"${project.title}" has no such version.`)
       const location = { type: 'fromVersionId', project_id: project.id, version_id: version.id, title: name, icon_url: project.icon_url ?? null }
-      return (await makeNew(name, () => app.call<Job>('createPack', { location, postInstallEdit: null }))).answer
-    }),
-    copy: (args) => readInstance(app, args).then(() => app.alone(NEW, () => app.alone(textOf(args, 'id'), async () => {
+      return makeNew(args, name, () => app.call<Job>('createPack', { location, postInstallEdit: null }))
+    },
+    async copy(args) {
       const source = await readInstance(app, args)
       app.consent.check(source)
       await ensureIdle(app, source)
       const name = readName(args.name ?? `${source.name.slice(0, LONGEST_NAME - 7)} (copy)`)
-      const { job, answer } = await makeNew(name, async () => {
+      let copied: Promise<JobState> = Promise.resolve({ state: 'failed' })
+      const answer = await makeNew(args, name, () => app.alone(source.id, async () => {
         app.consent.check(source)
         await ensureIdle(app, source)
         const copyWith = (icon: { path: null; config: null } | null) => app.call<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } })
-        return copyWith(null).catch((e) => {
+        const job = await copyWith(null).catch((e) => {
           if (!/instance icon/i.test(refusalOf(e).message)) throw e
           return copyWith({ path: null, config: null })
         })
-      }, () => app.consent.isAllowed(source.id))
-      const copied = untilDone(app, job, Infinity, true)
-      holdWhile(source.id, copied)
+        copied = untilDone(app, job, Infinity, true)
+        holdWhile(source.id, copied)
+        return job
+      }), () => app.consent.isAllowed(source.id))
       const memory = source.memory?.maximum
       if (memory) void keepMemory(copied, answer.id, memory).catch((e) => app.api().report(`memory of the copy not set (${refusalOf(e).message})`))
       return { ...answer, state: 'working' }
-    }))),
+    },
     async job(args) {
       const id = textOf(args, 'id')
       const wait = typeof args.wait === 'number' ? Math.min(Math.max(args.wait, 0), LONGEST_WAIT_S) : 0
@@ -314,20 +319,22 @@ export function setupHands(app: App): Record<string, Hand> {
         await sleep(app.win, 1000)
       }
     },
-    edit: async (args) => {
+    async edit(args) {
       const wanted = readSet(typeof args.pack === 'string' ? { ...(args.set as object), pack: args.pack } : args.set)
-      return app.alone(textOf(args, 'id'), async () => {
-        const look = async () => {
-          const instance = await readInstance(app, args)
-          if (args.apply === true) {
-            await ensureIdle(app, instance)
-            if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, await readItems(app, instance))
-          }
-          return { instance, ...(await planEdit(app, instance, wanted)) }
+      const id = textOf(args, 'id')
+      const look = async () => {
+        const instance = await readInstance(app, args)
+        if (args.apply === true) {
+          await ensureIdle(app, instance)
+          if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, await readItems(app, instance))
         }
-        const { instance, next: _, pack: __, ...plan } = await look()
-        if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready' }
-        await app.consent.allow(instance)
+        return { instance, ...(await planEdit(app, instance, wanted)) }
+      }
+      const { instance, next: _, pack: __, ...plan } = await app.alone(id, look)
+      if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready' }
+      await app.consent.allow(instance)
+      return app.alone(id, async () => {
+        ensureInTime(args)
         const { instance: now, next, pack, changes, blocked, mods } = await look()
         const made = new Set<string>()
         let state: JobState['state'] = 'ready'
@@ -359,13 +366,17 @@ export function setupHands(app: App): Record<string, Hand> {
         return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state }
       })
     },
-    repair: (args) => app.alone(textOf(args, 'id'), async () => {
-      await ensureIdle(app, await readInstance(app, args))
-      await app.consent.allow(await readInstance(app, args))
-      const instance = await readInstance(app, args)
-      await ensureIdle(app, instance)
-      return { state: stateOf(await (isLocked(instance) ? repairPack(app, instance) : install(app, instance, true))).state }
-    }),
+    async repair(args) {
+      const found = await readInstance(app, args)
+      await ensureIdle(app, found)
+      await app.consent.allow(found)
+      return app.alone(found.id, async () => {
+        ensureInTime(args)
+        const instance = await readInstance(app, args)
+        await ensureIdle(app, instance)
+        return { state: stateOf(await (isLocked(instance) ? repairPack(app, instance) : install(app, instance, true))).state }
+      })
+    },
     async java(args) {
       const instance = await readInstance(app, args)
       const needs = await app.call<number>('neededJava', { instanceId: instance.id })

@@ -118,6 +118,16 @@ impl<'a> Run<'a> {
     }
 }
 
+pub fn files_of_run(evidence: &Evidence) -> Vec<&LogFile> {
+    let run = Run::read(evidence);
+    let is_part = |file: &&LogFile| {
+        run.texts
+            .iter()
+            .any(|text| text.kind == file.kind && text.name == file.name)
+    };
+    evidence.files.iter().filter(is_part).collect()
+}
+
 fn plain(text: &str) -> String {
     let text = if text.contains('\r') {
         Cow::Owned(text.replace('\r', ""))

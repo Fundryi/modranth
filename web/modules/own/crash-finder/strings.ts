@@ -11,6 +11,7 @@ export const strings = defineTexts('crash-finder', {
   reading: 'Reading what your mods need...',
   offline: 'Modrinth did not answer, so it is not known what your mods need. Nothing was changed. Try again later.',
   notSaved: 'The list of your mods could not be saved. Nothing was changed.',
+  allNeeded: 'Every mod that can be turned off is needed by one that has to stay on. Nothing was turned off.',
   changed: 'The list of mods has changed. Nothing was turned off. Try again.',
   round: 'Round {round} of about {about}',
   possible: '{left} of {all, plural, one {# mod} other {# mods}} can still be the one.',

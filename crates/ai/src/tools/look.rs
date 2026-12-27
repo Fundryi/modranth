@@ -153,7 +153,8 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     data["computer_memory_mb"] = answer["memoryOfComputer"].take();
     if answer["pack"].is_object() {
         let mut pack = answer["pack"].take();
-        if let Some(update) = pack["updateId"].take().as_str() {
+        let update = pack["updateId"].take();
+        if let Some(update) = update.as_str().filter(|_| answer["packUpdates"] == true) {
             data["next"] = json!(format!(
                 "What is new in the modpack: search_modrinth version={update}. Update it: manage_instance do=update_modpack version={update}."
             ));

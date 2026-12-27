@@ -5,7 +5,7 @@ import { textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { changeOptions, changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, PACK, packSize, readText, removePack, settleFiles } from './files.ts'
-import { ensureClosed, ensureIdle, holdMods, lockedWhy, sharingOptions, type Do } from './guards.ts'
+import { ensureClosed, ensureIdle, ensureInTime, holdMods, lockedWhy, sharingOptions, type Do } from './guards.ts'
 import { changeFrozen, FROZEN, isFrozenByUs, readFrozen } from './freeze.ts'
 import { packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, untilDone, type Job } from './jobs.ts'
@@ -250,16 +250,22 @@ export async function putBack(app: App, id: string): Promise<void> {
 }
 
 export const backHands = (app: App): Record<string, Hand> => ({
-  back: async (args) => app.alone(textOf(args, 'id'), async () => {
-    const instance = await readInstance(app, args)
-    const { changes, blocked, users } = await planBack(app, instance)
+  async back(args) {
+    const id = textOf(args, 'id')
+    const { instance, plan: { changes, blocked, users } } = await app.alone(id, async () => {
+      const instance = await readInstance(app, args)
+      return { instance, plan: await planBack(app, instance) }
+    })
     if (args.apply !== true || (!changes.length && !users.length)) return { changes, blocked: [...blocked, ...users], applied: false }
     await ensureIdle(app, instance)
     await app.consent.allow(instance)
-    return holdMods(app, instance, async () => {
-      const now = await readInstance(app, args)
-      await ensureIdle(app, now)
-      return (await goBack(app, now, DOOR_WAIT_MS)).answer
+    return app.alone(id, () => {
+      ensureInTime(args)
+      return holdMods(app, instance, async () => {
+        const now = await readInstance(app, args)
+        await ensureIdle(app, now)
+        return (await goBack(app, now, DOOR_WAIT_MS)).answer
+      })
     })
-  }),
+  },
 })

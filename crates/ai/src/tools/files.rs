@@ -122,6 +122,12 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
             "The app is not done yet. Read the file before you repeat it.",
         ));
     };
+    if answer["same"] == true {
+        return Ok(Answer {
+            say: "Nothing to change: the file is like that already.".to_owned(),
+            data: json!({"file": answer["file"], "applied": false}),
+        });
+    }
     let applied = answer["applied"] == true;
     let mut lines = list(&mut answer, "lines");
     let all = lines.len();

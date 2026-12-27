@@ -61,6 +61,7 @@ pub struct Answer {
 const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
 const WORKING: &str = "The Modrinth App is working";
 const ANSWER_LIMIT: Duration = Duration::from_secs(50);
+const STARTS_BEFORE_THE_END: Duration = Duration::from_secs(1);
 const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
 const NEWS_EVERY: Duration = Duration::from_secs(5);
 const ENTRIES: usize = 60;
@@ -582,7 +583,10 @@ impl Call<'_> {
     ) -> Result<Option<Value>, Trouble> {
         loop {
             let (sender, answer) = channel();
-            let (home, what, with) = (self.host.home().to_owned(), what.to_owned(), with.clone());
+            let left = ANSWER_LIMIT.saturating_sub(begin.elapsed() + STARTS_BEFORE_THE_END);
+            let (home, what, mut with) =
+                (self.host.home().to_owned(), what.to_owned(), with.clone());
+            with["within"] = json!(left.as_secs());
             spawn(move || sender.send(door::ask(&home, &what, with)));
             let answer = loop {
                 let left = ANSWER_LIMIT.saturating_sub(begin.elapsed());

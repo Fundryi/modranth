@@ -3,7 +3,7 @@ import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import type { Command } from './commands.ts'
-import { ensureClosed, ensureNotInUse, holdWhile } from './guards.ts'
+import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
 import { readInstance, runningIds, type AppInstance } from './instances.ts'
 
 interface AppWorld {
@@ -109,16 +109,18 @@ export function worldHands(app: App): Record<string, Hand> {
         const isOpen = app.starting.has(id) || (await runningIds(app)).has(id)
         if (!isOpen && (await readStamp(await readInstance(app, args), world)) === known.stamp) return { made: true, size }
       }
-      const backup = await app.alone(id, async () => {
+      const look = async () => {
         const instance = await readInstance(app, args)
+        const stamp = await readStamp(instance, world)
+        await ensureClosed(app, instance)
+        return { instance, stamp }
+      }
+      if (!backups.has(key)) await app.consent.allow((await app.alone(id, look)).instance)
+      const backup = await app.alone(id, async () => {
         const other = backups.get(key)
         if (other) return other
-        await readStamp(instance, world)
-        await ensureClosed(app, instance)
-        await app.consent.allow(instance)
-        const stamp = await readStamp(await readInstance(app, args), world)
-        await ensureClosed(app, instance)
-        return begin(id, world, key, stamp)
+        ensureInTime(args)
+        return begin(id, world, key, (await look()).stamp)
       })
       return { made: true, size: await finish(backup) }
     },

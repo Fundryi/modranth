@@ -5,7 +5,7 @@ import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { addPack } from './files.ts'
 import { changeFrozen } from './freeze.ts'
-import { ensureClosed, ensureFree, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
+import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
 import { asMod, entriesOf, expect, isSame, locate, settle, write, type Mod } from './kept.ts'
 import { makePlan, readWishes, type Blocked, type Plan, type Step } from './plan.ts'
 import { fileOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
@@ -110,20 +110,24 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
 export const modHands = (app: App): Record<string, Hand> => ({
   async change(args) {
     const wishes = readWishes(args.changes)
-    return app.alone(textOf(args, 'id'), async () => {
-      if (wishes.some((wish) => wish.all === true)) await app.call('refresh', { instanceId: (await readInstance(app, args)).id })
-      const look = async () => {
-        const instance = await readInstance(app, args)
-        const items = await readItems(app, instance)
-        if (args.apply === true) {
-          await ensureFree(app, instance)
-          ensureNoSearch(app, instance, items)
-        }
-        return { instance, plan: await makePlan(app, instance, items, wishes) }
+    const id = textOf(args, 'id')
+    const look = async () => {
+      const instance = await readInstance(app, args)
+      const items = await readItems(app, instance)
+      if (args.apply === true) {
+        await ensureFree(app, instance)
+        ensureNoSearch(app, instance, items)
       }
-      const { instance, plan } = await look()
-      if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
-      await app.consent.allow(instance)
+      return { instance, plan: await makePlan(app, instance, items, wishes) }
+    }
+    const { instance, plan } = await app.alone(id, async () => {
+      if (wishes.some((wish) => wish.all === true)) await app.call('refresh', { instanceId: (await readInstance(app, args)).id })
+      return look()
+    })
+    if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
+    await app.consent.allow(instance)
+    return app.alone(id, () => {
+      ensureInTime(args)
       return holdMods(app, instance, async () => {
         const now = await look()
         const { made, failed } = await carryOut(app, now.instance, now.plan)

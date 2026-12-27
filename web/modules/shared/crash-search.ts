@@ -19,6 +19,7 @@ export interface Search {
   end: 'found' | 'none' | 'never' | 'gone' | null
   back: number[] | null
   by?: 'ai'
+  isDone?: boolean
 }
 
 export const FINDER = 'crash-finder'
@@ -37,7 +38,10 @@ export function holdSwitches(instance: string): (() => void) | null {
 
 type Listed = Pick<Item, 'file_name' | 'enabled' | 'project'>
 
-export const asSearch = (stored: Search | null): Search | null => (Array.isArray(stored?.mods) && Array.isArray(stored.suspects) && Array.isArray(stored.on) ? stored : null)
+export function asSearch(stored: Search | null): Search | null {
+  if (![stored?.mods, stored?.suspects, stored?.on, stored?.crashed].every(Array.isArray) || !stored) return null
+  return { ...stored, seen: stored.seen ?? (stored.crashed.length < started(stored).length || (stored.round > 1 && !stored.worked)) }
+}
 
 const fileOf = (item: Listed) => item.file_name.replace(/\.disabled$/i, '')
 const without = (all: number[], some: Iterable<number>) => {
@@ -75,7 +79,7 @@ function next(search: Search): Search {
   const rest = without(crashed, suspects)
   const part = !worked && search.round === ROUNDS_BEFORE_ALL_OFF ? null : half(mods, suspects)
   if (!part && worked && search.seen) return { ...search, end: 'found' }
-  if (!part && worked) return { ...search, round: search.round + 1, on: crashed }
+  if (!part && worked) return { ...search, round: search.round + 1, on: started(search) }
   const known = new Set(crashed)
   return { ...search, round: search.round + 1, on: [...withNeeds(mods, [...rest, ...(part ?? [])])].filter((i) => known.has(i)) }
 }
@@ -120,12 +124,13 @@ export function find<T extends Listed>(search: Search, items: T[]): Map<number, 
 }
 
 export function withoutSearch<T extends Listed>(search: Search | null, items: T[]): T[] {
-  if (!search) return items
+  if (!search || search.isDone) return items
   const known = new Map([...find(search, items)].map(([i, item]) => [item, search.mods[i]?.on]))
   return items.map((item) => ({ ...item, enabled: known.get(item) ?? item.enabled }))
 }
 
 export function changes<T extends Listed>(search: Search, items: T[], there = find(search, items)): { on: T[]; off: T[] } {
+  if (search.isDone) return { on: [], off: [] }
   const all = started(search)
   const on = new Set(search.back ? without(all, search.back) : search.on)
   const wrong = (wanted: boolean) =>

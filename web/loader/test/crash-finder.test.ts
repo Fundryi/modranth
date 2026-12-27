@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { allOff, allOn, answer, begin, changes, dependents, find, missing, type Search } from '../../modules/shared/crash-search.ts'
+import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, missing, type Search } from '../../modules/shared/crash-search.ts'
 
 interface Mod {
   file_name: string
@@ -122,4 +122,24 @@ test('an updated copy is not mixed up with an older copy that was off', () => {
   const copy = (file_name: string, enabled: boolean): Mod => ({ ...mod(1), file_name, enabled })
   const search = start([copy('a-1.jar.disabled', false), copy('a-2.jar', true)])
   assert.equal(find(search, [copy('a-1.jar.disabled', false), copy('a-3.jar.disabled', false)]).get(1)?.file_name, 'a-3.jar.disabled')
+})
+
+test('a search of 1.6.0, which did not note that a round crashed, ends at the right mod', () => {
+  for (let bad = 0; bad < 16; bad++) {
+    const items = list(16)
+    let search = start(items)
+    while (!search.end) {
+      apply(search, items)
+      const { seen: _, ...old } = answer(search, isOn(items, bad), items)
+      search = asSearch(JSON.parse(JSON.stringify(old)) as Search) as Search
+    }
+    assert.deepEqual([search.end, titles(search)], ['found', [`Mod ${bad}`]])
+  }
+})
+
+test('after everything was put back, a mod the user turns off stays off', () => {
+  const items = list(8)
+  const search: Search = { ...start(items), back: [], isDone: true }
+  items[3] = mod(3, [], false)
+  assert.deepEqual(changes(search, items), { on: [], off: [] })
 })

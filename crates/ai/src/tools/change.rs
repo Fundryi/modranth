@@ -8,6 +8,11 @@ use crate::Trouble;
 
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
+    if call.flag("only_mods") && !call.flag("update_all") {
+        return Err(bad(
+            "only_mods works only together with update_all=true.".to_owned()
+        ));
+    }
     let only_mods = call.flag("only_mods").then_some("mod");
     let update_all = json!([{"do": "update", "all": true, "type": only_mods}]);
     let changes = call.inputs.get("changes");
@@ -48,7 +53,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
                 place.test(),
                 place.untested()
             ),
-            None => "Test it with launch_and_watch. put_back=true undoes it.".to_owned(),
+            None => "Test it with launch_and_watch, in the world or on the server if it crashed there. put_back=true undoes it.".to_owned(),
         }),
         (false, _) if changes.iter().any(is_loss) => Some(
             "Nothing is changed yet. A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_instance do=backup_world. Then the same with apply=true.".to_owned(),
@@ -108,16 +113,12 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
         call.ask_with_consent("bisect", with)?
     };
     let is_over = ["found", "nothing"].contains(&text(&data, "state"));
-    let is_back = is_over
-        && step != "status"
-        && call
-            .ask("bisect", json!({"id": instance["id"], "do": "stop"}))
-            .is_ok();
+    let is_back = data["back"].take() == true;
     let off = data["off"].as_array().map_or(0, Vec::len);
-    let place = if step == "start" {
-        run::where_it_crashed(call, &instance)
-    } else {
+    let place = if ["stop", "status"].contains(&step) {
         place::last(&instance)
+    } else {
+        run::where_it_crashed(call, &instance)
     };
     let test = place.as_ref().map_or_else(place::test_unknown, Place::test);
     let round = format!("Round {} of about {}", data["round"], data["rounds"]);
@@ -154,6 +155,11 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
             "The mods that could still be the one are gone from the instance.".to_owned(),
             "Start the search again if it still crashes.".to_owned(),
         ),
+        ("not_back", ..) => (
+            format!("The search is over, but not everything is back: {} off.", count(off, "mod")),
+            "bisect_crash step=\"stop\" puts them back.".to_owned(),
+        ),
+        _ if step == "stop" => ("The search is over. All mods are back.".to_owned(), String::new()),
         _ => ("No search is going on.".to_owned(), String::new()),
     };
     for only_for_us in ["test", "why"] {

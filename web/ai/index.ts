@@ -37,6 +37,7 @@ export interface Ai {
 export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
 
 const ASKS = 'asks'
+const DOOR_WAITS_S = 110
 
 export function startAi({ win, facts, versions, store, features, api }: AiSpec): Ai | null {
   const listeners = new Set<() => void>()
@@ -60,7 +61,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...bisectHands(app),
     ...featureHands(app, features),
   }
-  const safe = Object.fromEntries(Object.entries(hands).map(([name, hand]): [string, Hand] => [name, (args) => hand(args).catch((e) => {
+  const safe = Object.fromEntries(Object.entries(hands).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)
   })]))
   const bridge = openBridge(win, facts, safe)

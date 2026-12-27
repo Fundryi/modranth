@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::change::summary;
+use super::run::Pack;
 use super::{ANSWER_LIMIT, Answer, Call, ENTRIES, NEWS_EVERY, bad, drop_empty, list, text};
 use crate::Trouble;
 
@@ -49,10 +50,10 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
         "repair" => {
             let mut instance = call.instance()?;
             let with = json!({"id": instance["id"]});
-            instance["state"] = match call.ask_in_time(begin, "repair", with)? {
-                Some(mut answer) => answer["state"].take(),
-                None => Value::Null,
-            };
+            let mut answer = call
+                .ask_in_time(begin, "repair", with)?
+                .ok_or_else(too_late)?;
+            instance["state"] = answer["state"].take();
             until_done(call, begin, &instance, TEST_IT)
         }
         "install_java" => install_java(call, begin),
@@ -130,6 +131,13 @@ fn until_done(
     })
 }
 
+fn too_late() -> Trouble {
+    Trouble::new(
+        "LOST",
+        "The app did not answer in time. Look with inspect_instance whether the change is there before you repeat it.",
+    )
+}
+
 fn versions(call: &Call, with: Value) -> Vec<String> {
     let found = call.ask("versions", with);
     let found = found.map_or_else(|_| Vec::new(), |mut found| list(&mut found, "versions"));
@@ -185,7 +193,7 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         .any(|name| set.get(name).is_some());
     let new_pack = set.get("pack").is_some();
     let instance = call.instance()?;
-    let in_pack = !instance["modpack"].is_null();
+    let pack = Pack::of(&instance);
     if let Some(memory) = set["memory"].as_u64() {
         let looked = call.ask("instance", json!({"id": instance["id"]}))?;
         if let Some(computer) = looked["memoryOfComputer"].as_u64()
@@ -198,14 +206,9 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         }
     }
     let with = json!({"id": instance["id"], "set": set, "apply": call.flag("apply")});
-    let Some(mut answer) = call.ask_in_time(begin, "edit", with)? else {
-        return until_done(
-            call,
-            begin,
-            &instance,
-            "Look with inspect_instance whether the change is there.",
-        );
-    };
+    let mut answer = call
+        .ask_in_time(begin, "edit", with)?
+        .ok_or_else(too_late)?;
     let changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let mods = list(&mut answer, "mods");
@@ -228,7 +231,7 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         ));
     }
     let mut data = json!({});
-    if new_version && changes.is_empty() && !blocked.is_empty() && !in_pack {
+    if new_version && changes.is_empty() && !blocked.is_empty() && pack == Pack::None {
         say = with_versions(call, bad(say), &instance).message;
     }
     if applied && (new_version || new_pack) {
@@ -255,8 +258,11 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
             changes.first().map_or("", |pack| text(pack, "version"))
         );
         data["next"] = json!(match (changes.is_empty(), applied) {
-            (true, _) if new_version && in_pack => {
+            (true, _) if new_version && pack == Pack::Updates => {
                 "Look for a newer version of the modpack: manage_instance do=update_modpack."
+            }
+            (true, _) if new_version && pack == Pack::Fixed => {
+                "Only the user can bring in a newer version of this modpack."
             }
             (true, _) => "",
             (_, true) => TEST_IT,

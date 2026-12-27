@@ -126,7 +126,7 @@ const content: StrategyHooks = {
       const now = current()
       if (!now) return
       const { wrong, gone } = scan(now)
-      if (!wrong && !gone.length) save(now.id, null)
+      if (!wrong && !(gone.length && now.search.isDone)) save(now.id, gone.length ? { ...now.search, isDone: true } : null)
     }
     api.onDomChange(settle)
     api.onStored(SEARCHES, () => {
@@ -282,6 +282,7 @@ const content: StrategyHooks = {
             if (!now || !listed || now.search || isSwitching(now.id) || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods)) return fail(strings.changed)
             if (gameRuns()) return fail(strings.runningEnd)
             const search = begin(switchable(now.manager, listed), (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)), staysOn)
+            if (search.end) return fail(strings.allNeeded)
             if (!save(now.id, search)) {
               save(now.id, null)
               return fail(strings.notSaved)

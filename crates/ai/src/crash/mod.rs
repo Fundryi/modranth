@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
+pub use run::files_of_run;
 use run::{End, Run, STOPPED};
 
 const MOST_CAUSES: usize = 3;
