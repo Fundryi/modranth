@@ -99,7 +99,7 @@ pub static TOOLS: [Tool; 12] = [
             "Start the app if it is closed (up to 40 s)",
         )],
         effect: Effect::Acts,
-        online: false,
+        online: true,
         work: look::status,
     },
     Tool {
@@ -108,13 +108,13 @@ pub static TOOLS: [Tool; 12] = [
         about: "All instances with Minecraft version and loader, last played first.",
         inputs: &[],
         effect: Effect::Reads,
-        online: false,
+        online: true,
         work: look::list_instances,
     },
     Tool {
         name: "inspect_instance",
         title: "Look into an instance",
-        about: "What is in one instance: mods, resource packs, shaders and data packs (version, file, off, update), worlds, servers, memory, Java. 60 entries at a time. check: is something missing, in conflict, for another version or left over.",
+        about: "What is in one instance: mods, resource packs, shaders and data packs (version, file, off, update), worlds, servers, memory, Java. 60 entries at a time. Or one of search, check, compare_with.",
         inputs: &[
             INSTANCE,
             optional(
@@ -127,15 +127,19 @@ pub static TOOLS: [Tool; 12] = [
                 Kind::Number(0, 100_000),
                 "next_from of the last answer",
             ),
-            optional("check", Kind::Flag, "Look for problems instead"),
+            optional(
+                "check",
+                Kind::Flag,
+                "What is missing, clashes, does not fit or is left over",
+            ),
             optional(
                 "compare_with",
                 Kind::Text,
-                "Other instance: only show the differences",
+                "Other instance: how its content differs",
             ),
         ],
         effect: Effect::Reads,
-        online: false,
+        online: true,
         work: look::inspect_instance,
     },
     Tool {
@@ -144,21 +148,21 @@ pub static TOOLS: [Tool; 12] = [
         about: "Reads the newest logs. A crash: cause, mods, proof and fix. No crash: memory, render distance, server lag. Does not start the game.",
         inputs: &[INSTANCE],
         effect: Effect::Reads,
-        online: false,
+        online: true,
         work: run::diagnose_crash,
     },
     Tool {
         name: "read_log",
         title: "Read a log",
-        about: "What diagnose_crash does not show. Without file: the list of logs. With file: up to 80 lines, around the hits of search, from a line on, or the end.",
+        about: "Without file: the list of logs. With file: up to 80 lines, around the hits of search, from a line on, or the end.",
         inputs: &[
             INSTANCE,
             optional("file", Kind::Text, "Name from the list, e.g. latest.log"),
-            optional("search", Kind::Text, "Text to find"),
+            optional("search", Kind::Text, "Text to find in file"),
             optional("from", Kind::Number(1, 100_000_000), "First line"),
         ],
         effect: Effect::Reads,
-        online: false,
+        online: true,
         work: look::read_log,
     },
     Tool {
@@ -184,8 +188,8 @@ pub static TOOLS: [Tool; 12] = [
                 "Join this server, name from inspect_instance",
             ),
         ],
-        effect: Effect::Acts,
-        online: false,
+        effect: Effect::Destroys,
+        online: true,
         work: run::launch_and_watch,
     },
     Tool {
@@ -193,8 +197,16 @@ pub static TOOLS: [Tool; 12] = [
         title: "Search Modrinth",
         about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if instance, minecraft or loader is named, or a changelog (version).",
         inputs: &[
-            optional("instance", Kind::Text, "Only what fits this instance"),
-            optional("query", Kind::Text, "Without it the most downloaded"),
+            optional(
+                "instance",
+                Kind::Text,
+                "What fits it comes first, the rest has fits: false",
+            ),
+            optional(
+                "query",
+                Kind::Text,
+                "Without it the most downloaded of a type",
+            ),
             optional("project", Kind::Text, "Id or slug"),
             optional("version", Kind::Text, "Version id: its changelog"),
             optional("type", Kind::OneOf(&TYPES), "Default mod"),
@@ -213,7 +225,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_mods",
         title: "Change mods and other content",
-        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Without apply it only shows what would happen, needed mods included. Prefer off to remove.",
+        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Look at blocked before you apply. Other version: update with version, not remove and add. Prefer off to remove.",
         inputs: &[
             INSTANCE,
             optional("changes", Kind::Changes, "Changes to make together"),
@@ -226,7 +238,7 @@ pub static TOOLS: [Tool; 12] = [
             optional(
                 "put_back",
                 Kind::Flag,
-                "Undo all an AI changed in this instance: content, settings, config files",
+                "Undo all saved changes of an AI here: content, settings, config files",
             ),
             APPLY,
         ],
@@ -237,7 +249,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "config_files",
         title: "Read and change config files",
-        about: "Settings files of the game and its mods. Without file: the list. With file: up to 120 lines. edits, text or remove change the file, without apply only shown.",
+        about: "Settings of the game and its mods. Without file: the list. With file: up to 120 lines, or change it with edits, text or remove.",
         inputs: &[
             INSTANCE,
             optional(
@@ -256,22 +268,26 @@ pub static TOOLS: [Tool; 12] = [
                 Kind::Edits,
                 "Each find must be in the file exactly once",
             ),
-            optional("text", Kind::Text, "The whole new content"),
+            optional(
+                "text",
+                Kind::Text,
+                "The whole new content: read the file first",
+            ),
             optional(
                 "remove",
                 Kind::Flag,
-                "Delete a damaged file, the mod makes a new one",
+                "Delete a damaged file; most mods make a new one",
             ),
             APPLY,
         ],
         effect: Effect::Destroys,
-        online: false,
+        online: true,
         work: files::config_files,
     },
     Tool {
         name: "manage_instance",
         title: "Make, set up and repair instances",
-        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version; without apply only shown), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version; without apply only shown), backup_world (world), wait (for work not done after 50 s). copy before you edit minecraft or loader.",
+        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version), backup_world (world), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy.",
         inputs: &[
             required(
                 "do",
@@ -298,17 +314,17 @@ pub static TOOLS: [Tool; 12] = [
                 Kind::Text,
                 "Name of the new instance, or its new name",
             ),
-            optional("minecraft", Kind::Text, "Version, e.g. 1.21.1"),
+            optional("minecraft", Kind::Text, "For create and edit, e.g. 1.21.1"),
             optional(
                 "loader",
                 Kind::OneOf(&LOADERS),
-                "Default for create: vanilla",
+                "For create (default vanilla) and edit",
             ),
             optional("loader_version", Kind::Text, "Default: the recommended one"),
             optional(
                 "memory",
                 Kind::Number(512, 1_048_576),
-                "MiB, at most half of the computer's",
+                "For edit: MiB, at most half of the computer's",
             ),
             optional("project", Kind::Text, "Id or slug of the modpack"),
             optional(
@@ -317,7 +333,11 @@ pub static TOOLS: [Tool; 12] = [
                 "Version id of the modpack, default the newest",
             ),
             optional("world", Kind::Text, "Folder from inspect_instance"),
-            APPLY,
+            optional(
+                "apply",
+                Kind::Flag,
+                "Only for edit and update_modpack, they show first",
+            ),
         ],
         effect: Effect::Destroys,
         online: true,
@@ -326,7 +346,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "bisect_crash",
         title: "Find the mod by halving",
-        about: "Finds the mod behind an unexplained crash: start turns mods off, you test the way it crashed and report crashed or worked, until it says found or nothing. Then all mods are back. stop ends it early.",
+        about: "Finds the mod behind an unexplained crash: start turns mods off at once, you test the way it crashed and report crashed or worked, until it says found or nothing. Then it says if all mods are back. stop ends it early.",
         inputs: &[
             INSTANCE,
             required(
@@ -335,19 +355,19 @@ pub static TOOLS: [Tool; 12] = [
                 "What happened, or what to do",
             ),
         ],
-        effect: Effect::Acts,
-        online: false,
+        effect: Effect::Destroys,
+        online: true,
         work: change::bisect_crash,
     },
     Tool {
         name: "manage_modranth",
         title: "Features of Modranth",
-        about: "Without inputs: the features Modranth adds to the app and whether they are on. With feature and on: switches one.",
+        about: "Without inputs: the features Modranth adds to the app and whether they are on. With feature and on: switches one at once.",
         inputs: &[
             optional("feature", Kind::Text, "Id of the feature"),
             optional("on", Kind::Flag, "Switch it on or off"),
         ],
-        effect: Effect::Acts,
+        effect: Effect::Destroys,
         online: false,
         work: change::manage_modranth,
     },
@@ -447,6 +467,7 @@ impl Input {
             Kind::OneOf(words) => json!({"type": "string", "enum": words}),
             Kind::Changes => json!({
                 "type": "array",
+                "minItems": 1,
                 "items": {
                     "type": "object",
                     "properties": {
@@ -458,14 +479,17 @@ impl Input {
                         "world": {"type": "string", "description": "For a data pack: folder of the world"},
                     },
                     "required": ["do"],
+                    "additionalProperties": false,
                 },
             }),
             Kind::Edits => json!({
                 "type": "array",
+                "minItems": 1,
                 "items": {
                     "type": "object",
-                    "properties": {"find": {"type": "string"}, "replace": {"type": "string"}},
+                    "properties": {"find": {"type": "string", "minLength": 1}, "replace": {"type": "string"}},
                     "required": ["find", "replace"],
+                    "additionalProperties": false,
                 },
             }),
         };

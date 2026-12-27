@@ -20,10 +20,17 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
     let mut look = call.host.look();
     let mut hello = call.ask("hello", json!({}));
     let is_closed = matches!(&hello, Err(trouble) if trouble.code == "APP_CLOSED");
-    if call.flag("open_app") && is_closed && !look.app_runs && look.app.is_some() {
-        call.host
-            .open_app()
-            .map_err(|why| Trouble::new("APP_ERROR", why))?;
+    let needs_repair = call.host.needs_repair();
+    let starts =
+        call.flag("open_app") && is_closed && !look.app_runs && look.app.is_some() && !needs_repair;
+    if starts {
+        call.host.open_app().map_err(|why| {
+            let why = without_path(
+                &why,
+                "The Modrinth App could not be started from here. Ask the user to open it.",
+            );
+            Trouble::new("APP_ERROR", why)
+        })?;
         let start = Instant::now();
         while start.elapsed() < OPEN_LIMIT && !(call.is_cancelled)() {
             sleep(OPEN_CHECK);
@@ -51,7 +58,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
     });
     let say = match hello {
         Err(trouble) => {
-            let say = advice(&look, &trouble);
+            let say = advice(&look, &trouble, needs_repair, starts);
             data["next"] = json!(say);
             "The tools cannot be used yet.".to_owned()
         }
@@ -75,18 +82,40 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
     Ok(Answer { say, data })
 }
 
-fn advice(look: &Look, trouble: &Trouble) -> String {
+fn without_path<'a>(text: &'a str, instead: &'a str) -> &'a str {
+    if text.contains(['/', '\\']) {
+        instead
+    } else {
+        text
+    }
+}
+
+fn advice(look: &Look, trouble: &Trouble, needs_repair: bool, started: bool) -> String {
     match trouble.code.as_str() {
+        "DOOR_FAILED" => "The MCP server is on, but could not open its connection. Starting the app again does not help. Ask the user to switch the MCP server off and on again on the Modranth page of the app and to tell you what it says there.".to_owned(),
+        "APP_CLOSED" if needs_repair => {
+            "Modranth has to be repaired first, starting the app does not help. Ask the user to close the Modrinth App, open the program Modranth and click Repair.".to_owned()
+        }
         "APP_CLOSED" if look.app.is_none() || look.turned_off => {
             let turn_on = if look.turned_off {
                 " The user can turn it on again with: modranth safe-start off"
             } else {
                 ""
             };
-            format!("{}{turn_on}", look.detail)
+            let detail = without_path(
+                &look.detail,
+                "Modranth finds no Modrinth App that it can use. Ask the user to open the program Modranth, it says why.",
+            );
+            format!("{detail}{turn_on}")
+        }
+        "APP_CLOSED" if look.app_runs && started => {
+            "The Modrinth App is still starting. Call status again, without open_app.".to_owned()
+        }
+        "APP_CLOSED" if started => {
+            "The start of the Modrinth App was tried, but it did not open. Do not try it again. Ask the user to open it from the menu of the system and to tell you what he sees.".to_owned()
         }
         "APP_CLOSED" if look.app_runs => {
-            "The Modrinth App is open, but Modranth does not answer in it. Ask the user to close the app completely and start it again.".to_owned()
+            "The Modrinth App is open, but Modranth does not answer in it. Ask the user to close the app completely and start it again from the menu of the system. If he did that already: the program Modranth says what is wrong and can repair it.".to_owned()
         }
         "APP_CLOSED" => {
             "The Modrinth App is closed. Call status with open_app=true to start it.".to_owned()
@@ -123,11 +152,15 @@ fn instance(of: &Value) -> Value {
 pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     let found = call.instance()?;
     if call.flag("check") {
-        return check(call, &found);
+        return Ok(leave_out(
+            check(call, &found)?,
+            call,
+            &["compare_with", "search"],
+        ));
     }
     let mut answer = call.ask("instance", json!({"id": found["id"]}))?;
     if let Some(other) = call.text("compare_with") {
-        return compare(call, answer, other);
+        return Ok(leave_out(compare(call, answer, other)?, call, &["search"]));
     }
     let mods = list(&mut answer, "mods");
     let wanted = call.text("search").map(str::to_lowercase);
@@ -161,18 +194,35 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
         }
         data["modpack"] = pack;
     }
+    let mut cut = String::new();
     if from == 0 && wanted.is_none() {
         match call.ask("worlds", json!({"id": found["id"]})) {
             Ok(mut played) => {
-                data["worlds"] = json!(first(list(&mut played, "worlds")));
+                let [worlds, servers] = ["worlds", "servers"].map(|key| {
+                    let mut all = list(&mut played, key);
+                    if all.len() > WORLDS {
+                        cut.push_str(&format!(
+                            " Only the first {WORLDS} of {} {key} are shown.",
+                            all.len()
+                        ));
+                        all.truncate(WORLDS);
+                    }
+                    all
+                });
+                data["worlds"] = json!(worlds);
                 data["servers"] = json!(
-                    first(list(&mut played, "servers"))
+                    servers
                         .iter()
                         .map(|server| &server["name"])
                         .collect::<Vec<_>>()
                 );
             }
-            Err(trouble) => data["worlds_unknown"] = json!(trouble.message),
+            Err(trouble) => {
+                data["worlds_unknown"] = json!(without_path(
+                    &trouble.message,
+                    "The app could not read the worlds and servers."
+                ));
+            }
         }
     }
     data["entries"] = json!(mods.len());
@@ -187,7 +237,7 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
         .filter(|entry| !entry["update"].is_null())
         .count();
     let say = format!(
-        "{} on Minecraft {} with {}, {off} of them off, {updates} with an update. Shown: {}.",
+        "{} on Minecraft {} with {}, {off} of them off, {updates} with an update. Shown: {}.{cut}",
         text(&answer, "name"),
         text(&answer, "minecraft"),
         count(mods.len(), "entry").replace("entrys", "entries"),
@@ -195,6 +245,21 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     );
     data["content"] = json!(shown);
     Ok(Answer { say, data })
+}
+
+fn leave_out(mut answer: Answer, call: &Call, names: &[&str]) -> Answer {
+    let names: Vec<&str> = names
+        .iter()
+        .filter(|name| call.text(name).is_some())
+        .copied()
+        .collect();
+    if !names.is_empty() {
+        answer.say.push_str(&format!(
+            " Left out: {}. Ask for each in a call of its own.",
+            names.join(" and ")
+        ));
+    }
+    answer
 }
 
 fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
@@ -218,9 +283,22 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     } else {
         format!("{leftover} not needed by any mod")
     };
+    let cut = if leftover > ENTRIES {
+        format!(" (the first {ENTRIES} are shown)")
+    } else {
+        String::new()
+    };
+    let unchecked = match data["unknown"].as_u64().unwrap_or(0) {
+        0 => String::new(),
+        unknown => format!(
+            " Not checked: {}, because Modrinth does not know {}. Something can still be missing or clash there.",
+            count(unknown as usize, "mod"),
+            if unknown == 1 { "it" } else { "them" }
+        ),
+    };
     Ok(Answer {
         say: format!(
-            "{missing} missing, {}, {wrong} for another Minecraft or loader, {unused}.",
+            "{missing} missing, {}, {wrong} for another Minecraft or loader, {unused}{cut}.{unchecked}",
             count(conflicts, "conflict")
         ),
         data,
@@ -230,7 +308,7 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
 fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble> {
     let there = call.named(other)?;
     let mut there = call.ask("instance", json!({"id": there["id"]}))?;
-    let mut entries: BTreeMap<String, [Option<Value>; 2]> = BTreeMap::new();
+    let mut entries: BTreeMap<String, [Vec<Value>; 2]> = BTreeMap::new();
     for (side, of) in [&mut here, &mut there].into_iter().enumerate() {
         for entry in list(of, "mods") {
             let key = ["project", "file"]
@@ -239,18 +317,19 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
                 .unwrap_or_default()
                 .trim_end_matches(".disabled")
                 .to_owned();
-            entries.entry(key).or_default()[side] = Some(entry);
+            entries.entry(key).or_default()[side].push(entry);
         }
     }
     let mut only_here = Vec::new();
     let mut only_there = Vec::new();
     let mut other_version = Vec::new();
     let mut other_state = Vec::new();
-    for pair in entries.values() {
-        match pair {
-            [Some(entry), None] => only_here.push(entry["name"].clone()),
-            [None, Some(entry)] => only_there.push(entry["name"].clone()),
-            [Some(one), Some(two)] => {
+    let mut several = Vec::new();
+    for [here, there] in entries.values() {
+        match (&here[..], &there[..]) {
+            ([entry, ..], []) => only_here.push(entry["name"].clone()),
+            ([], [entry, ..]) => only_there.push(entry["name"].clone()),
+            ([one], [two]) => {
                 let name = &one["name"];
                 if one["version"] != two["version"] {
                     other_version.push(
@@ -266,24 +345,40 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
                     other_state.push(json!({"name": name, "off": off}));
                 }
             }
-            [None, None] => {}
+            ([], []) => {}
+            ([one, ..], _) => {
+                let [here, there] = [here, there].map(|all| {
+                    let mut files: Vec<&str> =
+                        all.iter().map(|entry| text(entry, "file")).collect();
+                    files.sort_unstable();
+                    files
+                });
+                if here != there {
+                    several.push(json!({"name": one["name"], "here": here, "there": there}));
+                }
+            }
         }
     }
-    let say = format!(
-        "Only in {}: {}. Only in {}: {}. Other version: {}. Off in one of them: {}.",
+    let mut say = format!(
+        "Only in {}: {}. Only in {}: {}. Other version: {}. Off in one of them: {}. There several times and not the same: {}.",
         text(&here, "name"),
         only_here.len(),
         text(&there, "name"),
         only_there.len(),
         other_version.len(),
-        other_state.len()
+        other_state.len(),
+        several.len()
     );
     let all = [
         &mut only_here,
         &mut only_there,
         &mut other_version,
         &mut other_state,
+        &mut several,
     ];
+    if all.iter().any(|part| part.len() > ENTRIES) {
+        say.push_str(&format!(" Of each only the first {ENTRIES} are shown."));
+    }
     all.into_iter().for_each(|part| part.truncate(ENTRIES));
     let about = |of: &Value| {
         json!({
@@ -302,6 +397,7 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
             "only_there": only_there,
             "other_version": other_version,
             "off_in_one": other_state,
+            "several_files": several,
         }),
     })
 }
@@ -309,11 +405,6 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
 fn loader(of: &Value) -> String {
     let both = format!("{} {}", text(of, "loader"), text(of, "loaderVersion"));
     both.trim().to_owned()
-}
-
-fn first(mut all: Vec<Value>) -> Vec<Value> {
-    all.truncate(WORLDS);
-    all
 }
 
 fn content(of: &Value) -> Value {
@@ -335,9 +426,21 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
     let mut answer = call.ask("logs", json!({"id": instance["id"]}))?;
     let files = list(&mut answer, "files");
     let Some(wanted) = call.text("file") else {
+        let next = if files.is_empty() {
+            "Ask the user what he saw before the game stopped."
+        } else if call.text("search").is_some() {
+            "Nothing was searched: name one with file, together with search."
+        } else {
+            "Name one with file."
+        };
+        let shown = if files.len() > ENTRIES {
+            format!(" The newest {ENTRIES} are shown.")
+        } else {
+            String::new()
+        };
         return Ok(Answer {
             say: format!(
-                "{} of {}. Name one with file.",
+                "{} of {}.{shown} {next}",
                 count(files.len(), "log"),
                 text(&instance, "name")
             ),
@@ -469,7 +572,7 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
         .any(|key| call.text(key).is_some());
     if query.is_some() && project.is_some() || query.or(project).is_none() && !is_popular {
         return Err(bad(
-            "Name one of query, project and version, or a type alone for the most downloaded."
+            "Name one of query, project and version. For the most downloaded name type or instance."
                 .to_owned(),
         ));
     }
@@ -482,16 +585,17 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
             instance[key] = json!(wanted);
         }
     }
+    let kind = call.text("type").unwrap_or("mod");
+    let has_loader = project.is_some() || ["mod", "modpack"].contains(&kind);
     let fitting: String = [(" for Minecraft ", "minecraft"), (" with ", "loader")]
         .iter()
-        .filter(|(_, key)| instance[key].is_string())
+        .filter(|(_, key)| instance[key].is_string() && (*key == "minecraft" || has_loader))
         .map(|(word, key)| format!("{word}{}", text(&instance, key)))
         .collect();
     let limit = call.number("limit").unwrap_or(5);
     if let Some(project) = project {
         return page(call, project, &instance, &fitting, limit);
     }
-    let kind = call.text("type").unwrap_or("mod");
     let mut with = json!({
         "id": instance["id"],
         "query": query,
@@ -506,17 +610,29 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     for project in &mut projects {
         project["about"] = json!(short(text(project, "about"), ABOUT_LIMIT));
     }
+    let others = projects
+        .iter()
+        .filter(|project| project["fits"] == false)
+        .count();
+    let mut say = format!("{}{fitting}.", count(projects.len() - others, "project"));
+    if others > 0 {
+        say.push_str(&format!(
+            " Also shown, but without a version for it (fits: false): {others}."
+        ));
+    }
     let next = if projects.is_empty() && query.is_some() {
         Some(
             "No match: check the name. If the user meant one of the instances, name it in instance.",
         )
-    } else if kind == "modpack" && !projects.is_empty() {
-        Some("Install one with manage_instance do=install_modpack.")
+    } else if kind == "modpack" && projects.len() > others {
+        Some(
+            "Install one with manage_instance do=install_modpack. It takes the newest version; for a certain Minecraft version give it the version id, from search_modrinth with project and minecraft.",
+        )
     } else {
         None
     };
     Ok(Answer {
-        say: format!("{}{fitting}.", count(projects.len(), "project")),
+        say,
         data: json!({"projects": projects, "next": next}),
     })
 }
@@ -546,11 +662,41 @@ fn page(
     drop_empty(&mut with);
     let mut answer = call.ask("versions", with)?;
     let mut versions = list(&mut answer, "versions");
-    let say = format!(
-        "The page of {name}. {}{fitting}, newest first.",
-        count(versions.len(), "version")
-    );
+    let found = answer["found"]
+        .as_u64()
+        .map_or(versions.len(), |found| found as usize);
     versions.truncate(limit);
+    let say = format!(
+        "The page of {name}. {}{fitting}{}.",
+        count(found, "version"),
+        if found > versions.len() {
+            format!(", only the newest {} are shown", versions.len())
+        } else {
+            ", newest first".to_owned()
+        }
+    );
     data["versions"] = json!(versions);
     Ok(Answer { say, data })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_to_do_about_a_closed_app_holds_no_path() {
+        let closed = Trouble::new("APP_CLOSED", "");
+        let mut look = Look {
+            modranth: None,
+            app: None,
+            app_runs: false,
+            turned_off: false,
+            detail: "/opt/someone/App.AppImage is not the Modrinth App.".to_owned(),
+        };
+        let said = advice(&look, &closed, false, false);
+        assert!(!said.contains("someone") && said.contains("open the program Modranth"));
+        look.detail = "Modranth is turned off.".to_owned();
+        look.turned_off = true;
+        assert!(advice(&look, &closed, false, false).starts_with("Modranth is turned off. The"));
+    }
 }

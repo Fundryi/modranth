@@ -247,7 +247,7 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | `bisect_crash` | Finds the mod by halves |
 | `manage_modranth` | Switches features of Modranth |
 
-`manage_mods`, `config_files`, and editing an instance or updating its modpack first only show what would happen. The same call with `apply=true` does it.
+Only `manage_mods`, changes with `config_files`, and `manage_instance` edit and update_modpack show first and need `apply=true`; everything else acts at once after the yes.
 
 ### What is refused, and where
 
