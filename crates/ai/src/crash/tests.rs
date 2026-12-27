@@ -390,6 +390,26 @@ fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_
         ]
     );
     assert_eq!(found.causes[1].needs[0].name, "glowlib");
+
+    let fits = "[20:00:02] [main/INFO]: Immediate reason: [HARD_DEP indium 1.0.27 {depends sodium @ [0.4.x]}, NEG_HARD_DEP sodium 0.4.10 {breaks indium @ [<=1.1]}, ROOT_FORCELOAD_SINGLE indium 1.0.27]
+[20:00:02] [main/INFO]: Reason: [";
+    let conflict = "NEG_HARD_DEP sodium 0.4.10 {breaks indium @ [<=1.1]}";
+    let missing = "HARD_DEP moss_lib 1.4 {depends glowlib @ [>=3.1]}";
+    for (reason, id) in [
+        (conflict, "mods-conflict"),
+        (missing, "missing-or-wrong-mod"),
+    ] {
+        let found = explained(vec![launcher(&format!("{fits}{reason}]"), "exit code: 1")]);
+        let named: Vec<&str> = found.causes.iter().map(|cause| cause.id.as_str()).collect();
+        assert_eq!(named, [id]);
+        assert!(
+            found
+                .causes
+                .iter()
+                .flat_map(|cause| &cause.needs)
+                .all(|need| need.name == "glowlib")
+        );
+    }
 }
 
 #[test]
