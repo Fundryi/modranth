@@ -50,6 +50,17 @@
     "fix": "Close every running Minecraft, or restart the computer, and start again."
   },
   {
+    "id": "world-open-twice",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "java\\.nio\\.file\\.FileSystemException: [^\\n]*session\\.lock: ",
+      "IOException: [^\\n]*\\n(?:[ \\t]*at [^\\n]*\\n){0,20}?[ \\t]*at [^\\n]*DirectoryLock\\.create\\("
+    ],
+    "what": "The world could not be locked: another program holds its file session.lock. The log does not say which one.",
+    "fix": "Close every running Minecraft and programs that copy or sync the world, or restart the computer, and start again."
+  },
+  {
     "id": "world-broken",
     "kind": "failed",
     "sure": "high",
@@ -58,7 +69,17 @@
       "ChunkNibbleArrays should be 2048 bytes not: 0"
     ],
     "what": "The world cannot be read; it is damaged or was saved by a newer Minecraft.",
-    "fix": "Go back to a backup of the world, or open it with the Minecraft version it was last used with."
+    "fix": "Keep the world as it is and make a copy of it. Then look for a backup of the world, or open it with the Minecraft version it was last used with."
+  },
+  {
+    "id": "world-broken",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "(?:ZipException: Not in GZIP format|EOFException[^\\n]*)\\n(?:[ \\t]*at [^\\n]*\\n){0,20}?[ \\t]*at [^\\n]*(?:LevelStorageSource|net\\.minecraft\\.class_32)[.$]"
+    ],
+    "what": "A file of the world cannot be read, it is damaged.",
+    "fix": "Keep the world as it is and make a copy of it. Then look for a backup of the world."
   },
   {
     "id": "broken-data-pack",

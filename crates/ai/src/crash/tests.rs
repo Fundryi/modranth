@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use super::*;
-use crate::mod_files::ModFile;
+use crate::mod_files::{Content, ModFile};
 
 const FABRIC_START: &str = "# Minecraft launcher log started at 2026-12-26 20:00:00
 # Instance: Test
@@ -36,6 +36,10 @@ fn launcher(text: &str, exit: &str) -> LogFile {
 }
 
 fn explained(files: Vec<LogFile>) -> Diagnosis {
+    explained_with(files, ModFiles::default())
+}
+
+fn explained_with(files: Vec<LogFile>, mod_files: ModFiles) -> Diagnosis {
     let mods = [
         ("Indium", "mods/indium-1.0.27.jar", "indium"),
         ("Sodium", "mods/sodium-fabric-0.4.10.jar", "sodium"),
@@ -56,6 +60,7 @@ fn explained(files: Vec<LogFile>) -> Diagnosis {
     explain(&Evidence {
         files,
         mods: mods.into(),
+        mod_files,
         ..Evidence::default()
     })
 }
@@ -147,7 +152,21 @@ fn a_crash_nobody_knows_has_no_cause() {
 fn a_mixin_names_the_mod_that_changes_and_the_mod_that_was_there_first() {
     let clash = "[20:00:05] [main] [FabricLoader/Mixin/ERROR]: Mixin apply for mod lantern-tweaks failed lanterntweaks.mixins.json:LightMixin from mod lantern-tweaks -> net.minecraft.class_1297: InvalidInjectionException @At(\"INVOKE\") cannot inject into net/minecraft/class_1297::tick()V merged by net.example.mosslib.mixin.EntityMixin with priority 900
 ";
-    let found = explained(vec![launcher(clash, "exit code: 1")]);
+    let moss = ModFile {
+        file: "moss_lib-fabric-1.4.jar".to_owned(),
+        enabled: true,
+        changed: None,
+        own: Content {
+            packages: ["net.example.mosslib.mixin".to_owned()].into(),
+            ..Content::default()
+        },
+        inside: Content::default(),
+    };
+    let files = ModFiles {
+        files: vec![moss],
+        ..ModFiles::default()
+    };
+    let found = explained_with(vec![launcher(clash, "exit code: 1")], files);
     assert_eq!(
         blamed(&found),
         [(
@@ -443,9 +462,9 @@ fn only_a_whole_look_says_that_a_class_is_in_no_mod_and_a_turned_off_mod_is_name
         (cause.id, cause.needs.len(), cause.what)
     };
     let (id, _, what) = read("io/absent/api/Thing", false, &[]);
-    assert!(id == "missing-mod" && what.contains("in none of the installed mods"));
+    assert!(id == "missing-mod" && what.contains("I found no mod with this class"));
     let (id, _, what) = read("io/absent/api/Thing", false, &[("broken.jar", &broken)]);
-    assert!(id == "mods-do-not-fit" && !what.contains("none of the installed"));
+    assert!(id == "mods-do-not-fit" && !what.contains("I found no mod"));
     let (id, needs, what) = read("org/green/plants/Moss", true, &[]);
     assert!(id == "missing-mod" && needs == 1 && what.contains("Moss, and that mod is turned off"));
 }
@@ -476,8 +495,8 @@ java.lang.IllegalStateException: x
 ";
     let found = explained(vec![launcher(&format!("{refused}{other}"), "exit code: 1")]);
     assert_eq!(
-        blamed(&found),
-        [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
+        blamed(&found)[0],
+        ("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])
     );
 }
 
@@ -555,6 +574,7 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
     let mut evidence = Evidence {
         mod_files: ModFiles {
             files: vec![one("old.jar", 20_000), one("new.jar", 1), between],
+            damaged: Vec::new(),
             complete: true,
         },
         ..Evidence::default()

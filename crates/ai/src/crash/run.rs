@@ -6,6 +6,24 @@ use super::{Evidence, Kind, LogFile, Proof};
 pub const STOPPED: &str = "stopped from outside, by the stop button or the system";
 const EXIT: &str = "# Process exited with status: ";
 const MOST_LINES: usize = 400;
+const NEW_EXIT: [(&str, &str); 3] = [
+    ("exitcode=0x0x", "exit code: 0x"),
+    ("exitcode=", "exit code: "),
+    ("signal=", "signal: "),
+];
+const SAVED: [&str; 3] = [
+    "Crash report saved to",
+    "crash report has been saved to",
+    "is saved as:",
+];
+const ENDS_THE_GAME: [&str; 6] = [
+    "Uncaught exception in thread \"Render thread\"",
+    "Uncaught exception in thread \"main\"",
+    "Unreported exception thrown",
+    "Reported exception thrown",
+    "Unhandled game exception",
+    "Minecraft has crashed!",
+];
 const REPORTS: [&str; 2] = [
     "---- Minecraft Crash Report ----",
     "# A fatal error has been detected by the Java Runtime Environment",
@@ -35,10 +53,7 @@ impl<'a> Text<'a> {
         Self {
             kind: file.kind,
             name: &file.name,
-            body: match file.kind {
-                Kind::Crash => first_report(plain(&file.text)),
-                _ => plain(&file.text),
-            },
+            body: first_report(with_known_exit(plain(&file.text)), file.kind),
         }
     }
 
@@ -110,7 +125,7 @@ impl<'a> Run<'a> {
                 texts.is_empty()
                     || texts
                         .iter()
-                        .any(|log| log.body.contains(file_name(report.name)))
+                        .any(|log| was_saved_now(&log.body, file_name(report.name)))
             })
             .collect();
         let report = !saved.is_empty()
@@ -126,6 +141,7 @@ impl<'a> Run<'a> {
             Some(status) if status.ends_with(": 0") => End::Fine,
             Some(_) if stopped => End::Open,
             Some(_) => End::Crashed,
+            None if texts.first().is_some_and(breaks_off) => End::Crashed,
             None => End::Open,
         };
         texts.extend(saved);
@@ -147,16 +163,63 @@ pub fn files_of_run(evidence: &Evidence) -> Vec<&LogFile> {
     evidence.files.iter().filter(is_part).collect()
 }
 
-fn first_report(mut text: String) -> String {
-    let second = |sign: &str| text.match_indices(sign).nth(1).map(|(at, _)| at);
-    let end = [second(REPORTS[0]), second("\nTime: ")]
-        .into_iter()
-        .flatten()
-        .min();
-    if let Some(end) = end {
-        text.truncate(text[..end].rfind('\n').map_or(end, |line| line + 1));
+fn with_known_exit(mut text: String) -> String {
+    if let Some(at) = text.rfind(EXIT).map(|at| at + EXIT.len()) {
+        let known = NEW_EXIT
+            .iter()
+            .find(|(new, _)| text[at..].starts_with(new));
+        if let Some((new, old)) = known {
+            text.replace_range(at..at + new.len(), old);
+        }
     }
     text
+}
+
+fn was_saved_now(log: &str, report: &str) -> bool {
+    let mut before = "";
+    log.lines().any(|line| {
+        let saved = |line: &str| SAVED.iter().any(|sign| line.contains(sign));
+        let is_named = line
+            .split(['/', '\\', ' ', '"', '\''])
+            .any(|part| part == report);
+        let is_saved = is_named && (saved(line) || saved(before));
+        before = line;
+        is_saved
+    })
+}
+
+fn breaks_off(log: &Text) -> bool {
+    let entry = |line: &str| line.starts_with('[') && line.contains("]: ");
+    let last = log.body.lines().rev().take(MOST_LINES).find(|line| entry(line));
+    last.is_some_and(|line| ENDS_THE_GAME.iter().any(|sign| line.contains(sign)))
+}
+
+fn first_report(mut text: String, kind: Kind) -> String {
+    let start = match kind {
+        Kind::Java => None,
+        Kind::Crash => Some(0),
+        _ => text.find(REPORTS[0]),
+    };
+    let Some(second) = start.and_then(|start| Some(start + second_report(&text[start..])?)) else {
+        return text;
+    };
+    let rest = text.split_off(second);
+    if kind != Kind::Crash {
+        let end = rest.rfind(EXIT).unwrap_or(rest.len());
+        text.extend(rest[..end].matches('\n'));
+        text.push_str(&rest[end..]);
+    }
+    text
+}
+
+fn second_report(text: &str) -> Option<usize> {
+    let head = text.match_indices(REPORTS[0]).nth(1).map(|(at, _)| at);
+    let first_frame = text.find("\n\tat ").unwrap_or(text.len());
+    let mut times = text.match_indices("\nTime: ").map(|(at, _)| at + 1);
+    let time = times.next().filter(|at| *at > first_frame);
+    head.into_iter()
+        .chain(time.or_else(|| times.next()))
+        .min()
 }
 
 fn plain(text: &str) -> String {
@@ -203,19 +266,21 @@ fn stamp(line: &str) -> Option<(&str, &str)> {
 }
 
 fn from_outside(status: &str, logs: &[Text]) -> bool {
-    const KILLED: [&str; 6] = [
+    const KILLED: [&str; 12] = [
         "exit code: 1",
         "exit code: 0xc000013a",
         "exit status: 130",
         "exit status: 137",
         "exit status: 143",
-        "exit code: 0x40010004",
+        "exit code: 1073807364",
+        "exit code: 130",
+        "exit code: 137",
+        "exit code: 143",
+        "signal: 2",
+        "signal: 9",
+        "signal: 15",
     ];
-    let killed = KILLED.contains(&status)
-        || ["signal: 9 ", "signal: 15 ", "signal: 2 "]
-            .iter()
-            .any(|signal| status.starts_with(signal));
-    killed
+    KILLED.contains(&code_of(status))
         && logs.first().is_some_and(|log| {
             let tail: Vec<&str> = log
                 .body
@@ -232,6 +297,10 @@ fn from_outside(status: &str, logs: &[Text]) -> bool {
                         || line.contains("Error:")
                 })
         })
+}
+
+fn code_of(status: &str) -> &str {
+    status.split(" (").next().unwrap_or(status)
 }
 
 fn meaning(status: &str, stopped: bool) -> Option<&'static str> {
@@ -256,16 +325,16 @@ fn meaning(status: &str, stopped: bool) -> Option<&'static str> {
             "did not respond, closed by Windows",
         ),
         (
-            "signal: 9 ",
+            "signal: 9",
             "killed by the system, often because memory ran out",
         ),
         (
-            "signal: 11 ",
+            "signal: 11",
             "a native library touched memory that is not its own",
         ),
-        ("signal: 6 ", "Java or a native library gave up"),
+        ("signal: 6", "Java or a native library gave up"),
     ]
     .iter()
-    .find(|(code, _)| status.starts_with(code))
+    .find(|(code, _)| code_of(status) == *code)
     .map(|(_, meaning)| *meaning)
 }

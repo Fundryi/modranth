@@ -11,9 +11,11 @@ use crate::mod_files::{ModFiles, Newer};
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
 pub use run::files_of_run;
+pub use trace::SIGNS_OF_A_CRASH;
 use run::{End, Run, STOPPED};
 
 const TICKING: &str = "ticking-";
+const LOADING_FAILED: &str = "mod-crashed";
 const MOST_CAUSES: usize = 3;
 const IN_A_WORLD: [&str; 2] = [" logged in with entity id ", " joined the game"];
 const MOST_NAMES: usize = 24;
@@ -108,11 +110,19 @@ pub enum Sure {
     High,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Named {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<String>,
+    #[serde(skip)]
+    pub is_guess: bool,
+}
+
+impl PartialEq for Named {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.name, &self.file) == (&other.name, &other.file)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -162,7 +172,8 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     }
     let who = Who::new(&evidence.mods, &evidence.mod_files, &run.texts);
     let mut found = patterns::search(&run.texts, &who);
-    weigh(&mut found, &run.texts);
+    let last = trace::explain(&run.texts, &who);
+    weigh(&mut found, &run.texts, last.as_ref());
     let refused = found.iter().any(|(pattern, hits)| {
         pattern.entry.kind == Weight::Refused && hits.iter().any(|hit| !hit.survived)
     });
@@ -180,6 +191,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     let given = given(&evidence.instance);
     let mut causes: Vec<(Place, Cause)> = Vec::new();
     let mut open: Vec<(&Pattern, Vec<Hit>)> = found;
+    let mut explained = false;
     while !open.is_empty() {
         let id = open[0].0.entry.id.clone();
         let weight = open[0].0.entry.kind;
@@ -188,7 +200,16 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .partition(|(pattern, _)| pattern.entry.id == id && pattern.entry.kind == weight);
         open = rest;
         let place = causes.len() + 1;
-        let mut found = cause(same, &given, has_report, place);
+        let is_final = |hit: &Hit| hit.in_report || hit.in_last;
+        let ended_it = same.iter().any(|(_, hits)| hits.iter().any(is_final));
+        let is_other = (has_report || last.is_some()) && !ended_it;
+        let mut found = cause(same, &given, is_other, place);
+        if let (Weight::Refused, "broken-mod-file", []) =
+            (weight, found.1.id.as_str(), found.1.mods.as_slice())
+        {
+            name_the_damaged(&mut found.1, who.damaged());
+        }
+        explained |= ended_it && found.0.0 == Weight::Failed && found.0.2.0 == Sure::High;
         if found.1.id.starts_with(TICKING) {
             found.0.2 = Reverse(Sure::Low);
             found.1.sure = Sure::Low;
@@ -196,14 +217,14 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         }
         causes.push(found);
     }
-    let named_by_log = causes.iter().any(|((weight, outside, sure, _), cause)| {
+    let named_by_log = explained || causes.iter().any(|((weight, outside, sure, _), cause)| {
         *weight == Weight::Refused
             || (*weight == Weight::Failed
                 && !outside
                 && *sure == Reverse(Sure::High)
                 && !cause.mods.is_empty())
     });
-    if !named_by_log && let Some(cause) = trace::explain(&run.texts, &who) {
+    if !named_by_log && let Some(cause) = last {
         let known = causes.iter().any(|((weight, outside, ..), other)| {
             *weight == Weight::Failed
                 && !outside
@@ -227,12 +248,18 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
         }
     }
+    let by_place = |(place, cause): &(Place, Cause)| {
+        (place.0, place.1, place.2.max(Reverse(cause.sure)), place.3)
+    };
+    causes.sort_by_key(by_place);
+    if let Some((_, cause)) = causes.first_mut() {
+        trace::lacking(&run.texts, &who, cause);
+        trace::native(&run.texts, &who, cause);
+    }
     for (_, cause) in &mut causes {
         turned_off(cause, &who);
     }
-    causes.sort_by_key(|(place, cause)| {
-        (place.0, place.1, place.2.max(Reverse(cause.sure)), place.3)
-    });
+    causes.sort_by_key(by_place);
     if let Some((first, ..)) = causes.first().map(|(place, _)| *place) {
         causes.retain(|((weight, ..), _)| {
             *weight == first || (first == Weight::Failed && *weight == Weight::Failed)
@@ -244,6 +271,11 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     {
         causes.retain(|(_, cause)| cause.sure > Sure::Low);
     }
+    let explained: Vec<(String, Vec<Named>)> = causes
+        .iter()
+        .map(|(_, cause)| (cause.id.clone(), cause.mods.clone()))
+        .collect();
+    causes.retain(|(_, cause)| !is_only_general(cause, &explained));
     let mut said: Vec<String> = Vec::new();
     causes.retain(|(_, cause)| {
         let new =
@@ -252,10 +284,6 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         new
     });
     causes.truncate(MOST_CAUSES);
-    if let Some((_, cause)) = causes.first_mut() {
-        trace::lacking(&run.texts, &who, cause);
-        trace::native(&run.texts, &who, cause);
-    }
     for (_, cause) in causes.iter_mut().skip(1) {
         cause.proof.truncate(1);
     }
@@ -269,24 +297,70 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     }
 }
 
-fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text]) {
+fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<&Cause>) {
     let last = trace::Last::of(texts);
     let died_in_java = texts.iter().any(|text| text.kind == Kind::Java);
+    let named = named.filter(|cause| cause.id != "broke-here");
     for (pattern, hits) in found {
+        let is_loading = pattern.entry.id == LOADING_FAILED;
         for hit in hits.iter_mut() {
             hit.in_last = last.as_ref().is_some_and(|last| last.holds(&hit.proof));
             if hit.in_report || hit.in_last {
                 continue;
             }
+            let is_earlier = last.as_ref().is_some_and(|last| last.is_after(&hit.proof));
             let config = hit.values.get("config");
             hit.survived = match (pattern.entry.kind, &last, config) {
-                (Weight::Refused, ..) => died_in_java || was_played_after(texts, &hit.proof),
+                (Weight::Refused, ..) => {
+                    let is_another = |cause: &Cause| {
+                        let named = [&cause.mods, &cause.noticed_in];
+                        !named.into_iter().flatten().any(|one| hit.mods.contains(one))
+                    };
+                    died_in_java
+                        || was_played_after(texts, &hit.proof)
+                        || (is_loading && is_earlier && named.is_some_and(is_another))
+                }
                 (_, _, Some(_)) if hit.is_warning => true,
-                (_, Some(last), Some(config)) => !last.is_about(config),
-                _ => false,
+                (_, Some(last), Some(config)) => {
+                    let (number, at) = hit.at;
+                    let line = texts[number].body[at..].lines().next().unwrap_or_default();
+                    !last.is_about(config, line)
+                }
+                _ => hit.is_warning && is_earlier,
             };
         }
+        if is_loading && hits.len() > 1 {
+            let places: Vec<(&run::Text, usize)> = hits
+                .iter()
+                .map(|hit| (&texts[hit.at.0], hit.at.1))
+                .collect();
+            for (hit, follows) in hits.iter_mut().zip(trace::follow_from_another(&places)) {
+                hit.follows = follows;
+            }
+        }
     }
+}
+
+fn is_only_general(cause: &Cause, all: &[(String, Vec<Named>)]) -> bool {
+    all.iter().any(|(id, mods)| match cause.id.as_str() {
+        "unknown-broken-config" => id == "broken-config",
+        LOADING_FAILED => {
+            id != LOADING_FAILED
+                && !cause.mods.is_empty()
+                && cause.mods.iter().all(|named| mods.contains(named))
+        }
+        _ => false,
+    })
+}
+
+fn name_the_damaged(cause: &mut Cause, damaged: &[Named]) {
+    if damaged.is_empty() {
+        return;
+    }
+    let names = joined(damaged.iter().map(|named| named.name.as_str()));
+    cause.mods = damaged.to_vec();
+    cause.what = format!("{} In the folder, {names} is empty or cut off.", cause.what);
+    cause.fix = format!("Remove {names} and install it again.");
 }
 
 fn was_played_after(texts: &[run::Text], proof: &Proof) -> bool {
@@ -311,7 +385,7 @@ fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {
 }
 
 fn blame_the_code(ticking: &mut Cause, mut code: Cause) {
-    if code.mods.is_empty() && is_its_own_code(ticking, &code) {
+    if code.mods.is_empty() && !ticking.noticed_in.is_empty() && is_its_own_code(ticking, &code) {
         code.mods.clone_from(&ticking.noticed_in);
         code.sure = Sure::Medium;
         let names = joined(code.mods.iter().map(|named| named.name.as_str()));
@@ -379,7 +453,7 @@ fn turned_off(cause: &mut Cause, who: &Who) {
 fn cause(
     found: Vec<(&Pattern, Vec<Hit>)>,
     given: &Values,
-    has_report: bool,
+    is_other: bool,
     place: usize,
 ) -> (Place, Cause) {
     let entry = &found[0].0.entry;
@@ -390,7 +464,7 @@ fn cause(
     };
     let survived = all().all(|(_, hit)| hit.survived);
     let hits = || all().filter(move |(_, hit)| survived || !hit.survived);
-    let outside = survived || (has_report && !hits().any(|(_, hit)| hit.in_report));
+    let outside = survived || is_other;
     let weight = if survived && entry.kind == Weight::Refused {
         Weight::Failed
     } else {
@@ -415,7 +489,8 @@ fn cause(
     };
     let mut sentences: Vec<String> = Vec::new();
     let mut fixes: Vec<(&str, Vec<Values>)> = Vec::new();
-    let mut hits: Vec<(&Pattern, &Hit)> = hits().collect();
+    let (victims, mut hits): (Vec<_>, Vec<(&Pattern, &Hit)>) =
+        hits().partition(|(_, hit)| hit.follows);
     hits.sort_by_key(|(_, hit)| (!hit.in_last, hit.mods.is_empty() && hit.needs.is_empty()));
     for (pattern, hit) in hits {
         let mut values = given.clone();
@@ -456,11 +531,21 @@ fn cause(
             None => fixes.push((&pattern.entry.fix, vec![values])),
         }
     }
+    let victims = victims.iter().flat_map(|(_, hit)| &hit.mods);
+    let victims: Vec<Named> = victims
+        .filter(|named| !cause.mods.contains(named))
+        .cloned()
+        .collect();
     let more = sentences.len().saturating_sub(MOST_SENTENCES);
     sentences.truncate(MOST_SENTENCES);
     if more > 0 {
         sentences.push(format!("And {more} more like this."));
     }
+    if !victims.is_empty() {
+        let names = joined(victims.iter().map(|named| named.name.as_str()));
+        sentences.push(format!("{names} broke only after that."));
+    }
+    cause.noticed_in = victims;
     cause.what = sentences.join(" ");
     cause.fix = fixes
         .iter()
@@ -469,7 +554,7 @@ fn cause(
         .collect::<Vec<_>>()
         .join(" ");
     if survived {
-        cause.noticed_in = std::mem::take(&mut cause.mods);
+        cause.noticed_in.splice(0..0, cause.mods.drain(..));
         cause.what = format!("{} But the game went on after that.", cause.what);
         cause.fix =
             "Look for a later error with read_log; this one may have nothing to do with the crash."

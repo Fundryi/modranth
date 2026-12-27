@@ -60,6 +60,17 @@
     "fix": "Repair the instance, that loads the damaged files of the game again."
   },
   {
+    "id": "broken-game-file",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Cannot find launch target (?P<part>[a-z]+), unable to launch",
+      "Invalid paths argument, contained no existing paths: \\[[^\\]\\n]*[/\\\\](?P<part>(?:neo)?forge-[^/\\\\\\]\\n]+\\.jar)\\]"
+    ],
+    "what": "The mod loader is not complete: {part} is missing.",
+    "fix": "Repair the instance, that loads the missing files of the mod loader again."
+  },
+  {
     "id": "broken-mod-file",
     "kind": "failed",
     "sure": "high",

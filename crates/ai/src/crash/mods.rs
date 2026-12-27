@@ -5,7 +5,7 @@ use regex::Regex;
 
 use super::run::Text;
 use super::{Mod, Named};
-use crate::mod_files::{Content, ModFiles, package_of};
+use crate::mod_files::{ModFiles, package_of, print_of};
 
 const NOT_MODS: [&str; 12] = [
     "minecraft",
@@ -75,10 +75,11 @@ pub struct Who {
 struct Files {
     own: HashMap<String, BTreeSet<usize>>,
     inside: HashMap<String, BTreeSet<usize>>,
-    off: HashMap<String, BTreeSet<usize>>,
+    off: HashMap<u64, BTreeSet<usize>>,
     authors: HashSet<String>,
     configs: HashMap<String, BTreeSet<usize>>,
     depends: HashMap<usize, BTreeSet<String>>,
+    damaged: Vec<Named>,
     complete: bool,
 }
 
@@ -107,6 +108,8 @@ static TABLES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 
 impl Who {
     pub fn new(mods: &[Mod], files: &ModFiles, texts: &[Text]) -> Self {
+        let mut mods: Vec<&Mod> = mods.iter().collect();
+        mods.sort_by_key(|entry| !entry.enabled);
         let mut known: Vec<Known> = mods
             .iter()
             .map(|entry| {
@@ -127,7 +130,7 @@ impl Who {
             .collect();
         let is_complete = files.complete;
         let mut files = Files::new(files, &mut known);
-        files.complete = is_complete && files.has_all(mods);
+        files.complete = is_complete && files.has_all(&mods);
         let listed = known.len();
         let mut seen: HashSet<String> = known.iter().filter_map(|entry| entry.id.clone()).collect();
         for (text, table) in texts
@@ -153,7 +156,7 @@ impl Who {
                         || entry.keys.contains(&by_name)
                 });
                 let same = same.or_else(|| ends_with(&known[..listed], &by_id));
-                if same.is_none() && only_inside(&known[..listed], id).is_some() {
+                if same.is_none() && only_inside(&known[..listed], id, true).is_some() {
                     continue;
                 }
                 if let Some(entry) = same.map(|at| &mut known[at]) {
@@ -204,10 +207,7 @@ impl Who {
             Some(known) => Some(known.named()),
             None => {
                 let name = name.or(id).or(file)?;
-                Some(Named {
-                    name: name.to_owned(),
-                    file: file.map(str::to_owned),
-                })
+                Some(Named::new(name, file))
             }
         }
     }
@@ -217,27 +217,30 @@ impl Who {
     }
 
     fn search(&self, text: &str, on: bool) -> Option<&Known> {
+        self.exactly(text, on).or_else(|| {
+            ends_with(&self.known, &key(text))
+                .map(|at| &self.known[at])
+                .filter(|entry| entry.on == on)
+        })
+    }
+
+    fn exactly(&self, text: &str, on: bool) -> Option<&Known> {
         let key = key(text);
         let known = || self.known.iter().filter(move |entry| entry.on == on);
         known()
             .find(|entry| entry.id.as_deref() == Some(text))
             .or_else(|| known().find(|entry| entry.keys.contains(&key)))
-            .or_else(|| only_inside(&self.known, text).filter(|entry| entry.on == on))
-            .or_else(|| {
-                ends_with(&self.known, &key)
-                    .map(|at| &self.known[at])
-                    .filter(|entry| entry.on == on)
-            })
+            .or_else(|| only_inside(&self.known, text, on))
     }
 
     pub fn installed(&self, id: &str) -> Option<Named> {
-        self.search(id, true).map(Known::named)
+        self.exactly(id, true).map(Known::named)
     }
 
     pub fn turned_off_by_id(&self, id: &str) -> Option<Named> {
         match self.search(id, true) {
             Some(_) => None,
-            None => self.search(id, false).map(Known::named),
+            None => self.exactly(id, false).map(Known::named),
         }
     }
 
@@ -246,14 +249,16 @@ impl Who {
         self.known.iter().find(same).is_some_and(|entry| !entry.on)
     }
 
-    pub fn turned_off(&self, class: &str) -> Option<(Named, bool)> {
-        if let Some(at) =
-            find(class, |package| self.files.off.get(package)).and_then(BTreeSet::first)
-        {
-            return Some((self.known[*at].named(), true));
+    pub fn turned_off(&self, class: &str) -> Option<Named> {
+        let holders = self.files.off.get(&print_of(&class.replace('.', "/")))?;
+        match Vec::from_iter(holders).as_slice() {
+            [one] => Some(self.known[**one].named()),
+            _ => None,
         }
-        self.name_of_class(class, false)
-            .map(|(named, _)| (named, false))
+    }
+
+    pub fn damaged(&self) -> &[Named] {
+        &self.files.damaged
     }
 
     pub fn with_file(&self, file: &str) -> Option<Named> {
@@ -265,14 +270,13 @@ impl Who {
 
     pub fn by_class(&self, class: &str) -> Option<Named> {
         self.by_class_or_guess(class)
-            .filter(|(_, is_guess)| !is_guess)
-            .map(|(named, _)| named)
+            .filter(|named| !named.is_guess)
     }
 
-    pub fn by_class_or_guess(&self, class: &str) -> Option<(Named, bool)> {
+    pub fn by_class_or_guess(&self, class: &str) -> Option<Named> {
         match self.owners(class).as_slice() {
             [] => self.by_name_of_class(class),
-            [owner] => Some((owner.clone(), false)),
+            [owner] => Some(owner.clone()),
             _ => None,
         }
     }
@@ -292,19 +296,12 @@ impl Who {
     }
 
     fn carriers(&self, class: &str) -> (Vec<usize>, Vec<usize>) {
-        let parts = package_of(class);
-        (1..=parts.len())
-            .rev()
-            .map(|length| {
-                let package = parts[..length].join(".");
-                [&self.files.own, &self.files.inside].map(|packages| {
-                    let at = packages.get(&package).into_iter().flatten();
-                    at.copied().collect::<Vec<usize>>()
-                })
-            })
-            .find(|carriers| carriers.iter().any(|at| !at.is_empty()))
-            .map(|[own, inside]| (own, inside))
-            .unwrap_or_default()
+        let package = package_of(class).join(".");
+        let [own, inside] = [&self.files.own, &self.files.inside].map(|packages| {
+            let at = packages.get(&package).into_iter().flatten();
+            at.copied().collect()
+        });
+        (own, inside)
     }
 
     pub fn has_nothing_of(&self, class: &str) -> bool {
@@ -332,11 +329,7 @@ impl Who {
         })
     }
 
-    pub fn by_name_of_class(&self, class: &str) -> Option<(Named, bool)> {
-        self.name_of_class(class, true)
-    }
-
-    fn name_of_class(&self, class: &str, on: bool) -> Option<(Named, bool)> {
+    pub fn by_name_of_class(&self, class: &str) -> Option<Named> {
         let class = class.replace('/', ".");
         let parts: Vec<String> = class
             .split('.')
@@ -350,23 +343,19 @@ impl Who {
         }
         let own = |part: &String| part.len() > 2 && !COMMON.contains(&part.as_str());
         let country = usize::from(parts.first().is_some_and(|first| first.len() < 5));
-        let own = || {
-            let numbered = parts.iter().enumerate().skip(country);
-            numbered.filter(|(_, part)| own(part))
-        };
-        let exact = own().find_map(|(at, part)| {
-            let mut known = self.known.iter().filter(|entry| entry.on == on);
-            let entry = known.find(|entry| entry.keys.contains(part))?;
-            Some((entry, at))
+        let own = || parts.iter().skip(country).filter(|part| own(part));
+        let exact = own().find_map(|part| {
+            let mut on = self.known.iter().filter(|entry| entry.on);
+            on.find(|entry| entry.keys.contains(part))
         });
         exact
             .or_else(|| {
-                own().find_map(|(at, part)| {
+                own().find_map(|part| {
                     let entry = &self.known[ends_with(&self.known, part)?];
-                    (entry.on == on).then_some((entry, at))
+                    entry.on.then_some(entry)
                 })
             })
-            .map(|(entry, at)| (entry.named(), at == 0))
+            .map(|entry| entry.named().guessed())
     }
 
     pub fn by_config(&self, config: &str) -> Option<Named> {
@@ -385,30 +374,14 @@ impl Who {
             .find(|part| part.len() > 2)?;
         let mut on = self.known.iter().filter(|entry| entry.on);
         let known = on.find(|entry| entry.keys.contains(&whole));
-        Some(known.map_or_else(
-            || Named {
-                name: parts[0].to_owned(),
-                file: None,
-            },
-            Known::named,
-        ))
+        Some(known.map_or_else(|| Named::new(parts[0], None), Known::named))
     }
 }
 
-fn find<'a>(
-    class: &str,
-    owners: impl Fn(&str) -> Option<&'a BTreeSet<usize>>,
-) -> Option<&'a BTreeSet<usize>> {
-    let parts = package_of(class);
-    (1..=parts.len())
-        .rev()
-        .find_map(|length| owners(&parts[..length].join(".")))
-}
-
 impl Files {
-    fn has_all(&self, mods: &[Mod]) -> bool {
-        let is_mod = |entry: &Mod| {
-            let file = entry.file.replace('\\', "/");
+    fn has_all(&self, mods: &[&Mod]) -> bool {
+        let is_mod = |entry: &&Mod| {
+            let file = entry.file.replace('\\', "/").to_lowercase();
             entry.enabled && file.starts_with("mods/") && file.ends_with(".jar")
         };
         let mut wanted = mods.iter().enumerate().filter(|(_, entry)| is_mod(entry));
@@ -440,17 +413,21 @@ impl Files {
             let entry = &mut known[at];
             entry.id = file.own.ids.first().cloned();
             entry.keys.extend(file.own.ids.iter().map(|id| key(id)));
+            entry.inside.clone_from(&file.inside.ids);
             if !file.enabled {
-                add_packages(&mut table.off, &file.own, at);
+                for class in file.own.classes.iter().chain(&file.inside.classes) {
+                    table.off.entry(*class).or_default().insert(at);
+                }
                 continue;
             }
-            entry.inside.clone_from(&file.inside.ids);
             table.depends.insert(at, file.own.depends.clone());
             for (packages, content) in [
                 (&mut table.own, &file.own),
                 (&mut table.inside, &file.inside),
             ] {
-                add_packages(packages, content, at);
+                for package in &content.packages {
+                    packages.entry(package.clone()).or_default().insert(at);
+                }
                 table.authors.extend(content.packages.iter().map(|package| {
                     let parts: Vec<&str> = package.split('.').take(AUTHOR_PARTS).collect();
                     parts.join(".")
@@ -460,23 +437,44 @@ impl Files {
                 }
             }
         }
+        let damaged = files.damaged.iter().map(|name| {
+            let same = known
+                .iter()
+                .find(|entry| entry.on && entry.file.as_deref().map(file_name) == Some(name));
+            same.map_or_else(
+                || Named::new(name, Some(&format!("mods/{name}"))),
+                Known::named,
+            )
+        });
+        table.damaged = damaged.collect();
         table
     }
 }
 
-fn add_packages(packages: &mut HashMap<String, BTreeSet<usize>>, content: &Content, at: usize) {
-    for package in &content.packages {
-        packages.entry(package.clone()).or_default().insert(at);
-    }
-}
-
-fn only_inside<'a>(known: &'a [Known], id: &str) -> Option<&'a Known> {
-    let mut found = known.iter().filter(|entry| entry.inside.contains(id));
+fn only_inside<'a>(known: &'a [Known], id: &str, on: bool) -> Option<&'a Known> {
+    let mut found = known
+        .iter()
+        .filter(|entry| entry.on == on && entry.inside.contains(id));
     let first = found.next()?;
     found.next().is_none().then_some(first)
 }
 
 impl Named {
+    pub fn new(name: &str, file: Option<&str>) -> Self {
+        Self {
+            name: name.to_owned(),
+            file: file.map(str::to_owned),
+            is_guess: false,
+        }
+    }
+
+    pub fn guessed(self) -> Self {
+        Self {
+            is_guess: true,
+            ..self
+        }
+    }
+
     pub fn same_as(&self, other: &Self) -> bool {
         self == other || key(&self.name) == key(&other.name)
     }
@@ -484,10 +482,7 @@ impl Named {
 
 impl Known {
     fn named(&self) -> Named {
-        Named {
-            name: self.name.clone(),
-            file: self.file.clone(),
-        }
+        Named::new(&self.name, self.file.as_deref())
     }
 }
 
@@ -500,15 +495,13 @@ pub fn part_of_fabric_api(id: &str) -> bool {
             .is_some_and(|number| number.parse::<u8>().is_ok())
 }
 
-pub fn is_code_of(package: &str, named: &Named) -> Option<bool> {
+pub fn is_code_of(package: &str, named: &Named) -> bool {
     let name = key(&named.name);
     package
         .split('.')
         .enumerate()
         .filter(|(at, part)| *at > 0 || part.len() > 4)
-        .filter(|(_, part)| !COMMON.contains(part))
-        .find(|(_, part)| key(part) == name)
-        .map(|(at, _)| at == 0)
+        .any(|(_, part)| !COMMON.contains(&part) && key(part) == name)
 }
 
 fn ends_with(known: &[Known], key: &str) -> Option<usize> {

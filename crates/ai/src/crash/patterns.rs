@@ -54,10 +54,12 @@ pub struct Hit {
     pub needs: Vec<Need>,
     pub values: Values,
     pub proof: Proof,
+    pub at: (usize, usize),
     pub is_warning: bool,
     pub in_report: bool,
     pub in_last: bool,
     pub survived: bool,
+    pub follows: bool,
 }
 
 pub type Values = HashMap<String, String>;
@@ -89,7 +91,7 @@ pub fn search(texts: &[Text], who: &Who) -> Vec<(&'static Pattern, Vec<Hit>)> {
         .enumerate()
         .map(|(index, pattern)| {
             let mut hits = Vec::new();
-            for (text, taken) in texts.iter().zip(&mut taken) {
+            for (number, (text, taken)) in texts.iter().zip(&mut taken).enumerate() {
                 if !pattern.entry.kinds.is_empty() && !pattern.entry.kinds.contains(&text.kind) {
                     continue;
                 }
@@ -100,7 +102,7 @@ pub fn search(texts: &[Text], who: &Who) -> Vec<(&'static Pattern, Vec<Hit>)> {
                             continue;
                         }
                         taken.push((line, index));
-                        hits.push(hit(text, find, &found, who));
+                        hits.push(hit((number, text), find, &found, who));
                     }
                 }
             }
@@ -110,7 +112,7 @@ pub fn search(texts: &[Text], who: &Who) -> Vec<(&'static Pattern, Vec<Hit>)> {
         .collect()
 }
 
-fn hit(text: &Text, find: &Regex, found: &Captures, who: &Who) -> Hit {
+fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who) -> Hit {
     let mut values: Values = find
         .capture_names()
         .flatten()
@@ -191,10 +193,12 @@ fn hit(text: &Text, find: &Regex, found: &Captures, who: &Who) -> Hit {
         needs,
         values,
         proof: text.proof(at),
+        at: (number, at),
         is_warning: text.is_warning(at),
         in_report: matches!(text.kind, Kind::Crash | Kind::Java),
         in_last: false,
         survived: false,
+        follows: false,
     }
 }
 
