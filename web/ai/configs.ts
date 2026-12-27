@@ -112,7 +112,8 @@ function carryOut(file: string, now: string | null, wish: Wish): { next: string 
     if (rest.length !== 1) throw new Refusal('BAD_REQUEST', `The text to find is there ${rest.length} times, it has to be there exactly once: ${shownOf(edit.find).slice(0, LONGEST_LINE)}`)
     const [real, visible] = [next.split('\n'), seen.split('\n')]
     const first = above.split('\n').length - 1
-    const touched = find.replace(/\n$/, '').split('\n').length
+    const isJoined = !/(?:^|\n)$/.test(above + replace)
+    const touched = (isJoined ? find : find.replace(/\n$/, '')).split('\n').length
     if (real.length !== visible.length || real.slice(first, first + touched).some((line, i) => line !== visible[first + i])) throw new Refusal('REFUSED', PRIVATE)
     const at = real.slice(0, first).join('\n').length + (above.length - visible.slice(0, first).join('\n').length)
     next = next.slice(0, at) + replace + next.slice(at + find.length)

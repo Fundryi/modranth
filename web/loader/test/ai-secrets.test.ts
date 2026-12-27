@@ -29,6 +29,25 @@ test('passwords, tokens, keys and webhooks of settings files are replaced, line 
   assert.equal(hideSecrets('password = "abc"\nurl = "https://discord.com/api/webhooks/1/abc"\n', 'a.toml'), `password = "${HIDDEN}"\nurl = "{DISCORD_WEBHOOK}"\n`)
 })
 
+test('secrets of letters only are found in addresses, after comments, in plural names, attributes and over several lines', () => {
+  const texts: Array<[string, string]> = [
+    ['a.yml', 'webhooks: [https://hooks.example.org/x/HIDE]\nname: ok1'],
+    ['a.yml', 'webhook: {url: prefix:HIDE, name: ok}\nname: ok1'],
+    ['a.yml', 'token: "first\nHIDE"\nname: ok1'],
+    ['a.yml', 'credentials:\n  apiKeys: [HIDE]\nname: ok1'],
+    ['a.cfg', 'webhook {\n    S:url=https://hooks.example.org/x/HIDE\n}\nother {\n    S:name=ok1\n}'],
+    ['a.json5', '{ apiKey: /* a\n b */ // c\n  "HIDE", name: "ok1" }'],
+    ['a.toml', '[webhook]\nurls = ["https://hooks.example.org/x/HIDE"]\n[x]\nname = "ok1"\nsecrets = ["HIDE"]'],
+    ['a.xml', '<c><entry value="HIDE" key="apiKey"/><entry key="name" value="ok1"/></c>'],
+  ]
+  for (const [file, text] of texts) {
+    const shown = hideSecrets(text, file)
+    assert.doesNotMatch(shown, /HIDE/, shown)
+    assert.match(shown, /ok1/, shown)
+    assert.equal(hideSecrets(shown, file), shown)
+  }
+})
+
 test('normal settings stay readable', () => {
   const normal: Array<[string, string]> = [
     ['a.toml', 'keybind = "key.keyboard.r"\ntokenRadius = 5\npasswordless = true\ntokenItem = "mod:gold_token_2"\nmaxTokens = 4096\nsecretDoors = ["minecraft:stone", "minecraft:dirt"]\nshowPassword = false\ntoken = ""\n[passes]\nrenderPass = "translucent"\nmode = 1 # the token: see the wiki\n'],

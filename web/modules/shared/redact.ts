@@ -2,7 +2,7 @@ const GAP = '(?:[\\\\/]|%5[Cc]|%2[Ff]){1,16}'
 const CHAR = `(?:[^\\s\\\\/"'<>|:*?,;=()[\\]{}%&]|'(?=\\p{L})|%(?!5[Cc]|2[Ff])[0-9A-Fa-f]{2})`
 const SURNAME = '(?: \\p{Lu}\\p{Ll}+(?![\\p{L}\\d_=(:.\\\\/]))?'
 const SPACED = `${CHAR}+(?: (?!-)${CHAR}+){1,3}`
-const START = '(?<![\\w.~])'
+const START = '(?<![\\w.~\\\\/])'
 const PROFILES = '(?:[Uu][Ss][Ee][Rr][Ss]|[Dd]ocuments(?: |%20)and(?: |%20)[Ss]ettings)'
 const WITH_SPACES = `(?:[A-Za-z](?::|%3[Aa]|\\$)${GAP}${PROFILES}|\\\\{2,16}[\\w.-]+\\\\{1,16}Users|${START}(?:${GAP}(?:System${GAP}Volumes${GAP}Data|Volumes${GAP}[^\\\\/\\r\\n]+|(?:mnt${GAP}|cygdrive${GAP})?[A-Za-z]))?${GAP}Users)${GAP}`
 const WITHOUT_SPACES = `(?:(?:[A-Za-z]:|${START}(?:${GAP}(?:var|usr|export))?)${GAP}home|${START}(?:${GAP}run)?${GAP}media)${GAP}|hsperfdata_|[\\\\/]runtime-`
@@ -15,7 +15,7 @@ const NAMES = [
 ]
 const COMPUTER = /((?<![A-Za-z0-9])(?:USERDOMAIN(?:_ROAMINGPROFILE)?|COMPUTERNAME|HOSTNAME)["']?[=:] *["']?|^Host: (?=[\w.-]+, ))[\w-][\w.-]+/gm
 const NOBODY = new Set(['public', 'shared', 'default', 'all users', 'null'])
-const PLAYER = /(?:Setting user: |--username["']?[ ,=]+["']?)(\w+)/g
+const PLAYER = /(?:Setting user: |--username["']?[ ,=]+["']?)(\w{1,64})(?!\w)/g
 const ID = '[0-9a-fA-F]{8}-?(?:[0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}'
 const ACCOUNT = new RegExp(`--uuid["']?[ ,=]+["']?(${ID})`, 'g')
 
@@ -25,6 +25,7 @@ const PLAYER_NAME = '{MINECRAFT_USERNAME}'
 const PLAYER_ID = '{MINECRAFT_UUID}'
 const TOKEN = '{MINECRAFT_ACCESS_TOKEN}'
 const SERVER = '{SERVER_ADDRESS}'
+const LONGEST_NAME = 256
 const OPEN_ADDRESS = /^(?:127\.|0\.0\.0\.0$|1\.[01]\.[01]\.1$|8\.8\.[84]\.[84]$)/
 
 const escaped = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
@@ -35,7 +36,7 @@ const nameIn = (match: string): string => {
   return NOBODY.has(name.toLowerCase()) ? '' : name
 }
 const peopleIn = (text: string): string[] =>
-  [...new Set(NAMES.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => nameIn(match[2] ?? ''))))].filter((name) => name && !name.startsWith('{')).sort((a, b) => b.length - a.length)
+  [...new Set(NAMES.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => nameIn(match[2] ?? ''))))].filter((name) => name && name.length <= LONGEST_NAME && !name.startsWith('{')).sort((a, b) => b.length - a.length)
 
 function realIpv6(candidate: string): boolean {
   const address = candidate.split('%')[0] ?? ''
@@ -59,7 +60,7 @@ export function redact(text: string, whole: string): string {
     .replace(/("refreshToken"\s*:\s*")[^"]+/g, '$1{REFRESH_TOKEN}')
     .replace(COMPUTER, `$1${COMPUTER_ITSELF}`)
     .replace(/(?<![\w.-])(?<!version:? )\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g, (address) => (OPEN_ADDRESS.test(address) ? address : '{IPV4_ADDRESS}'))
-    .replace(/(?<!\w)[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*[0-9A-Fa-f:](?:%[\w-]+)?(?!\w)/g, (address) => (realIpv6(address) ? '{IPV6_ADDRESS}' : address))
+    .replace(/(?<![\w.])[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*[0-9A-Fa-f:](?:%[\w-]+)?(?!\w)/g, (address) => (realIpv6(address) ? '{IPV6_ADDRESS}' : address))
   if (people.length) out = out.replace(new RegExp(`(?<=[\\\\/]|%5C|%2F)(?:${anyOf(people)})(?=[\\\\/"'\\s;:,.)\\]%]|$)`, 'gim'), COMPUTER_NAME)
   for (const pattern of NAMES) {
     out = out.replace(pattern, (all: string, before: string, match: string) => {

@@ -1,5 +1,5 @@
 const ADDRESS = '{SERVER_ADDRESS}'
-const JOINED = /\bConnecting to ([^\s,{]+), \d+/g
+const JOINED = /\bConnecting to ([^\s,{]{1,255}), \d+/g
 const OWN = 'localhost'
 
 export function withoutServer(text: string, address: string): string {
