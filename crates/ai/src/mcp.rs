@@ -26,6 +26,7 @@ struct Server {
 }
 
 pub fn serve(host: Arc<dyn Host>) -> Result<(), Box<dyn Error>> {
+    tools::CALLER.get_or_init(hook_core::new_secret);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;

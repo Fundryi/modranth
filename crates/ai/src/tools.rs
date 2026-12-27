@@ -6,6 +6,7 @@ mod run;
 mod setup;
 
 use std::cell::Cell;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
@@ -58,6 +59,8 @@ pub struct Answer {
     pub data: Value,
 }
 
+pub static CALLER: OnceLock<String> = OnceLock::new();
+const TERMINAL: &str = "terminal";
 const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
 const WORKING: &str = "The Modrinth App is working";
 const CALL_LIMIT: Duration = Duration::from_secs(50);
@@ -611,6 +614,9 @@ impl Call<'_> {
             ));
         }
         with["within"] = json!(left.as_secs_f64());
+        if ["start", "stop"].contains(&what) {
+            with["by"] = json!(CALLER.get().map_or(TERMINAL, String::as_str));
+        }
         let news = Cell::new(Instant::now());
         let answer = door::ask(self.host.home(), what, with, &|| {
             if news.get().elapsed() >= NEWS_EVERY {
