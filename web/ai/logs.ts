@@ -80,6 +80,7 @@ export const logHands = (app: App): Record<string, Hand> => ({
       files.find(({ kind }) => kind === 'crash'),
       files.find(({ kind }) => kind === 'java'),
     ]
-    return { ...about, files: await Promise.all(newest.flatMap((file) => (file ? [readLog(app, about.instance.id, file)] : []))) }
+    const folder = await app.call<string>('folder', { instanceId: about.instance.id }).catch(() => null)
+    return { ...about, folder, files: await Promise.all(newest.flatMap((file) => (file ? [readLog(app, about.instance.id, file)] : []))) }
   },
 })

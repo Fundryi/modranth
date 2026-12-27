@@ -118,6 +118,7 @@ const AI_COMMANDS = [
   'plugin:instance|instance_edit',
   'plugin:instance|instance_get',
   'plugin:instance|instance_get_content_items',
+  'plugin:instance|instance_get_full_path',
   'plugin:instance|instance_get_global_synced_options',
   'plugin:instance|instance_get_linked_modpack_content',
   'plugin:instance|instance_get_linked_modpack_info',

@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::LazyLock;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -10,6 +11,7 @@ use super::place::{self, Place, TRIES_TO_JOIN, Tested, WATCHED, Way};
 use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
 use crate::Trouble;
 use crate::crash::{self, Evidence, Kind, files_of_run};
+use crate::mod_files;
 
 const PAUSE: Duration = Duration::from_millis(500);
 const SIGN_HOLDS: Duration = Duration::from_secs(WATCHED);
@@ -87,15 +89,27 @@ fn diagnose(
 ) -> Result<(bool, Value), Trouble> {
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
+    let folder = found.as_object_mut().and_then(|all| all.remove("folder"));
     let installed = found["mods"].clone();
     let computer = found["instance"]["memoryOfComputer"].as_u64();
-    let evidence: Evidence = serde_json::from_value(found).map_err(|error| {
+    let mut evidence: Evidence = serde_json::from_value(found).map_err(|error| {
         Trouble::new(
             "APP_ERROR",
             format!("The logs of the app cannot be read: {error}"),
         )
     })?;
-    let diagnosis = crash::explain(&evidence);
+    if let Some(folder) = folder.as_ref().and_then(Value::as_str) {
+        evidence.mod_files = mod_files::read(Path::new(folder));
+    }
+    let mut diagnosis = crash::explain(&evidence);
+    if diagnosis.is_unsure() {
+        let ask = |what: &str, mut with: Value| {
+            with["id"] = instance["id"].clone();
+            call.ask(what, with).ok()
+        };
+        let good = |line: &str| shows(line, Goal::Menu) || shows(line, Goal::World);
+        diagnosis.add_changes(mod_files::changed_since_it_worked(&evidence, ask, good));
+    }
     let crashed = diagnosis.crashed;
     let unknown = diagnosis.causes.is_empty();
     let mut data = json!(&diagnosis);
@@ -189,6 +203,10 @@ fn way_out(
             return "This is something for the user: tell him the fix.".to_owned();
         }
         "debug-crash" => return "Nothing to fix.".to_owned(),
+        "broke-here" => {
+            return "Change nothing yet: follow fix and look for the first error with read_log."
+                .to_owned();
+        }
         _ => return format!("{}Fix it with manage_mods. {test}", place.save_first()),
     };
     format!("Fix it with {way}. {test}")

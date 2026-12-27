@@ -46,6 +46,16 @@
     "kind": "failed",
     "sure": "high",
     "find": [
+      "Failed to initialize GLFW, errors: [^\\n]*"
+    ],
+    "what": "The game could not open a window: there is no screen or no graphics driver it can use.",
+    "fix": "Start it on a computer with a screen and a working graphics driver, on Linux from inside the desktop."
+  },
+  {
+    "id": "no-opengl",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
       "WGL: The driver does not appear to support OpenGL",
       "GLFW error 6554[23][^\\n]*",
       "Pixel format not accelerated",

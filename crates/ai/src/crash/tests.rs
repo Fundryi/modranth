@@ -238,9 +238,210 @@ fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_
 }
 
 #[test]
+fn an_error_that_only_follows_leads_to_the_one_before_it() {
+    let name = "crash-2026-12-26_20.05.00-client.txt";
+    let first = "[20:00:02] [main/WARN]: harmless
+java.lang.IllegalStateException: x
+\tat net.example.mosslib.Moss.look(Moss.java:1)
+[20:00:03] [main/ERROR]: Could not set up
+java.lang.ExceptionInInitializerError
+\tat net.example.indium.Paints.<clinit>(Paints.java:4)
+Caused by: java.lang.RuntimeException: x
+\tat net.example.indium.Colours.mix(Colours.java:9)
+";
+    let saved = format!(
+        "[20:05:00] [main/INFO]: #@!@# Game crashed! Crash report saved to: #@!@# /games/crash-reports/{name}"
+    );
+    let report = "---- Minecraft Crash Report ----
+Description: Unexpected error
+
+java.lang.NoClassDefFoundError: Could not initialize class net.example.indium.Paints
+\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)
+";
+    for (log, id, files) in [
+        (first, "mod-crashed", vec!["mods/indium-1.0.27.jar"]),
+        ("", "broke-here", vec![]),
+    ] {
+        let found = explained(vec![
+            launcher(&format!("{log}{saved}"), "exit code: 1"),
+            file(Kind::Crash, name, report),
+        ]);
+        assert_eq!(blamed(&found), [(id, files)]);
+        assert_eq!(found.causes[0].noticed_in[0].name, "Lantern Tweaks");
+    }
+}
+
+#[test]
+fn a_mod_that_cannot_load_says_what_is_missing() {
+    let entry = |missing: &str| {
+        let log = format!(
+            "java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by 'lanterntweaks' at 'net.example.lanterntweaks.Start'!
+\tat net.fabricmc.loader.impl.FabricLoaderImpl.invokeEntrypoints(FabricLoaderImpl.java:401)
+\tSuppressed: java.lang.NoClassDefFoundError: net/example/sodium/Other
+\t\tat net.example.indium.Start.run(Start.java:3)
+Caused by: java.lang.{missing}
+\tat net.example.lanterntweaks.Start.run(Start.java:3)
+"
+        );
+        explained(vec![launcher(&log, "exit code: 1")])
+    };
+    for (missing, id, files) in [
+        (
+            "NoSuchMethodError: 'net.example.indium.Paint net.example.mosslib.Moss.grow(int)'",
+            "mods-do-not-fit",
+            vec!["mods/lanterntweaks-2.0.jar", "mods/moss_lib-fabric-1.4.jar"],
+        ),
+        (
+            "NoClassDefFoundError: net/minecraft/class_1",
+            "mods-do-not-fit",
+            vec!["mods/lanterntweaks-2.0.jar"],
+        ),
+        (
+            "NoClassDefFoundError: net/example/lanterntweaks/Own",
+            "mod-crashed",
+            vec!["mods/lanterntweaks-2.0.jar"],
+        ),
+    ] {
+        assert_eq!(blamed(&entry(missing)), [(id, files)], "{missing}");
+    }
+}
+
+#[test]
+fn code_belongs_to_the_mod_whose_file_holds_it() {
+    let home = std::env::temp_dir().join(format!("modranth-mod-files-{}", std::process::id()));
+    fs::create_dir_all(home.join("mods")).expect("folder");
+    let library = jar(&[
+        ("com/example/glow/Glow.class", b""),
+        (
+            "META-INF/neoforge.mods.toml",
+            b"[[mods]]\nmodId = \"glowlib\"\n",
+        ),
+    ]);
+    let about = br#"{"id": "lanterntweaks", "depends": {"minecraft": "*", "moss_lib": "*"}}"#;
+    let lantern = jar(&[
+        ("fabric.mod.json", about),
+        ("dev/somebody/lights/Lamp.class", b""),
+        ("META-INF/jars/glow-1.0.jar", &library),
+    ]);
+    let moss = jar(&[
+        ("fabric.mod.json", br#"{"id": "moss_lib"}"#),
+        ("org/green/plants/Moss.class", b""),
+    ]);
+    for (name, bytes) in [
+        ("lanterntweaks-2.0.jar", lantern.as_slice()),
+        ("moss_lib-fabric-1.4.jar", &moss),
+        ("broken.jar", &moss[..moss.len() / 2]),
+        ("sodium-fabric-0.4.10.jar.disabled", &moss),
+    ] {
+        fs::write(home.join("mods").join(name), bytes).expect("mod");
+    }
+    let mod_files = crate::mod_files::read(&home);
+    fs::remove_dir_all(&home).expect("clean");
+    assert_eq!(mod_files.len(), 2);
+
+    let mut evidence = Evidence {
+        mods: ["lanterntweaks-2.0.jar", "moss_lib-fabric-1.4.jar"]
+            .map(|file| Mod {
+                name: file.split('-').next().unwrap_or_default().to_owned(),
+                file: format!("mods/{file}"),
+                ..Mod::default()
+            })
+            .into(),
+        mod_files,
+        ..Evidence::default()
+    };
+    for (trace, sure, blamed) in [
+        (
+            "java.lang.NoClassDefFoundError: io/absent/api/Lamp\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)",
+            Sure::Medium,
+            vec!["lanterntweaks"],
+        ),
+        (
+            "java.lang.RuntimeException: x\n\tat com.example.glow.Glow.on(Glow.java:1)",
+            Sure::Medium,
+            vec!["lanterntweaks"],
+        ),
+        (
+            "java.lang.NoSuchMethodError: 'void org.green.plants.Moss.grow()'\n\tat dev.somebody.lights.Lamp.on(Lamp.java:1)",
+            Sure::Medium,
+            vec!["lanterntweaks", "moss_lib"],
+        ),
+        (
+            "java.lang.RuntimeException: x\n\tat net.other.lanterntweaks.Lamp.on(Lamp.java:1)",
+            Sure::Low,
+            vec!["lanterntweaks"],
+        ),
+    ] {
+        evidence.files = vec![file(
+            Kind::Crash,
+            "crash.txt",
+            &format!("---- Minecraft Crash Report ----\nDescription: x\n\n{trace}\n"),
+        )];
+        let cause = &explain(&evidence).causes[0];
+        let names: Vec<&str> = cause.mods.iter().map(|named| named.name.as_str()).collect();
+        assert_eq!((cause.sure, names), (sure, blamed), "{trace}");
+        assert_eq!(cause.id == "missing-mod", trace.contains("absent"));
+    }
+}
+
+fn jar(files: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let (mut out, mut list) = (Vec::new(), Vec::new());
+    for (name, bytes) in files {
+        let mut packed =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+        packed.write_all(bytes).expect("packed");
+        let packed = packed.finish().expect("packed");
+        let sizes = [packed.len() as u32, bytes.len() as u32].map(u32::to_le_bytes);
+        let name_length = (name.len() as u16).to_le_bytes();
+        let at = (out.len() as u32).to_le_bytes();
+        let method = [0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let same = [&method[..], &sizes[0], &sizes[1], &name_length, &[0, 0]].concat();
+        list.extend(
+            [
+                b"PK\x01\x02\0\0\0\0".as_slice(),
+                &same,
+                &[0; 10],
+                &at,
+                name.as_bytes(),
+            ]
+            .concat(),
+        );
+        out.extend(
+            [
+                b"PK\x03\x04\0\0".as_slice(),
+                &same,
+                name.as_bytes(),
+                &packed,
+            ]
+            .concat(),
+        );
+    }
+    let count = (files.len() as u16).to_le_bytes();
+    let (at, length) = (
+        (out.len() as u32).to_le_bytes(),
+        (list.len() as u32).to_le_bytes(),
+    );
+    out.extend(&list);
+    out.extend(
+        [
+            b"PK\x05\x06\0\0\0\0".as_slice(),
+            &count,
+            &count,
+            &length,
+            &at,
+            &[0, 0],
+        ]
+        .concat(),
+    );
+    out
+}
+
+#[test]
 #[ignore = "reads the folder of logs named in MODRANTH_CRASH_LOGS and writes what it found beside them"]
 fn measure() {
     let folder = std::env::var("MODRANTH_CRASH_LOGS").expect("MODRANTH_CRASH_LOGS");
+    let mods = std::env::var("MODRANTH_CRASH_INSTANCE").ok();
     let mut out = String::new();
     let mut folders = vec![Path::new(&folder).to_path_buf()];
     while let Some(folder) = folders.pop() {
@@ -255,7 +456,7 @@ fn measure() {
                 continue;
             }
             let text = String::from_utf8_lossy(&fs::read(&path).expect("log")).into_owned();
-            let evidence = if end == Some("evidence") {
+            let mut evidence: Evidence = if end == Some("evidence") {
                 serde_json::from_str(&text).expect("evidence")
             } else {
                 let report = text
@@ -274,6 +475,9 @@ fn measure() {
                 }
             };
             let start = std::time::Instant::now();
+            if let Some(mods) = &mods {
+                evidence.mod_files = crate::mod_files::read(Path::new(mods));
+            }
             let found = explain(&evidence);
             let line = serde_json::json!({ "log": path, "ms": start.elapsed().as_millis(), "found": found });
             out.push_str(&format!("{line}\n"));

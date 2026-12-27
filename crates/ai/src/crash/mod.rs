@@ -7,6 +7,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+use crate::mod_files::ModFile;
 use mods::Who;
 use patterns::{Hit, Pattern, Values, Weight, fill, joined};
 pub use run::files_of_run;
@@ -22,6 +23,8 @@ pub struct Evidence {
     pub instance: Instance,
     pub files: Vec<LogFile>,
     pub mods: Vec<Mod>,
+    #[serde(skip)]
+    pub mod_files: Vec<ModFile>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -71,6 +74,8 @@ pub struct Diagnosis {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit: Option<String>,
     pub causes: Vec<Cause>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changed_since: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -80,6 +85,8 @@ pub struct Cause {
     pub sure: Sure,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Named>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub noticed_in: Vec<Named>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<Need>,
     pub fix: String,
@@ -117,6 +124,25 @@ pub struct Proof {
     pub text: String,
 }
 
+impl Diagnosis {
+    pub fn is_unsure(&self) -> bool {
+        self.crashed
+            && self
+                .causes
+                .first()
+                .is_none_or(|cause| cause.sure == Sure::Low)
+    }
+
+    pub fn add_changes(&mut self, changed: Vec<String>) {
+        if let Some(cause) = self.causes.first_mut() {
+            cause
+                .mods
+                .sort_by_key(|named| !changed.contains(&named.name));
+        }
+        self.changed_since = changed;
+    }
+}
+
 type Place = (Weight, bool, Reverse<Sure>, usize);
 
 pub fn explain(evidence: &Evidence) -> Diagnosis {
@@ -127,7 +153,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             ..Diagnosis::default()
         };
     }
-    let who = Who::new(&evidence.mods, &run.texts);
+    let who = Who::new(&evidence.mods, &evidence.mod_files, &run.texts);
     let found = patterns::search(&run.texts, &who);
     let refused = found
         .iter()
@@ -146,6 +172,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     let given = given(&evidence.instance);
     let mut causes: Vec<(Place, Cause)> = Vec::new();
     let mut open: Vec<(&Pattern, Vec<Hit>)> = found;
+    let died_in_java = run.texts.iter().any(|text| text.kind == Kind::Java);
     while !open.is_empty() {
         let id = open[0].0.entry.id.clone();
         let weight = open[0].0.entry.kind;
@@ -154,7 +181,12 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .partition(|(pattern, _)| pattern.entry.id == id && pattern.entry.kind == weight);
         open = rest;
         let place = causes.len() + 1;
-        causes.push(cause(same, &given, has_report, place));
+        let mut found = cause(same, &given, has_report, place);
+        if died_in_java && weight == Weight::Refused && found.0.1 {
+            found.0 = (Weight::Failed, true, Reverse(Sure::Low), place);
+            found.1.sure = Sure::Low;
+        }
+        causes.push(found);
     }
     let named_by_log = causes.iter().any(|((weight, outside, sure, _), cause)| {
         *weight == Weight::Refused
@@ -173,7 +205,24 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         let others = causes.iter().any(|((weight, outside, ..), other)| {
             *weight == Weight::Failed && !outside && !other.mods.is_empty()
         });
-        if !known {
+        let ticking = causes
+            .iter_mut()
+            .find(|((_, outside, ..), other)| !outside && other.id.starts_with("ticking-"));
+        if !known
+            && cause.sure > Sure::Low
+            && cause.id == "mod-crashed"
+            && let Some((_, ticking)) = ticking
+        {
+            let names = joined(cause.mods.iter().map(|named| named.name.as_str()));
+            ticking.what = format!("{} The code that failed belongs to {names}.", ticking.what);
+            ticking.fix = format!(
+                "{} If the world still crashes, go back to a backup of the world.",
+                cause.fix
+            );
+            ticking.noticed_in = std::mem::replace(&mut ticking.mods, cause.mods);
+            ticking.proof.extend(cause.proof);
+            ticking.proof.truncate(3);
+        } else if !known {
             let fits = cause.id != "mods-do-not-fit";
             let place = if others && fits { causes.len() + 1 } else { 0 };
             causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
@@ -200,6 +249,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     });
     causes.truncate(MOST_CAUSES);
     if let Some((_, cause)) = causes.first_mut() {
+        trace::lacking(&run.texts, &who, cause);
         trace::native(&run.texts, &who, cause);
     }
     for (_, cause) in causes.iter_mut().skip(1) {
@@ -211,6 +261,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .exit
             .map(|exit| exit.replace(&format!(" ({STOPPED})"), "")),
         causes: causes.into_iter().map(|(_, cause)| cause).collect(),
+        changed_since: Vec::new(),
     }
 }
 
@@ -239,6 +290,7 @@ fn cause(
         what: String::new(),
         sure,
         mods: Vec::new(),
+        noticed_in: Vec::new(),
         needs: Vec::new(),
         fix: String::new(),
         proof: Vec::new(),

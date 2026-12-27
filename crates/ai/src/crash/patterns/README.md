@@ -22,6 +22,8 @@ Each file here is a list of causes. No Rust is needed: add an entry, run `cargo 
 | `find` | One or more expressions ([syntax](https://docs.rs/regex/latest/regex/#syntax)). `^` is the start of a line. Colour codes are already removed |
 | `what`, `fix` | What happened and what to do, one plain sentence each |
 
+Two kinds of errors need no entry, `trace.rs` reads them. A mixin error that names its mod or its mixin file, also over several lines. And an error that only follows from an earlier one, such as `Could not initialize class`: never write an entry that blames the mod in its trace, that mod is where it broke, not why.
+
 **Names in an expression**
 
 | Name | Meaning |

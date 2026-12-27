@@ -2719,6 +2719,7 @@ dependencies = [
 name = "modranth-ai"
 version = "1.6.1"
 dependencies = [
+ "flate2",
  "hook-core",
  "regex",
  "rmcp",
