@@ -185,7 +185,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
 | **What changed since your version** | The update windows show the changes of every version you skipped, not only of the newest one |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
-| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, and everything is put back as it was |
+| **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, or you know that it is none of them. Everything is put back as it was |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author, by when you added a mod, and by the tags of the features here: not for this instance, something to fix, needed by other mods, may be left over, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
@@ -239,11 +239,11 @@ These two need a Modrinth login.
 Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such as Claude, Codex or Cursor use other programs. Your game crashes and you don't know why? Tell your AI: "My game crashes, can you help me?" Then it can:
 
 - **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
-- **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again.
+- **Try the game.** It starts the game, watches if it gets to the main menu, and closes it again. If the crash came in a world or on a server, it tests there, where your Minecraft version allows it.
 - **Fix your mods.** It turns mods on or off, and adds, updates or removes them.
-- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left. Then your mods are back as they were.
+- **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left. It names a mod only after a crash with it and a start without it. Then your mods are back as they were.
 - **Set up instances.** It makes a new one, installs or updates a modpack, copies or repairs one, makes a backup of a world, or changes name, memory, Minecraft or loader.
-- **Change settings.** It reads and changes the settings files of the game and the mods.
+- **Change settings.** It finds, reads and changes settings of the game and the mods, and sees which keys are bound twice.
 
 **Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for each program are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
 

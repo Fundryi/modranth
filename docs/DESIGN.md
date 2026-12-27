@@ -238,11 +238,11 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 |---|---|
 | `status` | Is everything ready, and what the user has to do if not. Can open the app |
 | `list_instances`, `inspect_instance` | The instances; the content, worlds, servers, memory and Java of one. `check` looks for missing, clashing, wrong and unused mods, `compare_with` shows the differences to another instance |
-| `diagnose_crash`, `read_log` | The cause of the last crash; a log, if no cause is known |
-| `launch_and_watch` | Starts the game, also into a world or on a server, and says how it went |
+| `diagnose_crash`, `read_log` | The cause of the last crash and where it came: at the start, in a world or on a server. Without a crash, what may make the game lag: memory, render distance, frame limit, a server that cannot keep up. A log, if that is not enough |
+| `launch_and_watch` | Starts the game, also into a world or on a server, and says how far it got |
 | `search_modrinth` | Projects of every kind, the page of one, its fitting versions, a changelog |
 | `manage_mods` | Turns content on or off, adds, updates, removes and freezes it, and puts everything back |
-| `config_files` | Lists, reads and changes config files |
+| `config_files` | Lists, searches, reads and changes config files |
 | `manage_instance` | Makes, copies, edits and repairs instances, installs and updates modpacks, installs Java, backs up a world |
 | `bisect_crash` | Finds the mod by halves |
 | `manage_modranth` | Switches features of Modranth |
@@ -266,7 +266,7 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 
 `setup.ts` makes an instance (empty, from a modpack on Modrinth, or as a copy), refuses a name that is taken, and leaves the installing to the app. `jobs.ts` asks the app how far it is; the brain waits up to 50 seconds and then tells the AI to call again.
 
-Six settings can be changed: `name`, `memory`, `minecraft`, `loader`, `loaderVersion`, and `pack`, the version of the modpack. An instance that belongs to a modpack refuses another Minecraft or loader, and `pack` works only for modpacks from Modrinth. For a new Minecraft or loader the answer says which mods have a version for it; the mods themselves stay as they are until the AI updates them. Before that and before a new version of a modpack the brain recommends a copy or a backup of the worlds.
+Six settings can be changed: `name`, `memory`, `minecraft`, `loader`, `loaderVersion`, and `pack`, the version of the modpack. An instance that belongs to a modpack refuses another Minecraft or loader, and `pack` works only for modpacks from Modrinth. For a new Minecraft or loader the answer says which mods have a version for it, which have none listed on Modrinth, and which Modrinth does not know. The last two may still work, so nothing is turned off because of it. The mods themselves stay as they are until the AI updates them. Before that and before a new version of a modpack the brain recommends a copy or a backup of the worlds.
 
 **Never** changed are the hooks, the path of Java, the start arguments and the environment variables of an instance: they can run any program. If an instance needs another Java, the app installs its own.
 
@@ -281,6 +281,8 @@ Six settings can be changed: `name`, `memory`, `minecraft`, `loader`, `loaderVer
 | `kubejs/`, `scripts/` | only read: the game runs what is in there |
 
 Links and files that are not text are refused, and so is changing a file over 256 KB. A text to replace has to be there exactly once. A `.json` file that was valid has to stay valid. The hand also refuses to write a placeholder such as `{IPV4_ADDRESS}`: it stands for something the AI never saw, and writing it would destroy the real value.
+
+**Finding a setting.** `config_files` with `search` and no file looks through the paths and the text of the config files, without the scripts, for a name as the player says it: capitals, spaces and signs do not count. It reads at most 2 MB, no file over 256 KB, for at most 8 seconds, and says how many files it left out. Only the text with private values replaced is searched and shown. A search about keys also lists keys that are bound twice in `options.txt`.
 
 **Shared game settings.** A fresh Modrinth App shares the settings of the game between all instances. It watches `options.txt` and carries a change in one instance to the others by itself, as it does when the player changes something in the game. So the hand only writes the file, gives the app 2.5 seconds to see it, and tells how many instances share it. It refuses while the game runs in one of them, because that game would write its old settings again when it closes. A new `options.txt` gets a `version` line with a number above every version of the game: without it the game takes the file for a very old one, and the names of the keys make it drop all settings.
 
@@ -305,6 +307,8 @@ An installation of Minecraft, a loader or a modpack counts as put back only when
 
 The search by halves uses the stored search of the crash finder, so both can never run in one instance at the same time. A shared lock in `crash-search.ts` keeps one from switching mods while the other does. The user can stop the search of an AI in the app. At its end all mods are on again as before.
 
+A mod is named only after a crash with it and a start without it. If no round crashed, a last round runs with all mods on; if that works too, no mod is named. After two crashes at the beginning, one round runs with all mods off except those that a mod needs which cannot be turned off: if that crashes too, it is not a mod.
+
 ### Reading a crash
 
 `crates/ai/src/crash` reads the launcher log, `latest.log`, and the newest crash report and Java report. It needs no internet.
@@ -313,7 +317,9 @@ The search by halves uses the stored search of the crash finder, so both can nev
 2. **Known lines** (`patterns.rs`, `patterns/*.json`). Each pattern is one cause with a sentence about what happened and one about the fix. A refusal of the loader or of Java comes before everything that follows from it, and a mere hint counts only when nothing else is found.
 3. **The stack trace** (`trace.rs`), when no line named the mod for certain: it looks for the mod whose code ran.
 
-The answer has at most three causes, each with how sure it is, the mods, the fix and the lines that prove it. If nothing is known, it says so and shows the last errors.
+The answer has at most three causes, each with how sure it is, the mods, the fix and the lines that prove it. If nothing is known, it says so and shows the last errors, or from the crash report its description, the error and the first "Caused by".
+
+**Where it crashed** (`tools/place.rs`). A crash that came in a world or on a server has to be tested there: the main menu proves nothing. The brain reads the place from the log or the report of the run and keeps it as long as the program runs, and every answer that sends the AI to a test names the right one. A test watches a world for 15 seconds, so when the crash came later, the answer says that this is not tested. A game that got stuck on the way into a world or to a server stays open, so that the user can read what it shows.
 
 **A new cause** is an entry in a JSON file, [explained next to them](../crates/ai/src/crash/patterns/README.md).
 

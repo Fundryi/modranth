@@ -208,3 +208,49 @@ fn time(seconds: u64) -> String {
         format!("{} minutes", seconds / 60)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn place(kind: &str, text: &str) -> Option<(Goal, Option<u64>)> {
+        read(
+            &serde_json::from_value::<Vec<LogFile>>(
+                json!([{"kind": kind, "name": "crash-1.txt", "text": text}]),
+            )
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn the_log_tells_where_it_crashed_and_how_late() {
+        assert_eq!(
+            place(
+                "launcher",
+                "[12:00:20] [Render thread/INFO]: Sound engine started\nException"
+            ),
+            None
+        );
+        assert_eq!(
+            place(
+                "launcher",
+                "[23:59:00] [Server thread/INFO]: Starting integrated minecraft server version 1.21.1\n[23:59:10] [Server thread/INFO]: Steve joined the game\n[00:03:10] [Render thread/FATAL]: Reported exception thrown!"
+            ),
+            Some((Goal::World, Some(240)))
+        );
+        assert_eq!(
+            place(
+                "game",
+                "[12:00:00] [Render thread/INFO]: Connecting to {SERVER_ADDRESS}, 25565\n[12:00:05] [Render thread/INFO]: Loaded 12 advancements\n[12:00:06] [Render thread/INFO]: bye"
+            ),
+            Some((Goal::Server, Some(1)))
+        );
+        assert_eq!(
+            place(
+                "crash",
+                "Description: Ticking entity\n-- Affected level --\nDetails:"
+            ),
+            Some((Goal::World, None))
+        );
+    }
+}

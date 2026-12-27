@@ -2,6 +2,21 @@
 
 What changed for people who use Modranth, newest version first.
 
+## Unreleased
+
+### New
+
+- **Find a setting by its name.** Your AI finds "render distance" or "auto jump" in all settings files, and sees which keys are bound twice.
+- **Ask about stutter.** Your AI looks at memory, render distance, frame limit and lag in the log, and asks you what you see before it changes anything.
+- **Only your mods.** "Update all my mods" can leave shaders and resource packs alone.
+- **What is new in a modpack.** Your AI can show the notes of the exact update the app offers.
+
+### Better
+
+- **Tests where it crashed.** If the game crashed in a world or on a server, your AI saves the world and tests there. It says what it could not test.
+- **The crash finder blames no innocent mod.** It names a mod only after a crash with it and a start without it. If it is not a mod, you know after 3 starts.
+- **No mod is turned off on a guess.** A mod without a listed version for your Minecraft may still work, so your AI leaves it on.
+
 ## 1.6.1
 
 Released: 2026-12-27

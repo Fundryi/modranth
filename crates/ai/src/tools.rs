@@ -104,7 +104,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "list_instances",
         title: "List the instances",
-        about: "All instances (modpacks and own profiles) with Minecraft version and loader, last played first.",
+        about: "All instances with Minecraft version and loader, last played first.",
         inputs: &[],
         effect: Effect::Reads,
         online: false,
@@ -193,11 +193,7 @@ pub static TOOLS: [Tool; 12] = [
         about: "Finds mods, modpacks and other projects (query), or shows the page of one project (project), with the versions that fit if instance, minecraft or loader is named, or a changelog (version).",
         inputs: &[
             optional("instance", Kind::Text, "Only what fits this instance"),
-            optional(
-                "query",
-                Kind::Text,
-                "What to search for; without it the most downloaded",
-            ),
+            optional("query", Kind::Text, "Without it the most downloaded"),
             optional("project", Kind::Text, "Id or slug"),
             optional("version", Kind::Text, "Version id: its changelog"),
             optional("type", Kind::OneOf(&TYPES), "Default mod"),
