@@ -78,7 +78,7 @@ export function createAsk(win: Window): AskUser {
   }
 
   return (about) => {
-    const { id, name } = about === 'modranth' ? { id: about, name: null } : about
+    const { id, name } = typeof about === 'string' ? { id: about, name: null } : about
     const known = open.get(id)
     if (known?.answer) {
       open.delete(id)

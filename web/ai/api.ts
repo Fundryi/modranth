@@ -21,7 +21,7 @@ export interface AiHelper {
 
 export type Consent = 'yes' | 'no' | 'waiting'
 
-export type AskUser = (about: { id: string; name: string } | 'modranth') => Promise<Consent>
+export type AskUser = (about: { id: string; name: string } | 'modranth' | 'new') => Promise<Consent>
 
 export class Refusal extends Error {
   code: string
