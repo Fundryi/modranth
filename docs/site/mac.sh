@@ -10,7 +10,10 @@ modranth_setup() {
 
   tidy() {
     if [ -e "$folder/old.app" ] && [ ! -e "$app" ]; then
-      mv "$folder/old.app" "$app" || return
+      mv "$folder/old.app" "$app" || {
+      echo "The older Modranth is still here: $folder/old.app" >&2
+      return
+    }
     fi
     rm -rf "$folder"
   }

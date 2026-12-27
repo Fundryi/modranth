@@ -78,7 +78,7 @@ It downloads Modranth from GitHub, checks the download, opens the Modranth windo
 4. Pick how to start, then click **Install**. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
    - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
 5. Click **Open the Modrinth App**. The Modranth button is above the settings gear. You can delete the downloaded files.
-6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
+6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file usually works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
 
 Or with a command instead of steps 1 to 3: open a terminal, paste this and press Enter.
 
@@ -255,7 +255,7 @@ The MCP server is off until you switch it on:
 
 **The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game, if the app shares them, and a Java it installs reach your other instances too. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
-**What leaves your computer.** Modranth uploads none of your files. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
+**What leaves your computer.** Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys and tokens in settings files and the address of a server you joined. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
 An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it. Have the instance copied before an AI updates a modpack: settings files you changed can be lost.
 
@@ -273,7 +273,7 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Go back after an update** brings the old versions back.
 - **Check before you play** fixes a problem it found, for example by turning a mod on or off.
 - **Libraries nobody needs** turns off or deletes the libraries you pick.
-- **Find the mod that crashes** turns mods off and on again while you search, and puts everything back at the end.
+- **Find the mod that crashes** turns mods off and on again while you search, and at the end you put everything back.
 - **Turn off and remove in Discover** turns off or removes that one project.
 - **Compare two instances** and **Add a whole collection** add the projects you choose and what they need.
 - **Unfreeze with one click** unfreezes that one project.
@@ -287,7 +287,7 @@ Modranth uses the app's own functions for all of it. Your notes and the history 
 
 **What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, and make a backup of it. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server. There is no telemetry.
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server and which mods it checks. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
