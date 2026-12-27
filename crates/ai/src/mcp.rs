@@ -3,13 +3,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetSkillRequestParams,
-    GetSkillResult, Implementation, ListResourcesResult, ListSkillsResult, ListToolsResult,
-    PaginatedRequestParams, ProgressNotificationParam, ReadResourceRequestParams,
-    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-    ServerConfig, Skill, SkillFrontmatter, SkillResource, SkillResources, ToolAnnotations,
+    CallToolRequestParams, CallToolResponse, CallToolResult, GetSkillRequestParams, GetSkillResult,
+    Implementation, ListResourcesResult, ListSkillsResult, ListToolsResult, PaginatedRequestParams,
+    ProgressNotificationParam, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+    Resource, ResourceContents, ServerCapabilities, ServerConfig, Skill, SkillFrontmatter,
+    SkillResource, SkillResources, ToolAnnotations,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{RequestContext, ServerInitializeError};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Map, Value, json};
 
@@ -26,11 +26,15 @@ struct Server {
 }
 
 pub fn serve(host: Arc<dyn Host>) -> Result<(), Box<dyn Error>> {
+    tools::CALLER.get_or_init(hook_core::new_secret);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
     let result = runtime.block_on(async {
-        let service = Server { host }.serve(rmcp::transport::io::stdio()).await?;
+        let service = match (Server { host }.serve(rmcp::transport::io::stdio())).await {
+            Err(ServerInitializeError::ConnectionClosed(_)) => return Ok(()),
+            service => service?,
+        };
         service.waiting().await?;
         Ok(())
     });
@@ -55,9 +59,10 @@ impl ServerHandler for Server {
 
     async fn list_tools(
         &self,
-        _: Option<PaginatedRequestParams>,
+        page: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
+        only_page(page)?;
         Ok(ListToolsResult::with_all_items(
             TOOLS.iter().map(described).collect(),
         ))
@@ -88,9 +93,10 @@ impl ServerHandler for Server {
 
     async fn list_resources(
         &self,
-        _: Option<PaginatedRequestParams>,
+        page: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
+        only_page(page)?;
         let file = Resource::new(SKILL_URI, SKILL_NAME)
             .with_description(description())
             .with_mime_type(MARKDOWN);
@@ -109,9 +115,10 @@ impl ServerHandler for Server {
 
     async fn list_skills(
         &self,
-        _: Option<PaginatedRequestParams>,
+        page: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListSkillsResult, ErrorData> {
+        only_page(page)?;
         Ok(ListSkillsResult::with_all_items(vec![skill()]))
     }
 
@@ -120,20 +127,21 @@ impl ServerHandler for Server {
         request: GetSkillRequestParams,
         _: RequestContext<RoleServer>,
     ) -> Result<GetSkillResult, ErrorData> {
-        known(&request.uri)?;
+        known(&request.uri).map_err(|error| ErrorData::invalid_params(error.message, None))?;
         Ok(GetSkillResult::new(skill()))
     }
 }
 
 fn described(tool: &Tool) -> rmcp::model::Tool {
+    let mut hints = ToolAnnotations::new()
+        .read_only(tool.effect == Effect::Reads)
+        .open_world(tool.online);
+    if tool.effect != Effect::Reads {
+        hints = hints.destructive(tool.effect == Effect::Destroys);
+    }
     rmcp::model::Tool::new(tool.name, tool.about, tool.schema())
         .with_title(tool.title)
-        .with_annotations(
-            ToolAnnotations::new()
-                .read_only(tool.effect == Effect::Reads)
-                .destructive(tool.effect == Effect::Destroys)
-                .open_world(tool.online),
-        )
+        .with_annotations(hints)
 }
 
 fn work(
@@ -159,11 +167,8 @@ fn work(
 }
 
 fn answered(Answer { say, mut data }: Answer) -> CallToolResult {
-    let text = format!("{say}\n{data}");
     data["summary"] = json!(say);
-    let mut result = CallToolResult::structured(data);
-    result.content = vec![ContentBlock::text(text)];
-    result
+    CallToolResult::structured(data)
 }
 
 fn refused(trouble: &Trouble) -> CallToolResult {
@@ -183,6 +188,13 @@ fn skill() -> Skill {
         SkillFrontmatter::new(SKILL_NAME, description()),
         SkillResources::Files(vec![SkillResource::from_bytes(SKILL_URI, SKILL.as_bytes())]),
     )
+}
+
+fn only_page(page: Option<PaginatedRequestParams>) -> Result<(), ErrorData> {
+    match page.and_then(|page| page.cursor) {
+        Some(_) => Err(ErrorData::invalid_params("There is only one page.", None)),
+        None => Ok(()),
+    }
 }
 
 fn known(uri: &str) -> Result<(), ErrorData> {

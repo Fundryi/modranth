@@ -13,7 +13,8 @@ const SHOWN_MS = 3000
 
 const inUse = new Set<string>()
 
-export function ensureInTime({ until }: Args): void {
+export function ensureInTime({ until, signal }: Args): void {
+  if (signal instanceof AbortSignal && signal.aborted) throw signal.reason
   if (typeof until === 'number' && Date.now() > until) throw new Refusal('LOST', 'This waited too long for its turn, so it was not done.')
 }
 

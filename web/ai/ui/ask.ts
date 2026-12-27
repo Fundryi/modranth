@@ -17,8 +17,8 @@ p{margin-top:6px}
 `
 
 interface Question {
-  answer: Consent | null
-  waiting: Array<(answer: Consent) => void>
+  close(): void
+  waiting: Set<(answer: Consent) => void>
 }
 
 const focused = (doc: Document): Element | null => {
@@ -37,8 +37,7 @@ export function createAsk(win: Window): AskUser {
   let said: HTMLElement | null = null
   let next = 0
 
-  const show = (id: string, title: string, text: string): Question => {
-    const question: Question = { answer: null, waiting: [] }
+  const show = (id: string, decide: (answer: 'yes' | 'no') => void, title: string, text: string): Question => {
     if (!host || !stack || !said || !host.element.isConnected) {
       host = createHost(doc, 'ask', CSS)
       said = el(doc, 'p', { class: 'said', attrs: { role: 'alert' } })
@@ -49,17 +48,21 @@ export function createAsk(win: Window): AskUser {
     const box = stack
     const before = focused(doc)
     const number = next++
-    const answer = (consent: Consent) => () => {
+    const close = () => {
       const inside = card.contains(host?.root.activeElement ?? null)
       card.remove()
-      question.answer = consent
-      if (question.waiting.length > 0) open.delete(id)
-      for (const tell of question.waiting.splice(0)) tell(consent)
+      open.delete(id)
       const other = box.querySelector<HTMLElement>('.ask')
       if (!other) host?.element.remove()
       if (!inside) return
       if (other) other.focus({ preventScroll: true })
       else if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+    }
+    const question: Question = { close, waiting: new Set() }
+    const answer = (consent: 'yes' | 'no') => () => {
+      close()
+      decide(consent)
+      for (const tell of question.waiting) tell(consent)
     }
     const card = el(doc, 'section', { class: 'ask fade', attrs: { role: 'alertdialog', tabindex: '-1', 'aria-labelledby': `ask-${number}`, 'aria-describedby': `ask-text-${number}` } }, [
       el(doc, 'p', { class: 'from', text: `Modranth: ${strings.title}` }),
@@ -76,35 +79,43 @@ export function createAsk(win: Window): AskUser {
     return question
   }
 
-  return (about) => {
+  const ask: AskUser = (about, decide, { until, signal }) => {
     const id = typeof about === 'string' ? about : about.id
-    const known = open.get(id)
-    if (known?.answer) {
-      open.delete(id)
-      return Promise.resolve(known.answer)
-    }
-    let question = known
+    let question = open.get(id)
     if (!question) {
       try {
-        question = about === 'new' ? show(id, strings.questionNew, strings.questionNewText)
-          : about === 'modranth' ? show(id, strings.questionModranth, strings.questionModranthText)
-          : show(id, strings.question({ name: about.name }), strings.questionText)
+        question = about === 'new' ? show(id, decide, strings.questionNew, strings.questionNewText)
+          : about === 'modranth' ? show(id, decide, strings.questionModranth, strings.questionModranthText)
+          : show(id, decide, strings.question({ name: about.name }), strings.questionText)
       } catch {
         return Promise.resolve('no')
       }
       open.set(id, question)
     }
-    const { waiting } = question
-    return new Promise((resolve) => {
-      const tell = (answer: Consent) => {
+    const { waiting, close } = question
+    const request = signal instanceof AbortSignal ? signal : null
+    return new Promise((resolve, reject) => {
+      const leave = () => {
         win.clearTimeout(timer)
+        request?.removeEventListener('abort', giveUp)
+        waiting.delete(tell)
+      }
+      const tell = (answer: Consent) => {
+        leave()
         resolve(answer)
       }
-      const timer = win.setTimeout(() => {
-        waiting.splice(waiting.indexOf(tell), 1)
-        resolve('waiting')
-      }, WAIT_MS)
-      waiting.push(tell)
+      const giveUp = () => {
+        leave()
+        if (!waiting.size) close()
+        reject(request?.reason)
+      }
+      const timer = win.setTimeout(() => tell('waiting'), typeof until === 'number' ? Math.min(WAIT_MS, until - Date.now()) : WAIT_MS)
+      request?.addEventListener('abort', giveUp)
+      waiting.add(tell)
     })
   }
+  ask.end = () => {
+    for (const { close } of open.values()) close()
+  }
+  return ask
 }

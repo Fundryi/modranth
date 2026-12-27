@@ -5,8 +5,8 @@ mod place;
 mod run;
 mod setup;
 
-use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::thread::spawn;
+use std::cell::Cell;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
@@ -51,6 +51,7 @@ pub struct Call<'a> {
     pub inputs: Map<String, Value>,
     pub progress: &'a dyn Fn(&str),
     pub is_cancelled: &'a dyn Fn() -> bool,
+    begin: Instant,
 }
 
 pub struct Answer {
@@ -58,9 +59,12 @@ pub struct Answer {
     pub data: Value,
 }
 
+pub static CALLER: OnceLock<String> = OnceLock::new();
+const TERMINAL: &str = "terminal";
 const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
 const WORKING: &str = "The Modrinth App is working";
-const ANSWER_LIMIT: Duration = Duration::from_secs(50);
+const CALL_LIMIT: Duration = Duration::from_secs(50);
+const ANSWER_LIMIT: Duration = Duration::from_secs(45);
 const STARTS_BEFORE_THE_END: Duration = Duration::from_secs(1);
 const ASK_AGAIN_UNTIL: Duration = Duration::from_secs(25);
 const NEWS_EVERY: Duration = Duration::from_secs(5);
@@ -396,6 +400,7 @@ impl Tool {
             inputs: self.checked(inputs)?,
             progress,
             is_cancelled,
+            begin: Instant::now(),
         })?;
         drop_empty(&mut answer.data);
         Ok(answer)
@@ -562,52 +567,67 @@ impl Call<'_> {
     }
 
     fn ask(&self, what: &str, with: Value) -> Result<Value, Trouble> {
-        door::ask(self.host.home(), what, with)
+        self.wait(CALL_LIMIT, what, with)?.ok_or_else(too_slow)
     }
 
     fn ask_with_consent(&self, what: &str, with: Value) -> Result<Value, Trouble> {
-        match self.ask(what, with.clone()) {
-            Err(trouble) if trouble.code == "WAITING_FOR_USER" && !(self.is_cancelled)() => {
-                (self.progress)(WAITING);
-                self.ask(what, with)
-            }
-            answer => answer,
-        }
+        self.wait_twice(CALL_LIMIT, what, with)?
+            .ok_or_else(too_slow)
     }
 
-    fn ask_in_time(
+    fn ask_in_time(&self, _: Instant, what: &str, with: Value) -> Result<Option<Value>, Trouble> {
+        self.wait_twice(ANSWER_LIMIT, what, with)
+    }
+
+    fn wait_twice(
         &self,
-        begin: Instant,
+        limit: Duration,
         what: &str,
         with: Value,
     ) -> Result<Option<Value>, Trouble> {
         loop {
-            let (sender, answer) = channel();
-            let left = ANSWER_LIMIT.saturating_sub(begin.elapsed() + STARTS_BEFORE_THE_END);
-            let (home, what, mut with) =
-                (self.host.home().to_owned(), what.to_owned(), with.clone());
-            with["within"] = json!(left.as_secs());
-            spawn(move || sender.send(door::ask(&home, &what, with)));
-            let answer = loop {
-                let left = ANSWER_LIMIT.saturating_sub(begin.elapsed());
-                match answer.recv_timeout(left.min(NEWS_EVERY)) {
-                    Ok(answer) => break answer,
-                    Err(RecvTimeoutError::Timeout) if !left.is_zero() && !(self.is_cancelled)() => {
-                        (self.progress)(WORKING);
-                    }
-                    Err(_) => return Ok(None),
-                }
-            };
-            match answer {
+            match self.wait(limit, what, with.clone()) {
                 Err(trouble)
                     if trouble.code == "WAITING_FOR_USER"
-                        && begin.elapsed() < ASK_AGAIN_UNTIL
-                        && !(self.is_cancelled)() =>
+                        && self.begin.elapsed() < ASK_AGAIN_UNTIL =>
                 {
                     (self.progress)(WAITING);
                 }
-                answer => return answer.map(Some),
+                answer => return answer,
             }
+        }
+    }
+
+    fn wait(&self, limit: Duration, what: &str, mut with: Value) -> Result<Option<Value>, Trouble> {
+        let cancelled = || {
+            (self.is_cancelled)()
+                .then(|| Trouble::new("CANCELLED", "The AI program cancelled this call."))
+        };
+        if let Some(cancelled) = cancelled() {
+            return Err(cancelled);
+        }
+        let left = limit.saturating_sub(self.begin.elapsed() + STARTS_BEFORE_THE_END);
+        if left.is_zero() {
+            return Err(Trouble::new(
+                "NOT_READY",
+                "The Modrinth App was too slow, so this was not done. Call again.",
+            ));
+        }
+        with["within"] = json!(left.as_secs_f64());
+        if ["start", "stop"].contains(&what) {
+            with["by"] = json!(CALLER.get().map_or(TERMINAL, String::as_str));
+        }
+        let news = Cell::new(Instant::now());
+        let answer = door::ask(self.host.home(), what, with, &|| {
+            if news.get().elapsed() >= NEWS_EVERY {
+                news.set(Instant::now());
+                (self.progress)(WORKING);
+            }
+            self.begin.elapsed() < limit && !(self.is_cancelled)()
+        })?;
+        match cancelled() {
+            Some(cancelled) if answer.is_none() => Err(cancelled),
+            _ => Ok(answer),
         }
     }
 
@@ -657,6 +677,13 @@ impl Call<'_> {
             format!("{problem}: {}", choice.join(", ")),
         ))
     }
+}
+
+fn too_slow() -> Trouble {
+    Trouble::new(
+        "LOST",
+        "The Modrinth App did not answer in time. Call again. If this was a change, look first whether it is there.",
+    )
 }
 
 fn bad(message: String) -> Trouble {

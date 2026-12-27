@@ -29,6 +29,7 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     toggle.disabled = true
     const on = await ai.turn(wanted).catch(() => ai.on)
     toggle.disabled = false
+    failed.textContent = strings.notChanged
     failed.hidden = on === wanted
     draw()
     toggle.focus()
@@ -91,6 +92,10 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     const root = changes.getRootNode() as Partial<DocumentOrShadowRoot>
     const inside = changes.contains(root.activeElement ?? null)
     setSwitch(toggle, ai.on)
+    if (ai.problem) {
+      failed.textContent = strings.notRunning({ why: ai.problem })
+      failed.hidden = false
+    }
     setSwitch(skip, !ai.asks)
     connect.hidden = skipping.hidden = changes.hidden = !ai.on
     changes.replaceChildren(...ai.changes().map(change))
