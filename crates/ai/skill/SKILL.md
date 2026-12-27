@@ -9,7 +9,7 @@ It works through the open app, only while the user has switched on the AI helper
 - MCP server `modranth`: call the tools.
 - Terminal: `modranth ai <tool> name=value ...` prints JSON, `modranth ai` lists the tools, `modranth ai <tool> --help` explains one. Not found: `%LOCALAPPDATA%\modranth\modranth.exe`, `~/.local/share/modranth/modranth` or `~/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth`.
 
-Go straight to the tool for the task. An instance goes by its name. None named: `list_instances`; ask only if several could be meant.
+Go straight to the tool for the task, without `status` or `list_instances` first. An instance goes by the name the user says, a part is enough. None named: `list_instances`; ask only if several could be meant.
 
 ## It crashes
 
@@ -20,7 +20,7 @@ Go straight to the tool for the task. An instance goes by its name. None named: 
 
 ## It is slow or runs out of memory
 
-`diagnose_crash`, then `inspect_instance` for memory and mods. Too little memory: `manage_instance do=edit memory=...`, 2048 MB more, never over half of the computer's. Else add mods for speed that fit.
+`diagnose_crash`, then `inspect_instance` for memory and mods. Too little memory: `manage_instance do=edit memory=...`, as the diagnosis says, else 2048 more, never over half of the computer's. Else add speed mods that fit.
 
 ## Mods, shaders, resource packs
 
@@ -31,11 +31,11 @@ Go straight to the tool for the task. An instance goes by its name. None named: 
 ## New instance, modpack or Minecraft version
 
 - `manage_instance do=create`, or `do=install_modpack` with the project from `search_modrinth type=modpack`. Not done yet: `do=wait`.
-- Other Minecraft version: `do=copy`, then `do=edit` on the copy. The answer names the mods without a version. Then `manage_mods update_all=true`, turn those off, `launch_and_watch close=true`. The old one stays as it is.
+- Other Minecraft version: `do=copy` with the version in its `name`, then `do=edit` on the copy. The answer names the mods without a version. Then `manage_mods update_all=true`, turn those off, `launch_and_watch close=true`. The old one stays as it is.
 
 ## Rules
 
-- Changes are only shown until you repeat the call with `apply=true`. If that is what the user asked for, do it without asking again. Ask first if it goes further. `manage_mods put_back=true` undoes all you did to an instance.
+- Changes are only shown until you repeat the call with `apply=true`. If the user asked for exactly that, do it without asking again. Ask first if it goes further. `manage_mods put_back=true` undoes all you did to an instance.
 - Only a question: look, answer, change nothing.
 - An error is `{"error":{"code","message"}}`, the message says what to do. `APP_CLOSED`: `status open_app=true`. `WAITING_FOR_USER`: a question waits in the app; tell the user, then make the same call again. `REFUSED`: accept the no. `LOST`: it may have happened; look before you repeat it. `RUNNING`: close the game first.
 - Only the user can switch on the AI helper (page "Modranth", then "Modranth itself") and sign in. Never ask for a password or code.
