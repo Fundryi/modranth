@@ -48,13 +48,34 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let mut changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let applied = answer["applied"] == true;
-    let is_loss = |change: &Value| change["do"] == "off" || change["do"] == "remove";
+    let is_mod = |change: &Value| {
+        !["shaderpacks/", "resourcepacks/", "saves/"]
+            .iter()
+            .any(|folder| text(change, "file").starts_with(folder))
+    };
+    let is_loss =
+        |change: &Value| is_mod(change) && (change["do"] == "off" || change["do"] == "remove");
+    let is_tested =
+        |change: &Value| is_mod(change) && change["do"] != "freeze" && change["do"] != "unfreeze";
+    let not_back = blocked
+        .iter()
+        .filter(|one| {
+            put_back
+                && apply
+                && ["not back yet", "still installing"]
+                    .iter()
+                    .any(|why| text(one, "why").contains(why))
+        })
+        .count();
     let next = match (applied, changes.is_empty()) {
         _ if !left.is_empty() => Some(
             "The time for one call is over. Call manage_mods again with the same inputs and apply=true: it goes on with what is left, and what is done already comes back in blocked. Test only after that.".to_owned(),
         ),
+        _ if not_back > 0 => Some(
+            "Not everything is back yet. Call manage_mods put_back=true apply=true again, it goes on with the rest.".to_owned(),
+        ),
         (_, true) => None,
-        (true, _) if put_back => None,
+        (true, _) if put_back || !changes.iter().any(is_tested) => None,
         (true, _) => Some(format!(
             "{} {UNDO}",
             place::last(&instance).map_or_else(
@@ -65,15 +86,19 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
         (false, _) if put_back => Some(
             "Nothing is changed yet. This puts back every saved change of an AI in this instance, not only the last one. If some of it is not from this task, ask the user first. Then the same with apply=true.".to_owned(),
         ),
-        (false, _) if !blocked.is_empty() => Some(
-            "Only some of these changes are possible, and nothing is changed yet. Read blocked and make a new list: never apply only the removal of a mod whose replacement is blocked. For another version of a mod use one update with file and version, not remove and add.".to_owned(),
-        ),
-        (false, _) if changes.iter().any(is_loss) => Some(
-            "Nothing is changed yet. A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_instance do=backup_world. Then the same with apply=true.".to_owned(),
-        ),
-        (false, _) => Some(
-            "Nothing is changed yet. Call manage_mods again with the same inputs and apply=true.".to_owned(),
-        ),
+        (false, _) => Some(format!(
+            "Nothing is changed yet.{}{} The same call with apply=true makes the listed changes.",
+            if blocked.is_empty() || call.flag("update_all") {
+                ""
+            } else {
+                " Read blocked first: never apply only the removal of a mod whose replacement is blocked. For another version of a mod use one update with file and version, not remove and add."
+            },
+            if changes.iter().any(is_loss) {
+                " A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_instance do=backup_world."
+            } else {
+                ""
+            }
+        )),
     };
     let mut say = summary(changes.len(), blocked.len(), applied);
     if !left.is_empty() {
@@ -81,6 +106,15 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "{} made, {} left to do.",
             count(changes.len(), "change"),
             left.len()
+        );
+    }
+    if not_back > 0 {
+        say = format!(
+            "{}{not_back} not back yet.",
+            match summary(changes.len(), blocked.len() - not_back, applied) {
+                nothing if nothing.starts_with("Nothing") => String::new(),
+                done => format!("{done} "),
+            }
         );
     }
     let more = changes.len().saturating_sub(ENTRIES);

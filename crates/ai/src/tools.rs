@@ -72,6 +72,7 @@ const ENTRIES: usize = 60;
 const NAMED: usize = 40;
 const MOST_ENTRIES: usize = 120;
 const SHORT_TEXT: usize = 500;
+const NAME_LIMIT: usize = 80;
 const TYPES: [&str; 5] = ["mod", "resourcepack", "shader", "datapack", "modpack"];
 const LOADERS: [&str; 5] = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
 const APPLY: Input = optional("apply", Kind::Flag, "Do it. Default: only show it");
@@ -99,7 +100,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "status",
         title: "State of Modranth and the app",
-        about: "Is the Modrinth App open, is the MCP server on, which games run, and what the user must do if something is missing. Call it after APP_CLOSED, SWITCHED_OFF or NOT_INSTALLED.",
+        about: "Is the Modrinth App open, is the MCP server on, which games run, and what the user must do if something is missing. Call it after APP_CLOSED, DOOR_FAILED, SWITCHED_OFF or NOT_INSTALLED.",
         inputs: &[optional(
             "open_app",
             Kind::Flag,
@@ -127,7 +128,7 @@ pub static TOOLS: [Tool; 12] = [
             optional(
                 "search",
                 Kind::Text,
-                "Only content with this name, file, author, type or side (client, server)",
+                "Only content with this name, file, author, type or side (client, server), or off; without worlds",
             ),
             optional(
                 "from",
@@ -232,7 +233,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_mods",
         title: "Change mods and other content",
-        about: "Turns mods, resource packs, shaders and data packs on or off, adds, updates, removes or freezes them (no updates). Name one of changes, update_all, put_back. Look at blocked before you apply. Other version: update with version, not remove and add. Prefer off to remove.",
+        about: "Turns mods, resource packs and shaders on or off, adds, updates, removes or freezes them (no updates). Data packs it only adds, to a world. Name one of changes, update_all, put_back. Look at blocked before you apply. Other version: update with version, not remove and add. Prefer off to remove.",
         inputs: &[
             INSTANCE,
             optional("changes", Kind::Changes, "Changes to make together"),
@@ -294,7 +295,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_instance",
         title: "Make, set up and repair instances",
-        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version), repair (install its game, loader or modpack again), install_java, update_modpack (newest or version; like repair of a pack it makes a copy first), backup_world (world), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy.",
+        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version; like repair of a pack it makes a copy first), backup_world (world), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy.",
         inputs: &[
             required(
                 "do",
@@ -337,7 +338,7 @@ pub static TOOLS: [Tool; 12] = [
             optional(
                 "version",
                 Kind::Text,
-                "Version id of the modpack, default the newest",
+                "Version id of the modpack from search_modrinth, default the newest",
             ),
             optional("world", Kind::Text, "Folder from inspect_instance"),
             optional(
@@ -369,7 +370,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_modranth",
         title: "Features of Modranth",
-        about: "Without inputs: the features Modranth adds to the app and whether they are on. With feature and on: switches one at once.",
+        about: "Without inputs: the features of Modranth in the app (id, name, on). With feature and on: switches one at once. Look at the name first: \"Remove ads\" on means no ads.",
         inputs: &[
             optional("feature", Kind::Text, "Id of the feature"),
             optional("on", Kind::Flag, "Switch it on or off"),
@@ -731,7 +732,13 @@ impl Call<'_> {
         let mut choice: Vec<String> = choice
             .iter()
             .take(NAMED)
-            .map(|instance| format!("{} (id {})", text(instance, "name"), text(instance, "id")))
+            .map(|instance| {
+                format!(
+                    "{} (id {})",
+                    quoted(text(instance, "name")),
+                    text(instance, "id")
+                )
+            })
             .collect();
         if more > 0 {
             choice.push(format!("and {more} more: name a longer part of the name"));
@@ -770,6 +777,12 @@ fn short(text: &str, limit: usize) -> String {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),
     }
+}
+
+fn quoted(name: &str) -> String {
+    let plain = name.replace(char::is_control, " ").replace('"', "'");
+    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("\"{}\"", short(&line, NAME_LIMIT - 1))
 }
 
 fn count(number: usize, one: &str) -> String {

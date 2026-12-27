@@ -97,7 +97,7 @@ pub fn enter(home: &Path, is_wanted: &dyn Fn() -> bool) -> Result<Connection, Tr
         return Err(Trouble::new(
             "DOOR_FAILED",
             format!(
-                "The MCP server is switched on, but it could not start in the Modrinth App: {why}. Ask the user to switch it on again on the Modranth page, or to start the app again."
+                "The MCP server is switched on, but it could not start in the Modrinth App: {why}. Call status, it says what to do."
             ),
         ));
     }

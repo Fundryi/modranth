@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::look::excerpt;
-use super::{Answer, Call, bad, count, list, short, text};
+use super::{Answer, Call, bad, count, list, quoted, short, text};
 use crate::Trouble;
 
 const FILES: usize = 100;
@@ -9,6 +9,8 @@ const WITH_KEYS: usize = 10;
 const LINES: usize = 120;
 const CHANGED_LINES: usize = 40;
 const LINE_LIMIT: usize = 200;
+const TEST_A_REPAIR: &str =
+    "Only if this was to stop a crash, test it with launch_and_watch close=true.";
 
 pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
     let ways: Vec<(&str, &Value)> = ["edits", "text", "remove"]
@@ -64,6 +66,7 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
     }
     let shown: Vec<&Value> = found.iter().take(FILES).map(|file| &file["file"]).collect();
     let more = answer["more"].as_u64().unwrap_or(0) as usize + found.len() - shown.len();
+    let skipped = answer["notSearched"].as_u64().filter(|files| *files > 0);
     let next = if more > 0 {
         Some("Narrow it down with search.")
     } else if !same_keys.is_empty() {
@@ -84,24 +87,30 @@ fn files(call: &Call) -> Result<Answer, Trouble> {
             Some(search) if search.to_lowercase().contains("option") => Some(
                 "No match. Read file=options.txt first. If it is there, change it with edits. Only if exactly that file is missing, write it with text.",
             ),
-            Some(_) => None,
+            Some(_) if skipped.is_some() => Some(
+                "Not found does not mean that it is not there: not every file was searched. Look at the list without search and read the file that fits.",
+            ),
+            Some(_) => Some(
+                "No match. The files use English names, so search for a part of the English one.",
+            ),
         }
     };
     Ok(Answer {
         say: format!(
-            "{} of {}{}.",
+            "{} of {}{}.{}",
             count(found.len(), "config file"),
-            text(&instance, "name"),
+            quoted(text(&instance, "name")),
             if settings.is_empty() {
                 String::new()
             } else {
                 format!(", {} inside", count(lines, "line"))
-            }
+            },
+            skipped.map_or_else(String::new, |files| format!(" Not searched: {files}."))
         ),
         data: json!({
             "settings": settings,
             "more_settings": (lines > settings.len()).then(|| lines - settings.len()),
-            "files_not_searched": answer["notSearched"].as_u64().filter(|files| *files > 0),
+            "files_not_searched": skipped,
             "same_keys": same_keys,
             "files": shown,
             "more": (more > 0).then_some(more),
@@ -167,13 +176,13 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
                 "Nothing is changed yet. Call config_files again with the same inputs and apply=true."
                     .to_owned()
             } else if let Some(stays) = answer["stays"].as_array() {
-                let names: Vec<&str> = stays.iter().filter_map(Value::as_str).collect();
+                let names: Vec<String> = stays.iter().filter_map(Value::as_str).map(quoted).collect();
                 format!(
-                    "Test it with launch_and_watch. manage_mods put_back=true undoes all saved changes an AI made in this instance, but not {}: the game never wrote what it was before. Only the user can set it again, in the game.",
+                    "{TEST_A_REPAIR} manage_mods put_back=true undoes all saved changes an AI made in this instance, but not {}: the game never wrote what it was before. Only the user can set it again, in the game.",
                     names.join(", ")
                 )
             } else {
-                "Test it with launch_and_watch. manage_mods put_back=true undoes all saved changes an AI made in this instance, not only this one.".to_owned()
+                format!("{TEST_A_REPAIR} manage_mods put_back=true undoes all saved changes an AI made in this instance, not only this one.")
             },
         }),
     })
