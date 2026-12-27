@@ -20,6 +20,9 @@ export const strings = defineTexts('crash-finder', {
   someOff: '{count, plural, one {# of them is off now.} other {# of them are off now.}}',
   allOn: 'It did not crash once until now. All mods are on again, to see if it crashes at all.',
   noneOn: 'All these mods are off now, to see if one of them is the reason at all.',
+  check: 'One more check: all mods are on again, except the {count, plural, one {one that is left} other {# that are left}}.',
+  checkAgain: 'Last check: the mods of the last crash are on again, to see if it still crashes with them.',
+  modsChanged: 'The list of mods has changed, so the result is checked once more at the end.',
   ask: 'Start the game and do what made it crash: does it still crash?',
   byAi: 'An AI is searching. You can stop it at any time.',
   crashes: 'It still crashes',
@@ -32,7 +35,7 @@ export const strings = defineTexts('crash-finder', {
   again: 'Switch again',
   notBack: 'Not every mod is back yet. Close the game if it is running, then try again.',
   putBack: 'Put everything back',
-  gone: 'Everything is back. Not in the list any more: {mods}.',
+  gone: 'All mods that are still in the list are back. Not in the list any more: {mods}. If you only renamed a file, check that it is turned on.',
   done: 'Done',
   likely: 'It is most likely {mods}.',
   or: '{before} or {last}',
@@ -47,6 +50,8 @@ export const strings = defineTexts('crash-finder', {
   none: 'It also crashes with all of these mods off. So none of them is the reason.',
   never: 'It did not crash once, not even with all mods on. So no mod is named. Play until it crashes again, then you know what to do in each round.',
   allGone: 'The mods that could still be the one are not in the list any more.',
+  unclear: 'The answers do not fit together, so no mod is named. Another mod can crash too, it only crashes sometimes, or an answer was wrong. Put everything back, then you can start again.',
+  changedInSearch: 'The list of mods has changed during the search and the answers do not fit together, so no mod is named. Put everything back, then you can start again.',
   moreNames: '{count} more',
 })
 

@@ -16,9 +16,15 @@ export interface Search {
   round: number
   worked: boolean
   seen?: boolean
-  end: 'found' | 'none' | 'never' | 'gone' | null
+  check?: 'without' | 'with'
+  pack?: string
+  changed?: boolean
+  end: 'found' | 'none' | 'never' | 'gone' | 'unclear' | 'changed' | null
   back: number[] | null
   by?: 'ai'
+  key?: number
+  since?: number
+  place?: unknown
   isDone?: boolean
 }
 
@@ -36,7 +42,7 @@ export function holdSwitches(instance: string): (() => void) | null {
   return () => switching.delete(instance)
 }
 
-type Listed = Pick<Item, 'file_name' | 'enabled' | 'project'>
+type Listed = Pick<Item, 'file_name' | 'enabled' | 'project' | 'project_type'>
 
 export function asSearch(stored: Search | null): Search | null {
   if (![stored?.mods, stored?.suspects, stored?.on, stored?.crashed].every(Array.isArray) || !stored) return null
@@ -44,6 +50,8 @@ export function asSearch(stored: Search | null): Search | null {
 }
 
 const fileOf = (item: Listed) => item.file_name.replace(/\.disabled$/i, '')
+const isMod = (item: Listed) => item.project_type === 'mod'
+const packOf = (items: Listed[]) => items.map(fileOf).sort().join('\n')
 const without = (all: number[], some: Iterable<number>) => {
   const out = new Set(some)
   return all.filter((i) => !out.has(i))
@@ -73,12 +81,15 @@ function half(mods: Mod[], suspects: number[]): number[] | null {
   return picked.size ? [...picked] : null
 }
 
+const checkWithout = (search: Search): Search => ({ ...search, check: 'without', round: search.round + 1, on: without(started(search), [...search.suspects, ...dependents(search)]) })
+const needsSecondCheck = (search: Search) => !!search.changed || dependents(search).length > 0
+
 function next(search: Search): Search {
   const { mods, crashed, suspects, worked } = search
   if (!suspects.length) return { ...search, end: 'gone' }
   const rest = without(crashed, suspects)
   const part = !worked && search.round === ROUNDS_BEFORE_ALL_OFF ? null : half(mods, suspects)
-  if (!part && worked && search.seen) return { ...search, end: 'found' }
+  if (!part && worked && search.seen) return checkWithout(search)
   if (!part && worked) return { ...search, round: search.round + 1, on: started(search) }
   const known = new Set(crashed)
   return { ...search, round: search.round + 1, on: [...withNeeds(mods, [...rest, ...(part ?? [])])].filter((i) => known.has(i)) }
@@ -94,17 +105,32 @@ export function begin<T extends Listed>(items: T[], needs: (item: T, other: T) =
   }))
   const all = mods.flatMap((mod, i) => (mod.on ? [i] : []))
   const kept = withNeeds(mods, all.filter((i) => staysOn.some((item) => needs(item, items[i] as T))))
-  return next({ mods, crashed: all, suspects: without(all, kept), on: all, round: 0, worked: false, end: null, back: null })
+  const pack = packOf([...items.filter((item) => item.enabled), ...staysOn])
+  return next({ mods, crashed: all, suspects: without(all, kept), on: all, round: 0, worked: false, pack, end: null, back: null })
 }
 
-export function answer(search: Search, crashes: boolean, items: Listed[]): Search {
+export function answer(before: Search, crashes: boolean, items: Listed[]): Search {
+  const there = find(before, items)
+  const own = new Set(started(before).map((i) => there.get(i)))
+  const pack = packOf(items.filter((item) => isMod(item) && (item.enabled || own.has(item))))
+  const isNew = before.pack !== undefined && before.pack !== pack
+  const search = { ...before, pack, changed: before.changed || isNew }
+  const present = (all: number[]) => all.filter((i) => there.has(i))
+  if (search.check) {
+    const now = { ...search, crashed: present(search.crashed), suspects: present(search.suspects) }
+    if (!now.suspects.length) return { ...now, end: 'gone' }
+    if (isNew) return checkWithout(now)
+    if (crashes !== (search.check === 'with')) return { ...now, end: search.changed ? 'changed' : 'unclear' }
+    if (search.check === 'without' && needsSecondCheck(now)) return { ...now, check: 'with', round: search.round + 1, on: now.crashed }
+    return { ...now, end: 'found' }
+  }
   const suspects = crashes ? search.suspects.filter((i) => search.on.includes(i)) : without(search.suspects, search.on)
-  if (!suspects.length) return { ...search, suspects, end: crashes ? 'none' : 'never' }
-  const there = find(search, items)
-  return next({ ...search, crashed: (crashes ? search.on : search.crashed).filter((i) => there.has(i)), suspects: suspects.filter((i) => there.has(i)), worked: search.worked || !crashes, seen: search.seen || crashes })
+  if (!suspects.length) return { ...search, suspects, end: search.changed ? 'changed' : crashes ? 'none' : 'never' }
+  return next({ ...search, crashed: present(crashes ? search.on : search.crashed), suspects: present(suspects), worked: search.worked || !crashes, seen: search.seen || crashes })
 }
 
-export function find<T extends Listed>(search: Search, items: T[]): Map<number, T> {
+export function find<T extends Listed>(search: Search, all: T[]): Map<number, T> {
+  const items = all.filter(isMod)
   const files = new Map(items.map((item) => [fileOf(item), item]))
   let renamed: T[] | null = null
   const renamedOf = (project: string): T | undefined => {
@@ -143,12 +169,19 @@ export function changes<T extends Listed>(search: Search, items: T[], there = fi
 
 export const missing = (search: Search, items: Listed[], there = find(search, items)): Mod[] => started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))
 
+export const CHECKS = 1
+
 export const roundsFor = (suspects: number) => Math.max(1, Math.ceil(Math.log2(suspects)))
 
-export const allOn = ({ suspects, on }: Search): boolean => suspects.every((i) => on.includes(i))
-export const allOff = ({ suspects, on, worked }: Search): boolean => !worked && !suspects.some((i) => on.includes(i))
+export const allOn = ({ suspects, on, check }: Search): boolean => !check && suspects.every((i) => on.includes(i))
+export const allOff = ({ suspects, on, worked, check }: Search): boolean => !check && !worked && !suspects.some((i) => on.includes(i))
 
-export const roundsOf = (search: Search): number => search.round + (allOn(search) ? 0 : roundsFor(search.suspects.length) - (allOff(search) && search.suspects.length > 1 ? 0 : 1))
+export function roundsOf(search: Search): number {
+  const { round, suspects, check, worked, seen } = search
+  if (check) return round + (check === 'without' && needsSecondCheck(search) ? 1 : 0)
+  const left = allOn(search) ? 0 : roundsFor(suspects.length) - (allOff(search) && suspects.length > 1 ? 0 : 1)
+  return round + Math.max(left, worked || seen ? 0 : 1) + CHECKS
+}
 
 export function dependents(search: Search): number[] {
   const { mods, suspects } = search
