@@ -1,6 +1,6 @@
-import { redact } from '../modules/shared/redact.ts'
 import { Refusal } from './api.ts'
 import { sleep, type App } from './app.ts'
+import { hideText } from './private.ts'
 
 export interface Job {
   job_id: string
@@ -56,7 +56,7 @@ export function stateOf(job: Job): JobState {
   if (job.status === 'canceled') return { state: 'failed', why: 'It was cancelled in the app.' }
   const why = [job.error, job.rollback_error].flatMap((error) => error?.message ?? []).join('\n')
   if (/overwrite a symbolic link/i.test(why)) return { state: 'failed', why: SHARED_FILES }
-  return { state: 'failed', why: redact(why, why) || 'The app gave no reason.' }
+  return { state: 'failed', why: hideText(why) || 'The app gave no reason.' }
 }
 
 export async function newestJob(app: App, id: string): Promise<Job | undefined> {

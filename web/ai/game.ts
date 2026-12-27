@@ -1,4 +1,3 @@
-import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
@@ -7,7 +6,8 @@ import { ensureInTime } from './guards.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { shorten, type AppFile } from './logs.ts'
 import { readPlay, type Play } from './worlds.ts'
-import { withoutJoined, withoutServer } from './servers.ts'
+import { hiddenAlready, hideLog, learnLog } from './private.ts'
+import { withoutServer } from './servers.ts'
 
 interface Run {
   uuid: string | null
@@ -21,7 +21,6 @@ const LOOK_MS = 1000
 const LONGEST_WAIT_S = 20
 const LAST_LINE_LOOKS = 5
 const FAILED_LINES = 12
-const KNOWN_CHARS = 256 * 1024
 const LAST_LINE = /# Process exited with status: /
 const RAW_LINES = /\s*Last output:\r?\n/
 
@@ -29,7 +28,6 @@ const secondsNow = () => Math.floor(Date.now() / 1000)
 
 export function gameHands(app: App): Record<string, Hand> {
   const runs = new Map<string, Run>()
-  const known = new Map<string, string>()
   const lookedAt = new Map<string, number>()
   const addresses = new Map<string, string>()
 
@@ -44,11 +42,10 @@ export function gameHands(app: App): Record<string, Hand> {
     const wait = (lookedAt.get(id) ?? 0) + LOOK_MS - Date.now()
     if (wait > 0) await sleep(app.win, wait)
     lookedAt.set(id, Date.now())
-    const { cursor, output, new_file: fresh } = await app.call<{ cursor: number; output: string; new_file?: boolean }>('launcherLog', { instanceId: id, cursor: from })
+    const { cursor, output } = await app.call<{ cursor: number; output: string }>('launcherLog', { instanceId: id, cursor: from })
     const { text } = shorten(output)
-    const whole = ((from && !fresh ? known.get(id) ?? '' : '') + output).slice(0, KNOWN_CHARS)
-    known.set(id, whole)
-    return { from: cursor, lines: redact(withoutJoined(withoutAddress(id, text), `${whole}\n${output}`), `${whole}\n${output}`).split(/\r?\n/).filter((line) => line) }
+    learnLog(app, output)
+    return hiddenAlready({ from: cursor, lines: (await hideLog(app, id, withoutAddress(id, text))).split(/\r?\n/).filter((line) => line) }, 'lines')
   }
 
   const isLogSince = async (id: string, second: number): Promise<boolean> => {

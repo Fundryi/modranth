@@ -1,5 +1,5 @@
 const HIDDEN = '{REDACTED}'
-const PLACES = ['REDACTED', 'DISCORD_WEBHOOK', 'COMPUTER_USERNAME', 'COMPUTER_NAME', 'MINECRAFT_USERNAME', 'MINECRAFT_UUID', 'MINECRAFT_ACCESS_TOKEN', 'AUTH_TOKEN', 'REFRESH_TOKEN', 'IPV4_ADDRESS', 'IPV6_ADDRESS', 'SERVER_ADDRESS'].join('|')
+const PLACES = ['REDACTED', 'DISCORD_WEBHOOK', 'COMPUTER_USERNAME', 'COMPUTER_NAME', 'MINECRAFT_USERNAME', 'MINECRAFT_UUID', 'MINECRAFT_ACCESS_TOKEN', 'MODRINTH_ACCESS_TOKEN', 'MINECRAFT_TOKEN', 'EMAIL_ADDRESS', 'AUTH_TOKEN', 'REFRESH_TOKEN', 'IPV4_ADDRESS', 'IPV6_ADDRESS', 'SERVER_ADDRESS'].join('|')
 export const REPLACED = new RegExp(`\\{(?:${PLACES})\\}`)
 const ALL_REPLACED = new RegExp(REPLACED, 'g')
 const STARTS_REPLACED = new RegExp(`^${REPLACED.source}`)
@@ -9,22 +9,35 @@ const STRONG = 2
 const PASSWORD = 3
 type Level = 0 | typeof WEAK | typeof STRONG | typeof PASSWORD
 
-const WEBHOOK = /https?:\/\/(?:[a-z\d-]+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/[^\s"',]+/gi
+const IN_URL = '[^\\s"\'`,;<>()\\[\\]{}]'
+const WEBHOOK = new RegExp(`https?://(?:[a-z\\d-]+\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/${IN_URL}+`, 'gi')
 const SHAPES = [
-  /(https:\/\/hooks\.slack\.com\/services\/)[^\s"',]+/gi,
-  /(:\/\/[^\s:@/"']*:)[^\s@"']{1,256}(?=@)/g,
+  new RegExp(`(https?://(?:hooks?\\.[\\w.-]+|[\\w.-]*webhooks?[\\w.-]*|maker\\.ifttt\\.com)(?::\\d+)?/)(?!${IN_URL}*\\{)${IN_URL}+`, 'gi'),
+  new RegExp(`(https?://[\\w.:-]+/(?:[\\w.-]+/){0,6}(?:web)?hooks?/)(?=${IN_URL}*\\d)(?!${IN_URL}*\\{)${IN_URL}{16,}`, 'gi'),
+  /(:\/\/)(?![A-Za-z]:[\\/])[^\s:@/"'<>]*:(?!\d{1,5}(?:[/?#\s"'<>),]|$))[^\s"'<>]{1,256}(?=@)/g,
+  /(:\/\/)(?=[^\s:@/"'<>]*\d)[^\s:@/"'<>]{8,256}(?=@)/g,
   /(\bBearer[ \t]+)[\w.~+/=-]{16,}/gi,
-  /()\b(?:gh[opusr]_\w{30,}|github_pat_\w{30,}|mr[aeop]_\w{30,}|sk-[\w-]{20,}|xox[abprs]-[\w-]{10,}|AKIA[A-Z\d]{16}|[MNO][\w-]{22,27}\.[\w-]{6}\.[\w-]{27,}|\d{8,10}:[\w-]{35})(?![\w-])/g,
+  /(--[\w-]{0,20}(?:password|token|secret)["']?[ ,=]+["']?)(?![{-])[^\s"',\]]+/gi,
+  /()(?<![A-Za-z\d])(?:gh[opusr]_\w{30,}|github_pat_\w{30,}|glpat-[\w-]{16,}|mr[aeop]_\w{30,}|[sr]k_(?:live|test)_\w{10,}|sk-[\w-]{20,}|xox[abprs]-[\w-]{10,}|xapp-[\w-]{10,}|hf_\w{30,}|npm_\w{30,}|SG\.[\w-]{16,}\.[\w-]{16,}|AIza[\w-]{30,}|A[KS]IA[A-Z\d]{16}|[MNO][\w-]{22,27}\.[\w-]{6}\.[\w-]{27,})(?![\w-])/g,
+  /()(?<!\d)\d{8,10}:[\w-]{35}(?![\w-])/g,
 ]
-const PEM = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g
+const BASIC = /(\bBasic[ \t]+)([A-Za-z\d+/]{6,}={0,2})(?![\w+/=])/gi
+const PARAMETER = /([?&]|(?<=\S);)([\w.-]{2,40})=(?!\{)([^&\s"'<>;,)\]}]+)/g
+const PEM = /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)/g
 
-const MAYBE = /pass|pwd|pw|token|secret|webhook|credential|key|authorization/i
+const MAYBE = /pass|pwd|pw|token|secret|webhook|credential|key|authorization|session|cookie/i
 const PASSWORDS = /(?:password|passwd|passphrase|passcode)s?$|^(?:pwd|pw)$/
-const SECRETS = /(?:token|secret|webhook|credential|(?:api|private|secret|access|auth|licen[cs]e)key)s?$|^authorization$/
-const PASS = /^pass$|(?:^| )(?:db|database|jdbc|mysql|mariadb|sql|postgres|mongo|mongodb|redis|rcon|smtp|mail|ftp|sftp|proxy|user|login|admin|server|keystore) pass$/
-const KEYS = /(?:^| )(?:api|private|secret|access|auth|encryption|signing|master|session|client|app|bot|licen[cs]e|webhook|service|account|server|rcon) keys?$/
-const AFTER = /^(?:values?|strings?|texts?|here|urls?|uris?|lists?|raw|plain|hash|base)?$/
+const OF_PASS = 'db|database|jdbc|my ?sql|mariadb|sql|postgres|mongo|mongodb|redis|rcon|smtp|mail|ftp|sftp|proxy|user|login|admin|root|server|key|store|key ?store|trust ?store|cert|ssl|group'
+const PASS = new RegExp(`^pass$|(?:^| )(?:${OF_PASS}) ?pass$`)
+const OF_KEY = 'api|private|secret|access|auth|encryption|signing|master|session|client|app|bot|licen[cs]e|webhook|service|account|server|rcon|ssh|proxy|deploy|shared|jwt|hmac|s3|aws|openai|modrinth|curseforge|steam'
+const SECRETS = new RegExp(`(?:token|secret|webhook|credential|(?:${OF_KEY}|pass)key)s?$|^(?:authorization|sessionid)$`)
+const KEYS = new RegExp(`(?:^| )(?:${OF_KEY}) keys?$|(?:^| )session id$`)
+const COOKIE = /^cookies?$/
+const AFTER = /^(?:values?|strings?|texts?|here|urls?|uris?|lists?|raw|plain|hash|base|ids?)?$/
 const VALUE = /^["']?(?:values?|keys?|secrets?|data|strings?|texts?|urls?|uris?|lists?|ids?)["']?$/i
+const ABOUT = /^(?:name|title|label|description|desc|icon|texture|model|sound|colou?r|chance|weight|rarity|item|block|entity|doors?|rooms?|radius|enabled|type|mode|min|max|length|regex|pattern|header|prefix|suffix|seconds|minutes|hours|days|ms|timeout|retries|count|size|algorithm|format|expires?|expiry|expiration|ttl|interval|delay|version|cost|price|amount|lore|tooltip|message|category|tier|policy|file|path)$/
+const AMOUNT = /^(?:max|min|num|number|count|total|limit|amount)$/
+const SWITCH = /^(?:show|shows|require|requires|required|enable|enabled|use|uses|has|needs?|allow|is|hide|save|remember|no|ask|check)$/
 
 const PLAIN = /^(?:true|false|null|nil|none|undefined|on|off|yes|no|~)$/i
 const KEYBIND = /^key\.(?:keyboard|mouse)\./
@@ -33,39 +46,54 @@ const RESOURCE = /^[\w.-]+:(?!\/\/)[a-z\d_./-]*$/
 const LONG_NUMBER = 8
 const LONGEST_KEY = 200
 const LONGEST_VALUE = 1024
+const SHORTEST_WEAK = 8
+const SHORTEST_WORD = 16
+const VANILLA = /^#?minecraft:/
 
-const DATA = /\.(?:json[5c]?|toml|snbt|mcmeta)$/i
+const DATA = /\.(?:json[5c]?|hjson|toml|snbt|mcmeta)$/i
 const CODE = /\.(?:[cm]?[jt]s|zs|groovy)$/i
 const XML = /\.xml$/i
 const YAML = /\.ya?ml$/i
+const HJSON = /\.hjson$/i
+const OPAQUE = /\.properties$/i
+const PROSE = /\.(?:md|lang|log)$/i
+const TOML = /\.toml$/i
 const SECTIONS = /\.(?:toml|ini|cfg|conf|properties|txt)$/i
 
 const QUOTED = '"""[\\s\\S]*?(?:"""|$)|\'\'\'[\\s\\S]*?(?:\'\'\'|$)|`[^`]*`|"(?:[^"\\\\\\r\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\r\\n]|\\\\.)*\'?'
-const KEY = /(?<![\w.-])((?:(?:api|private|secret|access|auth|encryption|licen[cs]e) )?[\w.-]+)\\*["']?[ \t]*(?:[:=]{1,3}(?!>)|(?=[<{]))[ \t]*/gi
+const KEY = /(?<![\w.?&-]|\S;)((?<=["'])[\w.-]+(?: [\w.-]+){1,4}(?=\\*["'])|(?:(?:api|private|secret|access|auth|encryption|licen[cs]e|bot|rcon|server|master|signing|session) )?[\w.-]+)\\*["']?[ \t]*(?:\+?[:=]{1,3}(?!>)|(?=[<{]))[ \t]*/gi
 const PART = new RegExp(`${REPLACED.source}|${QUOTED}|\\w[\\w+.-]*://[^\\s,\\]}"'\`]+|/\\*[\\s\\S]*?(?:\\*/|$)|(?:#|(?<![^\\s,[\\]{}"'])//)[^\\r\\n]*|[^\\s,:=[\\]{}"'\`#][^\\s,:=[\\]{}"'\`]*|[\\s\\S]`, 'g')
 const HEADER = /^[ \t]*\[{1,2}([\w.\-"' ]+)\]{1,2}[ \t]*(?:[#;].*)?$/
 const REMARK = /(?:^|\s)(?:#|\/\/)|^\s*(?:;|\*|<!--)/
-const LEAF = /^("[^"]*"|'[^']*'|[\w.-]+)[ \t]*[:=][ \t]*/
-const ELEMENT = /<([\w:.-]+)(\s[^<>]*)?>((?:<!\[CDATA\[)?)([^<]*?)(?:\]\]>)?<\//g
+const LEAF = /^("[^"]*"|'[^']*'|[\w.-]+)[ \t]*\+?[:=][ \t]*/
+const ELEMENT = /<([\w:.-]+)(\s[^<>]*)?>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>|([^<]*))\s*<\//dg
 const ELEMENT_NAME = /\s(?:key|name|id)=["']([^"']+)["']/
 const TAG = /<[\w:.-]+(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))+/g
-const TAG_VALUE = /\svalue\s*=\s*(?:"([^"]*)"|'([^']*)')/d
+const TAG_VALUE = /\s(?:value|val|content|data)\s*=\s*(?:"([^"]*)"|'([^']*)')/d
+const SINGLE = /'(?:[^'\r\n]|'')*'(?!')/y
+const CALL = /(?<![\w$])((?:set|with|use|login|auth)\w*)\(\s*(?=["'`])/gi
+const ARGUMENT = /(["'`])([\w-]{4,40})\1\s*,\s*(?=["'`])/g
+const ASSIGNED = /(?<![\w.$/?&-]|\S;)((?:(?:api|private|secret|access|auth|bot|rcon|server|session|client|master|signing|encryption) )?[\w.-]{0,80}(?:pass|pwd|token|secret|credential|key|authorization|session|cookie)[\w.-]{0,80})(\\*["']?\s{0,4}(?:=|:(?=[ "'\\]))[ \t]*)(\\*"[^"\r\n]*"|'[^'\r\n]*'|(?!\{[A-Z_\d]+\})[^\s,;)\]}"'<>]+)/gi
+const PARSER = /(?:expected|illegal|unknown|missing|invalid character) $/i
 const MULTILINE = /"(?:[^"\\]|\\[\s\S])*"|'(?:[^']|'')*'/y
 
 export function levelOf(name: string): Level {
   const key = name.slice(-LONGEST_KEY)
   if (!MAYBE.test(key)) return 0
-  const words = key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/).map((word) => word.replace(/\d+$/, ''))
+  const words = key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/).map((word) => (word === 's3' ? word : word.replace(/\d+$/, '')))
+  if (AMOUNT.test(words[0] ?? '')) return 0
   let level: Level = 0
   let end = words.length
   while (end > 1 && AFTER.test(words[end - 1] ?? '')) end--
+  if (ABOUT.test(words[end - 1] ?? '')) return 0
   for (const [i, word] of words.entries()) {
     const until = words.slice(0, i + 1).join(' ').trim()
     const last = i === end - 1
     if (PASSWORDS.test(word) || PASS.test(until)) level = last ? PASSWORD : STRONG
-    else if (SECRETS.test(word) || KEYS.test(until)) level = Math.max(level, last ? STRONG : WEAK) as Level
+    else if (SECRETS.test(word) || KEYS.test(until)) level = Math.max(level, last || i === words.length - 1 ? STRONG : WEAK) as Level
+    else if (last && COOKIE.test(word)) level = Math.max(level, WEAK) as Level
   }
-  return level
+  return words.some((word) => SWITCH.test(word)) ? (Math.min(level, WEAK) as Level) : level
 }
 
 function isSecret(value: string, level: Level, isBare: boolean): boolean {
@@ -73,9 +101,11 @@ function isSecret(value: string, level: Level, isBare: boolean): boolean {
   const own = (start.includes('{') ? start.replace(ALL_REPLACED, '') : start).trim()
   if (!own || (own !== start.trim() && !/[\p{L}\d]/u.test(own))) return false
   const plain = isBare ? own.replace(/(?<!\s)(?:\s*[,}\]]|\s+[#;])[\s\S]*/, '') : own
-  if (PLAIN.test(plain) || KEYBIND.test(plain)) return false
+  if (KEYBIND.test(plain) || (level < PASSWORD && VANILLA.test(plain))) return false
+  if (level > WEAK && !isBare) return true
+  if (PLAIN.test(plain)) return false
   if (NUMBER.test(plain)) return level === PASSWORD || (level === STRONG && plain.replace(/\D/g, '').length >= LONG_NUMBER)
-  return level > WEAK || (level === WEAK && /\d/.test(own) && !/\s/.test(own) && !RESOURCE.test(own))
+  return level > WEAK || (level === WEAK && own.length >= SHORTEST_WEAK && /\d/.test(own) && !/\s/.test(own) && !RESOURCE.test(own))
 }
 
 function seek(find: (at: number) => number): (at: number) => number {
@@ -87,14 +117,40 @@ function seek(find: (at: number) => number): (at: number) => number {
   }
 }
 
-const inside = (key: string, level: Level): Level => (level === PASSWORD || VALUE.test(key) ? level : (Math.min(level, WEAK) as Level))
+const isAbout = (key: string): boolean => ABOUT.test(key.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/).filter(Boolean).at(-1) ?? '')
+const inside = (key: string, level: Level): Level => (!VALUE.test(key) && isAbout(key) ? 0 : level)
+
+function isLogin(code: string): boolean {
+  try {
+    return atob(code).includes(':')
+  } catch {
+    return false
+  }
+}
+
+export function hideShapes(source: string): string {
+  const hideLinesOf = (part: string) => part.replace(/[^\r\n]+/g, HIDDEN)
+  return SHAPES.reduce((now, shape) => now.replace(shape, `$1${HIDDEN}`), source.replace(WEBHOOK, '{DISCORD_WEBHOOK}').replace(PEM, hideLinesOf))
+    .replace(BASIC, (all: string, before: string, code: string) => (isLogin(code) ? before + HIDDEN : all))
+    .replace(PARAMETER, (all: string, sign: string, name: string) => (levelOf(name) > WEAK ? `${sign}${name}=${HIDDEN}` : all))
+}
+
+export function hideInLines(source: string): string {
+  return hideShapes(source).replace(ASSIGNED, (all: string, key: string, sign: string, value: string, at: number, whole: string) => {
+    const level = levelOf(key)
+    if (!level || STARTS_REPLACED.test(value) || PARSER.test(whole.slice(Math.max(at - 20, 0), at))) return all
+    const [, mark = '', own = value] = /^(\\*["'])(.*?)\\*["']$/.exec(value) ?? []
+    if (!isSecret(own, level, !mark) || (!mark && level < PASSWORD && !/\d/.test(own) && own.length < SHORTEST_WORD)) return all
+    return key + sign + mark + HIDDEN + mark
+  })
+}
 
 export function hideSecrets(source: string, file: string): string {
-  const hideLinesOf = (part: string) => part.replace(/[^\r\n]+/g, HIDDEN)
-  const text = SHAPES.reduce((now, shape) => now.replace(shape, `$1${HIDDEN}`), source.replace(WEBHOOK, '{DISCORD_WEBHOOK}').replace(PEM, hideLinesOf))
+  const text = hideShapes(source)
   const isCode = CODE.test(file)
   const isData = DATA.test(file)
   const isYaml = YAML.test(file)
+  const isHjson = HJSON.test(file)
   const quoted = new RegExp(QUOTED, 'y')
   const part = new RegExp(PART)
   const spans: Array<[number, number]> = []
@@ -139,6 +195,10 @@ export function hideSecrets(source: string, file: string): string {
     quoted.lastIndex = at
     let found = quoted.exec(text)?.[0]
     if (!found) return at
+    if (isYaml && found.startsWith("'") && !found.startsWith("'''")) {
+      SINGLE.lastIndex = at
+      found = SINGLE.exec(text)?.[0] ?? found
+    }
     if (isYaml && !isInGroup && !/^("|').*\1$/s.test(found)) {
       MULTILINE.lastIndex = at
       found = MULTILINE.exec(text)?.[0] ?? found
@@ -153,6 +213,9 @@ export function hideSecrets(source: string, file: string): string {
     }
     hide(at + mark.length, end - mark.length, level)
     return end
+  }
+  const hideStrings = (at: number, level: Level) => {
+    for (const { index } of text.slice(at, lineEnd(at)).matchAll(new RegExp(QUOTED, 'g'))) hideString(at + index, level)
   }
   const hideGroup = (at: number, level: Level) => {
     if (at < groupEnd) return
@@ -178,14 +241,14 @@ export function hideSecrets(source: string, file: string): string {
         if (levels.length === 1) return
       } else if (/^(?:#|\/[/*])/.test(one)) hide(from, end, /["'`]/.test(one) ? here : WEAK)
       else if (/^[^\s,:=]/.test(one) && !STARTS_REPLACED.test(one)) {
-        const sign: RegExpExecArray | null = isValue ? null : /^\s*([:=])(\s?)/.exec(text.slice(end, end + 80))
+        const sign: RegExpExecArray | null = isValue ? null : /^\s*\+?([:=])(\s?)/.exec(text.slice(end, end + 80))
         if (sign) {
           key = one
           isValue = sign[1] === '=' || sign[2] !== ''
         } else {
           const own = key ? (Math.max(inside(key, here), levelOf(key)) as Level) : here
           if (/^["'`]/.test(one)) hideString(from, own, true)
-          else hide(from, end, own)
+          else hide(from, end, own, true)
         }
       }
     }
@@ -221,7 +284,7 @@ export function hideSecrets(source: string, file: string): string {
     for (;;) {
       if (/\s/.test(text[at] ?? '')) at++
       else if (text.startsWith('/*', at)) at = Math.min(commentEnd(at + 2) + 2, text.length)
-      else if (text.startsWith('//', at)) at = nextLine(at)
+      else if (text.startsWith('//', at) || (isHjson && text[at] === '#')) at = nextLine(at)
       else return at
     }
   }
@@ -242,9 +305,10 @@ export function hideSecrets(source: string, file: string): string {
     } else if (/^<[ \t]*$/.test(rest)) hideList(at, level)
     else if (/[[{]/.test(first) && !STARTS_REPLACED.test(rest)) hideGroup(at, level)
     else if (isCode) {
-      if (at < (scanned[level] ?? 0)) return
-      scanned[level] = end
-      for (const { index } of rest.matchAll(new RegExp(QUOTED, 'g'))) hideString(at + index, level)
+      const from = rest.trim() ? at : afterComments(at)
+      if (from < (scanned[level] ?? 0)) return
+      scanned[level] = lineEnd(from)
+      hideStrings(from, level)
     } else if (isData) {
       const next = afterComments(at)
       if (next !== at) hideValue(key, next, level)
@@ -255,7 +319,7 @@ export function hideSecrets(source: string, file: string): string {
       let until = end
       if (at >= (scanned[level] ?? 0)) while (text[until - 1] === '\\' && until < text.length) until = lineEnd(nextLine(until))
       if (until > end) scanned[level] = until
-      hide(at, until, said, true)
+      hide(at, until, said, !OPAQUE.test(file))
       if (goesOn) hideBlock(at, level, true)
     }
   }
@@ -266,21 +330,30 @@ export function hideSecrets(source: string, file: string): string {
     const level = levelOf(found[1] ?? '')
     if (level && (/[:=][ \t]*$/.test(found[0]) || !(isCode || isData))) hideValue(found.index, found.index + found[0].length, level)
   }
-  if (SECTIONS.test(file)) {
+  if (isCode) {
+    for (const { index, 0: call, 1: name = '' } of text.matchAll(CALL)) if (/^login$/i.test(name) || levelOf(name) > WEAK) hideStrings(index + call.length, STRONG)
+    for (const { index, 0: argument, 2: name = '' } of text.matchAll(ARGUMENT)) if (levelOf(name) > WEAK) hideString(index + argument.length, STRONG)
+  }
+  const ofFile = PROSE.test(file) || isCode || /webhook/i.test(file) ? 0 : levelOf((file.split('/').at(-1) ?? '').replace(/\.[^.]*$/, ''))
+  if (ofFile > WEAK && isData && !TOML.test(file)) {
     groupEnd = 0
-    let level: Level = 0
+    hideGroup(0, ofFile)
+  } else if (SECTIONS.test(file) || ofFile > WEAK) {
+    groupEnd = 0
+    let level: Level = ofFile > WEAK ? ofFile : 0
     for (let line = 0; line < text.length; line = nextLine(line)) {
       const content = text.slice(line, lineEnd(line))
       const header = HEADER.exec(content)
-      if (header) level = levelOf(header[1] ?? '')
+      if (header) level = Math.max(ofFile > WEAK ? ofFile : 0, levelOf(header[1] ?? '')) as Level
       else if (level && LEAF.test(content.replace(/^[\s#]*/, ''))) hideLine(line, level, false)
+      else if (ofFile > WEAK && !/^\s*(?:[#;<]|\/\/|$)/.test(content)) hide(line, lineEnd(line), ofFile)
     }
   }
   if (XML.test(file)) {
-    for (const { index, 0: whole, 1: tag = '', 2: more = '', 3: data = '', 4: content = '' } of text.matchAll(ELEMENT)) {
+    for (const { indices, 1: tag = '', 2: more = '' } of text.matchAll(ELEMENT)) {
       const level = Math.max(levelOf(tag), levelOf(ELEMENT_NAME.exec(more)?.[1] ?? '')) as Level
-      const from = index + whole.indexOf('>', tag.length + more.length) + 1 + data.length
-      if (level) hide(from, from + content.length, level)
+      const [from, to] = indices?.[3] ?? indices?.[4] ?? [0, 0]
+      hide(from, to, level)
     }
     for (const { index, 0: tag } of text.matchAll(TAG)) {
       const level = levelOf(ELEMENT_NAME.exec(tag)?.[1] ?? '')
