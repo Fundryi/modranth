@@ -78,7 +78,7 @@ It downloads Modranth from GitHub, checks the download, opens the Modranth windo
 4. Pick how to start, then click **Install**. **Default**, **Default, with ads** or **Everything off**. You can change it later in the app.
    - If the window says "Close the Modrinth App": close the app. Modranth goes on by itself.
 5. Click **Open the Modrinth App**. The Modranth button is above the settings gear. You can delete the downloaded files.
-6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too, if no other program opens it. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
+6. From now on, start the app from the menu. A `modrinth://` link or a `.mrpack` file works too. Started from a terminal or by double-clicking the AppImage, the app runs without Modranth.
 
 Or with a command instead of steps 1 to 3: open a terminal, paste this and press Enter.
 

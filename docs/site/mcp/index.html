@@ -89,7 +89,7 @@
       <p class="m-me" data-when="0"><span class="sr">You: </span>Lantern Valley keeps crashing.</p>
       <p class="m-did" data-when="900">Read the logs of the last run.</p>
       <p class="m-it" data-when="1700"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
-      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start the game and close it again, change its mods, settings and files, and install Java for all instances that need it, until you close the app. If the app shares game settings, they change in your other instances too. You click “Allow until the app closes”.</p>
+      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too. You click “Allow until the app closes”.</p>
       <p class="m-did" data-when="4900">Candle Lib added. Game started.</p>
       <p class="m-it" data-when="5800"><span class="sr">The AI: </span>Candle Lib was missing. I added it, and the game starts now.</p>
       <p class="m-type" aria-hidden="true">Write to your AI</p>
@@ -114,7 +114,7 @@
       <div class="m-ask" data-when="2700">
         <small>Modranth: MCP server</small>
         <b>An AI wants to start and change "Lantern Valley".</b>
-        <p>It may start the game and close it again, change its mods, settings and files, and install Java for all instances that need it, until you close the app. If the app shares game settings, they change in your other instances too.</p>
+        <p>It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.</p>
         <div><span>Allow until the app closes</span><span>Don't allow</span></div>
       </div>
     </div>
@@ -166,7 +166,7 @@
             <button type="button" data-os-pick="macos">macOS</button>
           </div></div>
         <div class="m-line" data-os="windows"><small>Windows, in PowerShell</small><div class="cmd"><code>claude mcp add --scope user modranth -- "$env:LOCALAPPDATA\modranth\modranth.exe" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
-        <div class="m-line" data-os="linux"><small>Linux, the usual place. The app shows yours</small><div class="cmd"><code>claude mcp add --scope user modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
+        <div class="m-line" data-os="linux"><small>Linux, usual folder</small><div class="cmd"><code>claude mcp add --scope user modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="macos"><small>macOS</small><div class="cmd"><code>claude mcp add --scope user modranth -- "$HOME/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
       </div>
 
@@ -179,7 +179,7 @@
             <button type="button" data-os-pick="macos">macOS</button>
           </div></div>
         <div class="m-line" data-os="windows"><small>Windows, in PowerShell</small><div class="cmd"><code>codex mcp add modranth -- "$env:LOCALAPPDATA\modranth\modranth.exe" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
-        <div class="m-line" data-os="linux"><small>Linux, the usual place. The app shows yours</small><div class="cmd"><code>codex mcp add modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
+        <div class="m-line" data-os="linux"><small>Linux, usual folder</small><div class="cmd"><code>codex mcp add modranth -- ~/.local/share/modranth/modranth mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
         <div class="m-line" data-os="macos"><small>macOS</small><div class="cmd"><code>codex mcp add modranth -- "$HOME/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth" mcp</code><button type="button" class="copy" aria-live="polite">Copy</button></div></div>
       </div>
 
