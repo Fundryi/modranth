@@ -1,6 +1,6 @@
 {
   "short": "Problem check",
-  "what": "Finds mods that are missing or turned off but needed by others, mods that are there twice and mods that don't work together. Each one comes with a button that fixes it. What you ignore stays quiet.",
+  "what": "Finds mods that are missing or turned off but needed by others, mods that are there twice and mods that don't work together. Each one comes with a button that fixes it or shows the missing mod. What you ignore stays quiet.",
   "where": "Above the mod list of an instance, only when something is wrong",
   "network": "What your mods need, and the names of missing mods, from Modrinth.",
   "login": false,
