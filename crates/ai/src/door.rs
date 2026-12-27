@@ -1,17 +1,28 @@
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use hook_core::{BUNDLE_FILE, ai_is_on, door_file};
+use hook_core::{BUNDLE_FILE, ai_is_on, door_file, why_door_failed};
 use serde_json::{Value, json};
 
 use crate::Trouble;
 
 const QUESTION_LIMIT: usize = 64 * 1024;
 const GREETING_LIMIT: Duration = Duration::from_secs(2);
+const WANTED_CHECK: Duration = Duration::from_millis(100);
 
-pub fn ask(home: &Path, what: &str, with: Value) -> Result<Value, Trouble> {
+#[cfg(windows)]
+type Connection = fs::File;
+#[cfg(unix)]
+type Connection = std::os::unix::net::UnixStream;
+
+pub fn ask(
+    home: &Path,
+    what: &str,
+    with: Value,
+    is_wanted: &dyn Fn() -> bool,
+) -> Result<Option<Value>, Trouble> {
     let question = json!({"do": what, "with": with}).to_string();
     if question.len() >= QUESTION_LIMIT {
         return Err(Trouble::new(
@@ -20,17 +31,23 @@ pub fn ask(home: &Path, what: &str, with: Value) -> Result<Value, Trouble> {
         ));
     }
     let mut door = enter(home)?;
-    door.get_mut()
-        .write_all(format!("{question}\n").as_bytes())
+    door.write_all(format!("{question}\n").as_bytes())
         .map_err(|_| closed())?;
-    let mut answer = String::new();
-    if door.read_line(&mut answer).is_err() || !answer.ends_with('\n') {
-        return Err(Trouble::new(
-            "LOST",
-            "The Modrinth App closed before it answered. A change may have happened: look before you repeat it.",
-        ));
+    let mut answer = Vec::new();
+    while !answer.ends_with(b"\n") {
+        match read_some(&mut door, &mut answer, WANTED_CHECK) {
+            Ok(true) => {}
+            Ok(false) if is_wanted() => {}
+            Ok(false) => return Ok(None),
+            Err(_) => {
+                return Err(Trouble::new(
+                    "LOST",
+                    "The Modrinth App closed before it answered. A change may have happened: look before you repeat it.",
+                ));
+            }
+        }
     }
-    let mut answer: Value = serde_json::from_str(&answer).map_err(|_| unreadable())?;
+    let mut answer: Value = serde_json::from_slice(&answer).map_err(|_| unreadable())?;
     if let Some(error) = answer.get("error") {
         let text = |key| error.get(key).and_then(Value::as_str);
         return Err(Trouble::new(
@@ -38,10 +55,11 @@ pub fn ask(home: &Path, what: &str, with: Value) -> Result<Value, Trouble> {
             text("message").unwrap_or("The Modrinth App reported an error without a text."),
         ));
     }
-    answer.get_mut("ok").map(Value::take).ok_or_else(unreadable)
+    let answer = answer.get_mut("ok").map(Value::take);
+    answer.ok_or_else(unreadable).map(Some)
 }
 
-fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
+fn enter(home: &Path) -> Result<Connection, Trouble> {
     if !ai_is_on(home) {
         return Err(if home.join(BUNDLE_FILE).exists() {
             Trouble::new(
@@ -56,23 +74,47 @@ fn enter(home: &Path) -> Result<BufReader<impl Read + Write + use<>>, Trouble> {
         });
     }
     let door = fs::read_to_string(door_file(home)).map_err(|_| closed())?;
+    if let Some(why) = why_door_failed(&door) {
+        return Err(Trouble::new(
+            "DOOR_FAILED",
+            format!(
+                "The MCP server is switched on, but it could not start in the Modrinth App: {why}. Ask the user to switch it on again on the Modranth page, or to start the app again."
+            ),
+        ));
+    }
     let mut lines = door.split_inclusive('\n');
     let (Some(address), Some(secret), Some(greeting)) = (lines.next(), lines.next(), lines.next())
     else {
         return Err(closed());
     };
     let mut door = open(address.trim_end()).map_err(|_| closed())?;
-    let mut greeted = vec![0; greeting.len()];
-    read_greeting(&mut door, &mut greeted).map_err(|_| closed())?;
-    if greeted != greeting.as_bytes() {
-        return Err(closed());
+    let until = Instant::now() + GREETING_LIMIT;
+    let mut greeted = Vec::new();
+    while greeted != greeting.as_bytes() {
+        let left = until.saturating_duration_since(Instant::now());
+        let is_there = read_some(&mut door, &mut greeted, left).map_err(|_| closed())?;
+        if !is_there || !greeting.as_bytes().starts_with(&greeted) {
+            return Err(closed());
+        }
     }
     door.write_all(secret.as_bytes()).map_err(|_| closed())?;
-    Ok(BufReader::new(door))
+    Ok(door)
+}
+
+fn read_some(door: &mut Connection, read: &mut Vec<u8>, limit: Duration) -> io::Result<bool> {
+    let mut part = [0; 16 * 1024];
+    match read_within(door, &mut part, limit)? {
+        Some(0) => Err(io::ErrorKind::UnexpectedEof.into()),
+        Some(length) => {
+            read.extend_from_slice(&part[..length]);
+            Ok(true)
+        }
+        None => Ok(false),
+    }
 }
 
 #[cfg(windows)]
-fn open(address: &str) -> io::Result<fs::File> {
+fn open(address: &str) -> io::Result<Connection> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::thread::sleep;
 
@@ -93,17 +135,20 @@ fn open(address: &str) -> io::Result<fs::File> {
 }
 
 #[cfg(windows)]
-fn read_greeting(door: &mut fs::File, greeting: &mut [u8]) -> io::Result<()> {
+fn read_within(
+    door: &mut Connection,
+    part: &mut [u8],
+    limit: Duration,
+) -> io::Result<Option<usize>> {
     use std::os::windows::io::AsRawHandle;
     use std::ptr::null_mut;
     use std::thread::sleep;
-    use std::time::Instant;
 
     use windows_sys::Win32::System::Pipes::PeekNamedPipe;
 
-    const PAUSE: Duration = Duration::from_millis(1);
+    const PAUSE: Duration = Duration::from_millis(5);
 
-    let until = Instant::now() + GREETING_LIMIT;
+    let until = Instant::now() + limit;
     loop {
         let mut arrived = 0;
         let pipe = door.as_raw_handle();
@@ -112,26 +157,35 @@ fn read_greeting(door: &mut fs::File, greeting: &mut [u8]) -> io::Result<()> {
         if is_there == 0 {
             return Err(io::Error::last_os_error());
         }
-        if arrived as usize >= greeting.len() {
-            return door.read_exact(greeting);
+        if arrived > 0 {
+            return door.read(part).map(Some);
         }
         if Instant::now() >= until {
-            return Err(io::ErrorKind::TimedOut.into());
+            return Ok(None);
         }
         sleep(PAUSE);
     }
 }
 
 #[cfg(unix)]
-fn read_greeting(door: &mut std::os::unix::net::UnixStream, greeting: &mut [u8]) -> io::Result<()> {
-    door.set_read_timeout(Some(GREETING_LIMIT))?;
-    door.read_exact(greeting)?;
-    door.set_read_timeout(None)
+fn read_within(
+    door: &mut Connection,
+    part: &mut [u8],
+    limit: Duration,
+) -> io::Result<Option<usize>> {
+    use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
+
+    door.set_read_timeout(Some(limit.max(Duration::from_millis(1))))?;
+    match door.read(part) {
+        Ok(length) => Ok(Some(length)),
+        Err(error) if matches!(error.kind(), Interrupted | TimedOut | WouldBlock) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(unix)]
-fn open(address: &str) -> io::Result<std::os::unix::net::UnixStream> {
-    std::os::unix::net::UnixStream::connect(address)
+fn open(address: &str) -> io::Result<Connection> {
+    Connection::connect(address)
 }
 
 fn closed() -> Trouble {
