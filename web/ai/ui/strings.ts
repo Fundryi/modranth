@@ -35,7 +35,7 @@ export const strings = defineTexts('ai', {
   notPutBack: 'This could not be put back.',
   leftOut: 'Not put back in {name}: {what}{more, plural, =0 {} other { and # more}}.',
   question: 'An AI wants to start and change "{name}".',
-  questionText: 'It may start the game, close a game it started, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.',
+  questionText: 'It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.',
   questionNew: 'An AI wants to create new instances.',
   questionNewText: 'It may make new instances, copy yours, start and change the new ones, and install the Java they need, until you close the app.',
   questionModranth: 'An AI wants to change Modranth.',

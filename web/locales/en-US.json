@@ -85,7 +85,7 @@
   "ai.questionModranthText": "It may turn features of Modranth on and off, until you close the app.",
   "ai.questionNew": "An AI wants to create new instances.",
   "ai.questionNewText": "It may make new instances, copy yours, start and change the new ones, and install the Java they need, until you close the app.",
-  "ai.questionText": "It may start the game, close a game it started, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.",
+  "ai.questionText": "It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.",
   "ai.setup": "Setup for your AI program",
   "ai.skip": "Skip the permission question",
   "ai.skipText": "An AI can then start the game and change things without asking you first. \"Put back\" leaves alone what you changed later.",
