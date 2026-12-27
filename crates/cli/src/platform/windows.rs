@@ -19,7 +19,8 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
 use windows_sys::Win32::Storage::FileSystem::{
-    GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+    BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle, GetFileVersionInfoSizeW,
+    GetFileVersionInfoW, VerQueryValueW,
 };
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -28,6 +29,7 @@ use windows_sys::Win32::System::LibraryLoader::{
     LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
 use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
+use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
@@ -273,8 +275,8 @@ fn smart_app_control() -> Policy {
     }
 }
 
-pub fn app_identity(app: &Path) -> AppIdentity {
-    match version_info(&app.join(APP_EXE)) {
+pub fn app_identity(app: &Path) -> Result<AppIdentity, Failure> {
+    Ok(match version_info(&app.join(APP_EXE)) {
         Some(info) => AppIdentity {
             product: product_name(&info),
             version: hook_core::fixed_product_version(&info),
@@ -283,7 +285,7 @@ pub fn app_identity(app: &Path) -> AppIdentity {
             product: None,
             version: None,
         },
-    }
+    })
 }
 
 fn version_info(path: &Path) -> Option<Vec<u8>> {
@@ -347,6 +349,21 @@ pub fn architecture(image: &[u8]) -> Option<&'static str> {
         [0x4c, 0x01] => Some("x86"),
         _ => None,
     }
+}
+
+pub fn is_in_place(file: &File, _path: &Path) -> bool {
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { zeroed() };
+    let known = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
+    known != 0 && info.nNumberOfLinks > 0
+}
+
+pub fn is_open_here(app: &Path) -> bool {
+    let session = |pid| {
+        let mut session = 0;
+        (unsafe { ProcessIdToSessionId(pid, &mut session) } != 0).then_some(session)
+    };
+    let own = session(std::process::id());
+    running(Some(app)).is_ok_and(|found| found.into_iter().any(|pid| session(pid) == own))
 }
 
 pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {

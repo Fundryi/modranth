@@ -23,7 +23,7 @@ use crate::failure::Code;
 use crate::unfinished::Task;
 
 const THREADS: usize = 8;
-const SCENES: [&str; 27] = [
+const SCENES: [&str; 28] = [
     "loading",
     "no-app",
     "lost-app",
@@ -46,6 +46,7 @@ const SCENES: [&str; 27] = [
     "older",
     "update",
     "update-off",
+    "update-withdrawn",
     "broken-missing",
     "broken-idle",
     "off",

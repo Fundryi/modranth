@@ -1,18 +1,24 @@
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::thread;
+use std::time::Duration;
 
-use hook_core::{BUNDLE_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset};
+use hook_core::{
+    BUNDLE_FILE, LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
+};
 
 use super::place::{Job, OLD, Place, Watcher};
 use super::site::{Site, publish};
 use super::system;
 use super::{Stop, library, stop_after, was_stopped};
+use crate::auto_update;
 use crate::commands;
 use crate::engine::{Health, Step};
 use crate::failure::Code;
 use crate::platform;
 use crate::record::{self, Record};
 use crate::release::VERSION;
+use crate::turn;
 use crate::update;
 
 pub type Damage = Box<dyn Fn()>;
@@ -100,7 +106,10 @@ cases! {
         for (name, damage) in damages {
             damage();
             assert_ne!(place.snapshot(), complete, "{name}");
-            assert_eq!(place.state().health, Health::Broken, "{name}");
+            let state = place.state();
+            assert_eq!(state.health, Health::Broken, "{name}");
+            let stops_loading = name.contains(BUNDLE_FILE) || name.contains(platform::HOOK_FILE);
+            assert_eq!(state.cannot_load, stops_loading, "{name}");
             assert_eq!(place.repair(), "Modranth is repaired.", "{name}");
             place.expect(&complete, &name);
         }
@@ -174,6 +183,9 @@ cases! {
         let mut options = place.options();
         options.dry_run = true;
         options.app = Some(place.app.clone());
+        if cfg!(windows) {
+            fs::write(place.root.join(r"Temp\modranth-old-1"), "x").unwrap();
+        }
         publish(Site::release("99.0.0", b""));
         for installed in [false, true] {
             if installed {
@@ -195,6 +207,53 @@ cases! {
         assert_eq!(fs::read(&own).unwrap(), b"mine");
         assert_eq!(fs::read_dir(&place.home).unwrap().count(), 1);
         assert!(!place.hook().exists());
+    }
+
+    a_folder_in_place_of_a_file_survives_the_uninstall(place) {
+        place.install();
+        let own = [place.hook(), place.home.join(BUNDLE_FILE)];
+        for file in &own {
+            fs::remove_file(file).unwrap();
+            fs::create_dir(file).unwrap();
+            fs::write(file.join("mine"), "mine").unwrap();
+        }
+        let done = place.run(commands::uninstall).unwrap().to_string();
+        for folder in &own {
+            assert!(done.contains(&folder.display().to_string()), "{done}");
+            assert_eq!(fs::read(folder.join("mine")).unwrap(), b"mine");
+        }
+        assert!(!place.home.join(PROGRAM_FILE).exists());
+    }
+
+    installs_at_the_same_time_take_turns(place) {
+        place.install();
+        let current = place.snapshot();
+        place.uninstall();
+        let turn = turn::take(&place.home, &|| false).unwrap();
+        thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| place.install());
+            }
+            thread::sleep(Duration::from_millis(300));
+            assert!(!place.hook().exists());
+            drop(turn);
+        });
+        place.expect(&current, "");
+    }
+
+    a_failed_automatic_update_is_tried_again(place) {
+        place.install();
+        let current = place.snapshot();
+        place.set_version(OLD);
+        publish(Site::release(VERSION, b""));
+        stop_after(2, Stop::DiskError);
+        let failure = auto_update::check(&place.home).unwrap_err();
+        assert!(failure.message.contains("the disk is full"), "{}", failure.message);
+        assert!(hook_core::self_update_is_due(&place.home));
+        auto_update::check(&place.home).unwrap();
+        assert!(!hook_core::self_update_is_due(&place.home));
+        fs::remove_file(place.home.join(LAST_CHECK_FILE)).unwrap();
+        place.expect(&current, "");
     }
 
     without_the_app_nothing_is_installed(place) {
@@ -368,6 +427,12 @@ fn interrupted(place: &Place, how: Stop, from_older: bool) {
     place.install();
     let current = place.snapshot();
     place.uninstall();
+    publish(Site::release(VERSION, b""));
+    let finish = if from_older {
+        update::update
+    } else {
+        commands::install
+    };
     for writes in (0..).step_by(system::INTERRUPT_EVERY) {
         if from_older {
             place.install();
@@ -391,7 +456,7 @@ fn interrupted(place: &Place, how: Stop, from_older: bool) {
             }
         }
         if writes % 2 == 0 {
-            place.install();
+            place.run(finish).unwrap();
             place.expect(&current, &label);
         }
         place.uninstall();

@@ -9,11 +9,16 @@ use std::time::SystemTime;
 use serde_json::{Value, json};
 
 use super::entry::{self, ID, LINK_TYPE, Launch, OWN_ICON, OWN_ID, OwnLaunch, PACK_ID, PACK_TYPE};
-use super::{absolute_variable, config_home, data_home, defaults, extract, is_image};
+use super::{
+    absolute_variable, config_home, data_home, defaults, extract, is_image, is_unchanged_image,
+    sha256,
+};
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
 use crate::platform::{PROGRAM_FILE, Unlinked};
+use crate::record;
+use crate::turn;
 
 pub const ICON_FILE: &str = "app-icon.png";
 const ICON_IN_IMAGE: &str = "usr/share/icons/hicolor/256x256@2/apps/ModrinthApp.png";
@@ -66,7 +71,7 @@ enum EntryState {
 }
 
 fn entry_state(path: &Path) -> Result<EntryState, Failure> {
-    if path.is_symlink() {
+    if path.is_symlink() || path.is_dir() {
         return Ok(EntryState::Foreign);
     }
     Ok(match read_if_present(path)? {
@@ -155,12 +160,17 @@ impl Links {
         let places = Places::find()?;
         let launch = Launch::new(hook, app)?;
         let own_launch = OwnLaunch::new(&home.join(PROGRAM_FILE))?;
-        let icon = is_image(app)
-            .then(|| extract(app, ICON_IN_IMAGE))
-            .flatten()
+        let icon_path = home.join(ICON_FILE);
+        let icon_data = if !is_image(app) {
+            None
+        } else if let Some(data) = icon_in_place(app, home, &icon_path, old) {
+            Some(data)
+        } else {
+            extract(app, ICON_IN_IMAGE)?
+        };
+        let icon = icon_data
             .map(|data| -> Result<_, Failure> {
-                let path = home.join(ICON_FILE);
-                Ok((Part::file("the icon", &path, &data)?, path, data))
+                Ok((Part::file("the icon", &icon_path, &data)?, icon_path, data))
             })
             .transpose()?;
         let icon_name = match &icon {
@@ -230,7 +240,9 @@ impl Links {
         }
         let mut add_defaults = Vec::new();
         let mut default_parts = Vec::new();
-        let text = read_text(&places.defaults)?;
+        let text = read_text(&places.defaults);
+        let is_unreadable = text.is_err();
+        let text = text.unwrap_or_default();
         let record_lost = old.is_none()
             && entries
                 .iter()
@@ -242,7 +254,7 @@ impl Links {
                     .filter(|_| record_lost)
                     .map(|(_, kind)| (*kind).to_owned()),
             )
-            .filter(|kind| defaults::has_our_line(&text, kind))
+            .filter(|kind| is_unreadable || defaults::has_our_line(&text, kind))
             .collect();
         let blocked = blocked(&places.defaults);
         let mut unset = Vec::new();
@@ -346,7 +358,12 @@ impl Links {
         created.sort();
         let added_section = old.is_some_and(|v| v["addedSection"] == true)
             || (!add_defaults.is_empty() && !defaults::has_section(&text));
+        let icon_sum = icon
+            .as_ref()
+            .map(|(_, path, data)| sha256(data).at("hash", path))
+            .transpose()?;
         let record = json!({
+            "icon": icon_sum,
             "defaults": ours,
             "addedSection": added_section,
             "created": created,
@@ -430,8 +447,8 @@ impl Links {
         for path in files.iter().copied().chain(icon) {
             let _ = fs::remove_file(path);
         }
-        let _ = fs::remove_dir(home);
         let unlinked = unlink(home, Some(&self.record), false).is_ok_and(|u| u.kept.is_none());
+        turn::remove_home(home);
         clean_up(Some(&self.record), false);
         unlinked && files.iter().all(|path| !path.exists())
     }
@@ -440,17 +457,55 @@ impl Links {
 pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unlinked, Failure> {
     let places = Places::find()?;
     let mut done = Unlinked::default();
-    if fs::read_link(&places.command).is_ok_and(|target| target == home.join(PROGRAM_FILE)) {
+    let files = [&places.menu, &places.pack, &places.own_icon, &places.own];
+    let text = read_text(&places.defaults);
+    let ours: Vec<String> = strings(record, "defaults")
+        .filter(|kind| {
+            text.as_ref()
+                .map_or(true, |text| defaults::has_our_line(text, kind))
+        })
+        .collect();
+    if let Some(why) = blocked(&places.defaults).filter(|_| !ours.is_empty()) {
+        let lines: Vec<String> = ours
+            .iter()
+            .map(|kind| format!("\n  {}", defaults::our_line(kind)))
+            .collect();
+        done.kept = Some(format!(
+            "{} {why}, so these lines stay in it:{}\n\
+             They do no harm. To remove them, delete them there by hand.",
+            places.defaults.display(),
+            lines.concat()
+        ));
+    } else if !ours.is_empty() {
+        let drop_section = record.is_some_and(|v| v["addedSection"] == true);
         if !dry_run {
-            fs::remove_file(&places.command).at("delete", &places.command)?;
+            write_defaults(
+                &places.defaults,
+                &defaults::remove(&text?, &ours, drop_section),
+            )?;
         }
-        done.lines.push(places.command.display().to_string());
+        for kind in &ours {
+            done.lines.push(format!(
+                "the line for {kind} in {}",
+                places.defaults.display()
+            ));
+        }
     }
+
+    for path in files.into_iter().chain([&resolved(&places.defaults)]) {
+        let temp = temp_path(path);
+        if temp.is_file() {
+            if !dry_run {
+                fs::remove_file(&temp).at("delete", &temp)?;
+            }
+            done.lines.push(temp.display().to_string());
+        }
+    }
+
     let mut stale_cache = places.cache.exists()
         && strings(record, "created").any(|path| Path::new(&path) == places.cache);
-    let files = [&places.menu, &places.pack, &places.own, &places.own_icon];
     for path in files {
-        match entry_state(path)? {
+        match entry_state(path).unwrap_or(EntryState::Foreign) {
             EntryState::Absent => {}
             EntryState::Foreign => done.foreign.push(path.clone()),
             EntryState::Ours(data) => {
@@ -477,46 +532,11 @@ pub fn unlink(home: &Path, record: Option<&Value>, dry_run: bool) -> Result<Unli
     if stale_cache && !dry_run {
         refresh(&places);
     }
-
-    let text = read_text(&places.defaults)?;
-    let ours: Vec<String> = strings(record, "defaults")
-        .filter(|kind| defaults::has_our_line(&text, kind))
-        .collect();
-    if let Some(why) = blocked(&places.defaults).filter(|_| !ours.is_empty()) {
-        let lines: Vec<String> = ours
-            .iter()
-            .map(|kind| format!("\n  {}", defaults::our_line(kind)))
-            .collect();
-        done.kept = Some(format!(
-            "{} {why}, so these lines stay in it:{}\n\
-             They do no harm. To remove them, delete them there by hand.",
-            places.defaults.display(),
-            lines.concat()
-        ));
-    } else if !ours.is_empty() {
-        let drop_section = record.is_some_and(|v| v["addedSection"] == true);
+    if fs::read_link(&places.command).is_ok_and(|target| target == home.join(PROGRAM_FILE)) {
         if !dry_run {
-            write_defaults(
-                &places.defaults,
-                &defaults::remove(&text, &ours, drop_section),
-            )?;
+            fs::remove_file(&places.command).at("delete", &places.command)?;
         }
-        for kind in &ours {
-            done.lines.push(format!(
-                "the line for {kind} in {}",
-                places.defaults.display()
-            ));
-        }
-    }
-
-    for path in files.into_iter().chain([&resolved(&places.defaults)]) {
-        let temp = temp_path(path);
-        if temp.exists() {
-            if !dry_run {
-                fs::remove_file(&temp).at("delete", &temp)?;
-            }
-            done.lines.push(temp.display().to_string());
-        }
+        done.lines.push(places.command.display().to_string());
     }
     Ok(done)
 }
@@ -625,6 +645,14 @@ fn strings<'a>(record: Option<&'a Value>, key: &str) -> impl Iterator<Item = Str
         .filter_map(|v| v.as_str().map(str::to_owned))
 }
 
+fn icon_in_place(app: &Path, home: &Path, icon: &Path, old: Option<&Value>) -> Option<Vec<u8>> {
+    let recorded = old?["icon"].as_str()?;
+    let data = fs::read(icon).ok()?;
+    let is_same = sha256(&data).is_ok_and(|sum| sum == recorded)
+        && is_unchanged_image(app, &home.join(record::FILE));
+    is_same.then_some(data)
+}
+
 fn read_text(path: &Path) -> Result<String, Failure> {
     String::from_utf8(read_if_present(path)?.unwrap_or_default())
         .map_err(|e| Failure::io("read", path, e))
@@ -681,6 +709,9 @@ fn is_our_id(id: &str) -> bool {
 fn blocked(defaults: &Path) -> Option<&'static str> {
     if defaults.ancestors().any(|p| p.is_symlink() && !p.exists()) {
         return Some("is a link to a missing file");
+    }
+    if read_text(defaults).is_err() {
+        return Some("cannot be read");
     }
     let target = resolved(defaults);
     let folder = target.ancestors().skip(1).find(|path| path.exists());

@@ -9,7 +9,7 @@ use super::cases::{self, cases};
 use super::library;
 use super::place::{Place, Snapshot};
 use crate::commands;
-use crate::engine::Done;
+use crate::engine::{Done, Health};
 use crate::failure::Code;
 use crate::platform::ASSET;
 
@@ -186,6 +186,34 @@ cases! {
         }
     }
 
+    a_settings_file_that_cannot_be_read_stops_nothing(place) {
+        let defaults = place.root.join(DEFAULTS);
+        place.install();
+        let mut text = fs::read(&defaults).unwrap();
+        text.push(0xff);
+        fs::write(&defaults, &text).unwrap();
+        fs::remove_file(place.root.join(COMMAND)).unwrap();
+        assert_eq!(place.repair(), "Modranth is repaired.");
+        let done = place.run(commands::uninstall).unwrap().to_string();
+        assert!(done.contains("mimeapps.list cannot be read"), "{done}");
+        assert!(done.contains("modrinth=Modrinth App.desktop;"), "{done}");
+        assert_eq!(fs::read(&defaults).unwrap(), text);
+        assert!(!place.home.exists() && !place.root.join(MENU).exists());
+        place.install();
+        place.uninstall();
+        assert_eq!(fs::read(&defaults).unwrap(), text);
+    }
+
+    an_appimage_that_cannot_be_unpacked_is_named(place) {
+        let mut image = fs::read(SHELL).unwrap();
+        image[8..11].copy_from_slice(b"AI\x02");
+        image.extend(b"--appimage-extract");
+        executable(&place.app, &image);
+        let said = place.refuses(&place.options(), commands::install, Code::Io);
+        assert!(said.contains("cannot be unpacked"), "{said}");
+        assert_eq!(place.state().apps.len(), 1);
+    }
+
     a_command_of_another_program_stays(place) {
         let command = place.root.join(COMMAND);
         fs::create_dir_all(command.parent().unwrap()).unwrap();
@@ -219,6 +247,11 @@ cases! {
         place.install();
         let program = place.home.join(PROGRAM_FILE);
         assert_eq!(fs::read_link(place.root.join(COMMAND)).unwrap(), program);
-        assert_eq!(fs::metadata(program).unwrap().permissions().mode() & 0o777, 0o755);
+        let mode = || fs::metadata(&program).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(), 0o755);
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(place.state().health, Health::Broken);
+        assert_eq!(place.repair(), "Modranth is repaired.");
+        assert_eq!(mode(), 0o755);
     }
 }

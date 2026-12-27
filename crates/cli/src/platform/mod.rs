@@ -56,6 +56,11 @@ pub fn runs_to_tell_version(_app: &Path) -> bool {
     false
 }
 
+#[cfg(not(target_os = "linux"))]
+pub fn is_unchanged_image(_app: &Path, _record: &Path) -> bool {
+    false
+}
+
 #[cfg(not(target_os = "macos"))]
 pub fn window_command(program: &Path) -> Command {
     hidden_command(program)
@@ -90,7 +95,7 @@ pub fn settings_changed() -> bool {
 #[cfg(not(any(target_os = "macos", test)))]
 pub fn remember_own_program() {}
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 pub fn program_is_whole(_program: &Path) -> bool {
     true
 }
@@ -120,11 +125,6 @@ pub struct Unlinked {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn take_out(
-    _app: Option<&Path>,
-    home: &Path,
-    record: Option<&serde_json::Value>,
-    dry_run: bool,
-) -> Result<Unlinked, Failure> {
-    unlink(home, record, dry_run)
+pub fn take_out(_app: Option<&Path>, _home: &Path, _dry_run: bool) -> Result<Unlinked, Failure> {
+    Ok(Unlinked::default())
 }

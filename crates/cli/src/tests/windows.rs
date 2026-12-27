@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::ptr::null_mut;
@@ -180,6 +181,19 @@ cases! {
         assert_eq!(place.run(commands::uninstall).unwrap_err().code, Code::ForeignFile);
         assert!(place.hook().exists());
         fs::remove_file(place.hook()).unwrap();
+        place.expect(&stock, "");
+    }
+
+    an_uninstall_that_fails_can_be_started_again(place) {
+        const SHARE_READ: u32 = 1;
+        let stock = place.snapshot();
+        place.install();
+        let before = place.snapshot();
+        let in_use = OpenOptions::new().read(true).share_mode(SHARE_READ).open(place.hook()).unwrap();
+        assert_eq!(place.run(commands::uninstall).unwrap_err().code, Code::Io);
+        drop(in_use);
+        place.expect(&before, "");
+        place.uninstall();
         place.expect(&stock, "");
     }
 

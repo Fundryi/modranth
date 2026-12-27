@@ -8,10 +8,11 @@ use std::io::{self, Read};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use sha2::{Digest, Sha256};
 
-use super::unix::{absolute_variable, output};
+use super::unix::{absolute_variable, may_run, output};
 use super::{AppIdentity, PRODUCT_NAME, SETTINGS_STAY, STOCK, allow_running};
 use crate::engine::Done;
 use crate::failure::{Code, Failure, IoContext};
@@ -216,17 +217,25 @@ pub fn named_app(path: &Path) -> Result<PathBuf, Failure> {
     Ok(app)
 }
 
-pub fn app_identity(app: &Path) -> AppIdentity {
+pub fn app_identity(app: &Path) -> Result<AppIdentity, Failure> {
     let binary = if is_image(app) {
-        extract(app, BINARY_IN_IMAGE)
+        extract(app, BINARY_IN_IMAGE)?
     } else {
         fs::read(app).ok()
     }
     .unwrap_or_default();
-    AppIdentity {
+    Ok(AppIdentity {
         product: position(&binary, PRODUCT_MARKER).map(|_| PRODUCT_NAME.to_owned()),
         version: app_version(&binary),
-    }
+    })
+}
+
+pub fn is_unchanged_image(app: &Path, record: &Path) -> bool {
+    let (Ok(image), Ok(record)) = (fs::metadata(app), fs::metadata(record)) else {
+        return false;
+    };
+    let changed = (image.ctime(), image.ctime_nsec());
+    is_image(app) && changed < (record.mtime(), record.mtime_nsec())
 }
 
 pub fn check_place(app: &Path) -> Result<(), Failure> {
@@ -257,15 +266,33 @@ fn position(data: &[u8], wanted: &[u8]) -> Option<usize> {
     data.windows(wanted.len()).position(|w| w == wanted)
 }
 
-fn extract(image: &Path, inner: &str) -> Option<Vec<u8>> {
+fn extract(image: &Path, inner: &str) -> Result<Option<Vec<u8>>, Failure> {
     let mut runtime = Vec::new();
     File::open(image)
         .and_then(|file| file.take(RUNTIME_LIMIT).read_to_end(&mut runtime))
-        .ok()?;
-    position(&runtime, EXTRACT_OPTION.as_bytes())?;
-    let folder = std::env::temp_dir().join(format!("modranth-{}", std::process::id()));
-    DirBuilder::new().mode(0o700).create(&folder).ok()?;
-    let _ = Command::new(image)
+        .at("read", image)?;
+    if position(&runtime, EXTRACT_OPTION.as_bytes()).is_none() {
+        return Ok(None);
+    }
+    unpack_image(image, inner).map_err(|error| {
+        Failure::new(
+            Code::Io,
+            format!(
+                "The AppImage of the Modrinth App cannot be unpacked to look into it: {error}.\n\
+                 It is unpacked in {}. Nothing was changed.",
+                std::env::temp_dir().display()
+            ),
+        )
+    })
+}
+
+fn unpack_image(image: &Path, inner: &str) -> io::Result<Option<Vec<u8>>> {
+    static CALLS: AtomicU32 = AtomicU32::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    let name = format!("modranth-{}-{call}", std::process::id());
+    let folder = std::env::temp_dir().join(name);
+    DirBuilder::new().mode(0o700).create(&folder)?;
+    let status = Command::new(image)
         .args([EXTRACT_OPTION, inner])
         .current_dir(&folder)
         .env_remove("LD_PRELOAD")
@@ -274,9 +301,13 @@ fn extract(image: &Path, inner: &str) -> Option<Vec<u8>> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status();
-    let data = fs::read(folder.join("squashfs-root").join(inner)).ok();
+    let data = fs::read(folder.join("squashfs-root").join(inner));
     let _ = fs::remove_dir_all(&folder);
-    data
+    match data {
+        _ if !status?.success() => Err(io::Error::other("it stopped with an error")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        data => data.map(Some),
+    }
 }
 
 pub fn app_architecture(app: &Path) -> Result<Option<&'static str>, Failure> {
@@ -347,6 +378,14 @@ pub fn running(app: Option<&Path>) -> io::Result<Vec<u32>> {
         }
     }
     Ok(found)
+}
+
+pub fn is_open_here(app: &Path) -> bool {
+    running(Some(app)).is_ok_and(|found| !found.is_empty())
+}
+
+pub fn program_is_whole(program: &Path) -> bool {
+    may_run(program)
 }
 
 fn own_uid() -> io::Result<u32> {

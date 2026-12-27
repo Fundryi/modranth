@@ -7,11 +7,11 @@ use serde_json::{Value, json};
 
 use super::{BINARY, HOOK_FILE, bundle, found_apps, info, macho, running, window_command};
 use crate::Options;
-use crate::auto_update;
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{PROGRAM_FILE, Unlinked, hidden_command};
 use crate::record::Record;
+use crate::turn::{self, Turn};
 
 const CONTENTS: &str = "Contents";
 const STAGE: &str = "stage";
@@ -110,6 +110,10 @@ impl Links {
         &[]
     }
 
+    pub fn is_app_linked(&self) -> bool {
+        self.part.action == Action::Keep
+    }
+
     pub fn is_left_out(&self) -> bool {
         self.part.action == Action::Place && self.unfinished.is_none()
     }
@@ -154,14 +158,12 @@ pub fn app_updated(options: &Options) -> Result<(), Failure> {
 
 fn link_updated(options: &Options) -> Result<(), Failure> {
     let home = &options.home;
-    let end = Instant::now() + TURN_LIMIT;
-    let turn = auto_update::wait_for_turn(home, &|| Instant::now() >= end);
-    if turn.is_none() && Instant::now() >= end {
+    let Some(_turn) = turn_in_time(home)? else {
         return Err(Failure::new(
             Code::Io,
             "Another Modranth is still at work. Nothing was changed.",
         ));
-    }
+    };
     let Some(record) = Record::read(home) else {
         return Ok(());
     };
@@ -178,8 +180,19 @@ fn link_updated(options: &Options) -> Result<(), Failure> {
     Ok(())
 }
 
+fn turn_in_time(home: &Path) -> Result<Option<Turn>, Failure> {
+    let end = Instant::now() + TURN_LIMIT;
+    turn::take(home, &|| Instant::now() >= end)
+}
+
 pub fn finish_move(home: &Path) {
     let aside = home.join(ASIDE);
+    if !aside.exists() {
+        return;
+    }
+    let Ok(Some(_turn)) = turn_in_time(home) else {
+        return;
+    };
     if !aside.exists() {
         return;
     }
@@ -195,28 +208,25 @@ pub fn finish_move(home: &Path) {
     }
 }
 
-pub fn take_out(
-    app: Option<&Path>,
-    home: &Path,
-    _record: Option<&Value>,
-    dry_run: bool,
-) -> Result<Unlinked, Failure> {
+pub fn take_out(app: Option<&Path>, home: &Path, dry_run: bool) -> Result<Unlinked, Failure> {
     let mut done = Unlinked::default();
     if !dry_run {
         rescue_stock(home)?;
     }
     let library = home.join(HOOK_FILE);
     let mut linked_app = None;
+    let mut is_stock_again = false;
     for place in places(app) {
         match linked(&place, &library) {
             Ok(Linked::Yes | Linked::Damaged) => {
                 linked_app = Some(place);
                 break;
             }
-            Ok(_) => {
-                done.app.get_or_insert(place);
+            Ok(state) if app == Some(&*place) => {
+                is_stock_again = state == Linked::No && is_genuine(&place)?;
+                done.app = Some(place);
             }
-            Err(_) => {}
+            Ok(_) | Err(_) => {}
         }
     }
     let stock = home.join(STOCK);
@@ -241,10 +251,12 @@ pub fn take_out(
             }
             (!fits).then_some(OTHER_VERSION)
         }
-        None if done.app.is_none() => Some(NOT_FOUND),
-        None => None,
+        None if is_stock_again => None,
+        None if done.app.is_some() => Some(OTHER_VERSION),
+        None => Some(NOT_FOUND),
     };
-    if linked_app.is_some() {
+    let is_linked = linked_app.is_some();
+    if is_linked {
         done.app = linked_app;
     }
     if let Some(why) = why {
@@ -260,7 +272,7 @@ pub fn take_out(
                  To get there: in the Finder open the menu Go, then Go to Folder, and paste this line.\n{why}",
                 original.display()
             ));
-        } else if let Some(app) = &done.app {
+        } else if let Some(app) = done.app.as_ref().filter(|_| is_linked) {
             done.kept = Some(format!(
                 "The original of {} is not there any more, so the app keeps an empty link that does nothing.\n\
                  To get the original back, install the app again from modrinth.com/app.",
@@ -317,7 +329,14 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
         Some(Ok(Linked::Damaged)) => "the app is damaged, run \"modranth repair\"",
         Some(Ok(Linked::ByAnotherUser)) => "with the Modranth of another user of this Mac",
     };
-    vec![("App starts:", text.to_owned())]
+    let mut lines = vec![("App starts:", text.to_owned())];
+    if home.join(ASIDE).exists() {
+        lines.push((
+            "Unfinished:",
+            "a change to the app was cut off, run \"modranth repair\"".to_owned(),
+        ));
+    }
+    lines
 }
 
 fn linked(app: &Path, library: &Path) -> Result<Linked, Failure> {
