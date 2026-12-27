@@ -146,7 +146,6 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
         .iter()
         .find(|text| text.kind == Kind::Crash)
         .or_else(|| texts.iter().find(|text| text.kind != Kind::Java))?;
-    let mut known_start = true;
     let blocks = if text.kind == Kind::Crash {
         blocks(text, 0)
     } else {
@@ -161,17 +160,12 @@ pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
             .rev()
             .map(|start| blocks(text, start))
             .find(traced);
-        known_start = known.is_some();
-        known.or_else(|| Some(blocks(text, traces(&text.body).last()?)).filter(traced))?
+        let Some(known) = known else {
+            return mixin(text, &blocks(text, traces(&text.body).last()?), who);
+        };
+        known
     };
-    if let Some(cause) = mixin(text, &blocks, who) {
-        return Some(cause);
-    }
-    let mut cause = blame(texts, text, &blocks, who)?;
-    if !known_start {
-        cause.sure = Sure::Low;
-    }
-    Some(cause)
+    mixin(text, &blocks, who).or_else(|| blame(texts, text, &blocks, who))
 }
 
 fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
