@@ -10,7 +10,10 @@ modranth_setup() {
 
   tidy() {
     if [ -e "$folder/old.app" ] && [ ! -e "$app" ]; then
-      mv "$folder/old.app" "$app" || return
+      mv "$folder/old.app" "$app" || {
+      echo "The older Modranth is still here: $folder/old.app" >&2
+      return
+    }
     fi
     rm -rf "$folder"
   }
@@ -50,7 +53,14 @@ modranth_setup() {
   mv "$folder/new/Modranth.app" "$app" || stop "Could not put Modranth into $apps. Nothing was changed."
 
   echo "Modranth is in $apps. Its window opens now."
-  open "$app"
+  open "$app" || {
+    [ -e "$folder/old.app" ] || stop "macOS did not open Modranth. It is in $apps, try to open it there."
+    mv "$app" "$folder/new/Modranth.app" && mv "$folder/old.app" "$app" || {
+      trap - EXIT
+      stop "macOS did not open the new Modranth, and the older one could not be put back. It is here: $folder/old.app"
+    }
+    stop "macOS did not open the new Modranth. The older one is back in $apps."
+  }
 }
 
 modranth_setup

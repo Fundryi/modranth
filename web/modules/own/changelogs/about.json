@@ -1,6 +1,6 @@
 {
   "short": "All changelogs",
-  "what": "Shows the changes of every version you skipped, not only of the newest one.",
+  "what": "Shows the changes of up to 20 versions you skipped, not only of the newest one.",
   "where": "In the window \"Update projects\" when you open a mod, and in the window for a single update",
   "network": "The changelogs of the skipped versions, from Modrinth.",
   "login": false,

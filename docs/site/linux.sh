@@ -37,9 +37,9 @@ modranth_setup() {
     stop "This needs curl or wget. Install one of them and try again."
   fi
 
-  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || stop "There is no screen here for the Modranth window. Nothing was installed.
+  [ "${1:-}" = install ] || [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || stop "There is no screen here for the Modranth window. Nothing was installed.
 To install Modranth without it, run this:
-$pipe $from/$name.tar.gz | tar -xz && ./$name install"
+$pipe https://modranth.fundryi.de/linux.sh | bash -s install"
 
   cache=${XDG_CACHE_HOME:-$HOME/.cache}
   mkdir -p "$cache"
@@ -57,10 +57,15 @@ $pipe $from/$name.tar.gz | tar -xz && ./$name install"
   tar -xzf "$folder/$name.tar.gz" -C "$folder" "$name" ||
     stop "Could not unpack the download. Nothing was installed."
 
+  if [ "${1:-}" = install ]; then
+    "$folder/$name" install </dev/null
+    return
+  fi
+
   echo "The Modranth window opens now. You can close this terminal."
   setsid bash -c '"$1/$2" >"$1/said" 2>&1 || cat "$1/said" >&2; rm -rf "$1"' modranth "$folder" "$name" </dev/null &
   trap - EXIT
   wait
 }
 
-modranth_setup
+modranth_setup "$@"

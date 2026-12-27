@@ -26,6 +26,10 @@ Released: 2026-12-27
 - **One page for the settings.** The settings of Modranth are in "Overview" now, the first entry on the Modranth page. Before, they had their own entry at the bottom of the list.
 - **The MCP server has its real name.** It was called "AI helper" before. It stands near the top of "Overview" now, and you switch it on with "Turn on the MCP server".
 
+### Fixed
+
+- **Macs with an Intel processor.** Modranth starts there now. The versions 1.1.0 to 1.6.0 did not start on them and cannot update themselves, so please download this version once by hand. Macs with an Apple chip were not affected.
+
 ## 1.6.0
 
 Released: 2026-12-27
