@@ -51,7 +51,10 @@ export async function ensureStill(app: App, instance: AppInstance, args: Args): 
 
 const works = (request: Promise<unknown>): Promise<boolean> => request.then(() => true, () => false)
 const tooLarge = (path: string, most: number) => new Refusal('REFUSED', `"${path}" is larger than ${most / 1024} KB.`)
-const isSameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+const SHORT_NAME = /~\d/
+const foldName = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase()
+const isSameName = (a: string, b: string) => foldName(a) === foldName(b)
+const linked = (path: string) => new Refusal('REFUSED', `"${path}" is a link or not a file, so it is left alone.`)
 
 async function locateFile(app: App, id: string, path: string, most = MOST_READ): Promise<{ path: string; file: AppFile | null }> {
   const parts = path.split('/')
@@ -60,7 +63,9 @@ async function locateFile(app: App, id: string, path: string, most = MOST_READ):
     const all = await list(app, id, real.join('/'))
     const asked = [...real, name].join('/')
     const alike = async () => {
-      const other = all.find((one) => isSameName(one.name, name))
+      const others = all.filter((one) => isSameName(one.name, name))
+      if (SHORT_NAME.test(name) || others.some(({ type }) => type !== 'file' && type !== 'directory')) throw linked(path)
+      const other = others[0]
       if (other?.type === 'file' && (other.size ?? 0) > most) throw tooLarge(path, most)
       return other && (await works(other.type === 'directory' ? list(app, id, asked) : app.call('file', { instanceId: id, path: asked }))) ? other : undefined
     }
@@ -68,7 +73,7 @@ async function locateFile(app: App, id: string, path: string, most = MOST_READ):
     if (!found) return { path: [...real, ...parts.slice(i)].join('/'), file: null }
     real.push(found.name)
     const last = i === parts.length - 1
-    if (found.type !== (last ? 'file' : 'directory')) throw new Refusal('REFUSED', `"${path}" is a link or not a file, so it is left alone.`)
+    if (found.type !== (last ? 'file' : 'directory')) throw linked(path)
     if (last) return { path: real.join('/'), file: found }
   }
   return { path, file: null }
@@ -224,7 +229,7 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
     const entries = (values: typeof kept, isOwn: boolean) => Object.entries(values).filter(([key]) => own.has(key) === isOwn)
     writeValues(app, instance, text === now ? Object.fromEntries([...entries(valuesOf(app, id), false), ...entries(kept, true)]) : keys.reduce((values, key) => settleValue(values, OPTION + key, lines.get(key) ?? null), valuesOf(app, id)))
   }
-  if (shared) await sleep(app.win, APP_TAKES_OVER_MS)
+  if (shared) void app.alone(OPTIONS_QUEUE, () => sleep(app.win, APP_TAKES_OVER_MS))
   showFiles(app, id)
   const noted = valuesOf(app, id)
   return shared ? keys.filter((key) => noted[OPTION + key]?.was === null) : []
