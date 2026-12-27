@@ -46,7 +46,7 @@
     compare: 'In the app, this shows what another instance has and this one does not.',
     copy: 'In the app, this copies the list of your mods.',
     history: 'In the app, this lists your updates and brings old versions back.',
-    crash: 'In the app, this turns mods off in halves until the one that crashes is left.',
+    crash: 'In the app, this turns mods off in halves to find the one that crashes.',
     back: 'The old versions are back.',
     again: 'Updated again.',
     fixed: 'It is on. Nothing left to fix.',

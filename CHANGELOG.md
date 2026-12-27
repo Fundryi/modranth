@@ -2,20 +2,26 @@
 
 What changed for people who use Modranth, newest version first.
 
-## Unreleased
+## 1.7.0
 
 ### New
 
-- **Find a setting by its name.** Your AI finds "render distance" or "auto jump" in all settings files, and sees which keys are bound twice.
-- **Ask about stutter.** Your AI looks at memory, render distance, frame limit and lag in the log, and asks you what you see before it changes anything.
-- **Only your mods.** "Update all my mods" can leave shaders and resource packs alone.
-- **What is new in a modpack.** Your AI can show the notes of the exact update the app offers.
+- **Find a setting by its name.** Your AI finds "render distance" or "auto jump" in the settings files, and sees which keys are bound twice.
+- **Ask about stutter.** Your AI looks at memory, render distance, frame limit and lag, and asks you what you see before it changes anything.
+- **A copy before a modpack update.** Before an AI updates or repairs a modpack, the app copies the whole instance. You can delete the copy later.
 
 ### Better
 
-- **Tests where it crashed.** If the game crashed in a world or on a server, your AI saves the world and tests there. It says what it could not test.
-- **The crash finder blames no innocent mod.** It names a mod only after a crash with it and a start without it. If it is not a mod, you know after 3 starts.
-- **No mod is turned off on a guess.** A mod without a listed version for your Minecraft may still work, so your AI leaves it on.
+- **The crash reader finds the cause more often.** It also blames the wrong mod less often.
+- **The search for the mod that crashes checks its result once more.** If the answers do not fit together, it names no mod.
+- **Tests where it crashed.** If the game crashed in a world or on a server, your AI tests it there and not only in the main menu.
+- **More stays hidden from the AI.** Modranth now also replaces the passwords, tokens and server addresses it recognizes in logs, not only in settings files.
+
+### Fixed
+
+- **"Put back" touches only what the AI left.** What you or the game changed later stays, and the app tells you what it left alone.
+- **Stop means stop.** If you stop your AI or switch the MCP server off, it changes nothing more. Only what the app has already begun is finished.
+- **Updates that were cut off are finished.** Before, an interrupted update of Modranth could leave its features off.
 
 ## 1.6.1
 
