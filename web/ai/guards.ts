@@ -60,7 +60,7 @@ export async function ensureFree(app: App, instance: AppInstance): Promise<void>
   await ensureIdle(app, instance)
 }
 
-export async function sharesWithOthers(app: App, instance: AppInstance, what: 'game_options' | 'resource_packs'): Promise<boolean> {
+export async function sharesWithOthers(app: App, instance: AppInstance, what: keyof NonNullable<AppInstance['synced_options']>): Promise<boolean> {
   return !!instance.synced_options?.[what] && !!(await app.call<Partial<Record<typeof what, boolean>>>('shared'))[what]
 }
 

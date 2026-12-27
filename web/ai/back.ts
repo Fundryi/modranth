@@ -233,11 +233,20 @@ function endOfSearch(app: App, id: string, items: Listed[]): Back<Change> {
   return { steps: [{ do: 'edit', name: 'bisect_crash', file: null, from: null, to: null, because: `The search ends.${on.length ? ` On again: ${listNames(on)}.` : ''}` }], blocked: [], users: [] }
 }
 
-async function planBack(app: App, instance: AppInstance) {
+async function planBack(app: App, copies: Copies, instance: AppInstance) {
   const items = await readItems(app, instance)
   const search = endOfSearch(app, instance.id, items)
   const values = await planValues(app, instance)
   const mods = await planMods(app, instance, items)
+  const pack = instance.install_stage === 'installed' ? values.steps.find(({ key }) => key === 'pack')?.change : undefined
+  if (pack) {
+    try {
+      const shared = await copies.ensureCopyable(instance)
+      if (shared.length) pack.because = `${pack.because} Not put back, because the app shares it between instances: ${shared.join(', ')}.`
+    } catch (e) {
+      return { changes: search.steps, blocked: [...search.blocked, { name: PACK_VERSION, why: refusalOf(e).message }], users: [] }
+    }
+  }
   return {
     changes: [...search.steps, ...values.steps.filter(({ key }) => isVersion(key)).map(({ change }) => change), ...mods.steps.map(show), ...values.steps.filter(({ key }) => !isVersion(key)).map(({ change }) => change)],
     blocked: [...search.blocked, ...values.blocked, ...mods.blocked],
@@ -355,7 +364,7 @@ export const backHands = (app: App, copies: Copies): Record<string, Hand> => ({
     if (copying) return stillCopying(copying)
     const { instance, plan: { changes, blocked, users } } = await app.alone(id, async () => {
       const instance = await readInstance(app, args)
-      return { instance, plan: await planBack(looking(app), instance) }
+      return { instance, plan: await planBack(looking(app), copies, instance) }
     })
     if (args.apply !== true || (!changes.length && !users.length)) return { changes, blocked: [...blocked, ...users], applied: false }
     await ensureIdle(app, instance)

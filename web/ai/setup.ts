@@ -340,8 +340,19 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         }
         return { instance, ...(await planEdit(app, instance, wanted)) }
       }
-      const { instance, next: _, pack: __, ...plan } = await app.alone(id, look)
-      if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready' }
+      const { instance, next: _, pack: __, shared, ...plan } = await app.alone(id, async () => {
+        const seen = await look()
+        if (!seen.pack) return { ...seen, shared: [] }
+        try {
+          await ensureIdle(app, seen.instance)
+          ensureNoSearch(app, seen.instance, await readItems(app, seen.instance))
+          return { ...seen, shared: await copies.ensureCopyable(seen.instance) }
+        } catch (e) {
+          if (args.apply === true) throw e
+          return { ...seen, shared: [], changes: seen.changes.filter(({ what }) => what !== 'pack'), blocked: [...seen.blocked, { name: PACK_VERSION, why: refusalOf(e).message }] }
+        }
+      })
+      if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
       await app.consent.allow(instance, args)
       return app.alone(id, async () => {
         ensureInTime(args)
@@ -375,7 +386,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
             state = stateOf(await changePack(app, { ...now, name: made.has('name') && name ? name : now.name }, pack, args)).state
           })
         }
-        return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state, ...(copy && { copy: copy.name }) }
+        return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state, ...(copy && { copy: copy.name, shared }) }
       })
     },
     async repair(args) {
@@ -392,8 +403,9 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           ensureInTime(args)
           return { state: stateOf(await install(app, instance, true)).state }
         }
+        const shared = await copies.ensureCopyable(instance)
         const copy = await copies.saveBefore(instance, args)
-        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name } : stillCopying(copy.name)
+        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name, shared } : stillCopying(copy.name)
       })
     },
     async java(args) {

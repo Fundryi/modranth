@@ -199,10 +199,24 @@ pub fn still_copying(answer: &Value, tool: &str) -> Option<Answer> {
     })
 }
 
+fn not_in_the_copy(answer: &Value) -> String {
+    let shared: Vec<&str> = answer["shared"].as_array().map_or_else(Vec::new, |all| {
+        all.iter().filter_map(Value::as_str).collect()
+    });
+    if shared.is_empty() {
+        return String::new();
+    }
+    format!(
+        " The app shares {} between instances. They stay shared, so the copy does not keep how they are now.",
+        shared.join(", ")
+    )
+}
+
 fn add_copy(done: &mut Answer, answer: &Value) {
     if let Some(copy) = answer["copy"].as_str() {
         done.say.push_str(&format!(
-            " The way back is the instance \"{copy}\", as it was before."
+            " The way back is the instance \"{copy}\", as it was before.{}",
+            not_in_the_copy(answer)
         ));
         done.data["copy"] = json!(copy);
     }
@@ -338,9 +352,10 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         data = done.data;
     } else {
         let changelog = format!(
-            "Nothing is changed yet. What is new: search_modrinth version={0}. An update can replace settings, the server list and worlds. So do=update_modpack version={0} apply=true first makes a complete copy, \"{1} (before update)\", which is the way back. Only when that is done it updates.",
+            "Nothing is changed yet. What is new: search_modrinth version={0}. An update can replace config files, an own server list and worlds that come with the pack. So do=update_modpack version={0} apply=true first makes a complete copy, \"{1} (before update)\", which is the way back. Only when that is done it updates.{2}",
             changes.first().map_or("", |pack| text(pack, "version")),
-            text(&instance, "name")
+            text(&instance, "name"),
+            not_in_the_copy(&answer)
         );
         let stays = if new_version && !gets_version && !blocked.is_empty() {
             match pack {

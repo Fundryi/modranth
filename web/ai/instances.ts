@@ -29,7 +29,7 @@ export interface AppInstance {
   content_locked?: boolean
   memory?: { maximum: number } | null
   java_path?: string | null
-  synced_options?: { game_options?: boolean; resource_packs?: boolean } | null
+  synced_options?: Partial<Record<'game_options' | 'resource_packs' | 'command_history' | 'creative_hotbars' | 'multiplayer_servers', boolean>> | null
 }
 
 export interface Listed extends Item {
