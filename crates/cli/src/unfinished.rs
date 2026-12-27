@@ -13,16 +13,18 @@ const VALID: Duration = Duration::from_secs(10 * 60);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Task {
     Install,
+    Update,
     Repair,
     Uninstall,
 }
 
 impl Task {
-    const ALL: [Self; 3] = [Self::Install, Self::Repair, Self::Uninstall];
+    const ALL: [Self; 4] = [Self::Install, Self::Update, Self::Repair, Self::Uninstall];
 
     fn name(self) -> &'static str {
         match self {
             Self::Install => "install",
+            Self::Update => "update",
             Self::Repair => "repair",
             Self::Uninstall => "uninstall",
         }
@@ -52,7 +54,7 @@ pub fn recall(home: &Path) -> Option<Unfinished> {
     let written = fs::metadata(&file).and_then(|data| data.modified()).ok()?;
     let text = fs::read(&file);
     forget(home);
-    if written.elapsed().ok()? > VALID {
+    if written.elapsed().unwrap_or_default() > VALID {
         return None;
     }
     let value: Value = serde_json::from_slice(&text.ok()?).ok()?;

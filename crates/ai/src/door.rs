@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use hook_core::{BUNDLE_FILE, ai_is_on, door_file, why_door_failed};
@@ -19,13 +20,26 @@ pub type Connection = fs::File;
 #[cfg(unix)]
 pub type Connection = std::os::unix::net::UnixStream;
 
+static SAME_VERSION: Mutex<String> = Mutex::new(String::new());
+
+fn other_version(app: &Value, version: &str) -> Trouble {
+    let app = app.as_str().unwrap_or("of another version");
+    Trouble::new(
+        "OTHER_VERSION",
+        format!(
+            "Modranth {app} still runs in the Modrinth App, but this MCP server is {version}, so nothing was done. Ask the user to close the Modrinth App completely and start it again."
+        ),
+    )
+}
+
 pub fn ask(
     mut door: Connection,
+    version: &str,
     what: &str,
     with: Value,
     is_wanted: &dyn Fn() -> bool,
 ) -> Result<Option<Value>, Trouble> {
-    let question = json!({"do": what, "with": with}).to_string();
+    let question = json!({"do": what, "with": with, "modranth": version}).to_string();
     if question.len() >= QUESTION_LIMIT {
         return Err(Trouble::new(
             "BAD_REQUEST",
@@ -78,7 +92,25 @@ pub fn ask(
         .map(Some)
 }
 
-pub fn enter(home: &Path, is_wanted: &dyn Fn() -> bool) -> Result<Connection, Trouble> {
+pub fn enter(
+    home: &Path,
+    version: &str,
+    is_wanted: &dyn Fn() -> bool,
+) -> Result<Connection, Trouble> {
+    let same = || SAME_VERSION.lock().unwrap_or_else(PoisonError::into_inner);
+    let door = fs::read_to_string(door_file(home)).unwrap_or_default();
+    if *same() != door {
+        let first = knock(home, is_wanted)?;
+        let hello = ask(first, version, "hello", json!({}), is_wanted)?.ok_or_else(closed)?;
+        if hello["modranth"] != version {
+            return Err(other_version(&hello["modranth"], version));
+        }
+        *same() = door;
+    }
+    knock(home, is_wanted)
+}
+
+fn knock(home: &Path, is_wanted: &dyn Fn() -> bool) -> Result<Connection, Trouble> {
     if !ai_is_on(home) {
         return Err(if home.join(BUNDLE_FILE).exists() {
             Trouble::new(

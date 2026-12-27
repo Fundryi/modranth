@@ -312,6 +312,8 @@ fn a_refused_change_goes_on_once_macos_allows_it() {
                 window.in_window(|window| window.act(Action::Install));
                 wait_for(window, texts::OPEN_SETTINGS);
             }
+            closed.in_window(Window::leave);
+            wait_for(&closed, texts::OPEN_SETTINGS);
             assert!(engine.has_unfinished() && refused.has_unfinished());
             thread::sleep(SETTLE_TIME * 3);
             engine.allow();

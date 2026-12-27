@@ -1,4 +1,5 @@
 use std::fs::{self, File};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -26,6 +27,7 @@ const VERSION: &str = "CFBundleShortVersionString";
 const SIGNED_BY_MODRINTH: &str =
     "-R=anchor apple generic and certificate leaf[subject.OU] = \"Z5TMMV8YYS\"";
 const STABLE_IDENTITY: &str = "=designated => identifier \"ModrinthApp\"";
+const OTHER_DISK_HELP: &str = "The Modrinth App is on another disk. Move it to Applications and try again.\nNothing was changed.";
 const TURN_LIMIT: Duration = Duration::from_secs(30);
 const QUARANTINE: &str = "com.apple.quarantine";
 const APPROVED_BY_USER: u32 = 0x40;
@@ -444,6 +446,9 @@ fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
     fs::metadata(source)
         .and_then(|folder| fs::set_permissions(stage, folder.permissions()))
         .at("write", stage)?;
+    if disk(source)? != disk(stage)? {
+        return Err(Failure::new(Code::Io, OTHER_DISK_HELP));
+    }
     let copied = hidden_command("/bin/cp")
         .arg("-cRp")
         .args([source.join(CONTENTS), stage.join(CONTENTS)])
@@ -479,6 +484,12 @@ fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
         })?;
     }
     sync_files(stage)
+}
+
+fn disk(folder: &Path) -> Result<u64, Failure> {
+    fs::metadata(folder)
+        .map(|found| found.dev())
+        .at("read", folder)
 }
 
 fn sync_files(folder: &Path) -> Result<(), Failure> {
@@ -534,9 +545,7 @@ fn exchange(ours: &Path, app: &Path, home: &Path) -> Result<(), Failure> {
             "The Modrinth App belongs to another user of this Mac. Run this as that user,\n\
              or put your own copy of the app into the Applications folder of your home folder."
         }
-        Some(OTHER_DISK) => {
-            "The Modrinth App is on another disk. Move it to Applications and try again."
-        }
+        Some(OTHER_DISK) => return Err(Failure::new(Code::Io, OTHER_DISK_HELP)),
         _ => return Err(Failure::io("change", app, error)),
     };
     Err(Failure::new(

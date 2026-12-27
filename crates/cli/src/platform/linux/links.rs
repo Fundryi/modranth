@@ -10,14 +10,13 @@ use serde_json::{Value, json};
 
 use super::entry::{self, ID, LINK_TYPE, Launch, OWN_ICON, OWN_ID, OwnLaunch, PACK_ID, PACK_TYPE};
 use super::{
-    absolute_variable, config_home, data_home, defaults, extract, is_image, is_unchanged_image,
-    sha256,
+    absolute_variable, config_home, data_home, defaults, extract, image_stamp, is_image,
+    is_unchanged_image, sha256,
 };
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
 use crate::platform::{PROGRAM_FILE, Unlinked};
-use crate::record;
 use crate::turn;
 
 pub const ICON_FILE: &str = "app-icon.png";
@@ -160,10 +159,11 @@ impl Links {
         let places = Places::find()?;
         let launch = Launch::new(hook, app)?;
         let own_launch = OwnLaunch::new(&home.join(PROGRAM_FILE))?;
+        let image = image_stamp(app);
         let icon_path = home.join(ICON_FILE);
         let icon_data = if !is_image(app) {
             None
-        } else if let Some(data) = icon_in_place(app, home, &icon_path, old) {
+        } else if let Some(data) = icon_in_place(app, &icon_path, old) {
             Some(data)
         } else {
             extract(app, ICON_IN_IMAGE)?
@@ -363,6 +363,7 @@ impl Links {
             .map(|(_, path, data)| sha256(data).at("hash", path))
             .transpose()?;
         let record = json!({
+            "image": image,
             "icon": icon_sum,
             "defaults": ours,
             "addedSection": added_section,
@@ -645,11 +646,11 @@ fn strings<'a>(record: Option<&'a Value>, key: &str) -> impl Iterator<Item = Str
         .filter_map(|v| v.as_str().map(str::to_owned))
 }
 
-fn icon_in_place(app: &Path, home: &Path, icon: &Path, old: Option<&Value>) -> Option<Vec<u8>> {
-    let recorded = old?["icon"].as_str()?;
+fn icon_in_place(app: &Path, icon: &Path, old: Option<&Value>) -> Option<Vec<u8>> {
+    let old = old?;
+    let recorded = old["icon"].as_str()?;
     let data = fs::read(icon).ok()?;
-    let is_same = sha256(&data).is_ok_and(|sum| sum == recorded)
-        && is_unchanged_image(app, &home.join(record::FILE));
+    let is_same = sha256(&data).is_ok_and(|sum| sum == recorded) && is_unchanged_image(app, old);
     is_same.then_some(data)
 }
 

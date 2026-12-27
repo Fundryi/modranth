@@ -137,7 +137,10 @@ mod system {
 
     #[cfg(target_os = "macos")]
     fn address() -> std::path::PathBuf {
-        std::env::temp_dir().join(NAME)
+        unsafe extern "C" {
+            fn geteuid() -> u32;
+        }
+        std::env::temp_dir().join(format!("{NAME}-{}", unsafe { geteuid() }))
     }
 }
 

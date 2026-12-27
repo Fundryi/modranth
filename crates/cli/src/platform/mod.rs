@@ -57,7 +57,7 @@ pub fn runs_to_tell_version(_app: &Path) -> bool {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn is_unchanged_image(_app: &Path, _record: &Path) -> bool {
+pub fn is_unchanged_image(_app: &Path, _links: &serde_json::Value) -> bool {
     false
 }
 

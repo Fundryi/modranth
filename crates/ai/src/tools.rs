@@ -663,7 +663,8 @@ impl Call<'_> {
                 .then(|| Trouble::new("CANCELLED", "The AI program cancelled this call."))
         };
         let is_wanted = || !left().is_zero() && !(self.is_cancelled)();
-        let door = is_wanted().then(|| door::enter(self.host.home(), &is_wanted));
+        let door =
+            is_wanted().then(|| door::enter(self.host.home(), self.host.version(), &is_wanted));
         if let Some(cancelled) = cancelled() {
             return Err(cancelled);
         }
@@ -679,7 +680,7 @@ impl Call<'_> {
             with["by"] = json!(CALLER.get().map_or(TERMINAL, String::as_str));
         }
         let news = Cell::new(Instant::now());
-        let answer = door::ask(door?, what, with, &|| {
+        let answer = door::ask(door?, self.host.version(), what, with, &|| {
             if news.get().elapsed() >= NEWS_EVERY {
                 news.set(Instant::now());
                 (self.progress)(WORKING);

@@ -15,8 +15,7 @@ use crate::auto_update;
 use crate::engine::{AppInfo, Done, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
-    self, aside_path, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic,
-    write_temp,
+    self, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic, write_temp,
 };
 use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
@@ -714,7 +713,8 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
                 HookState::Foreign => foreign.push(hook_path.clone()),
             }
         }
-        files.extend([temp_path(&hook_path), aside_path(&hook_path)]);
+        files.push(temp_path(&hook_path));
+        files.extend(files::asides(&hook_path));
     }
     let program_path = home.join(PROGRAM_FILE);
     let record_path = home.join(record::FILE);
@@ -733,11 +733,9 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     let ai_folder = home.join(AI_FOLDER);
     files.extend(AI_FILES.map(|name| ai_folder.join(name)));
     files.extend([temp_path(&program_path), temp_path(&record_path)]);
-    let mut last_files = vec![
-        record_path.clone(),
-        aside_path(&program_path),
-        program_path.clone(),
-    ];
+    let mut last_files = vec![record_path.clone()];
+    last_files.extend(files::asides(&program_path));
+    last_files.push(program_path.clone());
     let mut folders = Vec::new();
     for list in [&mut files, &mut last_files] {
         list.retain(|path| path.symlink_metadata().is_ok());
@@ -1014,7 +1012,7 @@ fn checked_app(options: &Options, path: PathBuf) -> Result<AppInfo, Failure> {
     if let Some(record) = Record::read(&options.home)
         && record.app_version.is_some()
         && platform::same_path(&record.app, &path)
-        && platform::is_unchanged_image(&path, &options.home.join(record::FILE))
+        && platform::is_unchanged_image(&path, &record.links)
     {
         return Ok(AppInfo {
             path,
