@@ -1,6 +1,7 @@
 import { Refusal, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { MODRANTH } from './consent.ts'
+import { ensureInTime } from './guards.ts'
 
 export interface Feature {
   id: string
@@ -26,6 +27,7 @@ export const featureHands = (app: App, features: Features): Record<string, Hand>
     if (typeof on !== 'boolean') throw new Refusal('BAD_REQUEST', '"on" is true or false.')
     if (!features.list().some((feature) => feature.id === id)) throw new Refusal('NOT_FOUND', `Modranth has no feature "${id}".`)
     await app.consent.allow({ id: MODRANTH, name: 'Modranth' })
+    ensureInTime(args)
     return { on, ...features.set(id, on) }
   },
 })

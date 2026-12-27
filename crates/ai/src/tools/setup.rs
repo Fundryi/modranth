@@ -10,11 +10,57 @@ use crate::Trouble;
 
 const PAUSE: Duration = Duration::from_millis(500);
 const TEST_IT: &str = "Start it with launch_and_watch.";
-const UPDATE_THE_MODS: &str = "Now manage_mods update_all=true with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
+const JAVA_AGAIN: &str = "Call manage_instance with do=install_java again, it goes on where it is.";
+const UPDATE_THE_MODS: &str = "Now show manage_mods update_all=true only_mods=true, look at blocked, repeat it with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
+
+fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
+    let used: &[&str] = match what {
+        "create" => &["name", "minecraft", "loader", "loader_version", "memory"],
+        "install_modpack" => &["project", "version", "name", "memory"],
+        "copy" => &["instance", "name", "memory"],
+        "edit" => &[
+            "instance",
+            "name",
+            "memory",
+            "minecraft",
+            "loader",
+            "loader_version",
+        ],
+        "update_modpack" => &["instance", "version"],
+        "backup_world" => &["instance", "world"],
+        _ => &["instance"],
+    };
+    let shows_first = ["edit", "update_modpack"].contains(&what);
+    let unused: Vec<&str> = call
+        .inputs
+        .iter()
+        .filter(|(name, value)| match name.as_str() {
+            "do" => false,
+            "apply" => !shows_first && **value == json!(false),
+            name => {
+                !used.contains(&name) && value.as_str().is_none_or(|text| !text.trim().is_empty())
+            }
+        })
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if unused.is_empty() {
+        return Ok(());
+    }
+    let mut message = format!(
+        "do={what} does not use {}, so nothing was done. It takes {}.",
+        unused.join(", "),
+        used.join(", ")
+    );
+    if unused.contains(&"apply") {
+        message.push_str(" It has no preview and acts at once.");
+    }
+    Err(bad(message))
+}
 
 pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
     let begin = Instant::now();
     let what = call.text("do").unwrap_or_default();
+    refuse_unused(call, what)?;
     let needed = |name: &str| {
         call.text(name)
             .ok_or_else(|| bad(format!("do={what} needs \"{name}\".")))
@@ -26,6 +72,7 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
                 "minecraft": needed("minecraft").map_err(|trouble| with_versions(call, trouble, &Value::Null))?,
                 "loader": call.text("loader").unwrap_or("vanilla"),
                 "loaderVersion": call.text("loader_version"),
+                "memory": call.number("memory"),
             });
             make(call, begin, "create", with)
         }
@@ -34,11 +81,16 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
                 "project": needed("project")?,
                 "version": call.text("version"),
                 "name": call.text("name"),
+                "memory": call.number("memory"),
             });
             make(call, begin, "pack", with)
         }
         "copy" => {
-            let with = json!({"id": call.instance()?["id"], "name": call.text("name")});
+            let with = json!({
+                "id": call.instance()?["id"],
+                "name": call.text("name"),
+                "memory": call.number("memory"),
+            });
             make(call, begin, "copy", with)
         }
         "edit" => edit(call, begin, wanted(call)?),
@@ -53,8 +105,13 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
             let mut answer = call
                 .ask_in_time(begin, "repair", with)?
                 .ok_or_else(too_late)?;
+            if let Some(answer) = still_copying(&answer) {
+                return Ok(answer);
+            }
             instance["state"] = answer["state"].take();
-            until_done(call, begin, &instance, TEST_IT)
+            let mut done = until_done(call, begin, &instance, TEST_IT)?;
+            add_copy(&mut done, &answer);
+            Ok(done)
         }
         "install_java" => install_java(call, begin),
         _ => until_done(call, begin, &call.instance()?, TEST_IT),
@@ -105,16 +162,20 @@ fn until_done(
     }
     let name = text(instance, "name");
     let (state, say, next) = match text(&job, "state") {
-        "ready" => ("ready", format!("\"{name}\" is ready."), next),
+        "ready" => ("ready", format!("\"{name}\" is ready."), next.to_owned()),
         "failed" => (
             "failed",
             format!("The app could not finish \"{name}\"."),
-            "Tell the user the reason. do=repair tries it again.",
+            "Tell the user the reason. do=repair tries a failed installation again.".to_owned(),
         ),
         _ => (
             "working",
             format!("The app still works at \"{name}\"."),
-            "Call manage_instance with do=wait and this id.",
+            if next == TEST_IT {
+                "Call manage_instance with do=wait and this id.".to_owned()
+            } else {
+                format!("Call manage_instance with do=wait and this id. When it is ready: {next}")
+            },
         ),
     };
     Ok(Answer {
@@ -129,6 +190,29 @@ fn until_done(
             "next": next,
         }),
     })
+}
+
+fn still_copying(answer: &Value) -> Option<Answer> {
+    (answer["state"] == "working" && answer["applied"] == false).then(|| Answer {
+        say: format!(
+            "First the app copies the instance, as \"{}\". That goes on, and nothing is changed yet.",
+            text(answer, "copy")
+        ),
+        data: json!({
+            "state": "working",
+            "copy": answer["copy"],
+            "next": "Call manage_instance again with the same inputs, it goes on where it is.",
+        }),
+    })
+}
+
+fn add_copy(done: &mut Answer, answer: &Value) {
+    if let Some(copy) = answer["copy"].as_str() {
+        done.say.push_str(&format!(
+            " The way back is the instance \"{copy}\", as it was before."
+        ));
+        done.data["copy"] = json!(copy);
+    }
 }
 
 fn too_late() -> Trouble {
@@ -191,7 +275,6 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     let new_version = ["minecraft", "loader", "loaderVersion"]
         .iter()
         .any(|name| set.get(name).is_some());
-    let new_pack = set.get("pack").is_some();
     let instance = call.instance()?;
     let pack = Pack::of(&instance);
     if let Some(memory) = set["memory"].as_u64() {
@@ -209,8 +292,18 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     let mut answer = call
         .ask_in_time(begin, "edit", with)?
         .ok_or_else(too_late)?;
+    if let Some(answer) = still_copying(&answer) {
+        return Ok(answer);
+    }
     let changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
+    let has_changed = |what: &[&str]| {
+        changes
+            .iter()
+            .any(|change| what.contains(&text(change, "what")))
+    };
+    let gets_version = has_changed(&["minecraft", "loader", "loaderVersion"]);
+    let gets_pack = has_changed(&["pack"]);
     let mods = list(&mut answer, "mods");
     let applied = answer["applied"] == true;
     let which = |fits: Value| -> Vec<Value> {
@@ -234,42 +327,60 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     if new_version && changes.is_empty() && !blocked.is_empty() && pack == Pack::None {
         say = with_versions(call, bad(say), &instance).message;
     }
-    if applied && (new_version || new_pack) {
+    if applied && (gets_version || gets_pack) {
         let mut edited = instance;
         edited["state"] = answer["state"].take();
         if let Some(name) = set["name"].as_str() {
             edited["name"] = json!(name);
         }
-        let done = until_done(
+        let mut done = until_done(
             call,
             begin,
             &edited,
-            if new_version {
+            if gets_version {
                 UPDATE_THE_MODS
             } else {
                 TEST_IT
             },
         )?;
+        add_copy(&mut done, &answer);
         say = format!("{say} {}", done.say);
         data = done.data;
     } else {
         let changelog = format!(
-            "Nothing is changed yet. What is new: search_modrinth version={0}. First make a copy with do=copy, it keeps settings and worlds; do=backup_world saves only a world. Then do=update_modpack version={0} apply=true.",
-            changes.first().map_or("", |pack| text(pack, "version"))
+            "Nothing is changed yet. What is new: search_modrinth version={0}. An update can replace settings, the server list and worlds. So do=update_modpack version={0} apply=true first makes a complete copy, \"{1} (before update)\", which is the way back. Only when that is done it updates.",
+            changes.first().map_or("", |pack| text(pack, "version")),
+            text(&instance, "name")
+        );
+        let stays = if new_version && !gets_version && !blocked.is_empty() {
+            match pack {
+                Pack::Updates => {
+                    "Minecraft and the loader stay as they are, see blocked. Look for a newer version of the modpack: manage_instance do=update_modpack."
+                }
+                Pack::Fixed => {
+                    "Minecraft and the loader stay as they are, see blocked. Only the user can bring in a newer version of this modpack."
+                }
+                Pack::None => "Minecraft and the loader stay as they are, see blocked.",
+            }
+        } else {
+            ""
+        };
+        let only_these = format!(
+            "{stays} {}",
+            if applied {
+                "Only the listed changes were made, so do not update the mods for another version."
+            } else {
+                "Nothing is changed yet. With apply=true only the listed changes are made."
+            }
         );
         data["next"] = json!(match (changes.is_empty(), applied) {
-            (true, _) if new_version && pack == Pack::Updates => {
-                "Look for a newer version of the modpack: manage_instance do=update_modpack."
-            }
-            (true, _) if new_version && pack == Pack::Fixed => {
-                "Only the user can bring in a newer version of this modpack."
-            }
-            (true, _) => "",
+            (true, _) => stays,
+            _ if !stays.is_empty() => &only_these,
             (_, true) => TEST_IT,
-            (_, false) if new_version => {
+            (_, false) if gets_version => {
                 "Nothing is changed yet. Better make a copy with do=copy and edit the copy: this instance and its worlds stay safe. Then the same with apply=true."
             }
-            (_, false) if new_pack => &changelog,
+            (_, false) if gets_pack => &changelog,
             (_, false) => {
                 "Nothing is changed yet. Call manage_instance again with the same inputs and apply=true."
             }
@@ -292,6 +403,17 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
 fn backup_world(call: &Call, begin: Instant, world: &str) -> Result<Answer, Trouble> {
     let with = json!({"id": call.instance()?["id"], "world": world});
     Ok(match call.ask_in_time(begin, "backupWorld", with)? {
+        Some(mut made) if made["lacks"].is_array() => Answer {
+            say: format!(
+                "The app made a backup of \"{world}\", but it is not complete: links to other places are left out."
+            ),
+            data: json!({
+                "state": "incomplete",
+                "bytes": made["size"],
+                "left_out": list(&mut made, "lacks"),
+                "next": "This world is not safe yet. Tell the user to copy its folder, with what the links lead to, before anything changes it.",
+            }),
+        },
         Some(made) => Answer {
             say: format!(
                 "The app made a backup of \"{world}\". It is in the folder backups of the instance."
@@ -299,7 +421,7 @@ fn backup_world(call: &Call, begin: Instant, world: &str) -> Result<Answer, Trou
             data: json!({"bytes": made["size"]}),
         },
         None => Answer {
-            say: "The app still makes the backup.".to_owned(),
+            say: "The app is not done with the backup yet.".to_owned(),
             data: json!({
                 "state": "working",
                 "next": "Call manage_instance with the same inputs again, it goes on where it is.",
@@ -313,13 +435,17 @@ fn install_java(call: &Call, begin: Instant) -> Result<Answer, Trouble> {
     let with = json!({"id": instance["id"], "install": true});
     let Some(mut data) = call.ask_in_time(begin, "java", with)? else {
         return Ok(Answer {
-            say: "The app still loads Java.".to_owned(),
-            data: json!({
-                "state": "working",
-                "next": "Call manage_instance with do=install_java again, it goes on where it is.",
-            }),
+            say: "The app did not answer in time, so it is not known whether it loads Java."
+                .to_owned(),
+            data: json!({"state": "unknown", "next": JAVA_AGAIN}),
         });
     };
+    if data["loading"] == true {
+        return Ok(Answer {
+            say: "The app still loads Java.".to_owned(),
+            data: json!({"state": "working", "next": JAVA_AGAIN}),
+        });
+    }
     let is_there = data["installed"] == true;
     let needs = data["needs"].to_string().replace('"', "");
     data["next"] = json!(if is_there {

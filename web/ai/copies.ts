@@ -1,0 +1,178 @@
+import { Refusal, type Args } from './api.ts'
+import { keep, MODULE, readStored, sleep, type App } from './app.ts'
+import { refusalOf } from './commands.ts'
+import { ensureStill, list, listInside } from './files.ts'
+import { holdWhile } from './guards.ts'
+import { readInstance, readItems, type AppInstance } from './instances.ts'
+import { instanceOf, untilDone, type Job } from './jobs.ts'
+import { mark } from './kept.ts'
+
+interface Copy {
+  id: string
+  source: string | null
+  name: string
+  job: string | null
+  memory: number | null
+  state: string | null
+  why: string | null
+}
+
+interface Seen {
+  state: string
+  files: string[]
+  links: string[]
+}
+
+export interface Copies {
+  begin(source: AppInstance, name: string, memory: number | null, args: Args): Promise<Job>
+  giveMemory(id: string, name: string, job: Job, memory: number): void
+  isGoingOn(id: string): boolean
+  tellWhy(id: string): string | null
+  awaitCopyOf(source: string, args: Args): Promise<string | null>
+  saveBefore(source: AppInstance, args: Args): Promise<{ name: string; isDone: boolean }>
+}
+
+export const LONGEST_NAME = 100
+const COPIES = 'kept.copies'
+const FIRST = ['saves', 'config']
+const NOT_NEEDED = ['logs', 'crash-reports', 'backups']
+const APPS_OWN = /^(?:mods|resourcepacks|shaderpacks|datapacks)\/[^/]+\.(?:jar|zip)(?:\.disabled)?$/i
+const LOOK_MS = 1000
+const LONGEST_WAIT_MS = 100 * 1000
+const MOST_NAMED = 5
+
+const listed = (paths: string[]) => paths.slice(0, MOST_NAMED).join(', ') + (paths.length > MOST_NAMED ? ` and ${paths.length - MOST_NAMED} more` : '')
+const plain = (path: string) => path.replace(/\.disabled$/i, '')
+
+async function lookAt(app: App, instance: AppInstance): Promise<Seen> {
+  const { id, name, game_version: minecraft, loader, loader_version: version, link, memory, last_played: played } = instance
+  const items = await readItems(app, instance)
+  const top = await list(app, id, '')
+  const folders = top.filter((one) => one.type === 'directory' && !NOT_NEEDED.includes(one.name)).map((one) => one.name)
+  const inside = await listInside(app, id, folders.sort((a, b) => Number(FIRST.includes(b)) - Number(FIRST.includes(a)) || a.localeCompare(b)))
+  const own = [...top.flatMap((one) => (one.type === 'directory' ? [] : [{ ...one, path: one.name }])), ...inside].sort((a, b) => a.path.localeCompare(b.path))
+  const others = own.filter(({ path }) => !APPS_OWN.test(path))
+  return {
+    state: mark([name, minecraft, loader, version, link, memory, played, items.map((item) => `${item.file_path} ${item.version?.id}`).sort(), own.map(({ path, size, modified }) => [path, size, modified])]),
+    files: [...items.flatMap((item) => (item.fromPack ? [] : [plain(item.file_path)])), ...others.map(({ path }) => path)],
+    links: others.flatMap(({ path, type }) => (type === 'file' ? [] : [path])),
+  }
+}
+
+export function keepCopies(app: App): Copies {
+  const going = new Map<string, Promise<void>>()
+  const read = (): Copy[] => {
+    const all = readStored<Copy[]>(app.store, MODULE, COPIES)
+    return Array.isArray(all) ? all : []
+  }
+  const save = (id: string, copy: Copy | null) => {
+    const all = [...read().filter((one) => one.id !== id), ...(copy ? [copy] : [])]
+    return keep(app.store, MODULE, COPIES, all.length ? all : null)
+  }
+
+  const isReady = () => {
+    try {
+      return !!app.api()
+    } catch {
+      return false
+    }
+  }
+
+  const isThere = (id: string) => readInstance(app, { id }).then((found) => found, () => null)
+
+  const finish = async ({ id, source, job, memory, state: kept }: Copy, seen?: Seen): Promise<string | null> => {
+    while (!isReady()) await sleep(app.win, LOOK_MS)
+    const { state, why } = await untilDone(app, { job_id: job ?? '' }, Infinity, true)
+    const made = await isThere(id)
+    if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
+    const withoutMemory = await app.alone(id, async () => {
+      const now = await readInstance(app, { id })
+      if (memory && !now.memory) await app.call('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } })
+    }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
+    const original = seen || !source ? null : await isThere(source)
+    const wanted = seen ?? (original && (await lookAt(app, original)))
+    if (!wanted) return withoutMemory
+    const files = new Set((await lookAt(app, made)).files)
+    const lacks = wanted.files.filter((path) => !files.has(path))
+    return lacks.length ? `The copy is not complete, the app left out: ${listed(lacks)}.` : withoutMemory
+  }
+
+  const follow = (copy: Copy, seen?: Seen) => {
+    const work = finish(copy, seen)
+      .catch((e) => `It is not known whether the copy is complete: ${refusalOf(e).message}`)
+      .then((why) => {
+        going.delete(copy.id)
+        save(copy.id, why || copy.state ? { ...copy, job: null, memory: null, why } : null)
+      })
+    going.set(copy.id, work)
+    if (copy.source) holdWhile(copy.source, work)
+    return work
+  }
+
+  const make = async (source: AppInstance, name: string, memory: number | null, args: Args, seen: Seen, isKept: boolean) => {
+    await ensureStill(app, source, args)
+    const copyWith = (icon: { path: null; config: null } | null) => app.call<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } })
+    const job = await copyWith(null).catch((e) => {
+      if (!/instance icon/i.test(refusalOf(e).message)) throw e
+      return copyWith({ path: null, config: null })
+    })
+    const id = instanceOf(job)
+    if (!id) {
+      holdWhile(source.id, untilDone(app, job, Infinity, true))
+      return { job, work: null, id }
+    }
+    const copy: Copy = { id, source: source.id, name, job: job.job_id, memory: memory ?? source.memory?.maximum ?? null, state: isKept ? seen.state : null, why: null }
+    if (isKept) for (const old of read()) if (old.source === source.id && old.state) save(old.id, null)
+    save(id, copy)
+    return { job, id, work: follow(copy, seen) }
+  }
+
+  const waitFor = (work: Promise<void>, { until }: Args) => Promise.race([work, sleep(app.win, typeof until === 'number' ? Math.min(Math.max(until - Date.now(), 0), LONGEST_WAIT_MS) : LONGEST_WAIT_MS)])
+
+  for (const copy of read()) if (copy.job) void follow(copy)
+
+  return {
+    begin: async (source, name, memory, args) => (await make(source, name, memory, args, await lookAt(app, source), false)).job,
+    giveMemory(id, name, job, memory) {
+      const made: Copy = { id, source: null, name, job: job.job_id, memory, state: null, why: null }
+      save(id, made)
+      void follow(made)
+    },
+    isGoingOn: (id) => going.has(id),
+    tellWhy(id) {
+      const copy = read().find((one) => one.id === id)
+      if (copy?.why && !copy.state) save(id, null)
+      return copy?.why ?? null
+    },
+    async awaitCopyOf(source, args) {
+      const copy = read().find((one) => one.source === source && going.has(one.id))
+      const work = copy && going.get(copy.id)
+      if (!work) return null
+      await waitFor(work, args)
+      return going.has(copy.id) ? copy.name : null
+    },
+    async saveBefore(source, args) {
+      const seen = await lookAt(app, source)
+      if (seen.links.length) throw new Refusal('REFUSED', `Before this the app copies the whole instance, and it leaves out links to other places: ${listed(seen.links)}. So there would be no way back, and nothing was changed. Only the user can do this, in the app.`)
+      const known = read().find((one) => one.source === source.id && one.state === seen.state && !one.job)
+      const made = known && (await isThere(known.id))
+      if (known && made?.install_stage === 'installed' && !made.last_played) {
+        const left = new Set((await lookAt(app, made)).files)
+        if (known.why) throw new Refusal('APP_ERROR', `${known.why} So there would be no way back, and nothing was changed.`)
+        if (seen.files.every((path) => left.has(path))) return { name: known.name, isDone: true }
+      }
+      const names = new Set((await app.call<AppInstance[]>('instances')).map((one) => one.name.trim().toLowerCase()))
+      const nameWith = (end: string) => `${source.name.slice(0, LONGEST_NAME - end.length)}${end}`
+      let name = nameWith(' (before update)')
+      for (let i = 2; names.has(name.toLowerCase()); i++) name = nameWith(` (before update ${i})`)
+      const { id, work } = await make(source, name, null, args, seen, true)
+      if (!id || !work) throw new Refusal('APP_ERROR', 'The app did not say which copy it made, so nothing was changed.')
+      await waitFor(work, args)
+      if (going.has(id)) return { name, isDone: false }
+      const why = read().find((one) => one.id === id)?.why
+      if (why) throw new Refusal('APP_ERROR', `The copy "${name}" did not work, so nothing was changed. ${why}`)
+      if ((await lookAt(app, await readInstance(app, { id: source.id }))).state !== seen.state) throw new Refusal('NOT_READY', `"${source.name}" was changed while the app copied it, so nothing was updated. Try again.`)
+      return { name, isDone: true }
+    },
+  }
+}

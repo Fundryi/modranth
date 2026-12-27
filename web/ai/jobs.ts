@@ -66,7 +66,7 @@ export async function newestJob(app: App, id: string): Promise<Job | undefined> 
   return [...(mine ? [mine] : []), ...others].sort((a, b) => Date.parse(b.created) - Date.parse(a.created))[0]
 }
 
-export async function untilDone(app: App, { job_id: id }: Job, ms: number, evenPaused = false): Promise<JobState> {
+export async function untilDone(app: App, { job_id: id }: Pick<Job, 'job_id'>, ms: number, evenPaused = false): Promise<JobState> {
   const until = Date.now() + ms
   for (;;) {
     const now = await findJob(app, id)

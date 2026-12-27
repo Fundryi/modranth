@@ -11,6 +11,8 @@ import { withoutJoined, withoutServer } from './servers.ts'
 
 interface Run {
   uuid: string | null
+  by: unknown
+  place: string
   at: string
   failed: { why: Refusal; log: boolean; after: number } | null
   closed: boolean
@@ -22,9 +24,11 @@ const LONGEST_WAIT_S = 20
 const LAST_LINE_LOOKS = 5
 const FAILED_LINES = 12
 const KNOWN_CHARS = 256 * 1024
+const NEVER_BEGAN = ['SIGNED_OUT', 'CHANGED']
 const LAST_LINE = /# Process exited with status: /
 const RAW_LINES = /\s*Last output:\r?\n/
 
+const placeOf = ({ world, server }: Args) => JSON.stringify([world || null, server || null])
 const secondsNow = () => Math.floor(Date.now() / 1000)
 
 export function gameHands(app: App): Record<string, Hand> {
@@ -64,8 +68,8 @@ export function gameHands(app: App): Record<string, Hand> {
     return { why: new Refusal(code, [head, ...lines].join('\n')), log, after: secondsNow() + 1 }
   }
 
-  const begin = (id: string, play: Play): { run: Run; started: Promise<void> } => {
-    const run: Run = { uuid: null, at: new Date().toISOString(), failed: null, closed: false }
+  const begin = (id: string, play: Play, args: Args): { run: Run; started: Promise<void> } => {
+    const run: Run = { uuid: null, by: args.by, place: placeOf(args), at: new Date().toISOString(), failed: null, closed: false }
     const since = secondsNow()
     runs.set(id, run)
     keepAddress(id, play)
@@ -90,11 +94,18 @@ export function gameHands(app: App): Record<string, Hand> {
     return instance
   }
 
+  const isOnItsWay = (id: string, args: Args): boolean => {
+    if (!app.starting.has(id)) return false
+    if (runs.get(id)?.place !== placeOf(args)) throw new Refusal('NOT_READY', 'The game is starting already, but not into this world or server. Nothing else was started. Watch it with go_on=true, or ask the user to close it first.')
+    return true
+  }
+
   return {
     async start(args) {
       const id = textOf(args, 'id')
+      if (isOnItsWay(id, args)) return { started: true }
       const instance = await app.alone(id, async () => {
-        if (app.starting.has(id)) return null
+        if (isOnItsWay(id, args)) return null
         const ready = await readReady(args)
         await readPlay(app, ready, args)
         return ready
@@ -102,18 +113,17 @@ export function gameHands(app: App): Record<string, Hand> {
       if (!instance) return { started: true }
       await app.consent.allow(instance)
       return app.alone(id, async () => {
-        if (app.starting.has(id)) return { started: true }
+        if (isOnItsWay(id, args)) return { started: true }
         const { run, started } = await app.alone(OPTIONS_QUEUE, async () => {
           ensureInTime(args)
-          return begin(id, await readPlay(app, await readReady(args), args))
+          const play = await readPlay(app, await readReady(args), args)
+          ensureInTime(args)
+          return begin(id, play, args)
         })
         await Promise.race([started, sleep(app.win, STARTING_MS)])
         if (!run.failed) return { started: true }
         const { why, log } = run.failed
-        if (['SIGNED_OUT', 'CHANGED'].includes(why.code)) {
-          runs.delete(id)
-          throw why
-        }
+        if (NEVER_BEGAN.includes(why.code)) throw why
         return { started: false, why: why.message, log }
       })
     },
@@ -138,6 +148,7 @@ export function gameHands(app: App): Record<string, Hand> {
           await sleep(app.win, LOOK_MS)
           continue
         }
+        if (!process && run?.failed && NEVER_BEGAN.includes(run.failed.why.code)) throw run.failed.why
         if (!process && run?.failed) return { state: 'ended', from, lines: run.failed.why.message.split(/\r?\n/), at, log: run.failed.log }
         let seen = await look(id, from)
         if (!process) {
@@ -152,14 +163,17 @@ export function gameHands(app: App): Record<string, Hand> {
     async stop(args) {
       const { id, name } = await readInstance(app, args)
       if (app.starting.has(id)) throw new Refusal('NOT_READY', `"${name}" is still starting. Try again in a moment.`)
-      const uuid = runs.get(id)?.uuid
+      const { uuid, by } = runs.get(id) ?? {}
       const isOpen = async () => (await processesOf(id)).some((process) => process.uuid === uuid)
       if (!uuid || (!(await isOpen()) && (await processesOf(id)).length)) throw new Refusal('REFUSED', `The game in "${name}" was not started by an AI, so only the user can close it.`)
       if (!(await isOpen())) return { stopped: true }
+      if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in "${name}", so only that one or the user can close it.`)
       await app.consent.allow({ id, name })
       return app.alone(id, async () => {
-        ensureInTime(args)
-        if (await isOpen()) await app.call('kill', { uuid })
+        if (await isOpen()) {
+          ensureInTime(args)
+          await app.call('kill', { uuid })
+        }
         for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
         if (await isOpen()) throw new Refusal('APP_ERROR', `The game in "${name}" did not close.`)
         return { stopped: true }
