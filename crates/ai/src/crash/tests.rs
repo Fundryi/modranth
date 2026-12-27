@@ -781,6 +781,26 @@ fn jar(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 #[test]
+fn a_version_the_app_replaced_is_never_asked_for() {
+    let said = FABRIC_MISSING
+        .replace("version 0.5.3 or later", "version {IPV4_ADDRESS} or later")
+        .replace("version 3.2.0 or later", "version {IPV4_ADDRESS} or later");
+    let found = explained(vec![launcher(&said, "exit code: 1")]);
+    assert!(!found.causes.is_empty());
+    for cause in &found.causes {
+        assert!(!cause.fix.contains("ADDRESS") && !cause.fix.contains("hidden"));
+        assert!(!cause.what.contains("ADDRESS"));
+        assert!(cause.needs.iter().all(|need| need.version.is_none()));
+    }
+    assert!(
+        found
+            .causes
+            .iter()
+            .any(|cause| cause.what.contains("hidden by the app"))
+    );
+}
+
+#[test]
 #[ignore = "reads the folder of logs named in MODRANTH_CRASH_LOGS and writes what it found beside them"]
 fn measure() {
     let folder = std::env::var("MODRANTH_CRASH_LOGS").expect("MODRANTH_CRASH_LOGS");

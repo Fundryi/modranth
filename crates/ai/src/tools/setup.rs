@@ -1,5 +1,5 @@
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -58,7 +58,6 @@ fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
 }
 
 pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
-    let begin = Instant::now();
     let what = call.text("do").unwrap_or_default();
     refuse_unused(call, what)?;
     let needed = |name: &str| {
@@ -74,7 +73,7 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
                 "loaderVersion": call.text("loader_version"),
                 "memory": call.number("memory"),
             });
-            make(call, begin, "create", with)
+            make(call, "create", with)
         }
         "install_modpack" => {
             let with = json!({
@@ -83,7 +82,7 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
                 "name": call.text("name"),
                 "memory": call.number("memory"),
             });
-            make(call, begin, "pack", with)
+            make(call, "pack", with)
         }
         "copy" => {
             let with = json!({
@@ -91,43 +90,41 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
                 "name": call.text("name"),
                 "memory": call.number("memory"),
             });
-            make(call, begin, "copy", with)
+            make(call, "copy", with)
         }
-        "edit" => edit(call, begin, wanted(call)?),
+        "edit" => edit(call, wanted(call)?),
         "update_modpack" => {
             let set = json!({"pack": call.text("version").unwrap_or("newest")});
-            edit(call, begin, set)
+            edit(call, set)
         }
-        "backup_world" => backup_world(call, begin, needed("world")?),
+        "backup_world" => backup_world(call, needed("world")?),
         "repair" => {
             let mut instance = call.instance()?;
             let with = json!({"id": instance["id"]});
-            let mut answer = call
-                .ask_in_time(begin, "repair", with)?
-                .ok_or_else(too_late)?;
-            if let Some(answer) = still_copying(&answer) {
+            let mut answer = call.ask_in_time("repair", with)?.ok_or_else(too_late)?;
+            if let Some(answer) = still_copying(&answer, "manage_instance") {
                 return Ok(answer);
             }
             instance["state"] = answer["state"].take();
-            let mut done = until_done(call, begin, &instance, TEST_IT)?;
+            let mut done = until_done(call, &instance, TEST_IT)?;
             add_copy(&mut done, &answer);
             Ok(done)
         }
-        "install_java" => install_java(call, begin),
-        _ => until_done(call, begin, &call.instance()?, TEST_IT),
+        "install_java" => install_java(call),
+        _ => until_done(call, &call.instance()?, TEST_IT),
     }
 }
 
-fn make(call: &Call, begin: Instant, what: &str, mut with: Value) -> Result<Answer, Trouble> {
+fn make(call: &Call, what: &str, mut with: Value) -> Result<Answer, Trouble> {
     drop_empty(&mut with);
-    let made = call.ask_in_time(begin, what, with).map_err(|trouble| {
-        match (what, trouble.code.as_str()) {
-            ("create", "NOT_FOUND") => with_versions(call, trouble, &Value::Null),
-            _ => trouble,
-        }
-    })?;
+    let made =
+        call.ask_in_time(what, with)
+            .map_err(|trouble| match (what, trouble.code.as_str()) {
+                ("create", "NOT_FOUND") => with_versions(call, trouble, &Value::Null),
+                _ => trouble,
+            })?;
     match made {
-        Some(made) => until_done(call, begin, &made, TEST_IT),
+        Some(made) => until_done(call, &made, TEST_IT),
         None => Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -138,15 +135,10 @@ fn make(call: &Call, begin: Instant, what: &str, mut with: Value) -> Result<Answ
     }
 }
 
-fn until_done(
-    call: &Call,
-    begin: Instant,
-    instance: &Value,
-    next: &str,
-) -> Result<Answer, Trouble> {
+fn until_done(call: &Call, instance: &Value, next: &str) -> Result<Answer, Trouble> {
     let mut job = json!({"state": instance["state"]});
     while !["ready", "failed"].contains(&text(&job, "state")) {
-        let left = ANSWER_LIMIT.saturating_sub(begin.elapsed());
+        let left = ANSWER_LIMIT.saturating_sub(call.begin.elapsed());
         if left.is_zero() || (call.is_cancelled)() {
             break;
         }
@@ -192,16 +184,17 @@ fn until_done(
     })
 }
 
-fn still_copying(answer: &Value) -> Option<Answer> {
+pub fn still_copying(answer: &Value, tool: &str) -> Option<Answer> {
     (answer["state"] == "working" && answer["applied"] == false).then(|| Answer {
         say: format!(
-            "First the app copies the instance, as \"{}\". That goes on, and nothing is changed yet.",
+            "First the app copies the instance, as \"{}\". That goes on, and the instance stays as it is until then.",
             text(answer, "copy")
         ),
         data: json!({
             "state": "working",
             "copy": answer["copy"],
-            "next": "Call manage_instance again with the same inputs, it goes on where it is.",
+            "changes": answer["changes"],
+            "next": format!("Call {tool} again with the same inputs, it goes on where it is."),
         }),
     })
 }
@@ -271,7 +264,7 @@ fn wanted(call: &Call) -> Result<Value, Trouble> {
     Ok(set)
 }
 
-fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
+fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
     let new_version = ["minecraft", "loader", "loaderVersion"]
         .iter()
         .any(|name| set.get(name).is_some());
@@ -289,10 +282,8 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         }
     }
     let with = json!({"id": instance["id"], "set": set, "apply": call.flag("apply")});
-    let mut answer = call
-        .ask_in_time(begin, "edit", with)?
-        .ok_or_else(too_late)?;
-    if let Some(answer) = still_copying(&answer) {
+    let mut answer = call.ask_in_time("edit", with)?.ok_or_else(too_late)?;
+    if let Some(answer) = still_copying(&answer, "manage_instance") {
         return Ok(answer);
     }
     let changes = list(&mut answer, "changes");
@@ -335,7 +326,6 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
         }
         let mut done = until_done(
             call,
-            begin,
             &edited,
             if gets_version {
                 UPDATE_THE_MODS
@@ -400,9 +390,9 @@ fn edit(call: &Call, begin: Instant, set: Value) -> Result<Answer, Trouble> {
     Ok(Answer { say, data })
 }
 
-fn backup_world(call: &Call, begin: Instant, world: &str) -> Result<Answer, Trouble> {
+fn backup_world(call: &Call, world: &str) -> Result<Answer, Trouble> {
     let with = json!({"id": call.instance()?["id"], "world": world});
-    Ok(match call.ask_in_time(begin, "backupWorld", with)? {
+    Ok(match call.ask_in_time("backupWorld", with)? {
         Some(mut made) if made["lacks"].is_array() => Answer {
             say: format!(
                 "The app made a backup of \"{world}\", but it is not complete: links to other places are left out."
@@ -430,10 +420,10 @@ fn backup_world(call: &Call, begin: Instant, world: &str) -> Result<Answer, Trou
     })
 }
 
-fn install_java(call: &Call, begin: Instant) -> Result<Answer, Trouble> {
+fn install_java(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
     let with = json!({"id": instance["id"], "install": true});
-    let Some(mut data) = call.ask_in_time(begin, "java", with)? else {
+    let Some(mut data) = call.ask_in_time("java", with)? else {
         return Ok(Answer {
             say: "The app did not answer in time, so it is not known whether it loads Java."
                 .to_owned(),

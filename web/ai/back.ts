@@ -1,12 +1,13 @@
 import { loadVersions, type Version } from '../modules/shared/content.ts'
 import { changes as switches, withoutSearch } from '../modules/shared/crash-search.ts'
 import { has, loadNeeds } from '../modules/shared/needs.ts'
-import { Refusal, type Hand } from './api.ts'
+import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
+import { stillCopying, type Copies } from './copies.ts'
 import { changeOptions, changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, PACK, readText, settleFiles } from './files.ts'
-import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy, sharesWithOthers, sharingOptions, type Do } from './guards.ts'
+import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy, sharesWithOthers, sharingOptions, timeLeft, type Do } from './guards.ts'
 import { changeFrozen, FROZEN, isFrozenByUs, isLockedIn, readFrozen } from './freeze.ts'
 import { nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, installingIds, untilDone, type Job } from './jobs.ts'
@@ -125,28 +126,29 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
   return key.startsWith(PACK) ? readPackMark(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
-function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<unknown> {
-  if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
+function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep, args: Args): Promise<unknown> {
+  if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key], args)
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was))
   if (key === GAME_OPTIONS) {
     return app.alone(OPTIONS_QUEUE, async () => {
       const late = (await planOptions(app, instance)).steps[0]
       if (!late || mark(late.now) !== mark(now)) throw new Refusal('REFUSED', USERS)
-      if (late.isWhole) await changeText(app, instance, OPTIONS, late.now as string | null, late.was as string | null)
-      else if (late.was !== null) await changeOptions(app, instance, late.now as string | null, late.was as string)
+      if (late.isWhole) await changeText(app, instance, OPTIONS, late.now as string | null, late.was as string | null, args)
+      else if (late.was !== null) await changeOptions(app, instance, late.now as string | null, late.was as string, args)
       else {
+        ensureInTime(args)
         await app.call('removeFile', { instanceId: instance.id, path: OPTIONS, recursive: false })
         writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, instance.id)).filter(([name]) => !name.startsWith(OPTION))))
       }
     })
   }
-  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
+  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
 }
 
 const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.startsWith(OPTION) ? `${OPTIONS}: ${key.slice(OPTION.length)}` : key.slice(key.indexOf(':') + 1))
 
 function describe(key: string, now: unknown, was: unknown): Change {
-  if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was) }
+  if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was), because: 'The app copies the whole instance first.' }
   if (key.startsWith(FROZEN)) return { do: isLockedIn(was) ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
   if (!isSetting(key)) {
     const file = key.slice(FILE.length)
@@ -243,39 +245,53 @@ async function planBack(app: App, instance: AppInstance) {
   }
 }
 
-async function goBack(app: App, instance: AppInstance, wait: number) {
+async function goBack(app: App, copies: Copies, instance: AppInstance, args: Args) {
   const { id } = instance
   const made: Change[] = []
   const blocked: Blocked[] = []
   const late: Blocked[] = []
   const answer = (users: Blocked[] = []) => ({ failed: blocked, answer: { changes: made, blocked: [...blocked, ...late, ...users], applied: made.length > 0 } })
+  const whyOf = (e: unknown) => {
+    const { code, message } = refusalOf(e)
+    return code === 'LOST' ? NOT_YET : message
+  }
   const carry = async (step: ValueStep) => {
     try {
       await ensureClosed(app, instance)
       if (markOf(step.key, step.now) !== markOf(step.key, await readValue(app, instance, step.key))) throw new Refusal('REFUSED', USERS)
-      await putValue(app, instance, step)
+      ensureInTime(args)
+      await putValue(app, instance, step, args)
       made.push(step.change)
     } catch (e) {
-      const { code, message } = refusalOf(e)
-      const list = code === 'REFUSED' ? late : blocked
-      list.push({ name: step.change.name, why: message })
+      const list = refusalOf(e).code === 'REFUSED' ? late : blocked
+      list.push({ name: step.change.name, why: whyOf(e) })
     }
   }
 
   const search = endOfSearch(app, id, await readItems(app, instance))
-  await endSearch(app, instance)
+  try {
+    await endSearch(app, instance, args)
+  } catch (e) {
+    if (refusalOf(e).code !== 'LOST') throw e
+    blocked.push({ name: 'bisect_crash', why: NOT_YET })
+    return answer()
+  }
   made.push(...search.steps)
   for (const version of (await planValues(app, instance)).steps.filter(({ key }) => isVersion(key))) {
     let started: Job
     try {
+      if (version.key === 'pack' && instance.install_stage === 'installed') {
+        const copy = await copies.saveBefore(instance, args)
+        if (!copy.isDone) return { failed: blocked, answer: { ...stillCopying(copy.name), changes: made } }
+      }
       await ensureClosed(app, instance)
-      if (version.key === 'version') await setVersion(app, instance, version.was as Settings['version'])
-      started = version.key === 'pack' ? await changePack(app, instance, String(version.was)) : await installVersion(app, instance)
+      if (version.key === 'version') await setVersion(app, instance, version.was as Settings['version'], args)
+      started = version.key === 'pack' ? await changePack(app, instance, String(version.was), args) : await installVersion(app, instance)
     } catch (e) {
-      blocked.push({ name: version.change.name, why: refusalOf(e).message })
+      blocked.push({ name: version.change.name, why: whyOf(e) })
       return answer()
     }
-    const job = await untilDone(app, started, wait)
+    const job = await untilDone(app, started, timeLeft(args, DOOR_WAIT_MS))
     if (job.state !== 'failed') made.push(version.change)
     if (job.state !== 'ready') {
       blocked.push({ name: version.change.name, why: job.state === 'failed' ? `The app could not install it: ${job.why ?? ''} Nothing else was put back. Call this again to try once more.` : `The app is still installing it (${job.step ?? ''}). Everything else follows when you call this again after that.` })
@@ -289,7 +305,7 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   let failed: Blocked[] = []
   for (let pass = 0, before = ''; pass < PASSES && mods.steps.length && before !== JSON.stringify(mods.steps); pass++) {
     before = JSON.stringify(mods.steps)
-    const done = await carryOut(app, now, mods, true)
+    const done = await carryOut(app, now, mods, true, args)
     made.push(...done.made)
     failed = done.failed
     mods = await planMods(app, now, await readItems(app, now))
@@ -317,7 +333,7 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   return answer([...values.users, ...mods.users])
 }
 
-export async function putBack(app: App, id: string): Promise<void> {
+export async function putBack(app: App, copies: Copies, id: string): Promise<void> {
   await app.alone(id, async () => {
     const instance = await readInstance(app, { id }).catch((e) => {
       if (e instanceof Refusal && e.code === 'NOT_FOUND') return null
@@ -326,28 +342,30 @@ export async function putBack(app: App, id: string): Promise<void> {
     if (!instance) return forget(app, id)
     await holdMods(app, instance, async () => {
       await ensureIdle(app, instance)
-      const [failed] = (await goBack(app, instance, Infinity)).failed
+      const [failed] = (await goBack(app, copies, instance, { until: Infinity })).failed
       if (failed) throw new Refusal('APP_ERROR', `${failed.name}: ${failed.why}`)
     })
   })
 }
 
-export const backHands = (app: App): Record<string, Hand> => ({
+export const backHands = (app: App, copies: Copies): Record<string, Hand> => ({
   async back(args) {
     const id = textOf(args, 'id')
+    const copying = args.apply === true ? await copies.awaitCopyOf(id, args) : null
+    if (copying) return stillCopying(copying)
     const { instance, plan: { changes, blocked, users } } = await app.alone(id, async () => {
       const instance = await readInstance(app, args)
       return { instance, plan: await planBack(looking(app), instance) }
     })
     if (args.apply !== true || (!changes.length && !users.length)) return { changes, blocked: [...blocked, ...users], applied: false }
     await ensureIdle(app, instance)
-    await app.consent.allow(instance)
+    await app.consent.allow(instance, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {
         const now = await readInstance(app, args)
         await ensureIdle(app, now)
-        return (await goBack(app, now, DOOR_WAIT_MS)).answer
+        return (await goBack(app, copies, now, args)).answer
       })
     })
   },

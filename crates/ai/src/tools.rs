@@ -291,7 +291,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "manage_instance",
         title: "Make, set up and repair instances",
-        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version), backup_world (world), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy.",
+        about: "create (name, minecraft), install_modpack (project), copy, edit (name, memory, minecraft, loader, loader_version), repair (install its game, loader or modpack again), install_java, update_modpack (newest or version; like repair of a pack it makes a copy first), backup_world (world), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy.",
         inputs: &[
             required(
                 "do",
@@ -328,7 +328,7 @@ pub static TOOLS: [Tool; 12] = [
             optional(
                 "memory",
                 Kind::Number(512, 1_048_576),
-                "For edit: MiB, at most half of the computer's",
+                "MiB, at most half of the computer's",
             ),
             optional("project", Kind::Text, "Id or slug of the modpack"),
             optional(
@@ -350,7 +350,7 @@ pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "bisect_crash",
         title: "Find the mod by halving",
-        about: "Finds the mod behind an unexplained crash: start turns mods off at once, you test the way it crashed and report crashed or worked, until it says found or nothing. Then it says if all mods are back. stop ends it early.",
+        about: "Finds the mod behind an unexplained crash: start turns mods off at once, you test the way it crashed and report crashed or worked, until it says found or nothing, and if all mods are back. start also goes on after a cut-off round. stop ends it early.",
         inputs: &[
             INSTANCE,
             required(
@@ -599,7 +599,7 @@ impl Call<'_> {
             .ok_or_else(too_slow)
     }
 
-    fn ask_in_time(&self, _: Instant, what: &str, with: Value) -> Result<Option<Value>, Trouble> {
+    fn ask_in_time(&self, what: &str, with: Value) -> Result<Option<Value>, Trouble> {
         self.wait_twice(ANSWER_LIMIT, what, with)
     }
 

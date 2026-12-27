@@ -26,7 +26,7 @@ export const featureHands = (app: App, features: Features): Record<string, Hand>
     const { on } = args
     if (typeof on !== 'boolean') throw new Refusal('BAD_REQUEST', '"on" is true or false.')
     if (!features.list().some((feature) => feature.id === id)) throw new Refusal('NOT_FOUND', `Modranth has no feature "${id}".`)
-    await app.consent.allow({ id: MODRANTH, name: 'Modranth' })
+    await app.consent.allow({ id: MODRANTH, name: 'Modranth' }, args)
     ensureInTime(args)
     return { on, ...features.set(id, on) }
   },

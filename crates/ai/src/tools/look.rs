@@ -19,10 +19,11 @@ const PAGE_LIMIT: usize = 2000;
 pub fn status(call: &Call) -> Result<Answer, Trouble> {
     let mut look = call.host.look();
     let mut hello = call.ask("hello", json!({}));
-    let is_closed = matches!(&hello, Err(trouble) if trouble.code == "APP_CLOSED");
+    let no_door =
+        |trouble: &Trouble| ["APP_CLOSED", "DOOR_FAILED"].contains(&trouble.code.as_str());
+    let is_closed = !look.app_runs && hello.as_ref().is_err_and(no_door);
     let needs_repair = call.host.needs_repair();
-    let starts =
-        call.flag("open_app") && is_closed && !look.app_runs && look.app.is_some() && !needs_repair;
+    let starts = call.flag("open_app") && is_closed && look.app.is_some() && !needs_repair;
     if starts {
         call.host.open_app().map_err(|why| {
             let why = without_path(
@@ -36,7 +37,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
             sleep(OPEN_CHECK);
             hello = call.ask("hello", json!({}));
             match &hello {
-                Err(trouble) if trouble.code == "APP_CLOSED" => {}
+                Err(trouble) if no_door(trouble) => {}
                 _ => break,
             }
             (call.progress)("The Modrinth App is starting");
@@ -91,8 +92,12 @@ fn without_path<'a>(text: &'a str, instead: &'a str) -> &'a str {
 }
 
 fn advice(look: &Look, trouble: &Trouble, needs_repair: bool, started: bool) -> String {
-    match trouble.code.as_str() {
-        "DOOR_FAILED" => "The MCP server is on, but could not open its connection. Starting the app again does not help. Ask the user to switch the MCP server off and on again on the Modranth page of the app and to tell you what it says there.".to_owned(),
+    let code = match trouble.code.as_str() {
+        "DOOR_FAILED" if !look.app_runs => "APP_CLOSED",
+        code => code,
+    };
+    match code {
+        "DOOR_FAILED" => "The MCP server is on, but could not open its connection. Starting the app again does not help. Ask the user to switch it on again on the Modranth page of the app and to tell you what it says there.".to_owned(),
         "APP_CLOSED" if needs_repair => {
             "Modranth has to be repaired first, starting the app does not help. Ask the user to close the Modrinth App, open the program Modranth and click Repair.".to_owned()
         }
@@ -298,7 +303,7 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     };
     Ok(Answer {
         say: format!(
-            "{missing} missing, {}, {wrong} for another Minecraft or loader, {unused}{cut}.{unchecked}",
+            "{missing} missing, {}, {wrong} for another Minecraft, loader or version, {unused}{cut}.{unchecked}",
             count(conflicts, "conflict")
         ),
         data,
@@ -447,10 +452,13 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
             data: json!({"files": files.iter().take(ENTRIES).collect::<Vec<_>>()}),
         });
     };
-    let Some(file) = files
-        .iter()
-        .find(|file| text(file, "name").eq_ignore_ascii_case(wanted))
-    else {
+    let exact = files.iter().find(|file| text(file, "name") == wanted);
+    let Some(file) = exact.or_else(|| {
+        let mut alike = files
+            .iter()
+            .filter(|file| text(file, "name").eq_ignore_ascii_case(wanted));
+        alike.next().filter(|_| alike.next().is_none())
+    }) else {
         let names: Vec<&str> = files
             .iter()
             .take(20)
@@ -466,13 +474,53 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
     };
     let log = call.ask(
         "log",
-        json!({"id": instance["id"], "kind": file["kind"], "name": file["name"]}),
+        json!({
+            "id": instance["id"],
+            "kind": file["kind"],
+            "name": file["name"],
+            "search": call.text("search"),
+            "from": call.number("from"),
+        }),
     )?;
+    if let Some(lines) = log["lines"].as_array() {
+        return Ok(part_of(call, file, &log, lines));
+    }
     let mut answer = excerpt(call, text(&log, "text"), LINES, true)?;
     answer.data["file"] = file["name"].clone();
     answer.data["at"] = file["at"].clone();
     answer.data["middle_is_missing"] = json!((log["cut"] == true).then_some(true));
     Ok(answer)
+}
+
+fn part_of(call: &Call, file: &Value, log: &Value, lines: &[Value]) -> Answer {
+    let number = |line: Option<&Value>| line.map_or(0, |line| line["line"].as_u64().unwrap_or(0));
+    let say = match call.text("search") {
+        Some(search) => {
+            let hits = log["hits"].as_u64().unwrap_or(0) as usize;
+            format!("{} for \"{search}\".", count(hits, "hit"))
+        }
+        None => format!(
+            "Lines {} to {}.",
+            number(lines.first()),
+            number(lines.last())
+        ),
+    };
+    let is_cut = log["cut"] == true;
+    Answer {
+        say,
+        data: json!({
+            "file": file["name"],
+            "at": file["at"],
+            "lines_in_file": (!is_cut).then(|| log["linesInFile"].clone()),
+            "searched_only_to_line": is_cut.then(|| log["linesInFile"].clone()),
+            "next_from": log["next"],
+            "next": log["lookIn"].as_str().map(|other| format!("{other} is from the same run and holds more: read_log file={other}, same search.")),
+            "lines": lines
+                .iter()
+                .map(|line| format!("{}: {}", number(Some(line)), short(text(line, "text"), LINE_LIMIT)))
+                .collect::<Vec<_>>(),
+        }),
+    }
 }
 
 pub fn excerpt(call: &Call, of: &str, most: usize, from_end: bool) -> Result<Answer, Trouble> {

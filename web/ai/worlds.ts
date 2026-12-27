@@ -3,7 +3,7 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import type { Command } from './commands.ts'
 import { listInside } from './files.ts'
-import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
+import { ensureClosed, ensureInTime, ensureNotInUse, holdWhile, isAwaited } from './guards.ts'
 import { readInstance, runningIds, type AppInstance } from './instances.ts'
 import { hideText } from './private.ts'
 import { withoutServer } from './servers.ts'
@@ -93,14 +93,13 @@ export function worldHands(app: App): Record<string, Hand> {
       const world = textOf(args, 'world')
       const key = `${id} ${world}`
       const until = Date.now() + BACKUP_WAIT_MS
-      const isAwaited = () => typeof args.until !== 'number' || Date.now() <= args.until
       const finish = async (backup: Backup) => {
         const size = await Promise.race([backup.work, sleep(app.win, Math.max(until - Date.now(), 0)).then(() => null)]).catch((e) => {
-          if (isAwaited()) forget(key, backup)
+          if (isAwaited(args)) forget(key, backup)
           throw e
         })
         if (size === null) throw new Refusal('NOT_READY', `The app is still making the backup of "${world}". Call again, it goes on.`)
-        if (isAwaited()) forget(key, backup)
+        if (isAwaited(args)) forget(key, backup)
         return { made: true, size, ...(backup.lacks.length && { lacks: backup.lacks }) }
       }
       const isStill = async (backup: Backup) => !app.starting.has(id) && !(await runningIds(app)).has(id) && (await lookAt(await readInstance(app, args), world)).state === backup.state
@@ -116,7 +115,7 @@ export function worldHands(app: App): Record<string, Hand> {
         await ensureClosed(app, instance)
         return { instance, seen }
       }
-      if (!backups.has(key)) await app.consent.allow((await app.alone(id, look)).instance)
+      if (!backups.has(key)) await app.consent.allow((await app.alone(id, look)).instance, args)
       const backup = await app.alone(id, async () => {
         const other = backups.get(key)
         if (other && (!other.isOver || (await isStill(other)))) return other

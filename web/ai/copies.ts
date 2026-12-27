@@ -2,7 +2,7 @@ import { Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { ensureStill, list, listInside } from './files.ts'
-import { holdWhile } from './guards.ts'
+import { holdWhile, timeLeft } from './guards.ts'
 import { readInstance, readItems, type AppInstance } from './instances.ts'
 import { instanceOf, untilDone, type Job } from './jobs.ts'
 import { mark } from './kept.ts'
@@ -33,6 +33,7 @@ export interface Copies {
 }
 
 export const LONGEST_NAME = 100
+export const stillCopying = (copy: string) => ({ changes: [], blocked: [], applied: false, state: 'working', copy })
 const COPIES = 'kept.copies'
 const FIRST = ['saves', 'config']
 const NOT_NEEDED = ['logs', 'crash-reports', 'backups']
@@ -127,7 +128,10 @@ export function keepCopies(app: App): Copies {
     return { job, id, work: follow(copy, seen) }
   }
 
-  const waitFor = (work: Promise<void>, { until }: Args) => Promise.race([work, sleep(app.win, typeof until === 'number' ? Math.min(Math.max(until - Date.now(), 0), LONGEST_WAIT_MS) : LONGEST_WAIT_MS)])
+  const waitFor = (work: Promise<void>, args: Args): Promise<void> => {
+    const left = timeLeft(args, LONGEST_WAIT_MS)
+    return left === Infinity ? work : Promise.race([work, sleep(app.win, left)])
+  }
 
   for (const copy of read()) if (copy.job) void follow(copy)
 

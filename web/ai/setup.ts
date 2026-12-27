@@ -5,12 +5,12 @@ import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
-import { keepCopies, LONGEST_NAME } from './copies.ts'
+import { LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
 import { ensureStill, ownFiles } from './files.ts'
-import { ensureIdle, ensureInTime } from './guards.ts'
+import { ensureIdle, ensureInTime, timeLeft } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
-import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues } from './kept.ts'
+import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
 
@@ -85,10 +85,18 @@ async function settleReturn(app: App, instance: AppInstance, key: 'version' | 'p
   if (state === 'ready' && value?.job === job.job_id && isReturn(value)) writeValues(app, instance, others)
 }
 
+function writeJob(app: App, instance: AppInstance, values: Values): void {
+  try {
+    writeValues(app, instance, values)
+  } catch {
+    throw new Refusal('APP_ERROR', 'The app is installing it now, but that cannot be saved, so "Put back" may not know all of it later. Wait until it is ready.')
+  }
+}
+
 export async function installVersion(app: App, instance: AppInstance): Promise<Job> {
   const job = await install(app, instance, false)
   const { version, ...others } = valuesOf(app, instance.id)
-  if (version) writeValues(app, instance, { ...others, version: { ...version, job: job.job_id } })
+  if (version) writeJob(app, instance, { ...others, version: { ...version, job: job.job_id } })
   void settleReturn(app, instance, 'version', job).catch(() => {})
   return job
 }
@@ -99,7 +107,7 @@ async function overwriteFiles(app: App, instance: AppInstance, next: string | nu
   const files = await ownFiles(app, instance)
   const first = valuesOf(app, id).pack?.was
   const job = noteBegun(id, await work())
-  writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, id)).map(([key, value]) => {
+  writeJob(app, instance, Object.fromEntries(Object.entries(valuesOf(app, id)).map(([key, value]) => {
     const { pack = now } = value
     if (key === 'pack') return [key, { ...value, job: job.job_id }]
     return [key, files.includes(key) && (next !== first || pack === next) ? { ...value, pack, job: job.job_id } : value]
@@ -225,10 +233,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   return { next, pack, changes, blocked, ...(mods && { mods }) }
 }
 
-const stillCopying = (copy: string) => ({ changes: [], blocked: [], applied: false, state: 'working', copy })
-
-export function setupHands(app: App): Record<string, Hand> {
-  const copies = keepCopies(app)
+export function setupHands(app: App, copies: Copies): Record<string, Hand> {
   const javas = new Map<number, Promise<void>>()
 
   const ensureNew = async (name: string) => {
@@ -245,7 +250,7 @@ export function setupHands(app: App): Record<string, Hand> {
 
   const makeNew = async (args: Args, name: string, work: () => Promise<Job>, memory: number | null = null, isOwn = () => true) => {
     await ensureNew(name)
-    await app.consent.allow({ id: NEW, name: 'new instances' })
+    await app.consent.allow({ id: NEW, name: 'new instances' }, args)
     return app.alone(NEW, async () => {
       ensureInTime(args)
       await ensureNew(name)
@@ -337,7 +342,7 @@ export function setupHands(app: App): Record<string, Hand> {
       }
       const { instance, next: _, pack: __, ...plan } = await app.alone(id, look)
       if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready' }
-      await app.consent.allow(instance)
+      await app.consent.allow(instance, args)
       return app.alone(id, async () => {
         ensureInTime(args)
         const { instance: now, next, pack, changes, blocked, mods } = await look()
@@ -378,7 +383,7 @@ export function setupHands(app: App): Record<string, Hand> {
       const copying = await copies.awaitCopyOf(found.id, args)
       if (copying) return stillCopying(copying)
       await ensureIdle(app, found)
-      await app.consent.allow(found)
+      await app.consent.allow(found, args)
       return app.alone(found.id, async () => {
         ensureInTime(args)
         const instance = await readInstance(app, args)
@@ -403,12 +408,11 @@ export function setupHands(app: App): Record<string, Hand> {
       if (now.installed || args.install !== true) return now
       if (instance.java_path) throw new Refusal('REFUSED', `"${instance.name}" has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. Only the user can change it, in the settings of the instance, under Java and memory.`)
       if (!javas.has(needs)) {
-        await app.consent.allow(instance)
+        await app.consent.allow(instance, args)
         ensureInTime(args)
         if (!javas.has(needs)) javas.set(needs, loadJava(needs).finally(() => javas.delete(needs)))
       }
-      const left = typeof args.until === 'number' ? Math.min(Math.max(args.until - Date.now(), 0), JAVA_WAIT_MS) : JAVA_WAIT_MS
-      const isDone = await Promise.race([javas.get(needs)?.then(() => true), sleep(app.win, left).then(() => false)])
+      const isDone = await Promise.race([javas.get(needs)?.then(() => true), sleep(app.win, timeLeft(args, JAVA_WAIT_MS)).then(() => false)])
       return isDone === false ? { ...now, loading: true } : look()
     },
   }

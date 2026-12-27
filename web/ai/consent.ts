@@ -2,7 +2,7 @@ import { Refusal, type Args, type AskUser } from './api.ts'
 import { ensureInTime } from './guards.ts'
 
 export interface Consent {
-  allow(about: { id: string; name: string }, args?: Args): Promise<void>
+  allow(about: { id: string; name: string }, args: Args): Promise<void>
   check(about: { id: string; name: string }): void
   isAllowed(id: string): boolean
   own(id: string): void
@@ -26,7 +26,7 @@ export function createConsent(ask: AskUser, asks: () => boolean): Consent {
     own(id) {
       allowed.add(id)
     },
-    async allow({ id, name }, args = {}) {
+    async allow({ id, name }, args) {
       ensureInTime(args)
       check({ id, name })
       if (!asks() || allowed.has(id)) return

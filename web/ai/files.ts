@@ -11,14 +11,10 @@ export const FILE = 'file:'
 export const PACK = 'pack:'
 export const MOST_KEPT = 256 * 1024
 const MOST_READ = 4 * 1024 * 1024
-const MOST_PACK = 32 * 1024 * 1024
-const PACK_NAME = /^(?!\.)[^\\/:*?"<>|\x00-\x1f]+\.zip$/i
-const SAFE_PLACE = 'https://cdn.modrinth.com/'
 const APP_TAKES_OVER_MS = 2500
 const MOST_ASKED = 10
 const MOST_FOLDERS = 400
 const LISTS_AT_ONCE = 8
-const STALLED_MS = 60 * 1000
 export const OPTIONS_QUEUE = 'about:options'
 
 export interface PackFile {
@@ -133,7 +129,7 @@ export async function settleFiles(app: App, instance: AppInstance): Promise<void
       try {
         const file = await findFile(app, id, pathOf(key))
         const text = await readKept(app, id, key)
-        if (!file || file.modified <= Date.parse(job.finished ?? '') / 1000) next = settleValue({ ...next, [key]: { ...value, now: markOf(key, text) } }, key, text)
+        if (file && file.modified < Math.floor(Date.parse(job.finished ?? '') / 1000)) next = settleValue({ ...next, [key]: { ...value, now: markOf(key, text) } }, key, text)
       } catch (e) {
         if (!(e instanceof Refusal && e.code === 'REFUSED')) throw e
       }
@@ -201,6 +197,10 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   const { id } = instance
   await settleFiles(app, instance)
   const sharing = await sharingOptions(app, instance)
+  if (!sharing.length && (asked === null || (now === null && valuesOf(app, id)[FILE + OPTIONS]))) {
+    await changeText(app, instance, OPTIONS, now, asked === null ? null : withVersion(asked, now), args)
+    return []
+  }
   const next = asked === null ? null : withVersion(asked, now)
   const [before, after] = [linesOf(now), linesOf(next)]
   const keys = changedKeys(before, after)
@@ -228,43 +228,4 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   showFiles(app, id)
   const noted = valuesOf(app, id)
   return shared ? keys.filter((key) => noted[OPTION + key]?.was === null) : []
-}
-
-export const packSize = async (app: App, id: string, path: string): Promise<number | null> => (await findFile(app, id, path, MOST_PACK))?.size ?? null
-
-export const packPath = (world: string, { filename, url, size }: PackFile): string | null =>
-  PACK_NAME.test(filename) && url.startsWith(SAFE_PLACE) && size <= MOST_PACK ? `saves/${world}/datapacks/${filename}` : null
-
-async function load({ win }: App, url: string): Promise<Uint8Array<ArrayBuffer>> {
-  const stop = new AbortController()
-  const unlessStalled = <T>(work: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
-    const timer = win.setTimeout(() => {
-      reject(new Refusal('APP_ERROR', `The download stopped for ${STALLED_MS / 1000} seconds, so nothing was added. Try again.`))
-      stop.abort()
-    }, STALLED_MS)
-    work.then(resolve, reject).finally(() => win.clearTimeout(timer))
-  })
-  const response = await unlessStalled(win.fetch(url, { credentials: 'omit', signal: stop.signal }))
-  const parts: Uint8Array<ArrayBuffer>[] = []
-  if (response.ok && response.body) {
-    const reader = response.body.getReader()
-    for (let part = await unlessStalled(reader.read()); !part.done; part = await unlessStalled(reader.read())) parts.push(part.value)
-  }
-  return new Uint8Array(await new Blob(parts).arrayBuffer())
-}
-
-export async function addPack(app: App, instance: AppInstance, path: string, { url, size, hashes }: PackFile, args: Args = {}): Promise<void> {
-  const { id } = instance
-  const bytes = await load(app, url)
-  const { subtle } = app.win.crypto as { subtle?: SubtleCrypto }
-  const hash = subtle && [...new Uint8Array(await subtle.digest('SHA-512', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  if (bytes.length !== size || (hash && hashes?.sha512 && hash !== hashes.sha512)) throw new Refusal('APP_ERROR', 'The file did not arrive complete. Try again.')
-  await ensureStill(app, instance, args)
-  await changeValue<number | null>(app, instance, PACK + path, null, size, () => writeBytes(app, id, path, bytes, true), () => packSize(app, id, path))
-  showFiles(app, id)
-}
-
-export async function removePack(app: App, instance: AppInstance, path: string, size: number): Promise<void> {
-  await changeValue<number | null>(app, instance, PACK + path, size, null, () => removeFile(app, instance.id, path), () => packSize(app, instance.id, path))
-  showFiles(app, instance.id)
 }

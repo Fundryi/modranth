@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use serde_json::{Value, json};
 
 use super::look::excerpt;
@@ -116,7 +114,7 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
     let apply = call.flag("apply");
     with[way] = value.clone();
     with["apply"] = json!(apply);
-    let Some(mut answer) = call.ask_in_time(Instant::now(), "configEdit", with)? else {
+    let Some(mut answer) = call.ask_in_time("configEdit", with)? else {
         return Err(Trouble::new(
             "LOST",
             "The app is not done yet. Read the file before you repeat it.",

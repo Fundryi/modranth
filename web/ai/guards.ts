@@ -18,6 +18,17 @@ export function ensureInTime({ until, signal }: Args): void {
   if (typeof until === 'number' && Date.now() > until) throw new Refusal('LOST', 'This waited too long for its turn, so it was not done.')
 }
 
+export function isAwaited(args: Args): boolean {
+  try {
+    ensureInTime(args)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const timeLeft = ({ until }: Args, most: number): number => (until === Infinity ? until : typeof until === 'number' ? Math.min(Math.max(until - Date.now(), 0), most) : most)
+
 const isBusy = (name: string) => new Refusal('NOT_READY', `"${name}" is being installed or changed right now. Try again when that is done.`)
 
 export function holdWhile(id: string, work: Promise<unknown>): void {

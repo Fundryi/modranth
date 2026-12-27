@@ -22,6 +22,8 @@ pub const FILES: [(&str, &str); 8] = [
 const MOST_HITS: usize = 40;
 const LONGEST_VALUE: usize = 120;
 const LONGEST_PROOF: usize = 200;
+const HIDDEN_BY_APP: &str = "{IPV4_ADDRESS}";
+pub const HIDDEN_VERSION: &str = "a version hidden by the app";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -124,6 +126,13 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
         })
         .filter(|(_, value)| !value.is_empty())
         .collect();
+    for key in ["version", "found"] {
+        if let Some(version) = values.get_mut(key)
+            && version.contains(HIDDEN_BY_APP)
+        {
+            HIDDEN_VERSION.clone_into(version);
+        }
+    }
     let at = find
         .capture_names()
         .flatten()
@@ -168,7 +177,10 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
 
     let needs = needs(found, &values);
     if !needs.is_empty() {
-        if needs.iter().all(|need| need.version.is_none()) {
+        let is_hidden = values
+            .get("version")
+            .is_some_and(|version| version == HIDDEN_VERSION);
+        if !is_hidden && needs.iter().all(|need| need.version.is_none()) {
             values.remove("version");
         }
         values.insert("need".to_owned(), joined(needs.iter().map(Need::readable)));
@@ -312,6 +324,7 @@ impl Need {
             },
             version: version
                 .filter(|_| !part_of_fabric_api || id == "fabric-api")
+                .filter(|version| !version.contains(HIDDEN_BY_APP) && *version != HIDDEN_VERSION)
                 .map(|version| version.trim_start_matches("version ").to_owned()),
         }
     }

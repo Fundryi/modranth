@@ -9,12 +9,14 @@ import { checkHands } from './check.ts'
 import { COMMANDS, refusalOf } from './commands.ts'
 import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
+import { keepCopies } from './copies.ts'
 import { featureHands, type Features } from './features.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
 import { logHands } from './logs.ts'
 import { modHands } from './mods.ts'
+import { guarded } from './private.ts'
 import { searchHands } from './search.ts'
 import { setupHands } from './setup.ts'
 import { createAsk } from './ui/ask.ts'
@@ -47,22 +49,23 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
   const ask = createAsk(win)
   const app = connectApp(win, store, createConsent(ask, asks), api, told)
+  const copies = keepCopies(app)
   const hands: Record<string, Hand> = {
     hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
     ...instanceHands(app),
     ...logHands(app),
     ...gameHands(app),
     ...modHands(app),
-    ...backHands(app),
+    ...backHands(app, copies),
     ...searchHands(app),
-    ...setupHands(app),
+    ...setupHands(app, copies),
     ...configHands(app),
     ...worldHands(app),
     ...checkHands(app),
     ...bisectHands(app),
     ...featureHands(app, features),
   }
-  const safe = Object.fromEntries(Object.entries(hands).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
+  const safe = Object.fromEntries(Object.entries(guarded(app, hands)).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)
   })]))
   const bridge = openBridge(win, facts, safe, () => {
@@ -89,7 +92,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
         told()
       },
       changes: () => listChanges(app),
-      putBack: (instance) => putBack(app, instance),
+      putBack: (instance) => putBack(app, copies, instance),
       onChange(fn) {
         listeners.add(fn)
         return () => listeners.delete(fn)

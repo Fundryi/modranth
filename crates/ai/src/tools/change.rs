@@ -1,8 +1,7 @@
-use std::time::Instant;
-
 use serde_json::{Value, json};
 
 use super::place::{self, Place};
+use super::setup::still_copying;
 use super::{Answer, Call, ENTRIES, bad, count, list, run, text};
 use crate::Trouble;
 
@@ -10,7 +9,6 @@ const UNDO: &str = "manage_mods put_back=true undoes every saved change of an AI
 const GONE: &str = "missing are mods that were on at the start and are not in the list any more, so they could not be put back: tell the user. A renamed file may still be off.";
 
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
-    let begin = Instant::now();
     if call.flag("only_mods") && !call.flag("update_all") {
         return Err(bad(
             "only_mods works only together with update_all=true.".to_owned()
@@ -34,7 +32,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let apply = call.flag("apply");
     with["id"] = instance["id"].clone();
     with["apply"] = json!(apply);
-    let Some(mut answer) = call.ask_in_time(begin, what, with)? else {
+    let Some(mut answer) = call.ask_in_time(what, with)? else {
         return Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -43,11 +41,18 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             }),
         });
     };
+    if let Some(answer) = still_copying(&answer, "manage_mods") {
+        return Ok(answer);
+    }
+    let left = list(&mut answer, "left");
     let mut changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let applied = answer["applied"] == true;
     let is_loss = |change: &Value| change["do"] == "off" || change["do"] == "remove";
     let next = match (applied, changes.is_empty()) {
+        _ if !left.is_empty() => Some(
+            "The time for one call is over. Call manage_mods again with the same inputs and apply=true: it goes on with what is left, and what is done already comes back in blocked. Test only after that.".to_owned(),
+        ),
         (_, true) => None,
         (true, _) if put_back => None,
         (true, _) => Some(format!(
@@ -70,7 +75,14 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "Nothing is changed yet. Call manage_mods again with the same inputs and apply=true.".to_owned(),
         ),
     };
-    let say = summary(changes.len(), blocked.len(), applied);
+    let mut say = summary(changes.len(), blocked.len(), applied);
+    if !left.is_empty() {
+        say = format!(
+            "{} made, {} left to do.",
+            count(changes.len(), "change"),
+            left.len()
+        );
+    }
     let more = changes.len().saturating_sub(ENTRIES);
     changes.truncate(ENTRIES);
     for change in &mut changes {
@@ -86,6 +98,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "changes": changes,
             "more_changes": (more > 0).then_some(more),
             "blocked": blocked,
+            "left": left.iter().take(ENTRIES).collect::<Vec<_>>(),
             "next": next,
         }),
     })
@@ -127,8 +140,16 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
     }
     let mut data = if step == "status" {
         call.ask("bisect", with)?
+    } else if let Some(answer) = call.ask_in_time("bisect", with)? {
+        answer
     } else {
-        call.ask_with_consent("bisect", with)?
+        return Ok(Answer {
+            say: "The app is not done switching the mods yet.".to_owned(),
+            data: json!({
+                "state": "working",
+                "next": "Call bisect_crash with step \"status\": it answers when the app is done. Do not start the game before that.",
+            }),
+        });
     };
     if data["turn"].is_string() {
         place::keep_search(&instance, &data);
@@ -203,7 +224,15 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
             "Start the search again if it still crashes.".to_owned(),
         ),
         ("not_back", ..) => (
-            format!("The search is over, but not everything is back: {} off.", count(off, "mod")),
+            format!(
+                "{}, but not everything is back: {} off.",
+                if data["culprit"].is_string() {
+                    "The mod is found"
+                } else {
+                    "The search is over"
+                },
+                count(off, "mod")
+            ),
             "bisect_crash step=\"stop\" puts them back.".to_owned(),
         ),
         _ if step == "stop" && is_gone => (

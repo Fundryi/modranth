@@ -149,7 +149,7 @@
       "This world was saved with mod (?P<id>[A-Za-z0-9_-]+) version (?P<version>[^\\s]+) and it is now at version (?P<found>[^,\\n]+)"
     ],
     "what": "The world was saved with {mod} {version}, now {found} is installed.",
-    "fix": "Install {mod} {version} again if the world does not open."
+    "fix": "Install {mod}[ {version}| in the version the world was saved with] again if the world does not open."
   },
   {
     "id": "world-other-version",

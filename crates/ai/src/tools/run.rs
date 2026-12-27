@@ -93,6 +93,7 @@ fn diagnose(
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
     let folder = found.as_object_mut().and_then(|all| all.remove("folder"));
+    let debug_log = text(&found, "debugLog").to_owned();
     let installed = found["mods"].clone();
     let computer = found["instance"]["memoryOfComputer"].as_u64();
     let mut evidence: Evidence = serde_json::from_value(found).map_err(|error| {
@@ -145,7 +146,13 @@ fn diagnose(
         let (file, lines) = last_errors(&evidence);
         let is_silent = lines.is_empty();
         data["last_errors"] = json!({"file": file, "lines": lines});
-        if is_silent {
+        if !debug_log.is_empty() {
+            format!(
+                "{debug_log} is from the same run and holds more: read_log file={debug_log} search=ERROR. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.",
+                place.save_first(),
+                place.test()
+            )
+        } else if is_silent {
             NO_REASON.to_owned()
         } else {
             format!(
@@ -377,7 +384,6 @@ fn drop_nulls(value: &mut Value) {
 }
 
 pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
-    let begin = Instant::now();
     let (world, server) = (call.text("world"), call.text("server"));
     let goal = match (world, server) {
         (None, None) => Goal::Menu,
@@ -398,7 +404,7 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 with[name] = json!(value);
             }
         }
-        match call.ask_in_time(begin, "start", with) {
+        match call.ask_in_time("start", with) {
             Ok(Some(answer)) if answer["started"] != true && answer["log"] == false => {
                 return Ok(never_began(text(&answer, "why")));
             }
@@ -437,8 +443,10 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     let mut way = Way::to(goal);
     let mut has_new_error = false;
     let mut tries_to_join = false;
-    while begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)() {
-        let left = ANSWER_LIMIT.saturating_sub(begin.elapsed()).min(NEWS_EVERY);
+    while call.begin.elapsed() < ANSWER_LIMIT && !(call.is_cancelled)() {
+        let left = ANSWER_LIMIT
+            .saturating_sub(call.begin.elapsed())
+            .min(NEWS_EVERY);
         let mut answer = call.ask(
             "watch",
             json!({"id": id, "from": mark, "wait": left.as_secs().max(1)}),

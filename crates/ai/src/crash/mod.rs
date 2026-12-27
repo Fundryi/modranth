@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::mod_files::{ModFiles, Newer};
 use mods::Who;
-use patterns::{Hit, Pattern, Values, Weight, fill, joined};
+use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined};
 pub use run::files_of_run;
 use run::{End, Run, STOPPED};
 pub use trace::SIGNS_OF_A_CRASH;
@@ -589,7 +589,9 @@ fn together(all: &[Values]) -> Values {
                 .filter_map(|values| values.get(name))
                 .map(String::as_str)
                 .collect();
-            let one = values.iter().all(|value| *value == values[0]) && values.len() == all.len();
+            let one = values.iter().all(|value| *value == values[0])
+                && values.len() == all.len()
+                && values[0] != HIDDEN_VERSION;
             (one || ["mod", "mod2", "need"].contains(&name.as_str()))
                 .then(|| (name.clone(), joined(values.into_iter())))
         })

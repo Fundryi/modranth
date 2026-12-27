@@ -2,6 +2,7 @@ import { allOff, allOn, answer, asSearch, begin, changes, dependents, find, FIND
 import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { keep, readStored, textOf, type App } from './app.ts'
+import { refusalOf } from './commands.ts'
 import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, tellFinder, toggle } from './guards.ts'
 import { nameOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import type { AppFile } from './logs.ts'
@@ -48,7 +49,7 @@ function clear(app: App, id: string, search: Search): void {
   if (!keep(app.store, FINDER, key, null) && !keep(app.store, FINDER, key, { ...search, isDone: true })) throw new Refusal('APP_ERROR', 'All mods are back, but the end of the search cannot be saved. Try "stop" again before you change a mod.')
 }
 
-async function carryOut(app: App, instance: AppInstance, plan: Search, items: Listed[]): Promise<Search> {
+async function carryOut(app: App, instance: AppInstance, plan: Search, items: Listed[], args: Args): Promise<Search> {
   const search = plan.back ? plan : { ...plan, since: Math.floor(Date.now() / 1000) }
   const before = storedSearch(app, instance.id)
   if (!keep(app.store, FINDER, searchKey(instance.id), search)) {
@@ -59,6 +60,7 @@ async function carryOut(app: App, instance: AppInstance, plan: Search, items: Li
   const { on, off } = changes(search, items)
   for (const item of [...off, ...on]) {
     await ensureClosed(app, instance)
+    ensureInTime(args)
     await toggle(app, instance, item, on.includes(item)).catch((e) => {
       if (!search.back) throw e
     })
@@ -69,11 +71,11 @@ async function carryOut(app: App, instance: AppInstance, plan: Search, items: Li
   return search
 }
 
-export async function endSearch(app: App, instance: AppInstance): Promise<string[]> {
+export async function endSearch(app: App, instance: AppInstance, args: Args): Promise<string[]> {
   const search = storedSearch(app, instance.id)
   if (!search) return []
   const items = await readItems(app, instance)
-  if (search.by === 'ai') await carryOut(app, instance, { ...search, back: search.back ?? [] }, items)
+  if (search.by === 'ai') await carryOut(app, instance, { ...search, back: search.back ?? [] }, items, args)
   else if (!isBack(search, items)) throw usersOwn()
   return missing(search, items).map(({ title }) => title)
 }
@@ -121,7 +123,7 @@ async function status(app: App, instance: AppInstance, search: Search | null) {
   if (search.by !== 'ai') throw usersOwn()
   const now = view(search, items)
   if (!search.back && isSet(search, items)) return now
-  return { ...now, state: search.back ? 'not_back' : 'unfinished', test: null, why: null, culprit: null, needed_by: [], off: stillOff(search, items) }
+  return { ...now, state: search.back ? 'not_back' : 'unfinished', test: null, why: null, off: stillOff(search, items) }
 }
 
 export const bisectHands = (app: App): Record<string, Hand> => ({
@@ -145,28 +147,31 @@ export const bisectHands = (app: App): Record<string, Hand> => ({
     }
     const { instance, search: before } = await app.alone(id, look)
     if (act === 'status') return app.alone(id, () => status(app, instance, storedSearch(app, id)))
-    await app.consent.allow(instance)
+    await app.consent.allow(instance, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {
         const { instance: fresh, search: now } = await look()
-        if (act === 'stop') return { ...NONE, missing: await endSearch(app, fresh) }
+        if (act === 'stop') return { ...NONE, missing: await endSearch(app, fresh, args) }
         const items = await readItems(app, fresh)
         if (act === 'start') {
-          if (now && !now.back) return view(await carryOut(app, fresh, now, items), items)
+          if (now && !now.back) return view(await carryOut(app, fresh, now, items, args), items)
           ensureNoSearch(app, fresh, items, true)
-          return view(await carryOut(app, fresh, await start(app, fresh, items, args), items), items)
+          return view(await carryOut(app, fresh, await start(app, fresh, items, args), items, args), items)
         }
         if (!now || now.round !== before?.round) throw new Refusal('REFUSED', 'The search went on in the meantime. Look with status first.')
         if (!isSet(now, items)) {
-          await carryOut(app, fresh, now, items)
+          await carryOut(app, fresh, now, items, args)
           throw new Refusal('REFUSED', 'Not every mod was switched as this round needs it. Now they are. Start the game again, then say what happened.')
         }
         const next = answer({ ...now, place: placeOf(args) ?? now.place }, act === 'crashed', items)
-        if (!next.end) return view(await carryOut(app, fresh, next, items), items)
-        const back = await carryOut(app, fresh, { ...next, back: [] }, items).then(() => true, () => false)
+        if (!next.end) return view(await carryOut(app, fresh, next, items, args), items)
+        const back = await carryOut(app, fresh, { ...next, back: [] }, items, args).then(() => true, () => false)
         const left = await readItems(app, fresh)
         return { ...view(next, left), off: stillOff(next, left), back, missing: missing(next, left).map(({ title }) => title) }
+      }).catch((e) => {
+        if (refusalOf(e).code !== 'LOST') throw e
+        return status(app, instance, storedSearch(app, id))
       })
     })
   },

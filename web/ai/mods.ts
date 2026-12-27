@@ -1,5 +1,5 @@
 import { takePlace } from '../modules/shared/add.ts'
-import { Refusal, type Hand } from './api.ts'
+import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
@@ -22,21 +22,23 @@ export interface Change {
 interface Done {
   made: Change[]
   failed: Blocked[]
+  left: string[]
   stopped: boolean
 }
 
 const ORDER: Do[] = ['unfreeze', 'remove', 'add', 'update', 'off', 'on', 'freeze']
-const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST']
+const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
 export const show = ({ do: act, name, file, from, to, because }: Step): Change => ({ do: act, name, file, from, to, ...(because && { because }) })
 
-export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact = false, ensureWanted = () => {}): Promise<Done> {
+export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact = false, args: Args = {}): Promise<Done> {
   const { id } = instance
   const made: Change[] = []
   const failed = [...blocked]
   const moved = new Map<Listed, Mod>()
 
   const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: () => Promise<unknown>, brings?: string[] | null) => {
+    ensureInTime(args)
     const mods = items.map(asMod)
     const at = mods.findIndex((mod) => mod.file === target?.file)
     const expected = expect(adopt(entriesOf(app, id), mods), mods, mods[at] ?? null, next)
@@ -81,7 +83,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (pack && file) {
       const bytes = await loadPack(app, pack)
       await ensureClosed(app, instance)
-      ensureWanted()
+      ensureInTime(args)
       await addPack(app, instance, file, bytes)
       made.push(show(step))
       return null
@@ -124,6 +126,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (why) return why
     const target = asMod(current)
     if (step.do === 'freeze' || step.do === 'unfreeze') {
+      ensureInTime(args)
       await changeFrozen(app, instance, current.file_path, step.do === 'freeze')
       made.push(show(step))
     } else if (step.do === 'remove') await act(step, items, target, null, () => app.call('remove', { instanceId: id, projectPath: current.file_path }))
@@ -138,12 +141,13 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       if (why) failed.push({ name: step.name, why })
     } catch (e) {
       const { code, message } = refusalOf(e)
+      if (code === 'LOST') return { made, failed, left: ordered.slice(at).map(({ name }) => name), stopped: true }
       const stopped = STOPS.includes(code)
       failed.push(...(stopped ? ordered.slice(at) : [step]).map(({ name }) => ({ name, why: message })))
-      if (stopped) return { made, failed, stopped }
+      if (stopped) return { made, failed, left: [], stopped }
     }
   }
-  return { made, failed, stopped: false }
+  return { made, failed, left: [], stopped: false }
 }
 
 export const modHands = (app: App): Record<string, Hand> => ({
@@ -164,13 +168,13 @@ export const modHands = (app: App): Record<string, Hand> => ({
       return look()
     })
     if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
-    await app.consent.allow(instance)
+    await app.consent.allow(instance, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {
         const now = await look()
-        const { made, failed } = await carryOut(app, now.instance, now.plan, false, () => ensureInTime(args))
-        return { changes: made, blocked: failed, applied: made.length > 0 }
+        const { made, failed, left } = await carryOut(app, now.instance, now.plan, false, args)
+        return { changes: made, blocked: failed, applied: made.length > 0, ...(left.length && { left }) }
       })
     })
   },

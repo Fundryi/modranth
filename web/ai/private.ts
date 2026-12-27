@@ -59,7 +59,7 @@ function realNames(app: App, id: string, asked: unknown): unknown {
     return real[0] ?? asked
   }
   if (Array.isArray(asked)) return asked.map((one) => realNames(app, id, one))
-  if (asked && typeof asked === 'object') return Object.fromEntries(Object.entries(asked).map(([key, value]) => [key, realNames(app, id, value)]))
+  if (asked && typeof asked === 'object' && !(asked instanceof AbortSignal)) return Object.fromEntries(Object.entries(asked).map(([key, value]) => [key, realNames(app, id, value)]))
   return asked
 }
 
