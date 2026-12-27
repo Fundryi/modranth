@@ -49,8 +49,16 @@ function clear(app: App, id: string, search: Search): void {
   if (!keep(app.store, FINDER, key, null) && !keep(app.store, FINDER, key, { ...search, isDone: true })) throw new Refusal('APP_ERROR', 'All mods are back, but the end of the search cannot be saved. Try "stop" again before you change a mod.')
 }
 
+async function logMark(app: App, id: string): Promise<string> {
+  const files = await app.call<AppFile[]>('files', { instanceId: id, path: 'logs' }).catch(() => [])
+  const log = files.find(({ name }) => name === 'launcher_log.txt')
+  return log ? `${log.modified} ${log.size ?? ''}` : ''
+}
+
 async function carryOut(app: App, instance: AppInstance, plan: Search, items: Listed[], args: Args): Promise<Search> {
-  const search = plan.back ? plan : { ...plan, since: Math.floor(Date.now() / 1000) }
+  await ensureClosed(app, instance)
+  const search = plan.back ? plan : { ...plan, log: await logMark(app, instance.id) }
+  ensureInTime(args)
   const before = storedSearch(app, instance.id)
   if (!keep(app.store, FINDER, searchKey(instance.id), search)) {
     keep(app.store, FINDER, searchKey(instance.id), before)
@@ -80,6 +88,10 @@ export async function endSearch(app: App, instance: AppInstance, args: Args): Pr
   return missing(search, items).map(({ title }) => title)
 }
 
+export async function ensureNotSearching(app: App, instance: AppInstance): Promise<void> {
+  if (storedSearch(app, instance.id)) ensureNoSearch(app, instance, await readItems(app, instance))
+}
+
 export function ensureNoSearch(app: App, { id }: AppInstance, items: Listed[], starting = false): void {
   const search = storedSearch(app, id)
   if (!search) return
@@ -96,9 +108,8 @@ function placeOf({ place }: Args): object | null {
 
 async function ensureTested(app: App, id: string, search: Search, { turn }: Args): Promise<void> {
   const isOver = turn !== undefined && turn !== turnOf(search)
-  const files = isOver ? [] : await app.call<AppFile[]>('files', { instanceId: id, path: 'logs' }).catch(() => [])
-  const log = files.find(({ name }) => name === 'launcher_log.txt')
-  if (!isOver && (!log || !search.since || log.modified > search.since)) return
+  const mark = isOver ? '' : await logMark(app, id)
+  if (mark && mark !== search.log) return
   throw new Refusal('REFUSED', `${isOver ? 'This answer is for a round that is over' : 'The game has not run since the mods were switched for this round'}, so it was not counted. Now it is round ${search.round} of about ${roundsOf(search)}. Look with status, start the game, then say what happened.`)
 }
 

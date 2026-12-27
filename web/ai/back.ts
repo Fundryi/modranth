@@ -230,6 +230,7 @@ function endOfSearch(app: App, id: string, items: Listed[]): Back<Change> {
   if (!search) return { steps: [], blocked: [], users: [] }
   const { on } = switches({ ...search, back: search.back ?? [] }, items)
   if (search.by !== 'ai') return { steps: [], blocked: search.back && !on.length ? [] : [{ name: 'Crash finder', why: USERS_SEARCH }], users: [] }
+  if (search.back && !on.length) return { steps: [], blocked: [], users: [] }
   return { steps: [{ do: 'edit', name: 'bisect_crash', file: null, from: null, to: null, because: `The search ends.${on.length ? ` On again: ${listNames(on)}.` : ''}` }], blocked: [], users: [] }
 }
 

@@ -72,7 +72,9 @@ const content: StrategyHooks = {
       const id = manager?.persistKey
       if (!manager || !id || manager.target.value.kind !== 'instance') return null
       if (loaded?.id !== id) loaded = { id, search: read(id) }
-      return { id, manager, search: loaded.search }
+      const { search } = loaded
+      const items = search?.isDone ? allItems(api, page) : null
+      return { id, manager, search: search && items && !missing(search, items).length ? null : search }
     }
     const current = (): Running | null => {
       const at = place()
@@ -150,10 +152,7 @@ const content: StrategyHooks = {
     }
 
     const line = notice(api, page, 'crash-finder', {
-      shown() {
-        const now = current()
-        return !!now && !(now.search.isDone && !scan(now).gone.length)
-      },
+      shown: () => !!current(),
       key() {
         const now = current()
         return now ? `${JSON.stringify(view(now))} ${now.id} ${now.search.round} ${unsaved}` : ''
@@ -201,13 +200,16 @@ const content: StrategyHooks = {
           head.append(el(document, 'span', { text: strings.round({ round: search.round, about }) }))
           element.append(bar)
         }
+        const need = dependents(search).filter((i) => there.has(i)).map(title)
+        const needed = need.length > 1 ? strings.neededBy({ count: need.length, mods: few(need) }) : need[0] ? strings.neededByOne({ mod: need[0] }) : ''
         const ends: Record<string, string> = { none: strings.none, never: strings.never, unclear: strings.unclear, changed: strings.changedInSearch }
         const quiet = state.switching ? strings.switching : state.runs ? (state.kind === 'round' ? strings.running : strings.runningEnd) : unsaved ? strings.notSaved : null
 
         if (state.kind === 'round' || (state.kind === 'wrong' && state.switching)) {
           const off = search.suspects.filter((i) => !search.on.includes(i)).length
-          const what = search.check === 'without' ? strings.check({ count: started - search.on.length }) : search.check ? strings.checkAgain : allOn(search) ? strings.allOn : allOff(search) ? strings.noneOn : leftText(search.suspects.length, started, off)
-          say(`${what} ${search.changed && !search.check ? `${strings.modsChanged} ` : ''}${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
+          const what = search.check === 'without' ? strings.check({ count: search.suspects.length }) : search.check ? strings.checkAgain : allOn(search) ? strings.allOn : allOff(search) ? strings.noneOn : leftText(search.suspects.length, started, off)
+          say(`${what} ${search.changed && search.check !== 'with' ? `${strings.modsChanged} ` : ''}${quiet ?? (search.by === 'ai' ? strings.byAi : strings.ask)}`)
+          if (search.check === 'without' && needed) say(needed)
           buttons(...(search.by === 'ai' ? [] : [button(strings.crashes, reply(true)), button(strings.works, reply(false))]), stop())
         } else if (state.kind === 'wrong') {
           say(quiet ?? strings.notSwitched)
@@ -227,12 +229,11 @@ const content: StrategyHooks = {
           }
         } else if (state.kind === 'found') {
           const { suspects } = search
-          const need = dependents(search).filter((i) => there.has(i)).map(title)
           const [only = '', ...others] = suspects.map(title)
           const mods = suspects.map(name).reduce<Array<Node | string>>((before, last) => (before.length ? strings.or.parts<Node | string | Array<Node | string>>({ before, last }).flat() : [last]), [])
           say(...strings.likely.parts<Array<Node | string>>({ mods }).flat(), ' ', others.length ? strings.proofTogether : strings.proofOne)
           const more = [
-            need.length > 1 ? strings.neededBy({ count: need.length, mods: few(need) }) : need[0] ? strings.neededByOne({ mod: need[0] }) : '',
+            needed,
             suspects.some((i) => !search.mods[i]?.project) ? strings.notModrinth : '',
             othersWereOn(search) ? strings.together : '',
             quiet ?? '',
@@ -279,13 +280,14 @@ const content: StrategyHooks = {
             status.textContent = text
           }
           try {
-            const staysOn = items.filter((item) => item.project_type === 'mod' && item.enabled && !mods.includes(item))
+            const on = (all: Item[]) => all.filter((item) => item.project_type === 'mod' && item.enabled)
+            const staysOn = on(items).filter((item) => !mods.includes(item))
             const { needs, has } = await loadNeeds(api, [...mods, ...staysOn])
             if (!open) return
             const now = place()
             const listed = now && allItems(api, page)
             const files = (all: Item[]) => all.map((item) => `${item.file_name} ${item.version?.id}`).sort().join()
-            if (!now || !listed || now.search || isSwitching(now.id) || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods)) return fail(strings.changed)
+            if (!now || !listed || now.search || isSwitching(now.id) || now.manager !== at.manager || files(switchable(now.manager, listed).filter((item) => item.enabled)) !== files(mods) || files(on(listed)) !== files(on(items))) return fail(strings.changed)
             if (gameRuns()) return fail(strings.runningEnd)
             const search = begin(switchable(now.manager, listed), (item, other) => (needs.get(item.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(other, need.project)), staysOn)
             if (search.end) return fail(strings.allNeeded)
