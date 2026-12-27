@@ -1,5 +1,5 @@
 import { loadVersions, type Item, type Version } from '../modules/shared/content.ts'
-import { changes as switches, withoutSearch } from '../modules/shared/crash-search.ts'
+import { changes as switches, find as findSearched, withoutSearch } from '../modules/shared/crash-search.ts'
 import { has, loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
@@ -9,11 +9,11 @@ import { stillCopying, type Copies } from './copies.ts'
 import { changeText, FILE, MOST_KEPT, OPTIONS_QUEUE, optionsNote, PACK, readText, settleFiles, textsOf, writeOptions, writeOptionsNote } from './files.ts'
 import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy, sharesWithOthers, sharingOptions, timeLeft, type Do } from './guards.ts'
 import { changeFrozen, FROZEN, isFrozenByUs, isLockedIn, readFrozen } from './freeze.ts'
-import { nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
+import { fileOf, nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, installingIds, untilDone, type Job } from './jobs.ts'
 import { adopt, asMod, entriesOf, forget, isReturn, isSameContent, locate, mark, markOf, OPTION, OPTIONS_NOTE, settle, settleValue, stateOf, stateOfValue, USERS, valuesOf, write, writeValues, type Entry, type Mod, type Value } from './kept.ts'
 import { carryOut, show, type Change } from './mods.ts'
-import { carryOver, OPTIONS, putBackLines } from './options.ts'
+import { OPTIONS, putBackLines } from './options.ts'
 import { readPackMark, removePack } from './packs.ts'
 import { comesWith, lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
 import { changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
@@ -47,6 +47,12 @@ function looking(app: App): App {
   return { ...app, told() {}, store: { ...app.store, get, set: (key, value) => void seen.set(key, value), remove: (key) => void seen.set(key, null) } }
 }
 
+function userSwitched(app: App, id: string, items: Listed[]): Set<string> {
+  const search = storedSearch(app, id)
+  if (!search || search.back || search.isDone) return new Set()
+  return new Set([...findSearched(search, items)].flatMap(([i, item]) => (search.mods[i]?.on && !search.on.includes(i) && item.enabled ? [fileOf(item.file_path)] : [])))
+}
+
 async function stillUsedBy(app: App, items: Listed[], mods: Mod[], entries: Entry[], found: Array<Mod | null>): Promise<(entry: Entry, item: Listed) => Listed[]> {
   if (!entries.some(({ by }) => by !== undefined)) return () => []
   const later = new Map(entries.flatMap(({ was }, i) => (found[i] ? [[found[i], was]] : [])))
@@ -59,7 +65,7 @@ async function stillUsedBy(app: App, items: Listed[], mods: Mod[], entries: Entr
   return ({ by }, item) => users.filter(({ item: one, version }) => one !== item && one.project?.id !== by && needs.get(version.id)?.some(({ project, type }) => type === 'required' && has(item, project))).map((one) => one.item)
 }
 
-async function planMods(app: App, instance: AppInstance, listed: Listed[]): Promise<Plan & Back<Step> & { rest: Entry[] }> {
+async function planMods(app: App, instance: AppInstance, listed: Listed[], switchedBack = userSwitched(app, instance.id, listed)): Promise<Plan & Back<Step> & { rest: Entry[] }> {
   const items = withoutSearch(storedSearch(app, instance.id), listed).map((item) => (isFrozenByUs(app, instance.id, item) ? { ...item, locked: false } : item))
   const mods = items.map(asMod)
   const entries = settle(adopt(entriesOf(app, instance.id), mods), mods)
@@ -78,7 +84,7 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[]): Prom
     const mod = found[i] ?? null
     const { was } = entry
     const name = (was ?? mod ?? entry.now)?.name ?? ''
-    if (stateOf(entry, mod) === 'users') {
+    if (stateOf(entry, mod) === 'users' || (mod?.file && switchedBack.has(mod.file))) {
       users.push({ name, why: USERS })
       continue
     }
@@ -171,8 +177,8 @@ async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueS
   if (!note) return plan
   const texts = textsOf(note)
   const isShared = (await sharingOptions(app, instance)).length > 0
-  if (now === texts.left && !isShared && !note.shared) return to(texts.was)
-  if (now === null || texts.left === null) return carryOver(texts, now) === now ? plan : { ...plan, users: [{ name: OPTIONS, why: now === texts.left ? SHARED_SINCE : USERS }] }
+  if (now === texts.left && !isShared && (!note.shared || now === null)) return to(texts.was)
+  if (now === null || texts.left === null) return now === texts.was ? plan : { ...plan, users: [{ name: OPTIONS, why: now === texts.left ? SHARED_SINCE : USERS }] }
   const { text, users, unknown } = putBackLines(texts, now, isShared)
   return { ...to(text), users: [...users.map((name) => ({ name: `${OPTIONS}: ${name}`, why: USERS })), ...unknown.map((name) => ({ name: `${OPTIONS}: ${name}`, why: NO_VALUE_BEFORE }))] }
 }
@@ -252,7 +258,9 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     return { ...answer(), ...(left.length && { left }) }
   }
 
-  const search = endOfSearch(app, id, await readItems(app, instance))
+  const items = await readItems(app, instance)
+  const search = endOfSearch(app, id, items)
+  const switchedBack = userSwitched(app, id, items)
   try {
     await endSearch(app, instance, args)
     made.push(...search.steps)
@@ -297,7 +305,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     }
     for (const step of (await planValues(app, now)).steps.filter(isFreeze)) await carry(step)
 
-    let mods = await planMods(app, now, await readItems(app, now))
+    let mods = await planMods(app, now, await readItems(app, now), switchedBack)
     let failed: Blocked[] = []
     for (let pass = 0, before = ''; pass < PASSES && mods.steps.length && before !== JSON.stringify(mods.steps); pass++) {
       before = JSON.stringify(mods.steps)
@@ -305,7 +313,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
       made.push(...carried.made)
       failed = carried.failed
       ensureInTime(args)
-      mods = await planMods(app, now, await readItems(app, now))
+      mods = await planMods(app, now, await readItems(app, now), switchedBack)
       if (carried.stopped) break
     }
     const open = new Set(mods.steps.map(({ name }) => name))

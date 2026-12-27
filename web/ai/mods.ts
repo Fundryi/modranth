@@ -105,10 +105,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       })
     }
     const expected = moved.get(item) ?? asMod(item)
-    const find = (items: Listed[]) => {
-      const same = items.filter((one) => isSame(asMod(one), expected))
-      return same.find((one) => fileOf(one.file_path) === expected.file) ?? (same.length === 1 ? same[0] : undefined)
-    }
+    const find = (items: Listed[]) => items.find((one) => fileOf(one.file_path) === expected.file && isSame(asMod(one), expected))
     if (step.do === 'update' && version) {
       return inPlace(item.project?.id ?? '', async () => {
         const names = readNames(app, id)

@@ -5,7 +5,7 @@ import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
 import { changeValue, mark, markOf, OPTION, OPTIONS_NOTE, settleValue, stateOfValue, valuesOf, writeValues, type Value, type Values } from './kept.ts'
 import type { AppFile } from './logs.ts'
-import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines, type Texts } from './options.ts'
+import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines, withVersion, type Texts } from './options.ts'
 
 export const FILE = 'file:'
 export const PACK = 'pack:'
@@ -237,7 +237,7 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   const fresh = isShared ? changedKeys(seen, linesOf(next)).filter((key) => own.get(key) === seen.get(key)) : []
   const firsts = await readFirst(app, instance, sharing, seen, linesOf(next), fresh)
   const apart = new Map([...firsts].filter(([key, value]) => value !== (seen.get(key) ?? null)))
-  const was = apart.size ? setLines(first ?? '', apart) : first
+  const was = apart.size ? setLines(first ?? withVersion('', null), apart) : first
   const before = { was: first, left: now }
   const rest = { ...((shared || isShared) && { shared: true }), ...(pack !== undefined && { pack }) }
   let isNoted = false

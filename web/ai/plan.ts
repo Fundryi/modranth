@@ -6,7 +6,7 @@ import type { App } from './app.ts'
 import { list, type PackFile } from './files.ts'
 import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
 import { isFrozenByUs } from './freeze.ts'
-import { entriesOf } from './kept.ts'
+import { entriesOf, isSameContent } from './kept.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
 import { hasPack, packPath } from './packs.ts'
 import { readWorlds } from './worlds.ts'
@@ -97,6 +97,8 @@ export const otherName = (version: Version | undefined, path: string): string | 
   return !name || fileOf(path).endsWith(`/${name}`) ? null : name
 }
 
+const placeIn = (file: string, version: Version | undefined) => `${file.split('/')[0]}/${mainFile(version)?.filename}`
+
 type Names = (folder: string) => Promise<Set<string>>
 
 export function readNames(app: App, id: string): Names {
@@ -167,7 +169,8 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   const names = readNames(app, instance.id)
   const places = new Set<string>()
   const leaving = new Set<string>()
-  const returning = new Set(entriesOf(app, instance.id).flatMap(({ was, now }) => (was?.file && was.file !== now?.file ? [was.file.toLowerCase()] : [])))
+  const returning = new Map<string, string | null>()
+  const pending = entriesOf(app, instance.id).filter(({ was, now }) => was?.versionId && !(now && isSameContent(was, now)))
   const placeFor = async (folder: string, version: Version, from: string | null = null): Promise<{ place: string } | string> => {
     const name = mainFile(version)?.filename
     if (!name) return `Modrinth does not say which file version ${version.version_number} has.`
@@ -178,15 +181,18 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return { place }
   }
   const wayBack = async (item: Listed): Promise<{ because?: string } | string> => {
-    const versions = await loadVersions(api, [item.version?.id ?? '']).catch(() => null)
+    const versions = await loadVersions(api, [item.version?.id ?? '', ...pending.flatMap(({ was }) => was?.versionId ?? [])]).catch(() => null)
     if (!versions) return `${NO_ANSWER} It can be turned off instead.`
     const version = versions.get(item.version?.id ?? '')
     const why = item.hash ? lostWhy(version, item.hash) : 'The app does not say which file it is'
     if (why) return `${why}, so nobody could bring it back. It can be turned off instead.`
+    for (const { was, now } of pending) returning.set(placeIn(was?.file ?? '', versions.get(was?.versionId ?? '')), now?.file ?? null)
+    const own = fileOf(item.file_path)
+    const place = placeIn(own, version)
     const name = otherName(version, item.file_path)
+    if ((name && (await takenWhy(names, place))) || (returning.get(place) ?? own) !== own || returning.get(place) === null) return `Put back would bring it back as ${place}, and another file has that name or gets it back. It can be turned off instead.`
+    returning.set(place, own)
     if (!name) return {}
-    const place = `${item.file_path.split('/')[0]}/${name}`
-    if ((await takenWhy(names, place)) || returning.has(place.toLowerCase())) return `Put back would bring it back as ${place}, and another file has that name. It can be turned off instead.`
     return { because: `If it is put back, its file has the name ${name}.` }
   }
   const byFile = new Map(items.map((item) => [fileOf(item.file_path), item]))

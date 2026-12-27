@@ -63,7 +63,8 @@ export const isSame = (a: Mod | null, b: Mod | null): boolean => (a && b ? a.ena
 
 export function stateOf({ was, now, or }: Entry, mod: Mod | null): State {
   if (isSame(mod, was)) return 'back'
-  return isSame(mod, now) || (or !== undefined && isSame(mod, or)) ? 'ours' : 'users'
+  const isIt = (one: Mod | null) => isSame(mod, one) && (!mod || !one?.file || mod.file === one.file)
+  return isIt(now) || (or !== undefined && isIt(or)) ? 'ours' : 'users'
 }
 
 const twinOf = (one: Mod): ((other: Mod | Twin) => boolean) => (other) => (!!one.hash && one.hash === other.hash) || (one.project !== null && one.project === other.project)
@@ -89,7 +90,11 @@ export function locate(entries: Entry[], mods: Mod[]): Array<Mod | null> {
     const all = [...free].filter((mod) => test(mod) && !beside.some(({ file }) => file === mod.file))
     return all.length > beside.filter(({ file }) => !isElsewhere(entry, file)).length ? all[0] : undefined
   }
-  for (const part of ['now', 'or', 'was'] as const) each((entry) => (entry[part]?.file ? [...free].find((mod) => mod.file === entry[part]?.file) : undefined))
+  each(({ now }) => (now ? [...free].find((mod) => (now.file ? mod.file === now.file : !!now.hash) && isSameContent(mod, now)) : undefined))
+  for (const part of ['now', 'or', 'was'] as const) each((entry) => {
+    const one = entry[part]
+    return one?.file ? [...free].find((mod) => mod.file === one.file && (part === 'now' || isSameContent(mod, one) || twinOf(one)(mod))) : undefined
+  })
   each((entry) => strange(entry, (mod) => !!mod.hash && known(entry).some((one) => one.hash === mod.hash)))
   each((entry) => (entry.now?.versionId ? strange(entry, (mod) => 'versionId' in mod ? mod.versionId === entry.now?.versionId : mod.project === entry.now?.project) : undefined))
   each((entry) => strange(entry, (mod) => mod.project !== null && known(entry).some((one) => one.project === mod.project)))

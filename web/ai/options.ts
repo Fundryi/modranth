@@ -70,24 +70,27 @@ const differing = (a: Lines, b: Lines): string[] => changedKeys(a, b).filter((ke
 
 const pick = (from: Lines, keys: string[]) => new Map(keys.map((key) => [key, from.get(key) ?? null]))
 
-export function carryOver({ was, left }: Texts, now: string | null): string | null {
-  if (now === left) return was
-  if (now === null || left === null) return now
+function ownBack({ was, left }: Texts, now: string): Map<string, string | null> {
   const [before, ours, seen] = [linesOf(was), linesOf(left), linesOf(now)]
-  const theirs = pick(seen, differing(ours, seen))
-  const keepsPreset = ours.get(PRESET) === CUSTOM && seen.get(PRESET) === CUSTOM && [...theirs.keys()].some((key) => IN_PRESET.has(key))
-  if (keepsPreset) theirs.set(PRESET, CUSTOM)
-  return theirs.size || was === null ? setLines(was ?? '', theirs) : was
+  const own = pick(before, differing(before, ours).filter((key) => isAlikeIn(ours, seen, key)))
+  const [first, version] = [before.get(VERSION), ours.get(VERSION)]
+  if (first !== undefined && first !== version && seen.get(VERSION) === version) own.set(VERSION, first)
+  if (own.has(PRESET) && ours.get(PRESET) === CUSTOM && [...IN_PRESET].some((key) => !isAlikeIn(ours, seen, key))) own.delete(PRESET)
+  return own
+}
+
+export function carryOver(texts: Texts, now: string | null): string | null {
+  if (now === texts.left) return texts.was
+  return now === null || texts.left === null ? now : setLines(now, ownBack(texts, now))
 }
 
 export function putBackLines(texts: Texts, now: string, isShared: boolean): { text: string; users: string[]; unknown: string[] } {
-  const [before, seen, ours] = [linesOf(carryOver(texts, now)), linesOf(now), linesOf(texts.left)]
-  const wanted = differing(seen, before)
-  const unknown = isShared ? wanted.filter((key) => !before.has(key)) : []
-  const text = setLines(now, pick(before, wanted.filter((key) => !unknown.includes(key))))
-  const first = linesOf(texts.was)
-  const users = differing(first, ours).filter((key) => !isAlikeIn(ours, seen, key) && !isAlikeIn(first, seen, key))
-  return { text, users, unknown }
+  const own = ownBack(texts, now)
+  const unknown = isShared ? [...own].flatMap(([key, value]) => (value === null ? [key] : [])) : []
+  for (const key of unknown) own.delete(key)
+  const [before, ours, seen] = [linesOf(texts.was), linesOf(texts.left), linesOf(now)]
+  const users = differing(before, ours).filter((key) => !isAlikeIn(ours, seen, key) && !isAlikeIn(before, seen, key))
+  return { text: setLines(now, own), users, unknown }
 }
 
 export function plainValue(value: string): string {
