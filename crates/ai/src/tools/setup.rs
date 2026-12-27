@@ -5,11 +5,13 @@ use serde_json::{Value, json};
 
 use super::change::summary;
 use super::run::Pack;
-use super::{ANSWER_LIMIT, Answer, Call, ENTRIES, NEWS_EVERY, bad, drop_empty, list, text};
+use super::{ANSWER_LIMIT, Answer, Call, ENTRIES, NEWS_EVERY, bad, drop_empty, list, quoted, text};
 use crate::Trouble;
 
 const PAUSE: Duration = Duration::from_millis(500);
-const TEST_IT: &str = "Start it with launch_and_watch.";
+const TEST_IT: &str = "Test it with launch_and_watch close=true, the way it crashed if it did.";
+const GO_ON: &str = "Go on with the step that was planned after it.";
+const NOTHING_MORE: &str = "";
 const JAVA_AGAIN: &str = "Call manage_instance with do=install_java again, it goes on where it is.";
 const UPDATE_THE_MODS: &str = "Now show manage_mods update_all=true only_mods=true, look at blocked, repeat it with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
 
@@ -51,6 +53,13 @@ fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
         unused.join(", "),
         used.join(", ")
     );
+    if what == "install_modpack"
+        && unused
+            .iter()
+            .any(|name| ["minecraft", "loader"].contains(name))
+    {
+        message.push_str(" The version of the modpack decides Minecraft and the loader: search_modrinth with project and minecraft gives its id.");
+    }
     if unused.contains(&"apply") {
         message.push_str(" It has no preview and acts at once.");
     }
@@ -111,7 +120,7 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
             Ok(done)
         }
         "install_java" => install_java(call),
-        _ => until_done(call, &call.instance()?, TEST_IT),
+        _ => until_done(call, &call.instance()?, GO_ON),
     }
 }
 
@@ -124,7 +133,7 @@ fn make(call: &Call, what: &str, mut with: Value) -> Result<Answer, Trouble> {
                 _ => trouble,
             })?;
     match made {
-        Some(made) => until_done(call, &made, TEST_IT),
+        Some(made) => until_done(call, &made, NOTHING_MORE),
         None => Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -153,17 +162,18 @@ fn until_done(call: &Call, instance: &Value, next: &str) -> Result<Answer, Troub
         }
     }
     let name = text(instance, "name");
+    let shown = quoted(name);
     let (state, say, next) = match text(&job, "state") {
-        "ready" => ("ready", format!("\"{name}\" is ready."), next.to_owned()),
+        "ready" => ("ready", format!("{shown} is ready."), next.to_owned()),
         "failed" => (
             "failed",
-            format!("The app could not finish \"{name}\"."),
+            format!("The app could not finish {shown}."),
             "Tell the user the reason. do=repair tries a failed installation again.".to_owned(),
         ),
         _ => (
             "working",
-            format!("The app still works at \"{name}\"."),
-            if next == TEST_IT {
+            format!("The app still works at {shown}."),
+            if next.is_empty() {
                 "Call manage_instance with do=wait and this id.".to_owned()
             } else {
                 format!("Call manage_instance with do=wait and this id. When it is ready: {next}")
@@ -187,8 +197,8 @@ fn until_done(call: &Call, instance: &Value, next: &str) -> Result<Answer, Troub
 pub fn still_copying(answer: &Value, tool: &str) -> Option<Answer> {
     (answer["state"] == "working" && answer["applied"] == false).then(|| Answer {
         say: format!(
-            "First the app copies the instance, as \"{}\". That goes on, and the instance stays as it is until then.",
-            text(answer, "copy")
+            "First the app copies the instance, as {}. That goes on, and the instance stays as it is until then.",
+            quoted(text(answer, "copy"))
         ),
         data: json!({
             "state": "working",
@@ -215,7 +225,8 @@ fn not_in_the_copy(answer: &Value) -> String {
 fn add_copy(done: &mut Answer, answer: &Value) {
     if let Some(copy) = answer["copy"].as_str() {
         done.say.push_str(&format!(
-            " The way back is the instance \"{copy}\", as it was before.{}",
+            " The way back is the instance {}, as it was before.{}",
+            quoted(copy),
             not_in_the_copy(answer)
         ));
         done.data["copy"] = json!(copy);
@@ -352,9 +363,9 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         data = done.data;
     } else {
         let changelog = format!(
-            "Nothing is changed yet. What is new: search_modrinth version={0}. An update can replace config files, an own server list and worlds that come with the pack. So do=update_modpack version={0} apply=true first makes a complete copy, \"{1} (before update)\", which is the way back. Only when that is done it updates.{2}",
+            "Nothing is changed yet. What is new: search_modrinth version={0}. An update can replace config files, an own server list and worlds that come with the pack. So do=update_modpack version={0} apply=true first makes a complete copy, {1}, which is the way back. Only when that is done it updates.{2}",
             changes.first().map_or("", |pack| text(pack, "version")),
-            text(&instance, "name"),
+            quoted(&format!("{} (before update)", text(&instance, "name"))),
             not_in_the_copy(&answer)
         );
         let stays = if new_version && !gets_version && !blocked.is_empty() {
@@ -381,9 +392,10 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         data["next"] = json!(match (changes.is_empty(), applied) {
             (true, _) => stays,
             _ if !stays.is_empty() => &only_these,
-            (_, true) => TEST_IT,
+            (_, true) if has_changed(&["memory"]) => TEST_IT,
+            (_, true) => NOTHING_MORE,
             (_, false) if gets_version => {
-                "Nothing is changed yet. Better make a copy with do=copy and edit the copy: this instance and its worlds stay safe. Then the same with apply=true."
+                "Nothing is changed yet. Better make a copy with do=copy and edit that one, then this instance and its worlds stay safe. To change this one itself, repeat it with apply=true."
             }
             (_, false) if gets_pack => &changelog,
             (_, false) => {
@@ -410,7 +422,8 @@ fn backup_world(call: &Call, world: &str) -> Result<Answer, Trouble> {
     Ok(match call.ask_in_time("backupWorld", with)? {
         Some(mut made) if made["lacks"].is_array() => Answer {
             say: format!(
-                "The app made a backup of \"{world}\", but it is not complete: links to other places are left out."
+                "The app made a backup of {}, but it is not complete: links to other places are left out.",
+                quoted(world)
             ),
             data: json!({
                 "state": "incomplete",
@@ -421,7 +434,8 @@ fn backup_world(call: &Call, world: &str) -> Result<Answer, Trouble> {
         },
         Some(made) => Answer {
             say: format!(
-                "The app made a backup of \"{world}\". It is in the folder backups of the instance."
+                "The app made a backup of {}. It is in the folder backups of the instance.",
+                quoted(world)
             ),
             data: json!({"bytes": made["size"]}),
         },
@@ -454,7 +468,7 @@ fn install_java(call: &Call) -> Result<Answer, Trouble> {
     let is_there = data["installed"] == true;
     let needs = data["needs"].to_string().replace('"', "");
     data["next"] = json!(if is_there {
-        "Start it with launch_and_watch. If it still runs with a wrong Java, only the user can change that: in the settings of the instance, under Java and memory."
+        "Test it with launch_and_watch close=true. If it still runs with a wrong Java, only the user can change that: in the settings of the instance, under Java and memory."
     } else {
         "Tell the user: Settings of the Modrinth App, Java and memory, the button \"Install Java\"."
     });

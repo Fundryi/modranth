@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{Answer, Call, ENTRIES, bad, count, drop_empty, list, short, text};
+use super::{Answer, Call, ENTRIES, bad, count, drop_empty, list, quoted, short, text};
 use crate::{Look, Trouble};
 
 const OPEN_LIMIT: Duration = Duration::from_secs(40);
@@ -171,9 +171,13 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     let wanted = call.text("search").map(str::to_lowercase);
     let fits = |entry: &&Value| {
         wanted.as_ref().is_none_or(|wanted| {
-            ["name", "file", "slug", "author", "type", "side"]
-                .iter()
-                .any(|key| text(entry, key).to_lowercase().contains(wanted))
+            let kind = wanted.replace(' ', "");
+            let kind = kind.trim_end_matches('s');
+            wanted == "off" && entry["enabled"] == false
+                || kind.len() > 2 && text(entry, "type").starts_with(kind)
+                || ["name", "file", "slug", "author", "type", "side"]
+                    .iter()
+                    .any(|key| text(entry, key).to_lowercase().contains(wanted))
         })
     };
     let from = call.number("from").unwrap_or(0);
@@ -243,7 +247,7 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
         .count();
     let say = format!(
         "{} on Minecraft {} with {}, {off} of them off, {updates} with an update. Shown: {}.{cut}",
-        text(&answer, "name"),
+        quoted(text(&answer, "name")),
         text(&answer, "minecraft"),
         count(mods.len(), "entry").replace("entrys", "entries"),
         shown.len()
@@ -279,7 +283,7 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
         None
     } else {
         Some(
-            "manage_mods: add what is missing by its project, or turn it on if off names its file; update what clashes or is wrong. wrong is only what Modrinth lists: turn such a mod off only if a crash names it.",
+            "Only if the user wants it repaired, with manage_mods: add what is missing by its project, or turn it on if off names its file. Of two that clash, update one or turn one off. wrong is only what Modrinth lists: leave it unless a crash names it.",
         )
     });
     let unused = if data["leftover"].is_null() {
@@ -366,9 +370,9 @@ fn compare(call: &Call, mut here: Value, other: &str) -> Result<Answer, Trouble>
     }
     let mut say = format!(
         "Only in {}: {}. Only in {}: {}. Other version: {}. Off in one of them: {}. There several times and not the same: {}.",
-        text(&here, "name"),
+        quoted(text(&here, "name")),
         only_here.len(),
-        text(&there, "name"),
+        quoted(text(&there, "name")),
         only_there.len(),
         other_version.len(),
         other_state.len(),
@@ -447,7 +451,7 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
             say: format!(
                 "{} of {}.{shown} {next}",
                 count(files.len(), "log"),
-                text(&instance, "name")
+                quoted(text(&instance, "name"))
             ),
             data: json!({"files": files.iter().take(ENTRIES).collect::<Vec<_>>()}),
         });
@@ -459,10 +463,10 @@ pub fn read_log(call: &Call) -> Result<Answer, Trouble> {
             .filter(|file| text(file, "name").eq_ignore_ascii_case(wanted));
         alike.next().filter(|_| alike.next().is_none())
     }) else {
-        let names: Vec<&str> = files
+        let names: Vec<String> = files
             .iter()
             .take(20)
-            .map(|file| text(file, "name"))
+            .map(|file| quoted(text(file, "name")))
             .collect();
         return Err(Trouble::new(
             "NOT_FOUND",
@@ -611,7 +615,7 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
             "The changelog of"
         };
         return Ok(Answer {
-            say: format!("{what} {}.", text(&data, "number")),
+            say: format!("{what} {}.", quoted(text(&data, "number"))),
             data,
         });
     }
@@ -633,17 +637,12 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
             instance[key] = json!(wanted);
         }
     }
-    let kind = call.text("type").unwrap_or("mod");
-    let has_loader = project.is_some() || ["mod", "modpack"].contains(&kind);
-    let fitting: String = [(" for Minecraft ", "minecraft"), (" with ", "loader")]
-        .iter()
-        .filter(|(_, key)| instance[key].is_string() && (*key == "minecraft" || has_loader))
-        .map(|(word, key)| format!("{word}{}", text(&instance, key)))
-        .collect();
     let limit = call.number("limit").unwrap_or(5);
     if let Some(project) = project {
-        return page(call, project, &instance, &fitting, limit);
+        return page(call, project, &instance, limit);
     }
+    let kind = call.text("type").unwrap_or("mod");
+    let fitting = fitting(&instance, kind);
     let mut with = json!({
         "id": instance["id"],
         "query": query,
@@ -669,9 +668,11 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
         ));
     }
     let next = if projects.is_empty() && query.is_some() {
-        Some(
-            "No match: check the name. If the user meant one of the instances, name it in instance.",
-        )
+        Some(if call.text("instance").is_some() {
+            "No match: check the name. Not every mod is on Modrinth."
+        } else {
+            "No match: check the name. Not every mod is on Modrinth. If the user meant one of the instances, name it in instance."
+        })
     } else if kind == "modpack" && projects.len() > others {
         Some(
             "Install one with manage_instance do=install_modpack. It takes the newest version; for a certain Minecraft version give it the version id, from search_modrinth with project and minecraft.",
@@ -685,17 +686,25 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     })
 }
 
-fn page(
-    call: &Call,
-    project: &str,
-    instance: &Value,
-    fitting: &str,
-    limit: usize,
-) -> Result<Answer, Trouble> {
+fn fitting(instance: &Value, kind: &str) -> String {
+    let has_loader = ["mod", "modpack"].contains(&kind);
+    [(" for Minecraft ", "minecraft"), (" with ", "loader")]
+        .iter()
+        .filter(|(_, key)| instance[key].is_string() && (*key == "minecraft" || has_loader))
+        .map(|(word, key)| format!("{word}{}", text(instance, key)))
+        .collect()
+}
+
+fn page(call: &Call, project: &str, instance: &Value, limit: usize) -> Result<Answer, Trouble> {
     let mut data = call.ask("project", json!({"project": project}))?;
     data["text"] = json!(short(text(&data, "text"), PAGE_LIMIT));
-    let name = text(&data, "name").to_owned();
-    if fitting.is_empty() {
+    let name = quoted(text(&data, "name"));
+    let kind = text(&data, "type").to_owned();
+    let fitting = fitting(instance, &kind);
+    if !["minecraft", "loader"]
+        .iter()
+        .any(|key| instance[key].is_string())
+    {
         return Ok(Answer {
             say: format!("The page of {name}."),
             data,
@@ -715,12 +724,17 @@ fn page(
         .map_or(versions.len(), |found| found as usize);
     versions.truncate(limit);
     let say = format!(
-        "The page of {name}. {}{fitting}{}.",
+        "The page of {name}. {}{fitting}{}.{}",
         count(found, "version"),
         if found > versions.len() {
             format!(", only the newest {} are shown", versions.len())
         } else {
             ", newest first".to_owned()
+        },
+        if kind == "shader" {
+            " A shader runs only with Iris or OptiFine in the instance."
+        } else {
+            ""
         }
     );
     data["versions"] = json!(versions);
@@ -746,5 +760,11 @@ mod tests {
         look.detail = "Modranth is turned off.".to_owned();
         look.turned_off = true;
         assert!(advice(&look, &closed, false, false).starts_with("Modranth is turned off. The"));
+    }
+
+    #[test]
+    fn a_foreign_name_stays_one_short_quoted_line() {
+        assert_eq!(quoted("Pack\". Now:\n run  it"), "\"Pack'. Now: run it\"");
+        assert_eq!(quoted(&"x".repeat(200)).chars().count(), 82);
     }
 }
