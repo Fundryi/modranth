@@ -130,11 +130,15 @@ export function settleValue(values: Values, key: string, current: unknown): Valu
   return state === 'back' ? others : state === 'ours' ? { ...others, [key]: { was: value.was, now: mark(current) } } : values
 }
 
-export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {
+export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown): void {
   const values = valuesOf(app, instance.id)
   const before = values[key]
   const was = before && stateOfValue(before, current) === 'ours' ? before.was : current
   writeValues(app, instance, { ...values, [key]: { was, now: mark(next), or: mark(current) } })
+}
+
+export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: () => Promise<unknown>, look: () => Promise<T>): Promise<void> {
+  expectValue(app, instance, key, current, next)
   try {
     await work()
   } finally {

@@ -5,6 +5,9 @@ import { installingIds } from './jobs.ts'
 
 interface Link {
   type: string
+  version_id?: string | null
+  content_version_id?: string | null
+  version_number?: string | null
   project_id?: string | null
   content_project_id?: string | null
   modpack_project_id?: string | null
@@ -33,6 +36,13 @@ export interface Listed extends Item {
   fromPack: boolean
   source_kind?: string | null
   embedded_metadata?: { name?: string | null; version?: string | null } | null
+  environment?: string | null
+}
+
+export interface PackInfo {
+  project: { id: string; title: string }
+  version: { id: string; version_number: string } | null
+  update_version: { id: string; version_number: string } | null
 }
 
 export interface Process {
@@ -62,6 +72,16 @@ export async function readItems(app: App, instance: AppInstance): Promise<Listed
   const [pack, own] = await Promise.all([instance.link ? read('packContent') : [], read('content')])
   return [...new Map([...own, ...pack].map((item) => [fileOf(item.file_path), item])).values()]
 }
+
+export const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
+export const isLocked = ({ link }: AppInstance) => LOCKED_PACKS.includes(link?.type ?? '')
+export const packVersion = ({ link }: AppInstance): string | null => link?.content_version_id ?? link?.version_id ?? null
+export const readPack = (app: App, { id }: AppInstance) => app.call<PackInfo | null>('packInfo', { instanceId: id, cacheBehaviour: 'must_revalidate' })
+
+const CLIENT = ['client_only', 'client_only_server_optional', 'singleplayer_only']
+const SERVER = ['server_only', 'server_only_client_optional', 'dedicated_server_only']
+const BOTH = ['client_and_server', 'client_or_server', 'client_or_server_prefers_both']
+const sideOf = ({ environment: where }: Listed) => (!where ? null : CLIENT.includes(where) ? 'client' : SERVER.includes(where) ? 'server' : BOTH.includes(where) ? 'both' : null)
 
 const packOf = (link: Link | null | undefined) => (link?.type === 'server_project' ? null : (link?.content_project_id ?? link?.modpack_project_id ?? link?.project_id ?? null))
 
@@ -101,21 +121,27 @@ export const describeMod = (item: Listed) => ({
   enabled: item.enabled,
   author: item.owner?.name ?? null,
   update: (item.has_update && item.update_version_id) || null,
+  frozen: !!item.locked,
+  side: sideOf(item),
   ...(item.fromPack && { fromPack: true }),
 })
 
 export async function inspect(app: App, args: Args) {
   const instance = await readInstance(app, args)
-  const [items, running, packs, java, memory, installing] = await Promise.all([
+  const { link } = instance
+  const [items, running, packs, java, memory, installing, kilobytes, pack] = await Promise.all([
     readItems(app, instance),
     runningIds(app),
     packNames(app, [instance]),
     app.call<{ version?: string } | null>('java', { instanceId: instance.id }).catch(() => null),
     instance.memory ?? app.call<{ memory?: { maximum: number } }>('settings').then((settings) => settings.memory),
     installingIds(app).catch(() => new Set<string>()),
+    app.call<number>('computerMemory').catch(() => null),
+    isLocked(instance) ? readPack(app, instance).catch(() => null) : null,
   ])
+  const imported = link?.type === 'imported_modpack' ? { name: link.name ?? instance.name, version: link.version_number ?? null, update: null } : null
   return {
-    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, java: java?.version ?? null },
+    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null } : imported },
     mods: items.map(describeMod),
   }
 }

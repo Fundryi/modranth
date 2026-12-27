@@ -5,6 +5,7 @@ import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { readInstance, readItems } from './instances.ts'
 import { kindOf, readProject, type Project } from './plan.ts'
+import { readGames, readLoaders } from './releases.ts'
 
 interface Hit {
   project_id: string
@@ -32,6 +33,8 @@ const WITH_LOADER = ['mod', 'modpack']
 const MOST = 10
 const MOST_VERSIONS = 12
 const MOST_TEXT = 4000
+const MOST_CHANGELOG = 2000
+const MOST_RELEASES = 20
 
 const plain = (markdown: string): string =>
   markdown
@@ -52,6 +55,14 @@ async function readTarget(app: App, args: Args) {
   return { instance, minecraft: text(args.minecraft) ?? instance?.game_version ?? null, loader: text(args.loader) ?? instance?.loader ?? null }
 }
 
+async function readReleases(app: App, args: Args): Promise<string[]> {
+  if (args.of === 'minecraft') return (await readGames(app)).filter(({ type }) => type === 'release').map(({ id }) => id).slice(0, MOST_RELEASES)
+  if (args.of !== 'loader') throw new Refusal('BAD_REQUEST', '"of" is minecraft or loader.')
+  const { minecraft, loader } = await readTarget(app, args)
+  if (!minecraft || !loader) throw new Refusal('BAD_REQUEST', '"minecraft" and "loader" are needed.')
+  return (await readLoaders(app, loader, minecraft)).map(({ id }) => id).slice(0, MOST_RELEASES)
+}
+
 export const searchHands = (app: App): Record<string, Hand> => ({
   async search(args) {
     const query = textOf(args, 'query')
@@ -70,6 +81,13 @@ export const searchHands = (app: App): Record<string, Hand> => ({
     }
   },
   async versions(args) {
+    if (args.of !== undefined && args.of !== null) return { versions: await readReleases(app, args) }
+    if (args.version) {
+      const id = textOf(args, 'version')
+      const one = (await app.api().publicApi.getMany<Version>('/v2/versions?include_changelog=true', [id]))[0]
+      if (!one) throw new Refusal('NOT_FOUND', `There is no version with the id "${id}".`)
+      return { version: one.id, project: one.project_id, number: one.version_number, at: one.date_published, channel: one.version_type, changelog: plain(one.changelog ?? '').slice(0, MOST_CHANGELOG) }
+    }
     const { publicApi } = app.api()
     const { minecraft, loader } = await readTarget(app, args)
     const project = await readProject(app, textOf(args, 'project'))

@@ -5,6 +5,7 @@ import { Refusal } from './api.ts'
 import type { App } from './app.ts'
 import { packPath, packSize, type PackFile } from './files.ts'
 import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
+import { isFrozenByUs } from './freeze.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
 import { readWorlds } from './worlds.ts'
 
@@ -52,7 +53,7 @@ export interface Project {
   icon_url?: string | null
 }
 
-const ACTS: readonly unknown[] = ['on', 'off', 'add', 'update', 'remove'] satisfies Do[]
+const ACTS: readonly unknown[] = ['on', 'off', 'add', 'update', 'remove', 'freeze', 'unfreeze'] satisfies Do[]
 const ALL = '*'
 const DATAPACK = 'datapack'
 const PACK_TYPES: Record<string, string> = { shaderpack: 'shader' }
@@ -62,7 +63,7 @@ export const typeOf = (item: Listed) => PACK_TYPES[item.project_type] ?? item.pr
 export function readWishes(value: unknown): Wish[] {
   const text = (part: unknown) => part === undefined || part === null || typeof part === 'string'
   if (!Array.isArray(value) || !value.length || !value.every((wish: Wish) => wish && typeof wish === 'object' && ACTS.includes(wish.do) && [wish.file, wish.project, wish.version, wish.type, wish.world].every(text))) {
-    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, version, type, world, all}, do is on, off, add, update or remove.')
+    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, version, type, world, all}, do is on, off, add, update, remove, freeze or unfreeze.')
   }
   const wishes = value as Wish[]
   const subjects = wishes.map((wish) => {
@@ -81,7 +82,7 @@ export const readProject = async (app: App, id: string): Promise<Project | undef
 export async function makePlan(app: App, instance: AppInstance, items: Listed[], wishes: Wish[]): Promise<Plan> {
   const api = app.api()
   const target = { gameVersion: instance.game_version, loader: instance.loader }
-  const here = `Minecraft ${instance.game_version} and ${instance.loader}`
+  const here = (type: string) => `Minecraft ${instance.game_version}${type === 'mod' ? ` and ${instance.loader}` : ''}`
   const steps: Step[] = []
   const blocked: Blocked[] = []
   const will = new Map<Listed, boolean>()
@@ -91,7 +92,31 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   const versionFor = async (id: string, project: string, type: string): Promise<Version | string> => {
     const version = (await loadVersions(api, [id])).get(id)
     if (version?.project_id !== project) return `It has no version with the id "${id}".`
-    return fits(version, type) ? version : `Version ${version.version_number} is not for ${here}.`
+    return fits(version, type) ? version : `Version ${version.version_number} is not for ${here(type)}.`
+  }
+
+  let needsUnknown = false
+  const needsOf = async (versions: string[]) => {
+    try {
+      return await loadNeeds(api, versions.map((id) => ({ version: { id } }) as Item))
+    } catch {
+      needsUnknown = true
+      return null
+    }
+  }
+
+  const clashOf = async (project: string, version: string, self?: Listed): Promise<string | null> => {
+    const others = [
+      ...items.filter((item) => item !== self && active(item) && item.project && item.project.id !== project).map((item) => ({ name: nameOf(item), project: item.project?.id ?? '', version: steps.find((step) => step.item === item && step.version)?.version?.id ?? item.version?.id ?? '' })),
+      ...steps.flatMap((step) => (step.do === 'add' && step.project && step.version ? [{ name: step.name, project: step.project, version: step.version.id }] : [])),
+    ]
+    const known = await needsOf([version, ...others.flatMap((other) => other.version || [])])
+    const says = (from: string, about: { project: string; version: string }) => {
+      const declared = (known?.needs.get(from) ?? []).filter((need) => need.project === about.project)
+      return declared.some((need) => need.type === 'incompatible' && (!need.version || need.version === about.version)) && declared.every((need) => need.type === 'incompatible')
+    }
+    const found = others.find((other) => says(version, other) || says(other.version, { project, version }))
+    return found ? `It does not work with ${found.name}, as one of the two declares on Modrinth. Turn ${found.name} off first or in the same list.` : null
   }
 
   const change = async (wish: Wish): Promise<string | null> => {
@@ -109,12 +134,21 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     } else if (wish.do === 'remove') {
       will.set(item, false)
       steps.push({ ...step, to: null })
+    } else if (wish.do === 'freeze') {
+      if (item.locked) return 'It is frozen already.'
+      steps.push(step)
+    } else if (wish.do === 'unfreeze') {
+      if (!item.locked) return 'It is not frozen.'
+      if (!isFrozenByUs(app, instance.id, item)) return 'The user has frozen it, so only the user can unfreeze it.'
+      steps.push(step)
     } else {
       const id = wish.version ?? (item.has_update ? item.update_version_id : null)
-      if (!id) return `There is no newer version for ${here}.`
+      if (!id) return `There is no newer version for ${here(typeOf(item))}.`
       if (id === item.version?.id) return 'It has this version already.'
       const version = await versionFor(id, item.project?.id ?? '', typeOf(item))
       if (typeof version === 'string') return version
+      const clash = active(item) ? await clashOf(item.project?.id ?? '', version.id, item) : null
+      if (clash && !(await clashOf(item.project?.id ?? '', item.version?.id ?? '', item))) return clash
       steps.push({ ...step, to: version.version_number, version })
     }
     return null
@@ -141,10 +175,12 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     if (twin) return `It is in the instance already, as ${twin.file_path}${twin.enabled ? '' : ', turned off'}.`
     if (coming.has(id)) return 'It is in the list twice.'
     if (type === 'modpack') return 'A modpack cannot be added to an instance.'
-    const version = wish.version ? await versionFor(wish.version, id, type) : ((await fittingVersions(api, [{ project: id, type }], target)).get(id) ?? `It has no version for ${here}.`)
+    const version = wish.version ? await versionFor(wish.version, id, type) : ((await fittingVersions(api, [{ project: id, type }], target)).get(id) ?? `It has no version for ${here(type)}.`)
     if (typeof version === 'string') return version
     if (type === DATAPACK) return addToWorld(wish, name, version)
     if (type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))) return 'The app shares the resource packs of the user between his instances, so it would get into the others too. Only the user can add it.'
+    const clash = await clashOf(id, version.id)
+    if (clash) return clash
     coming.add(id)
     steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, project: id, version })
     return null
@@ -162,20 +198,12 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return waiting.filter((item) => !lockedWhy(instance, item, 'update')).map((item) => ({ do: 'update', file: item.file_path }))
   }
 
-  for (const wish of wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates() : [one]))) {
+  const asked = wishes.flatMap((one) => (one.do === 'update' && one.all === true ? updates() : [one]))
+  const place = ({ do: act }: Wish) => (act === 'add' ? 2 : act === 'update' ? 1 : 0)
+  for (const wish of asked.sort((a, b) => place(a) - place(b))) {
     const name = items.find((one) => fileOf(one.file_path) === fileOf(wish.file ?? ''))
     const why = await (wish.do === 'add' ? add(wish) : change(wish))
     if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? ''), why })
-  }
-
-  let needsUnknown = false
-  const needsOf = async (versions: string[]) => {
-    try {
-      return await loadNeeds(api, versions.map((id) => ({ version: { id } }) as Item))
-    } catch {
-      needsUnknown = true
-      return null
-    }
   }
 
   let front = steps.flatMap((step) => {
@@ -218,7 +246,9 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
         const version = versions.get(project)
         const name = projects.get(project)?.title ?? project
         coming.add(project)
-        if (!version) blocked.push({ name, why: `${parent} needs it, but it has no version for ${here}.` })
+        const clash = version && (await clashOf(project, version.id))
+        if (!version) blocked.push({ name, why: `${parent} needs it, but it has no version for ${here(kind(project))}.` })
+        else if (clash) blocked.push({ name, why: `${parent} needs it. ${clash}` })
         else {
           steps.push({ do: 'add', name, file: null, from: null, to: version.version_number, because: `${parent} needs it.`, project, version })
           next.push({ version: version.id, name, update: false, runs: true })

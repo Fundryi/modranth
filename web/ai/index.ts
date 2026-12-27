@@ -5,6 +5,7 @@ import { connectApp, keep, MODULE, readStored } from './app.ts'
 import { backHands, putBack } from './back.ts'
 import { bisectHands } from './bisect.ts'
 import { openBridge } from './bridge.ts'
+import { checkHands } from './check.ts'
 import { COMMANDS, refusalOf } from './commands.ts'
 import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
@@ -55,6 +56,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...setupHands(app),
     ...configHands(app),
     ...worldHands(app),
+    ...checkHands(app),
     ...bisectHands(app),
     ...featureHands(app, features),
   }

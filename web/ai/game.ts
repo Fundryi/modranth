@@ -85,10 +85,10 @@ export function gameHands(app: App): Record<string, Hand> {
       const id = textOf(args, 'id')
       if (app.starting.has(id)) return { started: true }
       const instance = await readReady(args)
-      await readPlay(app, id, args)
+      await readPlay(app, instance, args)
       await app.consent.allow(instance)
       await readReady(args)
-      const { run, started } = begin(id, await readPlay(app, id, args))
+      const { run, started } = begin(id, await readPlay(app, instance, args))
       await Promise.race([started, sleep(app.win, STARTING_MS)])
       if (!run.failed) return { started: true }
       const { why, log } = run.failed

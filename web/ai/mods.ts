@@ -4,6 +4,7 @@ import { textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { addPack } from './files.ts'
+import { changeFrozen } from './freeze.ts'
 import { ensureClosed, ensureFree, holdMods, lockedWhy, toggle, type Do } from './guards.ts'
 import { asMod, entriesOf, expect, isSame, locate, settle, write, type Mod } from './kept.ts'
 import { makePlan, readWishes, type Blocked, type Plan, type Step } from './plan.ts'
@@ -24,7 +25,7 @@ interface Done {
   stopped: boolean
 }
 
-const ORDER: Do[] = ['remove', 'add', 'update', 'off', 'on']
+const ORDER: Do[] = ['unfreeze', 'remove', 'add', 'update', 'off', 'on', 'freeze']
 export const USERS = 'The user has changed it since, so it is left as it is.'
 
 export const show = ({ do: act, name, file, from, to, because }: Step): Change => ({ do: act, name, file, from, to, ...(because && { because }) })
@@ -81,7 +82,10 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     const why = lockedWhy(instance, current, step.do)
     if (why) return why
     const target = asMod(current)
-    if (step.do === 'remove') await act(step, items, target, null, () => app.call('remove', { instanceId: id, projectPath: current.file_path }))
+    if (step.do === 'freeze' || step.do === 'unfreeze') {
+      await changeFrozen(app, instance, current.file_path, step.do === 'freeze')
+      made.push(show(step))
+    } else if (step.do === 'remove') await act(step, items, target, null, () => app.call('remove', { instanceId: id, projectPath: current.file_path }))
     else if (step.do === 'update') await act(step, items, target, { ...target, file: null, version: step.to, versionId: version?.id ?? null }, () => app.call('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version?.id }))
     else await act(step, items, target, { ...target, enabled: step.do === 'on' }, () => toggle(app, instance, current, step.do === 'on'))
     return null
@@ -106,6 +110,7 @@ export const modHands = (app: App): Record<string, Hand> => ({
   async change(args) {
     const wishes = readWishes(args.changes)
     return app.alone(textOf(args, 'id'), async () => {
+      if (wishes.some((wish) => wish.all === true)) await app.call('refresh', { instanceId: (await readInstance(app, args)).id })
       const look = async () => {
         const instance = await readInstance(app, args)
         const items = await readItems(app, instance)

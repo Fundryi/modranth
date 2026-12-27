@@ -4,13 +4,12 @@ import { FINDER, holdSwitches, SEARCHES } from '../modules/shared/crash-search.t
 import { Refusal } from './api.ts'
 import { sleep, type App } from './app.ts'
 import { installingIds } from './jobs.ts'
-import { nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
+import { isLocked, nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
 
-export type Do = 'on' | 'off' | 'add' | 'update' | 'remove'
+export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfreeze'
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
-export const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
 
 export async function ensureClosed(app: App, { id, name }: AppInstance): Promise<void> {
   if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in "${name}" is starting. Close it first.`)
@@ -39,8 +38,8 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
   if (instance.shared_instance?.role === 'member' && SHARED_SOURCES.includes(item.source_kind ?? '')) return 'It belongs to an instance that somebody shares with the user, so it cannot be changed here.'
   if (item.synced_pack) return 'It is shared with other instances. Only the user can change it, in the app.'
   if (act === 'on' || act === 'off') return null
-  if (item.fromPack && LOCKED_PACKS.includes(instance.link?.type ?? '')) return 'It belongs to the modpack, which decides its version. It can be turned off instead.'
-  if (item.locked) return 'The user has frozen its version in the app, so only the user can update or remove it. It can be turned off instead.'
+  if (item.fromPack && isLocked(instance)) return 'It belongs to the modpack, which decides its version. It can be turned off instead.'
+  if (item.locked && act !== 'freeze' && act !== 'unfreeze') return 'Its version is frozen. If you froze it, unfreeze it first. If the user did, only the user can update or remove it. It can be turned off instead.'
   if (!item.project || !item.version) return act === 'remove' ? 'It is not from Modrinth, so nobody could bring it back. Turn it off instead.' : 'It is not from Modrinth, so there is no other version to get.'
   return null
 }

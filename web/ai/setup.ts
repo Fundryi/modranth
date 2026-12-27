@@ -1,15 +1,16 @@
 import { fittingVersions } from '../modules/shared/add.ts'
-import type { Version } from '../modules/shared/content.ts'
+import { loadVersions, type Version } from '../modules/shared/content.ts'
 import { Refusal, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { ensureIdle } from './guards.ts'
-import { nameOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
+import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
-import { changeValue } from './kept.ts'
+import { changeValue, expectValue } from './kept.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
+import { LOADERS, readGames, readLoaders } from './releases.ts'
 
 interface GameVersion {
   minecraft: string
@@ -23,17 +24,7 @@ export interface Settings {
   version: GameVersion
 }
 
-type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion>
-
-interface LoaderList {
-  id: string
-  stable?: boolean
-}
-
-interface Manifest {
-  gameVersions: Array<{ id: string; loaders?: LoaderList[]; versionGroup?: string | null }>
-  versionGroups?: Array<{ id: string; loaders: LoaderList[] }>
-}
+type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string }>
 
 interface Java {
   parsed_version: number
@@ -41,16 +32,16 @@ interface Java {
   path: string
 }
 
-const LOADERS = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge']
-const MANIFESTS: Record<string, string> = { neoforge: 'neo' }
-const EVERY_VERSION = '${modrinth.gameVersion}'
-const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion']
+const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack']
+const VERSION_SETTINGS = ['minecraft', 'loader', 'loaderVersion']
+const NEWEST = 'newest'
 const LEAST_MEMORY = 512
 const LONGEST_NAME = 100
 const LONGEST_WAIT_S = 20
 const JAVA_WAIT_MS = 100 * 1000
 const MODPACK = 'Its modpack decides the Minecraft version and the loader. Only the user can unlink it, in the settings of the instance.'
 export const VERSION = 'Minecraft and loader'
+export const PACK_VERSION = 'Modpack version'
 
 export const settingsOf = (instance: AppInstance): Settings => ({
   name: instance.name,
@@ -69,6 +60,11 @@ export async function changeSetting<K extends keyof Settings>(app: App, instance
   await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, await look(), value, () => app.call('edit', { instanceId: instance.id, editInstance: PATCHES[key](value) }), look)
 }
 
+export async function changePack(app: App, instance: AppInstance, version: string): Promise<Job> {
+  expectValue(app, instance, 'pack', packVersion(instance), version)
+  return app.call<Job>('updatePack', { instanceId: instance.id, versionId: version })
+}
+
 export const install = (app: App, { id }: AppInstance, force: boolean) => app.call<Job>('install', { instanceId: id, force })
 
 function readName(value: unknown): string {
@@ -82,7 +78,8 @@ function readSet(value: unknown): Wanted {
   const set = Object.fromEntries(Object.entries(value).filter(([, one]) => one !== null && one !== undefined))
   const other = Object.keys(set).find((key) => !SETTINGS.includes(key))
   if (other) throw new Refusal('REFUSED', `"${other}" cannot be changed by an AI, only ${SETTINGS.join(', ')}.`)
-  for (const key of ['minecraft', 'loader', 'loaderVersion']) if (key in set) textOf(set, key)
+  for (const key of [...VERSION_SETTINGS, 'pack']) if (key in set) textOf(set, key)
+  if ('pack' in set && VERSION_SETTINGS.some((key) => key in set)) throw new Refusal('BAD_REQUEST', 'The modpack decides the Minecraft version and the loader, so name only "pack".')
   if ('memory' in set && !Number.isSafeInteger(set.memory)) throw new Refusal('BAD_REQUEST', '"memory" is a whole number of MiB.')
   return { ...set, ...('name' in set && { name: readName(set.name) }) }
 }
@@ -91,19 +88,12 @@ async function resolveVersion(app: App, wanted: Partial<GameVersion>, now?: Game
   const minecraft = wanted.minecraft ?? now?.minecraft ?? ''
   const loader = wanted.loader ?? now?.loader ?? 'vanilla'
   if (!LOADERS.includes(loader)) throw new Refusal('BAD_REQUEST', `"loader" is one of ${LOADERS.join(', ')}.`)
-  if (minecraft !== now?.minecraft) {
-    const { versions } = await app.call<{ versions: Array<{ id: string }> }>('games')
-    if (!versions.some(({ id }) => id === minecraft)) throw new Refusal('NOT_FOUND', `There is no Minecraft version "${minecraft}".`)
-  }
+  if (minecraft !== now?.minecraft && !(await readGames(app)).some(({ id }) => id === minecraft)) throw new Refusal('NOT_FOUND', `There is no Minecraft version "${minecraft}".`)
   if (loader === 'vanilla') {
     if (wanted.loaderVersion) throw new Refusal('BAD_REQUEST', 'Without a loader there is no loader version.')
     return { minecraft, loader, loaderVersion: null }
   }
-  const { gameVersions, versionGroups } = await app.call<Manifest>('loaders', { loader: MANIFESTS[loader] ?? loader })
-  const own = gameVersions.find(({ id }) => id === minecraft)
-  const entry = own?.loaders?.length || own?.versionGroup ? own : own && gameVersions.find(({ id }) => id === EVERY_VERSION)
-  const all = versionGroups?.find(({ id }) => id === entry?.versionGroup)?.loaders ?? entry?.loaders ?? []
-  if (!all.length) throw new Refusal('NOT_FOUND', `There is no ${loader} for Minecraft ${minecraft}.`)
+  const all = await readLoaders(app, loader, minecraft)
   const asked = wanted.loaderVersion ?? (loader === now?.loader ? now.loaderVersion : null)
   const found = all.find(({ id }) => id === asked)
   if (wanted.loaderVersion && !found) throw new Refusal('NOT_FOUND', `There is no ${loader} ${wanted.loaderVersion} for Minecraft ${minecraft}. The newest is ${all[0]?.id}.`)
@@ -117,6 +107,18 @@ async function modsFor(app: App, items: Listed[], { minecraft, loader }: GameVer
     const version = fitting.get(item.project?.id ?? '')
     return { name: nameOf(item), file: item.file_path, fits: !!version, version: version?.version_number ?? null }
   })
+}
+
+async function findPack(app: App, instance: AppInstance, wanted: string): Promise<{ id: string; from: string | null; to: string } | string> {
+  if (!isLocked(instance)) return 'This instance does not belong to a modpack from Modrinth.'
+  if (instance.shared_instance?.role === 'member') return 'Somebody shares this instance with the user and decides the version of its modpack.'
+  const info = await readPack(app, instance)
+  if (!info) return 'The app does not know the modpack of this instance.'
+  const now = packVersion(instance)
+  const next = wanted === NEWEST ? info.update_version : (await loadVersions(app.api(), [wanted])).get(wanted)
+  if (!next || next.id === now) return wanted === NEWEST ? 'It has the newest version already.' : next ? 'It has this version already.' : `There is no version with the id "${wanted}".`
+  if ('project_id' in next && next.project_id !== info.project.id) return `The version "${wanted}" belongs to another project.`
+  return { id: next.id, from: info.version?.version_number ?? null, to: next.version_number }
 }
 
 async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
@@ -152,7 +154,16 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
       blocked.push({ name: VERSION, why: message })
     }
   }
-  return { next, changes, blocked, ...(mods && { mods }) }
+  let pack: string | undefined
+  if (wanted.pack) {
+    const found = await findPack(app, instance, wanted.pack)
+    if (typeof found === 'string') blocked.push({ name: PACK_VERSION, why: found })
+    else {
+      pack = found.id
+      changes.push({ what: 'pack', from: found.from, to: found.to })
+    }
+  }
+  return { next, pack, changes, blocked, ...(mods && { mods }) }
 }
 
 export function setupHands(app: App): Record<string, Hand> {
@@ -242,20 +253,20 @@ export function setupHands(app: App): Record<string, Hand> {
       }
     },
     edit: async (args) => {
-      const wanted = readSet(args.set)
+      const wanted = readSet(typeof args.pack === 'string' ? { ...(args.set as object), pack: args.pack } : args.set)
       return app.alone(textOf(args, 'id'), async () => {
         const look = async () => {
           const instance = await readInstance(app, args)
           if (args.apply === true) {
             await ensureIdle(app, instance)
-            if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion) ensureNoSearch(app, instance, await readItems(app, instance))
+            if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, await readItems(app, instance))
           }
           return { instance, ...(await planEdit(app, instance, wanted)) }
         }
-        const { instance, next: _, ...plan } = await look()
+        const { instance, next: _, pack: __, ...plan } = await look()
         if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready' }
         await app.consent.allow(instance)
-        const { instance: now, next, changes, blocked, mods } = await look()
+        const { instance: now, next, pack, changes, blocked, mods } = await look()
         const made = new Set<string>()
         let state: JobState['state'] = 'ready'
         const carry = async (name: string, whats: string[], work: () => Promise<unknown>) => {
@@ -278,6 +289,11 @@ export function setupHands(app: App): Record<string, Hand> {
             })
           }
         }
+        if (pack) {
+          await carry(PACK_VERSION, ['pack'], async () => {
+            state = stateOf(await changePack(app, { ...now, name: made.has('name') && name ? name : now.name }, pack)).state
+          })
+        }
         return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state }
       })
     },
@@ -286,7 +302,7 @@ export function setupHands(app: App): Record<string, Hand> {
       await app.consent.allow(await readInstance(app, args))
       const instance = await readInstance(app, args)
       await ensureIdle(app, instance)
-      return { state: stateOf(await install(app, instance, true)).state }
+      return { state: stateOf(isLocked(instance) ? await app.call<Job>('repairPack', { instanceId: instance.id }) : await install(app, instance, true)).state }
     }),
     async java(args) {
       const instance = await readInstance(app, args)

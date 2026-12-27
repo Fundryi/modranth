@@ -2,6 +2,7 @@ import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
 import { changeText, list, MOST_KEPT, readText } from './files.ts'
+import { jsonError } from './json.ts'
 import { ensureFree, sharesWithOthers } from './guards.ts'
 import { readInstance } from './instances.ts'
 
@@ -23,7 +24,7 @@ const TOP_FOLDERS = ['config', 'defaultconfigs', 'kubejs', 'scripts']
 const PLACE = /^(?:options(?:shaders|of)?\.txt|(?:config|defaultconfigs|kubejs|scripts|saves\/[^/]+\/serverconfig)\/.+)$/
 const NOT_PLAIN = /^\/|[:\x00-\x1f]|(?:^|\/)\.{0,2}(?:\/|$)|[. ](?:\/|$)/
 const CODE = /^(?:kubejs|scripts)\/|\.(?:[cm]?[jt]s|zs|groovy|kts?|py|lua|rb|java|jar|class|sh|bat|cmd|ps1|vbs|exe|dll|so|dylib)$/i
-const TEXT = /\.(?:toml|json[5c]?|hjson|properties|cfg|conf|ini|txt|ya?ml|xml|snbt|mcmeta|lang|csv|md|js|ts|zs|groovy)$/i
+const TEXT = /\.(?:toml|json[5c]?|hjson|properties|cfg|conf|ini|txt|ya?ml|xml|snbt|mcmeta|lang|csv|log|md|js|ts|zs|groovy)$/i
 const REPLACED = /\{(?:COMPUTER_USERNAME|COMPUTER_NAME|MINECRAFT_USERNAME|MINECRAFT_UUID|MINECRAFT_ACCESS_TOKEN|AUTH_TOKEN|REFRESH_TOKEN|IPV4_ADDRESS|IPV6_ADDRESS|SERVER_ADDRESS)\}/
 const BOM = '\uFEFF'
 const MOST_FILES = 200
@@ -46,7 +47,7 @@ async function listFiles(app: App, id: string) {
   let folders = TOP_FOLDERS.filter(isFolder)
   if (isFolder('saves')) {
     const worlds = (await list(app, id, 'saves')).filter(({ type }) => type === 'directory').slice(0, MOST_FOLDERS)
-    const inside = await Promise.all(worlds.map(async ({ name }) => ((await list(app, id, `saves/${name}`)).some((one) => one.name === 'serverconfig' && one.type === 'directory') ? [`saves/${name}/serverconfig`] : [])))
+    const inside = await Promise.all(worlds.map(({ name }) => list(app, id, `saves/${name}/serverconfig`).then(() => [`saves/${name}/serverconfig`], () => [])))
     folders.push(...inside.flat())
   }
   let left = MOST_FOLDERS
@@ -133,6 +134,8 @@ export const configHands = (app: App): Record<string, Hand> => ({
         const now = await readText(app, instance.id, file, MOST_KEPT)
         const { next, lines } = carryOut(file, now, wish)
         if (next !== null && new TextEncoder().encode(next).length > MOST_KEPT) throw new Refusal('REFUSED', `The file would be larger than ${MOST_KEPT / 1024} KB.`)
+        const wrong = next !== null && /\.json$/i.test(file) && (now === null || !jsonError(now)) ? jsonError(next) : null
+        if (wrong) throw new Refusal('BAD_REQUEST', `The file would not be valid JSON any more: line ${wrong}. Nothing was changed.`)
         const part = (text: string | null) => (text === null ? null : hide(text, now ?? '').slice(0, LONGEST_LINE))
         return { instance, now, next, lines: lines.slice(0, MOST_LINES).map(({ line, from, to }) => ({ line, from: part(from), to: part(to) })) }
       }

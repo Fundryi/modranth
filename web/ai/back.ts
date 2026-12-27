@@ -6,12 +6,13 @@ import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { changeText, FILE, MOST_KEPT, PACK, packSize, readText, removePack } from './files.ts'
 import { ensureIdle, holdMods, lockedWhy, type Do } from './guards.ts'
-import { readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
-import { untilDone } from './jobs.ts'
+import { changeFrozen, FROZEN, isFrozenByUs, readFrozen } from './freeze.ts'
+import { packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
+import { untilDone, type Job } from './jobs.ts'
 import { asMod, entriesOf, forget, isSame, locate, settle, settleValue, stateOf, stateOfValue, valuesOf, write, writeValues } from './kept.ts'
 import { carryOut, show, USERS, type Change } from './mods.ts'
 import type { Blocked, Plan, Step } from './plan.ts'
-import { changeSetting, install, settingsOf, VERSION, type Settings } from './setup.ts'
+import { changePack, changeSetting, install, PACK_VERSION, settingsOf, VERSION, type Settings } from './setup.ts'
 
 interface ValueStep {
   key: string
@@ -30,7 +31,7 @@ const PASSES = 3
 const DOOR_WAIT_MS = 60 * 1000
 
 function planMods(app: App, instance: AppInstance, listed: Listed[]): Plan & Back<Step> {
-  const items = withoutSearch(storedSearch(app, instance.id), listed)
+  const items = withoutSearch(storedSearch(app, instance.id), listed).map((item) => (isFrozenByUs(app, instance.id, item) ? { ...item, locked: false } : item))
   const mods = items.map(asMod)
   const entries = settle(entriesOf(app, instance.id), mods)
   const steps: Step[] = []
@@ -68,15 +69,22 @@ const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', 
 
 function readValue(app: App, instance: AppInstance, key: string): Promise<unknown> | unknown {
   if (isSetting(key)) return settingsOf(instance)[key]
+  if (key === 'pack') return packVersion(instance)
+  if (key.startsWith(FROZEN)) return readItems(app, instance).then((items) => readFrozen(items, key.slice(FROZEN.length)))
   return key.startsWith(PACK) ? packSize(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<void> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
+  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), was as boolean)
   return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as number) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null)
 }
 
+const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.slice(key.indexOf(':') + 1))
+
 function describe(key: string, now: unknown, was: unknown): Change {
+  if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was) }
+  if (key.startsWith(FROZEN)) return { do: was ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
   if (!isSetting(key)) {
     const file = key.slice(FILE.length)
     return { do: was === null ? 'remove' : now === null ? 'add' : 'edit', name: file, file, from: null, to: null }
@@ -88,7 +96,7 @@ function describe(key: string, now: unknown, was: unknown): Change {
 async function planValues(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
   const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
   for (const [key, value] of Object.entries(valuesOf(app, instance.id))) {
-    const name = isSetting(key) ? NAMES[key] : key.slice(FILE.length)
+    const name = labelOf(key)
     try {
       const now = await readValue(app, instance, key)
       const state = stateOfValue(value, now)
@@ -103,9 +111,11 @@ async function planValues(app: App, instance: AppInstance): Promise<Back<ValueSt
   return plan
 }
 
+const isVersion = ({ key }: ValueStep) => key === 'version' || key === 'pack'
+const isFreeze = ({ key }: ValueStep) => key.startsWith(FROZEN)
+
 async function planBack(app: App, instance: AppInstance) {
   const [values, mods] = [await planValues(app, instance), planMods(app, instance, await readItems(app, instance))]
-  const isVersion = ({ key }: ValueStep) => key === 'version'
   return {
     changes: [...values.steps.filter(isVersion).map(({ change }) => change), ...mods.steps.map(show), ...values.steps.filter((step) => !isVersion(step)).map(({ change }) => change)],
     blocked: [...values.blocked, ...mods.blocked],
@@ -130,17 +140,26 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   }
 
   await endSearch(app, instance)
-  const version = (await planValues(app, instance)).steps.find(({ key }) => key === 'version')
+  const version = (await planValues(app, instance)).steps.find(isVersion)
   if (version) {
-    if (!(await carry(version))) return answer()
-    const job = await untilDone(app, await install(app, instance, false), wait)
+    let started: Job
+    try {
+      if (version.key === 'version') await putValue(app, instance, version)
+      started = version.key === 'pack' ? await changePack(app, instance, String(version.was)) : await install(app, instance, false)
+      made.push(version.change)
+    } catch (e) {
+      blocked.push({ name: version.change.name, why: refusalOf(e).message })
+      return answer()
+    }
+    const job = await untilDone(app, started, wait)
     if (job.state !== 'ready') {
-      blocked.push({ name: VERSION, why: job.state === 'failed' ? `The app could not install it: ${job.why ?? ''}` : 'The app is still installing it. Everything else follows when you call this again after that.' })
+      blocked.push({ name: version.change.name, why: job.state === 'failed' ? `The app could not install it: ${job.why ?? ''}` : 'The app is still installing it. Everything else follows when you call this again after that.' })
       return answer()
     }
   }
 
   const now = await readInstance(app, { id })
+  for (const step of (await planValues(app, now)).steps.filter(isFreeze)) await carry(step)
   let mods = planMods(app, now, await readItems(app, now))
   let left = mods.blocked
   for (let pass = 0; pass < PASSES && mods.steps.length; pass++) {
@@ -162,7 +181,7 @@ async function goBack(app: App, instance: AppInstance, wait: number) {
   write(app, end, entries.filter((entry, i) => stateOf(entry, found[i] ?? null) !== 'users'))
   const users = new Set(values.users.map(({ name }) => name))
   for (const key of Object.keys(valuesOf(app, id))) {
-    const name = isSetting(key) ? NAMES[key] : key.slice(FILE.length)
+    const name = labelOf(key)
     const { [key]: _, ...others } = valuesOf(app, id)
     if (users.has(name)) writeValues(app, end, others)
     else if (!blocked.some((one) => one.name === name)) writeValues(app, end, settleValue(valuesOf(app, id), key, await readValue(app, end, key)))
