@@ -31,7 +31,6 @@ const strings = defineTexts('overview', {
   ownSetup: 'Your own setup. A starting point sets the switches for you, and you can undo it.',
   undo: 'Undo',
   theme: 'Theme',
-  chooseTheme: 'Worth setting first: a theme',
   allThemes: 'All {count, plural, one {# theme} other {# themes}}',
   oneNotRunning: '{feature} is on, but not running',
   someNotRunning: '{count, plural, one {# feature is} other {# features are}} on, but not running',
@@ -149,7 +148,7 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
   chooseWithArrows(tileBox, tiles.map((t) => t.button))
   const themesOff = el(doc, 'p', { class: 'quiet', text: tileStrings.themesOff })
   const themes = el(doc, 'section', { class: 'part' }, [
-    el(doc, 'div', { class: 'top' }, [el(doc, 'h2', { text: strings.chooseTheme }), button(doc, strings.allThemes({ count: choices.length - 1 }), () => open(THEMES))]),
+    el(doc, 'div', { class: 'top' }, [el(doc, 'h2', { text: strings.theme }), button(doc, strings.allThemes({ count: choices.length - 1 }), () => open(THEMES))]),
     tileBox,
     themesOff,
   ])

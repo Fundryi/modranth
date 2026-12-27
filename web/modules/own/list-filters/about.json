@@ -1,6 +1,5 @@
 {
   "short": "More filters",
-  "inText": "more filters for the mod list",
   "what": "Adds “Author” and “Added” to the filter menu of the list. So you find everything by one author, or what you added in the last days before something broke.",
   "where": "In the content list of an instance, under “Add filter”",
   "network": null,

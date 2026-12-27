@@ -147,13 +147,12 @@ import snowAbout from '../../modules/extras/snow/about.json'
 declare const MODRANTH_PICTURES: Record<string, string> | undefined
 
 export interface FeatureInfo {
-  about: { readonly title: string; readonly short: string; readonly inText?: string; readonly what: string; readonly where: string; readonly network?: string; readonly words: string; login: boolean }
+  about: { readonly title: string; readonly short: string; readonly what: string; readonly where: string; readonly network?: string; readonly words: string; login: boolean }
   picture: string | null
 }
 
 interface AboutFile {
   short: string
-  inText?: string
   what: string
   where: string
   network: string | null
@@ -230,8 +229,8 @@ for (const { manifest } of modules) {
   }
 }
 
-function aboutTexts({ manifest, about: { login, inText, network, ...rest } }: (typeof modules)[number]): FeatureInfo['about'] {
-  const texts = defineTexts(`${manifest.id}.about`, { title: manifest.title, ...rest, ...(inText ? { inText } : {}), ...(network ? { network } : {}) })
+function aboutTexts({ manifest, about: { login, network, ...rest } }: (typeof modules)[number]): FeatureInfo['about'] {
+  const texts = defineTexts(`${manifest.id}.about`, { title: manifest.title, ...rest, ...(network ? { network } : {}) })
   return Object.assign(texts, { login })
 }
 

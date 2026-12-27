@@ -1,6 +1,5 @@
 {
   "short": "Snowfall",
-  "inText": "snowfall",
   "what": "Lets light snow fall over the app. It pauses while you use another window, and it does not snow if your system is set to reduce motion.",
   "where": "Everywhere in the app",
   "network": null,

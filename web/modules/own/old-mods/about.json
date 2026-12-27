@@ -1,6 +1,5 @@
 {
   "short": "Old mods",
-  "inText": "marking old and archived mods",
   "what": "Marks mods, packs and shaders that are archived on Modrinth, and those without a new version for two years or more. Many of them still work fine, so it is only a hint.",
   "where": "In the content list of an instance",
   "network": "The state and the last version date of your mods, packs and shaders, from Modrinth.",

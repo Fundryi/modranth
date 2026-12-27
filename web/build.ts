@@ -82,7 +82,7 @@ function validate(manifest: RawManifest, file: string): void {
 
 function validateAbout(about: Record<string, unknown>, file: string): void {
   const text = (value: unknown) => typeof value === 'string' && value !== ''
-  const valid = [about.short, about.what, about.where, about.words].every(text) && (about.inText === undefined || text(about.inText)) && (about.network === null || text(about.network)) && typeof about.login === 'boolean'
+  const valid = [about.short, about.what, about.where, about.words].every(text) && (about.network === null || text(about.network)) && typeof about.login === 'boolean'
   if (!valid) throw new Error(`${file}: needs short, what, where, words, network (a text or null) and login (true or false)`)
 }
 
