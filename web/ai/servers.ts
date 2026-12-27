@@ -28,6 +28,7 @@ const IN_FIELD = new RegExp(`((?:host(?:name)?|addr(?:ess)?|server(?:[_ -]?(?:ip
 const IN_LINK = new RegExp(`(\\{REDACTED\\}@|(?<![\\w:])(?:jdbc:)?(?!(?:https?|file|jar|union|modjar|jrt|resource):)[a-z][a-z\\d+]{1,15}://)([\\w-]+(?:\\.[\\w-]+)*)`, 'gi')
 const NOT_A_FILE = '(?<!\\.(?:so|sh|cc|id|in|is|no|my))'
 const ANY_DOMAIN = new RegExp(`(?<![\\w.@$-])(${DOMAIN})${NOT_A_FILE}(?![\\w$-]|\\.\\w)`, 'gi')
+const IN_MOD_FILE = new RegExp(`(?<![\\w.@$-])((?:[a-z][\\w-]{0,62}\\.){2,8}(?:${TOP}))(?=\\.(?:jar|zip)\\b)`, 'gi')
 const NAMED_AFTER = new RegExp(`(?<=multiplayer_|servers/|/mp/)(${HOST})(?=\\.\\w+(?!\\w|\\.\\w)|/)`, 'gi')
 const IN_NAME = /(?<!\d|\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)/g
 
@@ -70,7 +71,7 @@ export function withoutServers(text: string, { hosts, isComplete }: Servers): st
   const hide = (all: string, before: string, host: string) => (isHost(host) && (before.endsWith('@') || host.includes('.')) ? before + ADDRESS : all)
   const out = [...new Set(hosts)].sort((a, b) => b.length - a.length).reduce(withoutServer, text).replace(IN_FIELD, hide)
   const all = /:\/\/|\{REDACTED\}@/.test(out) ? out.replace(IN_LINK, hide) : out
-  return isComplete ? all : all.replace(ANY_DOMAIN, hideUnknown)
+  return isComplete ? all : all.replace(ANY_DOMAIN, hideUnknown).replace(IN_MOD_FILE, hideUnknown)
 }
 
 let written: { of: string; pattern: RegExp | null } = { of: '', pattern: null }
