@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { jsonError } from '../../ai/json.ts'
 import { hideSecrets } from '../../ai/secrets.ts'
+import { withoutJoined } from '../../ai/servers.ts'
 
 const HIDDEN = '{REDACTED}'
 const cases: Array<[string, string]> = [
@@ -43,4 +44,9 @@ test('the line of a fault in deeply nested JSON is found without an overflow', (
   assert.equal(jsonError('{\n"a": [1, 2\n}'), 3)
   assert.equal(typeof jsonError('['.repeat(250_000)), 'number')
   assert.equal(jsonError(`${'['.repeat(300)}${']'.repeat(300)}`), null)
+})
+
+test('the address of a server the user joined is out of every line of the log', () => {
+  const log = '[Render thread/INFO]: Connecting to play.example.net., 25565\nUnknownHostException: PLAY.example.net:25565 (example.network stays)\n[INFO]: Connecting to localhost, 1234'
+  assert.equal(withoutJoined(log, log), '[Render thread/INFO]: Connecting to {SERVER_ADDRESS}., 25565\nUnknownHostException: {SERVER_ADDRESS} (example.network stays)\n[INFO]: Connecting to localhost, 1234')
 })

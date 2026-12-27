@@ -5,6 +5,7 @@ import { refusalOf } from './commands.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { shorten, type AppFile } from './logs.ts'
 import { readPlay, type Play } from './worlds.ts'
+import { withoutJoined, withoutServer } from './servers.ts'
 
 interface Run {
   uuid: string | null
@@ -22,23 +23,18 @@ const KNOWN_CHARS = 256 * 1024
 const LAST_LINE = /# Process exited with status: /
 const RAW_LINES = /\s*Last output:\r?\n/
 
-const ADDRESS = '{SERVER_ADDRESS}'
-const SPECIAL = /[\\^$.*+?()[\]{}|]/g
-
 const secondsNow = () => Math.floor(Date.now() / 1000)
 
 export function gameHands(app: App): Record<string, Hand> {
   const runs = new Map<string, Run>()
   const known = new Map<string, string>()
   const lookedAt = new Map<string, number>()
-  const addresses = new Map<string, RegExp>()
+  const addresses = new Map<string, string>()
 
   const keepAddress = (id: string, { args: { address } }: Play) => {
-    if (typeof address !== 'string') return
-    const host = address.replace(/:\d+$/, '')
-    addresses.set(id, new RegExp(`(?<![\\w-])${host.replace(SPECIAL, '\\$&')}(?::\\d+)?(?![\\w-])`, 'gi'))
+    if (typeof address === 'string') addresses.set(id, address)
   }
-  const withoutAddress = (id: string, text: string) => text.replace(addresses.get(id) ?? /(?!)/, ADDRESS)
+  const withoutAddress = (id: string, text: string) => withoutServer(text, addresses.get(id) ?? '')
 
   const processesOf = async (id: string): Promise<Process[]> => (await processes(app)).filter((process) => process.instance_id === id)
 
@@ -50,7 +46,7 @@ export function gameHands(app: App): Record<string, Hand> {
     const { text } = shorten(output)
     const whole = ((from && !fresh ? known.get(id) ?? '' : '') + output).slice(0, KNOWN_CHARS)
     known.set(id, whole)
-    return { from: cursor, lines: withoutAddress(id, redact(text, `${whole}\n${output}`)).split(/\r?\n/).filter((line) => line) }
+    return { from: cursor, lines: redact(withoutJoined(withoutAddress(id, text), `${whole}\n${output}`), `${whole}\n${output}`).split(/\r?\n/).filter((line) => line) }
   }
 
   const isLogSince = async (id: string, second: number): Promise<boolean> => {
