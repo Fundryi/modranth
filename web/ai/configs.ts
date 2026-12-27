@@ -166,8 +166,8 @@ export const configHands = (app: App): Record<string, Hand> => ({
       if (args.apply !== true || now === next) return { file, lines, applied: false, ...showSharing(shared) }
       await app.consent.allow(instance)
       const late = await look()
-      await (file === OPTIONS ? changeOptions(app, late.instance, late.now, late.next) : changeText(app, late.instance, file, late.now, late.next))
-      return { file, lines: late.lines, applied: true, ...showSharing(late.shared) }
+      const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next) : await changeText(app, late.instance, file, late.now, late.next).then(() => [])
+      return { file, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }
     })
   },
 })

@@ -19,6 +19,8 @@ function isLibrary({ project }: Listed): boolean {
   return all.length > 0 && all.every((category) => category === 'library')
 }
 
+const isForOthers = ({ project_type: type, loaders: made = [] }: Project, loaders: string[]) => type === 'mod' && made.length > 0 && !made.some((loader) => loader === 'datapack' || loaders.includes(loader))
+
 export const checkHands = (app: App): Record<string, Hand> => ({
   async check(args) {
     const instance = await readInstance(app, args)
@@ -53,8 +55,12 @@ export const checkHands = (app: App): Record<string, Hand> => ({
       }
     }
     const unnamed = [...absent.values()].filter(({ off }) => !off)
-    const titles = new Map((unnamed.length ? await app.api().publicApi.getMany<Project>('/v2/projects', unnamed.map(({ project }) => project)) : []).map(({ id, title }) => [id, title]))
-    for (const entry of unnamed) entry.name = titles.get(entry.project) ?? entry.name
+    const projects = new Map((unnamed.length ? await app.api().publicApi.getMany<Project>('/v2/projects', unnamed.map(({ project }) => project)) : []).map((project) => [project.id, project]))
+    for (const entry of unnamed) {
+      const project = projects.get(entry.project)
+      entry.name = project?.title ?? entry.name
+      if (project && isForOthers(project, loaders)) absent.delete(entry.project)
+    }
 
     const conflicts = new Map<string, { a: string; b: string; why: string }>()
     for (const [i, item] of known.entries()) {

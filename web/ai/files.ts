@@ -147,7 +147,7 @@ async function readFirst(app: App, { id, game_version: version }: AppInstance, s
   return first
 }
 
-export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null): Promise<void> {
+export async function changeOptions(app: App, instance: AppInstance, now: string | null, asked: string | null): Promise<string[]> {
   const { id } = instance
   await settleFiles(app, instance)
   const sharing = await sharingOptions(app, instance)
@@ -167,6 +167,7 @@ export async function changeOptions(app: App, instance: AppInstance, now: string
   }
   if (sharing.length) await sleep(app.win, APP_TAKES_OVER_MS)
   showFiles(app, id)
+  return sharing.length ? keys.filter((key) => first.get(key) === null) : []
 }
 
 export const packSize = async (app: App, id: string, path: string): Promise<number | null> => (await findFile(app, id, path))?.size ?? null

@@ -78,7 +78,7 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
   return key.startsWith(PACK) ? packSize(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
-function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<void> {
+function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key])
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), was as boolean)
   if (key === GAME_OPTIONS) return changeOptions(app, instance, now as string | null, was as string | null)

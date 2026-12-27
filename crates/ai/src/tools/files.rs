@@ -131,10 +131,17 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
             "applied": applied,
             "lines": lines,
             "more_lines": (way != "remove" && all > CHANGED_LINES).then(|| all - CHANGED_LINES),
-            "next": if applied {
-                "Test it with launch_and_watch. manage_mods put_back=true undoes it."
-            } else {
+            "next": if !applied {
                 "Nothing is changed yet. Call config_files again with the same inputs and apply=true."
+                    .to_owned()
+            } else if let Some(stays) = answer["stays"].as_array() {
+                let names: Vec<&str> = stays.iter().filter_map(Value::as_str).collect();
+                format!(
+                    "Test it with launch_and_watch. put_back cannot undo {}: the game never wrote what it was before. Only the user can set it again, in the game.",
+                    names.join(", ")
+                )
+            } else {
+                "Test it with launch_and_watch. manage_mods put_back=true undoes it.".to_owned()
             },
         }),
     })
