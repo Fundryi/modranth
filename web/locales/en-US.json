@@ -72,6 +72,7 @@
   "ai.howVscode": "In VS Code, run the command \"MCP: Open User Configuration\" and put this into the file.",
   "ai.notChanged": "This could not be changed.",
   "ai.notPutBack": "This could not be put back.",
+  "ai.notRunning": "The MCP server could not start: {why}. Turn it on to try again.",
   "ai.programs": "AI programs",
   "ai.promptAbout": "Connect yourself to Modranth. It lets you look after the Minecraft instances of the Modrinth App on this computer.",
   "ai.promptAdd": "Add an MCP server named modranth that runs this command:",

@@ -252,7 +252,7 @@ function run(win: Window, rawFacts: unknown): void {
     },
     async reset() {
       if (updates && !updates.on) await updates.set(true).catch(() => {})
-      if (ai?.helper.on) await ai.helper.turn(false).catch(() => {})
+      if (ai?.helper.on || ai?.helper.problem) await ai.helper.turn(false).catch(() => {})
       store.clearForReload()
       reload()
     },

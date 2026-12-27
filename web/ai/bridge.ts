@@ -9,6 +9,7 @@ interface NativeWindow extends Window {
 
 export interface Bridge {
   readonly on: boolean
+  readonly problem: string
   readonly program: string
   open(): void
   turn(on: boolean): Promise<boolean>
@@ -26,6 +27,8 @@ function changedSinceStart(win: Window): string | null {
   }
 }
 
+const switchedOff = () => new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
+
 function readQuestion(text: string): { do?: unknown; with?: Args } {
   try {
     const question: unknown = JSON.parse(text)
@@ -41,20 +44,22 @@ function tell(win: NativeWindow, ...parts: unknown[]) {
   else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
 }
 
-export function openBridge(win: Window, facts: unknown, hands: Record<string, Hand>): Bridge | null {
+export function openBridge(win: Window, facts: unknown, hands: Record<string, Hand>, changed = () => {}): Bridge | null {
   const { ai, program } = (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
   let on = (changedSinceStart(win) ?? ai) === 'on'
+  let problem = ''
   let turned = () => {}
+  const open = new Map<number, AbortController>()
   let lastTurn: Promise<unknown> = Promise.resolve()
 
-  const answer = async (question: string): Promise<unknown> => {
+  const answer = async (question: string, signal: AbortSignal): Promise<unknown> => {
     try {
-      if (!on) throw new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
+      if (!on) throw switchedOff()
       const { do: name, with: args } = readQuestion(question)
       const hand = typeof name === 'string' && Object.hasOwn(hands, name) ? hands[name] : undefined
       if (!hand) throw new Refusal('BAD_REQUEST', `Unknown request ${String(name)}.`)
-      return { ok: (await hand(args ?? {})) ?? null }
+      return { ok: (await hand({ ...args, signal })) ?? null }
     } catch (e) {
       const text = message(e)
       return { error: { code: e instanceof Refusal ? e.code : 'APP_ERROR', message: e instanceof Refusal ? text : redact(text, text) } }
@@ -62,22 +67,37 @@ export function openBridge(win: Window, facts: unknown, hands: Record<string, Ha
   }
 
   win.addEventListener(FROM_HOOK, (event) => {
-    const detail = (event as CustomEvent<{ on?: boolean; ticket?: number; question?: string }>).detail
+    const detail = (event as CustomEvent<{ on?: boolean; why?: string; holds?: boolean; gone?: number; ticket?: number; question?: string }>).detail
     if (typeof detail?.on === 'boolean') {
       on = detail.on
+      problem = detail.why ?? ''
       try {
-        win.sessionStorage.setItem(FROM_HOOK, on ? 'on' : 'off')
+        if (!problem) win.sessionStorage.setItem(FROM_HOOK, on ? 'on' : 'off')
       } catch {}
+      if (!on) for (const request of open.values()) request.abort(switchedOff())
       turned()
+      changed()
+    } else if (detail?.holds) {
+      tell(win, 'holds', [...open.keys()])
+    } else if (typeof detail?.gone === 'number') {
+      open.get(detail.gone)?.abort(new Refusal('LOST', 'Nobody waits for this any more, so it was not done.'))
     } else if (typeof detail?.ticket === 'number' && typeof detail.question === 'string') {
       const { ticket, question } = detail
-      void answer(question).then((result) => tell(win, ticket, result))
+      const request = new AbortController()
+      open.set(ticket, request)
+      void answer(question, request.signal).then((result) => {
+        open.delete(ticket)
+        tell(win, ticket, result)
+      })
     }
   })
 
   return {
     get on() {
       return on
+    },
+    get problem() {
+      return problem
     },
     program,
     open() {

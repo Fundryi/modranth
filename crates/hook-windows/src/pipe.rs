@@ -22,6 +22,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS, PIPE_UNLIMITED_INSTANCES,
+    PeekNamedPipe,
 };
 use windows_sys::Win32::System::Threading::{
     CreateEventW, GetCurrentProcess, INFINITE, OpenProcessToken, SetEvent, WaitForMultipleObjects,
@@ -64,6 +65,11 @@ pub struct Pipe {
 impl Guest for Pipe {
     fn give_up_after(&mut self, limit: Duration) {
         self.until = Some(Instant::now() + limit);
+    }
+
+    fn is_gone(&self) -> bool {
+        let pipe = self.handle.as_raw_handle();
+        unsafe { PeekNamedPipe(pipe, null_mut(), 0, null_mut(), null_mut(), null_mut()) == 0 }
     }
 }
 

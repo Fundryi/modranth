@@ -10,6 +10,7 @@ export interface Change {
 
 export interface AiHelper {
   on: boolean
+  problem: string
   program: string
   asks: boolean
   turn(on: boolean): Promise<boolean>
@@ -21,7 +22,10 @@ export interface AiHelper {
 
 export type Consent = 'yes' | 'no' | 'waiting'
 
-export type AskUser = (about: { id: string; name: string } | 'modranth' | 'new') => Promise<Consent>
+export interface AskUser {
+  (about: { id: string; name: string } | 'modranth' | 'new', said: (answer: 'yes' | 'no') => void, args: Args): Promise<Consent>
+  end(): void
+}
 
 export class Refusal extends Error {
   code: string

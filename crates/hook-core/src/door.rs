@@ -4,9 +4,9 @@ use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::json_string;
 
@@ -17,20 +17,24 @@ const MESSAGE_START: &str = r#"["modranth:ai","#;
 const QUESTION_LIMIT: u64 = 64 * 1024;
 const GUEST_LIMIT: usize = 16;
 const ANSWER_LIMIT: Duration = Duration::from_secs(120);
+const GUEST_CHECK: Duration = Duration::from_millis(250);
 const FIRST_LINE_LIMIT: Duration = Duration::from_secs(10);
 const IDLE_LIMIT: Duration = Duration::from_secs(300);
 const TAKE_LIMIT: Duration = Duration::from_secs(30);
+const DOOR_FAILED: &str = "failed: ";
 const NO_ANSWER: &str = r#"{"error":{"code":"LOST","message":"The Modrinth App did not answer."}}"#;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum FromPage<'a> {
     Open,
     Turn(bool),
+    Holds(Vec<u64>),
     Answer(u64, &'a str),
 }
 
 pub trait Guest: Read + Write {
     fn give_up_after(&mut self, limit: Duration);
+    fn is_gone(&self) -> bool;
 }
 
 pub struct Place;
@@ -67,10 +71,16 @@ impl Keys {
     }
 }
 
+struct Waiting {
+    sender: Sender<String>,
+    is_asked: bool,
+    is_in_doubt: bool,
+}
+
 #[derive(Default)]
 struct Questions {
     last: u64,
-    waiting: HashMap<u64, Sender<String>>,
+    waiting: HashMap<u64, Waiting>,
 }
 
 static QUESTIONS: LazyLock<Mutex<Questions>> = LazyLock::new(Mutex::default);
@@ -88,6 +98,14 @@ pub fn from_page(json: &str) -> Option<FromPage<'_>> {
         r#""off""# => Some(FromPage::Turn(false)),
         _ => {
             let (ticket, answer) = rest.split_once(',')?;
+            if ticket == r#""holds""# {
+                let held = answer.strip_prefix('[')?.strip_suffix(']')?;
+                let held = held.split(',').filter(|ticket| !ticket.is_empty());
+                return held
+                    .map(|ticket| ticket.parse().ok())
+                    .collect::<Option<_>>()
+                    .map(FromPage::Holds);
+            }
             Some(FromPage::Answer(ticket.parse().ok()?, answer))
         }
     }
@@ -108,12 +126,24 @@ pub fn turn_ai(folder: &Path, on: bool) -> bool {
     ai_is_on(folder)
 }
 
-pub fn ai_answer(on: bool) -> String {
-    format!("window.dispatchEvent(new CustomEvent('modranth:ai',{{detail:{{on:{on}}}}}))")
+pub fn ai_answer(on: bool, why: &str) -> String {
+    to_page(&format!("on:{on},why:{}", json_string(why)))
+}
+
+fn to_page(detail: &str) -> String {
+    format!("window.dispatchEvent(new CustomEvent('modranth:ai',{{detail:{{{detail}}}}}))")
 }
 
 pub fn door_file(folder: &Path) -> PathBuf {
     folder.join(AI_FOLDER).join(AI_DOOR_FILE)
+}
+
+pub fn note_failed_door(folder: &Path, why: &str) {
+    let _ = fs::write(door_file(folder), format!("{DOOR_FAILED}{why}\n"));
+}
+
+pub fn why_door_failed(door: &str) -> Option<&str> {
+    door.strip_prefix(DOOR_FAILED).map(str::trim_end)
 }
 
 pub fn new_secret() -> String {
@@ -125,8 +155,27 @@ pub fn new_secret() -> String {
 pub fn answered(ticket: u64, answer: &str) {
     let waiting = questions().waiting.remove(&ticket);
     if let Some(waiting) = waiting {
-        let _ = waiting.send(answer.to_owned());
+        let _ = waiting.sender.send(answer.to_owned());
     }
+}
+
+pub fn page_opened(run_in_page: impl FnOnce(&str)) {
+    let mut is_any = false;
+    for waiting in questions().waiting.values_mut() {
+        waiting.is_in_doubt |= waiting.is_asked;
+        is_any |= waiting.is_in_doubt;
+    }
+    if is_any {
+        run_in_page(&to_page("holds:true"));
+    }
+}
+
+pub fn page_holds(tickets: &[u64]) {
+    questions().waiting.retain(|ticket, waiting| {
+        let is_held = tickets.contains(ticket);
+        waiting.is_in_doubt &= !is_held;
+        !waiting.is_in_doubt
+    });
 }
 
 pub fn page_restarted() {
@@ -154,20 +203,42 @@ fn talk(mut guest: impl Guest, keys: &Keys, run_in_page: &dyn Fn(&str)) -> io::R
             let mut questions = questions();
             questions.last += 1;
             let ticket = questions.last;
-            questions.waiting.insert(ticket, sender);
+            let waiting = Waiting {
+                sender,
+                is_asked: false,
+                is_in_doubt: false,
+            };
+            questions.waiting.insert(ticket, waiting);
             (ticket, answer)
         };
-        run_in_page(&format!(
-            "window.dispatchEvent(new CustomEvent('modranth:ai',{{detail:{{ticket:{ticket},question:{}}}}}))",
+        run_in_page(&to_page(&format!(
+            "ticket:{ticket},question:{}",
             json_string(&question)
-        ));
-        let answer = answer.recv_timeout(ANSWER_LIMIT);
-        questions().waiting.remove(&ticket);
+        )));
+        if let Some(waiting) = questions().waiting.get_mut(&ticket) {
+            waiting.is_asked = true;
+        }
         let guest = guest.get_mut();
+        let answer = wait_for(&answer, guest);
+        if matches!(answer, Err(RecvTimeoutError::Timeout)) {
+            questions().waiting.remove(&ticket);
+            run_in_page(&to_page(&format!("gone:{ticket}")));
+        }
         guest.give_up_after(TAKE_LIMIT);
         guest.write_all(answer.as_deref().unwrap_or(NO_ANSWER).as_bytes())?;
         guest.write_all(b"\n")?;
         guest.flush()?;
+    }
+}
+
+fn wait_for(answer: &Receiver<String>, guest: &impl Guest) -> Result<String, RecvTimeoutError> {
+    let until = Instant::now() + ANSWER_LIMIT;
+    loop {
+        let answer = answer.recv_timeout(GUEST_CHECK);
+        let is_waiting = matches!(answer, Err(RecvTimeoutError::Timeout));
+        if !is_waiting || guest.is_gone() || Instant::now() >= until {
+            return answer;
+        }
     }
 }
 

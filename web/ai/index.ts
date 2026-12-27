@@ -45,7 +45,8 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     for (const fn of listeners) fn()
   }
   const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
-  const app = connectApp(win, store, createConsent(createAsk(win), asks), api, told)
+  const ask = createAsk(win)
+  const app = connectApp(win, store, createConsent(ask, asks), api, told)
   const hands: Record<string, Hand> = {
     hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
     ...instanceHands(app),
@@ -64,7 +65,10 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const safe = Object.fromEntries(Object.entries(hands).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)
   })]))
-  const bridge = openBridge(win, facts, safe)
+  const bridge = openBridge(win, facts, safe, () => {
+    if (!bridge?.on) ask.end()
+    told()
+  })
   if (!bridge) return null
   return {
     open: () => bridge.open(),
@@ -76,11 +80,10 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
         return asks()
       },
       program: bridge.program,
-      async turn(on) {
-        const now = await bridge.turn(on)
-        told()
-        return now
+      get problem() {
+        return bridge.problem
       },
+      turn: (on) => bridge.turn(on),
       setAsks(on) {
         keep(store, MODULE, ASKS, on ? null : false)
         told()

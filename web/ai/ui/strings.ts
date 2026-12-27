@@ -7,6 +7,7 @@ export const strings = defineTexts('ai', {
   use: 'Turn on the MCP server',
   useText: 'Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs and settings files, never your accounts. What they read may go to the company behind them.',
   notChanged: 'This could not be changed.',
+  notRunning: 'The MCP server could not start: {why}. Turn it on to try again.',
   connect: 'Connect your AI',
   connectText: 'Copy this text and paste it into your AI program. It then sets itself up.',
   copyForAi: 'Copy text for your AI',

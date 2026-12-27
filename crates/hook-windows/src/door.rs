@@ -29,6 +29,13 @@ struct Door {
     closed: Arc<Signal>,
 }
 
+impl Door {
+    fn send(&mut self, script: &str) -> bool {
+        self.scripts.push(script.to_owned());
+        unsafe { PostMessageW(self.window.0, WM_APP, 0, 0) != 0 }
+    }
+}
+
 struct Page(*mut c_void);
 
 unsafe impl Send for Page {}
@@ -92,49 +99,59 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
     };
     match word {
         FromPage::Answer(ticket, answer) => hook_core::answered(ticket, answer),
+        FromPage::Holds(tickets) => hook_core::page_holds(&tickets),
+        FromPage::Open if hook_core::ai_is_on(&folder) => {
+            if let Err(why) = unsafe { open(&folder, webview) } {
+                hook_core::note_failed_door(&folder, &why);
+                unsafe { run_script(webview, &hook_core::ai_answer(false, &why)) };
+            }
+        }
         FromPage::Open => {
-            let on = hook_core::ai_is_on(&folder);
-            if !on || !unsafe { open(&folder, webview) } {
-                close(&folder);
-            }
-            if !on {
-                unsafe { run_script(webview, &hook_core::ai_answer(false)) };
-            }
+            close(&folder);
+            unsafe { run_script(webview, &hook_core::ai_answer(false, "")) };
         }
         FromPage::Turn(false) => {
             let on = hook_core::turn_ai(&folder, false);
             close(&folder);
-            unsafe { run_script(webview, &hook_core::ai_answer(on)) };
+            unsafe { run_script(webview, &hook_core::ai_answer(on, "")) };
         }
         FromPage::Turn(true) => {
-            let on = hook_core::turn_ai(&folder, true) && unsafe { open(&folder, webview) };
-            if !on {
+            let opened = if hook_core::turn_ai(&folder, true) {
+                unsafe { open(&folder, webview) }
+            } else {
+                Err(String::new())
+            };
+            if opened.is_err() {
                 hook_core::turn_ai(&folder, false);
                 close(&folder);
             }
-            unsafe { run_script(webview, &hook_core::ai_answer(on)) };
+            let why = opened.as_ref().err().map_or("", String::as_str);
+            unsafe { run_script(webview, &hook_core::ai_answer(opened.is_ok(), why)) };
         }
     }
 }
 
-unsafe fn open(folder: &Path, webview: *mut c_void) -> bool {
+unsafe fn open(folder: &Path, webview: *mut c_void) -> Result<(), String> {
     unsafe { com::add_ref(webview) };
     let page = Arc::new(Page(webview));
     let mut door = door();
     if let Some(door) = door.as_mut() {
         door.page = page;
-        door.scripts.clear();
-        hook_core::page_restarted();
-        return true;
+        hook_core::page_opened(|script| {
+            door.send(script);
+        });
+        return Ok(());
     }
     match listen(folder, page) {
         Ok(opened) => {
             *door = Some(opened);
-            true
+            Ok(())
         }
         Err(error) => {
+            drop(door);
             log::step(&format!("ai_door failed: {error}"));
-            false
+            close(folder);
+            Err(error.to_string())
         }
     }
 }
@@ -198,13 +215,9 @@ fn close(folder: &Path) {
 }
 
 fn run_in_page(closed: &Arc<Signal>, script: &str) {
-    let is_sent = door().as_mut().is_some_and(|door| {
-        if !Arc::ptr_eq(&door.closed, closed) {
-            return false;
-        }
-        door.scripts.push(script.to_owned());
-        unsafe { PostMessageW(door.window.0, WM_APP, 0, 0) != 0 }
-    });
+    let is_sent = door()
+        .as_mut()
+        .is_some_and(|door| Arc::ptr_eq(&door.closed, closed) && door.send(script));
     if !is_sent {
         hook_core::page_restarted();
     }
