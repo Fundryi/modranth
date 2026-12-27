@@ -345,7 +345,97 @@ fn a_stack_trace_leads_to_the_mod_whose_code_ran() {
             vec!["mods/lanterntweaks-2.0.jar", "mods/moss_lib-fabric-1.4.jar"]
         )]
     );
+    let own = "java.lang.NullPointerException: x\n\tat net.minecraft.class_310.lambda$redirect$zzb000$lantern-tweaks$onTick$0(class_310.java:9)";
+    let put_in = "java.lang.NoSuchMethodError: 'void net.example.mosslib.Moss.grow(int)'\n\tat net.minecraft.class_310.getBox(class_310.java)\n\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)";
+    let caught = "net.example.sodium.Caught: Sodium cannot handle this\n\tat net.example.sodium.Guard.tick(Guard.java:1)\nCaused by: java.lang.AbstractMethodError: Receiver class net.minecraft.class_746 does not define or inherit an implementation of the resolved method 'boolean isLit()' of interface net.example.mosslib.Lit.\n\tat net.example.mosslib.Moss.look(Moss.java:1)";
+    for (trace, first) in [
+        (own, "mods/lanterntweaks-2.0.jar"),
+        (put_in, "mods/lanterntweaks-2.0.jar"),
+        (caught, "mods/moss_lib-fabric-1.4.jar"),
+    ] {
+        let found = report(trace);
+        assert_eq!(
+            found.causes[0].mods[0].file.as_deref(),
+            Some(first),
+            "{trace}"
+        );
+    }
+    let settings = "java.lang.RuntimeException: x\n\tat me.shedaniel.autoconfig.ConfigManager.load(ConfigManager.java:1)\nCaused by: java.lang.IllegalStateException: Key is not followed by an equals sign on line 1\n\tat com.moandjiezana.toml.Toml.read(Toml.java:1)\n\tat me.shedaniel.autoconfig.serializer.Toml4jConfigSerializer.deserialize(Toml4jConfigSerializer.java:1)\n\tat net.example.lanterntweaks.Lantern.start(Lantern.java:4)";
+    for (trace, id) in [
+        (settings, "broken-config"),
+        (
+            "java.lang.OutOfMemoryError: Failed to resize buffer from 2 bytes to -2 bytes\n\tat net.example.indium.Paints.mix(Paints.java:1)",
+            "out-of-memory",
+        ),
+        (
+            "java.lang.OutOfMemoryError: Out of stack space.\n\tat net.example.indium.Paints.mix(Paints.java:1)",
+            "mod-crashed",
+        ),
+    ] {
+        assert_eq!(report(trace).causes[0].id, id, "{trace}");
+    }
     assert!(report("java.lang.ArithmeticException: / by zero\n\tat net.minecraft.class_757.method_3188(class_757.java:1)").causes.is_empty());
+}
+
+#[test]
+fn the_innermost_error_with_a_name_wins_over_the_message_around_it() {
+    let report = |event: &str, error: &str| {
+        let text = format!(
+            "---- Minecraft Crash Report ----
+Description: Mod loading failures have occurred
+
+java.lang.Exception: Mod loading has failed
+\tat net.neoforged.neoforge.logging.CrashReportExtender.dump(CrashReportExtender.java:1)
+
+-- Mod loading issue for: indium --
+Details:
+\tFailure message: Indium (indium) encountered an error while dispatching the {event} event
+\t\t{error}
+"
+        );
+        explained(vec![file(Kind::Crash, "crash.txt", &text)])
+    };
+    let thrown = "java.lang.IllegalStateException: Cannot get config value before config is loaded.
+\tMod version: 1
+\tException message: java.lang.IllegalStateException: Cannot get config value before config is loaded.
+Stacktrace:
+\tat TRANSFORMER/neoforge@21.1/net.neoforged.neoforge.common.ModConfigSpec.get(ModConfigSpec.java:1)
+\tat TRANSFORMER/sodium@1/net.example.sodium.Shows.apply(Shows.java:1)
+\tat TRANSFORMER/indium@1/net.example.indium.Asks.lambda$ask$1(Asks.java:1)";
+    let mixin = "org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError: An unexpected critical error was encountered
+\tat org.spongepowered.asm.mixin.transformer.MixinProcessor.applyMixins(MixinProcessor.java:1)";
+    let named = format!(
+        "{mixin}\nCaused by 1: org.spongepowered.asm.mixin.throwables.MixinApplyError: Mixin [moss_lib.mixins.json:Grow] from phase [DEFAULT] in config [moss_lib.mixins.json] FAILED during APPLY"
+    );
+    for (event, error, id, files) in [
+        (
+            "InterModProcessEvent",
+            thrown,
+            "mod-crashed",
+            vec!["mods/sodium-fabric-0.4.10.jar"],
+        ),
+        (
+            "RegisterRenderers",
+            thrown,
+            "mod-crashed",
+            vec!["mods/indium-1.0.27.jar"],
+        ),
+        ("RegisterRenderers", mixin, "mixin-failed", vec![]),
+        (
+            "RegisterRenderers",
+            &named,
+            "mixin-failed",
+            vec!["mods/moss_lib-fabric-1.4.jar"],
+        ),
+    ] {
+        let found = report(event, error);
+        assert_eq!(blamed(&found), [(id, files.clone())], "{event} {error}");
+        let is_aside = found.causes[0]
+            .noticed_in
+            .iter()
+            .any(|named| named.name == "Indium");
+        assert_eq!(is_aside, files != ["mods/indium-1.0.27.jar"]);
+    }
 }
 
 #[test]
@@ -390,6 +480,21 @@ fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_
         ]
     );
     assert_eq!(found.causes[1].needs[0].name, "glowlib");
+
+    for (wanted, turn) in [
+        ("any 0.16.x version", "an older"),
+        ("version 0.18.5 or later", "a newer"),
+    ] {
+        let asks = format!(
+            "[20:00:02] [main/ERROR]: Incompatible mods found!\n\t - Mod 'Indium' (indium) 1.0.27 requires {wanted} of 'Fabric Loader' (fabricloader), but only the wrong version is present: 0.17.2!\n"
+        );
+        let found = explained(vec![launcher(&asks, "exit code: 1")]);
+        assert!(
+            found.causes[0].fix.contains(turn),
+            "{}",
+            found.causes[0].fix
+        );
+    }
 
     let fits = "[20:00:02] [main/INFO]: Immediate reason: [HARD_DEP indium 1.0.27 {depends sodium @ [0.4.x]}, NEG_HARD_DEP sodium 0.4.10 {breaks indium @ [<=1.1]}, ROOT_FORCELOAD_SINGLE indium 1.0.27]
 [20:00:02] [main/INFO]: Reason: [";

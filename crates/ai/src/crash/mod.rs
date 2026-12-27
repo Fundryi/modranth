@@ -12,6 +12,7 @@ use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;
 use run::{End, Run, STOPPED};
+use trace::Behind;
 pub use trace::SIGNS_OF_A_CRASH;
 
 const TICKING: &str = "ticking-";
@@ -176,6 +177,11 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     let mut found = patterns::search(&run.texts, &who);
     let last = trace::explain(&run.texts, &who);
     weigh(&mut found, &run.texts, last.as_ref());
+    let hidden = look_behind(&mut found, &run.texts, &who);
+    let has_end = trace::Last::of(&run.texts).is_some();
+    let last = last
+        .filter(|cause| hidden.is_empty() || cause.id == "mixin-failed")
+        .filter(|cause| has_end || cause.id == "mixin-failed" || found.is_empty());
     let refused = found.iter().any(|(pattern, hits)| {
         pattern.entry.kind == Weight::Refused && hits.iter().any(|hit| !hit.survived)
     });
@@ -223,6 +229,13 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         }
         causes.push(found);
     }
+    let settings = last.as_ref().is_some_and(trace::is_about_settings);
+    let has_named_file = causes
+        .iter()
+        .any(|(_, cause)| trace::is_about_settings(cause));
+    if settings && !has_named_file {
+        causes.retain(|(_, cause)| cause.id != LOADING_FAILED);
+    }
     let named_by_log = explained
         || causes.iter().any(|((weight, outside, sure, _), cause)| {
             *weight == Weight::Refused
@@ -254,6 +267,9 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             let place = if others && fits { causes.len() + 1 } else { 0 };
             causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
         }
+    }
+    if !hidden.is_empty() {
+        notice(&mut causes, hidden);
     }
     let by_place = |(place, cause): &(Place, Cause)| {
         (place.0, place.1, place.2.max(Reverse(cause.sure)), place.3)
@@ -351,6 +367,83 @@ fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<
             }
         }
     }
+}
+
+fn look_behind(
+    found: &mut Vec<(&Pattern, Vec<Hit>)>,
+    texts: &[run::Text],
+    who: &Who,
+) -> Vec<(Named, Proof)> {
+    let mut hidden: Vec<(Named, Proof)> = Vec::new();
+    let mut cleared: Vec<Named> = Vec::new();
+    for (pattern, hits) in found.iter_mut() {
+        if pattern.entry.id != LOADING_FAILED {
+            continue;
+        }
+        hits.retain_mut(|hit| {
+            let (number, at) = hit.at;
+            match trace::behind(&texts[number], at, &hit.mods, who) {
+                Behind::Itself => true,
+                Behind::Mixin => {
+                    hidden.extend(
+                        hit.mods
+                            .iter()
+                            .map(|named| (named.clone(), hit.proof.clone())),
+                    );
+                    hit.mods.is_empty()
+                }
+                Behind::Another(named) => {
+                    hit.values.insert("mod".to_owned(), named.name.clone());
+                    cleared.extend(hit.mods.iter().cloned());
+                    hit.noticed_in = std::mem::replace(&mut hit.mods, vec![named]);
+                    true
+                }
+            }
+        });
+    }
+    cleared.extend(hidden.iter().map(|(named, _)| named.clone()));
+    for (pattern, hits) in found.iter_mut() {
+        if pattern.entry.id == LOADING_FAILED {
+            hits.retain(|hit| {
+                hit.mods.is_empty() || !hit.mods.iter().all(|named| cleared.contains(named))
+            });
+        }
+    }
+    found.retain(|(_, hits)| !hits.is_empty());
+    hidden
+}
+
+fn notice(causes: &mut Vec<(Place, Cause)>, hidden: Vec<(Named, Proof)>) {
+    let proof = hidden[0].1.clone();
+    let mut names: Vec<Named> = Vec::new();
+    for (named, _) in hidden {
+        if !names.contains(&named) {
+            names.push(named);
+        }
+    }
+    let by_mixin = causes.iter_mut().find(|(_, cause)| {
+        ["mixin-failed", "mods-do-not-fit"].contains(&cause.id.as_str()) && !cause.mods.is_empty()
+    });
+    if let Some((_, cause)) = by_mixin {
+        names.retain(|named| !cause.mods.contains(named));
+        cause.noticed_in.extend(names);
+        return;
+    }
+    let joined = joined(names.iter().map(|named| named.name.as_str()));
+    let cause = Cause {
+        id: "mixin-failed".to_owned(),
+        what: format!(
+            "A mod could not change the game the way it wants to, and that showed while {joined} was loading. Which mod it was, this report does not say; {joined} is only where it showed."
+        ),
+        sure: Sure::Low,
+        mods: Vec::new(),
+        noticed_in: names,
+        needs: Vec::new(),
+        fix: "Look for Mixin and failed with read_log, that line names the mod. Change nothing before."
+            .to_owned(),
+        proof: vec![proof],
+    };
+    causes.push(((Weight::Failed, false, Reverse(Sure::Low), 0), cause));
 }
 
 fn is_only_general(cause: &Cause, all: &[(String, Sure, Vec<Named>)]) -> bool {
@@ -517,6 +610,9 @@ fn cause(
         .map(|(pattern, _)| pattern.entry.sure)
         .max()
         .unwrap_or(entry.sure);
+    if hits().any(|(_, hit)| !hit.noticed_in.is_empty()) {
+        sure = sure.min(Sure::Medium);
+    }
     if outside && weight == Weight::Failed {
         sure = Sure::Low;
     }
@@ -566,6 +662,7 @@ fn cause(
                 None => cause.needs.push(need.clone()),
             }
         }
+        cause.noticed_in.extend(hit.noticed_in.iter().cloned());
         if cause.proof.len() < 3 {
             cause.proof.push(hit.proof.clone());
         }
@@ -588,7 +685,7 @@ fn cause(
         let names = names_of(&victims);
         sentences.push(format!("{names} broke only after that."));
     }
-    cause.noticed_in = victims;
+    cause.noticed_in.extend(victims);
     cause.what = sentences.join(" ");
     cause.fix = fixes
         .iter()

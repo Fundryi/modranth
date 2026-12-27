@@ -57,6 +57,7 @@ const SYSTEM: [&str; 16] = [
 ];
 const REPORT: &str = "---- Minecraft Crash Report ----";
 const GAME: [&str; 2] = ["net.minecraft.", "com.mojang."];
+const FABRIC_API: &str = "net.fabricmc.fabric.";
 const PROBLEM: &str = "# Problematic frame:";
 const NEAR: usize = 12;
 const CALLERS: usize = 40;
@@ -115,6 +116,28 @@ const LONGEST_LINE: usize = 16 * 1024;
 const LONGEST_MESSAGE: usize = 6;
 const MOST_TRACES: usize = 50;
 const MOST_MARKED: usize = 3;
+const EXITED: &str = "# Process exited";
+const MESSAGE_OF_ANOTHER: &str = "InterModProcessEvent";
+const NOT_READABLE: [&str; 7] = [
+    "JsonSyntaxException",
+    "JsonParseException",
+    "MalformedJsonException",
+    "ParsingException",
+    "ParseException",
+    "SyntaxError",
+    "YAMLException",
+];
+const READERS: [&str; 8] = [
+    "autoconfig.",
+    "clothconfig.",
+    "nightconfig.",
+    ".toml.",
+    "jankson.",
+    "com.google.gson.",
+    "snakeyaml.",
+    "typesafe.config.",
+];
+const NO_SETTINGS: [&str; 3] = [".moddiscovery.", ".resource", ".recipe"];
 
 #[derive(Clone)]
 struct Block<'a> {
@@ -157,6 +180,9 @@ struct Parts {
     changer: Regex,
     config: Regex,
     target: Regex,
+    coremod: Regex,
+    thing: Regex,
+    setting: Regex,
     note: Regex,
     file: Regex,
 }
@@ -164,7 +190,7 @@ struct Parts {
 static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
     Some(Parts {
         module: Regex::new(r"^(?:TRANSFORMER|LAYER [A-Z]+|GAME)/([a-z0-9_.]+)@").ok()?,
-        handler: Regex::new(r"\.[A-Za-z]+\$(?:[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)|([a-z][a-z0-9_-]+)\$[a-z]{3}[0-9]{3})\$").ok()?,
+        handler: Regex::new(r"\.(?:lambda\$)?[A-Za-z]+\$(?:[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)|([a-z][a-z0-9_-]+)\$[a-z]{3}[0-9]{3})\$").ok()?,
         mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
         marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
@@ -172,19 +198,121 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
         file: Regex::new(r"\b([a-z][a-z0-9_-]+):([a-z0-9_./-]+/[a-z0-9_.-]+\.(?:json|png|ogg|nbt|fsh|vsh|mcmeta))\b").ok()?,
         changer: Regex::new(r"\bfrom mod ([A-Za-z0-9_-]+)").ok()?,
         config: Regex::new(r"([A-Za-z0-9_.-]*mixins?[A-Za-z0-9_.-]*\.json5?\b|[A-Za-z0-9_.-]+\.json5?:[A-Za-z])").ok()?,
+        coremod: Regex::new(r"\bxf:(?:fml:)?([A-Za-z][A-Za-z0-9_-]*):").ok()?,
+        thing: Regex::new(r"\b([a-z][a-z0-9_-]+):[a-z0-9_./-]+").ok()?,
+        setting: Regex::new(r"([A-Za-z0-9_.-]+\.(?:toml|json5?|ya?ml|cfg|conf|properties))\b").ok()?,
         target: Regex::new(r"Mixin transformation of ([A-Za-z0-9_.$]+) failed").ok()?,
     })
 });
 
 pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
-    let (text, blocks, ended_the_game) = last_trace(texts)?;
+    let (text, blocks, ending) = last_trace(texts)?;
     let mut cause = mixin(text, &blocks, who).or_else(|| {
-        ended_the_game
-            .then(|| blame(texts, text, &blocks, who))
+        (ending != Ending::Unknown)
+            .then(|| {
+                damaged_settings(text, &blocks, who).or_else(|| blame(texts, text, &blocks, who))
+            })
             .flatten()
     })?;
-    doubt(&mut cause);
+    if !is_about_settings(&cause) {
+        doubt(&mut cause);
+    }
     Some(cause)
+}
+
+pub fn is_about_settings(cause: &Cause) -> bool {
+    ["broken-config", "unknown-broken-config"].contains(&cause.id.as_str())
+}
+
+fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
+    let parts = PARTS.as_ref()?;
+    let main = || blocks.iter().rev().filter(|block| !block.suppressed);
+    let is_reader = |frame: &str| READERS.iter().any(|reader| frame.contains(reader));
+    let block = main().find(|block| {
+        let near = || block.frames.iter().take(CALLERS).map(|(frame, _)| *frame);
+        let by_reader = near().next().is_some_and(is_reader) || near().take(NEAR).any(is_reader);
+        let of_toml = near().next().is_some_and(|frame| frame.contains(".toml."));
+        let settings = |frame: &str| {
+            let class = class_of(frame).unwrap_or_default().to_lowercase();
+            ["config", "settings", "options"]
+                .iter()
+                .any(|word| class.contains(word))
+        };
+        (NOT_READABLE.contains(&kind(block.head)) || of_toml)
+            && by_reader
+            && near().any(settings)
+            && !near().any(|frame| NO_SETTINGS.iter().any(|no| frame.contains(no)))
+    })?;
+    let frames = || main().flat_map(|block| &block.frames);
+    let owner = frames()
+        .filter(|(frame, _)| !is_reader(frame))
+        .find_map(|(frame, _)| match owner(frame, who) {
+            Some(Owner::Mod(named)) => Some(named),
+            _ => None,
+        });
+    let file = main().find_map(|block| Some(parts.setting.captures(block.head)?[1].to_owned()));
+    let whose = owner
+        .as_ref()
+        .map_or_else(String::new, |named| format!(" of {}", named.name));
+    let which = file.as_ref().map_or_else(
+        || format!("A settings file{whose}"),
+        |file| format!("The settings file {file}{whose}"),
+    );
+    let why = block.head.split_once(": ").map_or("", |(_, why)| why);
+    let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+    let is_known = owner.is_some() || file.is_some();
+    Some(Cause {
+        id: if is_known { "broken-config" } else { "unknown-broken-config" }.to_owned(),
+        what: format!("{which} is damaged and cannot be read: {}", short(&why, 160)),
+        sure: Sure::High,
+        mods: owner.into_iter().collect(),
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        fix: "Look for that file in the config folder. Repair it, or delete it: most mods write a new one."
+            .to_owned(),
+        proof: vec![text.proof(block.at)],
+    })
+}
+
+pub enum Behind {
+    Itself,
+    Mixin,
+    Another(Named),
+}
+
+pub fn behind(text: &Text, at: usize, mods: &[Named], who: &Who) -> Behind {
+    let blocks = blocks(text, at);
+    let main = || blocks.iter().rev().filter(|block| !block.suppressed);
+    if main().any(|block| block.head.starts_with(MIXIN)) {
+        let named = mixin(text, &blocks, who).map(|cause| cause.mods);
+        return match named {
+            Some(named) if named.iter().any(|one| mods.contains(one)) => Behind::Itself,
+            _ => Behind::Mixin,
+        };
+    }
+    if main().any(|block| is_missing(block.head)) {
+        return Behind::Itself;
+    }
+    let frames = || main().flat_map(|block| &block.frames).copied();
+    let is_message = text.body[at..]
+        .lines()
+        .next()
+        .is_some_and(|line| line.contains(MESSAGE_OF_ANOTHER));
+    let is_alone = || {
+        frames().all(|(frame, _)| match owner(frame, who) {
+            Some(Owner::Mod(named)) => !mods.contains(&named),
+            Some(Owner::Nobody(_)) => false,
+            None => true,
+        })
+    };
+    match owner_of(frames(), who) {
+        Some((Owner::Mod(named), _, true))
+            if !named.is_guess && !mods.contains(&named) && (is_message || is_alone()) =>
+        {
+            Behind::Another(named)
+        }
+        _ => Behind::Itself,
+    }
 }
 
 fn doubt(cause: &mut Cause) {
@@ -193,7 +321,7 @@ fn doubt(cause: &mut Cause) {
     if !names.is_empty() {
         cause.sure = Sure::Low;
         cause.fix = format!(
-            "{names} is a guess from the name of the code. Look at the error with read_log, and change a mod only when it shows why."
+            "That it is {names} is a guess from the name of the code. Look at the error with read_log, and change a mod only when it shows why."
         );
     }
 }
@@ -224,13 +352,20 @@ fn never_built(error: &str) -> Option<String> {
     Some(format!("{}.<clinit>", class.split_whitespace().next()?))
 }
 
-fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>, bool)> {
+#[derive(PartialEq)]
+enum Ending {
+    Said,
+    LastWords,
+    Unknown,
+}
+
+fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>, Ending)> {
     let text = texts
         .iter()
         .find(|text| text.kind == Kind::Crash)
         .or_else(|| texts.iter().find(|text| text.kind != Kind::Java))?;
     if text.kind == Kind::Crash {
-        return Some((text, blocks(text, 0), true));
+        return Some((text, blocks(text, 0), Ending::Said));
     }
     let mut starts: Vec<usize> = SIGNS_OF_A_CRASH
         .iter()
@@ -243,14 +378,27 @@ fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>
         .map(|start| blocks(text, start))
         .find(|blocks| blocks.iter().any(|block| !block.frames.is_empty()));
     match known {
-        Some(known) => Some((text, known, true)),
-        None => Some((text, blocks(text, traces(&text.body).last()?), false)),
+        Some(known) => Some((text, known, Ending::Said)),
+        None => {
+            let blocks = blocks(text, traces(&text.body).last()?);
+            let end = blocks.last()?.frames.last()?.1;
+            let is_the_end = text.body[end..]
+                .lines()
+                .skip(1)
+                .all(|line| line.trim().is_empty() || line.starts_with(EXITED));
+            let ending = if is_the_end {
+                Ending::LastWords
+            } else {
+                Ending::Unknown
+            };
+            Some((text, blocks, ending))
+        }
     }
 }
 
 impl Last {
     pub fn of(texts: &[Text]) -> Option<Self> {
-        let (text, blocks, _) = last_trace(texts).filter(|(.., ended)| *ended)?;
+        let (text, blocks, _) = last_trace(texts).filter(|(.., ending)| *ending == Ending::Said)?;
         let parts = PARTS.as_ref()?;
         let (first, last) = (blocks.first()?, blocks.last()?);
         let end = last.frames.last().map_or(last.at, |(_, at)| *at);
@@ -310,7 +458,7 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
     let lost = lost(error).filter(|_| missing);
     let guilty = lost
         .as_ref()
-        .filter(|_| kind(error) == "AbstractMethodError")
+        .filter(|lost| kind(error) == "AbstractMethodError" && !of_the_game(&lost.class))
         .map(|lost| {
             let owner = who.by_class_or_guess(&lost.class).map(Owner::Mod);
             let owner = owner.unwrap_or_else(|| Owner::Nobody(package(&lost.class)));
@@ -333,7 +481,9 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
         let victim = owner.named();
         return Some(
             earlier(texts, text, block, &victim, who).unwrap_or_else(|| {
-                broke_here(victim, block, vec![text.proof(error_at), text.proof(*at)])
+                let proof = vec![text.proof(error_at), text.proof(*at)];
+                lost_its_own(&victim, block, who, &proof)
+                    .unwrap_or_else(|| broke_here(victim, block, proof))
             }),
         );
     }
@@ -342,6 +492,9 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
     }
     let outer = || {
         let outer = blocks.iter().find(|block| !block.frames.is_empty())?;
+        if only_catches(outer) {
+            return None;
+        }
         match owner_of(outer.frames.iter().copied(), who)? {
             (Owner::Mod(named), _, true) if outer.at != block.at && !named.is_guess => {
                 Some((named, outer.at))
@@ -397,7 +550,7 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
                 proof: vec![text.proof(error_at), text.proof(at)],
             });
         }
-        None if missing || follows(block) => {
+        None if follows(block) || lost.as_ref().is_some_and(|lost| !of_the_game(&lost.class)) => {
             let lost = lost.filter(|lost| !of_the_game(&lost.class))?;
             let class = short(&lost.class, 100);
             let off = who.turned_off(&lost.class).filter(|_| lost.whole);
@@ -434,7 +587,11 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
                 proof: vec![text.proof(error_at)],
             });
         }
-        None => return shared(text, block, who).or_else(|| changed(text, block, who)),
+        None => {
+            return shared(text, block, who)
+                .or_else(|| in_fabric_api(text, block, who))
+                .or_else(|| changed(text, block, who));
+        }
     };
     let sure = if near { Sure::Medium } else { Sure::Low };
     let proof = vec![text.proof(error_at), text.proof(at)];
@@ -474,11 +631,20 @@ fn asked_by_another(
                 !java.iter().any(|java| class.starts_with(java))
             })
     });
-    let (asker, _) = if lost.whole {
-        asking.find(|(frame, _)| owner(frame, who).is_some())?
-    } else {
-        asking.next()?
+    let author = |class: &str| {
+        class
+            .split('.')
+            .take(2)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
     };
+    let (asker, _) = asking.find(|(frame, _)| {
+        let is_game = || {
+            GAME.iter()
+                .any(|game| class_of(frame).is_some_and(|class| class.starts_with(game)))
+        };
+        owner(frame, who).is_some() || (!lost.whole && !is_game())
+    })?;
     let owns = who.by_class_or_guess(&lost.class);
     if !lost.whole && owns.is_some_and(|owner| owner == *named) {
         return None;
@@ -499,6 +665,7 @@ fn asked_by_another(
         Some(Owner::Mod(asker)) => (asker.name.clone(), vec![asker]),
         Some(Owner::Nobody(package)) if is_of_the_entry(&package, block) => return None,
         Some(Owner::Nobody(package)) => (package, Vec::new()),
+        None if author(class_of(asker)?) == author(&lost.class) => return None,
         None => (package(class_of(asker)?), Vec::new()),
     };
     mods.extend(brought.iter().take(MOST_CHANGERS).cloned());
@@ -528,6 +695,53 @@ fn asked_by_another(
             }
         ),
         proof: proof.to_vec(),
+    })
+}
+
+fn only_catches(block: &Block) -> bool {
+    let author = |class: &str| {
+        class
+            .split('.')
+            .take(3)
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let classes = || block.frames.iter().filter_map(|(frame, _)| class_of(frame));
+    let Some(first) = classes().next().map(author) else {
+        return false;
+    };
+    let exception = block.head.split([':', ' ']).next().unwrap_or_default();
+    let mut next = block
+        .frames
+        .iter()
+        .take(NEAR)
+        .skip_while(|(frame, _)| class_of(frame).is_some_and(|class| author(class) == first));
+    author(exception) == first
+        || next
+            .next()
+            .is_some_and(|(frame, _)| AROUND.iter().any(|around| frame.contains(around)))
+}
+
+fn in_fabric_api(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
+    let (frame, at) = block.frames.first()?;
+    class_of(frame).filter(|class| class.starts_with(FABRIC_API))?;
+    let named = who.named(None, Some("fabric-api"), None)?;
+    Some(Cause {
+        id: "mod-crashed".to_owned(),
+        what: format!(
+            "The game crashed inside {} ({}). Often another mod that does not fit this version of it is the reason.",
+            named.name,
+            short(kind(block.head), 60)
+        ),
+        sure: Sure::Low,
+        fix: format!(
+            "Look which mods build on {}, first those that draw the world, and install versions that fit together.",
+            named.name
+        ),
+        mods: vec![named],
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        proof: vec![text.proof(block.at), text.proof(*at)],
     })
 }
 
@@ -804,6 +1018,8 @@ fn changed(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
             .captures_iter(frame)
             .filter_map(|note| Some((note.get(1)?.as_str(), note.get(2).map(|id| id.as_str()))))
             .collect();
+        let coremods = parts.coremod.captures_iter(frame);
+        notes.extend(coremods.filter_map(|mark| Some(("", Some(mark.get(1)?.as_str())))));
         notes.sort_unstable();
         notes.dedup();
         let ids: Vec<Named> = notes
@@ -1087,6 +1303,27 @@ fn broke_here(named: Named, block: &Block, proof: Vec<Proof>) -> Cause {
     }
 }
 
+fn lost_its_own(victim: &Named, block: &Block, who: &Who, proof: &[Proof]) -> Option<Cause> {
+    let thing = PARTS.as_ref()?.thing.captures(block.head)?;
+    let owner = who.named(None, Some(&thing[1]), None)?;
+    let name = &victim.name;
+    (owner == *victim && !victim.is_guess).then(|| Cause {
+        id: "mod-crashed".to_owned(),
+        what: format!(
+            "{name} did not find {}, a part of itself. Either it never made it, or an error before this one stopped it.",
+            short(&thing[0], 100)
+        ),
+        sure: Sure::Low,
+        mods: vec![victim.clone()],
+        noticed_in: Vec::new(),
+        needs: Vec::new(),
+        fix: format!(
+            "Look for an error before this one with read_log. If there is none, update {name} or turn it off."
+        ),
+        proof: proof.to_vec(),
+    })
+}
+
 fn follows(block: &Block) -> bool {
     let head = block.head;
     FOLLOWS.iter().any(|sign| head.contains(sign))
@@ -1295,7 +1532,10 @@ fn owner(frame: &str, who: &Who) -> Option<Owner> {
         let id = group(&parts.handler).filter(|id| !part_of_fabric_api(id))?;
         return by_id(id).map(Owner::Mod);
     }
-    if let Some(named) = group(&parts.module).and_then(by_id) {
+    if let Some(named) = group(&parts.module)
+        .filter(|id| !of_the_game(&format!("{id}.")))
+        .and_then(by_id)
+    {
         return Some(Owner::Mod(named));
     }
     let class = class_of(frame)?;
@@ -1445,9 +1685,7 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
                 suppressed = None;
             }
             blocks.push(Block {
-                head: bare
-                    .trim_start_matches("Suppressed: ")
-                    .trim_start_matches("Caused by: "),
+                head: head_of(bare),
                 suppressed: suppressed.is_some(),
                 at: here,
                 frames: Vec::new(),
@@ -1455,6 +1693,20 @@ fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {
         }
     }
     blocks
+}
+
+fn head_of(line: &str) -> &str {
+    let line = line
+        .trim_start_matches('`')
+        .trim_start_matches("Suppressed: ")
+        .trim_start_matches("Exception message: ");
+    match line
+        .strip_prefix("Caused by")
+        .and_then(|rest| rest.split_once(": "))
+    {
+        Some((number, error)) if number.trim().parse::<u8>().is_ok() || number.is_empty() => error,
+        _ => line,
+    }
 }
 
 fn kind(error: &str) -> &str {

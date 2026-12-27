@@ -34,7 +34,7 @@ const SHORT_NAME: usize = 5;
 const BEHIND: &str = "Can't keep up!";
 const NO_REASON: &str = "Nothing shows why. The files of the game may be damaged: manage_instance do=repair, then launch again. The same again: tell the user that nothing shows why, and that a security program may block Java.";
 const APP_SAYS_WHY: &str = "The app says why. If files of the game are missing or damaged: manage_instance do=repair, then launch again. Otherwise tell the user the reason.";
-const IGNORED: &str = "The mods in ignored_for_another_loader do nothing here and are not the cause. If the user wants one, bring in its version for this loader: manage_mods do=update with file and version.";
+const IGNORED: &str = "The mods in ignored_for_another_loader do nothing here and are not the cause. If the user wants one, bring in its version for this loader: manage_mods do=update with file and version, or for a file that is not from Modrinth do=off with file and do=add with project.";
 const PACK_DECIDES: &str = "The modpack decides the loader version. A newer version of the pack may bring the right one, or take a version of the mod for the loader that is there.";
 const ERROR_SIGNS: [&str; 5] = ["ERROR", "FATAL", "Exception", "Caused by", "Error:"];
 
@@ -208,17 +208,19 @@ fn diagnose(
         data["last_errors"] = json!({"file": file, "lines": lines});
         if !debug_log.is_empty() {
             format!(
-                "{debug_log} is from the same run and holds more: read_log file={debug_log} search=ERROR. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.",
+                "{debug_log} is from the same run and holds more: read_log file={debug_log} search=ERROR. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.{}",
                 place.save_first(),
-                place.test()
+                place.test(),
+                place.untested()
             )
         } else if is_silent {
             NO_REASON.to_owned()
         } else {
             format!(
-                "Read more with read_log once. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.",
+                "Read more with read_log once. If that does not show the cause: {}bisect_crash step=start, and test every round with {}.{}",
                 place.save_first(),
-                place.test()
+                place.test(),
+                place.untested()
             )
         }
     } else {
@@ -317,7 +319,7 @@ fn way_out(
             );
         }
         "broken-config" => {
-            "config_files: find the file with search, then file=... remove=true, the mod makes a new one"
+            "config_files: find the file with search and read it. Repair the damaged place with edits. Only if it is empty or cut off: file=... remove=true, fix says what happens without it"
         }
         "unknown-broken-config" => {
             return format!(
@@ -332,8 +334,19 @@ fn way_out(
         }
         "wrong-minecraft" | "wrong-loader-mod" => {
             return format!(
-                "{}search_modrinth with instance and project shows whether the mod has a version for this Minecraft and loader. Then manage_mods do=update with its file and that version. None there: turn it off. {test}",
+                "{}search_modrinth with query=<name of the mod> and instance finds its project, then with project and instance whether it has a version for this Minecraft and loader. Then manage_mods do=update with its file and that version, or for a file that is not from Modrinth do=off with file and do=add with project and version. None there: turn it off. {test}",
                 place.save_first()
+            );
+        }
+        "world-needs-mod" => {
+            return format!(
+                "{}If the first cause names something in needs: search_modrinth for it, then manage_mods do=add. Else tell the user the fix and change no mods. {test}",
+                place.save_first()
+            );
+        }
+        "mod-versions-differ" => {
+            return format!(
+                "Ask the user which version of the mod the server runs, then manage_mods do=update with its file and that version. Not simply the newest. {test}"
             );
         }
         "wrong-loader-version" if *pack == Pack::Updates => {

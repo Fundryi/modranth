@@ -508,7 +508,10 @@ fn content(
                     break;
                 }
             }
-        } else if name.ends_with(".json") && name.contains("mixin") && !name.contains("refmap") {
+        } else if (name.ends_with(".json") || name.ends_with(".json5"))
+            && name.contains("mixin")
+            && !name.contains("refmap")
+        {
             let config = name.rsplit('/').next().unwrap_or(name);
             if budget.keep(&mut content.configs, config).is_none() {
                 break;
@@ -550,6 +553,17 @@ fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<
         .chain(&list(&quilt["provides"]))
     {
         budget.keep(&mut content.ids, id)?;
+    }
+    for one in [&about["mixins"], &about["mixin"], &quilt["mixin"]] {
+        let more = one
+            .as_array()
+            .map_or(std::slice::from_ref(one), Vec::as_slice);
+        for config in more
+            .iter()
+            .filter_map(|one| one.as_str().or_else(|| one["config"].as_str()))
+        {
+            budget.keep(&mut content.configs, config)?;
+        }
     }
     for id in about["depends"].as_object().into_iter().flat_map(Map::keys) {
         budget.keep(&mut content.depends, id)?;

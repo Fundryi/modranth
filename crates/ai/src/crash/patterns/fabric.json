@@ -30,7 +30,7 @@
       "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(fabricloader\\)|fabricloader), (?:[^\\n]*?present: (?P<found>[^\\n]+?)!)?"
     ],
     "what": "{mod} needs Fabric Loader {version}[, this is {found}].",
-    "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
+    "fix": "In the settings of the instance, under Installation, choose [{turn}|a fitting] Fabric Loader, or install another version of {mod}."
   },
   {
     "id": "missing-mod",
@@ -161,7 +161,7 @@
       "(?:Immediate reason: \\[HARD_DEP_(?:NO_CANDIDATE|INCOMPATIBLE_PRESELECTED)|\\bReason: \\[HARD_DEP) (?P<id>[A-Za-z0-9_.-]+) [^ \\n]+ \\{depends fabricloader @ \\[(?P<version>[^\\]\\n]*)\\]\\}"
     ],
     "what": "{mod} needs Fabric Loader {version}.",
-    "fix": "In the settings of the instance, under Installation, choose a newer Fabric Loader."
+    "fix": "In the settings of the instance, under Installation, choose [{turn}|a fitting] Fabric Loader, or install another version of {mod}."
   },
   {
     "id": "mods-conflict",

@@ -92,7 +92,7 @@
     "fix": "Remove {pack} from the datapacks folder of the world, or install the version for Minecraft[ {minecraft}]."
   },
   {
-    "id": "world-needs-mod",
+    "id": "world-other-version",
     "kind": "failed",
     "sure": "medium",
     "find": [
