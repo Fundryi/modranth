@@ -1,7 +1,8 @@
 import { Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { ensureStill, list, listInside } from './files.ts'
+import { list, listInside } from './files.ts'
+import { GOES_ON } from './gate.ts'
 import { holdWhile, sharesWithOthers, timeLeft } from './guards.ts'
 import { readInstance, readItems, type AppInstance } from './instances.ts'
 import { instanceOf, untilDone, type Job } from './jobs.ts'
@@ -111,7 +112,7 @@ export function keepCopies(app: App): Copies {
     if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
     const withoutMemory = await app.alone(id, async () => {
       const now = await readInstance(app, { id })
-      if (memory && !now.memory) await app.call('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } })
+      if (memory && !now.memory) await app.change('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } }, GOES_ON.copy)
     }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
     const original = seen || !source ? null : await isThere(source)
     const wanted = seen ?? (original && (await lookAt(app, original)))
@@ -134,8 +135,7 @@ export function keepCopies(app: App): Copies {
   }
 
   const make = async (source: AppInstance, name: string, memory: number | null, args: Args, seen: Seen, isKept: boolean) => {
-    await ensureStill(app, source, args)
-    const copyWith = (icon: { path: null; config: null } | null) => app.call<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } })
+    const copyWith = (icon: { path: null; config: null } | null) => app.change<Job>('copy', { request: { sourceInstanceId: source.id, name, icon } }, args)
     const job = await copyWith(null).catch((e) => {
       if (!/instance icon/i.test(refusalOf(e).message)) throw e
       return copyWith({ path: null, config: null })

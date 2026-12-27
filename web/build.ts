@@ -2,7 +2,7 @@ import { build, type Plugin } from 'esbuild'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COMMANDS } from './ai/commands.ts'
+import { CHANGES, COMMANDS } from './ai/commands.ts'
 import { compile, ENGLISH } from './loader/src/texts.ts'
 
 type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
@@ -103,19 +103,11 @@ function picture(name: string, file: string, viewBox: string, layers: string[]):
   return [name, svg]
 }
 
-const AI_COMMANDS = [
-  'plugin:files|file_delete',
+const AI_READS = [
   'plugin:files|file_list',
   'plugin:files|file_read',
-  'plugin:files|file_write',
-  'plugin:install|install_create_instance',
-  'plugin:install|install_create_modpack_instance',
-  'plugin:install|install_duplicate_instance',
-  'plugin:install|install_existing_instance',
   'plugin:install|install_job_get',
   'plugin:install|install_job_list',
-  'plugin:instance|instance_add_project_from_version',
-  'plugin:instance|instance_edit',
   'plugin:instance|instance_get',
   'plugin:instance|instance_get_content_items',
   'plugin:instance|instance_get_full_path',
@@ -126,6 +118,27 @@ const AI_COMMANDS = [
   'plugin:instance|instance_get_recommended_java_version',
   'plugin:instance|instance_list',
   'plugin:instance|instance_refresh_content_updates',
+  'plugin:jre|jre_get_jre',
+  'plugin:jre|jre_get_max_memory',
+  'plugin:jre|jre_test_jre',
+  'plugin:logs|logs_get_latest_log_cursor',
+  'plugin:logs|logs_get_output_by_filename',
+  'plugin:metadata|metadata_get_game_versions',
+  'plugin:metadata|metadata_get_loader_versions',
+  'plugin:process|process_get_all',
+  'plugin:settings|settings_get',
+  'plugin:worlds|get_instance_worlds',
+]
+
+const AI_CHANGES = [
+  'plugin:files|file_delete',
+  'plugin:files|file_write',
+  'plugin:install|install_create_instance',
+  'plugin:install|install_create_modpack_instance',
+  'plugin:install|install_duplicate_instance',
+  'plugin:install|install_existing_instance',
+  'plugin:instance|instance_add_project_from_version',
+  'plugin:instance|instance_edit',
   'plugin:instance|instance_remove_project',
   'plugin:instance|instance_repair_managed_modrinth',
   'plugin:instance|instance_run',
@@ -134,29 +147,22 @@ const AI_COMMANDS = [
   'plugin:instance|instance_toggle_disable_project',
   'plugin:instance|instance_update_managed_modrinth_version',
   'plugin:jre|jre_auto_install_java',
-  'plugin:jre|jre_get_jre',
-  'plugin:jre|jre_get_max_memory',
-  'plugin:jre|jre_test_jre',
   'plugin:jre|set_java_version',
-  'plugin:logs|logs_get_latest_log_cursor',
-  'plugin:logs|logs_get_output_by_filename',
-  'plugin:metadata|metadata_get_game_versions',
-  'plugin:metadata|metadata_get_loader_versions',
-  'plugin:process|process_get_all',
   'plugin:process|process_kill',
-  'plugin:settings|settings_get',
   'plugin:worlds|backup_world',
-  'plugin:worlds|get_instance_worlds',
   'plugin:worlds|start_join_server',
   'plugin:worlds|start_join_singleplayer_world',
 ]
 
 function checkAi(): void {
-  const wrong = Object.values(COMMANDS).find((command) => !AI_COMMANDS.includes(command))
-  if (wrong) throw new Error(`web/ai/commands.ts: "${wrong}" is not a command the MCP server may use`)
+  for (const [name, command] of Object.entries(COMMANDS)) {
+    if (![...AI_READS, ...AI_CHANGES].includes(command)) throw new Error(`web/ai/commands.ts: "${command}" is not a command the MCP server may use`)
+    if (AI_CHANGES.includes(command) !== name in CHANGES) throw new Error(`web/ai/commands.ts: "${name}" must be in CHANGES when it changes something, and only then`)
+  }
   const folder = join(root, 'ai')
   for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(join(folder, name), 'utf8')
+    if (name !== 'app.ts' && /\bappCommand\b/.test(text)) throw new Error(`web/ai/${name}: sends a command past the gate, use call or change of the app`)
     if (name !== 'commands.ts' && text.includes('plugin:')) throw new Error(`web/ai/${name}: commands of the app belong into web/ai/commands.ts`)
     if (/['"][^'"]*\/modules\/(?!shared\/)/.test(text)) throw new Error(`web/ai/${name}: may import only from web/modules/shared`)
   }
