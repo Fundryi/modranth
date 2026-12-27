@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use serde_json::{Map, Value, json};
 
-use crate::tools::{self, Answer, TOOLS, Tool};
+use crate::tools::{self, TOOLS, Tool};
 use crate::{Host, SKILL, Trouble};
 
 pub fn run(host: &dyn Host, words: &[String]) -> ExitCode {
@@ -35,9 +35,8 @@ pub fn run(host: &dyn Host, words: &[String]) -> ExitCode {
 }
 
 fn work(host: &dyn Host, tool: &Tool, words: &[&str]) -> Result<String, Trouble> {
-    let Answer { say, mut data } = tool.run(host, inputs(words)?, &|_| {}, &|| false)?;
-    data["summary"] = json!(say);
-    Ok(data.to_string())
+    let answer = tool.run(host, inputs(words)?, &|_| {}, &|| false)?;
+    Ok(answer.json().to_string())
 }
 
 fn inputs(words: &[&str]) -> Result<Map<String, Value>, Trouble> {

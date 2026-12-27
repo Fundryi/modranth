@@ -10,6 +10,7 @@ export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfree
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
+export const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
 const inUse = new Set<string>()
 
@@ -79,7 +80,7 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
   return null
 }
 
-export const toggle = (app: App, instance: AppInstance, item: Listed, on: boolean) => app.call('toggle', { instanceId: instance.id, projectPath: item.file_path, desiredEnabled: on })
+export const toggle = (app: App, instance: AppInstance, item: Listed, on: boolean, args: Args, note?: () => void) => app.change('toggle', { instanceId: instance.id, projectPath: item.file_path, desiredEnabled: on }, args, note)
 
 export async function holdMods<T>(app: App, instance: AppInstance, work: () => Promise<T>): Promise<T> {
   const release = holdSwitches(instance.id)

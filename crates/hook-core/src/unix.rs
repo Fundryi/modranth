@@ -359,7 +359,10 @@ fn welcome(listener: &UnixListener, keys: &Arc<Keys>, run_in_page: fn(&str)) {
                 stream: Arc::clone(&guest),
                 until: Instant::now(),
             };
-            serve(visit, place, &keys, &run_in_page);
+            serve(visit, place, &keys, &|script| {
+                run_in_page(script);
+                true
+            });
             if let Some(open) = self::door().as_mut() {
                 open.guests.retain(|one| !Arc::ptr_eq(one, &guest));
             }

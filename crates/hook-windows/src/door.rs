@@ -214,13 +214,10 @@ fn close(folder: &Path) {
     hook_core::page_restarted();
 }
 
-fn run_in_page(closed: &Arc<Signal>, script: &str) {
-    let is_sent = door()
+fn run_in_page(closed: &Arc<Signal>, script: &str) -> bool {
+    door()
         .as_mut()
-        .is_some_and(|door| Arc::ptr_eq(&door.closed, closed) && door.send(script));
-    if !is_sent {
-        hook_core::page_restarted();
-    }
+        .is_some_and(|door| Arc::ptr_eq(&door.closed, closed) && door.send(script))
 }
 
 unsafe extern "system" fn window_message(

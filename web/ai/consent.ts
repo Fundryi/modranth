@@ -1,21 +1,26 @@
 import { Refusal, type Args, type AskUser } from './api.ts'
 import { ensureInTime } from './guards.ts'
 
-export interface Consent {
-  allow(about: { id: string; name: string }, args: Args): Promise<void>
-  check(about: { id: string; name: string }): void
-  isAllowed(id: string): boolean
-  own(id: string): void
+export interface About {
+  id: string | symbol
+  name: string
 }
 
-export const MODRANTH = 'about:modranth'
-export const NEW = 'about:new'
-const ABOUT = { [MODRANTH]: 'modranth', [NEW]: 'new' } as const
+export interface Consent {
+  allow(about: About, args: Args): Promise<void>
+  check(about: About): void
+  isAllowed(id: string): boolean
+  own(id: string): void
+  end(): void
+}
+
+export const MODRANTH = Symbol('modranth')
+export const NEW = Symbol('new')
 const NO_LASTS_MS = 5 * 60 * 1000
 
 export function createConsent(ask: AskUser, asks: () => boolean): Consent {
-  const allowed = new Set<string>()
-  const refused = new Map<string, number>()
+  const allowed = new Set<string | symbol>()
+  const refused = new Map<string | symbol, number>()
   const check: Consent['check'] = ({ id, name }) => {
     if (!asks() || allowed.has(id)) return
     if (Date.now() - (refused.get(id) ?? -Infinity) < NO_LASTS_MS) throw new Refusal('REFUSED', `The user said no for "${name}". Do not ask again unless the user tells you to.`)
@@ -26,11 +31,15 @@ export function createConsent(ask: AskUser, asks: () => boolean): Consent {
     own(id) {
       allowed.add(id)
     },
+    end() {
+      allowed.clear()
+      ask.end()
+    },
     async allow({ id, name }, args) {
       ensureInTime(args)
       check({ id, name })
       if (!asks() || allowed.has(id)) return
-      const answer = await ask(id === MODRANTH || id === NEW ? ABOUT[id] : { id: `instance:${id}`, name }, (said) => {
+      const answer = await ask(id === MODRANTH ? 'modranth' : id === NEW ? 'new' : { id: `instance:${String(id)}`, name }, (said) => {
         if (said === 'yes') allowed.add(id)
         else refused.set(id, Date.now())
       }, args)

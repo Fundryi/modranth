@@ -10,15 +10,17 @@ use crate::Trouble;
 
 const QUESTION_LIMIT: usize = 64 * 1024;
 const GREETING_LIMIT: Duration = Duration::from_secs(2);
+const ANSWER_LIMIT: usize = 8 * 1024 * 1024;
+const LOGS_AT_ONCE: usize = 4;
 const WANTED_CHECK: Duration = Duration::from_millis(100);
 
 #[cfg(windows)]
-type Connection = fs::File;
+pub type Connection = fs::File;
 #[cfg(unix)]
-type Connection = std::os::unix::net::UnixStream;
+pub type Connection = std::os::unix::net::UnixStream;
 
 pub fn ask(
-    home: &Path,
+    mut door: Connection,
     what: &str,
     with: Value,
     is_wanted: &dyn Fn() -> bool,
@@ -30,21 +32,35 @@ pub fn ask(
             "This is too much for one request. Split it into smaller ones.",
         ));
     }
-    let mut door = enter(home)?;
+    let limit = if what == "evidence" {
+        LOGS_AT_ONCE * ANSWER_LIMIT
+    } else {
+        ANSWER_LIMIT
+    };
     door.write_all(format!("{question}\n").as_bytes())
         .map_err(|_| closed())?;
     let mut answer = Vec::new();
-    while !answer.ends_with(b"\n") {
-        match read_some(&mut door, &mut answer, WANTED_CHECK) {
-            Ok(true) => {}
-            Ok(false) if is_wanted() => {}
-            Ok(false) => return Ok(None),
-            Err(_) => {
-                return Err(Trouble::new(
-                    "LOST",
-                    "The Modrinth App closed before it answered. A change may have happened: look before you repeat it.",
-                ));
-            }
+    loop {
+        if read_some(&mut door, &mut answer, WANTED_CHECK).is_err() {
+            return Err(Trouble::new(
+                "LOST",
+                "The Modrinth App closed before it answered. A change may have happened: look before you repeat it.",
+            ));
+        }
+        if answer.ends_with(b"\n") {
+            break;
+        }
+        if answer.len() > limit {
+            return Err(Trouble::new(
+                "APP_ERROR",
+                format!(
+                    "The answer of the Modrinth App is larger than {} MB, so it was not read. Ask for less in one call. If this was a change, look first whether it is there.",
+                    limit / 1024 / 1024
+                ),
+            ));
+        }
+        if !is_wanted() {
+            return Ok(None);
         }
     }
     let mut answer: Value = serde_json::from_slice(&answer).map_err(|_| unreadable())?;
@@ -56,10 +72,13 @@ pub fn ask(
         ));
     }
     let answer = answer.get_mut("ok").map(Value::take);
-    answer.ok_or_else(unreadable).map(Some)
+    answer
+        .filter(Value::is_object)
+        .ok_or_else(unreadable)
+        .map(Some)
 }
 
-fn enter(home: &Path) -> Result<Connection, Trouble> {
+pub fn enter(home: &Path, is_wanted: &dyn Fn() -> bool) -> Result<Connection, Trouble> {
     if !ai_is_on(home) {
         return Err(if home.join(BUNDLE_FILE).exists() {
             Trouble::new(
@@ -87,13 +106,13 @@ fn enter(home: &Path) -> Result<Connection, Trouble> {
     else {
         return Err(closed());
     };
-    let mut door = open(address.trim_end()).map_err(|_| closed())?;
+    let mut door = open(address.trim_end(), is_wanted).map_err(|_| closed())?;
     let until = Instant::now() + GREETING_LIMIT;
     let mut greeted = Vec::new();
     while greeted != greeting.as_bytes() {
-        let left = until.saturating_duration_since(Instant::now());
-        let is_there = read_some(&mut door, &mut greeted, left).map_err(|_| closed())?;
-        if !is_there || !greeting.as_bytes().starts_with(&greeted) {
+        read_some(&mut door, &mut greeted, WANTED_CHECK).map_err(|_| closed())?;
+        let is_late = Instant::now() >= until || !is_wanted();
+        if is_late && greeted != greeting.as_bytes() || !greeting.as_bytes().starts_with(&greeted) {
             return Err(closed());
         }
     }
@@ -101,20 +120,20 @@ fn enter(home: &Path) -> Result<Connection, Trouble> {
     Ok(door)
 }
 
-fn read_some(door: &mut Connection, read: &mut Vec<u8>, limit: Duration) -> io::Result<bool> {
+fn read_some(door: &mut Connection, read: &mut Vec<u8>, limit: Duration) -> io::Result<()> {
     let mut part = [0; 16 * 1024];
     match read_within(door, &mut part, limit)? {
         Some(0) => Err(io::ErrorKind::UnexpectedEof.into()),
         Some(length) => {
             read.extend_from_slice(&part[..length]);
-            Ok(true)
+            Ok(())
         }
-        None => Ok(false),
+        None => Ok(()),
     }
 }
 
 #[cfg(windows)]
-fn open(address: &str) -> io::Result<Connection> {
+fn open(address: &str, is_wanted: &dyn Fn() -> bool) -> io::Result<Connection> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::thread::sleep;
 
@@ -127,7 +146,9 @@ fn open(address: &str) -> io::Result<Connection> {
     options.read(true).write(true).security_qos_flags(ANONYMOUS);
     for _ in 0..TRIES {
         match options.open(address) {
-            Err(error) if error.raw_os_error() == Some(PIPE_BUSY) => sleep(PAUSE),
+            Err(error) if error.raw_os_error() == Some(PIPE_BUSY) && is_wanted() => {
+                sleep(PAUSE);
+            }
             opened => return opened,
         }
     }
@@ -184,7 +205,7 @@ fn read_within(
 }
 
 #[cfg(unix)]
-fn open(address: &str) -> io::Result<Connection> {
+fn open(address: &str, _: &dyn Fn() -> bool) -> io::Result<Connection> {
     Connection::connect(address)
 }
 

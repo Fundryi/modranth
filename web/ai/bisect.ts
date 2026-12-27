@@ -3,7 +3,8 @@ import { loadNeeds } from '../modules/shared/needs.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { keep, readStored, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, tellFinder, toggle } from './guards.ts'
+import { ensureStill } from './files.ts'
+import { ensureFree, ensureInTime, holdMods, lockedWhy, STOPS, tellFinder, toggle } from './guards.ts'
 import { nameOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import type { AppFile } from './logs.ts'
 
@@ -50,6 +51,7 @@ function clear(app: App, id: string, search: Search): void {
 }
 
 async function carryOut(app: App, instance: AppInstance, plan: Search, items: Listed[], args: Args): Promise<Search> {
+  await ensureStill(app, instance, args)
   const search = plan.back ? plan : { ...plan, since: Math.floor(Date.now() / 1000) }
   const before = storedSearch(app, instance.id)
   if (!keep(app.store, FINDER, searchKey(instance.id), search)) {
@@ -59,10 +61,8 @@ async function carryOut(app: App, instance: AppInstance, plan: Search, items: Li
   tellFinder(app)
   const { on, off } = changes(search, items)
   for (const item of [...off, ...on]) {
-    await ensureClosed(app, instance)
-    ensureInTime(args)
-    await toggle(app, instance, item, on.includes(item)).catch((e) => {
-      if (!search.back) throw e
+    await toggle(app, instance, item, on.includes(item), args).catch((e) => {
+      if (!search.back || STOPS.includes(refusalOf(e).code)) throw e
     })
   }
   if (!search.back) return search

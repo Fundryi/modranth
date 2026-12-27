@@ -128,7 +128,7 @@ function readValue(app: App, instance: AppInstance, key: string): Promise<unknow
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep, args: Args): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key], args)
-  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was))
+  if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was), args)
   if (key === GAME_OPTIONS) {
     return app.alone(OPTIONS_QUEUE, async () => {
       const late = (await planOptions(app, instance)).steps[0]
@@ -136,13 +136,12 @@ function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep,
       if (late.isWhole) await changeText(app, instance, OPTIONS, late.now as string | null, late.was as string | null, args)
       else if (late.was !== null) await changeOptions(app, instance, late.now as string | null, late.was as string, args)
       else {
-        ensureInTime(args)
-        await app.call('removeFile', { instanceId: instance.id, path: OPTIONS, recursive: false })
+        await app.change('removeFile', { instanceId: instance.id, path: OPTIONS, recursive: false }, args)
         writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, instance.id)).filter(([name]) => !name.startsWith(OPTION))))
       }
     })
   }
-  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
+  return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string, args) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
 }
 
 const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key.startsWith(OPTION) ? `${OPTIONS}: ${key.slice(OPTION.length)}` : key.slice(key.indexOf(':') + 1))
@@ -295,7 +294,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
       }
       await ensureClosed(app, instance)
       if (version.key === 'version') await setVersion(app, instance, version.was as Settings['version'], args)
-      started = version.key === 'pack' ? await changePack(app, instance, String(version.was), args) : await installVersion(app, instance)
+      started = version.key === 'pack' ? await changePack(app, instance, String(version.was), args) : await installVersion(app, instance, args)
     } catch (e) {
       blocked.push({ name: version.change.name, why: whyOf(e) })
       return answer()

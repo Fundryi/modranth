@@ -7,6 +7,7 @@ import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
 import { ensureStill, ownFiles } from './files.ts'
+import { GOES_ON } from './gate.ts'
 import { ensureIdle, ensureInTime, timeLeft } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, type Job, type JobState } from './jobs.ts'
@@ -56,25 +57,29 @@ const PATCHES: { [K in keyof Settings]: (value: Settings[K]) => Record<string, u
   version: ({ minecraft, loader, loaderVersion }) => ({ game_version: minecraft, loader, loader_version: loaderVersion }),
 }
 
-export async function changeSetting<K extends keyof Settings>(app: App, instance: AppInstance, key: K, value: Settings[K], args: Args = {}): Promise<void> {
+export async function changeSetting<K extends keyof Settings>(app: App, instance: AppInstance, key: K, value: Settings[K], args: Args): Promise<void> {
   const look = async () => settingsOf(await readInstance(app, { id: instance.id }))[key]
   const now = await look()
-  await ensureStill(app, instance, args)
-  await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, now, value, () => app.call('edit', { instanceId: instance.id, editInstance: PATCHES[key](value) }), look)
+  await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, now, value, (note) => app.change('edit', { instanceId: instance.id, editInstance: PATCHES[key](value) }, args, note), look)
 }
 
-const install = async (app: App, { id }: AppInstance, force: boolean) => noteBegun(id, await app.call<Job>('install', { instanceId: id, force }))
+const install = async (app: App, { id }: AppInstance, force: boolean, args: Args) => noteBegun(id, await app.change<Job>('install', { instanceId: id, force }, args))
 
-export async function setVersion(app: App, instance: AppInstance, version: GameVersion, args: Args = {}): Promise<void> {
+export async function setVersion(app: App, instance: AppInstance, version: GameVersion, args: Args): Promise<void> {
   const look = async () => settingsOf(await readInstance(app, { id: instance.id })).version
   const now = await look()
-  await ensureStill(app, instance, args)
-  const undo = expectValue(app, instance, 'version', now, version, '')
-  if (mark(now) === mark(version)) return
+  let undo: (() => void) | null = null
+  const note = () => {
+    undo = expectValue(app, instance, 'version', now, version, '')
+  }
+  if (mark(now) === mark(version)) {
+    await ensureStill(app, instance, args)
+    return note()
+  }
   try {
-    await app.call('edit', { instanceId: instance.id, editInstance: PATCHES.version(version) })
+    await app.change('edit', { instanceId: instance.id, editInstance: PATCHES.version(version) }, args, note)
   } catch (e) {
-    if (mark(await look()) === mark(now)) undo()
+    if (undo && mark(await look()) === mark(now)) (undo as () => void)()
     throw e
   }
 }
@@ -93,8 +98,8 @@ function writeJob(app: App, instance: AppInstance, values: Values): void {
   }
 }
 
-export async function installVersion(app: App, instance: AppInstance): Promise<Job> {
-  const job = await install(app, instance, false)
+export async function installVersion(app: App, instance: AppInstance, args: Args): Promise<Job> {
+  const job = await install(app, instance, false, args)
   const { version, ...others } = valuesOf(app, instance.id)
   if (version) writeJob(app, instance, { ...others, version: { ...version, job: job.job_id } })
   void settleReturn(app, instance, 'version', job).catch(() => {})
@@ -115,12 +120,13 @@ async function overwriteFiles(app: App, instance: AppInstance, next: string | nu
   return job
 }
 
-export function changePack(app: App, instance: AppInstance, version: string, args: Args = {}): Promise<Job> {
+export function changePack(app: App, instance: AppInstance, version: string, args: Args): Promise<Job> {
   const { id } = instance
   return overwriteFiles(app, instance, version, async () => {
-    await ensureStill(app, instance, args)
-    const undo = expectValue(app, instance, 'pack', packVersion(instance), version, '')
-    const job = await app.call<Job>('updatePack', { instanceId: id, versionId: version }).catch((e) => {
+    let undo = () => {}
+    const job = await app.change<Job>('updatePack', { instanceId: id, versionId: version }, args, () => {
+      undo = expectValue(app, instance, 'pack', packVersion(instance), version, '')
+    }).catch((e) => {
       undo()
       throw e
     })
@@ -129,10 +135,7 @@ export function changePack(app: App, instance: AppInstance, version: string, arg
   })
 }
 
-const repairPack = (app: App, instance: AppInstance, args: Args) => overwriteFiles(app, instance, packVersion(instance), async () => {
-  await ensureStill(app, instance, args)
-  return app.call<Job>('repairPack', { instanceId: instance.id })
-})
+const repairPack = (app: App, instance: AppInstance, args: Args) => overwriteFiles(app, instance, packVersion(instance), () => app.change<Job>('repairPack', { instanceId: instance.id }, args))
 
 function readName(value: unknown): string {
   const name = typeof value === 'string' ? value.trim() : ''
@@ -265,11 +268,11 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
     })
   }
 
-  const loadJava = async (major: number) => {
-    const path = await app.call<string>('installJava', { javaVersion: major })
+  const loadJava = async (major: number, args: Args) => {
+    const path = await app.change<string>('installJava', { javaVersion: major }, args)
     const java = await app.call<Java>('readJava', { path })
     if (java.parsed_version !== major) throw new Refusal('APP_ERROR', `The app loaded Java ${java.version}, but Java ${major} is needed.`)
-    await app.call('useJava', { javaVersion: java })
+    await app.change('useJava', { javaVersion: java }, GOES_ON.java)
     app.api().refreshQuery(['system', 'java-versions'])
   }
 
@@ -291,7 +294,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const name = readName(args.name)
       const { minecraft, loader, loaderVersion } = await resolveVersion(app, { minecraft: textOf(args, 'minecraft'), loader: textOf(args, 'loader'), ...(args.loaderVersion ? { loaderVersion: textOf(args, 'loaderVersion') } : {}) })
       const memory = await readMemory(args)
-      return makeNew(args, name, () => app.call<Job>('create', { request: { name, gameVersion: minecraft, loader, loaderVersion, iconPath: null, iconConfig: null, link: null } }), memory)
+      return makeNew(args, name, () => app.change<Job>('create', { request: { name, gameVersion: minecraft, loader, loaderVersion, iconPath: null, iconConfig: null, link: null } }, args), memory)
     },
     async pack(args) {
       const project = await readProject(app, textOf(args, 'project'))
@@ -303,7 +306,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (!version) throw new Refusal('NOT_FOUND', `"${project.title}" has no such version.`)
       const location = { type: 'fromVersionId', project_id: project.id, version_id: version.id, title: name, icon_url: project.icon_url ?? null }
       const memory = await readMemory(args)
-      return makeNew(args, name, () => app.call<Job>('createPack', { location, postInstallEdit: null }), memory)
+      return makeNew(args, name, () => app.change<Job>('createPack', { location, postInstallEdit: null }, args), memory)
     },
     async copy(args) {
       const source = await readInstance(app, args)
@@ -377,7 +380,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           if (made.has('minecraft')) {
             state = 'failed'
             await carry(VERSION, [], async () => {
-              state = stateOf(await installVersion(app, { ...now, name: made.has('name') && name ? name : now.name })).state
+              state = stateOf(await installVersion(app, { ...now, name: made.has('name') && name ? name : now.name }, args)).state
             })
           }
         }
@@ -400,8 +403,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         const instance = await readInstance(app, args)
         await ensureIdle(app, instance)
         if (!isLocked(instance)) {
-          ensureInTime(args)
-          return { state: stateOf(await install(app, instance, true)).state }
+          return { state: stateOf(await install(app, instance, true, args)).state }
         }
         const shared = await copies.ensureCopyable(instance)
         const copy = await copies.saveBefore(instance, args)
@@ -422,7 +424,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (!javas.has(needs)) {
         await app.consent.allow(instance, args)
         ensureInTime(args)
-        if (!javas.has(needs)) javas.set(needs, loadJava(needs).finally(() => javas.delete(needs)))
+        if (!javas.has(needs)) javas.set(needs, loadJava(needs, args).finally(() => javas.delete(needs)))
       }
       const isDone = await Promise.race([javas.get(needs)?.then(() => true), sleep(app.win, timeLeft(args, JAVA_WAIT_MS)).then(() => false)])
       return isDone === false ? { ...now, loading: true } : look()
