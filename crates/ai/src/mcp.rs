@@ -14,7 +14,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Map, Value};
 
 use crate::tools::{self, Effect, TOOLS, Tool};
-use crate::{Host, SKILL, Trouble};
+use crate::{Host, SKILL};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
 const SKILL_NAME: &str = "modranth";
@@ -171,12 +171,8 @@ fn work(
     };
     match tool.run(host, inputs, &progress, &|| context.ct.is_cancelled()) {
         Ok(answer) => CallToolResult::structured(answer.json()),
-        Err(trouble) => refused(&trouble),
+        Err(trouble) => CallToolResult::structured_error(trouble.json()),
     }
-}
-
-fn refused(trouble: &Trouble) -> CallToolResult {
-    CallToolResult::structured_error(trouble.json())
 }
 
 fn description() -> &'static str {

@@ -260,12 +260,12 @@ pub fn keep_search(instance: &Value, search: &Value) {
 pub fn learn(
     call: &Call,
     instance: &Value,
-    evidence: &Evidence,
+    files: &[&LogFile],
     way: Option<&Way>,
     cause: Option<String>,
     is_searching: bool,
 ) -> Place {
-    let mut place = match read(&files_of_run(evidence), way) {
+    let mut place = match read(files, way) {
         Some((goal, after)) => Place {
             after,
             ..Place::of(goal)

@@ -11,7 +11,7 @@ use super::look::numbered;
 use super::place::{self, Place, Tested, WATCHED, Way};
 use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
 use crate::Trouble;
-use crate::crash::{self, Evidence, Kind, files_of_run};
+use crate::crash::{self, Evidence, Kind, LogFile, files_of_run};
 use crate::mod_files::{self, ModFiles};
 
 const PAUSE: Duration = Duration::from_millis(500);
@@ -109,7 +109,8 @@ fn is_of_game(logger: &str) -> bool {
 
 pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
-    let (crash, mut data) = diagnose(call, &instance, None)?;
+    let is_searching = search_of(call, &instance).is_some();
+    let (crash, mut data) = diagnose(call, &instance, None, is_searching)?;
     let crashed = crash.is_some();
     let running = instance["running"] == true;
     if running {
@@ -138,7 +139,8 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
 
 pub fn where_it_crashed(call: &Call, instance: &Value) -> Option<Place> {
     place::last(instance).or_else(|| {
-        diagnose(call, instance, None).ok()?;
+        let is_searching = search_of(call, instance).is_some();
+        diagnose(call, instance, None, is_searching).ok()?;
         place::last(instance)
     })
 }
@@ -147,8 +149,8 @@ fn diagnose(
     call: &Call,
     instance: &Value,
     way: Option<&Way>,
+    is_searching: bool,
 ) -> Result<(Option<Place>, Value), Trouble> {
-    let is_searching = search_of(call, instance).is_some();
     let mut found = call.ask("evidence", json!({"id": instance["id"]}))?;
     drop_nulls(&mut found);
     let folder = found.as_object_mut().and_then(|all| all.remove("folder"));
@@ -200,10 +202,11 @@ fn diagnose(
         return Ok((None, data));
     }
     let cause = diagnosis.causes.first().map(|cause| cause.id.to_string());
-    let place = place::learn(call, instance, &evidence, way, cause, is_searching);
+    let files = files_of_run(&evidence);
+    let place = place::learn(call, instance, &files, way, cause, is_searching);
     data["crashed_in"] = json!(place.name());
     data["next"] = json!(if unknown {
-        let (file, lines) = last_errors(&evidence);
+        let (file, lines) = last_errors(&files);
         let is_silent = lines.is_empty();
         data["last_errors"] = json!({"file": file, "lines": lines});
         if !debug_log.is_empty() {
@@ -461,8 +464,7 @@ fn settings(call: &Call, instance: &Value, data: &mut Value) {
     }
 }
 
-fn last_errors(evidence: &Evidence) -> (&str, Vec<String>) {
-    let files = files_of_run(evidence);
+fn last_errors<'a>(files: &[&'a LogFile]) -> (&'a str, Vec<String>) {
     if let Some(report) = files.iter().find(|file| file.kind == Kind::Crash) {
         let lines: Vec<&str> = report.text.lines().collect();
         let first = |sign: &str| lines.iter().position(|line| line.starts_with(sign));
@@ -540,7 +542,8 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     if !call.flag("go_on") && (instance["running"] != true || goal != Goal::Menu) {
         (call.progress)("Starting the game");
         if instance["running"] != true {
-            let _ = diagnose(call, &instance, None);
+            let is_searching = search_of(call, &instance).is_some();
+            let _ = diagnose(call, &instance, None, is_searching);
         }
         let mut with = json!({"id": id});
         for (name, value) in [("world", world), ("server", server)] {
@@ -716,7 +719,7 @@ fn never_began(why: &str) -> Answer {
 fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>, Trouble> {
     let search = search_of(call, instance);
     let before = place::last(instance);
-    let (now, mut data) = diagnose(call, instance, None)?;
+    let (now, mut data) = diagnose(call, instance, None, search.is_some())?;
     if now.is_none() || (call.is_cancelled)() {
         return Ok(None);
     }
@@ -892,7 +895,7 @@ fn ended(
 ) -> Result<Answer, Trouble> {
     let search = search_of(call, instance);
     let before = place::last(instance);
-    let (now, mut data) = match diagnose(call, instance, Some(way)) {
+    let (now, mut data) = match diagnose(call, instance, Some(way), search.is_some()) {
         Err(trouble) if call.begin.elapsed() >= ANSWER_LIMIT => {
             return Ok(Answer {
                 say: "The game has ended, but the time for this call was over before its logs were read.".to_owned(),

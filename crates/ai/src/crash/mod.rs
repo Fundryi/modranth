@@ -3,6 +3,7 @@ mod patterns;
 mod run;
 mod trace;
 
+use std::cell::LazyCell;
 use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
@@ -176,13 +177,12 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     }
     let who = Who::new(evidence, &run.texts);
     let mut found = patterns::search(&run.texts, &who);
-    let last = trace::explain(&run.texts, &who);
-    weigh(&mut found, &run.texts, last.as_ref());
+    let (last, end) = trace::explain(&run.texts, &who);
+    weigh(&mut found, &run.texts, last.as_ref(), end.as_ref());
     let hidden = look_behind(&mut found, &run.texts, &who);
-    let has_end = trace::Last::of(&run.texts).is_some();
     let last = last
         .filter(|cause| hidden.is_empty() || cause.id == "mixin-failed")
-        .filter(|cause| has_end || cause.id == "mixin-failed" || found.is_empty());
+        .filter(|cause| end.is_some() || cause.id == "mixin-failed" || found.is_empty());
     let refused = found.iter().any(|(pattern, hits)| {
         pattern.entry.kind == Weight::Refused && hits.iter().any(|hit| !hit.survived)
     });
@@ -323,20 +323,25 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     }
 }
 
-fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<&Cause>) {
-    let last = trace::Last::of(texts);
+fn weigh(
+    found: &mut [(&Pattern, Vec<Hit>)],
+    texts: &[run::Text],
+    named: Option<&Cause>,
+    last: Option<&trace::Last>,
+) {
+    let played = LazyCell::new(|| last_played(texts));
     let died_in_java = texts.iter().any(|text| text.kind == Kind::Java);
     let named = named.filter(|cause| cause.id != "broke-here");
     for (pattern, hits) in found {
         let is_loading = pattern.entry.id == LOADING_FAILED;
         for hit in hits.iter_mut() {
-            hit.in_last = last.as_ref().is_some_and(|last| last.holds(&hit.proof));
+            hit.in_last = last.is_some_and(|last| last.holds(&hit.proof));
             if hit.in_report || hit.in_last {
                 continue;
             }
-            let is_earlier = last.as_ref().is_some_and(|last| last.is_after(&hit.proof));
+            let is_earlier = last.is_some_and(|last| last.is_after(&hit.proof));
             let config = hit.values.get("config");
-            hit.survived = match (pattern.entry.kind, &last, config) {
+            hit.survived = match (pattern.entry.kind, last, config) {
                 (Weight::Refused, ..) => {
                     let is_another = |cause: &Cause| {
                         let named = [&cause.mods, &cause.noticed_in];
@@ -345,8 +350,11 @@ fn weigh(found: &mut [(&Pattern, Vec<Hit>)], texts: &[run::Text], named: Option<
                             .flatten()
                             .any(|one| hit.mods.contains(one))
                     };
+                    let is_later = |(file, line): &(&str, usize)| {
+                        *file == hit.proof.file && *line > hit.proof.line
+                    };
                     died_in_java
-                        || was_played_after(texts, &hit.proof)
+                        || played.iter().any(is_later)
                         || (is_loading && is_earlier && named.is_some_and(is_another))
                 }
                 (_, _, Some(_)) if hit.is_warning => true,
@@ -470,14 +478,14 @@ fn name_the_damaged(cause: &mut Cause, damaged: &[Named]) {
     cause.fix = format!("Remove {names} and install it again.");
 }
 
-fn was_played_after(texts: &[run::Text], proof: &Proof) -> bool {
-    texts
-        .iter()
-        .filter(|text| text.name == proof.file)
-        .any(|text| {
-            text.after(proof.line)
-                .any(|line| IN_A_WORLD.iter().any(|sign| line.contains(sign)))
-        })
+fn last_played<'a>(texts: &'a [run::Text]) -> Vec<(&'a str, usize)> {
+    let in_world = |line: &str| IN_A_WORLD.iter().any(|sign| line.contains(sign));
+    let last = |text: &'a run::Text| {
+        let lines = text.body.lines().zip(1..);
+        let (_, line) = lines.filter(|(line, _)| in_world(line)).last()?;
+        Some((text.name, line))
+    };
+    texts.iter().filter_map(last).collect()
 }
 
 fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {

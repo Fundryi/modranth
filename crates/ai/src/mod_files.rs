@@ -133,30 +133,21 @@ impl Drop for Free {
 }
 
 pub fn read(instance: &Path) -> ModFiles {
-    let instance = instance.to_owned();
-    in_time(LONGEST, move || {
-        look(&instance, Instant::now() + LONGEST_LOOK)
-    })
-    .unwrap_or_default()
-}
-
-fn in_time<T: Send + 'static>(
-    longest: Duration,
-    work: impl FnOnce() -> T + Send + 'static,
-) -> Option<T> {
     if IS_LOOKING.swap(true, Ordering::AcqRel) {
-        return None;
+        return ModFiles::default();
     }
     let free = Free;
+    let instance = instance.to_owned();
     let (sender, answer) = channel();
-    Builder::new()
-        .spawn(move || {
-            let done = work();
-            drop(free);
-            sender.send(done)
-        })
-        .ok()?;
-    answer.recv_timeout(longest).ok()
+    let started = Builder::new().spawn(move || {
+        let done = look(&instance, Instant::now() + LONGEST_LOOK);
+        drop(free);
+        sender.send(done)
+    });
+    started
+        .ok()
+        .and_then(|_| answer.recv_timeout(LONGEST).ok())
+        .unwrap_or_default()
 }
 
 pub fn look(instance: &Path, end: Instant) -> ModFiles {
@@ -322,7 +313,6 @@ fn inside(
             continue;
         }
         if depth < DEEPEST {
-            let mut library: Box<dyn ReadSeek> = Box::new(library);
             inside(
                 &mut library,
                 &deeper,
@@ -335,10 +325,6 @@ fn inside(
         }
     }
 }
-
-trait ReadSeek: Read + Seek {}
-
-impl<T: Read + Seek> ReadSeek for T {}
 
 impl Budget {
     fn spend(&mut self, bytes: usize, entries: usize) -> Option<()> {
@@ -518,9 +504,9 @@ fn content(
             }
         } else if is_json || is_toml {
             let read = if is_json { read_json } else { read_toml };
-            let about = text(jar, entry, budget);
+            let about = unpack(jar, entry, LARGEST_TEXT, budget);
             if about
-                .and_then(|about| read(&about, &mut content, budget))
+                .and_then(|about| read(&String::from_utf8_lossy(&about), &mut content, budget))
                 .is_none()
             {
                 budget.complete = false;
@@ -528,11 +514,6 @@ fn content(
         }
     }
     content
-}
-
-fn text(jar: &mut (impl Read + Seek), entry: &Entry, budget: &mut Budget) -> Option<String> {
-    let bytes = unpack(jar, entry, LARGEST_TEXT, budget)?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {

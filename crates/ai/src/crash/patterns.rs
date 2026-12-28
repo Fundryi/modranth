@@ -118,15 +118,13 @@ pub fn search(texts: &[Text], who: &Who) -> Vec<(&'static Pattern, Vec<Hit>)> {
 }
 
 fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who) -> Hit {
-    let mut values: Values = find
-        .capture_names()
-        .flatten()
-        .filter_map(|name| {
-            Some((
-                name.to_owned(),
-                short(found.name(name)?.as_str().trim(), LONGEST_VALUE),
-            ))
-        })
+    let named = || {
+        find.capture_names()
+            .flatten()
+            .filter_map(|name| Some((name, found.name(name)?)))
+    };
+    let mut values: Values = named()
+        .map(|(name, part)| (name.to_owned(), short(part.as_str().trim(), LONGEST_VALUE)))
         .filter(|(_, value)| !value.is_empty())
         .collect();
     for key in ["version", "found"] {
@@ -136,11 +134,8 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
             HIDDEN_VERSION.clone_into(version);
         }
     }
-    let at = find
-        .capture_names()
-        .flatten()
-        .filter_map(|name| found.name(name))
-        .map(|part| part.start())
+    let at = named()
+        .map(|(_, part)| part.start())
         .min()
         .unwrap_or_else(|| found.get_match().start());
 
