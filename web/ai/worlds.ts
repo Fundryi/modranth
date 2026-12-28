@@ -3,7 +3,7 @@ import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, keep, MODULE, readStored, sleep, textOf, type App } from './app.ts'
 import { refusalOf, type ChangingCommand } from './commands.ts'
 import { list, listInside, showFiles } from './files.ts'
-import { GOES_ON } from './gate.ts'
+import { goingOn } from './gate.ts'
 import { keepGoing } from './going.ts'
 import { ensureClosed, ensureIdle, ensureInTime, ensureNotInUse, holdWhile } from './guards.ts'
 import { whileAwaited } from './jobs.ts'
@@ -341,10 +341,10 @@ export function worldHands(app: App): Record<string, Hand> {
 
   const plainName = (name: string) => name.replace(/[. ]+$/, '') || 'World'
 
-  const unpack = async (id: string, file: string): Promise<Restored> => {
+  const unpack = async (id: string, file: string, request: Args): Promise<Restored> => {
     const mine = unpacking.begin(id, file)
     const { folder } = mine
-    const args = GOES_ON.world
+    const args = goingOn(request)
     try {
       await app.change('makeFolder', { instanceId: id, path: folder }, args)
       await app.change('moveFile', { instanceId: id, source: `${BACKUPS}/${file}`, destination: `${folder}/${file}` }, args)
@@ -467,7 +467,7 @@ export function worldHands(app: App): Record<string, Hand> {
             const now = await findBackup(args)
             await ensureIdle(app, now.instance)
             ensureInTime(args)
-            return unpack(id, now.file)
+            return unpack(id, now.file, args)
           }))
         }
       }

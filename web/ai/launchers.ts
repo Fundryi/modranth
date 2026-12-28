@@ -2,9 +2,9 @@ import { addingNow } from '../modules/shared/add.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { NEW } from './consent.ts'
-import { listInside, MOST_READ, OUR_FOLDERS } from './files.ts'
+import { listInside, MOST_READ, ourFolderIn } from './files.ts'
 import { keepGoing } from './going.ts'
-import { GOES_ON } from './gate.ts'
+import { goingOn } from './gate.ts'
 import { ensureInTime, ensureNotInUse, holdWhile, isAwaited } from './guards.ts'
 import { fileOf, readInstance, type AppInstance } from './instances.ts'
 import { installingIds, instanceOf, isActive, newestJob, noteBegun, stateOf, withSpare, type Job } from './jobs.ts'
@@ -84,12 +84,13 @@ export function launcherHands(app: App): Record<string, Hand> {
     for (const file of asked) {
       const at = file.lastIndexOf('/')
       const found = (await candidatesIn(id, at < 0 ? null : file.slice(0, at)).catch(() => [])).find(({ path }) => path === file || path === fileOf(file))
-      if (!found || file.startsWith(OUR_FOLDERS)) leftOut.push({ file, why: NOT_THERE })
+      if (!found || ourFolderIn(file)) leftOut.push({ file, why: NOT_THERE })
       else if (found.type === 'file') named.add(found.path)
       else if (!folders.includes(found.path)) folders.push(found.path)
     }
     const outer = folders.filter((folder) => !folders.some((other) => folder.startsWith(`${other}/`)))
-    const files: Located[] = await listInside(app, id, outer, true)
+    const inside = await listInside(app, id, outer, true)
+    const files: Located[] = inside.filter(({ path }) => !ourFolderIn(path))
     const isInside = new Set(files.map(({ path }) => path))
     for (const path of named) {
       if (isInside.has(path)) continue
@@ -97,7 +98,7 @@ export function launcherHands(app: App): Record<string, Hand> {
       const all = await app.call<AppFile[]>('files', { instanceId: id, path: at < 0 ? '' : path.slice(0, at) })
       files.push(...all.map((file) => ({ ...file, path: at < 0 ? file.name : `${path.slice(0, at)}/${file.name}` })).filter((file) => file.path === path))
     }
-    const excluded: string[] = []
+    const excluded = [...new Set(inside.flatMap(({ path }) => ourFolderIn(path) ?? []))]
     const secret: string[] = []
     for (let i = 0; i < files.length; i += READS_AT_ONCE) {
       if (!isAwaited(withSpare(args))) throw new Refusal('NOT_READY', 'The files are still being searched for passwords and keys. Call again, it goes on.')
@@ -157,10 +158,11 @@ export function launcherHands(app: App): Record<string, Hand> {
           ensureInTime(args)
           const now = await readInstance(app, args)
           await ensureStill(now)
-          const { included, excluded, secret, files, leftOut } = await lookInto(now, asked, GOES_ON.export)
+          const goes = goingOn(args)
+          const { included, excluded, secret, files, leftOut } = await lookInto(now, asked, goes)
           const unseen = secret.filter((file) => !shown.includes(file))
           let isSent = false
-          const work: Promise<unknown> = app.change('exportPack', { instanceId: id, exportLocation: path, includedOverrides: included.filter((file) => !unseen.includes(file)), excludedOverrides: [...excluded, ...unseen], versionId: version, description: null, name }, GOES_ON.export, () => {
+          const work: Promise<unknown> = app.change('exportPack', { instanceId: id, exportLocation: path, includedOverrides: included.filter((file) => !unseen.includes(file)), excludedOverrides: [...excluded, ...unseen], versionId: version, description: null, name }, goes, () => {
             isSent = true
             holdWhile(id, work)
           })

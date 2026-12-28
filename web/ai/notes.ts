@@ -26,6 +26,7 @@ export const readNoteValue = (app: App, id: string, key: string): string | null 
 export const changeNoteValue = (app: App, instance: AppInstance, key: string, now: string | null, next: string | null, args: Args): Promise<void> =>
   changeValue(app, instance, key, now, next, async (note) => {
     ensureInTime(args)
+    if (args.until !== Infinity) app.consent.ensureStillMay(args)
     noteFor(args, note)
     if (!keep(app.store, MOD_NOTES, NOTES, withNote(readNotes(app), instance.id, key.slice(NOTE.length), next ?? ''))) throw new Refusal('APP_ERROR', 'The note could not be saved.')
     app.win.dispatchEvent(new CustomEvent(OPTION_EVENT, { detail: { module: MOD_NOTES, option: NOTES } }))

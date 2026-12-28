@@ -1,17 +1,17 @@
 import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
-import { textOf, type App } from './app.ts'
+import { looking, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { APP } from './consent.ts'
 import { ensureInTime, ensureNotInUse, ensureClosed } from './guards.ts'
 import { readInstance, type AppInstance, type Sandbox, type Shared } from './instances.ts'
-import { JAVA_MAJORS, nameOfJava, readJavas, readKnownJavas, type Java } from './javas.ts'
-import { changeValue, dropSteps, expectValue, lastStep, mark, noteFor, stateOfValue, undoing, USERS, valuesOf, writeValues } from './kept.ts'
+import { JAVA_MAJORS, nameOfJava, readJavas, readKnownJavas, samePath, type Java } from './javas.ts'
+import { changeValue, dropAfter, dropSteps, expectValue, forget, lastStep, mark, noteFor, settleValue, stateOfValue, undoing, USERS, valuesOf, writeValues } from './kept.ts'
 import { isEveryday, kindOf, nameOfKind, type Everyday, type Kind } from './kinds.ts'
 import { HOOKS, launchLines, readHook, readVariables, showLaunch, type LaunchSettings, type Variable } from './launch.ts'
 import { hiddenAlready, showArgs } from './private.ts'
 import { REPLACED } from './secrets.ts'
 import { forgetServers } from './servers.ts'
-import { argsText, javaLines, readJavaArgs } from './setup.ts'
+import { argsText, ensureJava, javaLines, readJavaArgs, readJavaPath } from './setup.ts'
 import { strings } from './ui/strings.ts'
 
 type HookKey = (typeof HOOKS)[number]
@@ -65,6 +65,7 @@ export const APP_ENTRY = {
 }
 const NOWHERE = { id: '', name: '' } as AppInstance
 const FAVORITES = 'group:favorites'
+const ALL_THAT_IS_LEFT = 'These changes are not known one by one, so all that is left goes back at once.'
 const DEFAULT = 'default'
 const NONE = 'none'
 const LEAST_MEMORY = 512
@@ -226,20 +227,25 @@ function settingsOfApp(app: App): Setting[] {
   const javaOf = (major: number): Setting => ({
     id: `java_${major}`,
     name: `Java ${major}`,
-    about: `The Java for every instance that needs Java ${major}: a name from manage_instance do=find_java.`,
+    about: `The Java for every instance that needs Java ${major}: a name from manage_instance do=find_java, the whole path of one, or default to let the app get it.`,
     kind: 'java',
+    isRewritten: true,
     read: async () => (await readKnownJavas(app))[major]?.path ?? null,
     show: (raw) => (raw ? nameOfJava({ parsed_version: major, path: String(raw) }) : NONE),
     async parse(text) {
+      const wanted = text === NONE ? null : readJavaPath(app, text)
+      if (wanted === null) return { raw: null, notes: [`The app then loads a Java ${major} of its own at the next start that needs it.`] }
       const all = await readJavas(app)
-      const found = all.find(({ name, path }) => name.toLowerCase() === text.toLowerCase() || path === text)
+      const found = all.find(({ name, path }) => name.toLowerCase() === text.toLowerCase() || samePath(app, path, wanted))
+      const isWhole = app.api().facts.os === 'windows' ? /^(?:[a-z]:[\\/]|\\\\)/i.test(wanted) : wanted.startsWith('/')
+      if (!found && isWhole && !/\p{Cc}/u.test(wanted)) return { raw: wanted, notes: [`The app has not found this Java by itself. It starts it once to see that it is Java ${major}, only after the user said yes, and saves it only then.`] }
       if (!found) throw new Refusal('NOT_FOUND', `There is no Java "${text}" here. There are: ${all.map(({ name }) => quoted(name)).join(', ')}.`)
       if (found.parsed_version !== major) throw new Refusal('REFUSED', `${quoted(found.name)} is Java ${found.parsed_version}, and the instances here need Java ${major}. For one instance: manage_instance do=edit java_path.`)
       return { raw: found.path }
     },
     lines: (next) => javaLines({ javaPath: next as string | null }),
     async write(next, _, args, note) {
-      const java: Java = next ? await app.call<Java>('readJava', { path: next }) : { parsed_version: major, version: '', architecture: '', path: '' }
+      const java: Java = next ? await ensureJava(app, String(next)) : { parsed_version: major, version: '', architecture: '', path: '' }
       if (java.parsed_version !== major) throw new Refusal('REFUSED', `The app looked at this Java, and it is not Java ${major}.`)
       return app.change('useJava', { javaVersion: java }, args, note).finally(() => app.api().refreshQuery(['system', 'java-versions']))
     },
@@ -509,6 +515,7 @@ async function planAppBack(app: App, step: number | null) {
     const kept = keptSetting(app, null, key)
     const now = await kept.read()
     const state = stateOfValue(key, value, now)
+    if (state === 'back') writeValues(from, APP_ENTRY, settleValue(valuesOf(from, APP_ENTRY.id), key, now))
     if (state === 'users') users.push({ name: kept.name, why: USERS })
     if (state === 'ours') steps.push({ kept, now, was: value.was, change: { do: 'edit', name: kept.name, file: null, from: await kept.show(now), to: await kept.show(value.was) } })
   }
@@ -518,7 +525,7 @@ async function planAppBack(app: App, step: number | null) {
 async function goBackInApp(app: App, step: number | null, given: Args) {
   const { from, steps, users } = await planAppBack(app, step)
   const args = undoing(given, step)
-  const changes = []
+  const changes: Array<(typeof steps)[number]['change']> = []
   const blocked: typeof users = []
   for (const { kept, now, was, change } of steps) {
     const why = given.until === Infinity ? null : app.consent.whyNot(kept.kind, given)
@@ -534,28 +541,55 @@ async function goBackInApp(app: App, step: number | null, given: Args) {
   }
   const open = new Set(blocked.map(({ name }) => name))
   writeValues(from, APP_ENTRY, Object.fromEntries(Object.entries(valuesOf(from, APP_ENTRY.id)).filter(([key]) => open.has(keptSetting(app, null, key).name))))
-  if (step === null && !open.size) dropSteps(app, APP_ENTRY.id)
+  if (step !== null) await planAppBack(app, null)
+  else if (!open.size) dropSteps(app, APP_ENTRY.id)
   return { changes, blocked: [...blocked, ...users], applied: changes.length > 0 }
 }
 
-const stepOf = (app: App, last: unknown): number | null => (last === true ? lastStep(app, APP_ENTRY.id).step : null)
+async function pickLast(app: App) {
+  const shown = looking(app)
+  for (;;) {
+    const { step, more } = lastStep(shown, APP_ENTRY.id)
+    const plan = await planAppBack(shown, step)
+    if (step === null || plan.steps.length || plan.users.length) return { step, more, plan }
+    dropAfter(shown, APP_ENTRY.id, step - 1)
+  }
+}
 
 export const putBackApp = (app: App, last = false): Promise<string[]> =>
-  app.alone(APP_ENTRY.id, async () => (await goBackInApp(app, stepOf(app, last), { until: Infinity })).blocked.map(({ name }) => name))
+  app.alone(APP_ENTRY.id, async () => {
+    const step = last ? (await pickLast(app)).step : null
+    if (last) dropAfter(app, APP_ENTRY.id, step)
+    return (await goBackInApp(app, step, { until: Infinity })).blocked.map(({ name }) => name)
+  })
+
+const sayChange = ({ name, from, to }: { name: string; from: string; to: string }) => `${name}: ${from} to ${to}`
 
 export async function backInApp(app: App, args: Args) {
-  const { step, more } = lastStep(app, APP_ENTRY.id)
-  const wanted = args.last === true ? step : null
-  const { steps, users } = await planAppBack(app, wanted)
-  const about = wanted === null ? {} : { when: new Date(wanted).toISOString(), what: steps.map(({ change }) => `${change.name}: ${change.from} to ${change.to}`), more }
+  const isLast = args.last === true
+  const { step, more, plan: { steps, users } } = await app.alone(APP_ENTRY.id, async () => {
+    const seen = isLast ? await pickLast(app) : { step: null, more: 0, plan: await planAppBack(looking(app), null) }
+    if (args.apply === true && seen.step === null && !seen.plan.steps.length && !seen.plan.users.length) {
+      ensureInTime(args)
+      forget(app, APP_ENTRY.id)
+    }
+    return seen
+  })
+  const changes = steps.map(({ change }) => change)
+  const about = isLast ? { when: step === null ? null : new Date(step).toISOString(), what: changes.map(sayChange), more, ...(step === null && changes.length && { notes: [ALL_THAT_IS_LEFT] }) } : {}
   const kinds = [...new Set(steps.map(({ kept }) => kept.kind))]
   app.consent.ensureMay(kinds, args)
-  if (args.apply !== true || (!steps.length && !users.length)) return { changes: steps.map(({ change }) => change), blocked: users, applied: false, ...about }
+  if (args.apply !== true || (!steps.length && !users.length)) return { changes, blocked: users, applied: false, ...about }
   const isOff = app.consent.isOff('app')
   await app.consent.allow([...new Set(kinds.map((kind) => (isEveryday(kind) || isOff ? kind : 'app' as const)))], { id: APP, name: 'the app' }, args)
   return app.alone(APP_ENTRY.id, async () => {
     ensureInTime(args)
-    return { ...(await goBackInApp(app, wanted, args)), ...about }
+    if (isLast) {
+      if ((await pickLast(app)).step !== step) throw new Refusal('NOT_READY', 'Something else was changed just now, so nothing was put back. Look at the last change again.')
+      dropAfter(app, APP_ENTRY.id, step)
+    }
+    const answer = await goBackInApp(app, step, args)
+    return { ...answer, ...about, ...(isLast && { what: answer.changes.map(sayChange) }) }
   })
 }
 

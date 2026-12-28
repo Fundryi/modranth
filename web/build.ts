@@ -208,6 +208,7 @@ const AI_CHANGES = [
   'plugin:worlds|add_server_to_instance',
   'plugin:worlds|backup_world',
   'plugin:worlds|delete_world',
+  'plugin:worlds|desync_server',
   'plugin:worlds|edit_server_in_instance',
   'plugin:worlds|remove_server_from_instance',
   'plugin:worlds|rename_world',

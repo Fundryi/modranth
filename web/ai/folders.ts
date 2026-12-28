@@ -21,6 +21,7 @@ async function ensureFolder(app: App, { id, name }: AppInstance, folder: string)
 
 export const folderHands = (app: App): Record<string, Hand> => ({
   async fullPath(args) {
+    app.consent.ensureMay(['unpack'], args)
     const { id } = await readInstance(app, args)
     const { file = '' } = args
     if (typeof file !== 'string') throw new Refusal('BAD_REQUEST', '"file" is a path in the instance.')

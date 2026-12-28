@@ -66,6 +66,12 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
   return app
 }
 
+export function looking(app: App): App {
+  const seen = new Map<string, string | null>()
+  const get = (key: string) => (seen.has(key) ? (seen.get(key) ?? null) : app.store.get(key))
+  return { ...app, told() {}, store: { ...app.store, get, set: (key, value) => void seen.set(key, value), remove: (key) => void seen.set(key, null) } }
+}
+
 export const sleep = (win: Window, ms: number): Promise<void> => new Promise((resolve) => win.setTimeout(resolve, ms))
 
 export function textOf(args: Args, name: string): string {

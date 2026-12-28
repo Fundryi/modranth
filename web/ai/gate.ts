@@ -4,10 +4,16 @@ import { CHANGES, type ChangingCommand } from './commands.ts'
 import { ensureClosed, ensureInTime } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 
-export const GOES_ON = { copy: {}, java: {}, undo: {}, world: {}, export: {} } satisfies Record<string, Args>
+export const GOES_ON = { copy: {}, world: {} } satisfies Record<string, Args>
+const ALONE = Symbol('alone')
+
+export const goingOn = ({ signal: _, ...request }: Args): Args => ({ ...request, until: Infinity, [ALONE]: true })
+export const wayBack = ({ signal: _, ...request }: Args): Args => ({ ...request, until: Infinity, [ALONE]: false })
+
+const isGoingOn = (request: Args) => (request as { [ALONE]?: boolean })[ALONE] === true
 
 export function ensureWanted(request: Args, isOn: () => boolean): void {
-  if (Object.values(GOES_ON).includes(request)) {
+  if (isGoingOn(request) || Object.values(GOES_ON).includes(request)) {
     if (!isOn()) throw new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
     return
   }
@@ -17,7 +23,7 @@ export function ensureWanted(request: Args, isOn: () => boolean): void {
 
 export async function passGate(app: App, command: ChangingCommand, sent: Record<string, unknown>, request: Args, isOn: () => boolean): Promise<void> {
   ensureWanted(request, isOn)
-  const isFromAi = request.until !== Infinity && !Object.values(GOES_ON).includes(request)
+  const isFromAi = isGoingOn(request) || (request.until !== Infinity && !Object.values(GOES_ON).includes(request))
   if (isFromAi) app.consent.ensureStillMay(request)
   const id = CHANGES[command](sent)
   if (id !== null) {

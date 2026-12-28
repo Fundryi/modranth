@@ -1,9 +1,10 @@
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
+import { wayBack } from './gate.ts'
 import { ensureClosed, ensureInTime, sharesWithOthers } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
-import { changeValue, mark, markOf, valuesOf } from './kept.ts'
+import { changeValue, mark, markOf, valuesOf, writeValues, type Value } from './kept.ts'
 import { hideText } from './private.ts'
 import { REPLACED } from './secrets.ts'
 import { forgetServers, withoutServer } from './servers.ts'
@@ -18,6 +19,7 @@ export interface Server {
 }
 
 interface Listed extends Server {
+  serverId: string
   shown: string
   index: number
   isShared: boolean
@@ -28,6 +30,7 @@ interface AppServer {
   name: string
   address?: string
   index: number
+  server_id?: string
   source?: string
   pack_status?: PackStatus
 }
@@ -40,6 +43,7 @@ interface Status {
 }
 
 export const SERVER = 'server:'
+const OF_ONE_INSTANCE = `${SERVER}own:`
 const LONGEST_NAME = 100
 const LONGEST_ADDRESS = 255
 const LONGEST_MOTD = 200
@@ -51,7 +55,7 @@ const plain = ({ name, address, packs }: Server): Server => ({ name, address, pa
 
 async function readList(app: App, instance: AppInstance): Promise<Listed[]> {
   const [worlds, isSharing] = await Promise.all([app.call<AppServer[]>('worlds', { instanceId: instance.id }), sharesWithOthers(app, instance, 'multiplayer_servers')])
-  const all = worlds.flatMap(({ type, name, address, index, source, pack_status: packs = 'prompt' }) => (type === 'server' && address ? [{ name, address, index, packs, isShared: isSharing && source === 'user_synced' }] : []))
+  const all = worlds.flatMap(({ type, name, address, index, server_id: serverId = '', source, pack_status: packs = 'prompt' }) => (type === 'server' && address ? [{ name, address, index, serverId, packs, isShared: isSharing && source === 'user_synced' }] : []))
   const names = nameServers(all)
   return all.map((one, i) => ({ ...one, shown: names[i] ?? '' }))
 }
@@ -78,6 +82,22 @@ export async function readServer(app: App, instance: AppInstance, key: string): 
   return all.find((one) => [now, or].includes(mark(one))) ?? all.find((one) => mark(one) === mark(was ?? null)) ?? null
 }
 
+async function keepHere(app: App, instance: AppInstance, server: Server, before: Set<string>, args: Args): Promise<void> {
+  const { id } = instance
+  const readAdded = async () => (await readList(app, instance)).find((one) => one.isShared && !before.has(one.serverId) && mark(plain(one)) === mark(server))
+  try {
+    const added = await readAdded()
+    if (added) await app.change('desyncServer', { instanceId: id, serverId: added.serverId, mode: 'remove_from_other_instances' }, args)
+  } catch (e) {
+    const { code, message } = refusalOf(e)
+    const isOut = await readAdded().then(async (added) => {
+      if (added) await app.change('removeServer', { instanceId: id, index: added.index }, args)
+      return true
+    }).catch(() => false)
+    throw new Refusal(code, isOut ? `The app could not keep it in this instance only, so it was taken out again: ${message}` : `It is back, but the app put it into the other instances that share the server list too and could not take it out: ${message} The user can remove it there.`)
+  }
+}
+
 export async function changeServer(app: App, instance: AppInstance, key: string, now: Server | null, next: Server | null, args: Args): Promise<void> {
   const { id } = instance
   const look = async () => {
@@ -86,13 +106,17 @@ export async function changeServer(app: App, instance: AppInstance, key: string,
     return there ? plain(there) : null
   }
   await changeValue(app, instance, key, now, next, async (note) => {
-    const target = find(await readList(app, instance), now)
+    const all = await readList(app, instance)
+    const target = find(all, now)
     if (now && !target) throw new Refusal('NOT_READY', 'The server list was changed just now, so nothing was changed. Try again.')
     const fields = next && { name: next.name, address: next.address, packStatus: next.packs }
-    if (!target) return app.change('addServer', { instanceId: id, ...fields }, args, note)
+    if (!target) {
+      await app.change('addServer', { instanceId: id, ...fields }, args, note)
+      if (next && key.startsWith(OF_ONE_INSTANCE)) await keepHere(app, instance, next, new Set(all.map(({ serverId }) => serverId)), wayBack(args))
+      return
+    }
     return fields ? app.change('editServer', { instanceId: id, index: target.index, ...fields }, args, note) : app.change('removeServer', { instanceId: id, index: target.index }, args, note)
-  }, look)
-  showServers(app, id)
+  }, look).finally(() => showServers(app, id))
   if (mark(await look()) !== mark(next)) throw new Refusal('APP_ERROR', 'The app did not keep this change of the server list.')
 }
 
@@ -101,10 +125,17 @@ export const nameOfServer = (...all: unknown[]): string => {
   return server ? `Server ${hideText(withoutServer(server.name, server.address))}` : 'Server'
 }
 
-function keyFor(app: App, id: string, now: Server | null): string {
+function keyFor(app: App, instance: AppInstance, now: Server | null, isShared: boolean): string {
+  const values = valuesOf(app, instance.id)
   const seen = markOf(SERVER, now)
-  const known = now && Object.entries(valuesOf(app, id)).find(([key, value]) => key.startsWith(SERVER) && value.now === seen)
-  return known ? known[0] : `${SERVER}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  const known = now && Object.entries(values).find(([key, value]) => key.startsWith(SERVER) && value.now === seen)
+  if (known && known[0].startsWith(OF_ONE_INSTANCE) !== isShared) return known[0]
+  const key = `${isShared ? SERVER : OF_ONE_INSTANCE}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  if (known) {
+    const { [known[0]]: value, ...others } = values
+    writeValues(app, instance, { ...others, [key]: value as Value })
+  }
+  return key
 }
 
 function readName(value: unknown): string {
@@ -184,7 +215,7 @@ export const serverHands = (app: App): Record<string, Hand> => ({
       const isShared = what === 'add' ? await sharesWithOthers(app, instance, 'multiplayer_servers') && !OF_ITS_OWN.includes(instance.link?.type ?? '') : !!target?.isShared
       const others = isShared ? await sharingServers(app, instance) : []
       if (args.apply === true && !isDone) await ensureClosed(app, instance)
-      return { instance, now: target ? plain(target) : null, next, isDone, others, shown: target?.shown ?? null }
+      return { instance, now: target ? plain(target) : null, next, isDone, isShared, others, shown: target?.shown ?? null }
     }
     const { instance, next, isDone, others, shown } = await app.alone(id, look)
     const notes = [
@@ -201,7 +232,7 @@ export const serverHands = (app: App): Record<string, Hand> => ({
     return app.alone(id, async () => {
       ensureInTime(args)
       const late = await look()
-      if (!late.isDone) await changeServer(app, late.instance, keyFor(app, id, late.now), late.now, late.next, args)
+      if (!late.isDone) await changeServer(app, late.instance, keyFor(app, late.instance, late.now, late.isShared), late.now, late.next, args)
       return answer(true)
     })
   },

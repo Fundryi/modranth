@@ -1,6 +1,6 @@
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import type { App } from './app.ts'
-import { GOES_ON } from './gate.ts'
+import { goingOn } from './gate.ts'
 import type { AppInstance } from './instances.ts'
 import { hiddenAlready } from './private.ts'
 
@@ -19,7 +19,7 @@ const NOT_A_NAME = /^(?:bin|home|contents|jre)$/i
 
 export const readKnownJavas = (app: App): Promise<Known> => app.call<Known>('javas')
 
-const samePath = (app: App, a: string, b: string): boolean => (app.api().facts.os === 'windows' ? a.replaceAll('/', '\\').toLowerCase() === b.replaceAll('/', '\\').toLowerCase() : a === b)
+export const samePath = (app: App, a: string, b: string): boolean => (app.api().facts.os === 'windows' ? a.replaceAll('/', '\\').toLowerCase() === b.replaceAll('/', '\\').toLowerCase() : a === b)
 
 export function nameOfJava({ parsed_version: major, path }: Pick<Java, 'parsed_version' | 'path'>): string {
   const folder = path.split(/[\\/]/).slice(0, -1).reverse().find((part) => part && !NOT_A_NAME.test(part)) ?? ''
@@ -43,7 +43,7 @@ export async function installJava(app: App, major: number, args: Args): Promise<
   const path = await app.change<string>('installJava', { javaVersion: major }, args)
   const java = await app.call<Java>('readJava', { path })
   if (java.parsed_version !== major) throw new Refusal('APP_ERROR', `The app loaded Java ${java.version}, but Java ${major} is needed.`)
-  await app.change('useJava', { javaVersion: java }, GOES_ON.java)
+  await app.change('useJava', { javaVersion: java }, goingOn(args))
   app.api().refreshQuery(['system', 'java-versions'])
 }
 

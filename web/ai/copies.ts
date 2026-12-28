@@ -1,12 +1,13 @@
 import { quoted, Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { list, listInside, OUR_FOLDERS } from './files.ts'
+import { list, listInside, OUR_FOLDERS, ourFolderIn } from './files.ts'
 import { GOES_ON } from './gate.ts'
 import { holdWhile, sharesWithOthers } from './guards.ts'
 import { readInstance, readItems, type AppInstance } from './instances.ts'
 import { instanceOf, untilDone, whileAwaited, type Job } from './jobs.ts'
 import { mark } from './kept.ts'
+import type { Kind } from './kinds.ts'
 
 interface Copy {
   id: string
@@ -54,7 +55,8 @@ const COPIES = 'kept.copies'
 const ASIDE = 'kept.aside'
 const LINKING = Symbol('linking')
 const FIRST = ['saves', 'config']
-const NOT_NEEDED = ['logs', 'crash-reports', 'backups']
+const BACKUPS = 'backups'
+const NOT_NEEDED = ['logs', 'crash-reports', BACKUPS]
 const APPS_OWN = /^(?:mods|resourcepacks|shaderpacks|datapacks)\/[^/]+\.(?:jar|zip)(?:\.disabled)?$/i
 const SHARED = [
   { option: 'multiplayer_servers', file: 'servers.dat', name: 'the server list', click: 'Sync multiplayer servers' },
@@ -165,9 +167,11 @@ export function keepCopies(app: App): Copies {
 
   const isThere = (id: string) => readInstance(app, { id }).then((found) => found, () => null)
 
-  const setMemory = (id: string, memory: number | null): Promise<string | null> => app.alone(id, async () => {
+  const setMemory = (id: string, memory: number | null, kind: Kind): Promise<string | null> => app.alone(id, async () => {
     const now = await readInstance(app, { id })
-    if (memory && !now.memory) await app.change('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } }, GOES_ON.copy)
+    if (!memory || now.memory) return
+    if (app.consent.isOff(kind)) throw new Refusal('REFUSED', 'The user has set this to "Never" since.')
+    await app.change('edit', { instanceId: id, editInstance: { memory: { maximum: memory } } }, GOES_ON.copy)
   }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
 
   const finish = async ({ id, source, job, memory, state: kept }: Copy, seen?: Seen): Promise<string | null> => {
@@ -175,8 +179,11 @@ export function keepCopies(app: App): Copies {
     const { state, why } = await untilDone(app, { job_id: job ?? '' }, Infinity, true)
     const made = await isThere(id)
     if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
-    const withoutMemory = await setMemory(id, memory)
-    for (const { name } of await list(app, id, '')) if (name.startsWith(OUR_FOLDERS)) await app.change('removeFile', { instanceId: id, path: name, recursive: true }, GOES_ON.copy).catch(() => {})
+    const withoutMemory = await setMemory(id, memory, kept ? 'instance' : 'new')
+    const top = await list(app, id, '')
+    const backups = top.some(({ name, type }) => name === BACKUPS && type === 'directory') ? await list(app, id, BACKUPS) : []
+    const ours = [...top.map(({ name }) => name), ...backups.map(({ name }) => `${BACKUPS}/${name}`)].filter(ourFolderIn)
+    for (const path of ours) await app.change('removeFile', { instanceId: id, path, recursive: true }, { until: Infinity }).catch(() => {})
     const original = seen || !source ? null : await isThere(source)
     const wanted = seen ?? (original && (await lookAt(app, original)))
     if (!wanted) return withoutMemory
@@ -284,7 +291,7 @@ export function keepCopies(app: App): Copies {
     async saveBefore(source, args, isMade = false) {
       const { seen, copy } = await prepare(source)
       if (copy) {
-        const why = await setMemory(copy.id, copy.memory)
+        const why = await setMemory(copy.id, copy.memory, 'instance')
         if (why) throw noWayBack(`The copy ${quoted(copy.name)} is not complete. ${why}`)
         return { name: copy.name, isDone: true }
       }

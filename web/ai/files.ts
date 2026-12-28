@@ -10,6 +10,11 @@ import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines
 export const FILE = 'file:'
 export const PACK = 'pack:'
 export const OUR_FOLDERS = '.modranth-'
+export function ourFolderIn(path: string): string | null {
+  const parts = path.split('/')
+  const at = parts.findIndex((part) => part.startsWith(OUR_FOLDERS))
+  return at < 0 ? null : parts.slice(0, at + 1).join('/')
+}
 export const KEPT_FOLDER = `${OUR_FOLDERS}kept`
 export const NOT_PLAIN = /^\/|[:\x00-\x1f]|(?:^|\/)\.{0,2}(?:\/|$)|[. ](?:\/|$)/
 export const MOST_KEPT = 256 * 1024

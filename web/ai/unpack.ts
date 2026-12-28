@@ -3,6 +3,7 @@ import { keep, MODULE, readStored, sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { decodeFile, FILE, foldName, KEPT_FOLDER, list, listInside, MOST_KEPT, NOT_PLAIN, OUR_FOLDERS, settleFiles, showFiles } from './files.ts'
 import { fullPath } from './folders.ts'
+import { goingOn, wayBack } from './gate.ts'
 import { keepGoing } from './going.ts'
 import { ensureFree, ensureInTime } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
@@ -162,8 +163,10 @@ async function takeBack(app: App, instance: AppInstance, key: string, args: Args
     const found = await find(app, id, path)
     if (!found) continue
     if (found.type !== 'directory') {
+      const isUntouched = plan.old.includes(path) && !(await find(app, id, `${kept}/${plan.old.indexOf(path)}`))
+      if (isUntouched) continue
       if (await isOurs(path, found)) await remove(app, id, path, false, args)
-      else if (!plan.old.includes(path) || (await find(app, id, `${kept}/${plan.old.indexOf(path)}`))) stays.push(path)
+      else stays.push(path)
       continue
     }
     const inside = await listInside(app, id, [path], true)
@@ -338,8 +341,8 @@ export function unpackHands(app: App): Record<string, Hand> {
     for (const { name } of await list(app, id, KEPT_FOLDER)) if (!known.has(`${KEPT_FOLDER}/${name}`)) await remove(app, id, `${KEPT_FOLDER}/${name}`, true, { until: Infinity })
   }
 
-  const unpack = async ({ id, folder, zip }: Ticket, name: string, to: string): Promise<{ applied: true }> => {
-    const args: Args = { until: Infinity }
+  const unpack = async ({ id, folder, zip }: Ticket, name: string, to: string, request: Args): Promise<{ applied: true }> => {
+    const args = goingOn(request)
     try {
       const instance = await readInstance(app, { id })
       await ensureFree(app, instance)
@@ -370,8 +373,13 @@ export function unpackHands(app: App): Record<string, Hand> {
         passed.add(one)
       }
       const plan: Plan = { before, folders, whole: moves.map(({ place }) => place), files, old }
-      await makeFolders(app, id, kept, args)
-      await changeValue<string | null>(app, instance, key, null, THERE, (note) => app.change('writeFile', { instanceId: id, path: `${kept}/${LIST}`, bytes: Array.from(new TextEncoder().encode(JSON.stringify(plan))), createOnly: true }, args, note), () => readUnpacked(app, id, key))
+      try {
+        await makeFolders(app, id, kept, args)
+        await changeValue<string | null>(app, instance, key, null, THERE, (note) => app.change('writeFile', { instanceId: id, path: `${kept}/${LIST}`, bytes: Array.from(new TextEncoder().encode(JSON.stringify(plan))), createOnly: true }, args, note), () => readUnpacked(app, id, key))
+      } catch (e) {
+        await dropLost(id).then(() => removeEmpty(app, id, KEPT_FOLDER, wayBack(args))).catch(() => {})
+        throw e
+      }
       if (passed.size) writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, id)).filter(([one]) => !passed.has(one))))
       try {
         await makeFolders(app, id, to, args)
@@ -379,7 +387,7 @@ export function unpackHands(app: App): Record<string, Hand> {
         for (const { place, source } of moves) await app.change('moveFile', { instanceId: id, source, destination: place }, args)
       } catch (e) {
         const { code, message } = refusalOf(e)
-        const isBack = await undoUnpacked(app, instance, key, args).then(() => true, () => false)
+        const isBack = await undoUnpacked(app, instance, key, wayBack(args)).then(() => true, () => false)
         throw new Refusal(code, isBack ? `The app could not unpack it: ${message} Everything is as it was before.` : `The app could not unpack all of it: ${message} "Put back" takes away what is there and brings the old files back.`)
       }
       return { applied: true }
@@ -407,7 +415,7 @@ export function unpackHands(app: App): Record<string, Hand> {
         if (ticket?.about !== about) throw new Refusal('NOT_READY', 'It is not known any more what this zip is for, so nothing was unpacked. Call again.')
         ensureInTime(args)
         tickets.delete(placed)
-        going.begin(about, about, () => app.alone(id, () => unpack(ticket, zip, to)))
+        going.begin(about, about, () => app.alone(id, () => unpack(ticket, zip, to, args)))
         return going.join(about, args, stillGoing)
       }
       if (args.apply === true && going.find(about)) return going.join(about, args, stillGoing)

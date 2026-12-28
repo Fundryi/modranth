@@ -228,7 +228,7 @@ async function lookAtMemory(app: App, memory: number): Promise<{ why?: string; n
   return memory > computer / 2 ? { note: `${memory} MiB is more than half of the ${computer} MiB of this computer. The system and other programs may get too little, then everything gets slow or the system closes the game.` } : {}
 }
 
-function readJavaPath(app: App, wanted: string): string | null {
+export function readJavaPath(app: App, wanted: string): string | null {
   if (wanted === OF_THE_APP) return null
   if (REPLACED.test(wanted)) throw placeholder(wanted)
   return app.api().facts.os === 'windows' ? wanted.replace(/(^|[\\/])java\.exe$/i, '$1javaw.exe') : wanted
@@ -262,11 +262,12 @@ function ownQuestion(next: Partial<Settings>, instance: AppInstance): Once | nul
   return action ? { action, also, target: instance.id, name: instance.name, lines: ownLines(next, instance) } : null
 }
 
-async function ensureJava(app: App, path: string): Promise<void> {
+export async function ensureJava(app: App, path: string): Promise<Java> {
   const java = await app.call<Java | null>('readJava', { path }).catch((e) => {
     throw new Refusal('REFUSED', `The app tried this Java and could not use it, so nothing was saved: ${refusalOf(e).message}`)
   })
   if (!java) throw new Refusal('REFUSED', 'The app tried this Java and could not use it, so nothing was saved.')
+  return java
 }
 
 async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?: Listed[]) {
