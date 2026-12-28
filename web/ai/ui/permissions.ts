@@ -42,7 +42,7 @@ const CSS = `
 .kinds{padding-left:0}
 }
 @media (forced-colors:active){
-.tag{border:1px solid ButtonText}
+.may .btn,.tag{border:1px solid ButtonText}
 .tag .dot{forced-color-adjust:none}
 .kind .seg button[aria-checked="true"]{outline:1px solid Highlight}
 }

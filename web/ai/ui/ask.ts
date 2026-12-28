@@ -26,7 +26,7 @@ p{margin-top:6px}
 .always:hover{background:var(--m-hover)}
 .always.risk{box-shadow:inset 0 0 0 1px var(--m-risk);color:var(--m-risk)}
 .said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (forced-colors:active){.ask{border-color:Highlight}.always{border:1px solid ButtonText}}
+@media (forced-colors:active){.ask{border-color:Highlight}.btn,.always{border:1px solid ButtonText}}
 `
 
 interface Words {
