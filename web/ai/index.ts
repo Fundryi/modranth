@@ -1,5 +1,6 @@
 import type { ModuleManifest, ReadyApi } from '../loader/src/api.ts'
 import type { Store } from '../loader/src/settings.ts'
+import { accountHands } from './accounts.ts'
 import type { AiHelper, Hand } from './api.ts'
 import { connectApp, keep, MODULE, readStored } from './app.ts'
 import { backHands, putBack } from './back.ts'
@@ -14,6 +15,7 @@ import { featureHands, type Features } from './features.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
+import { launcherHands } from './launchers.ts'
 import { logHands } from './logs.ts'
 import { modHands } from './mods.ts'
 import { guarded } from './private.ts'
@@ -63,6 +65,8 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...checkHands(app),
     ...bisectHands(app),
     ...featureHands(app, features),
+    ...accountHands(app),
+    ...launcherHands(app),
   }
   const safe = Object.fromEntries(Object.entries(guarded(app, hands)).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)

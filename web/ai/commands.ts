@@ -50,9 +50,34 @@ export const COMMANDS = {
   runWorld: 'plugin:worlds|start_join_singleplayer_world',
   runServer: 'plugin:worlds|start_join_server',
   settings: 'plugin:settings|settings_get',
+  minecraftReachable: 'plugin:auth|check_reachable',
+  minecraftAccounts: 'plugin:auth|get_users',
+  signInMinecraft: 'plugin:auth|login',
+  switchMinecraft: 'plugin:auth|set_default_user',
+  signOutMinecraft: 'plugin:auth|remove_user',
+  modrinthAccounts: 'plugin:mr-auth|get_all',
+  signInModrinth: 'plugin:mr-auth|modrinth_login',
+  stopModrinthSignIn: 'plugin:mr-auth|cancel_modrinth_login',
+  switchModrinth: 'plugin:mr-auth|set_active',
+  signOutModrinth: 'plugin:mr-auth|remove_account',
+  deleteInstance: 'plugin:instance|instance_remove',
+  addFile: 'plugin:instance|instance_add_project_from_path',
+  readFolder: 'plugin:instance|instance_sync_content_files',
+  exportable: 'plugin:instance|instance_get_pack_export_candidates',
+  exportPack: 'plugin:instance|instance_export_mrpack',
+  launcherFolder: 'plugin:import|get_default_launcher_path',
+  importable: 'plugin:import|get_importable_instances',
+  importInstance: 'plugin:install|install_import_instance',
+  renameWorld: 'plugin:worlds|rename_world',
+  deleteWorld: 'plugin:worlds|delete_world',
+  makeFolder: 'plugin:files|file_create_directory',
+  moveFile: 'plugin:files|file_rename',
+  unpackFile: 'plugin:files|file_extract_zip',
 } as const
 
 export type Command = keyof typeof COMMANDS
+
+export const isAboutAccounts = (command: Command) => /^plugin:(?:mr-)?auth\|/.test(COMMANDS[command])
 
 type Sent = Record<string, unknown>
 const inInstance = ({ instanceId }: Sent) => instanceId
@@ -73,6 +98,13 @@ export const CHANGES = {
   linkShared: inInstance,
   copy: ({ request }: Sent) => (request as Sent).sourceInstanceId,
   backupWorld: ({ instance }: Sent) => instance,
+  renameWorld: ({ instance }: Sent) => instance,
+  deleteWorld: ({ instance }: Sent) => instance,
+  makeFolder: inInstance,
+  moveFile: inInstance,
+  unpackFile: inInstance,
+  addFile: inInstance,
+  deleteInstance: inInstance,
   create: anytime,
   createPack: anytime,
   run: anytime,
@@ -81,6 +113,14 @@ export const CHANGES = {
   kill: anytime,
   installJava: anytime,
   useJava: anytime,
+  exportPack: anytime,
+  importInstance: anytime,
+  signInMinecraft: anytime,
+  switchMinecraft: anytime,
+  signOutMinecraft: anytime,
+  signInModrinth: anytime,
+  switchModrinth: anytime,
+  signOutModrinth: anytime,
 } satisfies Partial<Record<Command, (sent: Sent) => unknown>>
 
 export type ChangingCommand = keyof typeof CHANGES
