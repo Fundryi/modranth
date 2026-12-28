@@ -2,7 +2,7 @@ import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { OPTIONS_QUEUE } from './files.ts'
-import { ensureInTime, isAwaited } from './guards.ts'
+import { CLOSES_IT, ensureInTime, isAwaited } from './guards.ts'
 import { canStart, processes, readInstance, type AppInstance, type Process } from './instances.ts'
 import { whileAwaited, withSpare } from './jobs.ts'
 import { shorten, type AppFile } from './logs.ts'
@@ -99,14 +99,14 @@ export function gameHands(app: App): Record<string, Hand> {
   const readReady = async (args: Args): Promise<AppInstance> => {
     const instance = await readInstance(app, args)
     const { id, name } = instance
-    if ((await processesOf(id)).length) throw new Refusal('RUNNING', `${quoted(name)} is running already.`)
+    if ((await processesOf(id)).length) throw new Refusal('RUNNING', `${quoted(name)} is running already. ${CLOSES_IT}`)
     if (!canStart(instance)) throw new Refusal('NOT_READY', `${quoted(name)} cannot be started: it is being installed, or the app blocks it.`)
     return instance
   }
 
   const isOnItsWay = (id: string, args: Args): boolean => {
     if (!app.starting.has(id)) return false
-    if (runs.get(id)?.place !== placeOf(args)) throw new Refusal('NOT_READY', 'The game is starting already, but not into this world or server. Nothing else was started. Watch it with go_on=true, or ask the user to close it first.')
+    if (runs.get(id)?.place !== placeOf(args)) throw new Refusal('NOT_READY', `The game is starting already, but not into this world or server. Nothing else was started. Watch it with go_on=true. ${CLOSES_IT}`)
     return true
   }
 
@@ -174,7 +174,7 @@ export function gameHands(app: App): Record<string, Hand> {
           if (run) run.closed = true
           return { state: 'ended', ...seen, at }
         }
-        if (seen.lines.length || Date.now() >= until) return { state: 'running', ...seen, at }
+        if (seen.lines.length || Date.now() >= until) return { state: 'running', ...seen, at, ...((!own || run?.by !== args.by) && { own: false }) }
       }
     },
     async stop(args) {
@@ -184,9 +184,9 @@ export function gameHands(app: App): Record<string, Hand> {
       const isIn = (running: Process[]) => running.some((process) => process.uuid === uuid)
       const isOpen = async () => isIn(await processesOf(id))
       const running = uuid ? await processesOf(id) : []
-      if (!uuid || (!isIn(running) && running.length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so only the user can close it.`)
+      if (!uuid || (!isIn(running) && running.length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so it is not closed without the user. ${CLOSES_IT}`)
       if (!running.length) return { stopped: true }
-      if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in ${quoted(name)}, so only that one or the user can close it.`)
+      if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in ${quoted(name)}, so it is not closed without the user. ${CLOSES_IT}`)
       await app.consent.allow({ id, name }, args)
       return app.alone(id, async () => {
         if (await isOpen()) await app.change('kill', { uuid }, args)
@@ -196,6 +196,19 @@ export function gameHands(app: App): Record<string, Hand> {
         }
         return { stopped: true }
       })
+    },
+    async closeGame(args) {
+      const { id, name } = await readInstance(app, args)
+      const folder = await app.call<string>('folder', { instanceId: id })
+      for (let asked = ''; ;) {
+        const all = await processesOf(id)
+        const process = all.find(({ uuid }) => uuid === asked) ?? all[0]
+        if (!process && app.starting.has(id)) throw new Refusal('NOT_READY', `${quoted(name)} is still starting. Try again in a moment.`)
+        if (!process) return { closed: true }
+        if (process.uuid === asked) return { folder, started: Math.floor(Date.parse(process.start_time) / 1000) }
+        await app.consent.allowOnce({ action: 'closeGame', target: JSON.stringify([id, process.uuid]), name }, args)
+        asked = process.uuid
+      }
     },
   }
 }

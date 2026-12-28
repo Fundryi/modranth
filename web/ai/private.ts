@@ -2,7 +2,7 @@ import { addTo, learn, nothingKnown, redact, type Known } from '../modules/share
 import { Refusal, type Args, type Hand } from './api.ts'
 import type { App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { hideInLines, hideSecrets, REPLACED } from './secrets.ts'
+import { hideInLines, hideSecrets, hideShapes, REPLACED } from './secrets.ts'
 import { joinedIn, learnJoined, NO_SERVERS, readServers, withJoined, withoutSaved, withoutServers, type Servers } from './servers.ts'
 
 interface Memory extends Known {
@@ -10,20 +10,29 @@ interface Memory extends Known {
   shown: Map<string, Set<string>>
 }
 
-const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder' }
+const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder', closeGame: 'folder', kept: 'copies' }
 const CHOICES: Record<string, Record<string, string>> = {
   start: { world: 'worlds.folder', server: 'servers.name' },
   backupWorld: { world: 'worlds.folder' },
   log: { name: 'files.name' },
   change: { file: 'file', world: 'worlds.folder' },
+  restoreWorld: { backup: 'file' },
+  renameWorld: { world: 'worlds.folder' },
+  deleteWorld: { world: 'worlds.folder' },
+  exportPack: { files: 'file' },
+  importInstance: { instance: 'launchers.instances' },
 }
+const SAME_PLACE: Record<string, string> = { file: 'file', backup: 'file', world: 'worlds.folder', id: 'id', running: 'id' }
 const PLACES = Object.fromEntries(Object.values(CHOICES).flatMap((fields) => Object.values(fields).map((place) => [place, true])))
+const OF_ACCOUNTS = ['switchAccount', 'signOut']
 const GOES_OUT = ['query', 'project', 'version', 'pack', 'minecraft', 'loader', 'loaderVersion']
 const OWN_WORDS = ['file', 'name', 'world', 'server', 'kind', 'id', 'project', 'version']
 const SAYS_WHAT_WAS_ASKED = ['NOT_FOUND', 'BAD_REQUEST', 'EXISTS']
 const VERSION_FIELD = /^(?:version|loaderVersion|java|number|from|to|update)$/
 const VERSION = /^v?\d[\w.+-]*$/
 const LONGEST_NAME = 300
+const HIDDEN_SECRETS = /\{(?:REDACTED|DISCORD_WEBHOOK|[A-Z_]+_TOKEN)\}/g
+const ARGS = 'arguments.properties'
 const MOST_SHOWN = 5000
 
 const memories = new WeakMap<App, Memory>()
@@ -53,10 +62,24 @@ export function hideFile(file: string, text: string, whole: string, servers: Ser
   return withoutServers(hidden, withJoined(servers, [...joinedIn(text), ...(memory?.joined ?? [])]))
 }
 
+export function holdsSecret(file: string, bytes: Uint8Array): boolean {
+  const readAs = (encoding: string) => new TextDecoder(encoding).decode(bytes)
+  const isWide = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)
+  const text = isWide ? readAs(bytes[0] === 0xff ? 'utf-16le' : 'utf-16be') : bytes.includes(0) ? readAs('latin1') : readAs('utf-8')
+  const count = (shown: string) => shown.match(HIDDEN_SECRETS)?.length ?? 0
+  const shown = bytes.includes(0) && !isWide ? hideShapes(text) : hideFile(file, text, text, NO_SERVERS)
+  return count(shown) > count(text)
+}
+
 export function hideName(app: App, name: string, servers: Servers): string {
   const memory = memoryOf(app)
   const all = withJoined(servers, memory.joined)
   return hideText(withoutSaved(name, all), memory, all)
+}
+
+export async function showArgs(app: App, id: string, args: string[]): Promise<string[]> {
+  const servers = await readServers(app, id)
+  return args.map((arg) => hideFile(ARGS, arg, args.join('\n'), servers, app))
 }
 
 export async function hideLog(app: App, id: string, text: string): Promise<string> {
@@ -93,7 +116,7 @@ export function guarded(app: App, hands: Record<string, Hand>): Record<string, H
   const guard = (name: string, hand: Hand): Hand => async (given: Args) => {
     const memory = memoryOf(app)
     const id = typeof given.id === 'string' ? realName(app, 'id', given.id) : ''
-    const reading = id ? readServers(app, id) : Promise.resolve(NO_SERVERS)
+    const reading = id && !OF_ACCOUNTS.includes(name) ? readServers(app, id) : Promise.resolve(NO_SERVERS)
     const asked = new Set<string>()
     const words = new Set<string>()
     mapFields(given, (key, text) => {
@@ -109,7 +132,7 @@ export function guarded(app: App, hands: Record<string, Hand>): Record<string, H
         if (asked.has(text) && name !== 'instances') return text
         if (VERSION_FIELD.test(key) && VERSION.test(text)) return text
         const shown = hide(text)
-        const place = key === 'file' ? key : ['id', 'running'].includes(key) ? 'id' : `${parent}.${key}`
+        const place = SAME_PLACE[key] ?? `${parent}.${key}`
         if (shown !== text && (['id', 'file'].includes(place) || place in PLACES)) {
           const scope = `${place === 'id' ? '' : id}${place}\n${shown}`
           if (memory.shown.size > MOST_SHOWN) memory.shown.clear()

@@ -13,7 +13,11 @@ import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type 
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
+import { showArgs } from './private.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
+import { removeHands } from './remove.ts'
+import { REPLACED } from './secrets.ts'
+import { strings } from './ui/strings.ts'
 
 interface GameVersion {
   minecraft: string
@@ -25,9 +29,12 @@ export interface Settings {
   name: string
   memory: number | null
   version: GameVersion
+  javaPath: string | null
+  javaArgs: string[] | null
+  link: AppInstance['link']
 }
 
-type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string }>
+type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string; javaPath: string; javaArgs: string }>
 
 interface Java {
   parsed_version: number
@@ -35,7 +42,10 @@ interface Java {
   path: string
 }
 
-const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack']
+const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack', 'javaPath', 'javaArgs']
+const JAVA_SETTINGS = ['javaPath', 'javaArgs']
+const OF_THE_APP = 'default'
+const NO_ARGS = 'none'
 const VERSION_SETTINGS = ['minecraft', 'loader', 'loaderVersion']
 const NOT_IN_NAMES = /[\p{Cc}\p{Cs}\u2028-\u202e\u2066-\u2069]/u
 const NEWEST = 'newest'
@@ -43,7 +53,8 @@ const LEAST_MEMORY = 512
 const MOST_UNKNOWN = 8192
 const LONGEST_WAIT_S = 20
 const JAVA_WAIT_MS = 100 * 1000
-const MODPACK = 'Its modpack decides the Minecraft version and the loader. Newer ones come with a newer version of the pack.'
+const MODPACK = 'Its modpack decides the Minecraft version and the loader. Newer ones come with a newer version of the pack. Or take the instance out of its modpack first, with manage_instance do=unlink: then there are no more updates of the pack.'
+const SHARED = 'Somebody shares this instance with the user, so its link belongs to that one. The user can leave the shared instance in the app, in the settings of the instance.'
 export const VERSION = 'Minecraft and loader'
 export const PACK_VERSION = 'Modpack version'
 
@@ -51,18 +62,27 @@ export const settingsOf = (instance: AppInstance): Settings => ({
   name: instance.name,
   memory: instance.memory?.maximum ?? null,
   version: { minecraft: instance.game_version, loader: instance.loader, loaderVersion: instance.loader_version ?? null },
+  javaPath: instance.java_path || null,
+  javaArgs: instance.extra_launch_args ?? null,
+  link: instance.link ?? null,
 })
+
+export const argsText = (args: string[] | null): string => (args ? args.join(' ') || NO_ARGS : OF_THE_APP)
 
 const PATCHES: { [K in keyof Settings]: (value: Settings[K]) => Record<string, unknown> } = {
   name: (name) => ({ name }),
   memory: (memory) => ({ memory: memory === null ? null : { maximum: memory } }),
   version: ({ minecraft, loader, loaderVersion }) => ({ game_version: minecraft, loader, loader_version: loaderVersion }),
+  javaPath: (path) => ({ java_path: path }),
+  javaArgs: (args) => ({ extra_launch_args: args }),
+  link: (link) => ({ link }),
 }
 
 export async function changeSetting<K extends keyof Settings>(app: App, instance: AppInstance, key: K, value: Settings[K], args: Args): Promise<void> {
   const look = async () => settingsOf(await readInstance(app, { id: instance.id }))[key]
   const now = await look()
   await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, now, value, (note) => app.change('edit', { instanceId: instance.id, editInstance: PATCHES[key](value) }, args, note), look)
+  if (key === 'link') for (const shown of [['linkedModpackInfo', instance.id], ['instances', 'content', instance.id], ['linkedModpackContent', instance.id]]) app.api().refreshQuery(shown)
 }
 
 const install = async (app: App, { id }: AppInstance, force: boolean, args: Args) => noteBegun(id, await app.change<Job>('install', { instanceId: id, force }, args))
@@ -151,7 +171,9 @@ function readSet(value: unknown): Wanted {
   const other = Object.keys(set).find((key) => !SETTINGS.includes(key))
   if (other) throw new Refusal('REFUSED', `"${other}" cannot be changed by an AI, only ${SETTINGS.join(', ')}.`)
   for (const key of [...VERSION_SETTINGS, 'pack']) if (key in set) textOf(set, key)
-  if ('pack' in set && VERSION_SETTINGS.some((key) => key in set)) throw new Refusal('BAD_REQUEST', 'The modpack decides the Minecraft version and the loader, so name only "pack".')
+  if ('pack' in set && [...VERSION_SETTINGS, ...JAVA_SETTINGS].some((key) => key in set)) throw new Refusal('BAD_REQUEST', 'A new version of the modpack is a change of its own, so name only "pack".')
+  if ('javaPath' in set) textOf(set, 'javaPath')
+  if ('javaArgs' in set && typeof set.javaArgs !== 'string') throw new Refusal('BAD_REQUEST', '"javaArgs" is a text.')
   if ('memory' in set && !Number.isSafeInteger(set.memory)) throw new Refusal('BAD_REQUEST', '"memory" is a whole number of MiB.')
   return { ...set, ...('name' in set && { name: readName(set.name) }) }
 }
@@ -201,6 +223,40 @@ async function readMost(app: App): Promise<{ most: number; why: string }> {
   return { most: MOST_UNKNOWN, why: `The app could not say how much memory this computer has, so it has to be between ${LEAST_MEMORY} and ${MOST_UNKNOWN} MiB.` }
 }
 
+const placeholder = (text: string) => new Refusal('REFUSED', `${quoted(text)} stands for something private that was replaced before you saw it, and it does not fit to what is there now. Only the user can write it, in the settings of the instance, under Java and memory.`)
+
+function readJavaPath(app: App, wanted: string): string | null {
+  if (wanted === OF_THE_APP) return null
+  if (REPLACED.test(wanted)) throw placeholder(wanted)
+  return app.api().facts.os === 'windows' ? wanted.replace(/(^|[\\/])java\.exe$/i, '$1javaw.exe') : wanted
+}
+
+async function readJavaArgs(app: App, { id }: AppInstance, wanted: string, now: string[] | null): Promise<string[] | null> {
+  if (wanted.trim() === OF_THE_APP) return null
+  const all = wanted.split(/\s+/).filter(Boolean)
+  if (!all.some((arg) => REPLACED.test(arg))) return all
+  const shown = await showArgs(app, id, now ?? [])
+  return all.map((arg) => {
+    if (!REPLACED.test(arg)) return arg
+    const real = new Set((now ?? []).filter((_, i) => shown[i] === arg))
+    const [only] = real
+    if (real.size !== 1 || only === undefined) throw placeholder(arg)
+    return only
+  })
+}
+
+const javaLines = ({ javaPath, javaArgs }: Partial<Settings>): string[] => [
+  ...(javaPath !== undefined ? [strings.javaPath({ value: javaPath ?? strings.javaDefault })] : []),
+  ...(javaArgs !== undefined ? [strings.javaArgs({ value: javaArgs ? javaArgs.join(' ') || strings.javaNone : strings.javaDefault })] : []),
+]
+
+async function ensureJava(app: App, path: string): Promise<void> {
+  const java = await app.call<Java | null>('readJava', { path }).catch((e) => {
+    throw new Refusal('REFUSED', `The app tried this Java and could not use it, so nothing was saved: ${refusalOf(e).message}`)
+  })
+  if (!java) throw new Refusal('REFUSED', 'The app tried this Java and could not use it, so nothing was saved.')
+}
+
 async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?: Listed[]) {
   const now = settingsOf(instance)
   const next: Partial<Settings> = {}
@@ -224,9 +280,37 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
       changes.push({ what: 'memory', from, to: wanted.memory })
     }
   }
+  const planJava = async (key: 'javaPath' | 'javaArgs', work: () => Promise<void>) => {
+    try {
+      await work()
+    } catch (e) {
+      const { code, message } = refusalOf(e)
+      if (code !== 'REFUSED') throw e
+      blocked.push({ name: key, why: message })
+    }
+  }
+  const { javaPath, javaArgs } = wanted
+  if (javaPath !== undefined) {
+    await planJava('javaPath', async () => {
+      const path = readJavaPath(app, javaPath)
+      if (path === now.javaPath) return
+      next.javaPath = path
+      changes.push({ what: 'javaPath', from: now.javaPath ?? OF_THE_APP, to: path ?? OF_THE_APP })
+    })
+  }
+  if (javaArgs !== undefined) {
+    await planJava('javaArgs', async () => {
+      const args = await readJavaArgs(app, instance, javaArgs, now.javaArgs)
+      if (mark(args) === mark(now.javaArgs)) return
+      next.javaArgs = args
+      const show = async (all: string[] | null) => argsText(all && (await showArgs(app, instance.id, all)))
+      changes.push({ what: 'javaArgs', from: await show(now.javaArgs), to: await show(args) })
+    })
+  }
   if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion) {
     try {
-      if (instance.link || instance.shared_instance?.role === 'member') throw new Refusal('REFUSED', MODPACK)
+      if (instance.shared_instance?.role === 'member') throw new Refusal('REFUSED', SHARED)
+      if (instance.link) throw new Refusal('REFUSED', MODPACK)
       const version = await resolveVersion(app, wanted, now.version)
       const parts = (['minecraft', 'loader', 'loaderVersion'] as const).filter((part) => version[part] !== now.version[part])
       if (parts.length) next.version = version
@@ -312,6 +396,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
   }
 
   return {
+    ...removeHands(app),
     async create(args) {
       const name = readName(args.name)
       const { minecraft, loader, loaderVersion } = await resolveVersion(app, { minecraft: textOf(args, 'minecraft'), loader: textOf(args, 'loader'), ...(args.loaderVersion ? { loaderVersion: textOf(args, 'loaderVersion') } : {}) })
@@ -368,7 +453,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         }
         return { instance, ...(await planEdit(app, instance, wanted, items)) }
       }
-      const { instance, next: _, pack: __, shared, ...plan } = await app.alone(id, async () => {
+      const { instance, next: planned, pack: _, shared, ...plan } = await app.alone(id, async () => {
         const seen = await look()
         if (!seen.pack) return { ...seen, shared: [] }
         try {
@@ -381,10 +466,13 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         }
       })
       if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
-      await app.consent.allow(instance, args)
+      if (plan.changes.some(({ what }) => !JAVA_SETTINGS.includes(what))) await app.consent.allow(instance, args)
+      const lines = javaLines(planned)
+      if (lines.length) await app.consent.allowOnce({ action: 'java', target: id, name: instance.name, lines }, args)
       return withCopy(id, args, async (isMade) => {
         ensureInTime(args)
         const { instance: now, next, pack, changes, blocked, mods } = await look()
+        if (javaLines(next).some((line) => !lines.includes(line))) throw new Refusal('NOT_READY', 'The start arguments were changed just now, so nothing was changed. Try again.')
         const copy = pack ? await copies.saveBefore(now, args, isMade) : null
         if (copy && !copy.isDone) return null
         const made = new Set<string>()
@@ -397,7 +485,14 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
             blocked.push({ name, why: refusalOf(e).message })
           }
         }
-        const { memory, name, version } = next
+        const { memory, name, version, javaPath, javaArgs } = next
+        if (javaPath !== undefined) {
+          await carry('javaPath', ['javaPath'], async () => {
+            if (javaPath) await ensureJava(app, javaPath)
+            await changeSetting(app, now, 'javaPath', javaPath, args)
+          })
+        }
+        if (javaArgs !== undefined) await carry('javaArgs', ['javaArgs'], () => changeSetting(app, now, 'javaArgs', javaArgs, args))
         if (memory !== undefined) await carry('memory', ['memory'], () => changeSetting(app, now, 'memory', memory, args))
         if (name !== undefined) await carry('name', ['name'], () => changeSetting(app, now, 'name', name, args))
         if (version) {
@@ -415,6 +510,32 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           })
         }
         return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state, ...(copy && { copy: copy.name, shared }) }
+      })
+    },
+    async unlink(args) {
+      const id = textOf(args, 'id')
+      const look = async () => {
+        const instance = await readInstance(app, args)
+        if (instance.shared_instance?.role === 'member') throw new Refusal('REFUSED', SHARED)
+        if (instance.link && args.apply === true) await ensureIdle(app, instance)
+        return instance
+      }
+      const instance = await look()
+      const { link, name } = instance
+      if (!link) {
+        if (args.apply === true && valuesOf(app, id).link) return { applied: true }
+        throw new Refusal('REFUSED', `${quoted(name)} is not linked to a modpack, so its mods, Minecraft and the loader can be changed as they are.`)
+      }
+      const info = isLocked(instance) ? await readPack(app, instance).catch(() => null) : null
+      const modpack = info?.project.title ?? link.name
+      const about = modpack ? { modpack } : {}
+      if (args.apply !== true) return { applied: false, ...about }
+      await app.consent.allow(instance, args)
+      return app.alone(id, async () => {
+        ensureInTime(args)
+        const now = await look()
+        if (now.link) await changeSetting(app, now, 'link', null, args)
+        return { applied: true, ...about }
       })
     },
     async repair(args) {
@@ -447,7 +568,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       }
       const now = await look()
       if (now.installed || args.install !== true) return now
-      if (instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. Only the user can change it, in the settings of the instance, under Java and memory.`)
+      if (instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. manage_instance do=edit java_path=default takes the Java of the app, the app asks the user.`)
       if (STOPS.includes(refusalOf(failedJavas.get(needs)).code)) failedJavas.delete(needs)
       if (!javas.has(needs)) {
         await app.consent.allow(instance, args)

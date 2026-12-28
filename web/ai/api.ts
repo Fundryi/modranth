@@ -22,8 +22,16 @@ export interface AiHelper {
 
 export type Consent = 'yes' | 'no' | 'waiting'
 
+export interface Once {
+  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'addFile' | 'exportSecrets'
+  target: string
+  name: string
+  lines?: string[]
+  isExpired?: boolean
+}
+
 export interface AskUser {
-  (about: { id: string; name: string } | 'modranth' | 'new', said: (answer: 'yes' | 'no') => void, args: Args): Promise<Consent>
+  (about: { id: string; name: string; once?: Once } | 'modranth' | 'new', said: (answer: 'yes' | 'no') => void, args: Args): Promise<Consent>
   end(): void
 }
 

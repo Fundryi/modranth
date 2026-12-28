@@ -6,8 +6,9 @@ import { refusalOf } from './commands.ts'
 import { changeFrozen } from './freeze.ts'
 import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, STOPS, toggle, type Do } from './guards.ts'
 import { addPack, loadPack } from './packs.ts'
-import { adopt, asMod, entriesOf, expect, isSame, settle, USERS, write, type Mod } from './kept.ts'
-import { comesWith, mainFile, makePlan, NO_ANSWER, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
+import { adopt, asMod, entriesOf, expect, isSame, isSameContent, listCopies, settle, USERS, write, type Entry, type Mod } from './kept.ts'
+import { appTypeIn, comesWith, mainFile, makePlan, NO_ANSWER, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
+import { hiddenAlready } from './private.ts'
 import { fileOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 
 export interface Change {
@@ -36,10 +37,10 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
   const failed = [...blocked]
   const moved = new Map<Listed, Mod>()
 
-  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: (note: () => void) => Promise<unknown>, brings?: string[]) => {
+  const act = async (step: Step, items: Listed[], target: Mod | null, next: Mod | null, work: (note: () => void) => Promise<unknown>, finish = (entry: Entry): Entry => entry, others: Mod[] = []) => {
     const mods = items.map(asMod)
     const at = mods.findIndex((mod) => mod.file === target?.file)
-    const expected = expect(adopt(entriesOf(app, id), mods), mods, mods[at] ?? null, next)
+    const expected = expect(others.reduce((entries, other) => expect(entries, mods, null, other), adopt(entriesOf(app, id), mods)), mods, mods[at] ?? null, next)
     let wanted = next
     let isSent = false
     const see = async () => {
@@ -57,7 +58,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     }
     try {
       const path = await work(() => {
-        write(app, instance, expected.map((entry, i) => (brings && i === expected.length - 1 ? { ...entry, brings } : entry)))
+        write(app, instance, expected.map((entry, i) => (i === expected.length - 1 ? finish(entry) : entry)))
         isSent = true
       })
       if (next && typeof path === 'string') {
@@ -69,21 +70,33 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     }
   }
 
-  const inPlace = async (project: string, work: () => Promise<string | null>): Promise<string | null> => {
-    const leave = takePlace(id, project)
+  const inPlace = async (project: string | null, work: () => Promise<string | null>): Promise<string | null> => {
+    const leave = takePlace(id, project ?? '')
     if (!leave) throw new Refusal('NOT_READY', `The app is adding something to ${quoted(instance.name)} right now. Try again when that is done.`)
     let added: string[] = []
     try {
       const why = await work()
-      if (!why) added = [project]
+      if (!why && project) added = [project]
       return why
     } finally {
       leave(added)
     }
   }
 
+  const addFile = (step: Step, path: string, places: string[]) => inPlace(null, async () => {
+    const names = readNames(app, id)
+    for (const place of places) {
+      const taken = await takenWhy(names, place)
+      if (taken) return taken
+    }
+    const { copy: _, ...was } = step.was ?? { name: step.name, project: null, version: null, versionId: null, hash: null }
+    const [first = null, ...others] = places.map((file): Mod => ({ ...was, file, enabled: fileOf(path) === path }))
+    await act(step, await readItems(app, instance), null, first, (note) => app.change('addFile', { instanceId: id, projectPath: path, projectType: others.length ? null : appTypeIn(first?.file ?? '') }, args, note), undefined, others)
+    return null
+  })
+
   const carry = async (step: Step): Promise<string | null> => {
-    const { item, version, project, pack, file, place } = step
+    const { item, version, project, pack, file, place, path, places, copy, needsCopy } = step
     await ensureClosed(app, instance)
     if (pack && file) {
       const bytes = await loadPack(app, pack, args)
@@ -91,6 +104,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
       made.push(show(step))
       return null
     }
+    if (path && places) return addFile(step, path, places)
     const hash = mainFile(version)?.hashes?.sha1 ?? null
     if (!item) {
       if (!project || !version) return null
@@ -118,7 +132,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
         if (!current) return USERS
         const why = lockedWhy(instance, current, step.do) ?? taken ?? comes.why
         if (why) return why
-        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, (note) => app.change('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }, args, note), comes.projects)
+        await act(step, items, asMod(current), { ...asMod(current), file: null, version: step.to, versionId: version.id, hash }, (note) => app.change('switchVersion', { instanceId: id, projectPath: current.file_path, versionId: version.id }, args, note), (entry) => ({ ...entry, brings: comes.projects }))
         return null
       })
     }
@@ -131,7 +145,11 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (step.do === 'freeze' || step.do === 'unfreeze') {
       await changeFrozen(app, instance, current.file_path, step.do === 'freeze', args)
       made.push(show(step))
-    } else if (step.do === 'remove') await act(step, items, target, null, (note) => app.change('remove', { instanceId: id, projectPath: current.file_path }, args, note))
+    } else if (step.do === 'remove') {
+      if (needsCopy && !copy) return 'There is no copy of it yet, so it was not removed. Try again.'
+      const withCopy = (entry: Entry): Entry => (copy && entry.was && isSameContent(entry.was, target) ? { ...entry, was: { ...entry.was, copy } } : entry)
+      await act(step, items, target, null, (note) => app.change('remove', { instanceId: id, projectPath: current.file_path }, args, note), withCopy)
+    }
     else await act(step, items, target, { ...target, enabled: step.do === 'on' }, (note) => toggle(app, instance, current, step.do === 'on', args, note))
     return null
   }
@@ -183,14 +201,28 @@ export const modHands = (app: App): Record<string, Hand> => ({
       return look()
     })
     if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
-    await app.consent.allow(instance, args)
+    const uncopied = plan.steps.flatMap(({ needsCopy, copy, item }) => (needsCopy && !copy && item ? [item] : []))
+    if (uncopied.length) {
+      const folder = await app.call<string>('folder', { instanceId: id })
+      const pathOf = (file: string) => (app.api().facts.os === 'windows' ? `${folder}\\${file.replaceAll('/', '\\')}` : `${folder}/${file}`)
+      return { applied: false, toCopy: uncopied.map(({ file_path: path }) => hiddenAlready({ file: wishes.find(({ do: act, file }) => act === 'remove' && fileOf(file ?? '') === fileOf(path))?.file ?? path, path: pathOf(path) }, 'path')) }
+    }
+    const paths = plan.steps.flatMap(({ path }) => path ?? [])
+    if (paths.length < plan.steps.length) await app.consent.allow(instance, args)
+    if (paths.length) await app.consent.allowOnce({ action: 'addFile', target: id, name: instance.name, lines: paths }, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {
         const now = await look()
+        const unasked = now.plan.steps.filter(({ path }) => path && !paths.includes(path))
+        now.plan.steps = now.plan.steps.filter((step) => !unasked.includes(step))
+        now.plan.blocked.push(...unasked.map(({ name }) => ({ name, why: 'It could not be added when the user was asked. Try again.' })))
         const { made, failed, left } = await carryOut(app, now.instance, now.plan, false, args)
         return { changes: made, blocked: failed, applied: made.length > 0, ...(left.length && { left }) }
       })
     })
+  },
+  async kept() {
+    return { copies: listCopies(app) }
   },
 })

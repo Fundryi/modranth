@@ -1,6 +1,6 @@
 import { Refusal, type Args } from './api.ts'
 import { sleep, type App } from './app.ts'
-import { ensureClosed, ensureInTime, sharingOptions } from './guards.ts'
+import { CLOSES_IT, ensureClosed, ensureInTime, sharingOptions } from './guards.ts'
 import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
 import { changeValue, mark, markOf, OPTION, OPTIONS_NOTE, settleValue, stateOfValue, valuesOf, writeValues, type Value, type Values } from './kept.ts'
@@ -10,7 +10,7 @@ import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines
 export const FILE = 'file:'
 export const PACK = 'pack:'
 export const MOST_KEPT = 256 * 1024
-const MOST_READ = 4 * 1024 * 1024
+export const MOST_READ = 4 * 1024 * 1024
 const APP_TAKES_OVER_MS = 2500
 const MOST_ASKED = 10
 const MOST_FOLDERS = 400
@@ -26,13 +26,16 @@ export interface PackFile {
 
 export const list = (app: App, id: string, path: string) => app.call<AppFile[]>('files', { instanceId: id, path })
 
-export async function listInside(app: App, id: string, folders: string[]): Promise<Array<AppFile & { path: string }>> {
+export async function listInside(app: App, id: string, folders: string[], isWhole = false): Promise<Array<AppFile & { path: string }>> {
   const found: Array<AppFile & { path: string }> = []
-  let left = MOST_FOLDERS
+  let left = isWhole ? Infinity : MOST_FOLDERS
   while (folders.length && left > 0) {
     const inside: string[] = []
     for (let i = 0; i < folders.length && left > 0; i += LISTS_AT_ONCE) {
-      const lists = await Promise.all(folders.slice(i, i + LISTS_AT_ONCE).map((folder) => list(app, id, folder).then((files) => files.map((file) => ({ ...file, path: `${folder}/${file.name}` })), () => null)))
+      const lists = await Promise.all(folders.slice(i, i + LISTS_AT_ONCE).map((folder) => list(app, id, folder).then((files) => files.map((file) => ({ ...file, path: `${folder}/${file.name}` })), (e) => {
+        if (isWhole) throw e
+        return null
+      })))
       for (const files of lists.filter((one) => one !== null)) {
         left--
         found.push(...files.filter(({ type }) => type !== 'directory'))
@@ -148,7 +151,7 @@ export async function ownFiles(app: App, instance: AppInstance): Promise<string[
   return own
 }
 
-const showFiles = (app: App, id: string) => app.api().refreshQuery(['instances', 'summary', id, 'files'])
+export const showFiles = (app: App, id: string) => app.api().refreshQuery(['instances', 'summary', id, 'files'])
 
 const writeText = (app: App, id: string, path: string, now: string | null, next: string | null, args: Args, note: () => void) =>
   next === null
@@ -229,7 +232,7 @@ export async function writeOptions(app: App, instance: AppInstance, now: string 
   const sharing = await sharingOptions(app, instance)
   const running = sharing.length ? await runningIds(app) : new Set<string>()
   const open = sharing.find((one) => running.has(one.id) || app.starting.has(one.id))
-  if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. Close it first.`)
+  if (open) throw new Refusal('RUNNING', `The game in "${open.name}" is running. It shares the game settings and would write its old ones over the new ones when it closes. ${CLOSES_IT}`)
   await writeText(app, instance.id, OPTIONS, now, next, args, note)
   if (sharing.length) void app.alone(OPTIONS_QUEUE, () => sleep(app.win, APP_TAKES_OVER_MS))
   showFiles(app, instance.id)

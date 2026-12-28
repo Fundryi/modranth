@@ -15,8 +15,10 @@ import { adopt, asMod, entriesOf, forget, isReturn, isSameContent, locate, mark,
 import { carryOut, show, type Change } from './mods.ts'
 import { OPTIONS, putBackLines } from './options.ts'
 import { readPackMark, removePack } from './packs.ts'
-import { comesWith, lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
-import { changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
+import { showArgs } from './private.ts'
+import { comesWith, isSharedPlace, lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
+import { argsText, changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
+import { changeWorldName, readWorldName, WORLD } from './worlds.ts'
 
 interface ValueStep {
   key: string
@@ -102,6 +104,10 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
     const version = versions?.get(was?.versionId ?? '')
     const step = (act: Do): Step => ({ do: act, name, file: item?.file_path ?? null, from: mod?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(was?.project && { project: was.project }) })
     const get = async (act: 'add' | 'update'): Promise<Step | string> => {
+      if (act === 'add' && was?.copy && was.file) {
+        const why = (await isSharedPlace(app, instance, was.file)) ? SHARED_PACKS : await takenWhy(names, was.file, null, leaving)
+        return why ?? { ...step(act), path: was.copy, places: [was.file], was }
+      }
       if (!was?.versionId) return 'It was not from Modrinth, so only the user can bring it back.'
       if (!versions) return NO_ANSWER
       const lost = lostWhy(version, was.hash)
@@ -134,18 +140,22 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
   return { steps, blocked, users, rest }
 }
 
-const isSetting = (key: string): key is keyof Settings => key === 'name' || key === 'memory' || key === 'version'
-const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION }
+const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION, javaPath: 'Java path', javaArgs: 'Start arguments', link: 'Link to the modpack' }
+const isSetting = (key: string): key is keyof Settings => Object.hasOwn(NAMES, key)
+
+const linkWaiting = (app: App, { id, link }: AppInstance): AppInstance['link'] => (link ? null : (valuesOf(app, id).link?.was as AppInstance['link']))
 
 function readValue(app: App, instance: AppInstance, key: string, items?: Listed[]): Promise<unknown> | unknown {
   if (isSetting(key)) return settingsOf(instance)[key]
-  if (key === 'pack') return packVersion(instance)
+  if (key === 'pack') return packVersion({ ...instance, link: linkWaiting(app, instance) ?? instance.link })
+  if (key.startsWith(WORLD)) return readWorldName(app, instance.id, key.slice(WORLD.length))
   if (key.startsWith(FROZEN)) return Promise.resolve(items ?? readItems(app, instance)).then((all) => readFrozen(app, instance.id, all, key.slice(FROZEN.length)))
   return key.startsWith(PACK) ? readPackMark(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep, args: Args): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key], args)
+  if (key.startsWith(WORLD)) return changeWorldName(app, instance, key.slice(WORLD.length), was as string, args)
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was), args)
   return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string, args) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
 }
@@ -153,7 +163,9 @@ function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep,
 const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 'pack' ? PACK_VERSION : key === OPTIONS_NOTE ? OPTIONS : key.slice(key.indexOf(':') + 1))
 
 function describe(key: string, now: unknown, was: unknown): Change {
+  if (key === 'link') return { do: 'edit', name: NAMES.link, file: null, from: null, to: null, because: 'The modpack can be updated again, and decides the versions of its mods again.' }
   if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was), because: 'The app copies the whole instance first.' }
+  if (key.startsWith(WORLD)) return { do: 'edit', name: `World ${labelOf(key)}`, file: null, from: String(now), to: String(was) }
   if (key.startsWith(FROZEN)) return { do: isLockedIn(was) ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
   if (!isSetting(key)) {
     const file = labelOf(key)
@@ -202,7 +214,8 @@ async function planValues(app: App, instance: AppInstance, items?: Listed[]): Pr
         plan.users.push({ name, why: USERS })
         done.push(key)
       }
-      if (state === 'ours') plan.steps.push({ key, now, was: value.was, change: describe(key, now, value.was) })
+      const show = async (value: unknown) => (key === 'javaArgs' ? argsText(Array.isArray(value) ? await showArgs(app, instance.id, value) : null) : value)
+      if (state === 'ours') plan.steps.push({ key, now, was: value.was, change: describe(key, await show(now), await show(value.was)) })
     } catch (e) {
       const { code, message } = refusalOf(e)
       if (code === 'REFUSED') {
@@ -247,7 +260,7 @@ async function planBack(app: App, copies: Copies, instance: AppInstance): Promis
   }
 }
 
-async function goBack(app: App, copies: Copies, instance: AppInstance, args: Args, planned: Change[]) {
+async function goBack(app: App, copies: Copies, instance: AppInstance, args: Args, planned: Change[]): Promise<{ changes: Change[]; blocked: Blocked[]; applied: boolean; state?: string; copy?: string; left?: string[] }> {
   const { id } = instance
   const made: Change[] = []
   const blocked: Blocked[] = []
@@ -266,7 +279,8 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
   try {
     await endSearch(app, instance, args)
     made.push(...search.steps)
-    for (const version of (await planValues(app, instance)).steps.filter(({ key }) => isVersion(key))) {
+    const waitsForLink = (key: string) => key === 'pack' && !!linkWaiting(app, instance)
+    for (const version of (await planValues(app, instance)).steps.filter(({ key }) => isVersion(key) && !waitsForLink(key))) {
       let started: Job
       try {
         if (version.key === 'pack' && instance.install_stage === 'installed') {
@@ -326,7 +340,9 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     const values = await planValues(app, now)
     blocked.push(...values.blocked)
     users.push(...values.users)
-    for (const step of values.steps) {
+    const packWaits = values.steps.find(({ key }) => waitsForLink(key))
+    for (const step of values.steps.sort((a, b) => Number(a.key === 'link') - Number(b.key === 'link'))) {
+      if (step === packWaits) continue
       if (isVersion(step.key)) blocked.push({ name: step.change.name, why: NOT_YET })
       else if (!done.includes(step.key)) await carry(step)
     }
@@ -350,7 +366,15 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     write(app, end, mods.rest)
     const gone = new Set([...(values.done ?? []), ...done])
     writeValues(app, end, Object.fromEntries(Object.entries(valuesOf(app, id)).filter(([key]) => !gone.has(key))))
-    return answer()
+    if (!packWaits) return answer()
+    const linked = await readInstance(app, { id })
+    if (!linked.link) {
+      blocked.push({ name: packWaits.change.name, why: NOT_YET })
+      return answer()
+    }
+    const names = made.map(({ name }) => name)
+    const rest = await goBack(app, copies, linked, args, planned.filter(({ name }) => !names.includes(name)))
+    return { ...rest, changes: [...made, ...rest.changes], blocked: [...answer().blocked, ...rest.blocked], applied: true }
   } catch (e) {
     if (isLost(e)) return cutOff()
     throw e
