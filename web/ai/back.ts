@@ -11,6 +11,7 @@ import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy,
 import { changeFrozen, FROZEN, isFrozenByUs, isLockedIn, readFrozen } from './freeze.ts'
 import { fileOf, nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, installingIds, untilDone, type Job } from './jobs.ts'
+import { LAUNCH_SETTINGS, showLaunch, type Variable } from './launch.ts'
 import { adopt, asMod, entriesOf, forget, isReturn, isSameContent, locate, mark, markOf, OPTION, OPTIONS_NOTE, settle, settleValue, stateOf, stateOfValue, USERS, valuesOf, write, writeValues, type Entry, type Mod, type Value } from './kept.ts'
 import { carryOut, show, type Change } from './mods.ts'
 import { OPTIONS, putBackLines } from './options.ts'
@@ -140,7 +141,7 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
   return { steps, blocked, users, rest }
 }
 
-const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION, javaPath: 'Java path', javaArgs: 'Start arguments', link: 'Link to the modpack' }
+const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION, javaPath: 'Java path', javaArgs: 'Start arguments', link: 'Link to the modpack', environment: 'Environment variables', preLaunch: 'Command before the start', wrapper: 'Command that starts the game', postExit: 'Command after the game' }
 const isSetting = (key: string): key is keyof Settings => Object.hasOwn(NAMES, key)
 
 const linkWaiting = (app: App, { id, link }: AppInstance): AppInstance['link'] => (link ? null : (valuesOf(app, id).link?.was as AppInstance['link']))
@@ -214,7 +215,13 @@ async function planValues(app: App, instance: AppInstance, items?: Listed[]): Pr
         plan.users.push({ name, why: USERS })
         done.push(key)
       }
-      const show = async (value: unknown) => (key === 'javaArgs' ? argsText(Array.isArray(value) ? await showArgs(app, instance.id, value) : null) : value)
+      const show = async (value: unknown) => {
+        if ((LAUNCH_SETTINGS as string[]).includes(key)) {
+          const shown = await showLaunch(app, instance.id, value as Variable[] | string | null)
+          return Array.isArray(shown) ? shown.map((one) => one.join('=')).join('\n') || 'none' : shown
+        }
+        return key === 'javaArgs' ? argsText(Array.isArray(value) ? await showArgs(app, instance.id, value) : null) : value
+      }
       if (state === 'ours') plan.steps.push({ key, now, was: value.was, change: describe(key, await show(now), await show(value.was)) })
     } catch (e) {
       const { code, message } = refusalOf(e)
