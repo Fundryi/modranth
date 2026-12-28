@@ -20,7 +20,7 @@ use crate::commands;
 use crate::engine::Done;
 use crate::failure::Code;
 use crate::files::aside_path;
-use crate::platform::wide;
+use crate::platform::{hidden_command, wide};
 use crate::release::VERSION;
 use crate::update;
 
@@ -38,7 +38,7 @@ fn key(root: &Path) -> String {
 }
 
 fn reg(arguments: &[&str]) -> String {
-    let output = Command::new("reg").args(arguments).output().unwrap();
+    let output = hidden_command("reg").args(arguments).output().unwrap();
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
