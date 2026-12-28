@@ -27,6 +27,7 @@ export interface Once {
   target: string
   name: string
   lines?: string[]
+  isExpired?: boolean
 }
 
 export interface AskUser {

@@ -56,6 +56,7 @@ export const strings = defineTexts('ai', {
   switchMinecraftText: 'The next game you start uses this account. You can switch back at any time.',
   switchModrinth: 'An AI wants to switch Modrinth to the account "{name}".',
   switchModrinthText: 'The app loads its page again and then uses this account. You can switch back at any time.',
+  switchModrinthExpired: 'The login of this account has expired. If the app cannot renew it, it removes the account, and you have to sign in again.',
   signOutMinecraft: 'An AI wants to sign the account "{name}" out of Minecraft.',
   signOutMinecraftText: 'The app forgets this account. This cannot be undone: to use it again, you have to sign in again.',
   signOutModrinth: 'An AI wants to sign the account "{name}" out of Modrinth.',

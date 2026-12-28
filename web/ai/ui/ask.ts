@@ -55,7 +55,7 @@ function wordsOf(about: Parameters<AskUser>[0]): Words {
   if (about === 'modranth') return { title: strings.questionModranth, text: strings.questionModranthText, ...always }
   if (!about.once) return { title: strings.question({ name: about.name }), text: strings.questionText, ...always }
   const [title, text] = ONCE[about.once.action](visible(about.name))
-  return { title, text, allow: strings.allowOnce, lines: (about.once.lines ?? []).map(visible) }
+  return { title, text: about.once.isExpired ? `${text} ${strings.switchModrinthExpired}` : text, allow: strings.allowOnce, lines: (about.once.lines ?? []).map(visible) }
 }
 
 const focused = (doc: Document): Element | null => {

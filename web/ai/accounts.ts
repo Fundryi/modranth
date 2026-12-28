@@ -90,9 +90,10 @@ export function accountHands(app: App): Record<string, Hand> {
     return { accounts }
   }
 
-  const changeWith = async (service: Service, what: 'switchTo' | 'signOut', { id, name }: Account, args: Args) => {
+  const changeWith = async (service: Service, what: 'switchTo' | 'signOut', { id, name, expired }: Account, args: Args) => {
     const { [what]: command, field } = SERVICES[service]
-    await app.consent.allowOnce({ action: command, target: id, name }, args)
+    const isExpired = command === 'switchModrinth' && expired
+    await app.consent.allowOnce({ action: command, target: isExpired ? `${id} expired` : id, name, isExpired }, args)
     await app.change(command, { [field]: id }, args)
     if (service === 'minecraft') return showAll(service)
     try {
