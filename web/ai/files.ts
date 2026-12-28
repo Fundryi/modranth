@@ -3,12 +3,15 @@ import { sleep, type App } from './app.ts'
 import { CLOSES_IT, ensureClosed, ensureInTime, sharingOptions } from './guards.ts'
 import { runningIds, type AppInstance } from './instances.ts'
 import { findJob, isActive } from './jobs.ts'
-import { changeValue, mark, markOf, OPTION, OPTIONS_NOTE, settleValue, stateOfValue, valuesOf, writeValues, type Value, type Values } from './kept.ts'
+import { changeValue, expectValue, mark, markOf, OPTION, OPTIONS_NOTE, settleValue, stateOfValue, valuesOf, writeValues, type Value, type Values } from './kept.ts'
 import type { AppFile } from './logs.ts'
 import { carryOver, changedKeys, isAlike, linesOf, OPTIONS, plainValue, setLines, withVersion, type Texts } from './options.ts'
 
 export const FILE = 'file:'
 export const PACK = 'pack:'
+export const OUR_FOLDERS = '.modranth-'
+export const KEPT_FOLDER = `${OUR_FOLDERS}kept`
+export const NOT_PLAIN = /^\/|[:\x00-\x1f]|(?:^|\/)\.{0,2}(?:\/|$)|[. ](?:\/|$)/
 export const MOST_KEPT = 256 * 1024
 export const MOST_READ = 4 * 1024 * 1024
 const APP_TAKES_OVER_MS = 2500
@@ -55,7 +58,7 @@ export async function ensureStill(app: App, instance: AppInstance, args: Args): 
 const works = (request: Promise<unknown>): Promise<boolean> => request.then(() => true, () => false)
 const tooLarge = (path: string, most: number) => new Refusal('REFUSED', `"${path}" is larger than ${most / 1024} KB.`)
 const SHORT_NAME = /~\d/
-const foldName = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase()
+export const foldName = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase()
 const isSameName = (a: string, b: string) => foldName(a) === foldName(b)
 const linked = (path: string) => new Refusal('REFUSED', `"${path}" is a link or not a file, so it is left alone.`)
 
@@ -108,8 +111,8 @@ async function ignoresCase(app: App, id: string, [top = '']: string[]): Promise<
   return !(await list(app, id, '')).some(({ name }) => name === other) && works(list(app, id, other))
 }
 
-async function locateKept(app: App, id: string, asked: string): Promise<{ path: string; key: string }> {
-  const { path, file } = await locateFile(app, id, asked)
+async function locateKept(app: App, id: string, asked: string, most?: number): Promise<{ path: string; key: string }> {
+  const { path, file } = await locateFile(app, id, asked, most)
   const keys = Object.keys(valuesOf(app, id))
   const other = keys.includes(FILE + path) ? undefined : keys.find((key) => isSameName(key, FILE + path))
   const isSameFile = other && (await (file ? locateFile(app, id, other.slice(FILE.length)).then((found) => found.path === path) : ignoresCase(app, id, path.split('/'))))
@@ -169,6 +172,25 @@ export async function changeText(app: App, instance: AppInstance, asked: string,
   await ensureUntouched(app, id, path, now)
   await changeValue(app, instance, key, now, next, (note) => writeText(app, id, path, now, next, args, note), () => readText(app, id, path, MOST_KEPT))
   showFiles(app, id)
+}
+
+export async function moveText(app: App, instance: AppInstance, from: string, to: string, text: string | null, args: Args): Promise<void> {
+  const { id } = instance
+  await settleFiles(app, instance)
+  const source = await locateKept(app, id, from, Infinity)
+  const target = await locateKept(app, id, to, Infinity)
+  if (text !== null) await ensureUntouched(app, id, source.path, text)
+  let undo: Array<() => void> = []
+  try {
+    await app.change('moveFile', { instanceId: id, source: source.path, destination: target.path }, args, () => {
+      if (text !== null) undo = [expectValue(app, instance, source.key, text, null), expectValue(app, instance, target.key, null, text)]
+    })
+  } catch (e) {
+    if (await findFile(app, id, source.path, Infinity)) for (const back of undo.reverse()) back()
+    throw e
+  }
+  if (text === null) return
+  for (const { key } of [source, target]) writeValues(app, instance, settleValue(valuesOf(app, id), key, await readKept(app, id, key)))
 }
 
 function noteOfOldLines(values: Values, now: string | null): Value | null {

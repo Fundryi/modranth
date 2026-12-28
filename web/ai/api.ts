@@ -9,6 +9,7 @@ export interface Change {
   instance: string
   name: string
   count: number
+  steps: number
 }
 
 export interface AiHelper {
@@ -18,7 +19,7 @@ export interface AiHelper {
   may: May
   turn(on: boolean): Promise<boolean>
   changes(): Change[]
-  putBack(instance: string): Promise<string[]>
+  putBack(instance: string, last?: boolean): Promise<string[]>
   onChange(fn: () => void): () => void
 }
 

@@ -2,9 +2,10 @@ import type { ReadyApi } from '../loader/src/api.ts'
 import { optionKey, type Store } from '../loader/src/settings.ts'
 import { accountsIn } from './accounts.ts'
 import { Refusal, type Args } from './api.ts'
-import { accountRefusalOf, COMMANDS, isAboutAccounts, refusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
+import { accountRefusalOf, COMMANDS, isAboutAccounts, isAboutSkins, refusalOf, skinRefusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
 import type { Consent } from './consent.ts'
 import { passGate } from './gate.ts'
+import { noteFor } from './kept.ts'
 
 export { readStored } from '../loader/src/settings.ts'
 
@@ -15,6 +16,7 @@ export interface App {
   store: Store
   consent: Consent
   starting: Set<string>
+  step?: number
   api(): ReadyApi
   call<T>(command: ReadingCommand, args?: Record<string, unknown>): Promise<T>
   change<T>(command: ChangingCommand, args: Record<string, unknown>, request: Args, note?: () => void): Promise<T>
@@ -35,7 +37,7 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
       const answer = await ready.appCommand<T>(COMMANDS[command], args)
       return isAboutAccounts(command) ? (accountsIn(answer) as T) : answer
     } catch (e) {
-      throw isAboutAccounts(command) ? accountRefusalOf(e) : refusalOf(e)
+      throw isAboutAccounts(command) ? accountRefusalOf(e) : isAboutSkins(command) ? skinRefusalOf(e) : refusalOf(e)
     }
   }
   const app: App = {
@@ -48,7 +50,7 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
     call: (command, args = {}) => send(command, args),
     async change<T>(command: ChangingCommand, args: Record<string, unknown>, request: Args, note = () => {}): Promise<T> {
       await passGate(app, command, args, request, isOn)
-      note()
+      noteFor(request, note)
       return send<T>(command, args)
     },
     alone<T>(what: string | symbol, work: () => Promise<T>): Promise<T> {

@@ -6,15 +6,13 @@ import { ensureInTime, timeLeft } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 import { changeValue, markBytes } from './kept.ts'
 
-const MOST_PACK = 32 * 1024 * 1024
+export const MOST_PACK = 32 * 1024 * 1024
 const PACK_NAME = /^(?!\.)[^\\/:*?"<>|\x00-\x1f]+\.zip$/i
 const SAFE_PLACE = 'https://cdn.modrinth.com/'
 const QUIET_MS = 60 * 1000
 
 export const packPath = (world: string, { filename, url, size }: PackFile): string | null =>
   PACK_NAME.test(filename) && url.startsWith(SAFE_PLACE) && size <= MOST_PACK ? `saves/${world}/datapacks/${filename}` : null
-
-export const hasPack = async (app: App, id: string, path: string): Promise<boolean> => (await findFile(app, id, path, MOST_PACK)) !== null
 
 export async function readPackMark(app: App, id: string, path: string): Promise<string | null> {
   const file = await findFile(app, id, path, MOST_PACK)
@@ -68,9 +66,6 @@ async function changePack(app: App, instance: AppInstance, path: string, now: st
   await changeValue(app, instance, PACK + path, now, next, work, () => readPackMark(app, instance.id, path))
   app.api().refreshQuery(['instances', 'summary', instance.id, 'files'])
 }
-
-export const addPack = (app: App, instance: AppInstance, path: string, bytes: Uint8Array, args: Args): Promise<void> =>
-  changePack(app, instance, path, null, markBytes(bytes), (note) => app.change('writeFile', { instanceId: instance.id, path, bytes: Array.from(bytes), createOnly: true }, args, note))
 
 export const removePack = (app: App, instance: AppInstance, path: string, now: string, args: Args): Promise<void> =>
   changePack(app, instance, path, now, null, (note) => app.change('removeFile', { instanceId: instance.id, path, recursive: false }, args, note))

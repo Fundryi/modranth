@@ -277,11 +277,25 @@ function run(win: Window, rawFacts: unknown): void {
     store,
     api: () => services && createReadyApi(services, aiOwner),
     features: {
-      list: () => actions.model().modules.map(({ id, title, on, run }) => ({ id, name: title, on, working: run.kind === 'active' })),
+      list: () => actions.model().modules.map(({ id, title, on, run, options }) => ({
+        id,
+        name: title,
+        on,
+        working: run.kind === 'active',
+        options: options.map(({ spec, value }) => ({ id: spec.id, name: spec.title, value: String(value), first: String(spec.default), ...(spec.kind !== 'colour' && { choices: spec.kind === 'choice' ? spec.choices.map((choice) => choice.value) : ['true', 'false'] }) })),
+      })),
       set(id, on) {
         actions.setModule(id, on)
         refreshUi()
         return { reload: states.some((s) => s.entry.manifest.id === id && s.enabled !== on) }
+      },
+      setOption(id, option, value) {
+        const found = states.find((s) => s.entry.manifest.id === id)
+        const spec = found?.entry.manifest.options?.find((o) => o.id === option)
+        if (!found || !spec) return { reload: false }
+        actions.setOption(id, option, spec.kind === 'choice' || spec.kind === 'colour' ? value : value === 'true')
+        refreshUi()
+        return { reload: found.enabled && !spec.live }
       },
     },
   })

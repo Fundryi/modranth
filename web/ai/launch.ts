@@ -94,7 +94,7 @@ async function withReal(app: App, id: string, wanted: string, now: string | null
 
 async function readPlace(app: App, { id, name }: AppInstance, command: string): Promise<Place> {
   const isWindows = app.api().facts.os === 'windows'
-  if (!command.includes('$INST_')) return { isWindows, known: {} }
+  if (!id || !command.includes('$INST_')) return { isWindows, known: {} }
   const folder = await app.call<string>('folder', { instanceId: id })
   return { isWindows, known: { INST_NAME: name, INST_ID: folder.split(/[\\/]/).at(-1) ?? '', INST_DIR: folder, INST_MC_DIR: folder } }
 }

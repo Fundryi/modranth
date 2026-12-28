@@ -1,8 +1,15 @@
 import { optionKey } from '../loader/src/settings.ts'
-import { Refusal, type Change } from './api.ts'
+import { Refusal, type Args, type Change } from './api.ts'
 import { keep, MODULE, readStored, type App } from './app.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
-import { plainValue } from './options.ts'
+import { carryOver, plainValue } from './options.ts'
+
+export interface Sharing {
+  brought?: boolean
+  here?: boolean
+  with?: Array<{ id: string; version: string | null; locked?: boolean }>
+  apart?: Array<{ id: string; had: boolean }>
+}
 
 export interface Mod {
   file: string | null
@@ -13,6 +20,7 @@ export interface Mod {
   enabled: boolean
   hash?: string | null
   copy?: string
+  locked?: boolean
 }
 
 type Twin = Pick<Mod, 'file' | 'project' | 'hash'>
@@ -24,6 +32,7 @@ export interface Entry {
   beside?: Array<Twin | string>
   brings?: string[]
   by?: string | null
+  shared?: Sharing
 }
 
 export type State = 'back' | 'ours' | 'users'
@@ -47,12 +56,34 @@ interface Kept {
   values?: Values
 }
 
+interface Bucket {
+  entries: Entry[]
+  values: Values
+}
+
+interface Step {
+  id: number
+  entries: Entry[]
+  values?: Values
+}
+
+interface Steps {
+  older?: boolean
+  steps: Step[]
+}
+
+type Named = Pick<AppInstance, 'id' | 'name'>
+
 export const OPTION = 'option:'
 export const OPTIONS_NOTE = 'options'
 const KEY = 'kept.ai.'
+const STEPS = 'kept.steps.'
+const MOST_OF_STEPS = 512 * 1024
+const STEP = Symbol('step')
+const EVERYTHING = 'everything'
 export const USERS = 'The user has changed it since, so it is left as it is.'
 
-export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled, hash: item.hash ?? null })
+export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), name: nameOf(item), project: item.project?.id ?? null, version: versionOf(item), versionId: item.version?.id ?? null, enabled: item.enabled, hash: item.hash ?? null, locked: !!item.locked })
 
 const asTwin = ({ file, project, hash }: Mod): Twin => ({ file, project, hash })
 
@@ -62,8 +93,11 @@ export const isSameContent = (a: Mod, b: Mod): boolean => (a.hash && b.hash ? a.
 
 export const isSame = (a: Mod | null, b: Mod | null): boolean => (a && b ? a.enabled === b.enabled && isSameContent(a, b) : a === b)
 
-export function stateOf({ was, now, or }: Entry, mod: Mod | null): State {
-  if (isSame(mod, was)) return 'back'
+export const isShareLost = ({ shared }: Entry): boolean => !!shared?.here || !!shared?.with
+
+export function stateOf(entry: Entry, mod: Mod | null): State {
+  const { was, now, or } = entry
+  if (isSame(mod, was)) return mod && isShareLost(entry) ? 'ours' : 'back'
   const isIt = (one: Mod | null) => isSame(mod, one) && (!mod || !one?.file || mod.file === one.file)
   return isIt(now) || (or !== undefined && isIt(or)) ? 'ours' : 'users'
 }
@@ -110,7 +144,7 @@ export function expect(entries: Entry[], mods: Mod[], target: Mod | null, next: 
   const ours = before && stateOf(before, target) === 'ours'
   const subject = target ?? next
   const beside = mods.flatMap((mod) => (mod !== target && mod.file && subject && twinOf(subject)(mod) ? [asTwin(mod)] : []))
-  return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }), ...(ours && before.by !== undefined && { by: before.by }) }]
+  return [...entries.filter((_, i) => i !== at), { was: ours ? before.was : target, now: next, or: target, ...(beside.length && { beside }), ...(ours && before.by !== undefined && { by: before.by }), ...(ours && before.shared && { shared: before.shared }) }]
 }
 
 export function adopt(entries: Entry[], mods: Mod[]): Entry[] {
@@ -147,15 +181,162 @@ const read = (app: Pick<App, 'store'>, id: string): Kept | null => {
   return Array.isArray(kept?.entries) ? kept : null
 }
 
-export const entriesOf = (app: App, id: string): Entry[] => read(app, id)?.entries ?? []
+const readSteps = (app: Pick<App, 'store'>, id: string): Steps => {
+  const kept = readStored<Steps>(app.store, MODULE, STEPS + id)
+  return Array.isArray(kept?.steps) && kept.steps.every((step) => Array.isArray(step?.entries)) ? kept : { steps: [] }
+}
 
-export const valuesOf = (app: App, id: string): Values => read(app, id)?.values ?? {}
+const idsOf = (app: Pick<App, 'win'>, kind: string): string[] => {
+  const start = optionKey(MODULE, kind)
+  return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).map((key) => key.slice(start.length))
+}
 
-export const write = (app: App, instance: Pick<AppInstance, 'id' | 'name'>, entries: Entry[]) => save(app, instance, entries, valuesOf(app, instance.id))
+const isEmpty = ({ entries, values }: Pick<Step, 'entries' | 'values'>) => !entries.length && !Object.keys(values ?? {}).length
 
-export const writeValues = (app: App, instance: Pick<AppInstance, 'id' | 'name'>, values: Values) => save(app, instance, entriesOf(app, instance.id), values)
+function joinOldest(app: App): boolean {
+  const all = idsOf(app, STEPS).flatMap((id) => {
+    const { steps } = readSteps(app, id)
+    return steps[0] ? [{ id, steps, at: steps[0].id }] : []
+  })
+  const [oldest] = all.sort((a, b) => a.at - b.at)
+  if (!oldest) return false
+  const steps = oldest.steps.slice(1)
+  return keep(app.store, MODULE, STEPS + oldest.id, steps.length ? { older: true, steps } : null)
+}
 
-export const forget = (app: App, id: string) => save(app, { id, name: '' }, [], {})
+function saveSteps(app: App, id: string, { older, steps }: Steps): void {
+  const left = steps.filter((step) => !isEmpty(step))
+  let isOlder = older
+  while (left.length && !keep(app.store, MODULE, STEPS + id, { ...(isOlder && { older: true }), steps: left })) {
+    left.shift()
+    isOlder = true
+  }
+  if (!left.length) keep(app.store, MODULE, STEPS + id, null)
+  const isTooMuch = () => idsOf(app, STEPS).reduce((sum, one) => sum + (app.store.get(optionKey(MODULE, STEPS + one))?.length ?? 0), 0) > MOST_OF_STEPS
+  while (isTooMuch() && joinOldest(app));
+  app.told()
+}
+
+function save(app: App, { id, name }: Named, { entries, values }: Bucket): void {
+  const isChanged = Object.keys(values).length > 0
+  const kept = entries.length || isChanged ? { name, entries, ...(isChanged && { values }) } : null
+  while (!keep(app.store, MODULE, KEY + id, kept)) {
+    if (!joinOldest(app)) throw new Refusal('APP_ERROR', 'What was there before cannot be saved, so it could not be put back later. It was left alone.')
+  }
+  app.told()
+}
+
+const bucketOf = (kept: Pick<Step, 'entries' | 'values'> | null | undefined): Bucket => ({ entries: kept?.entries ?? [], values: kept?.values ?? {} })
+
+const lookInto = (app: App, id: string): Bucket => bucketOf(app.step === undefined ? read(app, id) : readSteps(app, id).steps.find((step) => step.id === app.step))
+
+export const entriesOf = (app: App, id: string): Entry[] => lookInto(app, id).entries
+
+export const valuesOf = (app: App, id: string): Values => lookInto(app, id).values
+
+let noting: Args | null = null
+
+const stepIn = (args: Args | null) => (args as { [STEP]?: number | typeof EVERYTHING } | null)?.[STEP]
+
+const inStep = (step: number | null): Args | null => (step === null ? null : ({ [STEP]: step } as Args))
+
+export const undoing = (args: Args, step: number | null): Args => ({ ...args, [STEP]: step ?? EVERYTHING })
+
+export function noteFor(args: Args, note: () => void): void {
+  noting = args
+  try {
+    note()
+  } finally {
+    noting = null
+  }
+}
+
+function change(app: App, instance: Named, args: Args | null, edit: (bucket: Bucket, isStep: boolean) => Bucket): number | null {
+  const { id } = instance
+  const before = bucketOf(read(app, id))
+  save(app, instance, edit(before, false))
+  if (!args) return null
+  const named = stepIn(args)
+  if (named === EVERYTHING) {
+    dropSteps(app, id)
+    return null
+  }
+  const { older, steps } = readSteps(app, id)
+  const step = named ?? Math.max(Date.now(), (steps.at(-1)?.id ?? 0) + 1)
+  if (named === undefined && typeof args.until === 'number') Object.assign(args, { [STEP]: step })
+  const own = steps.find((one) => one.id === step)
+  const next = { id: step, ...edit(bucketOf(own), true) }
+  saveSteps(app, id, { older: steps.length ? older : !isEmpty(before), steps: own ? steps.map((one) => (one === own ? next : one)) : [...steps, next] })
+  return step
+}
+
+export const changeEntries = (app: App, instance: Named, args: Args, edit: (entries: Entry[]) => Entry[]): void => void change(app, instance, args, (bucket) => ({ ...bucket, entries: edit(bucket.entries) }))
+
+function replace(app: App, instance: Named, bucket: Bucket): void {
+  if (app.step === undefined) return save(app, instance, bucket)
+  const { older, steps } = readSteps(app, instance.id)
+  saveSteps(app, instance.id, { older, steps: steps.map((one) => (one.id === app.step ? { id: one.id, ...bucket } : one)) })
+}
+
+export const write = (app: App, instance: Named, entries: Entry[]) => replace(app, instance, { entries, values: valuesOf(app, instance.id) })
+
+export function writeValues(app: App, instance: Named, values: Values): void {
+  const before = valuesOf(app, instance.id)
+  const options = values[OPTIONS_NOTE]
+  if (app.step === undefined && noting && options?.before && options !== before[OPTIONS_NOTE]) {
+    change(app, instance, noting, (bucket, isStep) => ({ ...bucket, values: isStep ? noteOptions(bucket.values, options) : values }))
+    return
+  }
+  replace(app, instance, { entries: entriesOf(app, instance.id), values })
+  if (app.step === undefined) followValues(app, instance.id, before, values)
+}
+
+function noteOptions(values: Values, options: Value): Values {
+  const now = options.before?.left ?? null
+  const own = values[OPTIONS_NOTE]
+  const was = own ? carryOver({ was: own.was as string | null, left: own.left ?? null }, now) : now
+  return { ...values, [OPTIONS_NOTE]: { ...options, was, before: { was, left: now } } }
+}
+
+function followValues(app: App, id: string, before: Values, after: Values): void {
+  const { older, steps } = readSteps(app, id)
+  let next = steps
+  for (const [key, from] of Object.entries(before)) {
+    const to = after[key]
+    const step = next.filter(({ values }) => values?.[key]).at(-1)
+    const own = step?.values?.[key]
+    if (!step || !own || own.now !== from.now || JSON.stringify(from) === JSON.stringify(to)) continue
+    const moved = follow(key, own, from, to)
+    const { [key]: _, ...others } = step.values ?? {}
+    next = next.map((one) => (one === step ? { ...step, values: moved ? { ...others, [key]: moved } : others } : one))
+  }
+  if (next !== steps) saveSteps(app, id, { older, steps: next })
+}
+
+function follow(key: string, own: Value, from: Value, to: Value | undefined): Value | null {
+  if (to) return key === OPTIONS_NOTE && own.was === to.left ? null : { ...to, was: own.was }
+  if (key !== OPTIONS_NOTE) return own
+  const { before, ...rest } = own
+  const next = before && from.was !== from.left ? { ...rest, ...before, now: mark(before.left) } : rest
+  return next.was === next.left ? null : next
+}
+
+export const dropSteps = (app: App, id: string): void => saveSteps(app, id, { steps: [] })
+
+export function dropAfter(app: App, id: string, step: number | null): void {
+  const { older, steps } = readSteps(app, id)
+  saveSteps(app, id, { older, steps: step === null ? [] : steps.filter((one) => one.id <= step) })
+}
+
+export function lastStep(app: App, id: string): { step: number | null; more: number } {
+  const { older, steps } = readSteps(app, id)
+  return { step: steps.at(-1)?.id ?? null, more: Math.max(steps.length - (older ? 0 : 1), 0) }
+}
+
+export function forget(app: App, id: string): void {
+  dropSteps(app, id)
+  save(app, { id, name: '' }, { entries: [], values: {} })
+}
 
 function markCodes(length: number, codeAt: (i: number) => number): string {
   let a = 0xdeadbeef
@@ -191,56 +372,62 @@ export function settleValue(values: Values, key: string, current: unknown): Valu
 
 export const isReturn = ({ was, now }: Value): boolean => now === mark(was)
 
-export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown, job?: string): () => void {
-  const values = valuesOf(app, instance.id)
+function expected(values: Values, key: string, current: unknown, next: unknown, job?: string): Values {
   const before = values[key]
   const { was, pack } = before && stateOfValue(key, before, current) === 'ours' ? before : { was: current, pack: undefined }
-  writeValues(app, instance, { ...values, [key]: { was, now: markOf(key, next), or: markOf(key, current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } })
-  return () => {
-    const { [key]: _, ...others } = valuesOf(app, instance.id)
-    writeValues(app, instance, before ? { ...others, [key]: before } : others)
+  return { ...values, [key]: { was, now: markOf(key, next), or: markOf(key, current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } }
+}
+
+function noteValue(app: App, instance: Named, key: string, current: unknown, next: unknown, job?: string) {
+  const { id } = instance
+  const named = stepIn(noting)
+  const before = valuesOf(app, id)[key]
+  const own = readSteps(app, id).steps.find((one) => one.id === named)?.values?.[key]
+  const step = change(app, instance, noting, (bucket) => ({ ...bucket, values: expected(bucket.values, key, current, next, job) }))
+  const edit = (work: (values: Values, isStep: boolean) => Values) => void change(app, instance, inStep(step), (bucket, isStep) => ({ ...bucket, values: work(bucket.values, isStep) }))
+  return {
+    settle: (seen: unknown) => edit((values) => settleValue(values, key, seen)),
+    undo: () => edit(({ [key]: _, ...others }, isStep) => {
+      const first = isStep ? own : before
+      return first ? { ...others, [key]: first } : others
+    }),
   }
 }
 
-export async function changeValue<T>(app: App, instance: AppInstance, key: string, current: T, next: T, work: (note: () => void) => Promise<unknown>, look: () => Promise<T>): Promise<void> {
+export const expectValue = (app: App, instance: Named, key: string, current: unknown, next: unknown, job?: string): (() => void) => noteValue(app, instance, key, current, next, job).undo
+
+export async function changeValue<T>(app: App, instance: Named, key: string, current: T, next: T, work: (note: () => void) => Promise<unknown>, look: () => Promise<T>): Promise<void> {
   if (markOf(key, await look()) !== markOf(key, current)) throw new Refusal('REFUSED', 'It was changed by something else just now, so it was left as it is.')
-  let undo: (() => void) | null = null
+  const noted: Array<ReturnType<typeof noteValue>> = []
   try {
-    await work(() => {
-      undo = expectValue(app, instance, key, current, next)
-    })
+    await work(() => void noted.push(noteValue(app, instance, key, current, next)))
   } catch (e) {
-    if (undo && markOf(key, await look()) !== markOf(key, next)) (undo as () => void)()
+    if (noted[0] && markOf(key, await look()) !== markOf(key, next)) noted[0].undo()
     throw e
   }
-  writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, await look()))
+  noted[0]?.settle(await look())
 }
 
-function save(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries: Entry[], values: Values): void {
-  const changed = Object.keys(values).length > 0
-  if (!keep(app.store, MODULE, KEY + id, entries.length || changed ? { name, entries, ...(changed && { values }) } : null)) {
-    throw new Refusal('APP_ERROR', 'What was there before cannot be saved, so it could not be put back later. It was left alone.')
-  }
-  app.told()
-}
+export const keptPacks = (app: App, id: string): Array<[key: string, was: unknown]> =>
+  [read(app, id), ...readSteps(app, id).steps].flatMap((kept) => Object.entries(kept?.values ?? {}).map(([key, { was }]): [string, unknown] => [key, was]))
 
 export function listCopies(app: Pick<App, 'win' | 'store'>): string[] {
-  const start = optionKey(MODULE, KEY)
-  return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).flatMap((key) => {
-    const kept = read(app, key.slice(start.length))
-    if (!kept) throw new Refusal('APP_ERROR', 'What is kept for "Put back" cannot be read.')
-    return kept.entries.flatMap(({ was }) => was?.copy ?? [])
+  const read = (kind: string, id: string) => readStored<{ entries?: unknown; steps?: unknown[] }>(app.store, MODULE, kind + id)
+  const lists = [...idsOf(app, KEY).map((id): unknown => read(KEY, id)), ...idsOf(app, STEPS).flatMap((id): unknown[] => read(STEPS, id)?.steps ?? [null])]
+  return lists.flatMap((kept) => {
+    const entries = (kept as Partial<Bucket> | null)?.entries
+    if (!Array.isArray(entries)) throw new Refusal('APP_ERROR', 'What is kept for "Put back" cannot be read.')
+    return entries.flatMap(({ was }) => was?.copy ?? [])
   })
 }
 
 export function listChanges(app: Pick<App, 'win' | 'store'>): Change[] {
-  const start = optionKey(MODULE, KEY)
   try {
-    return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).flatMap((key) => {
-      const instance = key.slice(start.length)
+    return idsOf(app, KEY).flatMap((instance) => {
       const kept = read(app, instance)
       const count = kept ? kept.entries.length + Object.keys(kept.values ?? {}).length : 0
-      return kept && count ? [{ instance, name: kept.name, count }] : []
+      const { older, steps } = readSteps(app, instance)
+      return kept && count ? [{ instance, name: kept.name, count, steps: steps.length + (older || !steps.length ? 1 : 0) }] : []
     })
   } catch {
     return []

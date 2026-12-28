@@ -32,6 +32,7 @@ const TYPES = ['mod', 'modpack', 'resourcepack', 'shader', 'datapack']
 const WITH_LOADER = ['mod', 'modpack']
 const MOST = 10
 const MOST_VERSIONS = 12
+const MOST_OTHERS = 5
 const MOST_TEXT = 4000
 const MOST_CHANGELOG = 2000
 const MOST_RELEASES = 20
@@ -100,7 +101,8 @@ export const searchHands = (app: App): Record<string, Hand> => ({
     const fitting = (await publicApi.get<Version[]>(`/v2/project/${project.id}/version?${lists.join('')}include_changelog=false`))
       .filter(fits)
       .sort((a, b) => b.date_published.localeCompare(a.date_published))
-    const found = fitting.slice(0, MOST)
+    const others = fitting.length || !lists.length ? [] : [...(await publicApi.get<Version[]>(`/v2/project/${project.id}/version?include_changelog=false`))].sort((a, b) => b.date_published.localeCompare(a.date_published)).slice(0, MOST_OTHERS)
+    const found = fitting.length ? fitting.slice(0, MOST) : others
     const needed = [...new Set(found.flatMap((version) => (version.dependencies ?? []).flatMap((need) => need.project_id ?? [])))]
     const names = new Map((needed.length ? await publicApi.getMany<Project>('/v2/projects', needed) : []).map(({ id, title }) => [id, title]))
     return {
@@ -110,8 +112,10 @@ export const searchHands = (app: App): Record<string, Hand> => ({
         number: version.version_number,
         at: version.date_published,
         channel: version.version_type,
+        ...(others.length && { fits: false, minecraft: version.game_versions.slice(-MOST_OTHERS), loaders: version.loaders }),
         needs: (version.dependencies ?? []).map((need) => ({ project: need.project_id ?? null, name: names.get(need.project_id ?? '') ?? need.file_name ?? null, kind: need.dependency_type })),
       })),
+      ...(others.length && { notes: ['No version is made for this Minecraft and loader. These are the newest for others. manage_mods takes one anyway when it is named as version, but the game may not start with it.'] }),
     }
   },
   async project(args) {

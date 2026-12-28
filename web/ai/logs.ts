@@ -1,5 +1,7 @@
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
+import { refusalOf } from './commands.ts'
+import { ensureClosed, ensureInTime } from './guards.ts'
 import { inspect, readInstance } from './instances.ts'
 import { hiddenAlready, hideLog, learnLog } from './private.ts'
 
@@ -29,6 +31,9 @@ const LATEST = 'latest.log'
 const DEBUG = 'debug.log'
 const JAVA_REPORT = /^hs_err_pid\d+\.log$/
 const LOST_CONNECTION = /^disconnect-[\w.-]+\.txt$/
+const DAY_S = 24 * 60 * 60
+const MEGABYTE = 1024 * 1024
+const OF_THE_LAST_START = /^(?:latest.*|debug\.log|launcher_log\.txt)$/i
 const PACKET_REPORT = '---- Minecraft Network Protocol Error Report ----'
 
 const kindOf = (folder: string, name: string): Kind | null => {
@@ -100,6 +105,23 @@ async function readPart(app: App, id: string, file: LogFile, whole: string, sear
 const debugOf = (files: LogFile[], latest: LogFile | undefined) =>
   files.find(({ kind, name, modified }) => latest?.name === LATEST && kind === 'game' && name === DEBUG && modified >= latest.modified - SAME_RUN_S)?.name
 
+const OLD_LOGS = [{ logType: 'InfoLog', folder: 'logs' }, { logType: 'CrashReport', folder: 'crash-reports' }]
+
+async function listOld(app: App, id: string, before: number) {
+  const [known, top] = await Promise.all([
+    app.call<Array<{ log_type: string; filename: string }>>('logFiles', { instanceId: id, clearContents: true }),
+    app.call<AppFile[]>('files', { instanceId: id, path: '' }),
+  ])
+  const all = await Promise.all(OLD_LOGS.map(async ({ logType, folder }) => {
+    if (!top.some(({ name, type }) => name === folder && type === 'directory')) return []
+    const names = new Set(known.flatMap(({ log_type: type, filename }) => (type === logType && !/[\\/:]|^\.*$/.test(filename) ? [filename] : [])))
+    const files = (await app.call<AppFile[]>('files', { instanceId: id, path: folder })).filter(({ name, type }) => type === 'file' && names.has(name)).sort((a, b) => b.modified - a.modified)
+    const kept = logType === 'CrashReport' ? files.slice(1) : files.filter(({ name }) => !OF_THE_LAST_START.test(name))
+    return kept.filter(({ modified }) => modified < before).map(({ name, modified, size }) => ({ logType, filename: name, modified, size: size ?? 0 }))
+  }))
+  return all.flat()
+}
+
 function readFrom({ from }: Args): number {
   if (from === undefined || from === null) return 0
   if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 1) throw new Refusal('BAD_REQUEST', '"from" is the number of a line.')
@@ -126,6 +148,40 @@ export const logHands = (app: App): Record<string, Hand> => ({
     const part = await readPart(app, id, file, whole, search, from)
     const debug = part.hits === 0 ? debugOf(files, file) : undefined
     return debug ? hiddenAlready({ ...part, lookIn: debug }, 'lines') : part
+  },
+  async oldLogs(args) {
+    const instance = await readInstance(app, args)
+    const { id } = instance
+    const days = args.days ?? 7
+    if (typeof days !== 'number' || !Number.isFinite(days) || days < 0) throw new Refusal('BAD_REQUEST', '"days" is a number, 0 or more.')
+    const look = () => listOld(app, id, Date.now() / 1000 - days * DAY_S)
+    const sum = (files: Awaited<ReturnType<typeof look>>) => ({
+      files: files.length,
+      megabytes: Math.round((files.reduce((all, { size }) => all + size, 0) / MEGABYTE) * 10) / 10,
+      oldest: files.length ? isoOf(Math.min(...files.map(({ modified }) => modified))) : null,
+    })
+    const found = await look()
+    app.consent.ensureMay(['files'], args)
+    if (args.apply !== true) return { applied: false, ...sum(found), notes: ['They are deleted for good, "Put back" does not bring them back. The logs of the last start and the newest crash report stay.'] }
+    if (!found.length) return { applied: true, ...sum(found) }
+    await ensureClosed(app, instance)
+    await app.consent.allow(['files'], instance, args)
+    return app.alone(id, async () => {
+      const gone: typeof found = []
+      const stays: string[] = []
+      try {
+        for (const file of await look()) {
+          ensureInTime(args)
+          await app.change('deleteLog', { instanceId: id, logType: file.logType, filename: file.filename }, args).then(() => gone.push(file), (e) => {
+            if (refusalOf(e).code !== 'APP_ERROR') throw e
+            stays.push(file.filename)
+          })
+        }
+      } finally {
+        for (const what of ['logs', 'files']) app.api().refreshQuery(['instances', 'summary', id, what])
+      }
+      return { applied: true, ...sum(gone), ...(stays.length && { notes: [`The computer did not let the app delete ${stays.length} of them, for example ${stays[0]}.`] }) }
+    })
   },
   async names({ names }) {
     return { names }

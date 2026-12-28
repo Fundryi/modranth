@@ -123,5 +123,7 @@ export async function readServers(app: App, id: string): Promise<Servers> {
   return servers
 }
 
+export const forgetServers = (app: App) => known.delete(app)
+
 export const withJoined = (servers: Servers, joined: Iterable<string>): Servers => ({ ...servers, hosts: [...servers.hosts, ...joined] })
 export const learnJoined = (text: string, joined: Set<string>) => addTo(joined, joinedIn(text))

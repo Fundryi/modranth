@@ -75,19 +75,26 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     left.textContent = text
     left.hidden = !text
   }
-  const change = ({ instance, name, count }: Change) => {
-    const back = button(doc, strings.putBack, async () => {
-      back.disabled = true
+  const change = ({ instance, name, count, steps }: Change) => {
+    const all: HTMLButtonElement[] = []
+    const add = (text: string, label: string, last: boolean) => {
+      const back = button(doc, text, () => putBack(last))
+      back.setAttribute('aria-label', label)
+      all.push(back)
+    }
+    const putBack = async (last: boolean) => {
+      for (const one of all) one.disabled = true
       try {
-        const names = await ai.putBack(instance)
+        const names = await ai.putBack(instance, last)
         say(names.length ? strings.leftOut({ name, what: names.slice(0, MOST_NAMES).join(', '), more: Math.max(names.length - MOST_NAMES, 0) }) : '')
       } catch {
         say(strings.notPutBack)
       }
       draw()
-    })
-    back.setAttribute('aria-label', strings.putBackOf({ name }))
-    return line(name, strings.changed({ count }), row(back))
+    }
+    if (steps > 1) add(strings.putBackLast, strings.putBackLastOf({ name }), true)
+    add(strings.putBack, strings.putBackOf({ name }), false)
+    return line(name, strings.changed({ count }), row(...all))
   }
 
   const draw = () => {

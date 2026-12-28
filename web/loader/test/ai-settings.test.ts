@@ -46,7 +46,10 @@ test('the address of a saved server is in no text and no file name', async () =>
   const hands = configHands(appWith({ 'config/map/Multiplayer_play.friends.example.txt': 'a=1\n', 'config/voice/198.51.100.42.properties': 'a=1\n', 'config/rpc.toml': `text = "on ${SERVER}"\n` }))
   const all = JSON.stringify([await hands.configs?.({ id: 'one' }), await hands.configs?.({ id: 'one', search: 'text' }), await hands.config?.({ id: 'one', file: 'config/rpc.toml' })])
   assert.doesNotMatch(all, /friends|198\.51/)
-  await assert.rejects(hands.config?.({ id: 'one', file: 'config/voice/{SERVER_ADDRESS}.properties' }) ?? Promise.resolve(), { code: 'REFUSED' })
+  const hidden = 'config/voice/{SERVER_ADDRESS}.properties'
+  assert.deepEqual(await hands.config?.({ id: 'one', file: hidden }), { file: hidden, text: 'a=1\n', cut: false })
+  await assert.rejects(hands.config?.({ id: 'one', file: 'config/other/{SERVER_ADDRESS}.properties' }) ?? Promise.resolve(), { code: 'REFUSED' })
+  await assert.rejects(hands.config?.({ id: 'one', file: 'config/voice/198.51.100.42.properties' }) ?? Promise.resolve(), { code: 'NOT_FOUND' })
 })
 
 test('a preview shows the words of the AI as they are, whether or not they fit something hidden', async () => {

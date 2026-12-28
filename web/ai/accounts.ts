@@ -4,11 +4,16 @@ import { textOf, type App } from './app.ts'
 import { whileAwaited } from './jobs.ts'
 import { hiddenAlready } from './private.ts'
 
+export const ENDS = Symbol('ends')
+export const IS_SEEN = Symbol('seen')
+
 export interface Account {
   id: string
   name: string
   active: boolean
   expired: boolean
+  [ENDS]?: number
+  [IS_SEEN]?: boolean
 }
 
 export function accountsIn(answer: unknown): Account[] {
@@ -16,7 +21,9 @@ export function accountsIn(answer: unknown): Account[] {
     if (!isRecord(one)) return []
     const { id, name } = isRecord(one.profile) ? one.profile : { id: one.user_id, name: one.user_id }
     if (typeof id !== 'string' || typeof name !== 'string') return []
-    return [hiddenAlready({ id, name, active: one.active === true, expired: !(Date.parse(String(one.expires)) > Date.now()) }, 'id', 'name')]
+    const ends = Date.parse(String(one.expires))
+    const isSeen = isRecord(one.profile) && Array.isArray(one.profile.skins) && one.profile.skins.length > 0
+    return [hiddenAlready({ id, name, active: one.active === true, expired: !(ends > Date.now()), [ENDS]: ends, [IS_SEEN]: isSeen }, 'id', 'name')]
   })
 }
 

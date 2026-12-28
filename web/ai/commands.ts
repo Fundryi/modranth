@@ -74,11 +74,51 @@ export const COMMANDS = {
   makeFolder: 'plugin:files|file_create_directory',
   moveFile: 'plugin:files|file_rename',
   unpackFile: 'plugin:files|file_extract_zip',
+  protocol: 'plugin:worlds|get_instance_protocol_version',
+  serverStatus: 'plugin:worlds|get_server_status',
+  addServer: 'plugin:worlds|add_server_to_instance',
+  editServer: 'plugin:worlds|edit_server_in_instance',
+  removeServer: 'plugin:worlds|remove_server_from_instance',
+  javas: 'plugin:jre|get_java_versions',
+  findJavas: 'plugin:jre|jre_find_filtered_jres',
+  saveSettings: 'plugin:settings|settings_set',
+  noSandbox: 'plugin:settings|settings_sandbox_unavailable_reason',
+  storeUsage: 'plugin:settings|store_usage',
+  limitStore: 'plugin:settings|store_set_cache_limit',
+  icon: 'plugin:instance|instance_edit_icon',
+  groups: 'plugin:instance|instance_list_groups',
+  makeGroup: 'plugin:instance|instance_create_group',
+  joining: 'plugin:instance|instance_get_synced_option_join_preview',
+  share: 'plugin:instance|instance_set_synced_option',
+  everShared: 'plugin:instance|instance_get_initialized_synced_options',
+  shareAll: 'plugin:instance|instance_set_global_synced_option',
+  cancelJob: 'plugin:install|install_job_cancel',
+  retryJob: 'plugin:install|install_job_retry',
+  openPath: 'plugin:utils|open_path',
+  makeShortcut: 'plugin:shortcuts|create_instance_shortcut',
+  logFiles: 'plugin:logs|logs_get_logs',
+  deleteLog: 'plugin:logs|logs_delete_logs_by_filename',
+  sharedPacks: 'plugin:instance|instance_list_synced_packs',
+  sharePack: 'plugin:instance|instance_sync_pack',
+  unsharePack: 'plugin:instance|instance_desync_pack',
+  removeShared: 'plugin:instance|instance_remove_synced_pack',
+  availableSkins: 'plugin:minecraft-skins|get_available_skins',
+  availableCapes: 'plugin:minecraft-skins|get_available_capes',
+  skinFile: 'plugin:minecraft-skins|get_dragged_skin_data',
+  wearSkin: 'plugin:minecraft-skins|equip_skin',
+  defaultSkin: 'plugin:minecraft-skins|unequip_skin',
+  removeSkin: 'plugin:minecraft-skins|remove_custom_skin',
+  sendSkin: 'plugin:minecraft-skins|flush_pending_skin_change_for_profile',
 } as const
 
 export type Command = keyof typeof COMMANDS
 
+export const CLIENT_READS = ['collections.get', 'notifications_v2.getUserNotifications', 'users_v2.getCollections', 'users_v2.getFollowedProjects'] as const
+export const CLIENT_CHANGES = ['collections.create', 'collections.delete', 'collections.edit'] as const
+export const CLIENT_REQUESTS = ['POST /project/{id}/follow', 'DELETE /project/{id}/follow'] as const
+
 export const isAboutAccounts = (command: Command) => /^plugin:(?:mr-)?auth\|/.test(COMMANDS[command])
+export const isAboutSkins = (command: Command) => COMMANDS[command].startsWith('plugin:minecraft-skins|')
 
 type Sent = Record<string, unknown>
 const inInstance = ({ instanceId }: Sent) => instanceId
@@ -106,6 +146,9 @@ export const CHANGES = {
   unpackFile: inInstance,
   addFile: inInstance,
   deleteInstance: inInstance,
+  sharePack: inInstance,
+  unsharePack: inInstance,
+  removeShared: anytime,
   create: anytime,
   createPack: anytime,
   run: anytime,
@@ -122,6 +165,24 @@ export const CHANGES = {
   signInModrinth: anytime,
   switchModrinth: anytime,
   signOutModrinth: anytime,
+  addServer: inInstance,
+  editServer: inInstance,
+  removeServer: inInstance,
+  icon: inInstance,
+  share: inInstance,
+  deleteLog: inInstance,
+  saveSettings: anytime,
+  limitStore: anytime,
+  makeGroup: anytime,
+  shareAll: anytime,
+  cancelJob: anytime,
+  retryJob: anytime,
+  openPath: anytime,
+  makeShortcut: anytime,
+  wearSkin: anytime,
+  defaultSkin: anytime,
+  removeSkin: anytime,
+  sendSkin: anytime,
 } satisfies Partial<Record<Command, (sent: Sent) => unknown>>
 
 export type ChangingCommand = keyof typeof CHANGES
@@ -147,4 +208,17 @@ export function accountRefusalOf(e: unknown): Refusal {
   if (UNKNOWN_COMMAND.test(String(message ?? e))) return new Refusal('CHANGED', 'This version of the Modrinth App does not work with the MCP server here. Only the user can look after his accounts, in the app.')
   const why = whyNoLogin(code)
   return new Refusal(code === 'not_logged_in' ? 'SIGNED_OUT' : 'APP_ERROR', why ?? 'The app could not do this with the account. What it said is left out, because it can hold a login key. The user can try it in the app and read it there.')
+}
+
+export function skinRefusalOf(e: unknown): Refusal {
+  if (e instanceof Refusal) return e
+  const { message, code } = (e && typeof e === 'object' ? e : {}) as { message?: unknown; code?: unknown }
+  const said = String(message ?? e)
+  if (UNKNOWN_COMMAND.test(said)) return new Refusal('CHANGED', 'This version of the Modrinth App does not work with the MCP server here. Only the user can change his skin, in the app.')
+  if (code === 'network_error' && said.includes('429')) return new Refusal('APP_ERROR', 'Mojang takes no more changes for now, because there were too many. Wait some minutes, then try once.')
+  if (code === 'network_error' && /\b40[13]\b/.test(said)) return new Refusal('APP_ERROR', 'Mojang did not accept the login of this Minecraft account. The user has to sign it out and in again in the app.')
+  if (code === 'network_error' || /online profile for .* is not available/.test(said)) return new Refusal('APP_ERROR', 'Mojang does not answer for this account right now.')
+  if (/invalid PNG|skin texture/i.test(said)) return new Refusal('BAD_REQUEST', 'This file is no skin. A skin is a readable .png of 64 x 64 or 64 x 32 pixels.')
+  if (code === 'not_logged_in' || String(code).startsWith('minecraft_auth_')) return new Refusal(code === 'not_logged_in' ? 'SIGNED_OUT' : 'APP_ERROR', whyNoLogin(code) ?? '')
+  return new Refusal('APP_ERROR', 'The app could not do this with the skin, for a reason it did not explain.')
 }

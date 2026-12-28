@@ -1,11 +1,11 @@
 import { Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, textOf, type App } from './app.ts'
-import { changeOptions, changeText, decodeFile, findFile, list, listInside, MOST_KEPT, OPTIONS_QUEUE, readText } from './files.ts'
+import { changeOptions, changeText, decodeFile, findFile, foldName, list, listInside, MOST_KEPT, moveText, NOT_PLAIN, OPTIONS_QUEUE, readText, showFiles } from './files.ts'
 import { jsonError } from './json.ts'
 import { ensureFree, ensureInTime, sharingOptions } from './guards.ts'
 import { readInstance, type AppInstance } from './instances.ts'
 import { linesOf, OPTIONS, withCustomPreset, withVersion } from './options.ts'
-import { hiddenAlready, hideFile, hideName } from './private.ts'
+import { hiddenAlready, hideFile, hideName, noteFile, realFile } from './private.ts'
 import { REPLACED } from './secrets.ts'
 import { nameWithoutServers, NO_SERVERS, readServers, type Servers } from './servers.ts'
 import { tomlError } from './toml.ts'
@@ -31,12 +31,14 @@ interface Line {
 
 const TOP_FILES = ['options.txt', 'optionsshaders.txt', 'optionsof.txt']
 const TOP_FOLDERS = ['config', 'defaultconfigs', 'kubejs', 'scripts']
-const PLACE = /^(?:options(?:shaders|of)?\.txt|(?:config|defaultconfigs|kubejs|scripts|saves\/[^/]+\/serverconfig)\/.+)$/
-const NOT_PLAIN = /^\/|[:\x00-\x1f]|(?:^|\/)\.{0,2}(?:\/|$)|[. ](?:\/|$)/
+const NOT_OPEN = new Set(['mods', 'resourcepacks', 'datapacks', 'versions', 'libraries', 'assets', 'natives', 'logs', 'modrinth_logs', 'crash-reports', 'debug', 'backups', 'screenshots', 'downloads', 'server-resource-packs', 'saves', 'shaderpacks'])
+const SAVES_CONFIG = /^saves\/[^/]+\/serverconfig\/./
+const SHADER_SETTINGS = /^shaderpacks\/[^/]+\.txt$/i
 const CODE = /^(?:kubejs|scripts)\//
-const SETTINGS = /\.(?:toml|json[5c]?|hjson|properties|cfg|conf|ini|txt|ya?ml|xml|snbt|mcmeta|lang|csv|md)$/i
+const SETTINGS = /\.(?:toml|json[5c]?|hjson|properties|cfg|conf|ini|txt|ya?ml|xml|snbt|mcmeta|mcfunction|config|fm|lang|csv|md)$/i
 const CODE_OR_LOG = /\.(?:log|js|ts|zs|groovy)$/i
 const LOG = /\.log$/i
+const PUT_ASIDE = /\.(?:bak|old|off|disabled)$/i
 const BOM = '\uFEFF'
 const MOST_FILES = 200
 const MOST_FOLDERS = 400
@@ -50,25 +52,68 @@ const SHOWN_SETTING = 200
 const ABOUT_KEYS = /key|bind|control|hotkey/i
 const KEY = /^key_((?!key\.debug\.)[^:]+):(key\.(?!keyboard\.unknown\b).+|-?[1-9]\d*(?::.+)?)$/
 const CHECKED = [['json', jsonError], ['toml', tomlError]] as const
-const PRIVATE_NAME = 'The name of this file holds the address of a server or something else that is private. Only the user can open it.'
+const PRIVATE_NAME = 'A part of this name stands for something private, and it does not lead to a file any more. Call config_files without file for the list, and take the name from there as it is.'
 const PRIVATE = 'This would touch or show something private that was replaced before you saw it. Change other lines. This one only the user can change.'
 
-function readPath(args: Args): string {
-  const path = textOf(args, 'file').replaceAll('\\', '/')
+interface Place {
+  file: string
+  shown: string
+}
+
+const isOpenFolder = (name: string) => !name.startsWith('.') && !NOT_OPEN.has(foldName(name))
+
+function isOpen(path: string): boolean {
+  if (TOP_FILES.includes(path) || SAVES_CONFIG.test(path) || SHADER_SETTINGS.test(path)) return true
+  const [top = '', ...inside] = path.split('/')
+  return inside.length > 0 && isOpenFolder(top)
+}
+
+const withRealFolder = (wanted: string, { file, shown }: Place): string => {
+  const [real, seen] = [file, shown].map((path) => path.slice(0, path.lastIndexOf('/') + 1))
+  return seen && wanted.startsWith(seen) ? real + wanted.slice(seen.length) : wanted
+}
+
+function readPath(app: App, args: Args, isFile = isText): Place {
+  const shown = textOf(args, 'file').replaceAll('\\', '/')
+  return { file: checkPath(REPLACED.test(shown) ? realFile(app, textOf(args, 'id'), shown) : shown, isFile), shown }
+}
+
+function checkPath(path: string, isFile: (name: string) => boolean): string {
   if (REPLACED.test(path)) throw new Refusal('REFUSED', PRIVATE_NAME)
-  if (NOT_PLAIN.test(path) || !PLACE.test(path)) throw new Refusal('REFUSED', `"${path}" is not one of the settings files. They are in ${TOP_FOLDERS.join(', ')} and saves/<world>/serverconfig, or are named ${TOP_FILES.join(', ')}.`)
-  if (!isText(path)) throw new Refusal('REFUSED', `"${path}" is not a settings file, as its ending says.`)
+  if (NOT_PLAIN.test(path) || !isOpen(path)) throw new Refusal('REFUSED', `"${path}" is not one of the files that are open here: ${TOP_FILES.join(', ')}, saves/<world>/serverconfig, shaderpacks/<name>.txt and all folders except those for mods, packs, worlds, logs and pictures.`)
+  if (!isFile(path)) throw new Refusal('REFUSED', `"${path}" is not a text file with settings, as its ending says.`)
   return path
 }
 
 const noFile = (file: string) => `There is no file "${file}" that an AI can open.`
 const isText = (name: string) => SETTINGS.test(name) || CODE_OR_LOG.test(name)
 const nameOf = (app: App, path: string, servers: Servers) => hideName(app, nameWithoutServers(path, servers), servers)
-async function readOpenServers(app: App, id: string, file: string): Promise<Servers> {
+const canBeRenamed = (name: string) => isText(name.replace(PUT_ASIDE, ''))
+
+async function readOpenServers(app: App, id: string, { file, shown }: Place): Promise<Servers> {
   const servers = await readServers(app, id)
-  if (REPLACED.test(nameOf(app, file, servers)) && (await findFile(app, id, file))) throw new Refusal('NOT_FOUND', noFile(file))
+  if (file === shown && REPLACED.test(nameOf(app, file, servers)) && (await findFile(app, id, file))) throw new Refusal('NOT_FOUND', noFile(file))
   return servers
 }
+
+const numbered = new WeakMap<App, Map<string, string[]>>()
+
+function showPath(app: App, id: string, path: string, servers: Servers): string {
+  const [real, seen] = [path.split('/'), nameOf(app, path, servers).split('/')]
+  const all = numbered.get(app) ?? new Map<string, string[]>()
+  numbered.set(app, all)
+  const shown = real.length !== seen.length ? seen.join('/') : seen.map((part, i) => {
+    if (!REPLACED.test(part)) return part
+    const key = `${id}\n${real.slice(0, i).join('/')}\n${part}`
+    const alike = all.get(key) ?? []
+    if (!alike.includes(real[i] ?? '')) all.set(key, [...alike, real[i] ?? ''])
+    const number = (all.get(key) ?? []).indexOf(real[i] ?? '')
+    return number ? part.replace(REPLACED, (name) => `${name}#${number + 1}`) : part
+  }).join('/')
+  noteFile(app, id, path, shown)
+  return shown
+}
+
 const visibleParts = (shown: string): string[] => shown.split(REPLACED)
 
 async function listFiles(app: App, id: string) {
@@ -77,8 +122,10 @@ async function listFiles(app: App, id: string) {
   const found = top.filter(({ name, type }) => type === 'file' && TOP_FILES.includes(name)).map((file) => ({ ...file, path: file.name }))
   const folders = TOP_FOLDERS.filter(isFolder)
   if (isFolder('saves')) folders.push(...(await list(app, id, 'saves').catch(() => [])).filter(({ type }) => type === 'directory').slice(0, MOST_FOLDERS).map(({ name }) => `saves/${name}/serverconfig`))
-  found.push(...(await listInside(app, id, folders)).filter(({ name, type }) => type === 'file' && isText(name)))
-  return found.sort((a, b) => a.path.localeCompare(b.path))
+  const others = top.flatMap(({ name, type }) => (type === 'directory' && !TOP_FOLDERS.includes(name) && isOpenFolder(name) ? [name] : []))
+  const inside = [await listInside(app, id, folders), isFolder('shaderpacks') ? (await list(app, id, 'shaderpacks').catch(() => [])).map((file) => ({ ...file, path: `shaderpacks/${file.name}` })).filter(({ path }) => SHADER_SETTINGS.test(path)) : [], await listInside(app, id, others)]
+  const byPath = <T extends { path: string }>(all: T[]) => all.sort((a, b) => a.path.localeCompare(b.path))
+  return [found, ...inside].flatMap((all) => byPath(all.filter(({ name, type }) => type === 'file' && isText(name))))
 }
 
 const squeeze = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
@@ -199,7 +246,7 @@ export const configHands = (app: App): Record<string, Hand> => ({
     const { id } = await readInstance(app, args)
     const search = typeof args.search === 'string' ? args.search.toLowerCase() : ''
     const servers = await readServers(app, id)
-    const all = (await listFiles(app, id)).map((file) => ({ ...file, shown: nameOf(app, file.path, servers) })).sort((a, b) => a.shown.localeCompare(b.shown))
+    const all = (await listFiles(app, id)).map((file) => ({ ...file, shown: showPath(app, id, file.path, servers) }))
     const inside = squeeze(search) ? await findSettings(app, id, all, search, servers) : {}
     const same = ABOUT_KEYS.test(search) ? await sameKeys(app, id, servers) : []
     const found = all.filter(({ shown }) => visibleParts(shown).some((part) => part.toLowerCase().includes(search)))
@@ -208,16 +255,18 @@ export const configHands = (app: App): Record<string, Hand> => ({
   },
   async config(args) {
     const instance = await readInstance(app, args)
-    const file = readPath(args)
-    const servers = await readOpenServers(app, instance.id, file)
+    const place = readPath(app, args)
+    const { file } = place
+    const servers = await readOpenServers(app, instance.id, place)
     const text = await readText(app, instance.id, file)
     if (text === null) throw new Refusal('NOT_FOUND', noFile(file))
     const shown = hideFile(file, text, text, servers, app).replace(BOM, '').replaceAll('\r\n', '\n')
     const cut = shown.length > MOST_KEPT
-    return hiddenAlready({ file, text: cut ? shown.slice(0, shown.lastIndexOf('\n', MOST_KEPT) + 1 || MOST_KEPT) : shown, cut, ...showSharing(await countSharing(app, instance, file)) }, 'text')
+    return hiddenAlready({ file: place.shown, text: cut ? shown.slice(0, shown.lastIndexOf('\n', MOST_KEPT) + 1 || MOST_KEPT) : shown, cut, ...showSharing(await countSharing(app, instance, file)) }, 'text')
   },
   async configEdit(args) {
-    const file = readPath(args)
+    const place = readPath(app, args)
+    const { file, shown } = place
     if (LOG.test(file)) throw new Refusal('REFUSED', `"${file}" is a log. An AI may read it here, but only the user may change it.`)
     const wish = readWish(args)
     const id = textOf(args, 'id')
@@ -226,7 +275,7 @@ export const configHands = (app: App): Record<string, Hand> => ({
       const shared = await countSharing(app, instance, file)
       if (shared && 'remove' in wish) throw new Refusal('REFUSED', 'The app shares the game settings and writes this file again before the next start, so removing it changes nothing. Change single lines.')
       if (args.apply === true) await ensureFree(app, instance)
-      const servers = await readOpenServers(app, instance.id, file)
+      const servers = await readOpenServers(app, instance.id, place)
       const now = await readText(app, instance.id, file, MOST_KEPT)
       const { next: asked, lines } = carryOut(app, file, now, wish, servers)
       const next = file === OPTIONS && asked !== null ? withVersion(withCustomPreset(asked, now, instance.game_version), now) : asked
@@ -241,15 +290,52 @@ export const configHands = (app: App): Record<string, Hand> => ({
     }
     const { instance, shared, now, next, lines } = await app.alone(id, look)
     app.consent.ensureMay(['files'], args)
-    if (args.apply !== true || now === next) return hiddenAlready({ file, lines, applied: false, ...(now === next && { same: true }), ...showSharing(shared) }, 'lines')
+    if (args.apply !== true || now === next) return hiddenAlready({ file: shown, lines, applied: false, ...(now === next && { same: true }), ...showSharing(shared) }, 'lines')
     await app.consent.allow(['files'], instance, args)
     const change = async () => {
       ensureInTime(args)
       const late = await look()
-      if (late.now === late.next) return { file, lines: [], applied: false, same: true, ...showSharing(late.shared) }
+      if (late.now === late.next) return { file: shown, lines: [], applied: false, same: true, ...showSharing(late.shared) }
       const stays = file === OPTIONS ? await changeOptions(app, late.instance, late.now, late.next, args) : await changeText(app, late.instance, file, late.now, late.next, args).then(() => [])
-      return hiddenAlready({ file, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }, 'lines')
+      return hiddenAlready({ file: shown, lines: late.lines, applied: true, ...showSharing(late.shared), ...(stays.length && { stays }) }, 'lines')
     }
     return app.alone(id, () => (file === OPTIONS ? app.alone(OPTIONS_QUEUE, change) : change()))
+  },
+  async renameFile(args) {
+    const place = readPath(app, args, canBeRenamed)
+    const { file, shown } = place
+    const id = textOf(args, 'id')
+    const to = textOf(args, 'to').replaceAll('\\', '/')
+    const next = checkPath(withRealFolder(to, place), canBeRenamed)
+    if ([file, next].some((path) => LOG.test(path))) throw new Refusal('REFUSED', 'A log keeps its name.')
+    if ([file, next].includes(OPTIONS)) throw new Refusal('REFUSED', `The game and the app look for ${OPTIONS} under this name and write a new one when it is gone. Change single lines in it.`)
+    const look = async () => {
+      const instance = await readInstance(app, args)
+      if (args.apply === true) await ensureFree(app, instance)
+      await readOpenServers(app, id, place)
+      const found = await findFile(app, id, file, Infinity)
+      const there = await findFile(app, id, next, Infinity)
+      const isDone = !found && !!there
+      if (!found && !(isDone && args.apply === true)) throw new Refusal('NOT_FOUND', noFile(file))
+      if (found && there) throw new Refusal('EXISTS', `There is a file "${to}" already. Take another name.`)
+      const folder = next.slice(0, next.lastIndexOf('/'))
+      if (found && folder && folder !== file.slice(0, file.lastIndexOf('/'))) await list(app, id, folder).catch(() => {
+        throw new Refusal('NOT_FOUND', `There is no folder "${to.slice(0, to.lastIndexOf('/'))}" in this instance.`)
+      })
+      const text = found && (found.size ?? 0) <= MOST_KEPT ? await decodeFile(app, id, file) : null
+      return { instance, isDone, text }
+    }
+    const { instance, isDone, text } = await app.alone(id, look)
+    const answer = (applied: boolean) => ({ applied, was: shown, now: to, ...(text === null && !isDone && { notes: ['"Put back" does not bring back the old name, because the file is too large to be kept. Rename it back instead.'] }) })
+    app.consent.ensureMay(['files'], args)
+    if (args.apply !== true || isDone) return answer(isDone)
+    await app.consent.allow(['files'], instance, args)
+    return app.alone(id, async () => {
+      ensureInTime(args)
+      const late = await look()
+      if (!late.isDone) await moveText(app, late.instance, file, next, late.text, args)
+      showFiles(app, id)
+      return answer(true)
+    })
   },
 })

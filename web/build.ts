@@ -2,7 +2,7 @@ import { build, type Plugin } from 'esbuild'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CHANGES, COMMANDS } from './ai/commands.ts'
+import { CHANGES, CLIENT_CHANGES, CLIENT_READS, CLIENT_REQUESTS, COMMANDS } from './ai/commands.ts'
 import { compile, ENGLISH } from './loader/src/texts.ts'
 
 type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
@@ -116,27 +116,41 @@ const AI_READS = [
   'plugin:instance|instance_get_content_items',
   'plugin:instance|instance_get_full_path',
   'plugin:instance|instance_get_global_synced_options',
+  'plugin:instance|instance_get_initialized_synced_options',
   'plugin:instance|instance_get_linked_modpack_content',
   'plugin:instance|instance_get_linked_modpack_info',
   'plugin:instance|instance_get_optimal_jre_key',
   'plugin:instance|instance_get_pack_export_candidates',
   'plugin:instance|instance_get_recommended_java_version',
+  'plugin:instance|instance_get_synced_option_join_preview',
   'plugin:instance|instance_get_synced_options_overview',
   'plugin:instance|instance_list',
+  'plugin:instance|instance_list_groups',
+  'plugin:instance|instance_list_synced_packs',
   'plugin:instance|instance_refresh_content_updates',
   'plugin:instance|instance_sync_content_files',
+  'plugin:jre|get_java_versions',
+  'plugin:jre|jre_find_filtered_jres',
   'plugin:jre|jre_get_jre',
   'plugin:jre|jre_get_max_memory',
   'plugin:jre|jre_test_jre',
   'plugin:logs|logs_get_latest_log_cursor',
+  'plugin:logs|logs_get_logs',
   'plugin:logs|logs_get_output_by_filename',
   'plugin:metadata|metadata_get_game_versions',
   'plugin:metadata|metadata_get_loader_versions',
+  'plugin:minecraft-skins|get_available_capes',
+  'plugin:minecraft-skins|get_available_skins',
+  'plugin:minecraft-skins|get_dragged_skin_data',
   'plugin:mr-auth|cancel_modrinth_login',
   'plugin:mr-auth|get_all',
   'plugin:process|process_get_all',
   'plugin:settings|settings_get',
+  'plugin:settings|settings_sandbox_unavailable_reason',
+  'plugin:settings|store_usage',
+  'plugin:worlds|get_instance_protocol_version',
   'plugin:worlds|get_instance_worlds',
+  'plugin:worlds|get_server_status',
 ]
 
 const AI_CHANGES = [
@@ -153,33 +167,68 @@ const AI_CHANGES = [
   'plugin:install|install_duplicate_instance',
   'plugin:install|install_existing_instance',
   'plugin:install|install_import_instance',
+  'plugin:install|install_job_cancel',
+  'plugin:install|install_job_retry',
   'plugin:instance|instance_add_project_from_path',
   'plugin:instance|instance_add_project_from_version',
+  'plugin:instance|instance_create_group',
+  'plugin:instance|instance_desync_pack',
   'plugin:instance|instance_edit',
+  'plugin:instance|instance_edit_icon',
   'plugin:instance|instance_export_mrpack',
   'plugin:instance|instance_rebuild_synced_options',
   'plugin:instance|instance_remove',
   'plugin:instance|instance_remove_project',
+  'plugin:instance|instance_remove_synced_pack',
   'plugin:instance|instance_repair_managed_modrinth',
   'plugin:instance|instance_run',
+  'plugin:instance|instance_set_global_synced_option',
   'plugin:instance|instance_set_project_locked',
+  'plugin:instance|instance_set_synced_option',
   'plugin:instance|instance_switch_project_version_with_dependencies',
+  'plugin:instance|instance_sync_pack',
   'plugin:instance|instance_toggle_disable_project',
   'plugin:instance|instance_update_managed_modrinth_version',
   'plugin:jre|jre_auto_install_java',
   'plugin:jre|set_java_version',
+  'plugin:logs|logs_delete_logs_by_filename',
+  'plugin:minecraft-skins|equip_skin',
+  'plugin:minecraft-skins|flush_pending_skin_change_for_profile',
+  'plugin:minecraft-skins|remove_custom_skin',
+  'plugin:minecraft-skins|unequip_skin',
   'plugin:mr-auth|modrinth_login',
   'plugin:mr-auth|remove_account',
   'plugin:mr-auth|set_active',
   'plugin:process|process_kill',
+  'plugin:settings|settings_set',
+  'plugin:settings|store_set_cache_limit',
+  'plugin:shortcuts|create_instance_shortcut',
+  'plugin:utils|open_path',
+  'plugin:worlds|add_server_to_instance',
   'plugin:worlds|backup_world',
   'plugin:worlds|delete_world',
+  'plugin:worlds|edit_server_in_instance',
+  'plugin:worlds|remove_server_from_instance',
   'plugin:worlds|rename_world',
   'plugin:worlds|start_join_server',
   'plugin:worlds|start_join_singleplayer_world',
 ]
 
+const AI_ONLINE = [
+  'DELETE /project/{id}/follow',
+  'POST /project/{id}/follow',
+  'collections.create',
+  'collections.delete',
+  'collections.edit',
+  'collections.get',
+  'notifications_v2.getUserNotifications',
+  'users_v2.getCollections',
+  'users_v2.getFollowedProjects',
+]
+
 function checkAi(): void {
+  const online = [...CLIENT_READS, ...CLIENT_CHANGES, ...CLIENT_REQUESTS].find((one) => !AI_ONLINE.includes(one))
+  if (online) throw new Error(`web/ai/commands.ts: "${online}" is not a request to Modrinth the MCP server may use`)
   for (const [name, command] of Object.entries(COMMANDS)) {
     if (![...AI_READS, ...AI_CHANGES].includes(command)) throw new Error(`web/ai/commands.ts: "${command}" is not a command the MCP server may use`)
     if (AI_CHANGES.includes(command) !== name in CHANGES) throw new Error(`web/ai/commands.ts: "${name}" must be in CHANGES when it changes something, and only then`)
@@ -188,6 +237,7 @@ function checkAi(): void {
   for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
     const text = readFileSync(join(folder, name), 'utf8')
     if (name !== 'app.ts' && /\bappCommand\b/.test(text)) throw new Error(`web/ai/${name}: sends a command past the gate, use call or change of the app`)
+    if (name !== 'online.ts' && /\b(?:callClient|requestClient)\b/.test(text)) throw new Error(`web/ai/${name}: sends something with the login of the user past the check in web/ai/online.ts`)
     if (name !== 'commands.ts' && text.includes('plugin:')) throw new Error(`web/ai/${name}: commands of the app belong into web/ai/commands.ts`)
     if (/['"][^'"]*\/modules\/(?!shared\/)/.test(text)) throw new Error(`web/ai/${name}: may import only from web/modules/shared`)
   }

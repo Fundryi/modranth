@@ -1,7 +1,7 @@
 import { quoted, Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { list, listInside } from './files.ts'
+import { list, listInside, OUR_FOLDERS } from './files.ts'
 import { GOES_ON } from './gate.ts'
 import { holdWhile, sharesWithOthers } from './guards.ts'
 import { readInstance, readItems, type AppInstance } from './instances.ts'
@@ -81,7 +81,7 @@ async function lookAt(app: App, instance: AppInstance): Promise<Seen> {
   const shared = SHARED.filter((_, i) => on[i])
   const isShared = (path: string) => shared.some(({ file }) => file === path)
   const top = await list(app, id, '')
-  const folders = top.filter((one) => one.type === 'directory' && !NOT_NEEDED.includes(one.name)).map((one) => one.name)
+  const folders = top.filter((one) => one.type === 'directory' && !NOT_NEEDED.includes(one.name) && !one.name.startsWith(OUR_FOLDERS)).map((one) => one.name)
   const inside = await listInside(app, id, folders.sort((a, b) => Number(FIRST.includes(b)) - Number(FIRST.includes(a)) || a.localeCompare(b)))
   const all = [...top.flatMap((one) => (one.type === 'directory' ? [] : [{ ...one, path: one.name }])), ...inside]
   const own = all.filter(({ path }) => !isShared(path)).sort((a, b) => a.path.localeCompare(b.path))
@@ -176,6 +176,7 @@ export function keepCopies(app: App): Copies {
     const made = await isThere(id)
     if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
     const withoutMemory = await setMemory(id, memory)
+    for (const { name } of await list(app, id, '')) if (name.startsWith(OUR_FOLDERS)) await app.change('removeFile', { instanceId: id, path: name, recursive: true }, GOES_ON.copy).catch(() => {})
     const original = seen || !source ? null : await isThere(source)
     const wanted = seen ?? (original && (await lookAt(app, original)))
     if (!wanted) return withoutMemory

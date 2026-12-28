@@ -2,7 +2,7 @@ import { addingNow } from '../modules/shared/add.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { NEW } from './consent.ts'
-import { listInside, MOST_READ } from './files.ts'
+import { listInside, MOST_READ, OUR_FOLDERS } from './files.ts'
 import { keepGoing } from './going.ts'
 import { GOES_ON } from './gate.ts'
 import { ensureInTime, ensureNotInUse, holdWhile, isAwaited } from './guards.ts'
@@ -84,7 +84,7 @@ export function launcherHands(app: App): Record<string, Hand> {
     for (const file of asked) {
       const at = file.lastIndexOf('/')
       const found = (await candidatesIn(id, at < 0 ? null : file.slice(0, at)).catch(() => [])).find(({ path }) => path === file || path === fileOf(file))
-      if (!found) leftOut.push({ file, why: NOT_THERE })
+      if (!found || file.startsWith(OUR_FOLDERS)) leftOut.push({ file, why: NOT_THERE })
       else if (found.type === 'file') named.add(found.path)
       else if (!folders.includes(found.path)) folders.push(found.path)
     }

@@ -1,8 +1,10 @@
 import type { Item } from '../modules/shared/content.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
+import { withPacks } from './datapacks.ts'
 import { installingIds } from './jobs.ts'
 import { describeLaunch, LAUNCH_SETTINGS } from './launch.ts'
+import { noteOf } from './notes.ts'
 import { hiddenAlready, showArgs } from './private.ts'
 
 interface Link {
@@ -14,6 +16,16 @@ interface Link {
   content_project_id?: string | null
   modpack_project_id?: string | null
   name?: string | null
+}
+
+export type Shared = 'game_options' | 'command_history' | 'multiplayer_servers' | 'creative_hotbars' | 'screenshots' | 'resource_packs'
+
+export interface Sandbox {
+  mode?: string | null
+  allow_network?: boolean | null
+  allow_downloads?: boolean | null
+  allow_documents?: boolean | null
+  extra_paths?: string[] | null
 }
 
 export interface AppInstance {
@@ -34,8 +46,15 @@ export interface AppInstance {
   extra_launch_args?: string[] | null
   custom_env_vars?: Array<[string, string]> | null
   hooks?: Partial<Record<'pre_launch' | 'wrapper' | 'post_exit', string | null>> | null
-  sandbox?: { mode?: string | null } | null
-  synced_options?: Partial<Record<'game_options' | 'resource_packs' | 'data_packs' | 'command_history' | 'creative_hotbars' | 'multiplayer_servers', boolean>> | null
+  sandbox?: Sandbox | null
+  synced_options?: Partial<Record<Shared | 'data_packs', boolean>> | null
+  force_fullscreen?: boolean | null
+  game_resolution?: [number, number] | null
+  update_channel?: string
+  group_ids?: string[]
+  visible_tabs?: Record<string, boolean>
+  icon_path?: string | null
+  icon_config?: object | null
 }
 
 export interface Listed extends Item {
@@ -155,7 +174,10 @@ export async function inspect(app: App, args: Args) {
   const imported = link?.type === 'imported_modpack' ? { name: link.name ?? instance.name, version: link.version_number ?? null, update: null, updateId: null } : null
   return {
     instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, javaPath: javaPath || null, javaArgs: shownArgs && shownArgs.join(' '), ...launch, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null, updateId: pack.update_version?.id ?? null } : imported },
-    mods: items.map(describeMod),
+    mods: await withPacks(app, instance, items, items.map((item) => {
+      const note = noteOf(app, instance.id, item)
+      return { ...describeMod(item), ...(note && { note }) }
+    })),
   }
 }
 

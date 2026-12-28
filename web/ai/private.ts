@@ -10,7 +10,7 @@ interface Memory extends Known {
   shown: Map<string, Set<string>>
 }
 
-const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder', closeGame: 'folder', kept: 'copies' }
+const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder', closeGame: 'folder', kept: 'copies', fullPath: 'path', unzip: 'toPlace' }
 const CHOICES: Record<string, Record<string, string>> = {
   start: { world: 'worlds.folder', server: 'servers.name' },
   backupWorld: { world: 'worlds.folder' },
@@ -21,10 +21,13 @@ const CHOICES: Record<string, Record<string, string>> = {
   deleteWorld: { world: 'worlds.folder' },
   exportPack: { files: 'file' },
   importInstance: { instance: 'launchers.instances' },
+  serverStatus: { server: 'servers.name' },
+  server: { server: 'servers.name' },
+  shortcut: { world: 'worlds.folder', server: 'servers.name' },
 }
 const SAME_PLACE: Record<string, string> = { file: 'file', backup: 'file', world: 'worlds.folder', id: 'id', running: 'id' }
 const PLACES = Object.fromEntries(Object.values(CHOICES).flatMap((fields) => Object.values(fields).map((place) => [place, true])))
-const OF_ACCOUNTS = ['switchAccount', 'signOut']
+const OF_ACCOUNTS = ['switchAccount', 'signOut', 'collection', 'changeCollection', 'skin']
 const GOES_OUT = ['query', 'project', 'version', 'pack', 'minecraft', 'loader', 'loaderVersion']
 const OWN_WORDS = ['file', 'name', 'world', 'server', 'kind', 'id', 'project', 'version']
 const SAYS_WHAT_WAS_ASKED = ['NOT_FOUND', 'BAD_REQUEST', 'EXISTS']
@@ -98,6 +101,15 @@ function realName(app: App, scope: string, asked: string): string {
   if (real.length > 1) throw new Refusal('REFUSED', `More than one thing here is shown as "${asked}", because the private part of the name was replaced. Only the user can choose one.`)
   return real[0] ?? asked
 }
+
+export function noteFile(app: App, id: string, real: string, shown: string): void {
+  if (real === shown) return
+  const { shown: all } = memoryOf(app)
+  const scope = `${id}file\n${shown}`
+  all.set(scope, (all.get(scope) ?? new Set()).add(real))
+}
+
+export const realFile = (app: App, id: string, shown: string): string => realName(app, `${id}file`, shown)
 
 function mapFields(asked: unknown, change: (key: string, text: string) => string, key = ''): unknown {
   if (typeof asked === 'string') return change(key, asked)

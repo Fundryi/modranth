@@ -1,21 +1,17 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage, type Item } from '../../shared/content.ts'
+import { contentPage } from '../../shared/content.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
+import { cleanNote, LONGEST_NOTE, noteKey, NOTES, withNote, type Notes } from '../../shared/notes.ts'
 import { button, cross, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
 
-type Notes = Record<string, Record<string, string>>
-
-const NOTES = 'kept.notes'
-const LONGEST = 200
 const PEN: Shape[] = [['path', { d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4' }]]
 
 const report = { rows: 0, noted: 0 }
 
 const fileOf = (path: string) => path.replace(/\.disabled$/, '')
-const nameOf = (item: Item) => item.project?.id ?? fileOf(item.file_name)
 
 const content: StrategyHooks = {
   ready(api) {
@@ -33,13 +29,10 @@ const content: StrategyHooks = {
       },
     })
 
-    const filter = listFilters(api, page, tagFilter({ noted: () => strings.noted }, (item) => (notes[shown]?.[nameOf(item)] ? ['noted'] : [])))
+    const filter = listFilters(api, page, tagFilter({ noted: () => strings.noted }, (item) => (notes[shown]?.[noteKey(item)] ? ['noted'] : [])))
 
     const keep = (instance: string, name: string, text: string) => {
-      const note = text.replace(/\s+/g, ' ').trim().slice(0, LONGEST)
-      const all = api.stored<Notes>(NOTES) ?? {}
-      const { [name]: _, ...others } = all[instance] ?? {}
-      notes = { ...all, [instance]: note ? { ...others, [name]: note } : others }
+      notes = withNote(api.stored<Notes>(NOTES) ?? {}, instance, name, cleanNote(text))
       api.store(NOTES, notes)
       filter.refresh()
     }
@@ -60,7 +53,7 @@ const content: StrategyHooks = {
           const parent = lines?.length === 2 ? lines[1] : null
           if (!item || !parent) return []
           const file = fileOf(item.id)
-          const name = nameOf(item)
+          const name = noteKey(item)
           const note = String(notes[instance]?.[name] ?? '')
           const open = drafts.has(file)
           return [{ parent, before: null, key: `${file}\n${name}\n${open}\n${note}`, instance, file, name, note, open, title: item.project?.title ?? name }]
@@ -90,7 +83,7 @@ const content: StrategyHooks = {
           api.tooltip(pen, note || strings.write, onUnmount, 'modranth-tip')
           return
         }
-        const input = el(document, 'input', { attrs: { type: 'text', maxlength: String(LONGEST), placeholder: strings.example, 'aria-label': strings.noteOn({ title }), autocomplete: 'off' } })
+        const input = el(document, 'input', { attrs: { type: 'text', maxlength: String(LONGEST_NOTE), placeholder: strings.example, 'aria-label': strings.noteOn({ title }), autocomplete: 'off' } })
         const close = () => {
           drafts.delete(file)
           redraw(file)
@@ -118,6 +111,11 @@ const content: StrategyHooks = {
         element.append(input, button(words.save, save, 'small'), cancel)
         api.tooltip(cancel, words.cancel, onUnmount)
       },
+    })
+    api.onStored(NOTES, () => {
+      notes = api.stored<Notes>(NOTES) ?? {}
+      filter.refresh()
+      rows.refresh()
     })
   },
   snapshot: () => ({ ...report }),

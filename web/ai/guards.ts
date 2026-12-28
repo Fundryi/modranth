@@ -6,7 +6,7 @@ import { sleep, type App } from './app.ts'
 import { installingIds } from './jobs.ts'
 import { isLocked, nameOf, readItems, runningIds, type AppInstance, type Listed } from './instances.ts'
 
-export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfreeze'
+export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfreeze' | 'note' | 'share'
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
@@ -78,10 +78,8 @@ export async function sharingOptions(app: App, instance: AppInstance): Promise<A
 
 export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string | null {
   if (instance.shared_instance?.role === 'member' && SHARED_SOURCES.includes(item.source_kind ?? '')) return 'It belongs to an instance that somebody shares with the user, so it cannot be changed here.'
-  if (item.synced_pack) return 'It is shared with other instances. Only the user can change it, in the app.'
-  if (act === 'on' || act === 'off') return null
+  if (act === 'on' || act === 'off' || act === 'note' || act === 'share') return null
   if (item.fromPack && isLocked(instance)) return 'It belongs to the modpack, which decides its version. Turn it off instead. Or take the instance out of its modpack with manage_instance do=unlink, then try again: all mods stay, but there are no more updates of the modpack.'
-  if (item.locked && act !== 'freeze' && act !== 'unfreeze') return 'Its version is frozen. If you froze it, unfreeze it first. If the user did, only the user can update or remove it. It can be turned off instead.'
   if (act !== 'remove' && (!item.project || !item.version)) return 'It is not from Modrinth, so there is no other version to get.'
   return null
 }

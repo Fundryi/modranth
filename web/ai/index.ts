@@ -7,23 +7,32 @@ import { backHands, putBack } from './back.ts'
 import { bisectHands } from './bisect.ts'
 import { openBridge } from './bridge.ts'
 import { checkHands } from './check.ts'
-import { COMMANDS, refusalOf } from './commands.ts'
+import { collectionHands } from './collections.ts'
+import { CLIENT_CHANGES, CLIENT_READS, CLIENT_REQUESTS, COMMANDS, refusalOf } from './commands.ts'
 import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
 import { keepCopies } from './copies.ts'
 import { featureHands, type Features } from './features.ts'
+import { folderHands } from './folders.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
+import { javaHands } from './javas.ts'
+import { jobHands } from './jobs.ts'
 import { listChanges } from './kept.ts'
 import { ALL_KINDS, isOffAtFirst, nameOfKind, type Kind } from './kinds.ts'
 import { launcherHands } from './launchers.ts'
 import { logHands } from './logs.ts'
 import { openMay } from './may.ts'
 import { modHands } from './mods.ts'
+import { changeNote, readNote } from './notes.ts'
 import { guarded } from './private.ts'
 import { searchHands } from './search.ts'
+import { serverHands } from './server-list.ts'
+import { settingHands } from './settings.ts'
 import { setupHands } from './setup.ts'
+import { skinHands } from './skins.ts'
 import { createAsk } from './ui/ask.ts'
+import { unpackHands } from './unpack.ts'
 import { worldHands } from './worlds.ts'
 
 export interface AiSpec {
@@ -40,7 +49,7 @@ export interface Ai {
   open(): void
 }
 
-export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
+export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS), clientCalls: [...CLIENT_READS, ...CLIENT_CHANGES], clientRequests: [...CLIENT_REQUESTS] }
 
 const DOOR_WAITS_S = 110
 
@@ -63,17 +72,25 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...instanceHands(app),
     ...logHands(app),
     ...gameHands(app),
-    ...modHands(app),
+    ...modHands(app, (instance, item, text, args) => changeNote(app, instance, item, readNote(text), args)),
     ...backHands(app, copies),
     ...searchHands(app),
     ...setupHands(app, copies),
     ...configHands(app),
+    ...folderHands(app),
+    ...jobHands(app),
+    ...javaHands(app),
+    ...serverHands(app),
+    ...settingHands(app),
+    ...unpackHands(app),
     ...worldHands(app),
     ...checkHands(app),
     ...bisectHands(app),
     ...featureHands(app, features),
     ...accountHands(app),
     ...launcherHands(app),
+    ...collectionHands(app),
+    ...skinHands(app),
   }
   const safe = Object.fromEntries(Object.entries(guarded(app, hands)).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)
@@ -96,7 +113,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
       },
       turn: (on) => bridge.turn(on),
       changes: () => listChanges(app),
-      putBack: (instance) => putBack(app, copies, instance),
+      putBack: (instance, last) => putBack(app, copies, instance, last),
       onChange(fn) {
         listeners.add(fn)
         return () => listeners.delete(fn)

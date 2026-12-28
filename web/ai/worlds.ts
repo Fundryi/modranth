@@ -75,11 +75,21 @@ const MOVES = 6
 const MOVE_AGAIN_MS = 1000
 const TIDY_AGAIN_MS = 5000
 
+export function nameServers<T extends { name: string; address?: string }>(all: T[]): string[] {
+  const names = all.map(({ name, address = '' }) => hideText(withoutServer(name, address)))
+  return names.map((name, i) => {
+    const before = names.slice(0, i).filter((other) => other === name).length
+    return before ? `${name} (${before + 1})` : name
+  })
+}
+
 export async function readWorlds(app: App, id: string) {
   const all = await app.call<AppWorld[]>('worlds', { instanceId: id })
+  const servers = all.flatMap(({ type, name, address }) => (type === 'server' && address ? [{ name, address }] : []))
+  const names = nameServers(servers)
   return {
     worlds: all.flatMap(({ type, name, path, last_played }) => (type === 'singleplayer' && path ? [{ name, folder: path, lastPlayed: last_played ?? null }] : [])),
-    servers: all.flatMap(({ type, name, address }) => (type === 'server' && address ? [{ name: hideText(withoutServer(name, address)), address }] : [])),
+    servers: servers.map(({ address }, i) => ({ name: names[i] ?? '', address })),
   }
 }
 

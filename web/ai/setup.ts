@@ -7,11 +7,11 @@ import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { cutName, LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
 import { ensureStill, ownFiles } from './files.ts'
-import { GOES_ON } from './gate.ts'
 import { ensureIdle, ensureInTime, STOPS } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
+import { installJava, readKnownJavas, readMajor, type Java } from './javas.ts'
 import { kindOf, type Everyday } from './kinds.ts'
 import { HOOKS, isSameLaunch, isVariables, LAUNCH_SETTINGS, launchLines, launchNotes, launchOf, launchPatch, placeholder, readHook, readVariables, showLaunch, type LaunchKey, type LaunchSettings, type Variable } from './launch.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
@@ -38,12 +38,6 @@ export interface Settings extends LaunchSettings {
 
 type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string; javaPath: string; javaArgs: string; environment: Variable[] | 'default'; preLaunch: string; wrapper: string; postExit: string }>
 
-interface Java {
-  parsed_version: number
-  version: string
-  path: string
-}
-
 const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack', 'javaPath', 'javaArgs', ...LAUNCH_SETTINGS]
 const JAVA_SETTINGS = ['javaPath', 'javaArgs']
 const ASKED_ALWAYS: string[] = [...JAVA_SETTINGS, ...LAUNCH_SETTINGS]
@@ -53,7 +47,6 @@ const VERSION_SETTINGS = ['minecraft', 'loader', 'loaderVersion']
 const NOT_IN_NAMES = /[\p{Cc}\p{Cs}\u2028-\u202e\u2066-\u2069]/u
 const NEWEST = 'newest'
 const LEAST_MEMORY = 512
-const MOST_UNKNOWN = 8192
 const LONGEST_WAIT_S = 20
 const JAVA_WAIT_MS = 100 * 1000
 const MODPACK = 'Its modpack decides the Minecraft version and the loader. Newer ones come with a newer version of the pack. Or take the instance out of its modpack first, with manage_instance do=unlink: then there are no more updates of the pack.'
@@ -227,12 +220,12 @@ async function findPack(app: App, instance: AppInstance, wanted: string): Promis
   return { id: next.id, from: info.version?.version_number ?? null, to: next.version_number }
 }
 
-async function readMost(app: App): Promise<{ most: number; why: string }> {
-  try {
-    const most = Math.floor((await app.call<number>('computerMemory')) / 1024 / 2)
-    if (most > 0) return { most, why: `It has to be between ${LEAST_MEMORY} and ${most} MiB, half of this computer.` }
-  } catch {}
-  return { most: MOST_UNKNOWN, why: `The app could not say how much memory this computer has, so it has to be between ${LEAST_MEMORY} and ${MOST_UNKNOWN} MiB.` }
+async function lookAtMemory(app: App, memory: number): Promise<{ why?: string; note?: string }> {
+  const computer = Math.floor((await app.call<number>('computerMemory').catch(() => 0)) / 1024)
+  if (memory < LEAST_MEMORY) return { why: `Minecraft does not start with less than ${LEAST_MEMORY} MiB.` }
+  if (!computer) return { note: 'The app could not say how much memory this computer has. If it is less than this, the game does not start.' }
+  if (memory > computer) return { why: `This computer has only ${computer} MiB.` }
+  return memory > computer / 2 ? { note: `${memory} MiB is more than half of the ${computer} MiB of this computer. The system and other programs may get too little, then everything gets slow or the system closes the game.` } : {}
 }
 
 function readJavaPath(app: App, wanted: string): string | null {
@@ -241,7 +234,7 @@ function readJavaPath(app: App, wanted: string): string | null {
   return app.api().facts.os === 'windows' ? wanted.replace(/(^|[\\/])java\.exe$/i, '$1javaw.exe') : wanted
 }
 
-async function readJavaArgs(app: App, { id }: AppInstance, wanted: string, now: string[] | null): Promise<string[] | null> {
+export async function readJavaArgs(app: App, { id }: AppInstance, wanted: string, now: string[] | null): Promise<string[] | null> {
   if (wanted.trim() === OF_THE_APP) return null
   const all = wanted.split(/\s+/).filter(Boolean)
   if (!all.some((arg) => REPLACED.test(arg))) return all
@@ -255,7 +248,7 @@ async function readJavaArgs(app: App, { id }: AppInstance, wanted: string, now: 
   })
 }
 
-const javaLines = ({ javaPath, javaArgs }: Partial<Settings>): string[] => [
+export const javaLines = ({ javaPath, javaArgs }: Partial<Settings>): string[] => [
   ...(javaPath !== undefined ? [strings.javaPath({ value: javaPath ?? strings.javaDefault })] : []),
   ...(javaArgs !== undefined ? [strings.javaArgs({ value: javaArgs ? javaArgs.join(' ') || strings.javaNone : strings.javaDefault })] : []),
 ]
@@ -282,6 +275,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
   const changes: Array<{ what: string; from: unknown; to: unknown; version?: string }> = []
   const blocked: Blocked[] = []
   let mods: Awaited<ReturnType<typeof modsFor>> | undefined
+  const memoryNotes: string[] = []
   if (wanted.name !== undefined && wanted.name !== now.name) {
     const isTaken = (await app.call<AppInstance[]>('instances')).some(({ id, name }) => id !== instance.id && name.trim().toLowerCase() === wanted.name?.toLowerCase())
     if (isTaken) blocked.push({ name: 'name', why: `There is an instance with the name "${wanted.name}" already.` })
@@ -291,11 +285,12 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
     }
   }
   if (wanted.memory !== undefined && wanted.memory !== null) {
-    const { most, why } = await readMost(app)
+    const { why, note } = await lookAtMemory(app, wanted.memory)
     const from = now.memory ?? (await app.call<{ memory?: { maximum: number } }>('settings')).memory?.maximum ?? null
-    if (wanted.memory < LEAST_MEMORY || wanted.memory > most) blocked.push({ name: 'memory', why })
+    if (why) blocked.push({ name: 'memory', why })
     else if (wanted.memory !== from) {
       next.memory = wanted.memory
+      if (note) memoryNotes.push(note)
       changes.push({ what: 'memory', from, to: wanted.memory })
     }
   }
@@ -351,7 +346,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
     })
   }
   Object.assign(next, launch)
-  const notes = await launchNotes(app, instance, launch, repaired)
+  const notes = [...memoryNotes, ...(await launchNotes(app, instance, launch, repaired))]
   if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion) {
     try {
       if (instance.shared_instance?.role === 'member') throw new Refusal('REFUSED', SHARED)
@@ -395,14 +390,15 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
     return copying ? stillCopying(copying) : app.alone(id, () => work(true))
   }
 
-  const readMemory = async ({ memory }: Args): Promise<number | null> => {
+  const readMemory = async ({ memory }: Args): Promise<{ amount: number; note?: string } | null> => {
     if (memory === undefined || memory === null) return null
-    const { most, why } = await readMost(app)
-    if (typeof memory !== 'number' || !Number.isSafeInteger(memory) || memory < LEAST_MEMORY || memory > most) throw new Refusal('BAD_REQUEST', `"memory" is a whole number of MiB. ${why}`)
-    return memory
+    if (typeof memory !== 'number' || !Number.isSafeInteger(memory)) throw new Refusal('BAD_REQUEST', '"memory" is a whole number of MiB.')
+    const { why, note } = await lookAtMemory(app, memory)
+    if (why) throw new Refusal('BAD_REQUEST', why)
+    return { amount: memory, ...(note && { note }) }
   }
 
-  const makeNew = async (args: Args, name: string, work: () => Promise<Job>, memory: number | null = null, isOwn = () => true) => {
+  const makeNew = async (args: Args, name: string, work: () => Promise<Job>, memory: Awaited<ReturnType<typeof readMemory>> = null, isOwn = () => true) => {
     await ensureNew(name)
     await app.consent.allow(['new'], { id: NEW, name: 'new instances' }, args)
     return app.alone(NEW, async () => {
@@ -414,17 +410,9 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (!id) throw new Refusal('APP_ERROR', 'The app did not say which instance it made. Look for it in the list.')
       if (isOwn()) app.consent.own(id)
       noteBegun(id, job)
-      if (memory) copies.giveMemory(id, name, job, memory)
-      return { id, name, state: stateOf(job).state }
+      if (memory) copies.giveMemory(id, name, job, memory.amount)
+      return { id, name, state: stateOf(job).state, ...(memory?.note && { notes: [memory.note] }) }
     })
-  }
-
-  const loadJava = async (major: number, args: Args) => {
-    const path = await app.change<string>('installJava', { javaVersion: major }, args)
-    const java = await app.call<Java>('readJava', { path })
-    if (java.parsed_version !== major) throw new Refusal('APP_ERROR', `The app loaded Java ${java.version}, but Java ${major} is needed.`)
-    await app.change('useJava', { javaVersion: java }, GOES_ON.java)
-    app.api().refreshQuery(['system', 'java-versions'])
   }
 
   const jobNow = async (id: string): Promise<JobState> => {
@@ -471,9 +459,9 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         app.consent.check(['new'], source)
         await ensureIdle(app, source)
         await ensureNotSearching(app, source)
-        return copies.begin(await readInstance(app, args), name, memory, args)
+        return copies.begin(await readInstance(app, args), name, memory?.amount ?? null, args)
       }), null, () => app.consent.isAllowed(source.id))
-      return { ...answer, state: 'working' }
+      return { ...answer, state: 'working', ...(memory?.note && { notes: [memory.note] }) }
     },
     async job(args) {
       const id = textOf(args, 'id')
@@ -611,20 +599,21 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
     },
     async java(args) {
       const instance = await readInstance(app, args)
-      const needs = await app.call<number>('neededJava', { instanceId: instance.id })
+      const isAsked = args.major !== undefined && args.major !== null
+      const needs = isAsked ? readMajor(args.major) : await app.call<number>('neededJava', { instanceId: instance.id })
       const look = async () => {
-        const java = await app.call<Java | null>('java', { instanceId: instance.id })
+        const java = isAsked ? ((await readKnownJavas(app))[needs] ?? null) : await app.call<Java | null>('java', { instanceId: instance.id })
         const works = !!java && (await app.call<boolean>('testJava', { path: java.path, majorVersion: java.parsed_version }))
         return { needs, have: works ? java.version : null, installed: works && java.parsed_version === needs }
       }
       const now = await look()
       if (now.installed || args.install !== true) return now
-      if (instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. manage_instance do=edit java_path=default takes the Java of the app, the app asks the user.`)
+      if (!isAsked && instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. manage_instance do=edit java_path=default takes the Java of the app, the app asks the user.`)
       if (STOPS.includes(refusalOf(failedJavas.get(needs)).code)) failedJavas.delete(needs)
       if (!javas.has(needs)) {
         await app.consent.allow(['instance'], instance, args)
         ensureInTime(args)
-        if (!javas.has(needs) && !failedJavas.has(needs)) javas.set(needs, loadJava(needs, args).catch((e) => void failedJavas.set(needs, e)).finally(() => javas.delete(needs)))
+        if (!javas.has(needs) && !failedJavas.has(needs)) javas.set(needs, installJava(app, needs, args).catch((e) => void failedJavas.set(needs, e)).finally(() => javas.delete(needs)))
       }
       if (!(await whileAwaited(app, args, javas.get(needs) ?? Promise.resolve(), JAVA_WAIT_MS))) return { ...now, loading: true }
       const failed = failedJavas.get(needs)
