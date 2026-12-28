@@ -826,17 +826,21 @@ fn shortcut(call: &Call) -> Result<Answer, Trouble> {
     if let Some(place) = world.or(server) {
         name = format!("{name} - {place}");
     }
+    let place = desktop::free_place(&name)?;
     let mut with = json!({
         "id": instance["id"],
-        "path": desktop::free_place(&name)?,
+        "path": place,
         "world": world,
         "server": server,
     });
     drop_empty(&mut with);
     let made = call.ask_with_consent("shortcut", with)?;
+    let without = desktop::why_without_modranth(&place).map(|why| {
+        format!("It starts the app without Modranth, because {why}. Tell the user: open the app from the menu of the system instead, and start the instance there.")
+    });
     Ok(Answer {
         say: format!("{} is on the desktop.", quoted(text(&made, "made"))),
-        data: json!({}),
+        data: json!({"next": without}),
     })
 }
 
