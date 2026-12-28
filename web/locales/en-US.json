@@ -242,7 +242,7 @@
   "ai.javaText": "This decides which program runs on this computer when you start the game, and how. Allow it only if you know what it does. \"Put back\" brings the old setting back.",
   "ai.leftOut": "Not put back in {name}: {what}{more, plural, =0 {} other { and # more}}.",
   "ai.may": "What an AI may do",
-  "ai.mayText": "Choose for each thing: always allow, ask first or never. \"Ask\" is how it was until now.",
+  "ai.mayText": "Choose for each thing: always allow, ask first or never.",
   "ai.never": "Never",
   "ai.neverStays": "What is set to Never stays off.",
   "ai.newFolder": "New folder: {folder}",

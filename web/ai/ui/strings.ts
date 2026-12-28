@@ -30,7 +30,7 @@ export const strings = defineTexts('ai', {
   skip: 'Skip the permission question',
   skipText: 'An AI then never asks you, not even before it deletes an instance, uses your accounts or changes what runs when you press Play. What is set to Never stays off.',
   may: 'What an AI may do',
-  mayText: 'Choose for each thing: always allow, ask first or never. "Ask" is how it was until now.',
+  mayText: 'Choose for each thing: always allow, ask first or never.',
   backToDefault: 'Back to default',
   everyday: 'Everyday things',
   risky: 'Risky things',
