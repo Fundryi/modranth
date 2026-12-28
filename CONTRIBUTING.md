@@ -119,7 +119,7 @@ You need [Rust](https://rustup.rs) (stable, 1.88 or newer), [Node.js](https://no
 scripts/package-windows.ps1
 ```
 
-**Linux.** An x64 system with `gcc`, `curl` and `python3`. The first run loads zig and cargo-zigbuild into `target/`, so that the program also starts on older systems. In WSL, install Node.js inside Linux; the one from Windows does not work there.
+**Linux.** An x64 system with `gcc`, `curl` and `python3`. The first run loads zig and cargo-zigbuild into `~/.cache/modranth-build`, so that the program also starts on older systems. In WSL, install Node.js inside Linux; the one from Windows does not work there.
 
 ```sh
 scripts/package-linux.sh

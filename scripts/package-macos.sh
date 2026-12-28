@@ -26,7 +26,7 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
 build() {
     local package=$1 file=$2 out=$3 flags target
-    printf -v flags '%s\x1f%s' "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth"
+    printf -v flags '%s\x1f%s\x1f%s' "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth" "--remap-path-prefix=$target_dir=target"
     for target in aarch64-apple-darwin x86_64-apple-darwin; do
         CARGO_ENCODED_RUSTFLAGS=$flags cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$package"
     done
@@ -97,7 +97,7 @@ archive=$root/release/modranth-macos.zip
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 build modranth-cli modranth "$file"
-for private in "$root" "$HOME" "$cargo_home"; do
+for private in "$root" "$HOME" "$cargo_home" "$target_dir"; do
     if grep -qaF -- "$private" "$file"; then
         echo "$file contains a local path" >&2
         exit 1

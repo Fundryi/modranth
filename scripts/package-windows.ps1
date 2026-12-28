@@ -3,6 +3,7 @@ param([string]$TargetDir = 'target\package')
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
+$TargetDir = [IO.Path]::GetFullPath($TargetDir, $root)
 $target = 'x86_64-pc-windows-msvc'
 $hooks = [ordered]@{ 'hook' = $target; 'hook-arm64' = 'aarch64-pc-windows-msvc' }
 
@@ -22,12 +23,11 @@ foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
     if (Test-Path "env:$name") { throw "$name is set. It builds a test version. Remove the variable and run this again." }
 }
 
-$oldFlags = $env:RUSTFLAGS
-$oldParts = $env:MODRANTH_PARTS
+$oldFlags, $oldParts = $env:RUSTFLAGS, $env:MODRANTH_PARTS
 Push-Location $root
 try {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
-    $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth -C link-arg=/Brepro"
+    $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth --remap-path-prefix=$TargetDir=target -C link-arg=/Brepro"
     foreach ($system in $hooks.Values) {
         if (-not (Test-Path -LiteralPath (rustc --print target-libdir --target $system))) {
             rustup target add $system
@@ -37,12 +37,13 @@ try {
         Assert-Success "hook build for $system"
     }
 
-    if (-not (Test-Path -LiteralPath 'web\node_modules')) {
-        npm ci --prefix web
-        Assert-Success 'npm ci'
+    $bundle = $env:MODRANTH_BUNDLE
+    if (-not $bundle) {
+        if (-not (Test-Path -LiteralPath 'web\node_modules')) { npm ci --prefix web; Assert-Success 'npm ci' }
+        npm run build --prefix web
+        Assert-Success 'web build'
+        $bundle = 'web\dist\modranth.js'
     }
-    npm run build --prefix web
-    Assert-Success 'web build'
 
     $metadata = cargo metadata --format-version 1 --locked --filter-platform $target | ConvertFrom-Json
     Assert-Success 'cargo metadata'
@@ -82,21 +83,20 @@ try {
             [void]$notices.AppendLine($text).AppendLine()
         }
     }
-    $fontText = [IO.File]::ReadAllText("$root\crates\cli\src\window\ui\fonts\OFL.txt").Trim()
-    [void]$notices.AppendLine(('=' * 72)).AppendLine('Schibsted Grotesk (OFL-1.1)').AppendLine('https://github.com/schibsted/schibsted-grotesk').AppendLine().AppendLine($fontText).AppendLine()
+    [void]$notices.AppendLine(('=' * 72)).AppendLine('Schibsted Grotesk (OFL-1.1)').AppendLine('https://github.com/schibsted/schibsted-grotesk').AppendLine().AppendLine([IO.File]::ReadAllText("$root\crates\cli\src\window\ui\fonts\OFL.txt").Trim()).AppendLine()
     foreach ($id in $standardTexts.Keys) {
         [void]$notices.AppendLine(('=' * 72)).AppendLine($id).AppendLine().AppendLine([IO.File]::ReadAllText($standardTexts[$id]).Trim()).AppendLine()
     }
     [void]$notices.AppendLine('The licences of the Rust standard library follow as HTML.')
-    $rustNotices = Join-Path $rustTexts 'COPYRIGHT-library.html'
 
-    $parts = [IO.Path]::GetFullPath((Join-Path $TargetDir 'parts'), $root)
+    $parts = Join-Path $TargetDir 'parts'
     [void](New-Item -ItemType Directory -Force -Path $parts)
     foreach ($name in $hooks.Keys) {
         Copy-Item -LiteralPath (Join-Path $TargetDir "$($hooks[$name])\release\hook_windows.dll") -Destination (Join-Path $parts $name)
     }
-    Copy-Item -LiteralPath 'web\dist\modranth.js' -Destination $parts
-    $texts = @([IO.File]::ReadAllText("$root\LICENSE"), [IO.File]::ReadAllText("$root\NOTICE"), $notices.ToString(), [IO.File]::ReadAllText($rustNotices))
+    Copy-Item -LiteralPath $bundle -Destination (Join-Path $parts 'modranth.js')
+    Get-ChildItem -LiteralPath $parts | ForEach-Object { $_.LastWriteTime = Get-Date }
+    $texts = @([IO.File]::ReadAllText("$root\LICENSE"), [IO.File]::ReadAllText("$root\NOTICE"), $notices.ToString(), [IO.File]::ReadAllText("$rustTexts\COPYRIGHT-library.html"))
     [IO.File]::WriteAllText((Join-Path $parts 'LICENSES.txt'), ($texts -join "`n`n"))
     $env:MODRANTH_PARTS = $parts
     cargo build --release --locked --target $target --target-dir $TargetDir -p modranth-cli
@@ -107,7 +107,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $TargetDir "$target\release\modranth.exe") -Destination $file
 
     $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($file))
-    foreach ($private in @($root, $env:USERPROFILE, $cargoHome)) {
+    foreach ($private in @($root, $env:USERPROFILE, $cargoHome, $TargetDir)) {
         foreach ($form in @($private, $private.Replace('\', '/'))) {
             if ($text.IndexOf($form, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$file contains a local path" }
         }
@@ -115,7 +115,6 @@ try {
     Get-Item -LiteralPath $file | Select-Object Name, Length
 }
 finally {
-    $env:RUSTFLAGS = $oldFlags
-    $env:MODRANTH_PARTS = $oldParts
+    $env:RUSTFLAGS, $env:MODRANTH_PARTS = $oldFlags, $oldParts
     Pop-Location
 }
