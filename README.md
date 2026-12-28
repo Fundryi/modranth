@@ -267,7 +267,17 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 **On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, or the app has another version, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
-**What it changes in your instances.** Nothing by itself. These features change something, only after you click, and only what their line under [Features](#features) says: **Version check for mods**, **Go back after an update**, **Check before you play**, **Libraries nobody needs**, **Find the mod that crashes**, **Turn off and remove in Discover**, **Compare two instances**, **Add a whole collection**, **Unfreeze with one click** and **Playtime and favorites in the library**. The version check turns on only what the update window marks "Turns on". If you use the switch there for all of them, the window remembers that for the next update.
+**What it changes in your instances.** Nothing by itself. These features change something, and only after you click:
+
+- **Version check for mods** turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update.
+- **Go back after an update** brings the old versions back.
+- **Check before you play** fixes a problem it found, for example by turning a mod on or off.
+- **Libraries nobody needs** turns off or deletes the libraries you pick.
+- **Find the mod that crashes** turns mods off and on again while you search, and at the end you put everything back.
+- **Turn off and remove in Discover** turns off or removes that one project.
+- **Compare two instances** and **Add a whole collection** add the projects you choose and what they need.
+- **Unfreeze with one click** unfreezes that one project.
+- **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
 If you switch on the [MCP server](#mcp-server-let-an-ai-help), an AI program can start your game, change your mods, settings files and instances, and make new instances, after you said yes in the app. It can also switch features of Modranth on and off, after a question of its own.
 
