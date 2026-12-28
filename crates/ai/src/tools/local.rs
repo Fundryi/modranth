@@ -1,5 +1,6 @@
 use std::ffi::OsStr;
 use std::fs::{self, File};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -145,7 +146,7 @@ fn kept(call: &Call) -> PathBuf {
 }
 
 fn keep(call: &Call, file: &Path, folders: &mut Vec<PathBuf>) -> Result<String, String> {
-    let say = |error: std::io::Error| error.kind().to_string();
+    let say = |error: io::Error| error.kind().to_string();
     let size = fs::symlink_metadata(file)
         .ok()
         .filter(fs::Metadata::is_file)
@@ -156,8 +157,8 @@ fn keep(call: &Call, file: &Path, folders: &mut Vec<PathBuf>) -> Result<String, 
     fs::create_dir_all(&folder).map_err(say)?;
     folders.push(folder.clone());
     let copy = folder.join(name);
-    fs::copy(file, &copy).map_err(say)?;
-    let copied = File::open(&copy).map_err(say)?;
+    let mut copied = File::create_new(&copy).map_err(say)?;
+    io::copy(&mut File::open(file).map_err(say)?, &mut copied).map_err(say)?;
     if copied.metadata().map_err(say)?.len() != size {
         return Err("the copy is not complete".to_owned());
     }
