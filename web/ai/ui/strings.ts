@@ -5,7 +5,7 @@ export const strings = defineTexts('ai', {
   find: 'Your AI can fix crashes, set up instances and change mods and settings.',
   words: 'ai helper crash crashes log claude codex cursor copilot chatgpt opencode mcp agent assistant permission permissions allow ask never',
   use: 'Turn on the MCP server',
-  useText: 'Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs, settings files and the names of your worlds and servers. Of your accounts they see only the names, never a password or login key. What they read may go to the company behind them. Searches and the mods they check go to Modrinth.',
+  useText: 'Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs, settings files and the names of your worlds and servers. Of your accounts they see the names, skins, collections, follows and news, never a password or login key. What they read may go to the company behind them. Searches and the mods they check go to Modrinth.',
   notChanged: 'This could not be changed.',
   notRunning: 'The MCP server could not start: {why}. Turn it on to try again.',
   connect: 'Connect your AI',

@@ -303,7 +303,7 @@
   "ai.unpackReplaces": "{count, plural, one {Replaces # file} other {Replaces # files}}: {names}",
   "ai.unpackText": "A zip can overwrite many files at once and bring programs with it. Allow it only if you asked for this and trust the file.",
   "ai.use": "Turn on the MCP server",
-  "ai.useText": "Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs, settings files and the names of your worlds and servers. Of your accounts they see only the names, never a password or login key. What they read may go to the company behind them. Searches and the mods they check go to Modrinth.",
+  "ai.useText": "Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs, settings files and the names of your worlds and servers. Of your accounts they see the names, skins, collections, follows and news, never a password or login key. What they read may go to the company behind them. Searches and the mods they check go to Modrinth.",
   "ai.variable": "Set: {value}",
   "ai.variableGone": "Removed: {value}",
   "ai.variables": "Environment variables: {value}",
