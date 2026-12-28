@@ -5,9 +5,8 @@ if [ $# -gt 1 ] || [ "${1:-}" = --help ]; then
     echo 'Usage: scripts/package-linux.sh [cargo target folder]
   MODRANTH_ARCH=arm64      build for ARM instead of x64 (needs rustup target add aarch64-unknown-linux-gnu)
   MODRANTH_BUNDLE=<file>   take this modranth.js instead of building web/ (needs node and npm)
-  MODRANTH_PROGRAM=<file>  build nothing and pack this program
-The first run loads zig and cargo-zigbuild into the target folder. With them the program also starts on
-older systems.'
+The first run loads zig and cargo-zigbuild into ~/.cache/modranth-build. With them the program also starts
+on older systems.'
     exit 2
 fi
 for name in MODRANTH_TEST_RELEASES MODRANTH_TEST_VERSION; do
@@ -31,6 +30,7 @@ esac
 asset=modranth-linux-$arch
 built_for=2.28
 oldest_app_system=2.39
+tools=${XDG_CACHE_HOME:-$HOME/.cache}/modranth-build
 packages=https://files.pythonhosted.org/packages
 zig=59/e3/2a34676370a11c36b7cd04ffb2439c1089c0530cf4b01408c77cf7f8d9c3/ziglang-0.17.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.musllinux_1_1_x86_64.whl
 zig_sha256=ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54
@@ -68,33 +68,32 @@ pack() {
     ls -l "$archive"
 }
 
-if [ -n "${MODRANTH_PROGRAM:-}" ]; then
-    pack "$MODRANTH_PROGRAM"
-    exit
-fi
-
 if [ "$(uname -m)" != x86_64 ]; then
     echo 'Run this on an x64 system. MODRANTH_ARCH=arm64 builds for ARM there.' >&2
     exit 1
 fi
 
 load() {
-    local path=$1 sha256=$2 folder=$target_dir/tools/$2
+    local path=$1 sha256=$2 folder=$tools/$2
     if [ ! -d "$folder" ]; then
-        mkdir -p "$target_dir/tools"
-        curl --fail --silent --show-error --location --output "$folder.whl" "$packages/$path"
+        curl --fail --silent --show-error --location --connect-timeout 20 --max-time 300 --retry 2 --output "$folder.whl" "$packages/$path"
         echo "$sha256  $folder.whl" | sha256sum --check --quiet
+        rm -rf "$folder.new"
         python3 -m zipfile -e "$folder.whl" "$folder.new"
         rm "$folder.whl"
         mv "$folder.new" "$folder"
     fi
 }
 
+mkdir -p "$tools"
+exec 9> "$tools/lock"
+flock 9
 load "$zig" "$zig_sha256"
 load "$zigbuild" "$zigbuild_sha256"
-export CARGO_ZIGBUILD_ZIG_PATH=$target_dir/tools/$zig_sha256/ziglang/zig
-cargo_zigbuild=$(find "$target_dir/tools/$zigbuild_sha256" -type f -name cargo-zigbuild)
+export CARGO_ZIGBUILD_ZIG_PATH=$tools/$zig_sha256/ziglang/zig
+cargo_zigbuild=$(find "$tools/$zigbuild_sha256" -type f -name cargo-zigbuild)
 chmod +x "$CARGO_ZIGBUILD_ZIG_PATH" "$cargo_zigbuild"
+exec 9>&-
 
 build() {
     local flags
