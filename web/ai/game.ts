@@ -127,7 +127,7 @@ export function gameHands(app: App): Record<string, Hand> {
         return ready
       })
       if (!instance) return { started: true }
-      await app.consent.allow(instance, args)
+      await app.consent.allow(['play'], instance, args)
       const begun = await app.alone(id, async () => {
         if (isOnItsWay(id, args)) return null
         return app.alone(OPTIONS_QUEUE, async () => {
@@ -187,7 +187,7 @@ export function gameHands(app: App): Record<string, Hand> {
       if (!uuid || (!isIn(running) && running.length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so it is not closed without the user. ${CLOSES_IT}`)
       if (!running.length) return { stopped: true }
       if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in ${quoted(name)}, so it is not closed without the user. ${CLOSES_IT}`)
-      await app.consent.allow({ id, name }, args)
+      await app.consent.allow(['play'], { id, name }, args)
       return app.alone(id, async () => {
         if (await isOpen()) await app.change('kill', { uuid }, args)
         for (let i = 0; await isOpen(); i++) {

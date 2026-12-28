@@ -159,7 +159,7 @@ export const bisectHands = (app: App): Record<string, Hand> => ({
     }
     const { instance, search: before } = await app.alone(id, look)
     if (act === 'status') return app.alone(id, () => status(app, instance, storedSearch(app, id)))
-    await app.consent.allow(instance, args)
+    await app.consent.allow(['content'], instance, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {

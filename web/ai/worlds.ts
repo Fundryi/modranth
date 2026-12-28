@@ -278,6 +278,7 @@ export function worldHands(app: App): Record<string, Hand> {
     const isStill = async (backup: Backup) => !app.starting.has(id) && !(await runningIds(app)).has(id) && (await lookAt(await readInstance(app, args), world)).state === backup.state
     const known = backups.get(key)
     if (known) {
+      await app.consent.allow(['worlds'], await readInstance(app, args), args)
       const answer = await finish(known)
       if (await isStill(known)) return answer
       forget(key, known)
@@ -288,7 +289,7 @@ export function worldHands(app: App): Record<string, Hand> {
       await ensureClosed(app, instance)
       return { instance, seen }
     }
-    if (!backups.has(key)) await app.consent.allow((await app.alone(id, look)).instance, args)
+    await app.consent.allow(['worlds'], backups.has(key) ? await readInstance(app, args) : (await app.alone(id, look)).instance, args)
     const backup = await app.alone(id, async () => {
       const other = backups.get(key)
       if (other && (!other.isOver || (await isStill(other)))) return other
@@ -386,6 +387,7 @@ export function worldHands(app: App): Record<string, Hand> {
       if (before && !(await readTaken(id))?.includes(world)) return before
       const seen = await lookAt(instance, world)
       ensureWhole(world, seen)
+      app.consent.ensureMay(['worlds'], args)
       if (!isApplied) return { applied: false, name: seen.name, lastPlayed: seen.lastPlayed, megabytes: megabytes(seen.bytes) }
       const { key, backup, made } = await save(args)
       return app.alone(id, async () => {
@@ -427,7 +429,7 @@ export function worldHands(app: App): Record<string, Hand> {
       }
       const { instance, from } = await app.alone(id, look)
       if (from === name) return { renamed: true, from }
-      await app.consent.allow(instance, args)
+      await app.consent.allow(['worlds'], instance, args)
       return app.alone(id, async () => {
         ensureInTime(args)
         const now = await look()
@@ -441,13 +443,14 @@ export function worldHands(app: App): Record<string, Hand> {
       const stillGoing = `The app is still unpacking the backup ${quoted(textOf(args, 'backup'))}. Call again, it goes on.`
       if (args.apply !== true) {
         const { file, size } = await findBackup(args)
+        app.consent.ensureMay(['worlds'], args)
         const world = freeName(plainName(worldIn(file)), (await readTaken(id)) ?? [])
         return { applied: false, world, ...(!(await fitsMemory(app, size)) && { notes: [`This backup has ${megabytes(size)} MB, more than half of the memory of this computer, and the app loads it whole. The app may get slow or crash. Nothing is lost then, because the backup stays.`] }) }
       }
       if (!restoring.find(key)) {
         const { instance } = await findBackup(args)
         await ensureIdle(app, instance)
-        await app.consent.allow(instance, args)
+        await app.consent.allow(['worlds'], instance, args)
         if (!restoring.find(key)) {
           restoring.begin(key, '', () => app.alone(id, async () => {
             ensureInTime(args)

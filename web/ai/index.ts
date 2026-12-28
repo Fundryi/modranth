@@ -2,7 +2,7 @@ import type { ModuleManifest, ReadyApi } from '../loader/src/api.ts'
 import type { Store } from '../loader/src/settings.ts'
 import { accountHands } from './accounts.ts'
 import type { AiHelper, Hand } from './api.ts'
-import { connectApp, keep, MODULE, readStored } from './app.ts'
+import { connectApp, MODULE } from './app.ts'
 import { backHands, putBack } from './back.ts'
 import { bisectHands } from './bisect.ts'
 import { openBridge } from './bridge.ts'
@@ -15,8 +15,10 @@ import { featureHands, type Features } from './features.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
+import { ALL_KINDS, nameOfKind } from './kinds.ts'
 import { launcherHands } from './launchers.ts'
 import { logHands } from './logs.ts'
+import { openMay } from './may.ts'
 import { modHands } from './mods.ts'
 import { guarded } from './private.ts'
 import { searchHands } from './search.ts'
@@ -40,7 +42,6 @@ export interface Ai {
 
 export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS) }
 
-const ASKS = 'asks'
 const DOOR_WAITS_S = 110
 
 export function startAi({ win, facts, versions, store, features, api }: AiSpec): Ai | null {
@@ -48,11 +49,15 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const told = () => {
     for (const fn of listeners) fn()
   }
-  const asks = () => readStored<boolean>(store, MODULE, ASKS) !== false
-  const app = connectApp(win, store, createConsent(createAsk(win), asks), api, told, () => !!bridge?.on)
+  const may = openMay(store, () => {
+    consent.follow()
+    told()
+  })
+  const consent = createConsent(createAsk(win, may), may)
+  const app = connectApp(win, store, consent, api, told, () => !!bridge?.on)
   const copies = keepCopies(app)
   const hands: Record<string, Hand> = {
-    hello: async () => ({ ...versions, asks: asks(), running: [...(await runningIds(app))] }),
+    hello: async () => ({ ...versions, asks: ALL_KINDS.some((kind) => may.of(kind) === 'ask'), never: ALL_KINDS.filter((kind) => may.of(kind) === 'never').map(nameOfKind), running: [...(await runningIds(app))] }),
     ...instanceHands(app),
     ...logHands(app),
     ...gameHands(app),
@@ -82,18 +87,12 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
       get on() {
         return bridge.on
       },
-      get asks() {
-        return asks()
-      },
+      may,
       program: bridge.program,
       get problem() {
         return bridge.problem
       },
       turn: (on) => bridge.turn(on),
-      setAsks(on) {
-        keep(store, MODULE, ASKS, on ? null : false)
-        told()
-      },
       changes: () => listChanges(app),
       putBack: (instance) => putBack(app, copies, instance),
       onChange(fn) {

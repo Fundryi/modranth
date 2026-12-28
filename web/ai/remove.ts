@@ -77,6 +77,7 @@ export function removeHands(app: App): Record<string, Hand> {
       if (known) return finish(id, known, args)
       for (;;) {
         const { names, lastPlayed, once } = await look(args)
+        app.consent.ensureMay(['deleteInstance'], args)
         if (args.apply !== true) return { name: once.name, worlds: names, lastPlayed }
         await app.consent.allowOnce(once, args)
         const begun = await app.alone(id, async () => {

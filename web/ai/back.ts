@@ -11,6 +11,7 @@ import { ensureClosed, ensureIdle, ensureInTime, holdMods, listNames, lockedWhy,
 import { changeFrozen, FROZEN, isFrozenByUs, isLockedIn, readFrozen } from './freeze.ts'
 import { fileOf, nameOf, packVersion, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
 import { findJob, installingIds, untilDone, type Job } from './jobs.ts'
+import { isEveryday, type Kind } from './kinds.ts'
 import { LAUNCH_SETTINGS, showLaunch, type Variable } from './launch.ts'
 import { adopt, asMod, entriesOf, forget, isReturn, isSameContent, locate, mark, markOf, OPTION, OPTIONS_NOTE, settle, settleValue, stateOf, stateOfValue, USERS, valuesOf, write, writeValues, type Entry, type Mod, type Value } from './kept.ts'
 import { carryOut, show, type Change } from './mods.ts'
@@ -142,7 +143,15 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
 }
 
 const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION, javaPath: 'Java path', javaArgs: 'Start arguments', link: 'Link to the modpack', environment: 'Environment variables', preLaunch: 'Command before the start', wrapper: 'Command that starts the game', postExit: 'Command after the game' }
+const SETTING_KINDS: Record<keyof Settings, Kind> = { name: 'instance', memory: 'instance', version: 'instance', link: 'instance', javaPath: 'java', javaArgs: 'java', environment: 'environment', preLaunch: 'hooks', wrapper: 'hooks', postExit: 'hooks' }
 const isSetting = (key: string): key is keyof Settings => Object.hasOwn(NAMES, key)
+
+function kindOfKey(key: string): Kind {
+  if (isSetting(key)) return SETTING_KINDS[key]
+  if (key === 'pack') return 'instance'
+  if (key.startsWith(WORLD)) return 'worlds'
+  return key.startsWith(FROZEN) || key.startsWith(PACK) ? 'content' : 'files'
+}
 
 const linkWaiting = (app: App, { id, link }: AppInstance): AppInstance['link'] => (link ? null : (valuesOf(app, id).link?.was as AppInstance['link']))
 
@@ -243,10 +252,10 @@ function endOfSearch(app: App, id: string, items: Listed[]): Back<Change> {
   return { steps: [{ do: 'edit', name: 'bisect_crash', file: null, from: null, to: null, because: `The search ends.${on.length ? ` On again: ${listNames(on)}.` : ''}` }], blocked: [], users: [] }
 }
 
-async function planBack(app: App, copies: Copies, instance: AppInstance): Promise<{ changes: Change[]; blocked: Blocked[]; users: Blocked[]; rest: Entry[] | null }> {
+async function planBack(app: App, copies: Copies, instance: AppInstance): Promise<{ changes: Change[]; kinds: Kind[]; blocked: Blocked[]; users: Blocked[]; rest: Entry[] | null }> {
   const items = await readItems(app, instance)
   const search = endOfSearch(app, instance.id, items)
-  if (search.blocked.length) return { changes: [], blocked: search.blocked, users: [], rest: null }
+  if (search.blocked.length) return { changes: [], kinds: [], blocked: search.blocked, users: [], rest: null }
   const values = await planValues(app, instance, items)
   const options = await planOptions(app, instance).catch((e): Back<ValueStep> => ({ steps: [], blocked: [{ name: OPTIONS, why: refusalOf(e).message }], users: [] }))
   const mods = await planMods(app, instance, items)
@@ -256,11 +265,12 @@ async function planBack(app: App, copies: Copies, instance: AppInstance): Promis
       const shared = await copies.ensureCopyable(instance)
       if (shared.length) pack.because = `${pack.because} Not put back, because the app shares it between instances: ${shared.join(', ')}.`
     } catch (e) {
-      return { changes: search.steps, blocked: [{ name: PACK_VERSION, why: refusalOf(e).message }], users: [], rest: null }
+      return { changes: search.steps, kinds: search.steps.length ? ['content'] : [], blocked: [{ name: PACK_VERSION, why: refusalOf(e).message }], users: [], rest: null }
     }
   }
   return {
     changes: [...search.steps, ...values.steps.filter(({ key }) => isVersion(key)).map(({ change }) => change), ...mods.steps.map(show), ...[...values.steps, ...options.steps].filter(({ key }) => !isVersion(key)).map(({ change }) => change)],
+    kinds: [...(search.steps.length || mods.steps.length ? ['content' as const] : []), ...[...values.steps, ...options.steps].map(({ key }) => kindOfKey(key))],
     blocked: [...values.blocked, ...options.blocked, ...mods.blocked],
     users: [...values.users, ...options.users, ...mods.users],
     rest: options.blocked.length ? null : mods.rest,
@@ -273,6 +283,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
   const blocked: Blocked[] = []
   const users: Blocked[] = []
   const answer = () => ({ changes: made, blocked: [...blocked, ...users], applied: made.length > 0 })
+  const whyNot = (kind: Kind) => (args.until === Infinity ? null : app.consent.whyNot(kind, args))
   const isLost = (e: unknown) => refusalOf(e).code === 'LOST'
   const cutOff = () => {
     const names = made.map(({ name }) => name)
@@ -284,11 +295,18 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
   const search = endOfSearch(app, id, items)
   const switchedBack = userSwitched(app, id, items)
   try {
+    const noSearch = search.steps.length ? whyNot('content') : null
+    if (noSearch) return { ...answer(), blocked: search.steps.map(({ name }) => ({ name, why: noSearch })) }
     await endSearch(app, instance, args)
     made.push(...search.steps)
     const waitsForLink = (key: string) => key === 'pack' && !!linkWaiting(app, instance)
     for (const version of (await planValues(app, instance)).steps.filter(({ key }) => isVersion(key) && !waitsForLink(key))) {
       let started: Job
+      const why = whyNot('instance')
+      if (why) {
+        blocked.push({ name: version.change.name, why })
+        return answer()
+      }
       try {
         if (version.key === 'pack' && instance.install_stage === 'installed') {
           const copy = await copies.saveBefore(instance, args)
@@ -313,6 +331,8 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     const now = await readInstance(app, { id })
     const done: string[] = []
     const carry = async (step: ValueStep) => {
+      const why = whyNot(kindOfKey(step.key))
+      if (why) return void blocked.push({ name: step.change.name, why })
       try {
         await ensureClosed(app, now)
         if (markOf(step.key, step.now) !== markOf(step.key, await readValue(app, await readInstance(app, { id }), step.key))) throw new Refusal('REFUSED', USERS)
@@ -330,7 +350,9 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
 
     let mods = await planMods(app, now, await readItems(app, now), switchedBack)
     let failed: Blocked[] = []
-    for (let pass = 0, before = ''; pass < PASSES && mods.steps.length && before !== JSON.stringify(mods.steps); pass++) {
+    const noMods = mods.steps.length ? whyNot('content') : null
+    if (noMods) failed = mods.steps.map(({ name }) => ({ name, why: noMods }))
+    for (let pass = 0, before = ''; !noMods && pass < PASSES && mods.steps.length && before !== JSON.stringify(mods.steps); pass++) {
       before = JSON.stringify(mods.steps)
       const carried = await carryOut(app, now, mods, true, args)
       made.push(...carried.made)
@@ -356,6 +378,8 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, args: Arg
     await app.alone(OPTIONS_QUEUE, async () => {
       try {
         const options = await planOptions(app, now)
+        const why = options.steps.length ? whyNot('files') : null
+        if (why) return void blocked.push({ name: OPTIONS, why })
         for (const step of options.steps) {
           await writeOptions(app, now, step.now as string | null, step.was as string | null, args)
           made.push(step.change)
@@ -411,7 +435,7 @@ export const backHands = (app: App, copies: Copies): Record<string, Hand> => ({
     const id = textOf(args, 'id')
     const copying = args.apply === true ? await copies.awaitCopyOf(id, args) : null
     if (copying) return stillCopying(copying)
-    const { instance, plan: { changes, blocked, users } } = await app.alone(id, async () => {
+    const { instance, plan: { changes, kinds, blocked, users } } = await app.alone(id, async () => {
       const instance = await readInstance(app, args)
       const shown = looking(app)
       const plan = await planBack(shown, copies, instance)
@@ -422,9 +446,12 @@ export const backHands = (app: App, copies: Copies): Record<string, Hand> => ({
       }
       return { instance, plan }
     })
+    app.consent.ensureMay(kinds, args)
     if (args.apply !== true || (!changes.length && !users.length)) return { changes, blocked: [...blocked, ...users], applied: false }
     await ensureIdle(app, instance)
-    await app.consent.allow(instance, args)
+    const inGeneral: Kind[] = app.consent.isOff('instance') ? [] : ['instance']
+    const asked = kinds.length ? kinds.flatMap((kind) => (isEveryday(kind) || !inGeneral.length ? [kind] : inGeneral)) : inGeneral
+    await app.consent.allow([...new Set(asked)], instance, args)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {

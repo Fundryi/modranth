@@ -12,6 +12,7 @@ import { ensureIdle, ensureInTime, STOPS } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
+import { kindOf, type Everyday } from './kinds.ts'
 import { HOOKS, isSameLaunch, isVariables, LAUNCH_SETTINGS, launchLines, launchNotes, launchOf, launchPatch, placeholder, readHook, readVariables, showLaunch, type LaunchKey, type LaunchSettings, type Variable } from './launch.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { showArgs } from './private.ts'
@@ -403,7 +404,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
 
   const makeNew = async (args: Args, name: string, work: () => Promise<Job>, memory: number | null = null, isOwn = () => true) => {
     await ensureNew(name)
-    await app.consent.allow({ id: NEW, name: 'new instances' }, args)
+    await app.consent.allow(['new'], { id: NEW, name: 'new instances' }, args)
     return app.alone(NEW, async () => {
       ensureInTime(args)
       await ensureNew(name)
@@ -461,13 +462,13 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
     },
     async copy(args) {
       const source = await readInstance(app, args)
-      app.consent.check(source)
+      app.consent.check(['new'], source)
       await ensureIdle(app, source)
       await ensureNotSearching(app, source)
       const name = readName(args.name ?? `${cutName(source.name, LONGEST_NAME - 7)} (copy)`)
       const memory = await readMemory(args)
       const answer = await makeNew(args, name, () => app.alone(source.id, async () => {
-        app.consent.check(source)
+        app.consent.check(['new'], source)
         await ensureIdle(app, source)
         await ensureNotSearching(app, source)
         return copies.begin(await readInstance(app, args), name, memory, args)
@@ -509,10 +510,11 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           return { ...seen, shared: [], changes: seen.changes.filter(({ what }) => what !== 'pack'), blocked: [...seen.blocked, { name: PACK_VERSION, why: refusalOf(e).message }] }
         }
       })
-      if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
-      if (plan.changes.some(({ what }) => !ASKED_ALWAYS.includes(what))) await app.consent.allow(instance, args)
       const question = ownQuestion(planned, instance)
-      if (question) await app.consent.allowOnce(question, args)
+      const kinds: Everyday[] = plan.changes.some(({ what }) => !ASKED_ALWAYS.includes(what)) ? ['instance'] : []
+      app.consent.ensureMay([...kinds, ...(question ? [question.action, ...(question.also ?? [])].map(kindOf) : [])], args)
+      if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
+      await app.consent.allow(kinds, instance, args, question)
       return withCopy(id, args, async (isMade) => {
         ensureInTime(args)
         const { instance: now, next, pack, changes, blocked, mods, notes } = await look()
@@ -577,8 +579,9 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       const info = isLocked(instance) ? await readPack(app, instance).catch(() => null) : null
       const modpack = info?.project.title ?? link.name
       const about = modpack ? { modpack } : {}
+      app.consent.ensureMay(['instance'], args)
       if (args.apply !== true) return { applied: false, ...about }
-      await app.consent.allow(instance, args)
+      await app.consent.allow(['instance'], instance, args)
       return app.alone(id, async () => {
         ensureInTime(args)
         const now = await look()
@@ -592,7 +595,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (copying) return stillCopying(copying)
       await ensureIdle(app, found)
       await ensureNotSearching(app, found)
-      await app.consent.allow(found, args)
+      await app.consent.allow(['instance'], found, args)
       return withCopy(found.id, args, async (isMade) => {
         ensureInTime(args)
         const instance = await readInstance(app, args)
@@ -619,7 +622,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (instance.java_path) throw new Refusal('REFUSED', `${quoted(instance.name)} has a Java of its own that does not fit, and the game uses that one. It needs Java ${needs}. manage_instance do=edit java_path=default takes the Java of the app, the app asks the user.`)
       if (STOPS.includes(refusalOf(failedJavas.get(needs)).code)) failedJavas.delete(needs)
       if (!javas.has(needs)) {
-        await app.consent.allow(instance, args)
+        await app.consent.allow(['instance'], instance, args)
         ensureInTime(args)
         if (!javas.has(needs) && !failedJavas.has(needs)) javas.set(needs, loadJava(needs, args).catch((e) => void failedJavas.set(needs, e)).finally(() => javas.delete(needs)))
       }

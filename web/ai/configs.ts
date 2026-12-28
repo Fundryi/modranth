@@ -240,8 +240,9 @@ export const configHands = (app: App): Record<string, Hand> => ({
       return { instance, shared, now, next, lines: lines.slice(0, MOST_LINES).map(({ line, from, to }) => ({ line, from: part(from), to: part(to) })) }
     }
     const { instance, shared, now, next, lines } = await app.alone(id, look)
+    app.consent.ensureMay(['files'], args)
     if (args.apply !== true || now === next) return hiddenAlready({ file, lines, applied: false, ...(now === next && { same: true }), ...showSharing(shared) }, 'lines')
-    await app.consent.allow(instance, args)
+    await app.consent.allow(['files'], instance, args)
     const change = async () => {
       ensureInTime(args)
       const late = await look()

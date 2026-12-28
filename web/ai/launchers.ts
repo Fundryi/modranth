@@ -139,7 +139,8 @@ export function launcherHands(app: App): Record<string, Hand> {
       const id = textOf(args, 'id')
       const instance = await readInstance(app, args)
       if (args.apply !== true) {
-        const { files, leftOut } = await lookInto(instance, asked, args)
+        const { files, leftOut, secret } = await lookInto(instance, asked, args)
+        app.consent.ensureMay(secret.length ? ['export', 'exportSecrets'] : ['export'], args)
         return { applied: false, files, leftOut }
       }
       const about = JSON.stringify([id, name, version, asked])
@@ -149,8 +150,7 @@ export function launcherHands(app: App): Record<string, Hand> {
       if (known && !known.end) throw new Refusal('NOT_READY', 'The app still writes another modpack into this file. Name another path.')
       await ensureStill(instance)
       const { secret: shown } = await lookInto(instance, asked, args)
-      await app.consent.allow(instance, args)
-      if (shown.length) await app.consent.allowOnce({ action: 'exportSecrets', target: `${id}\n${path}`, name: instance.name, lines: shown }, args)
+      await app.consent.allow(['export'], instance, args, shown.length ? { action: 'exportSecrets', target: `${id}\n${path}`, name: instance.name, lines: shown } : null)
       const other = exporting.find(path)
       if (!other || other.end) {
         exporting.begin(path, about, () => app.alone(id, async () => {
@@ -209,7 +209,7 @@ export function launcherHands(app: App): Record<string, Hand> {
       const before = await going()
       if (before) return before
       await look()
-      await app.consent.allow({ id: NEW, name: 'new instances' }, args)
+      await app.consent.allow(['new'], { id: NEW, name: 'new instances' }, args)
       return app.alone(NEW, async () => {
         ensureInTime(args)
         const other = await going()

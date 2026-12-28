@@ -21,7 +21,7 @@ function appWith(files: Record<string, string>): App {
       return [...new Set(inside.map((name) => name.split('/')[0] ?? ''))].map((name) => ({ name, modified: 1, ...(inside.includes(name) ? { type: 'file', size: bytes(files[start + name] ?? '').length } : { type: 'directory' }) }))
     },
   }
-  return { call: async (command: string, args: { path?: string } = {}) => answers[command]?.(args) } as unknown as App
+  return { call: async (command: string, args: { path?: string } = {}) => answers[command]?.(args), consent: { ensureMay() {} } } as unknown as App
 }
 
 const secrets = [

@@ -200,6 +200,8 @@ export const modHands = (app: App): Record<string, Hand> => ({
       if (wishes.some((wish) => wish.all === true)) await app.call('refresh', { instanceId: (await readInstance(app, args)).id })
       return look()
     })
+    const paths = plan.steps.flatMap(({ path }) => path ?? [])
+    app.consent.ensureMay(paths.length ? ['content', 'addFile'] : ['content'], args)
     if (args.apply !== true || !plan.steps.length) return { changes: plan.steps.map(show), blocked: plan.blocked, applied: false }
     const uncopied = plan.steps.flatMap(({ needsCopy, copy, item }) => (needsCopy && !copy && item ? [item] : []))
     if (uncopied.length) {
@@ -207,9 +209,7 @@ export const modHands = (app: App): Record<string, Hand> => ({
       const pathOf = (file: string) => (app.api().facts.os === 'windows' ? `${folder}\\${file.replaceAll('/', '\\')}` : `${folder}/${file}`)
       return { applied: false, toCopy: uncopied.map(({ file_path: path, enabled }) => hiddenAlready({ file: wishes.find(({ do: act, file }) => act === 'remove' && fileOf(file ?? '') === fileOf(path))?.file ?? path, path: pathOf(enabled ? path : `${fileOf(path)}.disabled`) }, 'path')) }
     }
-    const paths = plan.steps.flatMap(({ path }) => path ?? [])
-    if (paths.length < plan.steps.length) await app.consent.allow(instance, args)
-    if (paths.length) await app.consent.allowOnce({ action: 'addFile', target: id, name: instance.name, lines: paths }, args)
+    await app.consent.allow(paths.length < plan.steps.length ? ['content'] : [], instance, args, paths.length ? { action: 'addFile', target: id, name: instance.name, lines: paths } : null)
     return app.alone(id, () => {
       ensureInTime(args)
       return holdMods(app, instance, async () => {

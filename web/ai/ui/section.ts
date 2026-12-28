@@ -2,6 +2,7 @@ import { el } from '../../loader/src/ui/dom.ts'
 import { button, copier, setSwitch, switchButton } from '../../loader/src/ui/parts.ts'
 import type { AiHelper, Change } from '../api.ts'
 import { quoted, ways } from './connect.ts'
+import { permissions } from './permissions.ts'
 import { strings } from './strings.ts'
 
 interface Parts {
@@ -66,11 +67,7 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     chosen,
   ])
 
-  const skip = switchButton(doc, strings.skip, (on) => {
-    ai.setAsks(!on)
-    setSwitch(skip, !ai.asks)
-  })
-  const skipping = line(strings.skip, strings.skipText, skip)
+  const may = permissions(doc, ai.may, line)
 
   const changes = el(doc, 'div')
   const left = status('')
@@ -101,17 +98,17 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
       failed.textContent = strings.notRunning({ why: ai.problem })
       failed.hidden = false
     }
-    setSwitch(skip, !ai.asks)
-    connect.hidden = skipping.hidden = changes.hidden = !ai.on
+    may.draw()
+    connect.hidden = may.element.hidden = changes.hidden = !ai.on
     if (!ai.on) say('')
     changes.replaceChildren(...ai.changes().map(change))
-    if (inside) (changes.querySelector('button') ?? skip).focus()
+    if (inside) (changes.querySelector('button') ?? toggle).focus()
   }
   draw()
   forget()
   forget = ai.onChange(draw)
 
-  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, skipping, changes, left])
+  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, may.element, changes, left])
   part.id = AI_PART
   return part
 }

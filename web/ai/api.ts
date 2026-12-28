@@ -1,3 +1,6 @@
+import type { Kind } from './kinds.ts'
+import type { May } from './may.ts'
+
 export type Args = Record<string, unknown>
 
 export type Hand = (args: Args) => Promise<unknown>
@@ -12,18 +15,17 @@ export interface AiHelper {
   on: boolean
   problem: string
   program: string
-  asks: boolean
+  may: May
   turn(on: boolean): Promise<boolean>
-  setAsks(on: boolean): void
   changes(): Change[]
   putBack(instance: string): Promise<string[]>
   onChange(fn: () => void): () => void
 }
 
-export type Consent = 'yes' | 'no' | 'waiting'
+export type Consent = 'yes' | 'no' | 'waiting' | 'changed'
 
 export interface Once {
-  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'hooks' | 'environment' | 'addFile' | 'exportSecrets'
+  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'hooks' | 'environment' | 'addFile' | 'exportSecrets' | 'sandbox' | 'collections' | 'skins'
   also?: Once['action'][]
   target: string
   name: string
@@ -32,7 +34,8 @@ export interface Once {
 }
 
 export interface AskUser {
-  (about: { id: string; name: string; once?: Once } | 'modranth' | 'new', said: (answer: 'yes' | 'no') => void, args: Args): Promise<Consent>
+  (about: { id: string; name: string; once?: Once } | 'modranth' | 'new' | 'app', kinds: Kind[], said: (answer: 'yes' | 'no') => void, args: Args): Promise<Consent>
+  follow(): void
   end(): void
 }
 

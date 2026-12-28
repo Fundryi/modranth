@@ -17,6 +17,8 @@ export function ensureWanted(request: Args, isOn: () => boolean): void {
 
 export async function passGate(app: App, command: ChangingCommand, sent: Record<string, unknown>, request: Args, isOn: () => boolean): Promise<void> {
   ensureWanted(request, isOn)
+  const isFromAi = request.until !== Infinity && !Object.values(GOES_ON).includes(request)
+  if (isFromAi) app.consent.ensureStillMay(request)
   const id = CHANGES[command](sent)
   if (id !== null) {
     if (typeof id !== 'string') throw new Refusal('APP_ERROR', 'It is not known which instance this changes, so it was not made.')
@@ -24,4 +26,5 @@ export async function passGate(app: App, command: ChangingCommand, sent: Record<
     await ensureClosed(app, nameless).catch(async () => ensureClosed(app, await app.call<AppInstance>('instance', { instanceId: id }).catch(() => nameless)))
   }
   ensureWanted(request, isOn)
+  if (isFromAi) app.consent.ensureStillMay(request)
 }
