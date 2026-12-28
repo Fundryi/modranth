@@ -16,8 +16,9 @@ import { carryOut, show, type Change } from './mods.ts'
 import { OPTIONS, putBackLines } from './options.ts'
 import { readPackMark, removePack } from './packs.ts'
 import { showArgs } from './private.ts'
-import { comesWith, lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
+import { comesWith, isSharedPlace, lostWhy, mainFile, NO_ANSWER, otherName, readNames, SHARED_PACKS, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
 import { argsText, changePack, changeSetting, installVersion, PACK_VERSION, setVersion, settingsOf, VERSION, type Settings } from './setup.ts'
+import { changeWorldName, readWorldName, WORLD } from './worlds.ts'
 
 interface ValueStep {
   key: string
@@ -103,6 +104,10 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
     const version = versions?.get(was?.versionId ?? '')
     const step = (act: Do): Step => ({ do: act, name, file: item?.file_path ?? null, from: mod?.version ?? null, to: was?.version ?? null, ...(item && { item }), ...(was?.project && { project: was.project }) })
     const get = async (act: 'add' | 'update'): Promise<Step | string> => {
+      if (act === 'add' && was?.copy && was.file) {
+        const why = (await isSharedPlace(app, instance, was.file)) ? SHARED_PACKS : await takenWhy(names, was.file, null, leaving)
+        return why ?? { ...step(act), path: was.copy, places: [was.file], was }
+      }
       if (!was?.versionId) return 'It was not from Modrinth, so only the user can bring it back.'
       if (!versions) return NO_ANSWER
       const lost = lostWhy(version, was.hash)
@@ -143,12 +148,14 @@ const linkWaiting = (app: App, { id, link }: AppInstance): AppInstance['link'] =
 function readValue(app: App, instance: AppInstance, key: string, items?: Listed[]): Promise<unknown> | unknown {
   if (isSetting(key)) return settingsOf(instance)[key]
   if (key === 'pack') return packVersion({ ...instance, link: linkWaiting(app, instance) ?? instance.link })
+  if (key.startsWith(WORLD)) return readWorldName(app, instance.id, key.slice(WORLD.length))
   if (key.startsWith(FROZEN)) return Promise.resolve(items ?? readItems(app, instance)).then((all) => readFrozen(app, instance.id, all, key.slice(FROZEN.length)))
   return key.startsWith(PACK) ? readPackMark(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
 function putValue(app: App, instance: AppInstance, { key, now, was }: ValueStep, args: Args): Promise<unknown> {
   if (isSetting(key)) return changeSetting(app, instance, key, was as Settings[typeof key], args)
+  if (key.startsWith(WORLD)) return changeWorldName(app, instance, key.slice(WORLD.length), was as string, args)
   if (key.startsWith(FROZEN)) return changeFrozen(app, instance, key.slice(FROZEN.length), isLockedIn(was), args)
   return key.startsWith(PACK) ? removePack(app, instance, key.slice(PACK.length), now as string, args) : changeText(app, instance, key.slice(FILE.length), now as string | null, was as string | null, args)
 }
@@ -158,6 +165,7 @@ const labelOf = (key: string): string => (isSetting(key) ? NAMES[key] : key === 
 function describe(key: string, now: unknown, was: unknown): Change {
   if (key === 'link') return { do: 'edit', name: NAMES.link, file: null, from: null, to: null, because: 'The modpack can be updated again, and decides the versions of its mods again.' }
   if (key === 'pack') return { do: 'edit', name: PACK_VERSION, file: null, from: String(now), to: String(was), because: 'The app copies the whole instance first.' }
+  if (key.startsWith(WORLD)) return { do: 'edit', name: `World ${labelOf(key)}`, file: null, from: String(now), to: String(was) }
   if (key.startsWith(FROZEN)) return { do: isLockedIn(was) ? 'freeze' : 'unfreeze', name: labelOf(key), file: labelOf(key), from: null, to: null }
   if (!isSetting(key)) {
     const file = labelOf(key)

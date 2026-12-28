@@ -71,4 +71,6 @@ export const strings = defineTexts('ai', {
   javaNone: 'none',
   addFile: 'An AI wants to add a file from this computer to "{name}".',
   addFileText: 'A mod can do anything on this computer that you can do. Allow it only if you trust this file. The file can be removed again, but not what it did while the game ran.',
+  exportSecrets: 'An AI wants to export files of "{name}" that may hold passwords or keys.',
+  exportSecretsText: 'These files go into a modpack file on this computer. Everyone who gets it can read them. Allow it only if you want that.',
 })

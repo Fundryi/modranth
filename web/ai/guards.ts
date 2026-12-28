@@ -82,7 +82,7 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
   if (act === 'on' || act === 'off') return null
   if (item.fromPack && isLocked(instance)) return 'It belongs to the modpack, which decides its version. Turn it off instead. Or take the instance out of its modpack with manage_instance do=unlink, then try again: all mods stay, but there are no more updates of the modpack.'
   if (item.locked && act !== 'freeze' && act !== 'unfreeze') return 'Its version is frozen. If you froze it, unfreeze it first. If the user did, only the user can update or remove it. It can be turned off instead.'
-  if (!item.project || !item.version) return act === 'remove' ? 'It is not from Modrinth, so nobody could bring it back. Turn it off instead.' : 'It is not from Modrinth, so there is no other version to get.'
+  if (act !== 'remove' && (!item.project || !item.version)) return 'It is not from Modrinth, so there is no other version to get.'
   return null
 }
 

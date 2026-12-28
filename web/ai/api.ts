@@ -23,7 +23,7 @@ export interface AiHelper {
 export type Consent = 'yes' | 'no' | 'waiting'
 
 export interface Once {
-  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'addFile'
+  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'addFile' | 'exportSecrets'
   target: string
   name: string
   lines?: string[]

@@ -72,6 +72,8 @@
   "ai.deleteWorld": "World: {name}",
   "ai.deny": "Don't allow",
   "ai.exactly": "What it is about",
+  "ai.exportSecrets": "An AI wants to export files of \"{name}\" that may hold passwords or keys.",
+  "ai.exportSecretsText": "These files go into a modpack file on this computer. Everyone who gets it can read them. Allow it only if you want that.",
   "ai.find": "Your AI can fix crashes, set up instances and change mods and settings.",
   "ai.forAi": "Text for your AI",
   "ai.howClaudeDesktop": "In Claude Desktop, open Settings, Developer, Edit Config, put this into the file, then quit Claude Desktop and start it again.",

@@ -45,6 +45,7 @@ const ONCE: Record<Once['action'], (name: string) => [title: string, text: strin
   closeGame: (name) => [strings.closeGame({ name }), strings.closeGameText],
   java: (name) => [strings.java({ name }), strings.javaText],
   addFile: (name) => [strings.addFile({ name }), strings.addFileText],
+  exportSecrets: (name) => [strings.exportSecrets({ name }), strings.exportSecretsText],
 }
 
 const visible = (text: string) => text.replace(HIDDEN_LETTERS, (letter) => `\\u{${letter.codePointAt(0)?.toString(16)}}`)
