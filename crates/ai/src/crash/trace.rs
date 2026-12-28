@@ -206,19 +206,22 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
     })
 });
 
-pub fn explain(texts: &[Text], who: &Who) -> Option<Cause> {
-    let (text, blocks, ending) = last_trace(texts)?;
+pub fn explain(texts: &[Text], who: &Who) -> (Option<Cause>, Option<Last>) {
+    let Some((text, blocks, ending)) = last_trace(texts) else {
+        return (None, None);
+    };
     let mut cause = mixin(text, &blocks, who).or_else(|| {
         (ending != Ending::Unknown)
             .then(|| {
                 damaged_settings(text, &blocks, who).or_else(|| blame(texts, text, &blocks, who))
             })
             .flatten()
-    })?;
-    if !is_about_settings(&cause) {
-        doubt(&mut cause);
+    });
+    if let Some(cause) = cause.as_mut().filter(|cause| !is_about_settings(cause)) {
+        doubt(cause);
     }
-    Some(cause)
+    let is_said = ending == Ending::Said;
+    (cause, is_said.then(|| Last::of(text, &blocks)).flatten())
 }
 
 pub fn is_about_settings(cause: &Cause) -> bool {
@@ -398,8 +401,7 @@ fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>
 }
 
 impl Last {
-    pub fn of(texts: &[Text]) -> Option<Self> {
-        let (text, blocks, _) = last_trace(texts).filter(|(.., ending)| *ending == Ending::Said)?;
+    fn of(text: &Text, blocks: &[Block]) -> Option<Self> {
         let parts = PARTS.as_ref()?;
         let (first, last) = (blocks.first()?, blocks.last()?);
         let end = last.frames.last().map_or(last.at, |(_, at)| *at);
@@ -1190,12 +1192,14 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
             if let Some((Owner::Mod(named), ..)) = owner {
                 let sure = if reason { Sure::Medium } else { Sure::Low };
                 first = Some((vec![named], log.proof(root.at), sure));
-                if reason {
+                if reason || never_built.is_none() {
                     break;
                 }
             }
         }
-        if matches!(first, Some((_, _, Sure::Medium))) {
+        if let Some((_, _, sure)) = first
+            && (sure == Sure::Medium || never_built.is_none())
+        {
             break;
         }
     }

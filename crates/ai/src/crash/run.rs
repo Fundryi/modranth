@@ -68,10 +68,6 @@ impl<'a> Text<'a> {
             .is_some_and(|line| line.contains("/WARN]") || line.contains("/INFO]"))
     }
 
-    pub fn after(&self, line: usize) -> impl Iterator<Item = &str> {
-        self.body.lines().skip(line)
-    }
-
     pub fn line_start(&self, at: usize) -> usize {
         self.body[..at].rfind('\n').map_or(0, |end| end + 1)
     }
