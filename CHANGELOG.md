@@ -2,6 +2,23 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.8.0
+
+### New
+
+- **Your AI can do nearly everything the app can now.** Besides mods, settings and crashes, it also looks after your accounts, worlds, scripts and Java, and can delete an instance.
+- **Help with the login.** If signing in to Minecraft fails, your AI finds out why and opens the sign-in window. You sign in yourself. It can also switch accounts and sign them out. It sees their names, never a password or login key.
+- **Other launchers.** It brings instances over from CurseForge, Prism Launcher, MultiMC, ATLauncher and GDLauncher, without their Java and memory settings. It also saves an instance as an `.mrpack` file for others.
+- **Worlds and their backups.** It renames and deletes worlds, and brings a backup back as a new world beside the others. Before it deletes a world, it makes a backup.
+- **Scripts, Java and your own files.** It changes scripts such as those of KubeJS, sets the Java path and start arguments, and adds mods from a file on your computer. "Put back" undoes that.
+- **Single mods of a modpack.** It can update or remove one, but takes the instance out of the modpack first. After that there are no more updates of the modpack, until you use "Put back".
+- **Commands for every start.** On Linux it can show your FPS with MangoHud, for example, or use the strong graphics card of your laptop. [Most players never need this](https://modranth.fundryi.de/mcp/#start-commands).
+
+### Better
+
+- **The app asks every time for the risky things,** also when you skip the other questions: deleting an instance, your accounts, closing your game, Java, commands for every start, and files from your computer. A deleted instance is gone for good.
+- **Your AI can close your game for a change.** It closes the way you would, so it can save first. Before, you had to close it yourself.
+
 ## 1.7.0
 
 Released: 2026-12-28
