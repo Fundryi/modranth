@@ -209,7 +209,7 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 ## The MCP server
 
-With it, an AI program can do nearly everything the user can do in the app: find out why a game crashes, start it, fix its mods, and look after instances, worlds and accounts. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.
+With it, an AI program can find out why a game crashes, start it, fix its mods, and look after instances, worlds and accounts. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.
 
 ```text
 AI program ──stdio──> modranth mcp ──┐

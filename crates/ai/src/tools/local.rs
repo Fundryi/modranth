@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 use super::{Call, bad, list, quoted, text};
 use crate::Trouble;
 
-const KEPT: &str = "kept";
 const MAY_STILL_BE_WANTED: Duration = Duration::from_secs(60 * 60);
 const PACK_FILE: &str = "mrpack";
 const NOT_IN_A_NAME: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
@@ -139,7 +138,10 @@ pub fn change(call: &Call, mut with: Value) -> Result<Option<Value>, Trouble> {
 }
 
 fn kept(call: &Call) -> PathBuf {
-    call.host.home().join(hook_core::AI_FOLDER).join(KEPT)
+    call.host
+        .home()
+        .join(hook_core::AI_FOLDER)
+        .join(hook_core::AI_KEPT_FOLDER)
 }
 
 fn keep(call: &Call, file: &Path, folders: &mut Vec<PathBuf>) -> Result<String, String> {

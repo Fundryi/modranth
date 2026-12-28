@@ -6,7 +6,7 @@ What changed for people who use Modranth, newest version first.
 
 ### New
 
-- **Your AI can do nearly everything the app can now.** Besides mods, settings and crashes, it also looks after your accounts, worlds, scripts and Java, and can delete an instance.
+- **Your AI can do much more in the app.** Besides mods, settings and crashes, it now also looks after your accounts, worlds, scripts and Java, and can delete an instance.
 - **Help with the login.** If signing in to Minecraft fails, your AI finds out why and opens the sign-in window. You sign in yourself. It can also switch accounts and sign them out. It sees their names, never a password or login key.
 - **Other launchers.** It brings instances over from CurseForge, Prism Launcher, MultiMC, ATLauncher and GDLauncher, without their Java and memory settings. It also saves an instance as an `.mrpack` file for others.
 - **Worlds and their backups.** It renames and deletes worlds, and brings a backup back as a new world beside the others. Before it deletes a world, it makes a backup.
