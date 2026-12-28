@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::Memory::{PAGE_PROTECTION_FLAGS, PAGE_READWRITE, VirtualProtect};
+
+use crate::com::{SlotPatch, patch_pointer};
 
 pub struct Patch {
     pub original: usize,
@@ -87,7 +88,8 @@ pub unsafe fn hook_exe_get_proc_address(
                         && ascii_eq(base.add(entry + 2), b"GetProcAddress", false)
                     {
                         let slot = base.add(iat).cast::<usize>().add(i) as *mut usize;
-                        if patch_slot(slot, replacement, original) {
+                        let patch = patch_pointer(slot, replacement, original);
+                        if matches!(patch, SlotPatch::Patched(_)) {
                             slots += 1;
                         }
                     }
@@ -109,30 +111,5 @@ pub unsafe fn hook_exe_get_proc_address(
                 slots,
             }),
         }
-    }
-}
-
-unsafe fn patch_slot(slot: *mut usize, replacement: usize, original: &AtomicUsize) -> bool {
-    unsafe {
-        let slot_atomic = AtomicUsize::from_ptr(slot);
-        let current = slot_atomic.load(Ordering::Acquire);
-        if current == 0 || current == replacement {
-            return false;
-        }
-        if let Err(saved) =
-            original.compare_exchange(0, current, Ordering::AcqRel, Ordering::Acquire)
-            && saved != current
-        {
-            return false;
-        }
-        let mut old: PAGE_PROTECTION_FLAGS = 0;
-        let size = size_of::<usize>();
-        if VirtualProtect(slot.cast(), size, PAGE_READWRITE, &mut old) == 0 {
-            return false;
-        }
-        slot_atomic.store(replacement, Ordering::Release);
-        let mut ignored: PAGE_PROTECTION_FLAGS = 0;
-        VirtualProtect(slot.cast(), size, old, &mut ignored);
-        true
     }
 }

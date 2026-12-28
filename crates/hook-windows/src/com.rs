@@ -103,7 +103,12 @@ pub unsafe fn patch_slot(
         if vtable.is_null() {
             return SlotPatch::Null;
         }
-        let entry = vtable.add(index);
+        patch_pointer(vtable.add(index), hook, saved)
+    }
+}
+
+pub unsafe fn patch_pointer(entry: *mut usize, hook: usize, saved: &AtomicUsize) -> SlotPatch {
+    unsafe {
         let entry_atomic = AtomicUsize::from_ptr(entry);
         let current = entry_atomic.load(Ordering::Acquire);
         if current == 0 {

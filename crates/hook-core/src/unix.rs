@@ -14,10 +14,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::{
-    AI_FOLDER, BUNDLE_FILE, FromPage, Guest, HELPER_ARG, Keys, Outcome, PROGRAM_FILE, Place,
-    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, ai_answer, ai_is_on, answered, door_file,
-    from_page, is_for_hook, log_start, log_step, new_secret, note_failed_door, page_holds,
-    page_opened, page_restarted, safe_start_requested, self_update_is_due, serve, turn_ai,
+    AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, Keys, Outcome, PROGRAM_FILE, Place,
+    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, is_for_hook,
+    log_start, log_step, new_secret, page_opened, page_restarted, safe_start_requested,
+    self_update_is_due, serve,
 };
 
 const SOCKET_FILE: &str = "socket";
@@ -199,6 +199,9 @@ fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child
 }
 
 pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&str)) {
+    let Some(word) = from_page(message) else {
+        return;
+    };
     let open = || {
         open_door(folder, run_in_page).map_err(|error| {
             log_step(Some(folder), library, &format!("ai door failed: {error}"));
@@ -206,39 +209,7 @@ pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&
             error.to_string()
         })
     };
-    match from_page(message) {
-        Some(FromPage::Open) if ai_is_on(folder) => {
-            if let Err(why) = open() {
-                note_failed_door(folder, &why);
-                run_in_page(&ai_answer(false, &why));
-            }
-        }
-        Some(FromPage::Open) => {
-            close_door(folder);
-            run_in_page(&ai_answer(false, ""));
-        }
-        Some(FromPage::Turn(true)) => {
-            let opened = if turn_ai(folder, true) {
-                open()
-            } else {
-                Err(String::new())
-            };
-            if opened.is_err() {
-                turn_ai(folder, false);
-                close_door(folder);
-            }
-            let why = opened.as_ref().err().map_or("", String::as_str);
-            run_in_page(&ai_answer(opened.is_ok(), why));
-        }
-        Some(FromPage::Turn(false)) => {
-            let on = turn_ai(folder, false);
-            close_door(folder);
-            run_in_page(&ai_answer(on, ""));
-        }
-        Some(FromPage::Holds(tickets)) => page_holds(&tickets),
-        Some(FromPage::Answer(ticket, answer)) => answered(ticket, answer),
-        None => {}
-    }
+    heard(folder, word, open, || close_door(folder), run_in_page);
 }
 
 fn door() -> MutexGuard<'static, Option<Door>> {
