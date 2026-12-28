@@ -14,7 +14,7 @@ const THEME = `
 --m-brand:var(--color-brand,#1bd96a);
 --m-on-brand:var(--color-accent-contrast,#000);
 --m-warn:var(--color-orange,#ffa347);
---m-risk:var(--lightningcss-light,color-mix(in srgb,var(--m-warn) 60%,#000)) var(--lightningcss-dark,var(--m-warn));
+--m-risk:var(--lightningcss-light,color-mix(in srgb,var(--m-warn) 70%,#000)) var(--lightningcss-dark,var(--m-warn));
 --m-good:var(--lightningcss-light,color-mix(in srgb,var(--m-brand) 65%,#000)) var(--lightningcss-dark,var(--m-brand));
 --m-radius-s:var(--radius-sm,.5rem);
 --m-radius-l:var(--radius-lg,1rem);

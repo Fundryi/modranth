@@ -1,6 +1,6 @@
 import { el } from '../../loader/src/ui/dom.ts'
 import { button, setChosen, setSwitch, switchButton } from '../../loader/src/ui/parts.ts'
-import { ALL_KINDS, isEveryday, nameOfKind, textOfKind, type Kind } from '../kinds.ts'
+import { ALL_KINDS, isEveryday, isOffAtFirst, nameOfKind, textOfKind, type Kind } from '../kinds.ts'
 import type { Choice, May } from '../may.ts'
 import { strings } from './strings.ts'
 
@@ -26,10 +26,11 @@ const CSS = `
 .kind{display:flex;align-items:center;justify-content:space-between;gap:var(--m-space-2) var(--m-space-6);padding:var(--m-space-2) 0}
 .kind+.kind{border-top:1px solid color-mix(in srgb,var(--m-line) 50%,transparent)}
 .kind .words{min-width:0}
-.kind .note{display:grid;margin-top:2px}
-.kind .note p{grid-area:1/1;font-size:var(--m-size-small);line-height:var(--m-line-small);color:var(--m-quiet)}
-.kind .note .risk{color:var(--m-risk)}
-.kind .note .unseen{visibility:hidden}
+.kind .name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--m-space-2)}
+.kind .note{margin-top:2px}
+.kind .note,.kind .name span{font-size:var(--m-size-small);line-height:var(--m-line-small);color:var(--m-quiet)}
+.kind .name span{visibility:hidden}
+.kind.on .note,.kind.on .name span{visibility:visible;color:var(--m-risk)}
 .kind .seg{flex:none}
 .kind .seg button{text-align:center}
 .kind .seg button::after{content:attr(data-text);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600}
@@ -61,11 +62,10 @@ export function permissions(doc: Document, may: May, line: Line): { element: HTM
       pick.setAttribute('data-text', strings[choice])
       return pick
     })
-    const plain = el(doc, 'p', { text: textOfKind(kind) })
-    const warning = isRisky ? el(doc, 'p', { class: 'risk', text: strings.withoutAsking({ text: textOfKind(kind) }) }) : null
-    const note = el(doc, 'div', { class: 'note', attrs: { id: `may-${kind}` } }, warning ? [plain, warning] : [plain])
+    const note = el(doc, 'p', { class: 'note', text: textOfKind(kind), attrs: { id: `may-${kind}` } })
+    const warning = isRisky ? [el(doc, 'span', { text: strings.withoutAsking, attrs: { id: `may-${kind}-always` } })] : []
     const chosen = () => picks[CHOICES.indexOf(may.of(kind))]
-    const seg = el(doc, 'div', { class: 'seg', attrs: { role: 'radiogroup', 'aria-label': name, 'aria-describedby': note.id } }, picks)
+    const seg = el(doc, 'div', { class: 'seg', attrs: { role: 'radiogroup', 'aria-label': name } }, picks)
     seg.addEventListener('keydown', (event) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
       const from = picks.findIndex((pick) => pick === event.target)
@@ -81,12 +81,12 @@ export function permissions(doc: Document, may: May, line: Line): { element: HTM
     drawn.push(() => {
       const root = seg.getRootNode() as Partial<DocumentOrShadowRoot>
       setChosen(picks, chosen(), picks.find((pick) => pick === root.activeElement))
-      if (!warning) return
-      const isAlways = may.of(kind) === 'always'
-      plain.classList.toggle('unseen', isAlways)
-      warning.classList.toggle('unseen', !isAlways)
+      const isWarned = isRisky && may.of(kind) === 'always'
+      row.classList.toggle('on', isWarned)
+      seg.setAttribute('aria-describedby', isWarned ? `${note.id} ${note.id}-always` : note.id)
     })
-    return el(doc, 'div', { class: 'kind' }, [el(doc, 'div', { class: 'words' }, [el(doc, 'b', { text: name }), note]), seg])
+    const row = el(doc, 'div', { class: 'kind' }, [el(doc, 'div', { class: 'words' }, [el(doc, 'div', { class: 'name' }, [el(doc, 'b', { text: name }), ...warning]), note]), seg])
+    return row
   }
 
   const fold = (id: 'everyday' | 'risky', kinds: Kind[]): HTMLElement => {
@@ -106,10 +106,12 @@ export function permissions(doc: Document, may: May, line: Line): { element: HTM
     show()
     const tag = (choice: Choice, text: string) => el(doc, 'span', { class: `tag ${choice}${id === 'risky' ? ' risk' : ''}` }, [el(doc, 'span', { class: 'dot' }), text])
     drawn.push(() => {
-      const count = (choice: Choice) => kinds.filter((kind) => may.of(kind) === choice).length
+      const counted = kinds.filter((kind) => !isOffAtFirst(kind) || may.of(kind) !== 'never')
+      const off = kinds.length - counted.length
+      const count = (choice: Choice) => counted.filter((kind) => may.of(kind) === choice).length
       const [always, never, ask] = [count('always'), count('never'), count('ask')]
-      sum.replaceChildren(...(ask === kinds.length
-        ? [strings.allAsk]
+      sum.replaceChildren(...(ask === counted.length && counted.every((kind) => !isOffAtFirst(kind))
+        ? [off ? strings.allAskButOff({ count: off }) : strings.allAsk]
         : [
             ...(always ? [tag('always', strings.countAlways({ count: always }))] : []),
             ...(never ? [' ', tag('never', strings.countNever({ count: never }))] : []),
@@ -119,7 +121,7 @@ export function permissions(doc: Document, may: May, line: Line): { element: HTM
     return el(doc, 'div', { class: 'fold' }, [head, rows])
   }
 
-  const again = button(doc, strings.askAgain, () => {
+  const again = button(doc, strings.backToDefault, () => {
     if (!may.isDefault) may.reset()
   })
   const skip = switchButton(doc, strings.skip, (on) => may.skip(on))

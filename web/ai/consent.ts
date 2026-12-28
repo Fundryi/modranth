@@ -1,6 +1,6 @@
 import { quoted, Refusal, type Args, type AskUser, type Once } from './api.ts'
 import { ensureInTime } from './guards.ts'
-import { ALL_KINDS, kindOf, nameOfKind, type Kind } from './kinds.ts'
+import { ALL_KINDS, isOffAtFirst, kindOf, nameOfKind, type Kind } from './kinds.ts'
 import type { May } from './may.ts'
 
 export interface About {
@@ -50,7 +50,12 @@ export function createConsent(ask: AskUser, may: May): Consent {
   const named = (args: Args) => (args as { [NAMED]?: Set<Kind> })[NAMED]
   const switchedOff = (kinds: Iterable<Kind>): string | null => {
     const off = [...kinds].filter((kind) => may.of(kind) === 'never')
-    return off.length ? `The user has set ${off.map((kind) => quoted(nameOfKind(kind))).join(' and ')} to "Never" for AI programs, in the settings of Modranth. Do not try another way, and do not ask him to change it unless he brings it up.` : null
+    const fromStart = off.filter((kind) => isOffAtFirst(kind) && may.isUntouched(kind))
+    const byUser = off.filter((kind) => !fromStart.includes(kind))
+    const names = (all: Kind[]) => all.map((kind) => quoted(nameOfKind(kind))).join(' and ')
+    if (byUser.length) return `The user has set ${names(byUser)} to "Never" for AI programs, in the settings of Modranth. Do not try another way, and do not ask him to change it unless he brings it up.`
+    if (fromStart.length) return `${names(fromStart)} is switched off from the start, the user did not do that. If his task needs it, tell him once where he can allow it: in the Modrinth App on the page Modranth, "MCP server", "What an AI may do", "Risky things". Do not try another way.`
+    return null
   }
 
   const check: Consent['check'] = (kinds, { id, name }) => {

@@ -24,6 +24,7 @@ export const KINDS = {
   sandbox: 'risky',
   addFile: 'risky',
   exportSecrets: 'risky',
+  unpack: 'risky, never at first',
   collections: 'risky',
   skins: 'risky',
 } as const
@@ -39,6 +40,7 @@ const ACCOUNT_KINDS = { signInMinecraft: 'signIn', signInModrinth: 'signIn', swi
 
 export const ALL_KINDS = Object.keys(KINDS) as Kind[]
 export const isKind = (id: string): id is Kind => Object.hasOwn(KINDS, id)
+export const isOffAtFirst = (kind: Kind): boolean => KINDS[kind] === 'risky, never at first'
 export const isEveryday = (kind: Kind): kind is Everyday => KINDS[kind] === 'everyday'
 export const kindOf = (action: Once['action']): Risky => (action in ACCOUNT_KINDS ? ACCOUNT_KINDS[action as keyof typeof ACCOUNT_KINDS] : (action as Risky))
 export const nameOfKind = (kind: Kind): string => texts[kind]

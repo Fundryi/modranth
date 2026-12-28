@@ -15,7 +15,7 @@ import { featureHands, type Features } from './features.ts'
 import { gameHands } from './game.ts'
 import { instanceHands, runningIds } from './instances.ts'
 import { listChanges } from './kept.ts'
-import { ALL_KINDS, nameOfKind } from './kinds.ts'
+import { ALL_KINDS, isOffAtFirst, nameOfKind, type Kind } from './kinds.ts'
 import { launcherHands } from './launchers.ts'
 import { logHands } from './logs.ts'
 import { openMay } from './may.ts'
@@ -56,8 +56,10 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const consent = createConsent(createAsk(win, may), may)
   const app = connectApp(win, store, consent, api, told, () => !!bridge?.on)
   const copies = keepCopies(app)
+  const isOffFromStart = (kind: Kind) => isOffAtFirst(kind) && may.isUntouched(kind)
+  const offBy = (test: (kind: Kind) => boolean) => ALL_KINDS.filter((kind) => may.of(kind) === 'never' && test(kind)).map(nameOfKind)
   const hands: Record<string, Hand> = {
-    hello: async () => ({ ...versions, asks: ALL_KINDS.some((kind) => may.of(kind) === 'ask'), never: ALL_KINDS.filter((kind) => may.of(kind) === 'never').map(nameOfKind), running: [...(await runningIds(app))] }),
+    hello: async () => ({ ...versions, asks: ALL_KINDS.some((kind) => may.of(kind) === 'ask'), never: offBy((kind) => !isOffFromStart(kind)), offFromStart: offBy(isOffFromStart), running: [...(await runningIds(app))] }),
     ...instanceHands(app),
     ...logHands(app),
     ...gameHands(app),

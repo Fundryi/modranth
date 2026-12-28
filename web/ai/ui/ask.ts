@@ -60,6 +60,7 @@ const ONCE: Record<Once['action'], (name: string) => [title: string, text: strin
   hooks: (name) => [strings.hooks({ name }), strings.hooksText],
   environment: (name) => [strings.environment({ name }), strings.environmentText],
   addFile: (name) => [strings.addFile({ name }), strings.addFileText],
+  unpack: (name) => [strings.unpack({ name }), strings.unpackText],
   sandbox: (name) => [strings.sandbox({ name }), strings.sandboxText],
   collections: () => [strings.collections, strings.collectionsText],
   skins: () => [strings.skins, strings.skinsText],

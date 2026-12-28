@@ -1,6 +1,6 @@
 import { isRecord, type Store } from '../loader/src/settings.ts'
 import { keep, MODULE, readStored } from './app.ts'
-import { ALL_KINDS, isEveryday, isKind, type Kind } from './kinds.ts'
+import { ALL_KINDS, isEveryday, isKind, isOffAtFirst, type Kind } from './kinds.ts'
 
 export type Choice = 'always' | 'ask' | 'never'
 
@@ -8,16 +8,20 @@ export interface May {
   readonly skips: boolean
   readonly isDefault: boolean
   of(kind: Kind): Choice
+  isUntouched(kind: Kind): boolean
   set(kind: Kind, choice: Choice): void
   always(kinds: Kind[]): void
   skip(on: boolean): void
   reset(): void
 }
 
-type Own = Partial<Record<Kind, 'always' | 'never'>>
+type Own = Partial<Record<Kind, Choice>>
 
 const MAY = 'may'
 const ASKS_UNTIL_1_8 = 'asks'
+const CHOICES: unknown[] = ['always', 'ask', 'never'] satisfies Choice[]
+
+const atFirst = (kind: Kind): Choice => (isOffAtFirst(kind) ? 'never' : 'ask')
 
 function readMay(store: Store): { own: Own; skips: boolean } {
   const stored = readStored<unknown>(store, MODULE, MAY)
@@ -25,19 +29,21 @@ function readMay(store: Store): { own: Own; skips: boolean } {
   const { choices = {}, skip } = stored
   if (!isRecord(choices)) return { own: {}, skips: false }
   const known = Object.entries(choices).filter(([kind]) => isKind(kind))
-  const valid = known.filter(([, choice]) => choice === 'always' || choice === 'never')
+  const valid = known.filter(([, choice]) => CHOICES.includes(choice))
   return { own: Object.fromEntries(valid) as Own, skips: skip === true && valid.length === known.length }
 }
 
 export function openMay(store: Store, changed: () => void): May {
   let { own, skips } = readMay(store)
-  const isDefault = () => !skips && !Object.keys(own).length
-  const write = () => keep(store, MODULE, MAY, isDefault() ? null : { choices: own, skip: skips })
+  const write = () => keep(store, MODULE, MAY, skips || Object.keys(own).length ? { choices: own, skip: skips } : null)
   const save = () => {
     write()
     changed()
   }
-  const of = (kind: Kind): Choice => (own[kind] === 'never' ? 'never' : skips ? 'always' : (own[kind] ?? 'ask'))
+  const of = (kind: Kind): Choice => {
+    const chosen = own[kind] ?? atFirst(kind)
+    return skips && chosen !== 'never' ? 'always' : chosen
+  }
   const always = (kinds: Kind[]) => {
     own = { ...own, ...Object.fromEntries(kinds.map((kind) => [kind, 'always'])) }
   }
@@ -51,16 +57,18 @@ export function openMay(store: Store, changed: () => void): May {
       return skips
     },
     get isDefault() {
-      return isDefault()
+      return !skips && ALL_KINDS.every((kind) => of(kind) === atFirst(kind))
     },
     of,
+    isUntouched: (kind) => own[kind] === undefined,
     set(kind, choice) {
       if (of(kind) === choice) return
-      if (choice === 'ask') {
-        if (skips) always(ALL_KINDS.filter((one) => own[one] !== 'never'))
+      if (skips && choice === 'ask') {
+        always(ALL_KINDS.filter((one) => of(one) === 'always'))
         skips = false
-        delete own[kind]
-      } else own = { ...own, [kind]: choice }
+      }
+      own = { ...own, [kind]: choice }
+      if (choice === 'ask' && atFirst(kind) === 'ask') delete own[kind]
       save()
     },
     always(kinds) {

@@ -25,7 +25,7 @@ export interface AiHelper {
 export type Consent = 'yes' | 'no' | 'waiting' | 'changed'
 
 export interface Once {
-  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'hooks' | 'environment' | 'addFile' | 'exportSecrets' | 'sandbox' | 'collections' | 'skins'
+  action: 'deleteInstance' | 'signInMinecraft' | 'signInModrinth' | 'switchMinecraft' | 'switchModrinth' | 'signOutMinecraft' | 'signOutModrinth' | 'closeGame' | 'java' | 'hooks' | 'environment' | 'addFile' | 'exportSecrets' | 'unpack' | 'sandbox' | 'collections' | 'skins'
   also?: Once['action'][]
   target: string
   name: string
