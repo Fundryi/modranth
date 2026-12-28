@@ -51,6 +51,11 @@ const THERE = 'there'
 const PLACING = 'kept.placing'
 const UNPACKING = `${OUR_FOLDERS}unpack-`
 const LIST = 'list.json'
+const OLD = 'old'
+const ASIDE = 'aside'
+const WATCHED = new Set(['config', 'saves', 'resourcepacks', 'shaderpacks', 'datapacks', 'screenshots', 'crash-reports'])
+const MOST_MISSING = 20
+const FEW = 3
 const SAVES = 'saves'
 const MODS = 'mods'
 const PLACED_WITHIN_MS = 10 * 60 * 1000
@@ -69,32 +74,69 @@ const textsIn = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 const countIn = (value: unknown): number => (typeof value === 'number' && value > 0 ? Math.floor(value) : 0)
 const keptIn = (key: string) => `${KEPT_FOLDER}/${key.slice(UNZIP.length).split(':')[0]}`
 
-async function find(app: App, id: string, path: string): Promise<AppFile | null> {
-  let found: AppFile | null = null
-  const parts = path.split('/')
-  for (const [i, name] of parts.entries()) {
-    if (found && found.type !== 'directory') return null
-    found = (await list(app, id, parts.slice(0, i).join('/'))).find((one) => one.name === name) ?? null
-    if (!found) return null
-  }
-  return found
+interface Looker {
+  inside(folder: string): Promise<Map<string, AppFile>>
+  find(path: string): Promise<AppFile | null>
+  isFolder(path: string): Promise<boolean>
+  tree(folder: string): Promise<Array<AppFile & { path: string }>>
 }
+
+function looker(app: App, id: string): Looker {
+  const lists = new Map<string, Promise<Map<string, AppFile>>>()
+  const inside: Looker['inside'] = (folder) => {
+    const known = lists.get(folder) ?? list(app, id, folder).then((all) => new Map(all.map((file) => [file.name, file])))
+    lists.set(folder, known)
+    return known
+  }
+  const find: Looker['find'] = async (path) => {
+    const parent = parentOf(path)
+    return !parent || (await find(parent))?.type === 'directory' ? ((await inside(parent)).get(lastOf(path)) ?? null) : null
+  }
+  return {
+    inside,
+    find,
+    isFolder: async (path) => !path || (await find(path))?.type === 'directory',
+    async tree(folder) {
+      const found: Array<AppFile & { path: string }> = []
+      for (let folders = [folder]; folders.length; ) {
+        const deeper: string[] = []
+        for (let i = 0; i < folders.length; i += AT_ONCE) {
+          const some = folders.slice(i, i + AT_ONCE)
+          for (const [at, all] of (await Promise.all(some.map(inside))).entries()) {
+            for (const file of all.values()) {
+              const path = `${some[at]}/${file.name}`
+              if (file.type === 'directory') deeper.push(path)
+              else found.push({ ...file, path })
+            }
+          }
+        }
+        folders = deeper
+      }
+      return found
+    },
+  }
+}
+
+const find = (app: App, id: string, path: string) => looker(app, id).find(path)
 
 const textOfBytes = (bytes: number[]) => new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes))
 const markText = (text: string) => markBytes(new TextEncoder().encode(text))
 
-function keyOf(app: App, values: Values, path: string): string {
-  const key = path === OPTIONS ? OPTIONS_NOTE : FILE + path
-  if (values[key] || app.api().facts.os === 'linux') return key
-  return Object.keys(values).find((one) => one.startsWith(FILE) && foldName(one) === foldName(key)) ?? key
+function keysIn(app: App, values: Values): (path: string) => string {
+  const isExact = app.api().facts.os === 'linux'
+  const folded = new Map(isExact ? [] : Object.keys(values).filter((key) => key.startsWith(FILE)).map((key) => [foldName(key), key]))
+  return (path) => {
+    const key = path === OPTIONS ? OPTIONS_NOTE : FILE + path
+    return values[key] || !folded.size ? key : (folded.get(foldName(key)) ?? key)
+  }
 }
 
-async function readNow(app: App, id: string, path: string): Promise<string | null> {
-  const found = await find(app, id, path)
+async function readNow(app: App, id: string, look: Looker, path: string): Promise<string | null> {
+  const found = await look.find(path)
   return found?.type === 'file' && (found.size ?? 0) <= MOST_KEPT ? decodeFile(app, id, path) : null
 }
 
-const isFolder = async (app: App, id: string, path: string) => !path || (await find(app, id, path))?.type === 'directory'
+const isFolder = (app: App, id: string, path: string) => looker(app, id).isFolder(path)
 
 async function readTarget(app: App, id: string, given: unknown): Promise<string> {
   const asked = (typeof given === 'string' ? given : '').replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
@@ -108,10 +150,11 @@ async function readTarget(app: App, id: string, given: unknown): Promise<string>
 
 async function makeFolders(app: App, id: string, path: string, args: Args, note?: () => void): Promise<string[]> {
   const made: string[] = []
+  const look = looker(app, id)
   const parts = path.split('/').filter(Boolean)
   for (const [i] of parts.entries()) {
     const folder = parts.slice(0, i + 1).join('/')
-    const found = await find(app, id, folder)
+    const found = made.length ? null : await look.find(folder)
     if (found?.type === 'directory') continue
     if (found) throw new Refusal('REFUSED', `"${folder}" is there already and is not a folder.`)
     await app.change('makeFolder', { instanceId: id, path: folder }, args, made.length ? undefined : note)
@@ -119,6 +162,8 @@ async function makeFolders(app: App, id: string, path: string, args: Args, note?
   }
   return made
 }
+
+const move = (app: App, id: string, source: string, destination: string, args: Args) => app.change('moveFile', { instanceId: id, source, destination }, args)
 
 const remove = (app: App, id: string, path: string, recursive: boolean, args: Args) => app.change('removeFile', { instanceId: id, path, recursive }, args)
 
@@ -137,68 +182,164 @@ function showAll(app: App, id: string): void {
 async function takeBack(app: App, instance: AppInstance, key: string, args: Args): Promise<string[]> {
   const { id } = instance
   const kept = keptIn(key)
+  const [oldFolder, aside] = [`${kept}/${OLD}`, `${kept}/${ASIDE}`]
   const plan = JSON.parse(new TextDecoder().decode(new Uint8Array(await app.call<number[]>('file', { instanceId: id, path: `${kept}/${LIST}` })))) as Plan
-  const ours = new Map(plan.files.map((file) => [file.path, file]))
+  const ours = new Map(plan.files.map((file, at) => [file.path, { file, at }]))
+  const places = new Map(plan.old.map((path, at) => [path, String(at)]))
   const values = valuesOf(app, id)
+  const keyOf = keysIn(app, values)
   const gone = new Set<string>()
-  const stays: string[] = []
+  const stays = new Set<string>()
+  const start = looker(app, id)
+  const waiting = new Set((await start.isFolder(oldFolder)) ? (await start.inside(oldFolder)).keys() : [])
+  const isWaiting = (path: string) => waiting.has(places.get(path) ?? '')
+  let hasAside = await start.isFolder(aside)
+
   const comesFromHere = (file: Unpacked | undefined, { was }: Value): boolean => (file ? typeof was === 'string' && markText(was) === file.mark : was === null)
-  const isOurs = async (path: string, seen: Pick<AppFile, 'size' | 'modified'>): Promise<boolean> => {
-    const file = ours.get(path)
-    const key = keyOf(app, values, path)
+  const isOurs = async (path: string, seen: Pick<AppFile, 'size' | 'modified'>, at = path): Promise<boolean> => {
+    const file = ours.get(path)?.file
+    const key = keyOf(path)
     const value = values[key]
     if (!value && !file) return false
     if (file && seen.size === file.size && seen.modified === file.modified) return true
     if ((seen.size ?? 0) > MOST_KEPT) return false
-    const bytes = await app.call<number[]>('file', { instanceId: id, path })
+    const bytes = await app.call<number[]>('file', { instanceId: id, path: at })
     if (value && comesFromHere(file, value) && stateOfValue(key, value, textOfBytes(bytes)) !== 'users') return !!gone.add(key)
     return !!file?.mark && markBytes(bytes) === file.mark
   }
-  for (const file of plan.files) {
-    const key = keyOf(app, values, file.path)
+  const bringOld = async (path: string) => {
+    const place = places.get(path)
+    if (place === undefined || !waiting.has(place)) return
+    await move(app, id, `${oldFolder}/${place}`, path, args)
+    waiting.delete(place)
+  }
+  const putAside = async (path: string, name: string) => {
+    if (!hasAside) await app.change('makeFolder', { instanceId: id, path: aside }, args)
+    hasAside = true
+    await move(app, id, path, `${aside}/${name}`, args)
+  }
+  const takeFile = async (path: string) => {
+    const at = ours.get(path)?.at
+    if (at === undefined) return void (await remove(app, id, path, false, args))
+    await putAside(path, String(at))
+    await bringOld(path)
+  }
+  const takeFolder = async (path: string, own: string[]): Promise<boolean> => {
+    const at = own.map((file) => ours.get(file)?.at).find((one) => one !== undefined)
+    if (at === undefined) return false
+    return putAside(path, `${at}_${path.split('/').length}`).then(() => true, (e) => {
+      if (refusalOf(e).code !== 'APP_ERROR') throw e
+      return false
+    })
+  }
+  const giveBack = async (source: string, path: string) => {
+    const [place, isTaken] = [places.get(path), !!(await find(app, id, path))]
+    const isOld = isTaken && place !== undefined && !waiting.has(place)
+    if (isOld) {
+      await move(app, id, path, `${oldFolder}/${place}`, args)
+      waiting.add(place)
+    }
+    if (!isTaken) await makeFolders(app, id, parentOf(path), args)
+    await move(app, id, source, isTaken && !isOld ? `${path}.${Date.now().toString(36)}` : path, args)
+    stays.add(path)
+  }
+  const emptyAside = async () => {
+    if (!hasAside) return
+    const taken = looker(app, id)
+    for (const [name, seen] of await taken.inside(aside)) {
+      const [at, depth] = name.split('_')
+      const first = plan.files[Number(at)]?.path
+      if (first === undefined) continue
+      const top = `${aside}/${name}`
+      const place = depth ? first.split('/').slice(0, Number(depth)).join('/') : first
+      for (const file of seen.type === 'directory' ? await taken.tree(top) : [{ ...seen, path: top }]) {
+        const path = place + file.path.slice(top.length)
+        if (!(await isOurs(path, file, file.path))) await giveBack(file.path, path)
+      }
+    }
+    await remove(app, id, aside, true, args)
+    hasAside = false
+  }
+
+  await emptyAside()
+  const look = looker(app, id)
+  for (const { path } of plan.files) {
+    const key = keyOf(path)
     const value = values[key]
-    if (value && comesFromHere(file, value) && !(await find(app, id, file.path)) && stateOfValue(key, value, null) !== 'users') gone.add(key)
+    if (value && comesFromHere(ours.get(path)?.file, value) && !(await look.find(path)) && stateOfValue(key, value, null) !== 'users') gone.add(key)
   }
+  const inFolders = new Map<string, string[]>()
   for (const path of plan.whole) {
-    const found = await find(app, id, path)
-    if (!found) continue
-    if (found.type !== 'directory') {
-      const isUntouched = plan.old.includes(path) && !(await find(app, id, `${kept}/${plan.old.indexOf(path)}`))
-      if (isUntouched) continue
-      if (await isOurs(path, found)) await remove(app, id, path, false, args)
-      else stays.push(path)
-      continue
-    }
-    const inside = await listInside(app, id, [path], true)
-    const strange: string[] = []
-    const own: string[] = []
-    for (const file of inside) (await isOurs(file.path, file) ? own : strange).push(file.path)
-    if (!strange.length) {
-      await remove(app, id, path, true, args)
-      continue
-    }
-    stays.push(...strange)
-    for (const file of own) await remove(app, id, file, false, args)
-    const folders = new Set(own.flatMap((file) => {
-      const all: string[] = []
-      for (let folder = parentOf(file); isInside(folder, path); folder = parentOf(folder)) all.push(folder)
-      return all
-    }))
-    for (const folder of [...folders].sort((a, b) => b.length - a.length)) await removeEmpty(app, id, folder, args)
+    const others = inFolders.get(parentOf(path))
+    if (others) others.push(path)
+    else inFolders.set(parentOf(path), [path])
   }
-  for (const [i, path] of plan.old.entries()) {
-    if ((await find(app, id, `${kept}/${i}`)) && !(await find(app, id, path))) await app.change('moveFile', { instanceId: id, source: `${kept}/${i}`, destination: path }, args)
+  for (const [parent, paths] of inFolders) {
+    if (!(await look.isFolder(parent))) continue
+    const entries = await look.inside(parent)
+    const files: string[] = []
+    const folders = new Map<string, string[]>()
+    for (const path of paths) {
+      const found = entries.get(lastOf(path))
+      if (!found) continue
+      if (found.type !== 'directory') {
+        const isUntouched = places.has(path) && !isWaiting(path)
+        if (isUntouched) continue
+        if (await isOurs(path, found)) files.push(path)
+        else stays.add(path)
+        continue
+      }
+      const own: string[] = []
+      const open = new Set<string>()
+      for (const file of await look.tree(path)) {
+        if (await isOurs(file.path, file)) {
+          own.push(file.path)
+          continue
+        }
+        stays.add(file.path)
+        for (let folder = parentOf(file.path); isInside(folder, path); folder = parentOf(folder)) open.add(folder)
+      }
+      if (!open.size) folders.set(path, own)
+      else for (const file of own) {
+        let top = file
+        while (!open.has(parentOf(top))) top = parentOf(top)
+        if (top === file) files.push(file)
+        else folders.set(top, [...(folders.get(top) ?? []).slice(0, 1), file])
+      }
+    }
+    const olds = files.filter(isWaiting)
+    const isAllOurs = !!parent && !WATCHED.has(foldName(parent)) && files.length + folders.size === entries.size
+    if (isAllOurs && olds.length <= MOST_MISSING && files.length > olds.length + FEW && (await takeFolder(parent, files))) {
+      if (!plan.folders.includes(parent)) await app.change('makeFolder', { instanceId: id, path: parent }, args)
+      for (const path of olds) await bringOld(path)
+      continue
+    }
+    for (const path of [...olds, ...files.filter((file) => !isWaiting(file))]) await takeFile(path)
+    for (const [path, own] of folders) if (!(await takeFolder(path, own))) await remove(app, id, path, true, args)
+  }
+  await emptyAside()
+
+  const late = looker(app, id)
+  const made = new Set<string>()
+  for (const path of plan.old.filter(isWaiting)) {
+    if (await late.find(path)) continue
+    const parent = parentOf(path)
+    if (!made.has(parent) && !(await late.isFolder(parent))) await makeFolders(app, id, parent, args)
+    made.add(parent)
+    await bringOld(path)
   }
   for (const folder of [...plan.folders].reverse()) await removeEmpty(app, id, folder, args)
   const left = Object.fromEntries(Object.entries(valuesOf(app, id)).filter(([one]) => !gone.has(one)))
+  const keyNow = keysIn(app, left)
+  const end = looker(app, id)
   for (const [path, value] of Object.entries(plan.before)) {
-    const one = keyOf(app, left, path)
-    if (!left[one] && stateOfValue(one, value, await readNow(app, id, path)) === 'ours') left[one] = value
+    const one = keyNow(path)
+    if (!left[one] && stateOfValue(one, value, await readNow(app, id, end, path)) === 'ours') left[one] = value
   }
   writeValues(app, instance, left)
-  await remove(app, id, kept, true, args)
-  await removeEmpty(app, id, KEPT_FOLDER, args)
-  return stays
+  const isLast = (await list(app, id, KEPT_FOLDER)).length === 1
+  await remove(app, id, isLast ? KEPT_FOLDER : kept, true, args)
+  return [...stays]
 }
 
 export const readUnpacked = async (app: App, id: string, key: string): Promise<string | null> => ((await find(app, id, `${keptIn(key)}/${LIST}`)) ? THERE : null)
@@ -289,34 +430,34 @@ export function unpackHands(app: App): Record<string, Hand> {
   const tickets = new Map<string, Ticket>()
   const going = keepGoing<{ applied: true }>(app)
 
-  const planMoves = async (id: string, from: string, to: string): Promise<{ moves: Move[]; old: string[] }> => {
-    const { os } = app.api().facts
-    const isSame = (a: string, b: string) => (os === 'linux' ? a === b : foldName(a) === foldName(b))
+  const planMoves = async (look: Looker, from: string, to: string): Promise<{ moves: Move[]; old: string[] }> => {
+    if (!(await look.isFolder(to))) return { moves: [{ place: to, source: from }], old: [] }
+    const nameIn = app.api().facts.os === 'linux' ? (name: string) => name : foldName
     const moves: Move[] = []
     const old: string[] = []
-    const walk = async (inside: string, target: string, isThere: boolean): Promise<void> => {
-      const there = isThere ? await list(app, id, target) : []
-      for (const { name, type } of await list(app, id, join(from, inside))) {
-        const same = there.find((one) => isSame(one.name, name))
+    const walk = async (inside: string, target: string): Promise<void> => {
+      const there = new Map([...(await look.inside(target)).values()].map((file) => [nameIn(file.name), file]))
+      for (const { name, type } of (await look.inside(join(from, inside))).values()) {
+        const same = there.get(nameIn(name))
         const place = join(target, same?.name ?? name)
         const [top = '', world, ...rest] = place.split('/')
         if (foldName(top) === MODS) throw new Refusal('REFUSED', `The zip brings a folder ${MODS}. ${MODS_ELSEWHERE} Nothing was unpacked.`)
         if (foldName(top) === SAVES && world && !rest.length && same) throw new Refusal('EXISTS', `There is a world in the folder "${world}" already, and a zip never goes over a world. Nothing was unpacked.`)
-        const move = { place, source: join(from, inside, name) }
-        if (!same) moves.push(move)
-        else if (type === 'directory' && same.type === 'directory') await walk(join(inside, name), place, true)
+        const step = { place, source: join(from, inside, name) }
+        if (!same) moves.push(step)
+        else if (type === 'directory' && same.type === 'directory') await walk(join(inside, name), place)
         else if (type === 'file' && same.type === 'file') {
           old.push(place)
-          moves.push(move)
+          moves.push(step)
         } else throw new Refusal('REFUSED', `"${place}" is there already and is something else than in the zip. Nothing was unpacked.`)
       }
     }
-    await walk('', to, await isFolder(app, id, to))
+    await walk('', to)
     return { moves, old }
   }
 
-  const readFiles = async (id: string, from: string, moves: Move[]): Promise<Unpacked[]> => {
-    const inside = await listInside(app, id, [from], true)
+  const readFiles = async (id: string, look: Looker, from: string, moves: Move[]): Promise<Unpacked[]> => {
+    const inside = await look.tree(from)
     if (inside.some(({ type }) => type !== 'file')) throw new Refusal('REFUSED', 'The zip brings links to other places. Nothing was unpacked.')
     const bySource = new Map(moves.map((move) => [move.source, move]))
     const files = inside.map(({ path, size, modified }): Unpacked & { source: string } => {
@@ -350,25 +491,28 @@ export function unpackHands(app: App): Record<string, Hand> {
       if (!(await find(app, id, placed))) throw new Refusal('NOT_FOUND', 'The zip is not in its place, so nothing was unpacked. Call again.')
       await app.change('unpackFile', { instanceId: id, filePath: placed, overrideConflicts: false, dryRun: false }, args)
       await remove(app, id, placed, false, args)
-      const { moves, old } = await planMoves(id, folder, to)
-      const files = await readFiles(id, folder, moves)
-      const parts = to.split('/').filter(Boolean)
+      const look = looker(app, id)
+      const { moves, old } = await planMoves(look, folder, to)
+      const files = await readFiles(id, look, folder, moves)
+      const into = moves[0]?.place === to ? parentOf(to) : to
+      const parts = into.split('/').filter(Boolean)
       const folders: string[] = []
       for (const [i] of parts.entries()) {
         const path = parts.slice(0, i + 1).join('/')
-        if (!(await isFolder(app, id, path))) folders.push(path)
+        if (!(await look.isFolder(path))) folders.push(path)
       }
       await dropLost(id)
       const key = `${UNZIP}${Date.now().toString(36)}:${name}`
       const kept = keptIn(key)
       await settleFiles(app, instance)
       const values = valuesOf(app, id)
+      const keyOf = keysIn(app, values)
       const before: Plan['before'] = {}
       const passed = new Set<string>()
       for (const { path } of files) {
-        const one = keyOf(app, values, path)
+        const one = keyOf(path)
         const value = values[one]
-        if (!value || stateOfValue(one, value, await readNow(app, id, path)) !== 'ours') continue
+        if (!value || stateOfValue(one, value, await readNow(app, id, look, path)) !== 'ours') continue
         before[path] = value
         passed.add(one)
       }
@@ -382,9 +526,14 @@ export function unpackHands(app: App): Record<string, Hand> {
       }
       if (passed.size) writeValues(app, instance, Object.fromEntries(Object.entries(valuesOf(app, id)).filter(([one]) => !passed.has(one))))
       try {
-        await makeFolders(app, id, to, args)
-        for (const [i, path] of old.entries()) await app.change('moveFile', { instanceId: id, source: path, destination: `${kept}/${i}` }, args)
-        for (const { place, source } of moves) await app.change('moveFile', { instanceId: id, source, destination: place }, args)
+        await makeFolders(app, id, into, args)
+        if (old.length) await app.change('makeFolder', { instanceId: id, path: `${kept}/${OLD}` }, args)
+        const places = new Map(old.map((path, i) => [path, `${kept}/${OLD}/${i}`]))
+        for (const { place, source } of moves) {
+          const keeps = places.get(place)
+          if (keeps) await move(app, id, place, keeps, args)
+          await move(app, id, source, place, args)
+        }
       } catch (e) {
         const { code, message } = refusalOf(e)
         const isBack = await undoUnpacked(app, instance, key, wayBack(args)).then(() => true, () => false)
@@ -483,8 +632,9 @@ export function unpackHands(app: App): Record<string, Hand> {
         ensureInTime(args)
         if (await isFolder(app, id, path)) return { made: false }
         const parts = path.split('/')
+        const look = looker(app, id)
         let before = 0
-        while (await isFolder(app, id, parts.slice(0, before + 1).join('/'))) before++
+        while (await look.isFolder(parts.slice(0, before + 1).join('/'))) before++
         const key = `${FOLDER}${before}:${path}`
         await changeValue<string | null>(app, instance, key, null, THERE, (note) => makeFolders(app, id, path, args, note), () => readFolder(app, id, key))
         showFiles(app, id)
