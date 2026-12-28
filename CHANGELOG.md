@@ -4,6 +4,8 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.8.0
 
+Released: 2026-12-28
+
 ### New
 
 - **Your AI can do much more in the app.** Besides mods, settings and crashes, it now also looks after your accounts, worlds, scripts and Java, and can delete an instance.
