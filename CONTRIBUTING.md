@@ -20,7 +20,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `crates/hook-core/` | What the three libraries share |
 | `scripts/` | Building the program |
 | `docs/` | [How it works inside](docs/DESIGN.md), and the pictures of the readme |
-| `docs/site/` | [The website](https://modranth.fundryi.de/), plain HTML and CSS |
+| `docs/site/` | [The website](https://modranth.fundryi.de/), plain HTML, CSS and JavaScript |
 
 Building creates more folders: `release/` with the finished program, and `target/`, `web/node_modules/` and `web/dist/`. Git ignores them, and you can delete them at any time.
 
@@ -75,13 +75,11 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
 2. `manifest.json` says what the feature needs from the app, `about.json` what the Modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
 3. `index.ts` has the code.
 4. Add the imports and one line to `web/loader/src/modules.ts`, and the id to a group in the list `ORDER` in the same file.
-5. `preview.svg` shows the feature: one drawing, 720 x 280, with a group `<id>-with` and a group `<id>-without`. Start every `id` in it with the name of the feature, use the colors of the page such as `var(--m-text)`, and draw everything yourself. You can leave the picture for last: without it the page shows none.
+5. `preview.svg` shows the feature, with it and without it. Draw everything yourself. You can leave the picture for last: without it the page shows none.
 
 **Taking something over from modrinth-extras?** Then the folder is `web/modules/extras/<id>/`, and every file with code from there gets an entry in [NOTICE](NOTICE): our file, the file it comes from, the date and what you changed. Helpers taken over from there go into `web/modules/extras/shared/`.
 
-`own` and `extras` never import from each other, so an update from modrinth-extras cannot break our own features. What both need goes into `web/modules/shared/`, written by us. An id can exist only once.
-
-`npm run build` checks all this and tells you what is wrong or missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and has an example.
+`own` and `extras` never import from each other. What both need goes into `web/modules/shared/`, written by us. `npm run build` checks all this and tells you what is wrong or missing. [docs/DESIGN.md](docs/DESIGN.md#modules) explains every field and the rules for the picture, and has an example.
 
 ## Work on the MCP server
 
@@ -111,7 +109,7 @@ The crash reader looks for known lines in the logs. They are in JSON files, so y
 
 ## Build the program
 
-You need [Rust](https://rustup.rs) (stable, 1.88 or newer), [Node.js](https://nodejs.org) and the tools of your system. The first build takes a few minutes.
+You need [Rust](https://rustup.rs) (stable, 1.96 or newer), [Node.js](https://nodejs.org) and the tools of your system. The first build takes a few minutes.
 
 **Windows.** PowerShell 7 and the [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with "Desktop development with C++", which includes the Windows SDK. Under "Individual components", also tick "MSVC Build Tools for ARM64/ARM64EC (Latest)": one program serves both kinds of PC. You don't need an ARM PC.
 
@@ -169,7 +167,7 @@ The tests work in temporary folders of their own. They open no window and do not
 
 Try your change in the real app, with the feature on and off, and say in the pull request what you clicked. If one can see it, add a picture from before and after. If you took code from another project, add it to [NOTICE](NOTICE).
 
-GitHub only publishes the website. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
+GitHub only publishes the website and looks once a day for a new Modrinth App or modrinth-extras. We run the same checks and `cargo clippy` on our own computers before we merge, and build the program there.
 
 A few rules keep Modranth safe to use:
 
