@@ -174,5 +174,5 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The MCP server needs a yes to its question in the app instead of a click, unless the user chose to skip the question.
+- Nothing changes the app's data without a click, fakes an account state or stays running in the background. The MCP server needs a yes to its question in the app instead of a click, unless the user chose to skip the question. [Some actions](docs/DESIGN.md#what-is-refused-and-where) ask every time.
 - No files, logos or code of the Modrinth App in this repository.

@@ -42,11 +42,12 @@
 
   if (!root.classList.contains('phone')) document.querySelector(`.last-get [data-os="${root.dataset.os}"]`)?.classList.add('mine')
 
-  for (const a of all('a[href^="#"]')) a.addEventListener('click', () => {
-    const fold = document.getElementById(a.hash.slice(1))
+  const unfold = (hash) => {
+    const fold = document.getElementById(hash.slice(1))
     if (fold?.tagName === 'DETAILS') fold.open = true
-  })
-  if (location.hash === '#tools') document.getElementById('tools').open = true
+  }
+  for (const a of all('a[href^="#"]')) a.addEventListener('click', () => unfold(a.hash))
+  unfold(location.hash)
 
   const load = (name) => new Promise((done, failed) => {
     const script = document.createElement('script')
