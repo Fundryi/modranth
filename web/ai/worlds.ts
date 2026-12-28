@@ -323,8 +323,7 @@ export function worldHands(app: App): Record<string, Hand> {
     const found = (await readBackups(app, id)).find(({ name }) => name === file)
     if (!found && unpacking.isUsing(id, file)) throw new Refusal('NOT_READY', `The backup "${file}" is being put back into its place after unpacking. That needs the game closed. Try again in a moment.`)
     if (!found) throw new Refusal('NOT_FOUND', `There is no backup "${file}". manage_world do=list shows all.`)
-    if (!(await fitsMemory(app, found.size ?? 0))) throw new Refusal('REFUSED', `The app reads a whole backup into memory, and this one has ${megabytes(found.size ?? 0)} MB, too much for this computer. The user can unpack it by hand, from the folder ${BACKUPS} into the folder ${SAVES} of the instance.`)
-    return { instance, file }
+    return { instance, file, size: found.size ?? 0 }
   }
 
   const readTaken = async (id: string): Promise<string[] | null> => ((await list(app, id, '')).some(({ name }) => name === SAVES) ? (await list(app, id, SAVES)).map(({ name }) => name) : null)
@@ -441,8 +440,9 @@ export function worldHands(app: App): Record<string, Hand> {
       const key = JSON.stringify([id, textOf(args, 'backup')])
       const stillGoing = `The app is still unpacking the backup ${quoted(textOf(args, 'backup'))}. Call again, it goes on.`
       if (args.apply !== true) {
-        const { file } = await findBackup(args)
-        return { applied: false, world: freeName(plainName(worldIn(file)), (await readTaken(id)) ?? []) }
+        const { file, size } = await findBackup(args)
+        const world = freeName(plainName(worldIn(file)), (await readTaken(id)) ?? [])
+        return { applied: false, world, ...(!(await fitsMemory(app, size)) && { notes: [`This backup has ${megabytes(size)} MB, more than half of the memory of this computer, and the app loads it whole. The app may get slow or crash. Nothing is lost then, because the backup stays.`] }) }
       }
       if (!restoring.find(key)) {
         const { instance } = await findBackup(args)

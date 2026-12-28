@@ -35,7 +35,7 @@ const PLACE = /^(?:options(?:shaders|of)?\.txt|(?:config|defaultconfigs|kubejs|s
 const NOT_PLAIN = /^\/|[:\x00-\x1f]|(?:^|\/)\.{0,2}(?:\/|$)|[. ](?:\/|$)/
 const CODE = /^(?:kubejs|scripts)\//
 const SETTINGS = /\.(?:toml|json[5c]?|hjson|properties|cfg|conf|ini|txt|ya?ml|xml|snbt|mcmeta|lang|csv|md)$/i
-const ONLY_READ = /\.(?:log|js|ts|zs|groovy)$/i
+const CODE_OR_LOG = /\.(?:log|js|ts|zs|groovy)$/i
 const LOG = /\.log$/i
 const BOM = '\uFEFF'
 const MOST_FILES = 200
@@ -62,7 +62,7 @@ function readPath(args: Args): string {
 }
 
 const noFile = (file: string) => `There is no file "${file}" that an AI can open.`
-const isText = (name: string) => SETTINGS.test(name) || ONLY_READ.test(name)
+const isText = (name: string) => SETTINGS.test(name) || CODE_OR_LOG.test(name)
 const nameOf = (app: App, path: string, servers: Servers) => hideName(app, nameWithoutServers(path, servers), servers)
 async function readOpenServers(app: App, id: string, file: string): Promise<Servers> {
   const servers = await readServers(app, id)
@@ -218,7 +218,7 @@ export const configHands = (app: App): Record<string, Hand> => ({
   },
   async configEdit(args) {
     const file = readPath(args)
-    if (CODE.test(file) ? LOG.test(file) : !SETTINGS.test(file)) throw new Refusal('REFUSED', `"${file}" is a log, or code outside of kubejs and scripts. An AI may read it here, but only the user may change it.`)
+    if (LOG.test(file)) throw new Refusal('REFUSED', `"${file}" is a log. An AI may read it here, but only the user may change it.`)
     const wish = readWish(args)
     const id = textOf(args, 'id')
     const look = async () => {
