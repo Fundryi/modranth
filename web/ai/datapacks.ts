@@ -5,7 +5,7 @@ import { quoted, Refusal, type Args } from './api.ts'
 import type { App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { list, listInside, PACK, showFiles, type PackFile } from './files.ts'
-import { GOES_ON } from './gate.ts'
+import { goingOn, wayBack } from './gate.ts'
 import { keepGoing, type Going } from './going.ts'
 import { ensureInTime, holdWhile } from './guards.ts'
 import { fileOf, type AppInstance, type Listed } from './instances.ts'
@@ -313,8 +313,9 @@ export async function changeDataPack(app: App, instance: AppInstance, file: stri
   } catch (e) {
     if (!isOther || !next || (await look().catch(() => now)) !== null) throw e
     try {
-      await bringBack(now, GOES_ON.world)
-      await turn(now, GOES_ON.world)
+      const back = wayBack(args)
+      await bringBack(now, back)
+      await turn(now, back)
     } catch {
       const { code, message } = refusalOf(e)
       throw new Refusal(code === 'LOST' ? 'NOT_READY' : code, `${message} The world is without the data pack ${quoted(file)} now. Its file is kept: with the game closed, manage_mods put_back=true last=true brings it back. Tell the user.`)
@@ -356,6 +357,7 @@ export async function saveWorlds(app: App, instance: AppInstance, worlds: string
   if (!all.length) return async () => {}
   const key = JSON.stringify([id, all])
   const sign = async () => JSON.stringify(await Promise.all(all.map((world) => signOf(app, id, world))))
+  const goes = args.until === Infinity ? args : goingOn(args)
   const going = saving.get(app.win) ?? keepGoing<true>(app)
   saving.set(app.win, going)
   const state = await sign()
@@ -366,7 +368,7 @@ export async function saveWorlds(app: App, instance: AppInstance, worlds: string
     going.begin(key, state, async () => {
       for (const world of all) {
         const before = (await listBackups(app, id)).map(({ name }) => name)
-        const work = app.change<number>('backupWorld', { instance: id, world }, GOES_ON.world, () => holdWhile(id, work))
+        const work = app.change<number>('backupWorld', { instance: id, world }, goes, () => holdWhile(id, work))
         const size = await work.catch((e) => {
           const { code, message } = refusalOf(e)
           throw code === 'APP_ERROR' ? new Refusal(code, `The world "${world}" could not be backed up, so it was not changed. ${message}`) : e

@@ -4,7 +4,7 @@ import { CHANGES, type ChangingCommand } from './commands.ts'
 import { ensureClosed, ensureInTime } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 
-export const GOES_ON = { copy: {}, world: {} } satisfies Record<string, Args>
+export const GOES_ON = { copy: {} } satisfies Record<string, Args>
 const ALONE = Symbol('alone')
 
 export const goingOn = ({ signal: _, ...request }: Args): Args => ({ ...request, until: Infinity, [ALONE]: true })
