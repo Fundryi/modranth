@@ -10,7 +10,7 @@ interface Memory extends Known {
   shown: Map<string, Set<string>>
 }
 
-const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder' }
+const ONLY_FOR_OUR_PROGRAM: Record<string, string> = { evidence: 'folder', closeGame: 'folder' }
 const CHOICES: Record<string, Record<string, string>> = {
   start: { world: 'worlds.folder', server: 'servers.name' },
   backupWorld: { world: 'worlds.folder' },
@@ -18,12 +18,14 @@ const CHOICES: Record<string, Record<string, string>> = {
   change: { file: 'file', world: 'worlds.folder' },
 }
 const PLACES = Object.fromEntries(Object.values(CHOICES).flatMap((fields) => Object.values(fields).map((place) => [place, true])))
+const OF_ACCOUNTS = ['switchAccount', 'signOut']
 const GOES_OUT = ['query', 'project', 'version', 'pack', 'minecraft', 'loader', 'loaderVersion']
 const OWN_WORDS = ['file', 'name', 'world', 'server', 'kind', 'id', 'project', 'version']
 const SAYS_WHAT_WAS_ASKED = ['NOT_FOUND', 'BAD_REQUEST', 'EXISTS']
 const VERSION_FIELD = /^(?:version|loaderVersion|java|number|from|to|update)$/
 const VERSION = /^v?\d[\w.+-]*$/
 const LONGEST_NAME = 300
+const ARGS = 'arguments.properties'
 const MOST_SHOWN = 5000
 
 const memories = new WeakMap<App, Memory>()
@@ -57,6 +59,11 @@ export function hideName(app: App, name: string, servers: Servers): string {
   const memory = memoryOf(app)
   const all = withJoined(servers, memory.joined)
   return hideText(withoutSaved(name, all), memory, all)
+}
+
+export async function showArgs(app: App, id: string, args: string[]): Promise<string[]> {
+  const servers = await readServers(app, id)
+  return args.map((arg) => hideFile(ARGS, arg, args.join('\n'), servers, app))
 }
 
 export async function hideLog(app: App, id: string, text: string): Promise<string> {
@@ -93,7 +100,7 @@ export function guarded(app: App, hands: Record<string, Hand>): Record<string, H
   const guard = (name: string, hand: Hand): Hand => async (given: Args) => {
     const memory = memoryOf(app)
     const id = typeof given.id === 'string' ? realName(app, 'id', given.id) : ''
-    const reading = id ? readServers(app, id) : Promise.resolve(NO_SERVERS)
+    const reading = id && !OF_ACCOUNTS.includes(name) ? readServers(app, id) : Promise.resolve(NO_SERVERS)
     const asked = new Set<string>()
     const words = new Set<string>()
     mapFields(given, (key, text) => {

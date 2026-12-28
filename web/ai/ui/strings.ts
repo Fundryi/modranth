@@ -46,6 +46,8 @@ export const strings = defineTexts('ai', {
   exactly: 'What it is about',
   deleteInstance: 'An AI wants to delete the instance "{name}".',
   deleteInstanceText: 'Its worlds, backups, mods and settings are deleted from this computer. This cannot be undone.',
+  deleteWorld: 'World: {name}',
+  deleteNoWorlds: 'It has no worlds.',
   signInMinecraft: 'An AI wants to sign you in to Minecraft.',
   signInMinecraftText: 'The app opens the sign-in window of Microsoft, and you sign in there yourself. The AI never sees your password or login keys. The app then plays with that account.',
   signInModrinth: 'An AI wants to sign you in to Modrinth.',

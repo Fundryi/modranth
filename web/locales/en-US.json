@@ -68,6 +68,8 @@
   "ai.copyForAi": "Copy text for your AI",
   "ai.deleteInstance": "An AI wants to delete the instance \"{name}\".",
   "ai.deleteInstanceText": "Its worlds, backups, mods and settings are deleted from this computer. This cannot be undone.",
+  "ai.deleteNoWorlds": "It has no worlds.",
+  "ai.deleteWorld": "World: {name}",
   "ai.deny": "Don't allow",
   "ai.exactly": "What it is about",
   "ai.find": "Your AI can fix crashes, set up instances and change mods and settings.",

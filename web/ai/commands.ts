@@ -1,5 +1,6 @@
 import { isOutage } from '../loader/src/public-api.ts'
 import { Refusal } from './api.ts'
+import { whyNoLogin } from './logins.ts'
 import { hideText } from './private.ts'
 
 export const COMMANDS = {
@@ -131,10 +132,19 @@ const UNKNOWN_COMMAND = /command [\w|:]+ not found|command not found|plugin [\w-
 export function refusalOf(e: unknown): Refusal {
   if (e instanceof Refusal) return e
   const { message, code } = (e && typeof e === 'object' ? e : {}) as { message?: unknown; code?: unknown }
+  if (code === 'not_logged_in') return new Refusal('SIGNED_OUT', whyNoLogin(code) ?? '')
+  if (String(code).startsWith('minecraft_auth_')) return new Refusal('APP_ERROR', whyNoLogin(code) ?? '')
   const said = typeof message === 'string' && message ? message : typeof e === 'string' ? e : 'The app gave no reason.'
   const text = hideText(said)
-  if (code === 'not_logged_in') return new Refusal('SIGNED_OUT', 'No Minecraft account is signed in. The user has to sign in, in the Modrinth App.')
   if (UNKNOWN_COMMAND.test(text)) return new Refusal('CHANGED', `This version of the Modrinth App does not work with the MCP server here: ${text}`)
   if (isOutage(e)) return new Refusal('APP_ERROR', `Modrinth does not answer right now: ${text}`)
   return new Refusal('APP_ERROR', text)
+}
+
+export function accountRefusalOf(e: unknown): Refusal {
+  if (e instanceof Refusal) return e
+  const { message, code } = (e && typeof e === 'object' ? e : {}) as { message?: unknown; code?: unknown }
+  if (UNKNOWN_COMMAND.test(String(message ?? e))) return new Refusal('CHANGED', 'This version of the Modrinth App does not work with the MCP server here. Only the user can look after his accounts, in the app.')
+  const why = whyNoLogin(code)
+  return new Refusal(code === 'not_logged_in' ? 'SIGNED_OUT' : 'APP_ERROR', why ?? 'The app could not do this with the account. What it said is left out, because it can hold a login key. The user can try it in the app and read it there.')
 }

@@ -2,7 +2,7 @@ import type { ReadyApi } from '../loader/src/api.ts'
 import { optionKey, type Store } from '../loader/src/settings.ts'
 import { accountsIn } from './accounts.ts'
 import { Refusal, type Args } from './api.ts'
-import { COMMANDS, isAboutAccounts, refusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
+import { accountRefusalOf, COMMANDS, isAboutAccounts, refusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
 import type { Consent } from './consent.ts'
 import { passGate } from './gate.ts'
 
@@ -35,7 +35,7 @@ export function connectApp(win: Window, store: Store, consent: Consent, find: ()
       const answer = await ready.appCommand<T>(COMMANDS[command], args)
       return isAboutAccounts(command) ? (accountsIn(answer) as T) : answer
     } catch (e) {
-      throw refusalOf(e)
+      throw isAboutAccounts(command) ? accountRefusalOf(e) : refusalOf(e)
     }
   }
   const app: App = {

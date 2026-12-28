@@ -10,6 +10,7 @@ export type Do = 'on' | 'off' | 'add' | 'update' | 'remove' | 'freeze' | 'unfree
 
 const SHARED_SOURCES = ['shared_instance', 'modrinth_modpack', 'imported_modpack']
 const SHOWN_MS = 3000
+export const CLOSES_IT = 'launch_and_watch go_on=true close=true closes it, the app asks the user.'
 export const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
 const inUse = new Set<string>()
@@ -40,21 +41,25 @@ export function holdWhile(id: string, work: Promise<unknown>): void {
 }
 
 export function ensureNotInUse({ id, name }: AppInstance): void {
-  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying ${quoted(name)} or one of its worlds. Try again when that is done.`)
+  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying or deleting ${quoted(name)} or one of its worlds. Try again when that is done.`)
 }
 
 export async function ensureClosed(app: App, instance: AppInstance): Promise<void> {
   const { id, name } = instance
   ensureNotInUse(instance)
-  if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is starting. Close it first.`)
-  if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is running. Close it first.`)
+  if (app.starting.has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is starting. ${CLOSES_IT}`)
+  if ((await runningIds(app)).has(id)) throw new Refusal('RUNNING', `The game in ${quoted(name)} is running. ${CLOSES_IT}`)
+}
+
+export async function ensureUnused(app: App, instance: AppInstance): Promise<void> {
+  const { id, name } = instance
+  if (addingNow(id) || (await installingIds(app)).has(id)) throw isBusy(name)
+  await ensureClosed(app, instance)
 }
 
 export async function ensureIdle(app: App, instance: AppInstance): Promise<void> {
-  const { id, name } = instance
-  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked ${quoted(name)}.`)
-  if (addingNow(id) || (await installingIds(app)).has(id)) throw isBusy(name)
-  await ensureClosed(app, instance)
+  if (instance.content_locked || instance.quarantined) throw new Refusal('REFUSED', `The Modrinth App has locked ${quoted(instance.name)}.`)
+  await ensureUnused(app, instance)
 }
 
 export async function ensureFree(app: App, instance: AppInstance): Promise<void> {
@@ -75,7 +80,7 @@ export function lockedWhy(instance: AppInstance, item: Listed, act: Do): string 
   if (instance.shared_instance?.role === 'member' && SHARED_SOURCES.includes(item.source_kind ?? '')) return 'It belongs to an instance that somebody shares with the user, so it cannot be changed here.'
   if (item.synced_pack) return 'It is shared with other instances. Only the user can change it, in the app.'
   if (act === 'on' || act === 'off') return null
-  if (item.fromPack && isLocked(instance)) return 'It belongs to the modpack, which decides its version. It can be turned off instead.'
+  if (item.fromPack && isLocked(instance)) return 'It belongs to the modpack, which decides its version. Turn it off instead. Or take the instance out of its modpack with manage_instance do=unlink, then try again: all mods stay, but there are no more updates of the modpack.'
   if (item.locked && act !== 'freeze' && act !== 'unfreeze') return 'Its version is frozen. If you froze it, unfreeze it first. If the user did, only the user can update or remove it. It can be turned off instead.'
   if (!item.project || !item.version) return act === 'remove' ? 'It is not from Modrinth, so nobody could bring it back. Turn it off instead.' : 'It is not from Modrinth, so there is no other version to get.'
   return null
