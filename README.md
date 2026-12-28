@@ -240,12 +240,16 @@ Modranth has an MCP server for the Modrinth App. MCP is the way AI programs such
 
 - **Find the cause.** It reads the logs of the crash and tells you what went wrong and, where the logs show it, which mod it was.
 - **Try the game.** It starts the game, watches if it gets to the main menu, or into the world or onto the server where it crashed, and can close it again.
-- **Fix your mods.** It turns mods on or off, and adds, updates or removes them.
+- **Fix your mods.** It turns mods on or off, and adds, updates or removes them, also from a file on your computer. For a single mod of a modpack it has to take the instance out of the modpack first. The mods stay, but there are no more updates of the modpack.
 - **Search when the logs say nothing.** It turns half of your mods off and tests, until one mod is left, or a few that need each other, and checks that once more. If the answers do not fit together, it names none. At the end all mods are on again.
-- **Set up instances.** It makes a new one, installs or updates a modpack, copies or repairs one, makes a backup of a world, or changes name, memory, Minecraft or loader.
-- **Change settings.** It finds, reads and changes settings of the game and the mods, and sees which keys are bound twice.
+- **Set up instances.** It makes a new one, installs or updates a modpack, copies, repairs or deletes one, or changes name, memory, Java, Minecraft or loader.
+- **Work with other launchers.** It brings instances over from CurseForge, Prism Launcher, MultiMC, ATLauncher and GDLauncher, without their Java and memory settings. It also saves an instance as an `.mrpack` file, which Prism Launcher, MultiMC and ATLauncher open.
+- **Look after worlds.** It backs up, renames and deletes them, and brings a backup back as a new world beside the others. Before it deletes a world, it makes a backup.
+- **Help with the login.** It finds out why signing in fails, opens the sign-in window, switches accounts and signs them out. You sign in yourself.
+- **Change settings and scripts.** It finds, reads and changes settings of the game and the mods, and scripts such as those of KubeJS, and sees which keys are bound twice.
+- **Set a start command.** That is something your computer does by itself every time you start an instance, or after you close the game. Most players never need one. You could say: "Show my FPS in the game with MangoHud" or "Use the strong graphics card of my laptop" (both on Linux), or "Copy my worlds to my other disk before every start". In the app these are the launch hooks and environment variables.
 
-**Put back** undoes what it changed in mods and settings. What you or the game changed since then stays. The AI never deletes an instance. All twelve tools and the setup for the common AI programs are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
+**Put back** undoes what it changed in mods, scripts and settings. What you or the game changed since then stays. A deleted instance is gone for good. All fourteen tools and the setup for the common AI programs are on [the page of the MCP server](https://modranth.fundryi.de/mcp/).
 
 The MCP server is off until you switch it on:
 
@@ -253,9 +257,11 @@ The MCP server is off until you switch it on:
 2. Click **Copy text for your AI** and paste it into your AI program. The text tells it how to connect. If that does not work, pick your program below the button and do what it says there.
 3. Leave the Modrinth App open and tell the AI what is wrong. To start the game, you have to be signed in to Minecraft in the app.
 
-**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game, if the app shares them, and a Java it installs reach your other instances too. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs and settings files, never your accounts. If you don't want to be asked, switch on **Skip the permission question** in the same place.
+**The app asks you first.** Before an AI starts or changes an instance, a question appears in the app. Your yes counts for that one instance, until you close the app. Only the settings of the game, if the app shares them, and a Java it installs reach your other instances too. Before it makes new instances, it asks once. Looking needs no question: the AI sees your instances, mods, worlds, servers, logs, scripts and settings files, and the names of your accounts, never a password or login key. If you don't want to be asked, switch on **Skip the permission question** in the same place.
 
-**What leaves your computer.** Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them, and here that is the names of your instances, mods, worlds and servers, and parts of your logs and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys, tokens and the addresses of your servers. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
+**For some things it asks every time,** also when you skip the other questions: deleting an instance, opening the sign-in window, switching or signing out an account, closing a game you started, changing the Java path or start arguments, setting a start command, adding a file from your computer, and exporting files with passwords in them. It shows you the exact command. After your yes a start command runs at every start, and **Put back** removes it but does not undo what it did. Mods, scripts and commands are code, so allow only what you trust.
+
+**What leaves your computer.** Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them, and here that is the names of your accounts, instances, mods, worlds and servers, and parts of your logs, scripts and settings files. Modranth replaces login data, the name of your computer user, your Minecraft name and IP addresses in these files where it recognizes them, and also passwords, keys, tokens and the addresses of your servers. It cannot recognize every one, so look at what you typed into the settings of a mod if it must stay secret.
 
 An AI can be wrong, and so can the crash reader. Before you play a world you care about with changed mods, make a backup of it. Before an AI updates or repairs a modpack, the app copies the instance, so the settings files you changed are not lost.
 
@@ -279,13 +285,13 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Unfreeze with one click** unfreezes that one project.
 - **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
-If you switch on the [MCP server](#mcp-server-let-an-ai-help), an AI program can start your game, change your mods, settings files and instances, and make new instances, after you said yes in the app. It can also switch features of Modranth on and off, after a question of its own.
+If you switch on the [MCP server](#mcp-server-let-an-ai-help), an AI program can do more after you said yes in the app: start and close your game, make, import, export and delete instances, and change mods, settings files, scripts, worlds and Java. For the risky things the app asks every time. It can also switch features of Modranth on and off, after a question of its own.
 
 Modranth uses the app's own functions for all of it. Your notes and the history of updates stay on your computer.
 
 **What is in a copied log.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. Nothing is uploaded. Still, look over a log before you post it.
 
-**What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, and make a backup of it. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login.
+**What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: after your yes, an AI can start the game in a world, put a data pack into it, change the settings mods keep in it, back it up, bring a backup back beside it, rename it, and delete it after a backup. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login. With the MCP server, an AI can also switch the account the app uses or sign it out, after your yes.
 
 **What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server and which mods it checks. There is no telemetry.
 

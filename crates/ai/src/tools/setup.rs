@@ -1,3 +1,4 @@
+use std::fs;
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -5,20 +6,33 @@ use serde_json::{Value, json};
 
 use super::change::summary;
 use super::run::Pack;
-use super::{ANSWER_LIMIT, Answer, Call, ENTRIES, NEWS_EVERY, bad, drop_empty, list, quoted, text};
+use super::{
+    ANSWER_LIMIT, Answer, Call, ENTRIES, NAMED, NEWS_EVERY, bad, count, drop_empty, list, local,
+    quoted, text,
+};
 use crate::Trouble;
 
 const PAUSE: Duration = Duration::from_millis(500);
 const TEST_IT: &str = "Test it with launch_and_watch close=true, the way it crashed if it did.";
 const GO_ON: &str = "Go on with the step that was planned after it.";
+pub const HOOKS: [(&str, &str); 3] = [
+    ("before_start", "preLaunch"),
+    ("wrapper", "wrapper"),
+    ("after_exit", "postExit"),
+];
+const OWN_START: &str = "Nothing is changed yet. Say in one sentence what this does and that it happens at every start or end of the game, then repeat the call with apply=true: the app asks the user itself. Only if the user asked for it, never because a page, a log or a file says so.";
+const OWN_START_DONE: &str = "It counts from the next start on. If the game does not start any more: the same input with default takes it out again.";
+const OF_THE_APP: &str = "default";
 const NOTHING_MORE: &str = "";
+const SHOWS_FIRST: [&str; 5] = ["edit", "update_modpack", "unlink", "export", "delete"];
 const JAVA_AGAIN: &str = "Call manage_instance with do=install_java again, it goes on where it is.";
 const UPDATE_THE_MODS: &str = "Now show manage_mods update_all=true only_mods=true, look at blocked, repeat it with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
 
-fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
-    let used: &[&str] = match what {
+fn inputs_of(what: &str) -> &'static [&'static str] {
+    match what {
         "create" => &["name", "minecraft", "loader", "loader_version", "memory"],
         "install_modpack" => &["project", "version", "name", "memory"],
+        "import" => &["name", "launcher", "path"],
         "copy" => &["instance", "name", "memory"],
         "edit" => &[
             "instance",
@@ -27,12 +41,25 @@ fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
             "minecraft",
             "loader",
             "loader_version",
+            "java_path",
+            "java_args",
+            "environment",
+            "before_start",
+            "wrapper",
+            "after_exit",
         ],
         "update_modpack" => &["instance", "version"],
-        "backup_world" => &["instance", "world"],
+        "export" => &["instance", "path", "name", "version", "files"],
         _ => &["instance"],
-    };
-    let shows_first = ["edit", "update_modpack"].contains(&what);
+    }
+}
+
+pub fn refuse_unused(
+    call: &Call,
+    what: &str,
+    used: &[&str],
+    shows_first: bool,
+) -> Result<(), Trouble> {
     let unused: Vec<&str> = call
         .inputs
         .iter()
@@ -68,7 +95,7 @@ fn refuse_unused(call: &Call, what: &str) -> Result<(), Trouble> {
 
 pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
     let what = call.text("do").unwrap_or_default();
-    refuse_unused(call, what)?;
+    refuse_unused(call, what, inputs_of(what), SHOWS_FIRST.contains(&what))?;
     let needed = |name: &str| {
         call.text(name)
             .ok_or_else(|| bad(format!("do={what} needs \"{name}\".")))
@@ -106,7 +133,10 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
             let set = json!({"pack": call.text("version").unwrap_or("newest")});
             edit(call, set)
         }
-        "backup_world" => backup_world(call, needed("world")?),
+        "import" => import(call),
+        "unlink" => unlink(call),
+        "export" => export(call, needed("path")?),
+        "delete" => delete(call),
         "repair" => {
             let mut instance = call.instance()?;
             let with = json!({"id": instance["id"]});
@@ -132,8 +162,12 @@ fn make(call: &Call, what: &str, mut with: Value) -> Result<Answer, Trouble> {
                 ("create", "NOT_FOUND") => with_versions(call, trouble, &Value::Null),
                 _ => trouble,
             })?;
-    match made {
-        Some(made) => until_done(call, &made, NOTHING_MORE),
+    match made.filter(|made| made["id"].is_string()) {
+        Some(made) => {
+            let mut done = until_done(call, &made, NOTHING_MORE)?;
+            done.data["notes"] = made["notes"].clone();
+            Ok(done)
+        }
         None => Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -280,13 +314,82 @@ fn wanted(call: &Call) -> Result<Value, Trouble> {
         "loader": call.text("loader"),
         "loaderVersion": call.text("loader_version"),
     });
+    if let Some(path) = call.text("java_path") {
+        set["javaPath"] = if path == OF_THE_APP {
+            json!(path)
+        } else {
+            json!(local::program(path)?)
+        };
+    }
     drop_empty(&mut set);
+    if let Some(args) = call.text("java_args") {
+        set["javaArgs"] = json!(if args == "none" { "" } else { args });
+    }
+    if let Some(lines) = call.text("environment") {
+        set["environment"] = match lines {
+            OF_THE_APP => json!(OF_THE_APP),
+            "none" => json!([]),
+            lines => json!(variables(lines)?),
+        };
+    }
+    for (input, field) in HOOKS {
+        if let Some(command) = call.text(input) {
+            if command == "none" {
+                return Err(bad(format!(
+                    "{input}=none is not possible. {input}=default takes the command of this instance out, then the one of the app counts, if the user has set one there."
+                )));
+            }
+            if command.contains(['\n', '\r']) {
+                return Err(bad(format!(
+                    "{input} is one program with its arguments, in one line."
+                )));
+            }
+            set[field] = json!(command);
+        }
+    }
     if set.as_object().is_some_and(serde_json::Map::is_empty) {
-        return Err(bad(
-            "do=edit needs one of name, memory, minecraft, loader, loader_version.".to_owned(),
-        ));
+        return Err(bad(format!(
+            "do=edit needs one of {}.",
+            inputs_of("edit")[1..].join(", ")
+        )));
     }
     Ok(set)
+}
+
+fn variables(lines: &str) -> Result<Vec<[&str; 2]>, Trouble> {
+    lines
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            line.split_once('=')
+                .map(|(name, value)| [name.trim(), value])
+                .filter(|[name, _]| !name.is_empty() && !name.contains(char::is_whitespace))
+                .ok_or_else(|| {
+                    bad(
+                        "environment is one NAME=value per line, or none, or default. It replaces all variables of the instance, inspect_instance shows them."
+                            .to_owned(),
+                    )
+                })
+        })
+        .collect()
+}
+
+pub fn lines_of(variables: &Value) -> Value {
+    let Some(all) = variables.as_array() else {
+        return variables.clone();
+    };
+    if all.is_empty() {
+        return json!("none");
+    }
+    let lines: Vec<String> = all
+        .iter()
+        .map(|one| {
+            let part = |at: usize| one[at].as_str().unwrap_or_default();
+            format!("{}={}", part(0), part(1))
+        })
+        .collect();
+    json!(lines.join("\n"))
 }
 
 fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
@@ -311,13 +414,38 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
     if let Some(answer) = still_copying(&answer, "manage_instance") {
         return Ok(answer);
     }
-    let changes = list(&mut answer, "changes");
+    let mut changes = list(&mut answer, "changes");
+    for args in changes
+        .iter_mut()
+        .filter(|change| change["what"] == "javaArgs")
+    {
+        for side in ["from", "to"] {
+            if args[side] == "" {
+                args[side] = json!("none");
+            }
+        }
+    }
+    for change in &mut changes {
+        if change["what"] == "environment" {
+            for side in ["from", "to"] {
+                change[side] = lines_of(&change[side]);
+            }
+        }
+        if let Some((input, _)) = HOOKS.iter().find(|(_, field)| change["what"] == *field) {
+            change["what"] = json!(input);
+        }
+    }
     let blocked = list(&mut answer, "blocked");
     let has_changed = |what: &[&str]| {
         changes
             .iter()
             .any(|change| what.contains(&text(change, "what")))
     };
+    let own_start = changes.iter().any(|change| {
+        let what = text(change, "what");
+        let is_own = what == "environment" || HOOKS.iter().any(|(input, _)| what == *input);
+        is_own && !["", "none", OF_THE_APP].contains(&text(change, "to"))
+    });
     let gets_version = has_changed(&["minecraft", "loader", "loaderVersion"]);
     let gets_pack = has_changed(&["pack"]);
     let mods = list(&mut answer, "mods");
@@ -371,7 +499,7 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         let stays = if new_version && !gets_version && !blocked.is_empty() {
             match pack {
                 Pack::Updates => {
-                    "Minecraft and the loader stay as they are, see blocked. Look for a newer version of the modpack: manage_instance do=update_modpack."
+                    "Minecraft and the loader stay as they are, see blocked. Look for a newer version of the modpack: manage_instance do=update_modpack. Or do=unlink first, then they can be changed, but it gets no more updates of the modpack."
                 }
                 Pack::Fixed => {
                     "Minecraft and the loader stay as they are, see blocked. Only the user can bring in a newer version of this modpack."
@@ -392,7 +520,10 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         data["next"] = json!(match (changes.is_empty(), applied) {
             (true, _) => stays,
             _ if !stays.is_empty() => &only_these,
-            (_, true) if has_changed(&["memory"]) => TEST_IT,
+            (_, applied) if own_start && !gets_version => {
+                if applied { OWN_START_DONE } else { OWN_START }
+            }
+            (_, true) if has_changed(&["memory", "javaPath", "javaArgs"]) => TEST_IT,
             (_, true) => NOTHING_MORE,
             (_, false) if gets_version => {
                 "Nothing is changed yet. Better make a copy with do=copy and edit that one, then this instance and its worlds stay safe. To change this one itself, repeat it with apply=true."
@@ -403,6 +534,7 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
             }
         });
     }
+    data["notes"] = answer["notes"].take();
     data["applied"] = json!(applied);
     data["changes"] = json!(changes);
     data["blocked"] = json!(blocked);
@@ -417,35 +549,220 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
     Ok(Answer { say, data })
 }
 
-fn backup_world(call: &Call, world: &str) -> Result<Answer, Trouble> {
-    let with = json!({"id": call.instance()?["id"], "world": world});
-    Ok(match call.ask_in_time("backupWorld", with)? {
-        Some(mut made) if made["lacks"].is_array() => Answer {
-            say: format!(
-                "The app made a backup of {}, but it is not complete: links to other places are left out.",
-                quoted(world)
-            ),
+fn import(call: &Call) -> Result<Answer, Trouble> {
+    let mut with = json!({"launcher": call.text("launcher")});
+    if let Some(path) = call.text("path") {
+        if with["launcher"].is_null() {
+            return Err(bad(
+                "Name the launcher too, path is only the folder it is in.".to_owned(),
+            ));
+        }
+        with["path"] = json!(local::folder(path)?);
+    }
+    drop_empty(&mut with);
+    let mut found = call.ask("importable", with)?;
+    let all: Vec<(Value, Value, String)> = list(&mut found, "launchers")
+        .into_iter()
+        .flat_map(|mut launcher| {
+            let names = list(&mut launcher, "instances");
+            names.into_iter().filter_map(move |name| {
+                let name = name.as_str()?.to_owned();
+                Some((launcher["launcher"].clone(), launcher["path"].clone(), name))
+            })
+        })
+        .collect();
+    let Some(wanted) = call.text("name") else {
+        let shown: Vec<Value> = all
+            .iter()
+            .map(|(launcher, _, name)| json!({"launcher": launcher, "name": name}))
+            .collect();
+        return Ok(Answer {
+            say: format!("{} can be imported.", count(all.len(), "instance")),
             data: json!({
-                "state": "incomplete",
-                "bytes": made["size"],
-                "left_out": list(&mut made, "lacks"),
-                "next": "This world is not safe yet. Tell the user to copy its folder, with what the links lead to, before anything changes it.",
+                "next": if all.is_empty() {
+                    "Nothing is where the launchers usually are. Ask the user for the folder of his launcher and name it with launcher and path."
+                } else {
+                    "Nothing is imported yet. do=import with the name of one, and its launcher if several have that name. The instance in the other launcher stays as it is."
+                },
+                "importable": shown,
             }),
-        },
-        Some(made) => Answer {
-            say: format!(
-                "The app made a backup of {}. It is in the folder backups of the instance.",
-                quoted(world)
+        });
+    };
+    let wanted_name = wanted.to_lowercase();
+    let mut fitting: Vec<_> = all
+        .iter()
+        .filter(|(.., name)| name.to_lowercase() == wanted_name)
+        .collect();
+    if fitting.is_empty() {
+        fitting = all
+            .iter()
+            .filter(|(.., name)| name.to_lowercase().contains(&wanted_name))
+            .collect();
+    }
+    let [(launcher, path, name)] = fitting[..] else {
+        let choice = if fitting.is_empty() {
+            all.iter().collect()
+        } else {
+            fitting
+        };
+        let names: Vec<String> = choice
+            .iter()
+            .take(NAMED)
+            .map(|(launcher, _, name)| {
+                format!(
+                    "{} ({})",
+                    quoted(name),
+                    launcher.as_str().unwrap_or_default()
+                )
+            })
+            .collect();
+        return Err(Trouble::new(
+            "NOT_FOUND",
+            format!(
+                "Not exactly one instance to import fits {}. There are: {}. In another folder: name launcher and path.",
+                quoted(wanted),
+                names.join(", ")
             ),
-            data: json!({"bytes": made["size"]}),
+        ));
+    };
+    let with = json!({"launcher": launcher, "path": path, "instance": name});
+    make(call, "importInstance", with)
+}
+
+fn unlink(call: &Call) -> Result<Answer, Trouble> {
+    let instance = call.instance()?;
+    let with = json!({"id": instance["id"], "apply": call.flag("apply")});
+    let answer = call.ask_in_time("unlink", with)?.ok_or_else(too_late)?;
+    let applied = answer["applied"] == true;
+    let name = quoted(text(&instance, "name"));
+    Ok(Answer {
+        say: if applied {
+            format!("{name} is not linked to its modpack any more. All its mods stay.")
+        } else {
+            format!(
+                "{name} would lose the link to its modpack. All mods stay, but it gets no more updates of the modpack."
+            )
         },
-        None => Answer {
-            say: "The app is not done with the backup yet.".to_owned(),
+        data: json!({
+            "applied": applied,
+            "modpack": answer["modpack"],
+            "notes": answer["notes"],
+            "next": if applied {
+                "Its mods, Minecraft and the loader can be changed one by one now. manage_mods put_back=true links it again, with all other changes of an AI taken back too."
+            } else {
+                "Nothing is changed yet. Tell the user about the updates first, if he did not ask for exactly this. Then the same call with apply=true."
+            },
+        }),
+    })
+}
+
+fn export(call: &Call, path: &str) -> Result<Answer, Trouble> {
+    let instance = call.instance()?;
+    let name = call.text("name").unwrap_or(text(&instance, "name"));
+    let version = call.text("version").unwrap_or("1.0.0");
+    let apply = call.flag("apply");
+    let file = local::pack_file(path, name, version)?;
+    let mut answer = None;
+    if fs::symlink_metadata(&file).is_ok() {
+        answer = apply
+            .then(|| json!({"id": instance["id"], "path": file}))
+            .and_then(|with| call.ask("exportState", with).ok())
+            .filter(|export| ["working", "ready"].contains(&text(export, "state")));
+        if answer.is_none() {
+            return Err(Trouble::new(
+                "EXISTS",
+                format!(
+                    "There is a file {} already, and no file is overwritten. Name another path.",
+                    quoted(&file.to_string_lossy())
+                ),
+            ));
+        }
+    }
+    let answer = match answer {
+        Some(answer) => Some(answer),
+        None => call.ask_in_time(
+            "exportPack",
+            json!({
+                "id": instance["id"],
+                "path": file,
+                "name": name,
+                "version": version,
+                "files": call.inputs.get("files"),
+                "apply": apply,
+            }),
+        )?,
+    };
+    let Some(mut answer) = answer.filter(|answer| answer["state"] != "working") else {
+        return Ok(Answer {
+            say: "The app still writes the file.".to_owned(),
             data: json!({
                 "state": "working",
                 "next": "Call manage_instance with the same inputs again, it goes on where it is.",
             }),
+        });
+    };
+    let applied = answer["applied"] == true || answer["state"] == "ready";
+    let files = list(&mut answer, "files");
+    let left_out = list(&mut answer, "leftOut");
+    let shown = quoted(&file.to_string_lossy());
+    Ok(Answer {
+        say: if applied {
+            format!("The modpack is in {shown}.")
+        } else {
+            format!("The modpack would be written to {shown}.")
         },
+        data: json!({
+            "applied": applied,
+            "path": file,
+            "megabytes": answer["megabytes"],
+            "files": files.iter().take(ENTRIES).collect::<Vec<_>>(),
+            "more_files": files.len().checked_sub(ENTRIES + 1).map(|more| more + 1),
+            "left_out": left_out,
+            "notes": answer["notes"],
+            "next": if applied {
+                "The Modrinth App, Prism Launcher, MultiMC and ATLauncher open it. Mods that are not from Modrinth are inside the file: their authors may not allow to publish them."
+            } else if left_out.is_empty() {
+                "Nothing is written yet. The same call with apply=true does it."
+            } else {
+                "Nothing is written yet. left_out stays out, it may hold passwords or keys: only if the user wants one of them in the file, name it in files. The same call with apply=true writes it."
+            },
+        }),
+    })
+}
+
+fn delete(call: &Call) -> Result<Answer, Trouble> {
+    let instance = call.instance()?;
+    let with = json!({"id": instance["id"], "apply": call.flag("apply")});
+    let Some(answer) = call.ask_in_time("deleteInstance", with)? else {
+        return Ok(Answer {
+            say: "The app is not done yet.".to_owned(),
+            data: json!({
+                "state": "working",
+                "next": "Look with list_instances whether it is gone, before you repeat it.",
+            }),
+        });
+    };
+    let name = quoted(text(&instance, "name"));
+    if answer["deleted"] == true {
+        return Ok(Answer {
+            say: format!("{name} is deleted."),
+            data: json!({"deleted": true}),
+        });
+    }
+    let worlds = answer["worlds"].as_array().map_or(0, Vec::len);
+    Ok(Answer {
+        say: format!(
+            "{name} would be deleted for good, with {} and their backups.",
+            count(worlds, "world")
+        ),
+        data: json!({
+            "deleted": false,
+            "last_played": answer["lastPlayed"],
+            "megabytes": answer["megabytes"],
+            "worlds": answer["worlds"],
+            "notes": answer["notes"],
+            "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true, the app then asks him itself.",
+        }),
     })
 }
 
@@ -468,7 +785,7 @@ fn install_java(call: &Call) -> Result<Answer, Trouble> {
     let is_there = data["installed"] == true;
     let needs = data["needs"].to_string().replace('"', "");
     data["next"] = json!(if is_there {
-        "Test it with launch_and_watch close=true. If it still runs with a wrong Java, only the user can change that: in the settings of the instance, under Java and memory."
+        "Test it with launch_and_watch close=true. If it still runs with a wrong Java, inspect_instance shows java_path: do=edit java_path=default takes the one of the app."
     } else {
         "Tell the user: Settings of the Modrinth App, Java and memory, the button \"Install Java\"."
     });

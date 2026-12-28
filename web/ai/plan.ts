@@ -6,7 +6,7 @@ import type { App } from './app.ts'
 import { list, type PackFile } from './files.ts'
 import { listNames, lockedWhy, sharesWithOthers, type Do } from './guards.ts'
 import { isFrozenByUs } from './freeze.ts'
-import { entriesOf, isSameContent } from './kept.ts'
+import { entriesOf, isSameContent, type Mod } from './kept.ts'
 import { fileOf, nameOf, versionOf, type AppInstance, type Listed } from './instances.ts'
 import { hasPack, packPath } from './packs.ts'
 import { readWorlds } from './worlds.ts'
@@ -18,6 +18,8 @@ export interface Wish {
   version?: string
   type?: string
   world?: string
+  path?: string
+  copy?: string
   all?: boolean
 }
 
@@ -33,6 +35,11 @@ export interface Step {
   version?: Version
   pack?: PackFile
   place?: string
+  path?: string
+  places?: string[]
+  was?: Mod
+  needsCopy?: boolean
+  copy?: string
   needs?: Step[]
 }
 
@@ -62,23 +69,31 @@ const DATAPACK = 'datapack'
 const PACK_TYPES: Record<string, string> = { shaderpack: 'shader' }
 const NO_PROJECT: Omit<Project, 'id'> = { slug: '', title: '', description: '', project_type: 'mod' }
 const FOLDERS: Record<string, string> = { resourcepack: 'resourcepacks', shader: 'shaderpacks' }
+const FILE_FOLDERS: Record<string, string> = { mod: 'mods', ...FOLDERS, [DATAPACK]: 'datapacks' }
+const JAR = /\.jar$/i
 const SHADERS = 'shaderpacks/'
 const SHADER_MOD = /\b(?:iris|oculus|optifine|canvas)\b/i
 const NO_SHADER_MOD = 'It does nothing here until a mod for shaders is turned on, such as Iris, and Minecraft without a loader takes only OptiFine.'
-export const SHARED_PACKS = 'The app shares the resource packs of the user between his instances, so it would get into the others too. Only the user can add it.'
+export const SHARED_PACKS = 'The app shares packs of this kind between the instances of the user, so it would get into the others too. Only the user can add it.'
+const COPIED = 'A copy of the file is kept first, so that "Put back" can bring it back.'
+const NO_WORLD = 'It goes into the folder datapacks of the instance. Minecraft itself reads only the data packs of a world, so this one needs a mod that loads it.'
 export const NO_ANSWER = 'Modrinth does not answer, so it is not certain that the old file can be had again. Try again later.'
+
+const listTypes = Object.keys(FILE_FOLDERS).join(', ')
+export const nameOfFile = (path: string): string => path.split(/[\\/]/).at(-1) ?? ''
 
 export const typeOf = (item: Listed) => PACK_TYPES[item.project_type] ?? item.project_type
 
 export function readWishes(value: unknown): Wish[] {
   const text = (part: unknown) => part === undefined || part === null || typeof part === 'string'
-  if (!Array.isArray(value) || !value.length || !value.every((wish: Wish) => wish && typeof wish === 'object' && ACTS.includes(wish.do) && [wish.file, wish.project, wish.version, wish.type, wish.world].every(text))) {
-    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, version, type, world, all}, do is on, off, add, update, remove, freeze or unfreeze.')
+  if (!Array.isArray(value) || !value.length || !value.every((wish: Wish) => wish && typeof wish === 'object' && ACTS.includes(wish.do) && [wish.file, wish.project, wish.version, wish.type, wish.world, wish.path, wish.copy].every(text))) {
+    throw new Refusal('BAD_REQUEST', '"changes" is a list of {do, file, project, path, version, type, world, all}, do is on, off, add, update, remove, freeze or unfreeze.')
   }
   const wishes = value as Wish[]
   const subjects = wishes.map((wish) => {
-    const subject = wish.do === 'add' ? wish.project : wish.do === 'update' && wish.all === true ? ALL : wish.file
-    if (!subject) throw new Refusal('BAD_REQUEST', wish.do === 'add' ? '"add" needs a project.' : `"${wish.do}" needs the file of the mod.`)
+    const subject = wish.do === 'add' ? (wish.path ?? wish.project) : wish.do === 'update' && wish.all === true ? ALL : wish.file
+    if (!subject) throw new Refusal('BAD_REQUEST', wish.do === 'add' ? '"add" needs a project or the path of a file.' : `"${wish.do}" needs the file of the mod.`)
+    if (wish.path && (wish.do !== 'add' || wish.project || wish.version || wish.world)) throw new Refusal('BAD_REQUEST', '"path" is only for "add", without project, version and world.')
     return fileOf(subject)
   })
   if (new Set(subjects).size !== subjects.length) throw new Refusal('BAD_REQUEST', 'The same mod is in the list twice.')
@@ -128,7 +143,14 @@ export async function takenWhy(names: Names, place: string, from: string | null 
 
 const placeOf = (type: string, version: Version) => `${FOLDERS[type] ?? 'mods'}/${mainFile(version)?.filename}`
 
-const isShared = async (app: App, instance: AppInstance, type: string) => type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))
+const isShared = async (app: App, instance: AppInstance, type: string) =>
+  (type === 'resourcepack' && (await sharesWithOthers(app, instance, 'resource_packs'))) || (type === DATAPACK && (await sharesWithOthers(app, instance, 'data_packs')))
+
+const typeIn = (place: string) => Object.entries(FILE_FOLDERS).find(([, folder]) => place.startsWith(`${folder}/`))?.[0] ?? 'mod'
+
+export const isSharedPlace = (app: App, instance: AppInstance, place: string) => isShared(app, instance, typeIn(place))
+
+export const appTypeIn = (place: string): string => (typeIn(place) === 'shader' ? 'shaderpack' : typeIn(place))
 
 const readKinds = async (app: App, ids: string[]) => new Map((ids.length ? await app.api().publicApi.getMany<Project>('/v2/projects', ids) : []).map((project) => [project.id, project]))
 
@@ -244,11 +266,10 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       will.set(item, on)
       steps.push(step)
     } else if (wish.do === 'remove') {
-      const back = await wayBack(item)
-      if (typeof back === 'string') return back
+      const back = item.project && item.version ? await wayBack(item) : null
       will.set(item, false)
       leaving.add(fileOf(item.file_path).toLowerCase())
-      steps.push({ ...step, to: null, ...back })
+      steps.push({ ...step, to: null, ...(back && typeof back !== 'string' ? back : { because: COPIED, needsCopy: true, ...(wish.copy && { copy: wish.copy }) }) })
     } else if (wish.do === 'freeze') {
       if (item.locked) return 'It is frozen already.'
       steps.push(step)
@@ -308,6 +329,24 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return null
   }
 
+  const addFile = async ({ path = '', type: asked }: Wish): Promise<string | null> => {
+    const name = nameOfFile(path)
+    const isJar = JAR.test(name)
+    const type = asked ? (PACK_TYPES[asked] ?? asked) : isJar ? 'mod' : null
+    if (type && !(type in FILE_FOLDERS)) return `"type" is one of ${listTypes}.`
+    if (type === 'mod' && !isJar) return `A mod is a .jar file. If this is a pack, say with "type" which kind: ${listTypes}.`
+    const types = type ? [type] : Object.keys(FILE_FOLDERS).filter((one) => one !== 'mod')
+    for (const one of types) if (await isShared(app, instance, one)) return type ? SHARED_PACKS : `Say with "type" what this file is: ${types.join(', ')}. The app shares some of them between the instances of the user.`
+    const found = types.map((one) => `${FILE_FOLDERS[one]}/${name}`)
+    for (const place of found) {
+      const why = places.has(place.toLowerCase()) ? `Another file of this list has the name ${place} too.` : await takenWhy(names, place, null, leaving)
+      if (why) return why
+    }
+    for (const place of found) places.add(place.toLowerCase())
+    steps.push({ do: 'add', name, file: type ? (found[0] ?? null) : null, from: null, to: null, path, places: found, ...(type === DATAPACK && { because: NO_WORLD }) })
+    return null
+  }
+
   const updates = (kind?: string): Wish[] => {
     const named = new Set(wishes.map(({ file }) => fileOf(file ?? '')))
     const waiting = items.filter((item) => item.has_update && !item.locked && (!kind || typeOf(item) === kind) && !named.has(fileOf(item.file_path)))
@@ -329,8 +368,8 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
   const place = ({ do: act }: Wish) => (act === 'add' ? 2 : act === 'update' ? 1 : 0)
   for (const wish of asked.sort((a, b) => place(a) - place(b))) {
     const name = byFile.get(fileOf(wish.file ?? ''))
-    const why = await (wish.do === 'add' ? add(wish) : change(wish))
-    if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? ''), why })
+    const why = await (wish.do === 'add' ? (wish.path ? addFile(wish) : add(wish)) : change(wish))
+    if (why) blocked.push({ name: name ? nameOf(name) : (wish.file ?? wish.project ?? nameOfFile(wish.path ?? '')), why })
   }
 
   const failed = new Map<Step, string>()

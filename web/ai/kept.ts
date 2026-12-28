@@ -12,6 +12,7 @@ export interface Mod {
   versionId: string | null
   enabled: boolean
   hash?: string | null
+  copy?: string
 }
 
 type Twin = Pick<Mod, 'file' | 'project' | 'hash'>
@@ -55,7 +56,7 @@ export const asMod = (item: Listed): Mod => ({ file: fileOf(item.file_path), nam
 
 const asTwin = ({ file, project, hash }: Mod): Twin => ({ file, project, hash })
 
-const sameProject = (a: Mod, b: Mod) => a.project !== null && a.project === b.project
+const isReturning = (was: Mod, next: Mod) => (was.project !== null && was.project === next.project) || (!!was.hash && was.hash === next.hash)
 
 export const isSameContent = (a: Mod, b: Mod): boolean => (a.hash && b.hash ? a.hash === b.hash : a.versionId && b.versionId ? a.versionId === b.versionId : a.file === b.file)
 
@@ -103,7 +104,7 @@ export function locate(entries: Entry[], mods: Mod[]): Array<Mod | null> {
 
 export function expect(entries: Entry[], mods: Mod[], target: Mod | null, next: Mod | null): Entry[] {
   const found = locate(entries, mods)
-  const gone = entries.filter(({ was }, i) => !target && !found[i] && was && next && sameProject(was, next))
+  const gone = entries.filter(({ was }, i) => !target && !found[i] && was && next && isReturning(was, next))
   const at = target ? found.indexOf(target) : entries.indexOf(gone.find(({ was }) => was && next && isSameContent(was, next)) ?? gone[0] as Entry)
   const before = entries[at]
   const ours = before && stateOf(before, target) === 'ours'
@@ -221,6 +222,15 @@ function save(app: App, { id, name }: Pick<AppInstance, 'id' | 'name'>, entries:
     throw new Refusal('APP_ERROR', 'What was there before cannot be saved, so it could not be put back later. It was left alone.')
   }
   app.told()
+}
+
+export function listCopies(app: Pick<App, 'win' | 'store'>): string[] {
+  const start = optionKey(MODULE, KEY)
+  return Object.keys(app.win.localStorage).filter((key) => key.startsWith(start)).flatMap((key) => {
+    const kept = read(app, key.slice(start.length))
+    if (!kept) throw new Refusal('APP_ERROR', 'What is kept for "Put back" cannot be read.')
+    return kept.entries.flatMap(({ was }) => was?.copy ?? [])
+  })
 }
 
 export function listChanges(app: Pick<App, 'win' | 'store'>): Change[] {

@@ -2,6 +2,8 @@ import type { Item } from '../modules/shared/content.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { installingIds } from './jobs.ts'
+import { describeLaunch, LAUNCH_SETTINGS } from './launch.ts'
+import { hiddenAlready, showArgs } from './private.ts'
 
 interface Link {
   type: string
@@ -29,7 +31,11 @@ export interface AppInstance {
   content_locked?: boolean
   memory?: { maximum: number } | null
   java_path?: string | null
-  synced_options?: Partial<Record<'game_options' | 'resource_packs' | 'command_history' | 'creative_hotbars' | 'multiplayer_servers', boolean>> | null
+  extra_launch_args?: string[] | null
+  custom_env_vars?: Array<[string, string]> | null
+  hooks?: Partial<Record<'pre_launch' | 'wrapper' | 'post_exit', string | null>> | null
+  sandbox?: { mode?: string | null } | null
+  synced_options?: Partial<Record<'game_options' | 'resource_packs' | 'data_packs' | 'command_history' | 'creative_hotbars' | 'multiplayer_servers', boolean>> | null
 }
 
 export interface Listed extends Item {
@@ -133,7 +139,8 @@ export const describeMod = (item: Listed) => ({
 export async function inspect(app: App, args: Args) {
   const instance = await readInstance(app, args)
   const { link } = instance
-  const [items, running, packs, java, memory, installing, kilobytes, pack] = await Promise.all([
+  const { java_path: javaPath, extra_launch_args: javaArgs } = instance
+  const [items, running, packs, java, memory, installing, kilobytes, pack, shownArgs, launch] = await Promise.all([
     readItems(app, instance),
     runningIds(app),
     packNames(app, [instance]),
@@ -142,10 +149,12 @@ export async function inspect(app: App, args: Args) {
     installingIds(app).catch(() => new Set<string>()),
     app.call<number>('computerMemory').catch(() => null),
     isLocked(instance) ? readPack(app, instance).catch(() => null) : null,
+    javaArgs ? showArgs(app, instance.id, javaArgs) : null,
+    describeLaunch(app, instance),
   ])
   const imported = link?.type === 'imported_modpack' ? { name: link.name ?? instance.name, version: link.version_number ?? null, update: null, updateId: null } : null
   return {
-    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null, updateId: pack.update_version?.id ?? null } : imported },
+    instance: { ...describe(instance, running, packs, installing), memory: memory?.maximum ?? null, memoryOfComputer: kilobytes && Math.floor(kilobytes / 1024), java: java?.version ?? null, javaPath: javaPath || null, javaArgs: shownArgs && shownArgs.join(' '), ...launch, pack: pack ? { name: pack.project.title, version: pack.version?.version_number ?? null, update: pack.update_version?.version_number ?? null, updateId: pack.update_version?.id ?? null } : imported },
     mods: items.map(describeMod),
   }
 }
@@ -158,6 +167,6 @@ export const instanceHands = (app: App): Record<string, Hand> => ({
   },
   async instance(args) {
     const { instance, mods } = await inspect(app, args)
-    return { ...instance, mods }
+    return hiddenAlready({ ...instance, mods }, 'javaArgs', ...LAUNCH_SETTINGS)
   },
 })

@@ -118,6 +118,9 @@ html:not(.js) .m-pick{display:none}
 .m-cant{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;max-width:44em;margin-top:10px;border-top:1px solid var(--line)}
 .m-cant li{position:relative;padding:10px 0 11px 26px;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.5;color:var(--muted)}
 .m-cant li::before{content:"";position:absolute;left:2px;top:21px;width:12px;height:2px;border-radius:1px;background:var(--track)}
+.m-every li::before{top:16px;width:12px;height:12px;border:2px solid var(--track);border-radius:50%;background:none}
+.faq .m-asks{margin:0 0 16px}
+.m-also{margin-top:12px;font-size:15.5px;line-height:1.5;color:var(--muted)}
 
 .last .where{margin-top:10px}
 @media (min-width:700px){

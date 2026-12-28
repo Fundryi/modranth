@@ -4,7 +4,7 @@ import { CHANGES, type ChangingCommand } from './commands.ts'
 import { ensureClosed, ensureInTime } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 
-export const GOES_ON = { copy: {}, java: {}, undo: {} } satisfies Record<string, Args>
+export const GOES_ON = { copy: {}, java: {}, undo: {}, world: {}, export: {} } satisfies Record<string, Args>
 
 export function ensureWanted(request: Args, isOn: () => boolean): void {
   if (Object.values(GOES_ON).includes(request)) {

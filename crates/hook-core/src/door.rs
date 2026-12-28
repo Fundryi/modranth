@@ -12,6 +12,7 @@ use crate::json_string;
 
 pub const AI_FOLDER: &str = "ai";
 pub const AI_ON_FILE: &str = "on";
+pub const AI_KEPT_FOLDER: &str = "kept";
 pub const AI_DOOR_FILE: &str = "door";
 const MESSAGE_START: &str = r#"["modranth:ai","#;
 const QUESTION_LIMIT: u64 = 64 * 1024;

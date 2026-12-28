@@ -5,9 +5,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hook_core::{
-    AI_DOOR_FILE, AI_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE,
-    LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset, SAFE_START_FILE,
-    auto_update_is_on, read_preset,
+    AI_DOOR_FILE, AI_FOLDER, AI_KEPT_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG,
+    LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
+    SAFE_START_FILE, auto_update_is_on, read_preset,
 };
 
 use crate::Options;
@@ -738,6 +738,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     }
     let ai_folder = home.join(AI_FOLDER);
     files.extend(AI_FILES.map(|name| ai_folder.join(name)));
+    let ai_copies = ai_folder.join(AI_KEPT_FOLDER);
     files.extend([temp_path(&program_path), temp_path(&record_path)]);
     let mut last_files = vec![record_path.clone()];
     last_files.extend(files::asides(&program_path));
@@ -785,6 +786,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         say(path.display().to_string());
     }
     if !options.dry_run {
+        let _ = fs::remove_dir(&ai_copies);
         let _ = fs::remove_dir(&ai_folder);
         unlinked = platform::unlink(home, links, false)?;
     }
@@ -816,6 +818,11 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         update::remove_downloads(home);
         if turn::remove_home(home) {
             say(home.display().to_string());
+        } else if ai_copies.is_dir() {
+            kept.push(format!(
+                "Kept {}: copies of mods an AI removed that are not from Modrinth. Delete the folder if you don't need them.",
+                ai_copies.display()
+            ));
         } else if !taken_out.keeps_original
             && fs::read_dir(home).is_ok_and(|mut items| {
                 items.any(|item| item.is_ok_and(|item| item.file_name() != turn::FILE))

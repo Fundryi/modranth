@@ -124,15 +124,15 @@
 <section class="band calm" id="ask" data-scene="basalt"><div class="sec frame">
   <div class="left"><h2>What you can ask</h2><p class="m-hint">Click a sentence to copy it.</p><div class="art"></div></div>
   <div class="sec-body">
-    <p class="big">MCP is how AI programs use other programs. With this server, Claude, Codex, Cursor and others can work with the instances in your Modrinth App.</p>
+    <p class="big">MCP is how AI programs use other programs. With this server, Claude, Codex, Cursor and others can look after your Modrinth App: mods, crashes, settings, worlds, instances and accounts.</p>
     <ul class="m-asks">
       <li><span>My modpack crashes when it starts. Which mod is it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>The game stutters. Does this pack have enough memory?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Make me a new instance with Sodium and a minimap.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Install Fabulously Optimized as a new instance.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Bring my instances over from CurseForge.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Copy this instance and move the copy to a newer Minecraft. Which mods have no version for it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Turn off the clouds and set the render distance to 12.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Check this pack: is a mod missing, or do two mods not go together?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>I can’t sign in to Minecraft. What is wrong?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Update this modpack to its newest version. Back up my world first.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
     </ul>
   </div>
@@ -223,18 +223,28 @@
     <h2>You decide</h2>
     <ul class="m-points">
       <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
-      <li><b>The app asks first</b>Your yes counts for one instance, or for all new ones, until you close the app.</li>
-      <li><b>You can go back</b>“Put back” brings back the mods and settings the AI changed. What you changed later stays.</li>
-      <li id="leaves"><b>What leaves your computer</b>Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them: names of your instances, mods, worlds and servers, and parts of logs and settings files. Modranth hides the logins and passwords it recognizes.</li>
+      <li><b>The app asks first</b>Your yes counts for one instance, or for all new ones, until you close the app. For the risky things it asks every time.</li>
+      <li><b>You can go back</b>“Put back” brings back the mods, scripts and settings the AI changed. What you changed later stays. A deleted instance is gone for good.</li>
+      <li id="leaves"><b>What leaves your computer</b>Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them: names of your accounts, instances, mods, worlds and servers, and parts of logs, scripts and settings files. Modranth hides the logins and passwords it recognizes.</li>
     </ul>
+    <h3 id="every-time">The app asks every time before an AI</h3>
+    <ul class="m-cant m-every">
+      <li>Deletes an instance</li>
+      <li>Closes a game you started</li>
+      <li>Opens the sign-in window</li>
+      <li>Switches or signs out an account</li>
+      <li>Changes the Java path or start arguments</li>
+      <li>Adds a file from your computer</li>
+      <li>Sets a command for every start</li>
+      <li>Exports files with passwords in them</li>
+    </ul>
+    <p class="m-also">Also when you skip the other questions.</p>
     <h3 id="cant">What it can’t do</h3>
     <ul class="m-cant">
-      <li>Delete an instance</li>
-      <li>See your accounts or sign you in</li>
-      <li>Change an instance while its game runs</li>
-      <li>Change scripts such as KubeJS</li>
-      <li>Update or remove a single mod of a modpack from Modrinth</li>
-      <li>Work with other launchers</li>
+      <li>Bring back a deleted instance</li>
+      <li>See a password or login key</li>
+      <li>Sign in for you</li>
+      <li>Change instances in other launchers</li>
     </ul>
   </div>
   <div class="left"><div class="art"></div></div>
@@ -246,11 +256,21 @@
     <h2>Questions</h2>
     <details><summary>Is this the official Modrinth MCP server?</summary><p>No. Modranth is not made by Modrinth, and we don’t know of an MCP server that is.</p></details>
     <details><summary>Does it cost anything?</summary><p>Modranth is free. Your AI program may need an account or a plan of its own.</p></details>
-    <details><summary>How often is it right?</summary><p>Often, not always. Back up a world you care about before an AI changes its mods. Before it updates a modpack, the app copies the instance, so the settings files you changed are not lost.</p></details>
+    <details><summary>How often is it right?</summary><p>Often, not always. Back up a world you care about before an AI changes its mods. Mods and scripts are code that runs on your computer, so ask what it adds. Before it updates a modpack, the app copies the instance, so the settings files you changed are not lost.</p></details>
+    <details><summary>Can it bring my instances over from another launcher?</summary><p>Yes, from CurseForge, Prism Launcher, MultiMC, ATLauncher and GDLauncher. It copies them, the old ones stay. The Java and memory settings do not come along. It can also save an instance as an <code>.mrpack</code> file, which Prism Launcher, MultiMC and ATLauncher open.</p></details>
+    <details><summary>Can it change a single mod of a modpack?</summary><p>Yes, but it has to take the instance out of the modpack first. All mods stay, but there are no more updates of the modpack. “Put back” links it again.</p></details>
+    <details id="start-commands"><summary>What is a start command, and do I need one?</summary>
+      <p>Most players never need one. It is something your computer does by itself every time you start an instance, or after you close the game. You could tell your AI:</p>
+      <ul class="m-asks">
+        <li><span>Show my FPS in the game with MangoHud.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+        <li><span>Use the strong graphics card of my laptop for Minecraft.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+        <li><span>Copy my worlds to my other disk before every start.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      </ul>
+      <p>The first two are for Linux. Each time an AI wants to set one, the app shows you the exact command and asks you. After your yes it runs at every start. “Put back” removes it, but does not undo what it did.</p></details>
     <details><summary>Can I use it with the ChatGPT website?</summary><p>No. The AI program has to run on your computer, such as Codex or Claude Desktop.</p></details>
     <details><summary>Do I need a mod for it?</summary><p>No. Nothing is added to your modpack.</p></details>
     <details><summary>Does it run in the background?</summary><p>No. Your AI program starts it, and it ends with that program.</p></details>
-    <details id="tools"><summary>What are the twelve tools?</summary>
+    <details id="tools"><summary>What are the fourteen tools?</summary>
       <p>You don’t have to know them. Your AI picks the right one.</p>
       <table class="m-tools">
         <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
@@ -264,15 +284,17 @@
         </tbody>
         <tbody>
           <tr><th scope="rowgroup" colspan="2">Try and find</th></tr>
-          <tr><th scope="row"><code>launch_and_watch</code></th><td>Starts the game, also right into a server or, from Minecraft 1.20 on, a world, and sees if it runs or crashes</td></tr>
+          <tr><th scope="row"><code>launch_and_watch</code></th><td>Starts the game, also right into a server or, from Minecraft 1.20 on, a world, sees if it runs or crashes, and closes it again</td></tr>
           <tr><th scope="row"><code>bisect_crash</code></th><td>Turns off half of the mods and tests again, until one is left, or a few that need each other, and checks that once more</td></tr>
           <tr><th scope="row"><code>search_modrinth</code></th><td>Finds mods, modpacks, shaders, resource packs and data packs, and says which ones fit</td></tr>
         </tbody>
         <tbody>
           <tr><th scope="rowgroup" colspan="2">Change</th></tr>
-          <tr><th scope="row"><code>manage_mods</code></th><td>Turns content on or off, adds, updates and removes it, keeps a mod at its version, and puts its changes back</td></tr>
-          <tr><th scope="row"><code>config_files</code></th><td>Finds, reads and changes settings of the game and the mods</td></tr>
-          <tr><th scope="row"><code>manage_instance</code></th><td>Makes, copies and repairs instances, installs or updates a modpack, backs up a world, changes memory, Minecraft or loader</td></tr>
+          <tr><th scope="row"><code>manage_mods</code></th><td>Turns content on or off, adds, updates and removes it, also from a file, keeps a mod at its version, and puts its changes back</td></tr>
+          <tr><th scope="row"><code>config_files</code></th><td>Finds, reads and changes settings of the game and the mods, and scripts such as KubeJS</td></tr>
+          <tr><th scope="row"><code>manage_instance</code></th><td>Makes, copies, repairs, imports, exports and deletes instances, installs or updates a modpack or takes an instance out of it, changes memory, Java, start commands, Minecraft or loader</td></tr>
+          <tr><th scope="row"><code>manage_world</code></th><td>Lists, backs up, renames and deletes worlds, and brings a backup back as a new world</td></tr>
+          <tr><th scope="row"><code>manage_account</code></th><td>Shows who is signed in and if the login works, opens the sign-in window, switches accounts and signs them out</td></tr>
           <tr><th scope="row"><code>manage_modranth</code></th><td>Switches the features of Modranth on and off</td></tr>
         </tbody>
       </table>

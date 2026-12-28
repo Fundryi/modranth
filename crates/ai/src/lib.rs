@@ -1,3 +1,4 @@
+mod close;
 mod command;
 pub mod crash;
 mod door;
