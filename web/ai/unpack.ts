@@ -13,6 +13,11 @@ import { OPTIONS } from './options.ts'
 import { realFile } from './private.ts'
 import { strings } from './ui/strings.ts'
 
+interface Unzipped {
+  applied: true
+  overwritten: number
+}
+
 interface Unpacked {
   path: string
   size: number
@@ -428,7 +433,7 @@ function keepPlacing(app: App) {
 export function unpackHands(app: App): Record<string, Hand> {
   const placing = keepPlacing(app)
   const tickets = new Map<string, Ticket>()
-  const going = keepGoing<{ applied: true }>(app)
+  const going = keepGoing<Unzipped>(app)
 
   const planMoves = async (look: Looker, from: string, to: string): Promise<{ moves: Move[]; old: string[] }> => {
     if (!(await look.isFolder(to))) return { moves: [{ place: to, source: from }], old: [] }
@@ -482,7 +487,7 @@ export function unpackHands(app: App): Record<string, Hand> {
     for (const { name } of await list(app, id, KEPT_FOLDER)) if (!known.has(`${KEPT_FOLDER}/${name}`)) await remove(app, id, `${KEPT_FOLDER}/${name}`, true, { until: Infinity })
   }
 
-  const unpack = async ({ id, folder, zip }: Ticket, name: string, to: string, request: Args): Promise<{ applied: true }> => {
+  const unpack = async ({ id, folder, zip }: Ticket, name: string, to: string, request: Args): Promise<Unzipped> => {
     const args = goingOn(request)
     try {
       const instance = await readInstance(app, { id })
@@ -539,7 +544,7 @@ export function unpackHands(app: App): Record<string, Hand> {
         const isBack = await undoUnpacked(app, instance, key, wayBack(args)).then(() => true, () => false)
         throw new Refusal(code, isBack ? `The app could not unpack it: ${message} Everything is as it was before.` : `The app could not unpack all of it: ${message} "Put back" takes away what is there and brings the old files back.`)
       }
-      return { applied: true }
+      return { applied: true, overwritten: old.length }
     } finally {
       placing.end(folder)
       showAll(app, id)

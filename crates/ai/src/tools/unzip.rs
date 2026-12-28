@@ -138,8 +138,8 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
         data: json!({
             "applied": applied,
             "megabytes": megabytes,
-            "overwritten": there.len(),
-            "overwrites": hidden(some(&there)),
+            "overwritten": answer["overwritten"].as_u64().unwrap_or(there.len() as u64),
+            "overwrites": if applied { Value::Null } else { hidden(some(&there)) },
             "programs_inside": hidden(some(&programs)),
             "first_level": hidden(top.iter().take(ENTRIES).map(|name| (*name).to_owned()).collect()),
             "next": match (applied, programs.is_empty()) {
