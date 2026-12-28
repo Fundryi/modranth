@@ -160,7 +160,7 @@ function carryOut(app: App, file: string, now: string | null, wish: Wish, server
   const shownAsAsked = (text: string) => hideFile(file, text, text, NO_SERVERS)
   const windows = /\r\n/.test(before) && !/(?<!\r)\n/.test(before)
   const ends = (text: string) => (windows ? text.replace(/\r?\n/g, '\r\n') : text)
-  let shown = shownOf(before)
+  const shown = shownOf(before)
   if ('text' in wish) {
     if (REPLACED.test(shown)) throw new Refusal('REFUSED', PRIVATE)
     const next = (before.startsWith(BOM) && !wish.text.startsWith(BOM) ? BOM : '') + ends(wish.text)
@@ -182,11 +182,11 @@ function carryOut(app: App, file: string, now: string | null, wish: Wish, server
     const at = real.slice(0, first).join('\n').length + (above.length - visible.slice(0, first).join('\n').length)
     next = next.slice(0, at) + replace + next.slice(at + find.length)
     seen = above + replace + below
-    lines.push(...diff(visibleNow, shownAsAsked(seen)))
-    visibleNow = shownAsAsked(seen)
-    shown = shownOf(seen)
+    const after = shownAsAsked(seen)
+    lines.push(...diff(visibleNow, after))
+    visibleNow = after
   }
-  if (shownOf(next) !== shown) throw new Refusal('REFUSED', PRIVATE)
+  if (shownOf(next) !== shownOf(seen)) throw new Refusal('REFUSED', PRIVATE)
   return { next, lines }
 }
 

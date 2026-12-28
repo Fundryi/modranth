@@ -95,7 +95,7 @@ export function withoutSaved(name: string, { hosts }: Servers): string {
 export const nameWithoutServers = (name: string, servers: Servers): string =>
   withoutSaved(name, servers).replace(IN_NAME, (address) => (couldBeAddress(address) ? ADDRESS : address))
 
-const known = new WeakMap<App, Map<string, { until: number; servers: Servers }>>()
+const known = new WeakMap<App, Map<string, { until: number; servers: Promise<Servers> }>>()
 
 async function askServers(app: App, id: string): Promise<Servers> {
   const [worlds, options] = await Promise.all([
@@ -107,7 +107,7 @@ async function askServers(app: App, id: string): Promise<Servers> {
 }
 
 export async function readServers(app: App, id: string): Promise<Servers> {
-  const all = known.get(app) ?? new Map<string, { until: number; servers: Servers }>()
+  const all = known.get(app) ?? new Map<string, { until: number; servers: Promise<Servers> }>()
   known.set(app, all)
   const before = all.get(id)
   if (before && Date.now() < before.until) return before.servers
@@ -115,8 +115,11 @@ export async function readServers(app: App, id: string): Promise<Servers> {
   const late = new Promise<Servers>((resolve) => {
     timer = setTimeout(() => resolve(UNKNOWN), WAIT_MS)
   })
-  const servers = await Promise.race([askServers(app, id).catch(() => UNKNOWN), late]).finally(() => clearTimeout(timer))
-  if (servers.isComplete) all.set(id, { until: Date.now() + KNOWN_MS, servers })
+  const asked = { until: Infinity, servers: Promise.race([askServers(app, id).catch(() => UNKNOWN), late]).finally(() => clearTimeout(timer)) }
+  all.set(id, asked)
+  const servers = await asked.servers
+  if (servers.isComplete) asked.until = Date.now() + KNOWN_MS
+  else all.delete(id)
   return servers
 }
 

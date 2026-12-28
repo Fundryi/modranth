@@ -201,7 +201,7 @@ async function readMost(app: App): Promise<{ most: number; why: string }> {
   return { most: MOST_UNKNOWN, why: `The app could not say how much memory this computer has, so it has to be between ${LEAST_MEMORY} and ${MOST_UNKNOWN} MiB.` }
 }
 
-async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
+async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?: Listed[]) {
   const now = settingsOf(instance)
   const next: Partial<Settings> = {}
   const changes: Array<{ what: string; from: unknown; to: unknown; version?: string }> = []
@@ -231,7 +231,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
       const parts = (['minecraft', 'loader', 'loaderVersion'] as const).filter((part) => version[part] !== now.version[part])
       if (parts.length) next.version = version
       changes.push(...parts.map((part) => ({ what: part, from: now.version[part], to: version[part] })))
-      if (parts.includes('minecraft') || parts.includes('loader')) mods = await modsFor(app, await readItems(app, instance), version)
+      if (parts.includes('minecraft') || parts.includes('loader')) mods = await modsFor(app, items ?? (await readItems(app, instance)), version)
     } catch (e) {
       const { code, message } = refusalOf(e)
       if (!['REFUSED', 'NOT_FOUND'].includes(code)) throw e
@@ -361,11 +361,12 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (copying) return stillCopying(copying)
       const look = async () => {
         const instance = await readInstance(app, args)
+        let items: Listed[] | undefined
         if (args.apply === true) {
           await ensureIdle(app, instance)
-          if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, await readItems(app, instance))
+          if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, (items = await readItems(app, instance)))
         }
-        return { instance, ...(await planEdit(app, instance, wanted)) }
+        return { instance, ...(await planEdit(app, instance, wanted, items)) }
       }
       const { instance, next: _, pack: __, shared, ...plan } = await app.alone(id, async () => {
         const seen = await look()

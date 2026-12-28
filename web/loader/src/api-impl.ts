@@ -8,7 +8,7 @@ import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
 import { pinComputed } from './pin.ts'
 import { isOutage, RequestError, type RateLimit } from './public-api.ts'
-import { optionKey, optionText, readOption, type OptionValue, type Store } from './settings.ts'
+import { optionKey, optionText, readOption, readStored, type OptionValue, type Store } from './settings.ts'
 import type { AddShortcut } from './shortcuts.ts'
 import type { StyleService } from './styles.ts'
 import type { VueCapture } from './vue-capture.ts'
@@ -399,15 +399,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return onSettingChange(option, fn)
     },
     onStored: onSettingChange,
-    stored<T>(key: string): T | null {
-      const text = services.store.get(optionKey(owner.module, key))
-      if (text === null) return null
-      try {
-        return JSON.parse(text) as T
-      } catch {
-        return null
-      }
-    },
+    stored: <T>(key: string) => readStored<T>(services.store, owner.module, key),
     store(key: string, value: unknown): void {
       const name = optionKey(owner.module, key)
       if (value === null || value === undefined) services.store.remove(name)

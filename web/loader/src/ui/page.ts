@@ -62,7 +62,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
       const places = () => [...host.root.querySelectorAll<HTMLElement>('button,input,textarea,[tabindex]')]
       const focused = host.root.activeElement
       const at = places().findIndex((node) => node === focused)
-      const c‍ursor = focused instanceof HTMLInputElement && focused.type === 'search' ? focused.selectionStart : null
+      const caret = focused instanceof HTMLInputElement && focused.type === 'search' ? focused.selectionStart : null
       const scrolled = [...host.root.querySelectorAll('.scroll,.stage')].map((node) => node.scrollTop)
       const old = host.root.querySelector('.page')
       leaveSection()
@@ -71,7 +71,7 @@ export function createPage(win: Window, spec: PageSpec): Page {
       host.root.querySelectorAll('.scroll,.stage').forEach((node, i) => { node.scrollTop = scrolled[i] ?? 0 })
       const next = at < 0 ? undefined : places()[at]
       next?.focus({ preventScroll: true })
-      if (c‍ursor !== null && next instanceof HTMLInputElement) next.setSelectionRange(c‍ursor, c‍ursor)
+      if (caret !== null && next instanceof HTMLInputElement) next.setSelectionRange(caret, caret)
     },
   }
 }

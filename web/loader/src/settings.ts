@@ -110,6 +110,14 @@ export function readOption(store: Store, module: string, option: ModuleOption): 
   return onOff(raw, option.default)
 }
 
+export function readStored<T>(store: Store, module: string, key: string): T | null {
+  try {
+    return JSON.parse(store.get(optionKey(module, key)) ?? 'null') as T | null
+  } catch {
+    return null
+  }
+}
+
 export function optionText(value: OptionValue): string {
   return typeof value === 'string' ? value : value ? 'on' : 'off'
 }

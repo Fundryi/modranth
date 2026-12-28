@@ -181,15 +181,19 @@ export function gameHands(app: App): Record<string, Hand> {
       const { id, name } = await readInstance(app, args)
       if (app.starting.has(id)) throw new Refusal('NOT_READY', `${quoted(name)} is still starting. Try again in a moment.`)
       const { uuid, by } = runs.get(id) ?? {}
-      const isOpen = async () => (await processesOf(id)).some((process) => process.uuid === uuid)
-      if (!uuid || (!(await isOpen()) && (await processesOf(id)).length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so only the user can close it.`)
-      if (!(await isOpen())) return { stopped: true }
+      const isIn = (running: Process[]) => running.some((process) => process.uuid === uuid)
+      const isOpen = async () => isIn(await processesOf(id))
+      const running = uuid ? await processesOf(id) : []
+      if (!uuid || (!isIn(running) && running.length)) throw new Refusal('REFUSED', `The game in ${quoted(name)} was not started by an AI, so only the user can close it.`)
+      if (!running.length) return { stopped: true }
       if (by !== args.by) throw new Refusal('REFUSED', `Another AI program started the game in ${quoted(name)}, so only that one or the user can close it.`)
       await app.consent.allow({ id, name }, args)
       return app.alone(id, async () => {
         if (await isOpen()) await app.change('kill', { uuid }, args)
-        for (let i = 0; i < LAST_LINE_LOOKS && (await isOpen()); i++) await sleep(app.win, LOOK_MS)
-        if (await isOpen()) throw new Refusal('APP_ERROR', `The game in ${quoted(name)} did not close.`)
+        for (let i = 0; await isOpen(); i++) {
+          if (i === LAST_LINE_LOOKS) throw new Refusal('APP_ERROR', `The game in ${quoted(name)} did not close.`)
+          await sleep(app.win, LOOK_MS)
+        }
         return { stopped: true }
       })
     },

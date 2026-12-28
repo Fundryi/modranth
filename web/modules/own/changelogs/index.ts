@@ -2,10 +2,11 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadersFor, loadVersions, type Item, type Target, type Version } from '../../shared/content.ts'
+import { daysAgo } from '../../shared/days.ts'
 import { drawMarkdown } from '../../shared/markdown.ts'
 import { useStyles } from '../../shared/window.ts'
 import { change, skipped } from './skipped.ts'
-import { daysAgo, strings } from './strings.ts'
+import { strings } from './strings.ts'
 
 interface View {
   item: Item

@@ -1,16 +1,11 @@
 import { compareVersions } from '../../../loader/src/facts.ts'
 import { listed } from '../../../loader/src/texts.ts'
-import { loaderName } from '../../shared/content.ts'
+import { loaderName, loadersFor, type Target } from '../../shared/content.ts'
 import { strings } from './strings.ts'
 
 export interface Support {
   game_versions: string[]
   loaders: string[]
-}
-
-export interface Target {
-  gameVersion: string
-  loader: string
 }
 
 type Fits = 'onlyFor' | 'upTo' | 'from' | 'notFor'
@@ -19,7 +14,6 @@ export type Misfit = { runs: string } & ({ fits: Fits; version: string; supporte
 
 const RELEASE = /^\d+(\.\d+)+$/
 const LISTED = 3
-const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
 
 function closest(first: string | undefined, last: string | undefined, runs: string): { fits: Fits; version: string } {
   if (!first || !last || !RELEASE.test(runs)) return { fits: 'notFor', version: runs }
@@ -34,7 +28,7 @@ export function misfit(support: Support, target: Target, type: string): Misfit |
     return { ...closest(releases[0], releases.at(-1), target.gameVersion), supported: releases.length ? releases : support.game_versions, range: releases.length > LISTED, runs: target.gameVersion }
   }
   if (type !== 'mod' || !support.loaders.length) return null
-  if ([target.loader, ...(ALSO_RUNS[target.loader] ?? [])].some((loader) => support.loaders.includes(loader))) return null
+  if (loadersFor(target.loader).some((loader) => support.loaders.includes(loader))) return null
   return { fits: 'onlyForLoaders', loaders: support.loaders.map(loaderName), runs: loaderName(target.loader) }
 }
 

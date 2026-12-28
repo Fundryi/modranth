@@ -196,17 +196,22 @@ export const textsOf = ({ was, left = null }: Value): Texts => ({ was: was as st
 async function readFirst(app: App, { id, game_version: version }: AppInstance, sharing: AppInstance[], now: Map<string, string>, next: Map<string, string>, keys: string[]): Promise<Map<string, string | null>> {
   const others = sharing.filter((one) => one.id !== id).sort((a, b) => Number(b.game_version === version) - Number(a.game_version === version))
   const first = new Map<string, string | null>(keys.map((key) => [key, now.get(key) ?? null]))
+  if (!keys.length) return first
+  const texts = new Map<string, string | null>()
   const isMissing = (key: string) => first.get(key) === null
   for (const other of others.slice(0, MOST_ASKED)) {
     if (!keys.some(isMissing)) break
-    const lines = linesOf(await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null))
+    const text = await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null)
+    texts.set(other.id, text)
+    const lines = linesOf(text)
     for (const key of keys.filter(isMissing)) {
       const value = lines.get(key)
       if (value !== undefined && (other.game_version === version || isAlike(value, next.get(key) ?? ''))) first.set(key, value)
     }
   }
   for (const other of others) {
-    const text = await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null)
+    if (!Object.values(valuesOf(app, other.id)).some(({ shared }) => shared)) continue
+    const text = texts.get(other.id) ?? (await readText(app, other.id, OPTIONS, MOST_KEPT).catch(() => null))
     const note = optionsNote(app, other.id, text)
     if (!note?.shared) continue
     const [was, left] = [linesOf(note.was as string | null), linesOf(note.left ?? null)]
