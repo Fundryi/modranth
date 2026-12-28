@@ -205,7 +205,7 @@ export const modHands = (app: App): Record<string, Hand> => ({
     if (uncopied.length) {
       const folder = await app.call<string>('folder', { instanceId: id })
       const pathOf = (file: string) => (app.api().facts.os === 'windows' ? `${folder}\\${file.replaceAll('/', '\\')}` : `${folder}/${file}`)
-      return { applied: false, toCopy: uncopied.map(({ file_path: path }) => hiddenAlready({ file: wishes.find(({ do: act, file }) => act === 'remove' && fileOf(file ?? '') === fileOf(path))?.file ?? path, path: pathOf(path) }, 'path')) }
+      return { applied: false, toCopy: uncopied.map(({ file_path: path, enabled }) => hiddenAlready({ file: wishes.find(({ do: act, file }) => act === 'remove' && fileOf(file ?? '') === fileOf(path))?.file ?? path, path: pathOf(enabled ? path : `${fileOf(path)}.disabled`) }, 'path')) }
     }
     const paths = plan.steps.flatMap(({ path }) => path ?? [])
     if (paths.length < plan.steps.length) await app.consent.allow(instance, args)
