@@ -9,8 +9,11 @@ use serde_json::{Value, json};
 
 use super::look::numbered;
 use super::place::{self, Place, Tested, WATCHED, Way};
-use super::{ANSWER_LIMIT, Answer, Call, NEWS_EVERY, bad, count, list, short, text};
+use super::{
+    ANSWER_LIMIT, Answer, CALL_LIMIT, Call, NEWS_EVERY, bad, count, list, quoted, short, text,
+};
 use crate::Trouble;
+use crate::close::{self, Closed};
 use crate::crash::{self, Evidence, Kind, LogFile, files_of_run};
 use crate::mod_files::{self, ModFiles};
 
@@ -20,6 +23,8 @@ const QUIET: Duration = Duration::from_secs(25);
 const LAST_LINES_WRITTEN: Duration = Duration::from_secs(1);
 const LONGEST_LOOK: Duration = Duration::from_secs(15);
 const LAST_LINE_LIMIT: usize = 200;
+const CLOSES_IN: Duration = Duration::from_secs(25);
+const TIME_TO_ANSWER: Duration = Duration::from_secs(4);
 const QUIET_AFTER_ERROR: Duration = Duration::from_secs(5);
 const ERROR_LINES: usize = 12;
 const MEMORY_LINES: usize = 3;
@@ -118,7 +123,7 @@ pub fn diagnose_crash(call: &Call) -> Result<Answer, Trouble> {
     }
     if !crashed {
         let first = if running {
-            "The game runs right now: watch it with launch_and_watch go_on=true, or ask the user to close it before a change. "
+            "The game runs right now: watch it with launch_and_watch go_on=true, or close it before a change with go_on=true close=true, the app asks the user. "
         } else {
             ""
         };
@@ -312,7 +317,7 @@ fn way_out(
     let test = format!("Then test it with {}.{}", place.test(), place.untested());
     let way = match cause {
         "wrong-java" | "java-too-new" => {
-            "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one, only the user can choose it: in the settings of the instance, under Java and memory"
+            "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one that is on this computer: do=edit java_path=<path of java>"
         }
         "out-of-memory" | "too-much-memory" | "computer-out-of-memory" => {
             let now = memory.map_or_else(String::new, |now| format!(", now {now}"));
@@ -359,9 +364,11 @@ fn way_out(
             "manage_mods and another version of the mod. Else only the user can bring in a newer version of the modpack"
         }
         "wrong-loader-version" => "manage_instance do=edit loader_version=...",
-        "wrong-java-options" | "java-crash" | "native-crash" | "graphics-driver" | "no-opengl"
-        | "not-responding" | "out-of-code-memory" | "shader-broken" | "disk-full"
-        | "world-open-twice" => {
+        "wrong-java-options" => {
+            "manage_instance do=edit java_args: inspect_instance shows them now, leave out what fix names, or java_args=default for those of the app"
+        }
+        "java-crash" | "native-crash" | "graphics-driver" | "no-opengl" | "not-responding"
+        | "out-of-code-memory" | "shader-broken" | "disk-full" | "world-open-twice" => {
             return "This is something for the user: tell him the fix.".to_owned();
         }
         "world-broken" | "world-other-version" => {
@@ -639,6 +646,9 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return Ok(answer);
             }
         }
+        if call.flag("close") && answer["own"] == false && text(&answer, "state") == "running" {
+            return close_for_user(call, &instance);
+        }
         match text(&answer, "state") {
             "ended" => {
                 let said: Vec<&str> = new.iter().filter_map(Value::as_str).collect();
@@ -708,8 +718,55 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
     })
 }
 
+fn close_for_user(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
+    let id = &instance["id"];
+    let asked = call.ask_with_consent("closeGame", json!({"id": id}))?;
+    let closed = match (asked["folder"].as_str(), asked["started"].as_u64()) {
+        _ if asked["closed"] == true => Closed::Yes,
+        (Some(folder), Some(started)) => {
+            (call.progress)("Closing the game");
+            let left = CALL_LIMIT.saturating_sub(call.begin.elapsed() + TIME_TO_ANSWER);
+            let limit = left.min(CLOSES_IN);
+            close::gently(Path::new(folder), started, limit, call.is_cancelled)
+        }
+        _ => Closed::NotFound,
+    };
+    let is_listed = || {
+        sleep(LAST_LINES_WRITTEN);
+        let hello = call.ask("hello", json!({}));
+        hello.is_ok_and(|hello| {
+            hello["running"]
+                .as_array()
+                .is_some_and(|all| all.contains(id))
+        })
+    };
+    let name = quoted(text(instance, "name"));
+    let still = match closed {
+        Closed::Yes if !is_listed() => {
+            return Ok(Answer {
+                say: format!("{name} is closed, in the same way as when the user closes it."),
+                data: json!({
+                    "state": "closed",
+                    "closed": true,
+                    "next": "Make the change now. If he was playing, start it again afterwards with launch_and_watch, without close.",
+                }),
+            });
+        }
+        Closed::Yes => "is closed, but the app still lists it as running",
+        Closed::StillOpen => "was asked to close and is still open",
+        Closed::NotFound => "could not be closed from here: its window was not found",
+    };
+    Ok(Answer {
+        say: format!("{name} {still}. Nothing was forced, that could damage the world."),
+        data: json!({
+            "state": "running",
+            "next": "Do not change anything yet. status shows whether it is closed by now. If not, ask the user to save and quit himself.",
+        }),
+    })
+}
+
 fn never_began(why: &str) -> Answer {
-    let next = "The game itself never ran, so there is no log of this start. Only if the reason says that Java is missing: manage_instance do=install_java, once. Files of the game missing or damaged: manage_instance do=repair, once. Any other reason, or the same one again: tell the user the reason.";
+    let next = "The game itself never ran, so there is no log of this start. Only if the reason says that Java is missing: manage_instance do=install_java, once. Files of the game missing or damaged: manage_instance do=repair, once. It is about the account or signing in: manage_account. Any other reason, or the same one again: tell the user the reason.";
     Answer {
         say: "The Modrinth App could not start the game.".to_owned(),
         data: json!({"state": "not_started", "why": short(why, 2 * LAST_LINE_LIMIT), "next": next}),

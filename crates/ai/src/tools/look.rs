@@ -202,6 +202,8 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     let mut data = instance(&answer);
     data["memory_mb"] = answer["memory"].take();
     data["java"] = answer["java"].take();
+    data["java_path"] = answer["javaPath"].take();
+    data["java_args"] = answer["javaArgs"].take();
     data["computer_memory_mb"] = answer["memoryOfComputer"].take();
     if answer["pack"].is_object() {
         let mut pack = answer["pack"].take();

@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::place::{self, Place};
 use super::setup::still_copying;
-use super::{Answer, Call, ENTRIES, bad, count, list, run, text};
+use super::{Answer, Call, ENTRIES, bad, count, list, local, run, text};
 use crate::Trouble;
 
 const UNDO: &str = "manage_mods put_back=true undoes every saved change of an AI in this instance, not only this one: look at it without apply first, and ask the user before it undoes work that is not from this task.";
@@ -16,7 +16,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     }
     let only_mods = call.flag("only_mods").then_some("mod");
     let update_all = json!([{"do": "update", "all": true, "type": only_mods}]);
-    let changes = call.inputs.get("changes");
+    let changes = call.inputs.get("changes").map(with_files).transpose()?;
     let put_back = call.flag("put_back");
     let (what, mut with) = match (changes, call.flag("update_all"), put_back) {
         (Some(changes), false, false) => ("change", json!({"changes": changes})),
@@ -32,7 +32,12 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let apply = call.flag("apply");
     with["id"] = instance["id"].clone();
     with["apply"] = json!(apply);
-    let Some(mut answer) = call.ask_in_time(what, with)? else {
+    let answer = if what == "change" {
+        local::change(call, with)?
+    } else {
+        call.ask_in_time(what, with)?
+    };
+    let Some(mut answer) = answer else {
         return Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -48,6 +53,9 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let mut changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let applied = answer["applied"] == true;
+    if applied && (put_back || changes.iter().any(|change| change["do"] == "remove")) {
+        local::drop_old_copies(call);
+    }
     let is_mod = |change: &Value| {
         !["shaderpacks/", "resourcepacks/", "saves/"]
             .iter()
@@ -94,7 +102,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
                 " Read blocked first: never apply only the removal of a mod whose replacement is blocked. For another version of a mod use one update with file and version, not remove and add."
             },
             if changes.iter().any(is_loss) {
-                " A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_instance do=backup_world."
+                " A world loses the blocks and items of a mod that is off or removed, so if it adds some, save the worlds first with manage_world do=backup."
             } else {
                 ""
             }
@@ -136,6 +144,19 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "next": next,
         }),
     })
+}
+
+fn with_files(changes: &Value) -> Result<Value, Trouble> {
+    let mut changes = changes.clone();
+    for change in changes.as_array_mut().into_iter().flatten() {
+        if let Some(path) = change["path"].as_str() {
+            change["path"] = json!(local::content_file(path)?);
+        }
+        if let Some(change) = change.as_object_mut() {
+            change.retain(|_, field| !field.is_null());
+        }
+    }
+    Ok(changes)
 }
 
 pub fn summary(changes: usize, blocked: usize, applied: bool) -> String {
