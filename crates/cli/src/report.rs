@@ -6,9 +6,10 @@ use hook_core::{
 
 use crate::Options;
 use crate::commands::{
-    HookState, hook_state, is_turned_off, look_at_app, or_unknown, state, tagged,
+    HookState, hook_state, is_turned_off, look_at_app, or_unknown, state_of, tagged,
 };
 use crate::engine::AppInfo;
+use crate::failure::Failure;
 use crate::files::read_if_present;
 use crate::last_run;
 use crate::platform::{self, APP_LABEL};
@@ -18,7 +19,7 @@ use crate::release::VERSION;
 const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 const HOME_SIGN: &str = if cfg!(windows) { "%USERPROFILE%" } else { "~" };
 
-pub fn report(options: &Options) -> String {
+pub fn report(options: &Options) -> (String, Result<AppInfo, Failure>) {
     let home = &options.home;
     let record = Record::read(home);
     let mut lines = vec![("Modranth", VERSION.to_owned())];
@@ -32,7 +33,8 @@ pub fn report(options: &Options) -> String {
                 Err(error) => format!("unknown, {error}"),
             };
             lines.push(("App running:", running));
-            lines.push(("State:", state(options).detail));
+            let state = state_of(options, record.as_ref(), Ok(app.clone()));
+            lines.push(("State:", state.detail));
             lines.push(("Loader:", loader(options, app, record.as_ref())));
         }
         Err(failure) => lines.push(("App:", failure.message.clone())),
@@ -79,7 +81,7 @@ pub fn report(options: &Options) -> String {
             lines.push(("Log:", home.join(LOG_FILE).display().to_string()));
         }
     }
-    table(&lines)
+    (table(&lines), app)
 }
 
 pub fn app_only(app: &AppInfo) -> String {

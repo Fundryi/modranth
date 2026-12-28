@@ -97,38 +97,13 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
     let Some(folder) = log::folder() else {
         return;
     };
-    match word {
-        FromPage::Answer(ticket, answer) => hook_core::answered(ticket, answer),
-        FromPage::Holds(tickets) => hook_core::page_holds(&tickets),
-        FromPage::Open if hook_core::ai_is_on(&folder) => {
-            if let Err(why) = unsafe { open(&folder, webview) } {
-                hook_core::note_failed_door(&folder, &why);
-                unsafe { run_script(webview, &hook_core::ai_answer(false, &why)) };
-            }
-        }
-        FromPage::Open => {
-            close(&folder);
-            unsafe { run_script(webview, &hook_core::ai_answer(false, "")) };
-        }
-        FromPage::Turn(false) => {
-            let on = hook_core::turn_ai(&folder, false);
-            close(&folder);
-            unsafe { run_script(webview, &hook_core::ai_answer(on, "")) };
-        }
-        FromPage::Turn(true) => {
-            let opened = if hook_core::turn_ai(&folder, true) {
-                unsafe { open(&folder, webview) }
-            } else {
-                Err(String::new())
-            };
-            if opened.is_err() {
-                hook_core::turn_ai(&folder, false);
-                close(&folder);
-            }
-            let why = opened.as_ref().err().map_or("", String::as_str);
-            unsafe { run_script(webview, &hook_core::ai_answer(opened.is_ok(), why)) };
-        }
-    }
+    hook_core::heard(
+        &folder,
+        word,
+        || unsafe { open(&folder, webview) },
+        || close(&folder),
+        |script| unsafe { run_script(webview, script) },
+    );
 }
 
 unsafe fn open(folder: &Path, webview: *mut c_void) -> Result<(), String> {

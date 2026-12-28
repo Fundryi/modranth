@@ -147,7 +147,7 @@ impl Engine for Installer {
     }
 
     fn report(&self, options: &Options) -> String {
-        report::report(options)
+        report::report(options).0
     }
 
     fn start_app(&self, options: &Options) -> Result<(), Failure> {

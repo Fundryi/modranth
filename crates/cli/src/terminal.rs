@@ -1,8 +1,7 @@
 use crate::Options;
 use crate::commands::look_at_app;
-use crate::engine::{Done, Engine, Reporter, Step};
+use crate::engine::{Done, Reporter, Step};
 use crate::failure::Failure;
-use crate::record::Record;
 use crate::report;
 
 pub const NO_HINTS: &str = "MODRANTH_NO_HINTS";
@@ -34,15 +33,15 @@ pub fn complain(failure: &Failure) {
     hints(&failure.hint).for_each(|hint| eprintln!("{hint}"));
 }
 
-pub fn status(engine: &dyn Engine, options: &Options) -> Result<(), Failure> {
+pub fn status(options: &Options) -> Result<(), Failure> {
     if options.dry_run {
         let app = look_at_app(options, None)?;
         println!("{}", report::app_only(&app));
         println!("Dry run: only looked up the app.");
         return Ok(());
     }
-    println!("{}", engine.report(options));
-    look_at_app(options, Record::read(&options.home).as_ref())
-        .map(|_| ())
+    let (text, app) = report::report(options);
+    println!("{text}");
+    app.map(|_| ())
         .map_err(|f| Failure::new(f.code, "The app check failed, see above."))
 }

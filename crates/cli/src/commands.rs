@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use hook_core::{
     AI_DOOR_FILE, AI_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG, LAST_CHECK_FILE,
     LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset, SAFE_START_FILE,
-    auto_update_is_on,
+    auto_update_is_on, read_preset,
 };
 
 use crate::Options;
@@ -526,23 +526,29 @@ fn add_closing_notes(done: &mut Done, options: &Options, plan: &Plan) {
 }
 
 pub fn state(options: &Options) -> State {
+    let record = Record::read(&options.home);
+    let app = look_at_app(options, record.as_ref());
+    state_of(options, record.as_ref(), app)
+}
+
+pub fn state_of(
+    options: &Options,
+    record: Option<&Record>,
+    app: Result<AppInfo, Failure>,
+) -> State {
     let home = &options.home;
-    let record = Record::read(home);
     let turned_off = is_turned_off(home);
     let auto_update = auto_update_is_on(home);
-    let preset = fs::read_to_string(home.join(PRESET_FILE))
-        .ok()
-        .and_then(|name| Preset::from_name(&name))
-        .unwrap_or_default();
-    let installed = installed_version(home, record.as_ref());
-    let app = match look_at_app(options, record.as_ref()) {
+    let preset = read_preset(home).unwrap_or_default();
+    let installed = installed_version(home, record);
+    let app = match app {
         Ok(app) => app,
         Err(failure) => {
             let mut apps = Vec::new();
             if options.app.is_none() && failure.code == Code::AppNotFound {
                 apps = platform::found_apps().into_iter().map(identify).collect();
             } else if failure.code == Code::Io
-                && let Ok(path) = app_path(options, record.as_ref())
+                && let Ok(path) = app_path(options, record)
             {
                 apps.push(AppInfo {
                     path,
@@ -585,7 +591,7 @@ pub fn state(options: &Options) -> State {
     };
     let app_running = platform::is_open_here(&app.path);
     let apps = vec![app.clone()];
-    let is_unread = is_unread(options, record.as_ref(), &app.path);
+    let is_unread = is_unread(options, record, &app.path);
     let mut cannot_load = false;
     let (health, installed, detail) = if !is_installed(home, &app.path) {
         let detail = "Modranth is not installed.".to_owned();

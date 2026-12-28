@@ -114,6 +114,47 @@ pub fn from_page(json: &str) -> Option<FromPage<'_>> {
     }
 }
 
+pub fn heard(
+    folder: &Path,
+    word: FromPage<'_>,
+    open: impl FnOnce() -> Result<(), String>,
+    close: impl FnOnce(),
+    run_in_page: impl FnOnce(&str),
+) {
+    match word {
+        FromPage::Open if ai_is_on(folder) => {
+            if let Err(why) = open() {
+                note_failed_door(folder, &why);
+                run_in_page(&ai_answer(false, &why));
+            }
+        }
+        FromPage::Open => {
+            close();
+            run_in_page(&ai_answer(false, ""));
+        }
+        FromPage::Turn(true) => {
+            let opened = if turn_ai(folder, true) {
+                open()
+            } else {
+                Err(String::new())
+            };
+            if opened.is_err() {
+                turn_ai(folder, false);
+                close();
+            }
+            let why = opened.as_ref().err().map_or("", String::as_str);
+            run_in_page(&ai_answer(opened.is_ok(), why));
+        }
+        FromPage::Turn(false) => {
+            let on = turn_ai(folder, false);
+            close();
+            run_in_page(&ai_answer(on, ""));
+        }
+        FromPage::Holds(tickets) => page_holds(&tickets),
+        FromPage::Answer(ticket, answer) => answered(ticket, answer),
+    }
+}
+
 pub fn ai_is_on(folder: &Path) -> bool {
     folder.join(AI_FOLDER).join(AI_ON_FILE).exists()
 }
@@ -129,7 +170,7 @@ pub fn turn_ai(folder: &Path, on: bool) -> bool {
     ai_is_on(folder)
 }
 
-pub fn ai_answer(on: bool, why: &str) -> String {
+fn ai_answer(on: bool, why: &str) -> String {
     to_page(&format!("on:{on},why:{}", json_string(why)))
 }
 
@@ -141,7 +182,7 @@ pub fn door_file(folder: &Path) -> PathBuf {
     folder.join(AI_FOLDER).join(AI_DOOR_FILE)
 }
 
-pub fn note_failed_door(folder: &Path, why: &str) {
+fn note_failed_door(folder: &Path, why: &str) {
     let _ = fs::write(door_file(folder), format!("{DOOR_FAILED}{why}\n"));
 }
 
@@ -155,7 +196,7 @@ pub fn new_secret() -> String {
         .collect()
 }
 
-pub fn answered(ticket: u64, answer: &str) {
+fn answered(ticket: u64, answer: &str) {
     let waiting = questions().waiting.remove(&ticket);
     if let Some(waiting) = waiting {
         let _ = waiting.sender.send(answer.to_owned());
@@ -187,7 +228,7 @@ fn note_asked(ticket: u64) -> bool {
     })
 }
 
-pub fn page_holds(tickets: &[u64]) {
+fn page_holds(tickets: &[u64]) {
     questions().waiting.retain(|ticket, waiting| {
         let is_held = tickets.contains(ticket);
         waiting.is_in_doubt &= !is_held;

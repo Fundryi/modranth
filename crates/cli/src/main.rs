@@ -166,10 +166,10 @@ fn run((command, mut options): (Command, Options)) -> Result<(), Failure> {
         Command::Install => say(Installer::new().install(&options, &mut Terminal)),
         Command::Update => say(Installer::new().update(&options, &mut Terminal)),
         Command::Repair => say(Installer::new().repair(&options, &mut Terminal)),
-        Command::Uninstall => say(Installer::new().uninstall(&options, &mut Terminal)),
-        Command::Status => terminal::status(&Installer::new(), &options),
-        Command::SafeStart(on) => say(Installer::new().turn(&options, !on)),
-        Command::AutoUpdate(on) => say(Installer::new().turn_auto_update(&options, on)),
+        Command::Uninstall => say(Installer.uninstall(&options, &mut Terminal)),
+        Command::Status => terminal::status(&options),
+        Command::SafeStart(on) => say(Installer.turn(&options, !on)),
+        Command::AutoUpdate(on) => say(Installer.turn_auto_update(&options, on)),
         Command::Licenses => {
             let _ = io::stdout().write_all(LICENSES.as_bytes());
             Ok(())
