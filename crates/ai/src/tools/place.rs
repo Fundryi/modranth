@@ -501,10 +501,10 @@ impl Place {
     pub fn save_first(&self) -> String {
         match (self.goal, &self.name) {
             (Goal::World, Some(name)) => {
-                format!("First save the world: manage_instance do=backup_world world=\"{name}\". ")
+                format!("First save the world: manage_world do=backup world=\"{name}\". ")
             }
             (Goal::World, None) => format!(
-                "First {}, and save it: manage_instance do=backup_world world=<folder from inspect_instance>. ",
+                "First {}, and save it: manage_world do=backup world=<folder from inspect_instance>. ",
                 self.ask_which()
             ),
             _ => String::new(),
