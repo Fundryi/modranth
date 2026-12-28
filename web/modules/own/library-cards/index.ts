@@ -1,7 +1,8 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { lastPlayed, playtime, strings } from './strings.ts'
+import { daysAgo } from '../../shared/days.ts'
+import { playtime, strings } from './strings.ts'
 
 interface Instance {
   id: string
@@ -52,7 +53,7 @@ const content: StrategyHooks = {
         const parent = card.firstElementChild
         if (!instance || !parent?.classList.contains('aspect-square')) return []
         const favorite = instance.group_ids.includes(FAVORITES)
-        const when = instance.last_played && lastPlayed(instance.last_played)
+        const when = instance.last_played && daysAgo(instance.last_played, true)
         const time = when && hours ? playtime(instance.submitted_time_played + instance.recent_time_played) : null
         return [{ parent, before: null, key: JSON.stringify([instance.id, favorite, selecting, time, when]), instance, favorite, selecting, time, when }]
       })

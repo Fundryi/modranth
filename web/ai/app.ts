@@ -5,6 +5,8 @@ import { COMMANDS, refusalOf, type ChangingCommand, type Command, type ReadingCo
 import type { Consent } from './consent.ts'
 import { passGate } from './gate.ts'
 
+export { readStored } from '../loader/src/settings.ts'
+
 export const MODULE = 'ai'
 
 export interface App {
@@ -66,14 +68,6 @@ export function textOf(args: Args, name: string): string {
   const value = args[name]
   if (typeof value !== 'string' || !value) throw new Refusal('BAD_REQUEST', `"${name}" is missing.`)
   return value
-}
-
-export function readStored<T>(store: Store, module: string, key: string): T | null {
-  try {
-    return JSON.parse(store.get(optionKey(module, key)) ?? 'null') as T | null
-  } catch {
-    return null
-  }
 }
 
 export function keep(store: Store, module: string, key: string, value: unknown): boolean {

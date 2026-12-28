@@ -137,10 +137,10 @@ async function planMods(app: App, instance: AppInstance, listed: Listed[], switc
 const isSetting = (key: string): key is keyof Settings => key === 'name' || key === 'memory' || key === 'version'
 const NAMES: Record<keyof Settings, string> = { name: 'Name', memory: 'Memory', version: VERSION }
 
-function readValue(app: App, instance: AppInstance, key: string): Promise<unknown> | unknown {
+function readValue(app: App, instance: AppInstance, key: string, items?: Listed[]): Promise<unknown> | unknown {
   if (isSetting(key)) return settingsOf(instance)[key]
   if (key === 'pack') return packVersion(instance)
-  if (key.startsWith(FROZEN)) return readItems(app, instance).then((items) => readFrozen(app, instance.id, items, key.slice(FROZEN.length)))
+  if (key.startsWith(FROZEN)) return Promise.resolve(items ?? readItems(app, instance)).then((all) => readFrozen(app, instance.id, all, key.slice(FROZEN.length)))
   return key.startsWith(PACK) ? readPackMark(app, instance.id, key.slice(PACK.length)) : readText(app, instance.id, key.slice(FILE.length), MOST_KEPT)
 }
 
@@ -183,7 +183,7 @@ async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueS
   return { ...to(text), users: [...users.map((name) => ({ name: `${OPTIONS}: ${name}`, why: USERS })), ...unknown.map((name) => ({ name: `${OPTIONS}: ${name}`, why: NO_VALUE_BEFORE }))] }
 }
 
-async function planValues(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
+async function planValues(app: App, instance: AppInstance, items?: Listed[]): Promise<Back<ValueStep>> {
   const done: string[] = []
   const plan: Back<ValueStep> = { steps: [], blocked: [], users: [], done }
   await settleFiles(app, instance)
@@ -193,7 +193,8 @@ async function planValues(app: App, instance: AppInstance): Promise<Back<ValueSt
     const name = labelOf(key)
     try {
       if (isInstalling && value.job !== undefined) throw new Refusal('NOT_READY', INSTALLING)
-      const now = await readValue(app, instance, key)
+      if (key.startsWith(FROZEN)) items ??= await readItems(app, instance)
+      const now = await readValue(app, instance, key, items)
       const seen = stateOfValue(key, value, now)
       const state = seen === 'back' && (await isUnfinished(app, key, value)) ? 'ours' : seen
       if (state === 'back') writeValues(app, instance, settleValue(valuesOf(app, instance.id), key, now))
@@ -226,7 +227,7 @@ async function planBack(app: App, copies: Copies, instance: AppInstance): Promis
   const items = await readItems(app, instance)
   const search = endOfSearch(app, instance.id, items)
   if (search.blocked.length) return { changes: [], blocked: search.blocked, users: [], rest: null }
-  const values = await planValues(app, instance)
+  const values = await planValues(app, instance, items)
   const options = await planOptions(app, instance).catch((e): Back<ValueStep> => ({ steps: [], blocked: [{ name: OPTIONS, why: refusalOf(e).message }], users: [] }))
   const mods = await planMods(app, instance, items)
   const pack = instance.install_stage === 'installed' ? values.steps.find(({ key }) => key === 'pack')?.change : undefined

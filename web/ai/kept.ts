@@ -190,15 +190,11 @@ export function settleValue(values: Values, key: string, current: unknown): Valu
 
 export const isReturn = ({ was, now }: Value): boolean => now === mark(was)
 
-export function expected(key: string, before: Value | undefined, current: unknown, next: unknown, first: Pick<Value, 'was' | 'shared'> = { was: current }): Value {
-  const { was, pack, shared } = before && stateOfValue(key, before, current) === 'ours' ? before : { ...first, pack: undefined }
-  return { was, now: markOf(key, next), or: markOf(key, current), ...(pack !== undefined && { pack }), ...(shared && { shared }) }
-}
-
 export function expectValue(app: App, instance: AppInstance, key: string, current: unknown, next: unknown, job?: string): () => void {
   const values = valuesOf(app, instance.id)
   const before = values[key]
-  writeValues(app, instance, { ...values, [key]: { ...expected(key, before, current, next), ...(job !== undefined && { job }) } })
+  const { was, pack } = before && stateOfValue(key, before, current) === 'ours' ? before : { was: current, pack: undefined }
+  writeValues(app, instance, { ...values, [key]: { was, now: markOf(key, next), or: markOf(key, current), ...(pack !== undefined && { pack }), ...(job !== undefined && { job }) } })
   return () => {
     const { [key]: _, ...others } = valuesOf(app, instance.id)
     writeValues(app, instance, before ? { ...others, [key]: before } : others)
