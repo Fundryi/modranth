@@ -287,6 +287,14 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     return found ? `It does not work with ${quoted(found.name)}, as one of the two declares on Modrinth. ${MAY_FAIL} Turning ${quoted(found.name)} off avoids it.` : null
   }
 
+  const findNewer = async (item: Listed): Promise<string | null> => {
+    const { project, version } = item
+    if (!project || !version) return null
+    const newest = (await fittingVersions(api, [{ project: project.id, type: typeOf(item) }], target)).get(project.id)
+    const own = (await loadVersions(api, [version.id])).get(version.id)
+    return newest && newest.id !== version.id && (!own || newest.date_published > own.date_published) ? newest.id : null
+  }
+
   const change = async (wish: Wish): Promise<string | null> => {
     const item = byFile.get(fileOf(wish.file ?? ''))
     if (!item) return 'This file is not in the instance.'
@@ -322,13 +330,13 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
       if (!item.locked) return 'It is not frozen.'
       steps.push(step)
     } else {
-      const id = wish.version ?? (item.has_update ? item.update_version_id : null)
-      if (!id) return `There is no newer version for ${here(typeOf(item))}. ${await listNewest(app, item.project?.id ?? '')}`
+      const id = wish.version ?? (item.has_update ? item.update_version_id : null) ?? (await findNewer(item))
+      if (!id) return `There is no newer release for ${here(typeOf(item))}. ${await listNewest(app, item.project?.id ?? '')}`
       if (id === item.version?.id) return 'It has this version already.'
       const version = await versionFor(id, item.project?.id ?? '')
       if (typeof version === 'string') return version
       const isFitting = fits(version, typeOf(item))
-      if (!isFitting && !wish.version) return `There is no newer version for ${here(typeOf(item))}. ${await listNewest(app, item.project?.id ?? '')}`
+      if (!isFitting && !wish.version) return `There is no newer release for ${here(typeOf(item))}. ${await listNewest(app, item.project?.id ?? '')}`
       if (!isFitting && isShared && !wish.onlyHere) return 'The app shares this pack and would bring a version that fits back again. With "only_here" it takes this one.'
       const clash = active(item) ? await clashOf(item.project?.id ?? '', version.id, item) : null
       const back = (await wayBack(item)) ?? withCopy(wish, COPIED_OLD)

@@ -263,9 +263,11 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     const isKnown = !step.shared || (await canShareAgain(app, instance, current, step.shared))
     const missing = isKnown && step.was && step.shared ? await shareAgain(app, instance, current, step.was, step.shared, args) : []
     if (missing.length) return missing.join(' ')
+    const now = (await readItems(app, instance)).map(asMod)
+    if (!now.some(({ file }) => file === mods[at]?.file)) return 'The app took it out again right after it was put back.'
     changeEntries(app, instance, args, (entries) => {
       const found = locate(entries, mods)
-      return settle(entries.map(({ shared: _, ...entry }, i) => (found[i] === mods[at] ? entry : (entries[i] as Entry))), mods)
+      return settle(entries.map(({ shared: _, ...entry }, i) => (found[i] === mods[at] ? entry : (entries[i] as Entry))), now)
     })
     made.push(show(isKnown ? step : { ...step, because: NOT_SHARED }))
     return null

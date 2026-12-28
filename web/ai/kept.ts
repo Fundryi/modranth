@@ -172,7 +172,7 @@ export function settle(entries: Entry[], mods: Mod[]): Entry[] {
     const known = besideOf(entry)
     const twins = found.flatMap((one, at) => (back[at] && one?.file && subject && twinOf(subject)(one) && !known.some(({ file }) => file === one.file) ? [asTwin(one)] : []))
     const beside = [...known, ...twins]
-    return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod } : { now, ...(or !== undefined && { or }) }), ...(beside.length && { beside }), ...rest }]
+    return [{ was, ...(stateOf(entry, mod) === 'ours' ? { now: mod, ...(mod && isShareLost(entry) && isSame(mod, was) && { or: null }) } : { now, ...(or !== undefined && { or }) }), ...(beside.length && { beside }), ...rest }]
   })
 }
 

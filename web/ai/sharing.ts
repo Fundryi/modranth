@@ -20,6 +20,7 @@ type Seen = Pick<Listed, 'project' | 'hash'>
 
 const APP_SHARES_MS = 20 * 1000
 const LOOK_AGAIN_MS = 500
+const STAYS_MS = 4 * 1000
 export const RESOURCE_PACK = 'resourcepack'
 
 export const syncedOf = (item: Listed): Synced | null => (item.synced_pack as Synced | null | undefined) ?? null
@@ -71,12 +72,18 @@ export async function readSharing(app: App, instance: AppInstance, item: Listed)
 }
 
 export async function removeEverywhere(app: App, instance: AppInstance, item: Listed, args: Args, note: () => void): Promise<void> {
-  await app.change('removeShared', { packId: syncedOf(item)?.id }, args, note)
-  try {
-    await app.change('remove', { instanceId: instance.id, projectPath: item.file_path }, args)
-  } catch (e) {
-    if ((await readOf(app, instance.id)).some(({ file_path: path }) => fileOf(path) === fileOf(item.file_path))) throw e
+  const packId = syncedOf(item)?.id
+  await app.change('remove', { instanceId: instance.id, projectPath: item.file_path }, args, note)
+  for (const id of othersOf(item, instance.id)) {
+    const there = (await readOf(app, id)).find((one) => syncedOf(one)?.id === packId)
+    if (!there) continue
+    await app.change('remove', { instanceId: id, projectPath: there.file_path }, args).catch((e) => {
+      if (refusalOf(e).code === 'LOST') throw e
+    })
+    app.api().refreshQuery(['instances', 'content', id])
   }
+  await app.change('removeShared', { packId }, args)
+  app.api().refreshQuery(['synced-packs'])
 }
 
 export async function canShareAgain(app: App, instance: AppInstance, item: Listed, { here, with: others }: Sharing): Promise<boolean> {
@@ -131,6 +138,7 @@ export async function shareAgain(app: App, instance: AppInstance, item: Listed, 
         await app.change('switchVersion', { instanceId: id, projectPath: there.file_path, versionId: version }, args)
         there = await find(id)
       }
+      if (there && syncedOf(there)?.id !== pack.id) await app.change('sharePack', { instanceId: id, projectPath: there.file_path }, args)
       if (!there) missing.push(`${quoted((await readInstance(app, { id })).name)}: the app has not put it there yet.`)
       else if (locked && !there.locked) await app.change('freeze', { instanceId: id, projectPath: there.file_path, locked: true }, args)
     })
@@ -154,5 +162,20 @@ export async function shareAgain(app: App, instance: AppInstance, item: Listed, 
   }
   for (const [id] of [[instance.id], ...others.map((one) => [one.id])]) app.api().refreshQuery(['instances', 'content', id])
   app.api().refreshQuery(['synced-packs'])
-  return missing
+  if (missing.length) return missing
+  const lost = async () => {
+    for (const id of [instance.id, ...others.map((one) => one.id)]) {
+      const there = await lookUp(id)
+      const isIt = (one: Listed) => syncedOf(one)?.id === pack.id || isTwin(one, was) || (!!was.hash && one.hash === was.hash)
+      if (there && !(await readOf(app, id)).some(isIt)) return [`The app took it out of ${quoted(there.name)} again right after it was put back.`]
+    }
+    return []
+  }
+  for (const end = Date.now() + STAYS_MS; Date.now() < end; ) {
+    ensureInTime(args)
+    await sleep(app.win, LOOK_AGAIN_MS)
+    const gone = await lost()
+    if (gone.length) return gone
+  }
+  return []
 }
