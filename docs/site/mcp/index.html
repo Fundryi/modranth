@@ -80,7 +80,7 @@
     <p class="lead">Your modpack crashes and you don’t know which mod it is? The AI program on your computer can read the logs, find the cause, fix the mods and start the game to test it.</p>
     <p class="go"><a class="main" href="/#install">Install Modranth</a><a href="#connect">Connect your AI</a></p>
     <p class="fine">Free and open source. Part of <a href="/">Modranth</a>, not made by Modrinth.</p>
-    <p class="m-jump"><span>On this page</span><a href="#ask">What you can ask</a><a href="#connect">Connect</a><a href="#tools">Tools</a><a href="#questions">Questions</a></p>
+    <p class="m-jump"><span>On this page</span><a href="#ask">What you can ask</a><a href="#connect">Connect</a><a href="#permissions">Permissions</a><a href="#tools">Tools</a><a href="#questions">Questions</a></p>
   </div>
   <div class="m-scene">
     <div class="m-world" aria-hidden="true"></div>
@@ -89,7 +89,7 @@
       <p class="m-me" data-when="0"><span class="sr">You: </span>Lantern Valley keeps crashing.</p>
       <p class="m-did" data-when="900">Read the logs of the last run.</p>
       <p class="m-it" data-when="1700"><span class="sr">The AI: </span>Moth Lamps needs Candle Lib, and that is missing. I’ll add it.</p>
-      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too. You click “Allow until the app closes”.</p>
+      <p class="sr">The Modrinth App asks: An AI wants to start and change “Lantern Valley”. It may start and close the game, change its mods, settings, files, worlds and servers, and install Java, until you close the app. Java and shared game settings reach your other instances too. You click “Allow until the app closes”.</p>
       <p class="m-did" data-when="4900">Candle Lib added. Game started.</p>
       <p class="m-it" data-when="5800"><span class="sr">The AI: </span>Candle Lib was missing. I added it, and the game starts now.</p>
       <p class="m-type" aria-hidden="true">Write to your AI</p>
@@ -114,8 +114,9 @@
       <div class="m-ask" data-when="2700">
         <small>Modranth: MCP server</small>
         <b>An AI wants to start and change "Lantern Valley".</b>
-        <p>It may start and close the game, change its mods, settings and files, and install Java, until you close the app. Java and shared game settings reach your other instances too.</p>
+        <p>It may start and close the game, change its mods, settings, files, worlds and servers, and install Java, until you close the app. Java and shared game settings reach your other instances too.</p>
         <div><span>Allow until the app closes</span><span>Don't allow</span></div>
+        <div class="more"><p>It asks now because it wants to change mods. If you always allow this, an AI may add, update, turn off and remove mods, resource packs, shaders and data packs in every instance, without asking again.</p><p class="ask-where">Change it at any time: Modranth, MCP server, "What an AI may do".</p><span>Always allow changing mods and packs</span></div>
       </div>
     </div>
   </div>
@@ -125,15 +126,30 @@
   <div class="left"><h2>What you can ask</h2><p class="m-hint">Click a sentence to copy it.</p><div class="art"></div></div>
   <div class="sec-body">
     <p class="big">MCP is how AI programs use other programs. With this server, Claude, Codex, Cursor and others can look after your Modrinth App: mods, crashes, settings, worlds, instances and accounts.</p>
+    <h3>Crashes, mods and modpacks</h3>
     <ul class="m-asks">
       <li><span>My modpack crashes when it starts. Which mod is it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>The game stutters. Does this pack have enough memory?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Make me a new instance with Sodium and a minimap.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Bring my instances over from CurseForge.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Copy this instance and move the copy to a newer Minecraft. Which mods have no version for it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>Turn off the clouds and set the render distance to 12.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
-      <li><span>I can’t sign in to Minecraft. What is wrong?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       <li><span>Update this modpack to its newest version. Back up my world first.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Bring my instances over from CurseForge.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+    </ul>
+    <h3>Worlds, servers and settings</h3>
+    <ul class="m-asks">
+      <li><span>Turn off the clouds and set the render distance to 12.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Which data packs are in my world? Turn the last one off.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Is my server online, and how many people are on it?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Put a shortcut to my world on the desktop.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Start all my instances in fullscreen.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Undo your last change.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+    </ul>
+    <h3>Your accounts</h3>
+    <ul class="m-asks">
+      <li><span>I can’t sign in to Minecraft. What is wrong?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Make a collection with all the shaders of this instance.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Is there anything new from the projects I follow?</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
+      <li><span>Give me the skin from this file.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
     </ul>
   </div>
 </div></section>
@@ -223,28 +239,52 @@
     <h2>You decide</h2>
     <ul class="m-points">
       <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
-      <li><b>The app asks first</b>Your yes counts for one instance, or for all new ones, until you close the app. For the risky things it asks every time.</li>
-      <li><b>You can go back</b>“Put back” brings back the mods, scripts and settings the AI changed. What you changed later stays. A deleted instance is gone for good.</li>
-      <li id="leaves"><b>What leaves your computer</b>Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them: names of your accounts, instances, mods, worlds and servers, and parts of logs, scripts and settings files. Modranth hides the logins and passwords it recognizes.</li>
+      <li><b>The app asks first</b>Your yes counts for one instance, or for all new ones, until you close the app. Or <a href="#permissions">choose for each thing</a>: always allow, ask or never.</li>
+      <li><b>You can go back</b>“Put back” brings back the mods, scripts and settings the AI changed, all of them or only the last change. What you changed later stays. A deleted instance is gone for good.</li>
+      <li id="leaves"><b>What leaves your computer</b>Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them: names of your accounts, instances, mods, worlds, servers and collections, and parts of logs, scripts and settings files. Modranth hides the logins and passwords it recognizes.</li>
     </ul>
-    <h3 id="every-time">The app asks every time before an AI</h3>
+    <h3 id="permissions">What an AI may do</h3>
+    <p class="m-also">Choose for each of 25 things, for all your instances. At first they ask. Only unpacking zip files is off.</p>
+    <p class="sr">In the app, each thing has three choices: Always allow, Ask and Never.</p>
+    <div class="m-may" aria-hidden="true">
+      <div class="may-head">Everyday things</div>
+        <div class="may-row"><span><b>Mods and packs</b><small>Add, update, turn off and remove mods, resource packs, shaders and data packs. Shared resource packs change in every instance that shares them.</small></span><span class="may-seg"><i class="always">Always allow</i><i>Ask</i><i>Never</i></span></div>
+        <div class="may-row"><span><b>Worlds</b><small>Back up, restore, rename and delete worlds.</small></span><span class="may-seg"><i>Always allow</i><i class="ask">Ask</i><i>Never</i></span></div>
+      <div class="may-head">Risky things</div>
+        <div class="may-row"><span><b>Delete an instance</b><small>Its worlds, backups and mods are gone for good.</small></span><span class="may-seg"><i>Always allow</i><i>Ask</i><i class="never">Never</i></span></div>
+        <div class="may-row"><span><b>Close a game you started</b><small>You leave your world or server in the middle of playing.</small></span><span class="may-seg"><i>Always allow</i><i class="ask">Ask</i><i>Never</i></span></div>
+    </div>
+    <h3 id="every-time">The risky things</h3>
+    <p class="m-also">The app asks every time before an AI does one of these, unless you always allow it.</p>
     <ul class="m-cant m-every">
-      <li>Deletes an instance</li>
-      <li>Closes a game you started</li>
-      <li>Opens the sign-in window</li>
-      <li>Switches or signs out an account</li>
-      <li>Changes the Java path or start arguments</li>
-      <li>Adds a file from your computer</li>
-      <li>Sets a command for every start</li>
-      <li>Exports files with passwords in them</li>
+      <li>Delete an instance</li>
+      <li>Close a game you started</li>
+      <li>Open the sign-in window</li>
+      <li>Switch or sign out an account</li>
+      <li>Change the Java path or start arguments</li>
+      <li>Set a start command or environment variable</li>
+      <li>Lower the protection around the game</li>
+      <li>Add a file from your computer</li>
+      <li>Export files with passwords in them</li>
+      <li>Unpack zip files (off at first)</li>
+      <li>Change your Modrinth collections or follows</li>
+      <li>Change your skin or cape</li>
     </ul>
-    <p class="m-also">Also when you skip the other questions.</p>
+    <h3 id="risks">Before you stop the questions</h3>
+    <p class="m-also">“Always allow” ends the question for one thing. “Skip the permission question” ends it for everything, the risky things too. Only what is on Never stays off. An AI can then do these without asking you:</p>
+    <ul class="m-points">
+      <li><b>Delete an instance</b>With all its worlds and backups. Nothing brings them back.</li>
+      <li><b>Use your accounts</b>Switch them, sign them out, and change your skin and your collections. Others can see that. It never gets a password or login key.</li>
+      <li><b>Set a start command</b>That is a program that runs with every start and can do anything on your computer that you can.</li>
+    </ul>
     <h3 id="cant">What it can’t do</h3>
     <ul class="m-cant">
       <li>Bring back a deleted instance</li>
       <li>See a password or login key</li>
       <li>Sign in for you</li>
       <li>Change instances in other launchers</li>
+      <li>Change its own permissions</li>
+      <li>Do what you set to Never</li>
     </ul>
   </div>
   <div class="left"><div class="art"></div></div>
@@ -266,11 +306,12 @@
         <li><span>Use the strong graphics card of my laptop for Minecraft.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
         <li><span>Copy my worlds to my other disk before every start.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       </ul>
-      <p>The first two are for Linux. Each time an AI wants to set one, the app shows you the exact command and asks you. After your yes it runs at every start. “Put back” removes it, but does not undo what it did.</p></details>
+      <p>The first two are for Linux. Each time an AI wants to set one, the app shows you the exact command and asks you, unless you always allow it. After that it runs at every start. “Put back” removes it, but does not undo what it did.</p></details>
+    <details><summary>Can it unpack a zip file?</summary><p>Only when you allow it. It is off at first, because a zip can overwrite many files at once and bring programs with it. You find it in the app under “What an AI may do”, “Risky things”. Modranth looks through the zip first and keeps the files it replaces, so “Put back” brings them back.</p></details>
     <details><summary>Can I use it with the ChatGPT website?</summary><p>No. The AI program has to run on your computer, such as Codex or Claude Desktop.</p></details>
     <details><summary>Do I need a mod for it?</summary><p>No. Nothing is added to your modpack.</p></details>
     <details><summary>Does it run in the background?</summary><p>No. Your AI program starts it, and it ends with that program.</p></details>
-    <details id="tools"><summary>What are the fourteen tools?</summary>
+    <details id="tools"><summary>What are the eighteen tools?</summary>
       <p>You don’t have to know them. Your AI picks the right one.</p>
       <table class="m-tools">
         <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
@@ -290,12 +331,16 @@
         </tbody>
         <tbody>
           <tr><th scope="rowgroup" colspan="2">Change</th></tr>
-          <tr><th scope="row"><code>manage_mods</code></th><td>Turns content on or off, adds, updates and removes it, also from a file, keeps a mod at its version, and puts its changes back</td></tr>
-          <tr><th scope="row"><code>config_files</code></th><td>Finds, reads and changes settings of the game and the mods, and scripts such as KubeJS</td></tr>
-          <tr><th scope="row"><code>manage_instance</code></th><td>Makes, copies, repairs, imports, exports and deletes instances, installs or updates a modpack or takes an instance out of it, changes memory, Java, start commands, Minecraft or loader</td></tr>
+          <tr><th scope="row"><code>manage_mods</code></th><td>Turns mods, packs, shaders and the data packs of a world on or off, adds, updates and removes them, keeps a mod at its version, writes your notes on mods, and puts back all changes or the last one</td></tr>
+          <tr><th scope="row"><code>config_files</code></th><td>Finds, reads and changes settings of the game, the mods and the shaders, and scripts such as KubeJS. Renames files, makes folders and unpacks a zip</td></tr>
+          <tr><th scope="row"><code>manage_instance</code></th><td>Makes, copies, repairs, imports, exports and deletes instances, installs or updates a modpack or takes an instance out of it, changes memory, Java, start commands, Minecraft or loader. Stops an installation that hangs, opens folders, makes shortcuts and deletes old logs</td></tr>
+          <tr><th scope="row"><code>manage_settings</code></th><td>Changes the settings of the app and the other settings of an instance, such as window size, picture and groups</td></tr>
           <tr><th scope="row"><code>manage_world</code></th><td>Lists, backs up, renames and deletes worlds, and brings a backup back as a new world</td></tr>
+          <tr><th scope="row"><code>manage_servers</code></th><td>Adds, changes and removes servers in your list, and says if one is online</td></tr>
           <tr><th scope="row"><code>manage_account</code></th><td>Shows who is signed in and if the login works, opens the sign-in window, switches accounts and signs them out</td></tr>
-          <tr><th scope="row"><code>manage_modranth</code></th><td>Switches the features of Modranth on and off</td></tr>
+          <tr><th scope="row"><code>manage_collections</code></th><td>Shows and changes your collections and follows on Modrinth, and reads the news about projects you follow</td></tr>
+          <tr><th scope="row"><code>manage_skins</code></th><td>Shows and changes your skin and cape</td></tr>
+          <tr><th scope="row"><code>manage_modranth</code></th><td>Switches the features of Modranth on and off, and changes their options, the theme and the colour</td></tr>
         </tbody>
       </table>
     </details>

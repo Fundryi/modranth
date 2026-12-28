@@ -2,6 +2,26 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.8.1
+
+### New
+
+- **You choose what an AI may do.** The settings of the MCP server list 25 things, from "Mods and packs" to "Delete an instance". Set each to "Always allow", "Ask" or "Never". It counts for all your instances.
+- **"Always allow" is in the question too.** For example, let your AI start the game without asking, and still be asked before it touches a world.
+- **"Skip the permission question" now skips every question.** Also before an AI deletes an instance, uses your accounts or sets a start command, so think twice. What is on "Never" stays off. If you had it on, the risky things still ask until you switch it on again.
+- **Undo only the last change.** Until now, "Put back" always took back everything the AI had changed.
+- **Your server list.** Your AI adds, changes and removes servers, and tells you if one is online and how many people play there. It does not see the addresses you saved.
+- **More settings.** For example the window size, the picture of an instance, the settings of the Modrinth App, your shaders, or the theme of Modranth. It can also write your notes on mods.
+- **Your collections on Modrinth.** Ask for a collection with all shaders of an instance, or for news about the projects you follow.
+- **Skins and capes.** Your AI changes them and saves the old skin first, so you can go back.
+- **Small helpers.** It opens a folder, puts a shortcut to a world on your desktop, renames a settings file, deletes old logs, installs another Java, or stops an installation that hangs.
+- **Zip files, if you want.** Your AI can unpack a zip into an instance. This is off until you allow it, because a zip can overwrite many files and bring programs with it. "Put back" brings the old files back.
+
+### Better
+
+- **Data packs and shared resource packs.** Your AI can also turn off, update and remove the data packs of a world, after a backup of the world. Resource packs that several instances share it changes in all of them, or only in one.
+- **It warns you and no longer refuses.** For example when you want more than half of your memory for the game, a mod that is not marked for your Minecraft, or an update of a mod you froze.
+
 ## 1.8.0
 
 Released: 2026-12-28

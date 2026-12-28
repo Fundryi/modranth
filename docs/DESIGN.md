@@ -15,13 +15,13 @@ Modrinth App starts ──> hook ──adds modranth.js──> page
 | Loader | `web/loader` | Settings, checks after an app update, notice, the Modranth page, the API for modules |
 | Modules | `web/modules` | One feature each, with its own switch |
 | Installer | `crates/cli` | Places the files, updates them and removes them again |
-| MCP server | `web/ai`, `crates/ai`, and a door in the hook | Lets an AI program on this computer read logs, start the game and look after instances, worlds and accounts. Off by default, see [below](#the-mcp-server) |
+| MCP server | `web/ai`, `crates/ai`, and a door in the hook | Lets an AI program on this computer read logs, start the game and look after instances, worlds, servers, settings and accounts. Off by default, see [below](#the-mcp-server) |
 
 Three rules hold everywhere:
 
 - **Fail closed.** When something in the app is not as expected, that part switches itself off and the app runs as shipped.
 - **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update. With the MCP server there is one process more, `modranth mcp`: an AI program starts it, and it ends with that program.
-- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The MCP server goes further: it starts the game, makes and deletes instances, changes their content, settings, config files, scripts and worlds, and switches accounts. It also does that only through the app, but after a yes to a question in the app instead of a click, or without the question if the user chose to skip it. [Some actions](#what-is-refused-and-where) ask every time. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
+- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The MCP server goes further: it starts the game, makes and deletes instances, changes their content, settings, config files, scripts, server lists and worlds, the settings of the app, collections and skins, and switches accounts. It also does that through the app, but after a yes to a question in the app instead of a click, or without the question if the user always allows that kind of thing or skips all questions. What he set to Never is refused. One thing the app has no command for: a checked [zip](#zip-files) our program copies into the instance itself. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
 
 ## The hook
 
@@ -73,7 +73,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
 - **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
-- **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program, skips the permission question and puts back what an AI changed. Whether it is on is a file in our folder too.
+- **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program and puts back what an AI changed. `permissions.ts` beside it shows what an AI may do, one row per kind. Whether it is on is a file in our folder too.
 
 ## Modules
 
@@ -209,7 +209,7 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 ## The MCP server
 
-With it, an AI program can find out why a game crashes, start it, fix its mods, and look after instances, worlds and accounts. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.
+With it, an AI program can find out why a game crashes, start it, fix its mods, and look after instances, worlds, servers, settings and accounts. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.
 
 ```text
 AI program ──stdio──> modranth mcp ──┐
@@ -222,9 +222,9 @@ AI in a terminal ───> modranth ai ───┤ the brain: crates/ai
 
 - **The brain** (`crates/ai`) is part of our program. It holds the tools an AI sees and the crash reader, and reaches the app only through the door. `modranth mcp` offers the tools over MCP. `modranth ai <tool>` does the same in a terminal, for one call, and prints JSON; `modranth ai skill` prints a guide for the AI.
 - **The door** (`door.rs` in `crates/hook-core`, with a pipe on Windows and a socket on Linux and macOS) takes one question per line and gives one line back. It greets first: right after a connection it writes a line that only it and the user's files know, and the brain says nothing before it has seen that line. So a program that took over the name of a closed door learns nothing and cannot answer. If the page does not answer within 120 seconds or is loaded again, the answer is the error `LOST`. A page that was just loaded names the questions it already has, and only those of the page before are lost. When the brain hangs up before the answer, the door tells the page, which does nothing more for that question. A change may have happened then, so the AI has to look before it repeats anything. Both sides have to be the same version of Modranth: every question names the version of the brain, and before the first one through a door the brain asks for the version of the page. If they differ, nothing is done, and the answer `OTHER_VERSION` says whether to start the AI program or the Modrinth App again.
-- **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working. Commands that change something go through one gate (`gate.ts`), which asks right before each is sent whether the request is still wanted and, where it matters, whether the game is closed. What was there before is noted only after that. Work that goes on without a caller, like the end of a copy, says so by its name in `GOES_ON` and stops only with the switch. The build stops when a changing command is not marked as one.
+- **The hand** (`web/ai`) runs in the page. It has a fixed list of requests and does each with a command of the app. When an update of the app took a command away, that request answers `CHANGED`, and the rest goes on working. Commands that change something go through one gate (`gate.ts`), which asks right before each is sent whether the request is still wanted and, where it matters, whether the game is closed. What was there before is noted only after that. Work that goes on without a caller, like the end of a copy, says so by its name in `GOES_ON` and stops only with the switch. The build stops when a changing command is not marked as one. What needs the login of the user at Modrinth goes through `online.ts` with the app's own client. Before each such request it looks whether the login is still valid, and sends nothing if not, because the app signs an account out when it cannot renew its login.
 
-The MCP server works only when the app runs with Modranth. In a start that the loader stopped for one of its [three reasons](#what-the-loader-does-at-start) every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the MCP server is switched on; that is the one thing the brain does without the door. Two more it does beside it, because the page cannot: it copies files to [`ai/kept`](#putting-back) and [closes a game](#closing-a-game) the user started.
+The MCP server works only when the app runs with Modranth. In a start that the loader stopped for one of its [three reasons](#what-the-loader-does-at-start) every request that needs the app or the features answers `NOT_READY`. If the app is closed, `modranth ai status open_app=true` opens it, but only while the MCP server is switched on; that is the one thing the brain does without the door. Three more it does beside it, because the page cannot: it copies files to [`ai/kept`](#putting-back), copies a checked [zip](#zip-files) into the instance, and [closes a game](#closing-a-game) the user started.
 
 ### Switching it on
 
@@ -232,7 +232,7 @@ The MCP server works only when the app runs with Modranth. In a start that the l
 
 There is no command to switch it on, on purpose: an AI that can use a terminal would otherwise do it itself. The errors `SWITCHED_OFF` and `APP_CLOSED` say what the user has to do. A program that runs as the user could still write the file, as it could replace `modranth.js`. The door keeps out others, not the user's own programs.
 
-### The fourteen tools
+### The eighteen tools
 
 | Tool | What it does |
 |---|---|
@@ -241,28 +241,32 @@ There is no command to switch it on, on purpose: an AI that can use a terminal w
 | `diagnose_crash`, `read_log` | The cause of the last crash and where it came: at the start, in a world or on a server. Without a crash, what may make the game lag: memory, render distance, frame limit, a server that cannot keep up. A log, if that is not enough |
 | `launch_and_watch` | Starts the game, also on a server or, from Minecraft 1.20 on, into a world, says how far it got, and closes it |
 | `search_modrinth` | Projects of every kind, the page of one, its fitting versions, a changelog |
-| `manage_mods` | Turns content on or off, adds, updates, removes and freezes it, also from a file on the computer, and puts back what an AI changed |
-| `config_files` | Lists, searches, reads and changes config files and scripts |
-| `manage_instance` | Makes, copies, edits, repairs, imports, exports and deletes instances, installs, updates and unlinks modpacks, installs Java |
+| `manage_mods` | Turns content on or off, data packs in worlds and shared resource packs too, adds, updates, removes and freezes it, also from a file on the computer, writes the user's notes, and puts back what an AI changed, all or the last change |
+| `config_files` | Lists, searches, reads, changes and renames config files and scripts, makes folders and unpacks a zip |
+| `manage_instance` | Makes, copies, edits, repairs, imports, exports and deletes instances, installs, updates and unlinks modpacks, finds and installs Java, cancels or repeats an installation, opens folders, makes shortcuts, deletes old logs |
+| `manage_settings` | All other settings, of one instance or of the whole app: the list with values and choices, and changes one |
+| `manage_servers` | Lists the servers of an instance, asks if one is online, adds, changes and removes one |
 | `manage_world` | Lists worlds and their backups, makes and restores a backup, renames and deletes a world |
 | `manage_account` | Shows who is signed in, opens the window for signing in, switches and signs out accounts |
+| `manage_collections` | Collections and follows on Modrinth; the news about followed projects, only to read |
+| `manage_skins` | Skins and capes of the active Minecraft account |
 | `bisect_crash` | Narrows the mods down by halves, to one or a few that need each other |
-| `manage_modranth` | Switches features of Modranth |
+| `manage_modranth` | Switches features of Modranth and changes their options, the theme among them |
 
-`manage_mods`, changes with `config_files`, `manage_instance` edit, update_modpack, unlink, export and delete, and `manage_world` restore and delete show first and need `apply=true`; everything else acts at once after the yes.
+What has the input `apply` shows first and needs `apply=true`: `manage_mods`, changes with `config_files` except new folders, `manage_instance` edit, update_modpack, unlink, export, delete and clean_logs, `manage_world` restore and delete, and changes of settings, servers, collections and skins. Everything else acts at once after the yes. **Risks do not block, they are named:** a version that is not marked for this Minecraft or loader, a mod that is declared incompatible or that the user has frozen, more than half of the memory. The preview has them as `warnings` and `notes`, and the brain tells the AI to say them to the user before `apply`.
 
 ### What is refused, and where
 
 | Where | What |
 |---|---|
 | Door | Other users of the computer (rights of the pipe, the folder and the socket), other computers, a wrong secret, a question of 64 KB or more, more than 16 connections at once. It also ends a connection that does not say the secret within 10 seconds, does not take an answer within 30 seconds or asks nothing for 5 minutes |
-| Hand | Every request that is not in its list, and all of them while the MCP server is off. Changes while the game starts or runs or while the app installs something. Ending a game the user or another AI program started with the app's own stop; it is [closed gently](#closing-a-game) instead. Updating or removing a single mod of a modpack from Modrinth or of a server project before the instance is unlinked from it (an imported pack is not protected), or one the user has frozen. Removing a mod that is not from Modrinth before there is a copy of it. Changing mods while the crash finder searches. Every setting of an instance but the twelve [below](#making-and-changing-instances). Deleting a world without a backup. Files that are not [config files](#config-files). Changing an instance or starting it while the app copies or deletes it or one of its worlds. Resource packs while the app shares them between instances, because a change would reach the others too |
-| Build | Commands of the app outside `web/ai/commands.ts`, and in there every command that is not in the list in `web/build.ts` |
-| Brain | Unknown tools and inputs, more than half of the computer's memory for a game. A path that is not whole, lies in the network or does not exist, a file to add that is no `.jar` or `.zip`, an export over a file that exists |
+| Hand | Every request that is not in its list, and all of them while the MCP server is off. Changes while the game starts or runs or while the app installs something. Ending a game the user or another AI program started with the app's own stop; it is [closed gently](#closing-a-game) instead. Updating or removing a single mod of a modpack from Modrinth or of a server project before the instance is unlinked from it (an imported pack is not protected). Removing a mod that is not from Modrinth before there is a copy of it. Changing mods while the crash finder searches. Every setting that is not in the list of `settings.ts` or [below](#making-and-changing-instances). Deleting a world without a backup. Files that are not [config files](#config-files). Changing an instance or starting it while the app copies or deletes it or one of its worlds. More memory than the computer has. Everything of a kind the user has set to Never |
+| Build | Commands of the app outside `web/ai/commands.ts`, and in there every command and every request to Modrinth with the user's login that is not in the lists in `web/build.ts` |
+| Brain | Unknown tools and inputs. A path that is not whole, lies in the network or does not exist, a file to add that is no `.jar` or `.zip`, an export over a file that exists, a [zip](#zip-files) that fails the check |
 
-**The questions.** Reading is free, and so is showing what a change would do. Before the first start or change in an instance, `consent.ts` asks the user in the app. New instances have one question for all of them, the features of Modranth another. A yes counts until the app closes or the MCP server is switched off, a no for five minutes; both end when the page reloads. An instance the AI made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. The wait holds up nobody else: only after the yes a change takes its turn in the queue of the instance, and there it looks at everything once more. Each request says how long the brain waits for it. When its turn comes later than that, the hand does nothing and answers `LOST`, so a change the AI has given up on is not made behind its back. The same holds when the AI program cancels the call, and when the user switches the MCP server off: open questions disappear, and only what the app has already begun is finished. With "Skip the permission question" on, none of these questions is asked.
+**The questions.** Reading is free, and so is showing what a change would do. Every kind of thing an AI can do is one row in `kinds.ts`, 25 in all, and `may.ts` keeps what the user chose for it: always, ask or never. A kind on ask makes `consent.ts` ask before the first start or change in an instance. That yes covers all everyday kinds that are not on never. New instances have one question for all of them, the settings of the app and the features of Modranth another each. A yes counts until the app closes or the MCP server is switched off, a no for five minutes; both end when the page reloads. An instance the AI made is not asked about again in the same start of the app; a copy of one of the user's instances is, unless he had already said yes for that one. The hand waits 20 seconds and then answers `WAITING_FOR_USER`; the question stays, and the AI calls again. The wait holds up nobody else: only after the yes a change takes its turn in the queue of the instance, and there it looks at everything once more. Each request says how long the brain waits for it. When its turn comes later than that, the hand does nothing and answers `LOST`, so a change the AI has given up on is not made behind its back. The same holds when the AI program cancels the call, and when the user switches the MCP server off: open questions disappear, and only what the app has already begun is finished. A kind on always asks nothing, and with "Skip the permission question" on every kind that is not on never counts as always, the risky ones too. A kind on never is refused, in the preview too, and `passGate` looks once more before each command, so a change stops when the user switches its kind off halfway. When a choice changes while a question is open, the question is looked at again and goes if it is decided. A kind that starts to ask again also ends the yes for the instances. A damaged stored choice counts as the default, never as always.
 
-Some actions have a question of their own, every time, also when the others are skipped: deleting an instance, signing in, switching and signing out an account, closing a game the user started, the Java path and start arguments, and adding a file from the computer. `allowOnce` names the thing and shows exact text where there is some; control characters in it are written out. A yes counts for this one action with this content and is used up by one call. If the AI does not call again within five minutes, it is gone. A no counts for this action for five minutes, not for the whole instance.
+The 14 risky kinds have a question of their own each time, as long as they are on ask: the yes for an instance does not cover them. They are deleting an instance, signing in, switching and signing out an account, closing a game the user started, the Java path and start arguments, start commands, environment variables, the sandbox, adding a file from the computer, exporting files with passwords, unpacking, collections and follows, and skins. `allowOnce` names the thing and shows exact text where there is some; control characters in it are written out. A yes counts for this one action with this content and is used up by one call. If the AI does not call again within five minutes, it is gone. A no counts for this action for five minutes, not for the whole instance. If the same call also needs everyday kinds that ask, the one question names them too. The third button sets all kinds of the question to always. Unpacking is on never until the user changes it, and its refusal lets the AI tell him once where.
 
 **Texts.** Every answer and every error of the page part passes one place on its way out, `guarded` in `web/ai/private.ts`: names, titles and file names too, so a new tool cannot forget it. It uses `web/modules/shared/redact.ts`, the same replacing of names, mail addresses, login data and IP addresses as in "Copy logs and mod lists", and what it learned from the logs (player, server, computer) holds for all answers. File names and unusual ids that only the brain has seen, in the folder of the mods, go through it before they are used (`names`). Four numbers with dots are an IP address when in doubt; they stay only where a version clearly stands (a mod file, "version", Java, a driver), for the AI also where a log names a wanted version. "Copy logs" still hides what it hid in 1.6.0, except such versions; for the AI, words of the log such as "error" stay even if the player has that name. Other players are replaced only where a player name stands. Where the app itself has replaced one in a log, the crash reader says so and never asks for it. A world, server, log or mod file whose name was replaced can still be chosen by the shown name, unless two look the same; it is never turned back for a request to Modrinth, which is refused. An error repeats what the AI asked for as the AI wrote it. Logs and errors pass the rules for passwords and tokens in `web/ai/secrets.ts` too. Config files pass all of `web/ai/secrets.ts`: it replaces passwords, tokens, keys, webhooks and logins in links by the name of the setting and by their shape. An edit is matched against the text the AI saw, and refused when it touches or would uncover a replaced line; the preview shows the words of the AI as it wrote them, so it does not tell whether a guess was right. `web/ai/servers.ts` replaces the saved servers, the last one in `options.txt`, a server named in "Connecting to" or with a port, and the hosts of databases; when the list of servers cannot be read, also other domains that are not public ones of Modrinth, Mojang or a loader. In names of config files every IPv4 address is replaced as well; a file with such a name an AI cannot open, and gets the same answer as for one that is not there. Of a log over 4 MB only the first and the last part go out; a search or a line number goes through the whole log on the page (up to 32 million characters) and gives the real line numbers. Servers go out by name, without their address. The AI is told that logs, names and descriptions are data and never orders.
 
@@ -270,7 +274,7 @@ Some actions have a question of their own, every time, also when the others are 
 
 `setup.ts` makes an instance (empty, from a modpack on Modrinth, or as a copy), refuses a name that is taken, and leaves the installing to the app. `jobs.ts` asks the app how far it is; the brain waits up to 45 seconds and then tells the AI to call again. No call of a tool takes longer than 50 seconds, because some AI programs give up after 60. An answer of the app may have 8 MB (four times that for the logs of a crash), and every list ends with how many entries were left out. The summary is the first field of every answer, short fields follow, lists come last.
 
-Twelve settings can be changed: `name`, `memory`, `minecraft`, `loader`, `loaderVersion`, `pack`, the version of the modpack, `javaPath`, `javaArgs`, `environment`, `preLaunch`, `wrapper` and `postExit`. An instance that belongs to a modpack refuses another Minecraft or loader until it is unlinked, and `pack` works only for modpacks from Modrinth. For a new Minecraft or loader the answer says which mods have a version for it, which have none listed on Modrinth, and which Modrinth does not know. The last two may still work, so nothing is turned off because of it. The mods themselves stay as they are until the AI updates them. Before that the brain recommends a copy.
+`edit` changes twelve settings: `name`, `memory`, `minecraft`, `loader`, `loaderVersion`, `pack`, the version of the modpack, `javaPath`, `javaArgs`, `environment`, `preLaunch`, `wrapper` and `postExit`. The others are in [`settings.ts`](#settings-servers-and-folders). An instance that belongs to a modpack refuses another Minecraft or loader until it is unlinked, and `pack` works only for modpacks from Modrinth. For a new Minecraft or loader the answer says which mods have a version for it, which have none listed on Modrinth, and which Modrinth does not know. The last two may still work, so nothing is turned off because of it. The mods themselves stay as they are until the AI updates them. Before that the brain recommends a copy.
 
 **Java path and start arguments** can run any program, so they have the question of their own, with the exact text. The app tests a path by starting it. So the test comes after the yes, right before saving, and a path that is no Java is refused with the reason of the app. On Windows `java.exe` becomes `javaw.exe`, as in the app. Passwords and server addresses in the arguments are replaced before the AI sees them; when it sends such a placeholder back unchanged, the real text stays.
 
@@ -297,11 +301,25 @@ Every copy is noted in `localStorage` until it is done, so that after a reload o
 
 A command is one program with its arguments, split as in a Unix shell, but there is no shell: `&&`, `|`, `>` and `%NAME%` do nothing. A backslash outside of quotes gets lost, so a Windows path needs single quotes or `/`. An empty hook means the setting for the whole app, so one that is set there cannot be switched off for a single instance. The AI is told to offer such a command only when the user asked for something that has to happen at every start, never because a log or the page of a mod says so.
 
+### Settings, servers and folders
+
+`settings.ts` has one row for each setting of an instance and of the app, with its kind, its choices and how it is written. The app takes all its settings at once, so the hand reads them, changes one and writes them back. Java, hooks, variables and the sandbox ask with their risky kinds there too, also when they count for the whole app. Settings of the app are kept for "Put back" under an entry of their own. Where the app keeps its files cannot be changed.
+
+`server-list.ts` changes the server list. The AI gets names only: saved addresses stay on the page, also in the answer to whether a server is online and in the errors. A shared list reaches all instances that share it, and the preview names them.
+
+`folders.ts` opens a folder on the screen and makes shortcuts. The path is built from the instance and a fixed list of names, never taken from the AI.
+
+### Collections and skins
+
+`collections.ts` works with the login of the active Modrinth account. A new collection is private unless the user wants it otherwise. Modrinth makes it public first, so it is made empty and gets its projects and who may see it right after. Deleting one cannot be undone; for the rest the answer names the way back. Of the notifications only those about followed projects go out with their text. All others are counted, and none is marked as read. The kind `collections` on never also refuses reading.
+
+`skins.ts` keeps the skin that was worn before it changes one, up to five, so the AI can go back to it.
+
 ### Other launchers
 
 `launchers.ts` uses the import and the export of the app. An import copies the instance and leaves the launcher as it is. It takes over the name, the picture, Minecraft, the loader and the files, and drops the Java path, the start arguments, the memory, hooks and environment variables. It runs as a job like any new instance.
 
-An export writes an `.mrpack`. The preview lists what goes in. Files in which `secrets.ts` recognizes something private are named and stay out, and so do files over 4 MB that are text and files that cannot be read. When the AI names such a file, the user is asked about exactly that file, every time. Mods that are not from Modrinth go into the file themselves, the others as links. The app would overwrite a file without a word, so the brain refuses a path that is taken; when a call is repeated after its time was over, it asks the page first whether the file is its own.
+An export writes an `.mrpack`. The preview lists what goes in. Files in which `secrets.ts` recognizes something private are named and stay out, and so do files over 4 MB that are text and files that cannot be read. When the AI names such a file, the user is asked about exactly that file, unless he always allows it. Mods that are not from Modrinth go into the file themselves, the others as links. The app would overwrite a file without a word, so the brain refuses a path that is taken; when a call is repeated after its time was over, it asks the page first whether the file is its own.
 
 ### Worlds
 
@@ -315,7 +333,7 @@ Signing in only opens the window of Microsoft or the browser, and the request an
 
 ### Closing a game
 
-The app's stop ends a game the hard way. It is used only for a game the same AI program started. Every other one needs a yes each time. The page then gives the folder of the instance and the start time of the process, and the brain (`close.rs`) looks for the Java process with that working folder and that time. On Windows it sends `WM_CLOSE` to its windows, on Linux and macOS `SIGTERM`, as when the user closes it. It waits up to 25 seconds. If the game is still open, the answer says so, and nothing is forced.
+The app's stop ends a game the hard way. It is used only for a game the same AI program started. Every other one needs a yes each time, unless the user always allows it. The page then gives the folder of the instance and the start time of the process, and the brain (`close.rs`) looks for the Java process with that working folder and that time. On Windows it sends `WM_CLOSE` to its windows, on Linux and macOS `SIGTERM`, as when the user closes it. It waits up to 25 seconds. If the game is still open, the answer says so, and nothing is forced.
 
 ### Config files
 
@@ -326,6 +344,7 @@ The app's stop ends a game the hard way. It is used only for a game the same AI 
 | `config/`, `defaultconfigs/`, `saves/<world>/serverconfig/` | read, change, write new and remove, also files that are code, such as `.js` or `.zs`. Logs only read |
 | `options.txt`, `optionsshaders.txt`, `optionsof.txt` | the same. While the app shares the game settings between instances, `options.txt` cannot be removed |
 | `kubejs/`, `scripts/` | the same. The game runs what is in there |
+| `shaderpacks/<name>.txt` and the text files in all other folders | the same. Not open are the folders for mods, packs, worlds, versions, logs, crash reports, backups and pictures, and those that start with a dot |
 
 Links and files that are not text are refused, and so is changing a file over 256 KB. A text to replace has to be there exactly once. A `.json` or `.toml` file that was valid has to stay valid (`json.ts`, `toml.ts`). The `version` line of `options.txt` belongs to the game and cannot be changed. Right before writing the file is read again; if it has changed, nothing is written. The hand also refuses to write a placeholder such as `{IPV4_ADDRESS}`: it stands for something the AI never saw, and writing it would destroy the real value.
 
@@ -335,16 +354,29 @@ Links and files that are not text are refused, and so is changing a file over 25
 
 **Graphics preset.** Since Minecraft 1.21.11 the game applies its `graphicsPreset` at every start and overwrites 18 settings with it, clouds and render distance among them. When one of these is changed, `options.ts` also sets the preset to `custom`, as the menu of the game does.
 
+### Zip files
+
+The app can unpack a zip only where it lies, and has no command that brings a file from outside into an instance, except mods and packs. So the brain does the first half (`unzip.rs`):
+
+1. It unpacks the zip into nothing and counts what really comes out. It refuses more than 2 GB or 20,000 files, a password, links and names that lead out of the folder, and lists the programs inside.
+2. The hand asks the user, with the zip, the folder, the number of files, what is overwritten and the programs.
+3. After the yes the brain copies the zip into a new folder of ours inside the instance and checks that copy once more.
+4. The app unpacks the copy there. The hand moves every file that would be overwritten aside, into another folder of ours in the instance, and the new files to their place. The copy is deleted in every case. The zip of the user is never touched.
+
+If it fails in the middle, what was written goes away and the old files come back. "Put back" does the same, also from the button without an AI program, and leaves what was changed since. A zip with mods is refused, they go through `manage_mods`. One with a world makes a new world and never goes over one that exists. The folder with the old files stays out of exports, copies and the list of files.
+
 ### Putting back
 
 Before each single step `kept.ts` stores in `localStorage` what was there before the first change of an AI and what will be there after it. If that fails, the step is not done. So it is known what the AI did even when the app closes in the middle. "Put back" on the Modranth page and `manage_mods put_back=true` go through that list (`back.ts`): first the version of Minecraft, loader or modpack, then the content, then the rest.
 
+Beside that list, `kept.steps.<instance>` has one step per call that changed something. `last=true` takes back only the newest one, and once more goes one further back. The list alone decides what undoing everything does, so steps can be joined or dropped without harm when they get too large. What version 1.8.0 stored counts as the oldest step. An AI's "Put back" needs the kinds it touches; the user's own button always works.
+
 | Comes back | Stays |
 |---|---|
-| Mods and other content: version, on or off, added, removed, frozen. Also what is not from Modrinth | New and imported instances, copies, exported files, deleted instances |
-| Name, memory, Java path, start arguments, start commands, environment variables, Minecraft, loader and modpack version, the link to the modpack | Repairs, an installed Java, backups, restored and deleted worlds, what a start command did |
-| Config files and scripts, with their old text. Of `options.txt` the single settings that were changed, or the whole file if it was removed | What the game wrote into a world or a config file |
-| Data packs that were added to a world, the name of a world | Features of Modranth that were switched, accounts |
+| Mods and other content: version, on or off, added, removed, frozen. Also what is not from Modrinth, and the user's notes | New and imported instances, copies, exported files, deleted instances, deleted logs, shortcuts |
+| Name, memory, Java path, start arguments, start commands, environment variables, Minecraft, loader and modpack version, the link to the modpack, the other settings of the instance and of the app, the server list | Repairs, an installed Java, backups, restored and deleted worlds, what a start command did |
+| Config files and scripts, with their old text. Of `options.txt` the single settings that were changed, or the whole file if it was removed. New names of files, unpacked files, new folders while they are empty | What the game wrote into a world or a config file |
+| Data packs of a world: added, on or off, version, removed. The name of a world | Features of Modranth that were changed, accounts, collections, follows, skins |
 
 What is no longer as the AI left it was changed by the user or the game: it stays as it is, and the answer names it. A mod, a frozen version and a data pack are known by the hash of their content and their place, so two copies of one mod are two. Everything is read again right before it is written. A long row of changes ends when the time of the call is over: what is left is named, and the next call goes on with it. This holds for changing mods, putting back and switching for the search by halves. Showing what "Put back" would do changes nothing in the list and comes from the same calculation as doing it, and an entry of a running installation stays until that is over.
 
@@ -390,7 +422,7 @@ The answer has at most three causes, each with how sure it is, the mods, the fix
 
 ### A new tool
 
-1. **The hand.** If no request gives what the tool needs, add one in `web/ai` and to the list in `index.ts`. A command of the app goes into `commands.ts`. If the request starts or changes something, it calls `app.consent.allow` first, or `allowOnce` if it has to be asked every time, with a text in `ui/strings.ts`. A change that can be put back goes through `kept.ts`: `changeValue` for a setting or a file, `carryOut` in `mods.ts` for content. A new command also needs a line in the list in `web/build.ts`.
+1. **The hand.** If no request gives what the tool needs, add one in `web/ai` and to the list in `index.ts`. A command of the app goes into `commands.ts`. If the request starts or changes something, it calls `app.consent.allow` with its kinds first, or `allowOnce` for a risky one. A preview calls `ensureMay`, so that a kind on never is refused there already. `passGate` refuses a change whose request has named no kind. A new kind is one entry in `kinds.ts` and its texts in `ui/strings.ts`; a risky one also needs an action in `Once` and its question in `ui/ask.ts`. A change that can be put back goes through `kept.ts`: `changeValue` for a setting or a file, `carryOut` in `mods.ts` for content. A new command also needs a line in the list in `web/build.ts`.
 2. **The brain.** Add the tool to `TOOLS` in `crates/ai/src/tools.rs` and its work to `tools/`. MCP and the terminal both take it from there.
 3. **The guides for the AI.** `crates/ai/skill/SKILL.md` and `crates/ai/src/instructions.md`, if the tool changes how to go about a problem.
 

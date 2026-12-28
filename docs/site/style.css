@@ -540,7 +540,7 @@ html:not(.js) .ai-again,html:not(.js) .m-again{display:none}
 .js .ai-play [data-when]{transition:opacity .28s var(--ease),translate .28s var(--ease)}
 .js .ai-play [data-when]:not(.on){opacity:0;translate:0 6px}
 .js .ai-play .ai-ask.gone{opacity:0;translate:none;transition-duration:.16s}
-.ai-app{--x:0;--w:640;--s3:#27292e;--s4:#34363c;--t1:#fff;--t2:#b0bac5;--t3:#96a2b0;--brand:#1bd96a;position:relative;overflow:hidden;aspect-ratio:640/400;border-radius:12px;background:#1d1f23;box-shadow:0 0 0 1px var(--window-line);pointer-events:none}
+.ai-app{--x:0;--w:640;--s3:#27292e;--s4:#34363c;--t1:#fff;--t2:#b0bac5;--t3:#96a2b0;--brand:#1bd96a;position:relative;overflow:hidden;aspect-ratio:640/460;border-radius:12px;background:#1d1f23;box-shadow:0 0 0 1px var(--window-line);pointer-events:none}
 .ai-host{position:absolute;bottom:0;left:calc(-100%*var(--x)/var(--w));width:calc(100%*1280/var(--w))}
 .ai-app .ai-ask{position:absolute;z-index:5;left:76px;bottom:12px;width:354px;padding:14px 16px 16px;border:1px solid var(--brand);border-radius:16px;background:var(--s3);box-shadow:0 8px 24px #0006;font:400 14px/1.4 "Inter App",system-ui,sans-serif;color:var(--t2);white-space:normal}
 .ai-app .ai-ask small,.m-ask small{display:block;font-size:12px;color:var(--t3)}
@@ -548,6 +548,10 @@ html:not(.js) .ai-again,html:not(.js) .m-again{display:none}
 .ai-app .ai-ask p,.m-ask p{margin-top:6px}
 .ai-app .ai-ask div,.m-ask div{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .ai-app .ai-ask span{padding:6px 12px;border-radius:8px;background:var(--s4);color:var(--t1);font-weight:600}
+.ai-app .ai-ask .more,.m-ask .more{display:block;margin-top:14px;padding-top:4px;border-top:1px solid var(--a5,#42444a)}
+.ai-app .ai-ask .more p,.m-ask .more p{font-size:12px;line-height:1.45}
+.ai-app .ai-ask .more .ask-where,.m-ask .more .ask-where{color:var(--t3)}
+.ai-app .ai-ask .more span,.m-ask .more span{display:inline-block;margin-top:10px;background:none;box-shadow:inset 0 0 0 1px var(--a5,#42444a)}
 .ai-app .hand{transition:opacity .25s,transform .7s var(--ease)}
 .mapp .item.ai-new{height:0;padding-bottom:0;opacity:0;overflow:hidden;transition:height .34s var(--ease),opacity .34s var(--ease)}
 .mapp .item.ai-new.on{height:74px;padding-bottom:1px;opacity:1}
@@ -562,7 +566,7 @@ html:not(.js) .ai-again,html:not(.js) .m-again{display:none}
   .ai-points li{padding:9px 0 10px}
   .ai-play{grid-template-columns:minmax(0,1fr);gap:10px}
   .ai-type{display:none}
-  .ai-app{--x:66;--w:384;aspect-ratio:384/424}
+  .ai-app{--x:66;--w:384;aspect-ratio:384/470}
   html:not(.js) .ai-app .ai-ask{left:12px;right:12px;width:auto}
 }
 @media (prefers-reduced-motion:reduce){
