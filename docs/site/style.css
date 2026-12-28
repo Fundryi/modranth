@@ -527,26 +527,26 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .ai-points b{display:block;font-weight:600;font-size:17px;line-height:24px;color:var(--text)}
 .ai-play{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,8fr);gap:14px;margin-top:16px}
 .ai-chat p{text-wrap:balance}
-.ai-chat{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:10px 14px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14.5px;line-height:1.4}
-.ai-bar{align-self:stretch;display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:13px;color:var(--muted)}
-.ai-bar b{font-weight:600}
-.ai-again{margin-right:-8px;padding:4px 10px;border-radius:8px;color:var(--accent);font-weight:600}
-@media (hover:hover){.ai-again:hover{background:var(--panel-2)}}
-html:not(.js) .ai-again{display:none}
-.ai-me{align-self:flex-end;padding:8px 12px;border-radius:12px 12px 3px 12px;background:var(--panel-2)}
-.ai-did{position:relative;padding-left:22px;font-size:13px;color:var(--muted)}
-.ai-did::before{content:"";position:absolute;left:4px;top:2px;width:6px;height:11px;border:solid var(--accent);border-width:0 2px 2px 0;rotate:45deg}
-.ai-type{align-self:stretch;margin-top:auto;padding:8px 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:13.5px;color:var(--muted)}
+.ai-chat,.m-chat{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:10px 14px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14.5px;line-height:1.4}
+.ai-bar,.m-bar{align-self:stretch;display:flex;justify-content:space-between;align-items:center;min-height:30px;font-size:13px;color:var(--muted)}
+.ai-bar b,.m-bar b{font-weight:600}
+.ai-again,.m-again{margin-right:-8px;padding:4px 10px;border-radius:8px;color:var(--accent);font-weight:600}
+@media (hover:hover){.ai-again:hover,.m-again:hover{background:var(--panel-2)}}
+html:not(.js) .ai-again,html:not(.js) .m-again{display:none}
+.ai-me,.m-me{align-self:flex-end;padding:8px 12px;border-radius:12px 12px 3px 12px;background:var(--panel-2)}
+.ai-did,.m-did{position:relative;padding-left:22px;font-size:13px;color:var(--muted)}
+.ai-did::before,.m-did::before{content:"";position:absolute;left:4px;top:2px;width:6px;height:11px;border:solid var(--accent);border-width:0 2px 2px 0;rotate:45deg}
+.ai-type,.m-type{align-self:stretch;margin-top:auto;padding:8px 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:13.5px;color:var(--muted)}
 .js .ai-play [data-when]{transition:opacity .28s var(--ease),translate .28s var(--ease)}
 .js .ai-play [data-when]:not(.on){opacity:0;translate:0 6px}
 .js .ai-play .ai-ask.gone{opacity:0;translate:none;transition-duration:.16s}
 .ai-app{--x:0;--w:640;--s3:#27292e;--s4:#34363c;--t1:#fff;--t2:#b0bac5;--t3:#96a2b0;--brand:#1bd96a;position:relative;overflow:hidden;aspect-ratio:640/400;border-radius:12px;background:#1d1f23;box-shadow:0 0 0 1px var(--window-line);pointer-events:none}
 .ai-host{position:absolute;bottom:0;left:calc(-100%*var(--x)/var(--w));width:calc(100%*1280/var(--w))}
 .ai-app .ai-ask{position:absolute;z-index:5;left:76px;bottom:12px;width:354px;padding:14px 16px 16px;border:1px solid var(--brand);border-radius:16px;background:var(--s3);box-shadow:0 8px 24px #0006;font:400 14px/1.4 "Inter App",system-ui,sans-serif;color:var(--t2);white-space:normal}
-.ai-app .ai-ask small{display:block;font-size:12px;color:var(--t3)}
-.ai-app .ai-ask b{display:block;margin-top:2px;font-weight:600;color:var(--t1)}
-.ai-app .ai-ask p{margin-top:6px}
-.ai-app .ai-ask div{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ai-app .ai-ask small,.m-ask small{display:block;font-size:12px;color:var(--t3)}
+.ai-app .ai-ask b,.m-ask b{display:block;margin-top:2px;font-weight:600;color:var(--t1)}
+.ai-app .ai-ask p,.m-ask p{margin-top:6px}
+.ai-app .ai-ask div,.m-ask div{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .ai-app .ai-ask span{padding:6px 12px;border-radius:8px;background:var(--s4);color:var(--t1);font-weight:600}
 .ai-app .hand{transition:opacity .25s,transform .7s var(--ease)}
 .mapp .item.ai-new{height:0;padding-bottom:0;opacity:0;overflow:hidden;transition:height .34s var(--ease),opacity .34s var(--ease)}

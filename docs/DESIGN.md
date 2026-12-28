@@ -405,7 +405,7 @@ An update that breaks off is finished at the next start, or leaves the old versi
 
 `scripts/package-windows.ps1`, `scripts/package-linux.sh` and `scripts/package-macos.sh` build the release files. A plain `cargo build` gives a program with nothing in it to install. The scripts also collect the licence texts of everything in the program; `modranth licenses` shows them.
 
-`docs/site/mac.sh` is the command that installs on macOS. It loads `modranth-macos.zip` and `SHA256SUMS` from the newest release and expects `Modranth.app` at the top of the zip. All of it is one function, called in the last line, so a script that arrives incomplete does nothing.
+`docs/site/windows.ps1`, `linux.sh` and `mac.sh` are the install commands. Each loads the release file and `SHA256SUMS` from the newest release. `linux.sh` expects the program at the top of the `.tar.gz`, `mac.sh` expects `Modranth.app` at the top of `modranth-macos.zip`. Each is one block or one function, so a script that arrives incomplete does nothing.
 
 ## Known limits
 

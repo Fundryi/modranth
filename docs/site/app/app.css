@@ -106,7 +106,6 @@
 .mapp .head > img,
 .mapp .crumbs img,
 .mapp .need img,
-.mapp .pack img,
 .mapp .account img,
 .mapp .friend img {
   outline: 1px solid var(--avatar);
@@ -1459,10 +1458,6 @@
   right: 1px;
 }
 
-.mapp .banner img + img {
-  display: none;
-}
-
 .mapp .banner img {
   width: 100%;
   object-fit: cover;
@@ -1954,25 +1949,6 @@
   margin-top: 8px;
 }
 
-.mapp .pack {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 24px;
-  margin-top: 12px;
-  font-weight: 600;
-}
-
-.mapp h2 + .pack {
-  margin-top: 8px;
-}
-
-.mapp .pack img {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-}
-
 .mapp .edit {
   padding: 16px;
   font-size: 14px;
@@ -2079,21 +2055,6 @@
   background: var(--s2);
 }
 
-
-
-
-
-
-
-
-
-
-
-.mapp .root text {
-  fill: var(--t1);
-  font-weight: 600;
-}
-
 .mapp .zoom {
   position: absolute;
   right: 12px;
@@ -2122,10 +2083,6 @@
   padding: 8px 20px;
   height: 59.19px;
   font-weight: 500;
-}
-
-.mapp .list .need img {
-  background: var(--s4);
 }
 
 .mapp .list .need span {
@@ -2368,14 +2325,6 @@
 
 .mapp .face .i {
   stroke-width: 1;
-}
-
-.mapp .cards .all {
-  margin-top: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--t3);
 }
 
 .mapp .ring {
@@ -2634,13 +2583,6 @@
     background: var(--s5);
     color: var(--t1);
   }
-}
-.mapp .modranth-dependencies-switch:disabled {
-  cursor: default;
-}
-.mapp .modranth-dependencies-switch:disabled[aria-pressed="false"] {
-  border-color: transparent;
-  color: color-mix(in srgb, var(--t3) 45%, transparent);
 }
 .mapp .modranth-dependencies-sample {
   width: 32px;

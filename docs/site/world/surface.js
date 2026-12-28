@@ -205,7 +205,7 @@ vec3 sky(vec3 d,vec2 p,ivec2 id,float glints){
   float r=length(m)/uMoon.z;
   c+=c_halo*(.50*exp(-r*.55)+.13*exp(-r*.13))*mix(1.,.5,uDay);
   if(aurora>.01){
-    float s=0.;vec3 a=vec3(0.);
+    vec3 a=vec3(0.);
     for(int i=0;i<3;i++){
       float fi=float(i);
       float u=d.x*(1.15+fi*.25)+fi*3.7;
@@ -217,7 +217,6 @@ vec3 sky(vec3 d,vec2 p,ivec2 id,float glints){
       float body=smoothstep(-.03,.022,y)*exp(-max(y,0.)*(5.6+2.*fi))*smoothstep(.36,.80,noise(vec2(u*1.9-uTime*.017,fi*3.+1.)));
       float v=body*max(rays,0.)*(2.0-.35*fi);
       a+=mix(c_auA,c_auB,smoothstep(.0,.34,y)+.25*fi*bend)*v;
-      s+=v;
     }
     c+=a*aurora*(1.-.8*exp(-r*.32));
   }
@@ -339,7 +338,6 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
   float w=z/uFrame.y*2.8;
   vec2 f=n.y!=0.?fract(p.xz):fract(n.x!=0.?p.zy:p.xy);
   float edge=block(f,w);
-  float under=top-p.y;
   vec3 a;vec3 glow=vec3(0.);
   float sh=L.r,ao=L.g,small=0.;
   if(part>.5){
@@ -362,7 +360,7 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
     bool door=n.z<-.5&&q.x>1.&&q.x<2.&&q.y<2.6;
     if(n.x>.5&&q.x>2.&&q.x<4.&&q.y>1.&&q.y<3.)pane=true;
     if(door)a=c_trunk*.45;
-    if(pane){float bar=min(abs(fract(q.x)-.5),abs(fract(q.y)-.5));glow=c_lamp*uCabin.z*(2.3+.2*sin(uTime*.9+q.x))*mix(.75,1.,smoothstep(.02,.1,min(fract(q.x),1.-fract(q.x))));a*=.3;}
+    if(pane){glow=c_lamp*uCabin.z*(2.3+.2*sin(uTime*.9+q.x))*mix(.75,1.,smoothstep(.02,.1,min(fract(q.x),1.-fract(q.x))));a*=.3;}
   }else if(kind==5.||kind==6.){
     a=c_trunk*1.5*(.8+.35*hash(vec2(cell.x,3.)));
     if(kind==6.){if(p.y>3.02){glow=c_lamp*3.4;}else a=c_trunk*.8;}
@@ -500,10 +498,6 @@ vec3 scene(vec2 p,ivec2 id,float room){
     vec2 pa=vec2((la.x-o.x)/la.y*uFrame.y+uView.x*.5,uCam.w-(3.6-o.y)/la.y*uFrame.y),pb=vec2((lb.x-o.x)/lb.y*uFrame.y+uView.x*.5,uCam.w-(4.-o.y)/lb.y*uFrame.y);
     vec2 da=(p-pa)/uFrame.y*la.y,db=(p-pb)/uFrame.y*lb.y*vec2(.55,1.);
     c+=c_lamp*uCabin.z*(.34*exp(-dot(da,da)*.16)+.10*exp(-dot(da,da)*.022)+.11*exp(-dot(db,db)*.05));
-  }
-  if(uCam.z>0.){
-    float soil=uView.w-p.y;
-    c=mix(c_stone*.95*uDay,c,smoothstep(-10.,uCam.z,soil));
   }
   return c;
 }

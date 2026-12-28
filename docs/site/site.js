@@ -80,7 +80,7 @@
   const app = createApp(place, { marker: true, page: 'discover' })
 
   const none = () => {}
-  const world = window.createWorld?.({ first: () => still.matches || app.warm(), bursts: () => !small.matches }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none, ripple: none }
+  const world = window.createWorld?.({ first: () => still.matches || app.warm(), bursts: () => !small.matches }) ?? { mount: none, theme: none, snow: none, burst: none, ready: false, keepClear: none }
   const mounted = new Set()
   const mount = () => {
     for (const part of all('[data-scene]')) {
@@ -333,7 +333,6 @@
     await pause(time)
     if (!hey.classList.contains('on')) return
     hey.classList.add('press')
-    world.ripple(r.right - 20, r.top + r.height * 0.6)
   }
   for (const a of all('#get a, .last-get a')) a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return
@@ -614,10 +613,6 @@
     eye.disconnect()
     readLog()
   }, { rootMargin: '1400px 0px' }).observe(log)
-  for (const d of all('.faq details')) d.addEventListener('toggle', () => {
-    const r = d.getBoundingClientRect()
-    if (d.open) world.ripple(r.left + 40, r.top + 24)
-  })
   show()
 
   const scene = document.querySelector('.ai-play')

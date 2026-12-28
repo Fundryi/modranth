@@ -67,7 +67,6 @@ uniform vec4 uCell;
 uniform vec2 uJitter;
 uniform vec4 uView;
 uniform float uTime;
-uniform vec4 uPointer;
 uniform vec3 uColors[${scene.names.length}];
 uniform float uValues[${scene.values.length}];
 uniform float uDay;
@@ -125,7 +124,7 @@ void main(){
   vec2 m=texelFetch(uMask,ivec2(f.x,row),0).rg;
   if(row<uRange.x||row>=uRange.y)discard;
   if(m.r<.01){outColor=vec4(0.,0.,0.,1.);return;}
-  vec3 s[6];float l[6];float star=0.;vec3 sum=vec3(0.);float mean=0.,weight=0.;vec3 strong=vec3(0.);
+  vec3 s[6];float l[6];float star=0.;float mean=0.,weight=0.;vec3 strong=vec3(0.);
   for(int i=0;i<6;i++){
     vec4 e=texelFetch(uScene,ivec2(f.x*2+(i&1),(i/2)*uGrid.y+f.y),0);
     s[i]=e.rgb;star=max(star,e.a);
@@ -360,22 +359,21 @@ void main(){
     let gl = null
     let programs = {}
     let ready = false
-    let level = saving ? LEVELS.length - 1 : (options.level || 0)
+    let level = saving ? LEVELS.length - 1 : 0
     let cw = 0, ch = 0, dpr = 1, cols = 0, rows = 0, docRows = 0, base = 0, width = 0, height = 0, vh = 0
     let mask = null, landed = []
     let atlas = null
     let targets = null
     let flip = 0
     let freshFrom = 0, freshTo = 0
-    let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = options.time === undefined ? 40 : options.time, lastScroll = -1, settle = 0
+    let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = 40, lastScroll = -1, settle = 0
     let dirtyLayout = true, dirtyMask = true, stillLeft = 0, moving = false
-    let theme = options.theme || 'none'
+    let theme = 'none'
     let lookAt = 1
     let snowing = 0, snowTo = 0, snowCover = 0
     let paper = [0.05, 0.1, 0.09]
     const pointer = { x: -1, y: -1, tx: -1, ty: -1, on: 0 }
-    const ripples = []
-    const meter = { cpu: [], gpu: [], gap: [], frames: 0, query: null, ext: null }
+    const meter = { gpu: [], frames: 0, query: null, ext: null }
     const still = () => reduce.matches || LEVELS[level].fps === 0
 
     const texture = (internal, w, h, format, type, data) => {
@@ -573,7 +571,7 @@ void main(){
       return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'petals' ? v * (1 - snowing) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
     }
     const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
-    const around = (s) => ({ gl, kit, clock, width, vh, pointer, ripples, free: s.free, day: light.matches, at: (n) => value(s, n) })
+    const around = (s) => ({ gl, kit, clock, width, vh, pointer, free: s.free, day: light.matches, at: (n) => value(s, n) })
 
     function ready4(s) {
       const p = s.program
@@ -589,7 +587,6 @@ void main(){
       gl.uniform4f(p.at('uView'), s.wide, vh, s.top, s.bottom - s.top)
       gl.uniform3f(p.at('uPage'), ...paper)
       gl.uniform1f(p.at('uTime'), clock)
-      gl.uniform4f(p.at('uPointer'), pointer.x - s.left, pointer.y - s.top, pointer.on, 0)
       const n = s.scene.names.length * 3
       gl.uniform3fv(p.at('uColors'), s.look.subarray(0, n))
       gl.uniform1fv(p.at('uValues'), s.scene.values.map((v) => value(s, v)))
@@ -748,9 +745,8 @@ void main(){
 
     let slow = 0, watched = 0
     function govern(gap) {
-      if (options.fixed || document.hidden) return
+      if (document.hidden) return
       if (gap > 200) return
-      note(meter.gap, gap)
       const recent = meter.gpu.slice(-6)
       const gpu = recent.length === 6 ? recent.reduce((a, b) => a + b, 0) / 6 : 0
       slow += (gap > 27 || gpu * LEVELS[level].fps > 260 ? 1 : 0)
@@ -778,7 +774,6 @@ void main(){
         pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 7)
         pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 7)
       }
-      while (ripples.length && clock - ripples[0].t > 6) ripples.shift()
     }
 
     function tick(now) {
@@ -786,7 +781,6 @@ void main(){
       if (!ready || document.hidden) return
       const gap = now - lastTick
       lastTick = now
-      const t0 = performance.now()
       if (dirtyLayout) measure()
       if (dirtyMask) { readMask(); for (const s of sections) s.repaint = s.bare = true; groundSoon(200) }
       const scroll = scrollY
@@ -815,7 +809,6 @@ void main(){
       step(dt)
       draw()
       if (live || lookAt < 1) wake()
-      note(meter.cpu, performance.now() - t0)
     }
 
     function wake() { if (!raf && ready && !document.hidden) raf = requestAnimationFrame(tick) }
@@ -865,8 +858,7 @@ void main(){
       if (sparks.stale) load(0, 'letters', g.R8, g.RED, atlas.width, ch, atlas.pixels)
       sparks.stale = false
       load(1, 'mask', g.RG8, g.RG, cols, docRows, mask.data)
-      const picture = colors && colors.data ? colors : null
-      const list = picture ? null : (colors && colors.length ? colors : ['#ffd83b', '#15120a', '#e8321e']).map((c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16) / 255))
+      const list = colors.map((c) => [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16) / 255))
       const nx = Math.max(1, Math.floor(rect.width / cwCss)), ny = Math.max(1, Math.floor(rect.height / chCss))
       const n = nx * ny
       const top = scrollY
@@ -885,9 +877,7 @@ void main(){
         const x = rect.left + cx * cwCss, y = rect.top + top + cy * chCss
         const spot = i % every === 0 ? spots[Math.floor(i / every)] : null
         const tx = spot ? spot[0] * cwCss : x + (Math.random() - 0.65) * 520, ty = spot ? spot[1] * chCss : y - 160 - Math.random() * 420
-        let tint
-        if (picture) { const k = (Math.floor((cy + 0.5) / ny * picture.height) * picture.width + Math.floor((cx + 0.5) / nx * picture.width)) * 4; tint = [picture.data[k] / 255, picture.data[k + 1] / 255, picture.data[k + 2] / 255] }
-        else tint = list[Math.floor(Math.pow(r, 2.2) * list.length)]
+        let tint = list[Math.floor(Math.pow(r, 2.2) * list.length)]
         tint = tint.map((v) => 0.16 + v * 0.84)
         const late = (nx - cx) / nx * 0.10 + cy / ny * 0.22 + Math.random() * 0.12
         data.set([x, y, tx, ty, late, spot ? 1.25 + r * 0.35 : 0.75 + r * 0.55, Math.floor(atlas.count * (0.5 + Math.random() * 0.48)), r, tint[0], tint[1], tint[2], spot ? 1 : 0], i * 12)
@@ -1039,19 +1029,7 @@ void main(){
       },
       snow(on) { snowTo = on ? 1 : 0; if (still()) { snowing = snowTo; snowCover = snowTo; for (const s of sections) s.repaint = true } refresh() },
       burst,
-      keepClear(elements) { clear = [...elements]; dirtyLayout = true; refresh() },
-      ripple(x, y) { ripples.push({ x, y: y + scrollY, t: clock }); if (ripples.length > 4) ripples.shift(); refresh() },
-      reset() { meter.cpu.length = meter.gpu.length = meter.gap.length = 0 },
-      stats() {
-        const middle = (l) => l.length ? [...l].sort((a, b) => a - b)[l.length >> 1] : 0
-        const mean = (l) => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0
-        const px = canvas.width * canvas.height * 4
-        return {
-          ground: laying ? -1 : sections.filter((s) => s.bare || !s.program).length, level, fps: LEVELS[level].fps, still: still(), frames: meter.frames, cols, rows, cell: [cw, ch], samples: [cols * 2, rows * 3],
-          cpu: +mean(meter.cpu).toFixed(3), cpuMax: +Math.max(0, ...meter.cpu).toFixed(3), gpu: +mean(meter.gpu).toFixed(4), gpuMiddle: +middle(meter.gpu).toFixed(4), cpuMiddle: +middle(meter.cpu).toFixed(3), gap: +mean(meter.gap).toFixed(1), parts: meter.parts, gpuMax: +Math.max(0, ...meter.gpu).toFixed(4),
-          megabytes: +((px * 3 + cols * 2 * rows * 3 * 8 + cols * rows * 8 + cols * docRows * 10 + 524288) / 1048576).toFixed(1)
-        }
-      }
+      keepClear(elements) { clear = [...elements]; dirtyLayout = true; refresh() }
     }
   }
   window.createWorld.scenes = {}
