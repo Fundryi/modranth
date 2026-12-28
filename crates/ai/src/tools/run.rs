@@ -295,7 +295,7 @@ fn hide_names(call: &Call, instance: &Value, evidence: &mut Evidence) -> Option<
     Some(())
 }
 
-fn shown_names(call: &Call, instance: &Value, names: &[String]) -> Option<Vec<String>> {
+pub fn shown_names(call: &Call, instance: &Value, names: &[String]) -> Option<Vec<String>> {
     if names.is_empty() {
         return Some(Vec::new());
     }

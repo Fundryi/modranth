@@ -3,10 +3,11 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use serde_json::json;
+use serde_json::{Value, json};
 use zip::ZipArchive;
 use zip::result::ZipError;
 
+use super::run::shown_names;
 use super::{ANSWER_LIMIT, Answer, Call, ENTRIES, count, local, not_done_yet, quoted, text};
 use crate::Trouble;
 
@@ -25,24 +26,21 @@ struct Content {
 }
 
 pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
-    let id = call.instance()?["id"].take();
+    let instance = call.instance()?;
+    let id = &instance["id"];
     let full = |file: &str| -> Result<PathBuf, Trouble> {
         let found = call.ask("fullPath", json!({"id": id, "file": file}))?;
         Ok(PathBuf::from(text(&found, "path")))
     };
+    let to = to.trim_matches('/');
+    let to = if to == "." { "" } else { to };
+    let folder = full(to)?;
     let zip = if Path::new(wanted).is_absolute() || wanted.starts_with(['/', '\\']) {
         local::zip_file(wanted)?
     } else {
         full(wanted)?
     };
-    let shown = zip
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let to = to.trim_matches('/');
-    let to = if to == "." { "" } else { to };
-    let content = look_into(call, &zip, &shown)?;
-    let folder = full(to)?;
+    let content = look_into(call, &zip, wanted)?;
     let there: Vec<&String> = content
         .names
         .iter()
@@ -62,7 +60,7 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
     let megabytes = content.bytes.div_ceil(1024 * 1024);
     let mut with = json!({
         "id": id,
-        "zip": shown,
+        "zip": zip.file_name().map(|name| name.to_string_lossy()),
         "to": to,
         "files": content.names.len(),
         "megabytes": megabytes,
@@ -90,7 +88,7 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
         let place = PathBuf::from(place);
         put(&zip, &place)?;
         with["placed"] = json!(place);
-        let done = look_into(call, &place, &shown).and_then(|placed| {
+        let done = look_into(call, &place, wanted).and_then(|placed| {
             if placed == content {
                 call.ask_in_time("unzip", with)
             } else {
@@ -109,6 +107,16 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
         return Ok(not_done_yet("config_files"));
     };
     let applied = answer["applied"] == true;
+    let hidden = |names: Vec<String>| {
+        shown_names(call, &instance, &names).map_or(Value::Null, |names| json!(names))
+    };
+    let some = |names: &[&String]| -> Vec<String> {
+        names
+            .iter()
+            .take(ENTRIES)
+            .map(|name| name.to_string())
+            .collect()
+    };
     let files = count(content.names.len(), "file");
     let target = if to.is_empty() {
         "the folder of the instance".to_owned()
@@ -119,21 +127,21 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
         say: if applied {
             format!(
                 "{files} from {} are unpacked into {target}.",
-                quoted(&shown)
+                quoted(wanted)
             )
         } else {
             format!(
                 "{files} from {} would be unpacked into {target}.",
-                quoted(&shown)
+                quoted(wanted)
             )
         },
         data: json!({
             "applied": applied,
             "megabytes": megabytes,
             "overwritten": there.len(),
-            "overwrites": there.iter().take(ENTRIES).collect::<Vec<_>>(),
-            "programs_inside": programs.iter().take(ENTRIES).collect::<Vec<_>>(),
-            "first_level": top.iter().take(ENTRIES).collect::<Vec<_>>(),
+            "overwrites": hidden(some(&there)),
+            "programs_inside": hidden(some(&programs)),
+            "first_level": hidden(top.iter().take(ENTRIES).map(|name| (*name).to_owned()).collect()),
             "next": match (applied, programs.is_empty()) {
                 (true, _) => super::change::UNDO,
                 (false, true) => super::NOTHING_YET,

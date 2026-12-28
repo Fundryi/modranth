@@ -23,27 +23,38 @@ pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
         return Err(bad("Name only one of edits, text and remove.".to_owned()));
     }
     let way = ways.first();
-    let Some(file) = call.text("file") else {
-        return if way.is_some() {
-            Err(bad("Name the file to change with file.".to_owned()))
-        } else {
-            files(call)
-        };
-    };
-    let instance = call.instance()?;
-    let with = json!({"id": instance["id"], "file": file});
     let (rename, zip, folder) = (
         call.text("rename"),
         call.text("unzip"),
         call.flag("make_folder"),
     );
     let alone = [way.is_some(), rename.is_some(), zip.is_some(), folder];
-    if alone.iter().filter(|is_wanted| **is_wanted).count() > 1 {
+    let changes = alone.iter().filter(|is_wanted| **is_wanted).count();
+    if changes > 1 {
         return Err(bad(
             "edits, text, remove, rename, unzip and make_folder are each a call of its own."
                 .to_owned(),
         ));
     }
+    let Some(file) = call.text("file") else {
+        if changes == 0 {
+            return files(call);
+        }
+        let missing = if zip.is_some() {
+            "the folder it is unpacked into, or . for the folder of the instance"
+        } else if folder {
+            "the path of the new folder"
+        } else if rename.is_some() {
+            "the path the file has now"
+        } else {
+            "the path of the file to change"
+        };
+        return Err(bad(format!(
+            "file is missing: {missing}. Nothing was done."
+        )));
+    };
+    let instance = call.instance()?;
+    let with = json!({"id": instance["id"], "file": file});
     if let Some(zip) = zip {
         return unzip::unzip(call, zip, file);
     }

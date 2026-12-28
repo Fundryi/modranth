@@ -327,7 +327,7 @@ pub static TOOLS: [Tool; 18] = [
             optional(
                 "unzip",
                 Kind::Text,
-                "Whole path of a .zip, file is the folder it goes to. Off until the user allows it: do not plan with it",
+                "Whole path of a .zip, file is the folder it goes to, . for that of the instance. Off until the user allows it: do not plan with it",
             ),
             APPLY,
         ],

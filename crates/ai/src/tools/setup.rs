@@ -803,13 +803,16 @@ fn cancel_or_retry(call: &Call, again: bool) -> Result<Answer, Trouble> {
         instance["state"] = answer["state"].take();
         return until_done(call, &instance, NOTHING_MORE);
     }
+    let name = quoted(text(&instance, "name"));
+    let now = match text(&answer, "state") {
+        "ready" => format!("{name} is ready."),
+        "working" => format!("The app still works at {name}."),
+        "failed" => format!("The installation of {name} did not finish."),
+        _ => String::new(),
+    };
     Ok(Answer {
-        say: format!(
-            "The installation of {} is cancelled. {}",
-            quoted(text(&instance, "name")),
-            text(&answer, "left")
-        ),
-        data: json!({}),
+        say: format!("{now} {}", text(&answer, "left")).trim().to_owned(),
+        data: json!({"state": answer["state"]}),
     })
 }
 

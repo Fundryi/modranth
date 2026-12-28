@@ -66,6 +66,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
             let ids = list(&mut hello, "running");
             data["asks_user"] = hello["asks"].take();
             data["set_to_never"] = hello["never"].take();
+            data["off_at_first_until_the_user_allows_it"] = hello["offFromStart"].take();
             if ids.is_empty() {
                 "Everything is ready. No game is running.".to_owned()
             } else {
@@ -454,6 +455,7 @@ fn content(of: &Value) -> Value {
         "from_pack": (of["fromPack"] == true).then_some(true),
         "shared_with": of["shared_with"],
         "note": of["note"],
+        "unpacked_folder": (of["folder"] == true).then_some(true),
         "off_in_world": of["offInWorld"],
         "only_files_looked_at": of["onlyFiles"],
     })
