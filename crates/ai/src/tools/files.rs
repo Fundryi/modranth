@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 
+use super::change::UNDO;
 use super::look::excerpt;
-use super::{Answer, Call, bad, count, list, quoted, short, text};
+use super::{Answer, Call, bad, count, list, quoted, short, text, unzip};
 use crate::Trouble;
 
 const FILES: usize = 100;
@@ -31,6 +32,40 @@ pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
     };
     let instance = call.instance()?;
     let with = json!({"id": instance["id"], "file": file});
+    let (rename, zip, folder) = (
+        call.text("rename"),
+        call.text("unzip"),
+        call.flag("make_folder"),
+    );
+    let alone = [way.is_some(), rename.is_some(), zip.is_some(), folder];
+    if alone.iter().filter(|is_wanted| **is_wanted).count() > 1 {
+        return Err(bad(
+            "edits, text, remove, rename, unzip and make_folder are each a call of its own."
+                .to_owned(),
+        ));
+    }
+    if let Some(zip) = zip {
+        return unzip::unzip(call, zip, file);
+    }
+    if folder {
+        let with = json!({"id": instance["id"], "folder": file});
+        let made = call.ask_with_consent("makeFolder", with)?;
+        return Ok(Answer {
+            say: if made["made"] == false {
+                format!("The folder {} is there already.", quoted(file))
+            } else {
+                format!("The folder {} is made.", quoted(file))
+            },
+            data: json!({}),
+        });
+    }
+    if let Some(to) = rename {
+        let with = json!({"id": instance["id"], "file": file, "to": to});
+        return call.change("renameFile", with, |applied| {
+            let be = if applied { "is" } else { "would be" };
+            format!("{} {be} renamed to {}.", quoted(file), quoted(to))
+        });
+    }
     match way {
         Some((way, value)) => change(call, with, way, value),
         None => {
@@ -178,11 +213,11 @@ fn change(call: &Call, mut with: Value, way: &str, value: &Value) -> Result<Answ
             } else if let Some(stays) = answer["stays"].as_array() {
                 let names: Vec<String> = stays.iter().filter_map(Value::as_str).map(quoted).collect();
                 format!(
-                    "{TEST_A_REPAIR} manage_mods put_back=true undoes all saved changes an AI made in this instance, but not {}: the game never wrote what it was before. Only the user can set it again, in the game.",
+                    "{TEST_A_REPAIR} {UNDO} It does not reach {}: the game never wrote what it was before. Only the user can set it again, in the game.",
                     names.join(", ")
                 )
             } else {
-                format!("{TEST_A_REPAIR} manage_mods put_back=true undoes all saved changes an AI made in this instance, not only this one.")
+                format!("{TEST_A_REPAIR} {UNDO}")
             },
         }),
     })

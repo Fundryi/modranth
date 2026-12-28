@@ -19,7 +19,7 @@
       "OutOfMemoryError: (?:Java heap space|GC overhead limit exceeded)"
     ],
     "what": "The game ran out of memory[; the instance may use {memory} MiB].",
-    "fix": "In the settings of the instance, under Java and memory, give it more memory, 6 to 8 GB for a large modpack, but not more than half of what the computer has."
+    "fix": "In the settings of the instance, under Java and memory, give it more memory, 6 to 8 GB for a large modpack. More than half of what the computer has can make everything slower."
   },
   {
     "id": "out-of-memory",

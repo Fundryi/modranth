@@ -65,6 +65,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
         Ok(mut hello) => {
             let ids = list(&mut hello, "running");
             data["asks_user"] = hello["asks"].take();
+            data["set_to_never"] = hello["never"].take();
             if ids.is_empty() {
                 "Everything is ready. No game is running.".to_owned()
             } else {
@@ -451,6 +452,10 @@ fn content(of: &Value) -> Value {
         "frozen": (of["frozen"] == true).then_some(true),
         "side": Some(text(of, "side")).filter(|side| *side != "both"),
         "from_pack": (of["fromPack"] == true).then_some(true),
+        "shared_with": of["shared_with"],
+        "note": of["note"],
+        "off_in_world": of["offInWorld"],
+        "only_files_looked_at": of["onlyFiles"],
     })
 }
 

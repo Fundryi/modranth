@@ -317,11 +317,11 @@ fn way_out(
     let test = format!("Then test it with {}.{}", place.test(), place.untested());
     let way = match cause {
         "wrong-java" | "java-too-new" => {
-            "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one that is on this computer: do=edit java_path=<path of java>"
+            "manage_instance do=install_java, that is the Java this Minecraft needs. If a mod needs another one: do=install_java java_version=<number>, then do=edit java_path=<the same number>"
         }
         "out-of-memory" | "too-much-memory" | "computer-out-of-memory" => {
             let now = memory.map_or_else(String::new, |now| format!(", now {now}"));
-            let most = computer.map_or_else(String::new, |all| format!(", at most {}", all / 2));
+            let most = computer.map_or_else(String::new, |all| format!(", the computer has {all}"));
             return format!(
                 "Follow fix. Memory is changed with manage_instance do=edit memory=<MiB>{now}{most}. {test}"
             );
@@ -336,8 +336,7 @@ fn way_out(
         }
         "broken-data-pack" => {
             return format!(
-                "{}Then tell the user the name of the pack and of the world: he takes it out of the datapacks folder of the world, manage_mods cannot do that. Only a pack you added yourself: manage_mods put_back=true. {test}",
-                place.save_first()
+                "Turn the data pack off: manage_mods do=off with its file, saves/<world>/datapacks/<name> from inspect_instance. The app backs up the world first. {test}"
             );
         }
         "wrong-minecraft" | "wrong-loader-mod" => {

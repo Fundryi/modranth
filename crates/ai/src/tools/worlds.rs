@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::setup::refuse_unused;
-use super::{Answer, Call, ENTRIES, bad, count, list, quoted, text};
+use super::{Answer, Call, ENTRIES, bad, count, list, not_done_yet, quoted, text};
 use crate::Trouble;
 
 const SHOWS_FIRST: [&str; 2] = ["restore", "delete"];
@@ -55,20 +55,10 @@ fn all(call: &Call) -> Result<Answer, Trouble> {
     })
 }
 
-fn not_done_yet() -> Answer {
-    Answer {
-        say: "The app is not done yet.".to_owned(),
-        data: json!({
-            "state": "working",
-            "next": "Call manage_world with the same inputs again, it goes on where it is.",
-        }),
-    }
-}
-
 fn backup(call: &Call, world: &str) -> Result<Answer, Trouble> {
     let with = json!({"id": call.instance()?["id"], "world": world});
     let Some(mut made) = call.ask_in_time("backupWorld", with)? else {
-        return Ok(not_done_yet());
+        return Ok(not_done_yet("manage_world"));
     };
     if made["lacks"].is_array() {
         return Ok(Answer {
@@ -99,7 +89,7 @@ fn backup(call: &Call, world: &str) -> Result<Answer, Trouble> {
 fn restore(call: &Call, backup: &str) -> Result<Answer, Trouble> {
     let with = json!({"id": call.instance()?["id"], "backup": backup, "apply": call.flag("apply")});
     let Some(made) = call.ask_in_time("restoreWorld", with)? else {
-        return Ok(not_done_yet());
+        return Ok(not_done_yet("manage_world"));
     };
     let applied = made["applied"] == true;
     Ok(Answer {
@@ -118,7 +108,6 @@ fn restore(call: &Call, backup: &str) -> Result<Answer, Trouble> {
             "applied": applied,
             "world": made["world"],
             "name": made["name"],
-            "notes": made["notes"],
             "next": if applied {
                 "Tell the user which of the worlds is the restored one. Delete the other one only if he asks for it."
             } else {
@@ -146,7 +135,7 @@ fn rename(call: &Call, world: &str, name: &str) -> Result<Answer, Trouble> {
 fn delete(call: &Call, world: &str) -> Result<Answer, Trouble> {
     let with = json!({"id": call.instance()?["id"], "world": world, "apply": call.flag("apply")});
     let Some(made) = call.ask_in_time("deleteWorld", with)? else {
-        return Ok(not_done_yet());
+        return Ok(not_done_yet("manage_world"));
     };
     let applied = made["applied"] == true;
     let shown = quoted(made["name"].as_str().unwrap_or(world));
@@ -161,7 +150,6 @@ fn delete(call: &Call, world: &str) -> Result<Answer, Trouble> {
             "last_played": made["lastPlayed"],
             "megabytes": made["megabytes"],
             "backup": made["backup"],
-            "notes": made["notes"],
             "next": if applied {
                 "The way back is manage_world do=restore with this backup."
             } else {

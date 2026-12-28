@@ -2,16 +2,29 @@ use serde_json::{Value, json};
 
 use super::place::{self, Place};
 use super::setup::still_copying;
-use super::{Answer, Call, ENTRIES, bad, count, list, local, run, text};
+use super::{Answer, Call, ENTRIES, bad, count, has_warning, list, local, quoted, run, text};
 use crate::Trouble;
 
-const UNDO: &str = "manage_mods put_back=true undoes every saved change of an AI in this instance, not only this one: look at it without apply first, and ask the user before it undoes work that is not from this task.";
+pub const UNDO: &str = "The way back: manage_mods put_back=true last=true undoes only the last change, without last all saved changes of an AI in this instance (ask the user first).";
 const GONE: &str = "missing are mods that were on at the start and are not in the list any more, so they could not be put back: tell the user. A renamed file may still be off.";
 
 pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
+    change_or_back(call, || call.instance())
+}
+
+pub fn change_or_back(
+    call: &Call,
+    find: impl Fn() -> Result<Value, Trouble>,
+) -> Result<Answer, Trouble> {
     if call.flag("only_mods") && !call.flag("update_all") {
         return Err(bad(
             "only_mods works only together with update_all=true.".to_owned()
+        ));
+    }
+    let last = call.flag("last");
+    if last && !call.flag("put_back") {
+        return Err(bad(
+            "last works only together with put_back=true.".to_owned()
         ));
     }
     let only_mods = call.flag("only_mods").then_some("mod");
@@ -21,6 +34,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let (what, mut with) = match (changes, call.flag("update_all"), put_back) {
         (Some(changes), false, false) => ("change", json!({"changes": changes})),
         (None, true, false) => ("change", json!({"changes": update_all})),
+        (None, false, true) if last => ("back", json!({"last": true})),
         (None, false, true) => ("back", json!({})),
         _ => {
             return Err(bad(
@@ -28,7 +42,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             ));
         }
     };
-    let instance = call.instance()?;
+    let instance = find()?;
     let apply = call.flag("apply");
     with["id"] = instance["id"].clone();
     with["apply"] = json!(apply);
@@ -42,7 +56,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             say: "The app is not done yet.".to_owned(),
             data: json!({
                 "state": "working",
-                "next": "Call manage_mods with the same inputs but without apply: it answers when the app is done, and shows what is left to do.",
+                "next": "Make the same call without apply: it answers when the app is done, and shows what is left to do.",
             }),
         });
     };
@@ -53,7 +67,7 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     let mut changes = list(&mut answer, "changes");
     let blocked = list(&mut answer, "blocked");
     let applied = answer["applied"] == true;
-    if applied && (put_back || changes.iter().any(|change| change["do"] == "remove")) {
+    if applied {
         local::drop_old_copies(call);
     }
     let is_mod = |change: &Value| {
@@ -63,8 +77,9 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
     };
     let is_loss =
         |change: &Value| is_mod(change) && (change["do"] == "off" || change["do"] == "remove");
-    let is_tested =
-        |change: &Value| is_mod(change) && change["do"] != "freeze" && change["do"] != "unfreeze";
+    let is_tested = |change: &Value| {
+        is_mod(change) && !["freeze", "unfreeze", "note"].contains(&text(change, "do"))
+    };
     let not_back = blocked
         .iter()
         .filter(|one| {
@@ -80,9 +95,15 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "The time for one call is over. Call manage_mods again with the same inputs and apply=true: it goes on with what is left, and what is done already comes back in blocked. Test only after that.".to_owned(),
         ),
         _ if not_back > 0 => Some(
-            "Not everything is back yet. Call manage_mods put_back=true apply=true again, it goes on with the rest.".to_owned(),
+            "Not everything is back yet. Make the same call again, it goes on with the rest.".to_owned(),
         ),
         (_, true) => None,
+        (true, _) if last && answer["more"].as_u64() > Some(0) => {
+            Some("The same call again goes one change further back.".to_owned())
+        }
+        (false, _) if last => Some(
+            "Nothing is changed yet. The same call with apply=true undoes what is listed.".to_owned(),
+        ),
         (true, _) if put_back || !changes.iter().any(is_tested) => None,
         (true, _) => Some(format!(
             "{} {UNDO}",
@@ -91,9 +112,14 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
                 |place| format!("Test it with {}.{}", place.test(), place.untested()),
             )
         )),
-        (false, _) if put_back => Some(
-            "Nothing is changed yet. This puts back every saved change of an AI in this instance, not only the last one. If some of it is not from this task, ask the user first. Then the same with apply=true.".to_owned(),
-        ),
+        (false, _) if put_back => Some(format!(
+            "Nothing is changed yet. This puts back every saved change of an AI in {}, last=true only the last one. If some of it is not from this task, ask the user first. Then the same with apply=true.",
+            if instance["id"].is_null() {
+                "the settings of the app"
+            } else {
+                "this instance"
+            }
+        )),
         (false, _) => Some(format!(
             "Nothing is changed yet.{}{} The same call with apply=true makes the listed changes.",
             if blocked.is_empty() || call.flag("update_all") {
@@ -126,6 +152,9 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
         );
     }
     let more = changes.len().saturating_sub(ENTRIES);
+    if more > 0 {
+        changes.sort_by_key(|change| !has_warning(change));
+    }
     changes.truncate(ENTRIES);
     for change in &mut changes {
         if change["from"] == change["to"] {
@@ -140,6 +169,9 @@ pub fn manage_mods(call: &Call) -> Result<Answer, Trouble> {
             "changes": changes,
             "more_changes": (more > 0).then_some(more),
             "blocked": blocked,
+            "when": answer["when"],
+            "what": answer["what"],
+            "older_changes": last.then(|| answer["more"].take()),
             "left": left.iter().take(ENTRIES).collect::<Vec<_>>(),
             "next": next,
         }),
@@ -153,6 +185,9 @@ fn with_files(changes: &Value) -> Result<Value, Trouble> {
             change["path"] = json!(local::content_file(path)?);
         }
         if let Some(change) = change.as_object_mut() {
+            if let Some(only_here) = change.remove("only_here") {
+                change.insert("onlyHere".into(), only_here);
+            }
             change.retain(|_, field| !field.is_null());
         }
     }
@@ -317,10 +352,62 @@ pub fn bisect_crash(call: &Call) -> Result<Answer, Trouble> {
 
 pub fn manage_modranth(call: &Call) -> Result<Answer, Trouble> {
     let on = call.inputs.get("on").and_then(Value::as_bool);
+    if let (Some(feature), Some(option), Some(value), None) = (
+        call.text("feature"),
+        call.text("option"),
+        call.text("value"),
+        on,
+    ) {
+        let with = json!({"id": feature, "option": option, "value": value});
+        let data = call.ask_with_consent("feature", with)?;
+        return Ok(Answer {
+            say: format!(
+                "{} is {}{}.",
+                quoted(option),
+                quoted(value),
+                if data["reload"] == true {
+                    ", from the next start of the app on"
+                } else {
+                    " now"
+                }
+            ),
+            data,
+        });
+    }
+    if call.text("option").or(call.text("value")).is_some() {
+        return Err(bad(
+            "An option needs feature, option and value, without on.".to_owned(),
+        ));
+    }
     match (call.text("feature"), on) {
+        (Some(feature), None) => {
+            let mut answer = call.ask("features", json!({}))?;
+            let found = list(&mut answer, "features")
+                .into_iter()
+                .find(|one| one["id"] == feature);
+            let found = found.ok_or_else(|| {
+                Trouble::new(
+                    "NOT_FOUND",
+                    format!(
+                        "There is no feature {}. Without inputs: the list.",
+                        quoted(feature)
+                    ),
+                )
+            })?;
+            Ok(Answer {
+                say: format!("The feature {}.", quoted(text(&found, "name"))),
+                data: found,
+            })
+        }
         (None, None) => {
             let mut answer = call.ask("features", json!({}))?;
-            let features = list(&mut answer, "features");
+            let mut features = list(&mut answer, "features");
+            for feature in &mut features {
+                feature["options"] = list(feature, "options")
+                    .iter()
+                    .map(|option| option["id"].clone())
+                    .collect();
+            }
             let on = features
                 .iter()
                 .filter(|feature| feature["on"] == true)
@@ -346,6 +433,6 @@ pub fn manage_modranth(call: &Call) -> Result<Answer, Trouble> {
                 data: answer,
             })
         }
-        _ => Err(bad("Name both feature and on, or none of them.".to_owned())),
+        (None, Some(_)) => Err(bad("Name the feature too.".to_owned())),
     }
 }

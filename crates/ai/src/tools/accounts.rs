@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Answer, Call, bad, count, list, quoted, text};
+use super::{Answer, Call, count, list, pick, quoted, text};
 use crate::Trouble;
 
 const LOOK: &str = "manage_account do=status";
@@ -51,7 +51,7 @@ fn sign_in(call: &Call, service: &str, with: Value) -> Result<Answer, Trouble> {
 fn change(call: &Call, service: &str, switch: bool) -> Result<Answer, Trouble> {
     let mut known = call.ask("accounts", json!({"service": service}))?;
     let accounts = list(&mut known, "accounts");
-    let account = named(call, &accounts)?;
+    let account = pick(call, "account", &accounts)?;
     let name = quoted(text(&account, "name"));
     if switch && account["active"] == true {
         known["accounts"] = json!(accounts);
@@ -78,45 +78,6 @@ fn change(call: &Call, service: &str, switch: bool) -> Result<Answer, Trouble> {
         );
     }
     Ok(answer)
-}
-
-fn named(call: &Call, accounts: &[Value]) -> Result<Value, Trouble> {
-    let choice = || {
-        let names: Vec<String> = accounts
-            .iter()
-            .map(|one| format!("{} (id {})", quoted(text(one, "name")), text(one, "id")))
-            .collect();
-        if names.is_empty() {
-            "No account is signed in.".to_owned()
-        } else {
-            format!("There are: {}.", names.join(", "))
-        }
-    };
-    let Some(wanted) = call.text("account") else {
-        return Err(bad(format!("Name the account. {}", choice())));
-    };
-    let found: Vec<&Value> = accounts
-        .iter()
-        .filter(|one| {
-            one["id"] == wanted || text(one, "name").to_lowercase() == wanted.to_lowercase()
-        })
-        .collect();
-    match found[..] {
-        [only] => Ok(only.clone()),
-        _ => Err(Trouble::new(
-            "NOT_FOUND",
-            format!(
-                "{} account fits {}. {}",
-                if found.is_empty() {
-                    "No"
-                } else {
-                    "More than one"
-                },
-                quoted(wanted),
-                choice()
-            ),
-        )),
-    }
 }
 
 fn state(service: &str, mut answer: Value, done: String) -> Answer {

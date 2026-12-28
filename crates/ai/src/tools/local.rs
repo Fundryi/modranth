@@ -32,18 +32,38 @@ fn whole(path: &str) -> Result<PathBuf, Trouble> {
     }
 }
 
-fn has_ending(path: &Path, endings: &[&str]) -> bool {
+pub fn has_ending(path: &Path, endings: &[&str]) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
         .is_some_and(|ending| endings.iter().any(|one| ending.eq_ignore_ascii_case(one)))
 }
 
 pub fn content_file(path: &str) -> Result<PathBuf, Trouble> {
+    readable(path, &["jar", "zip"])
+}
+
+pub fn zip_file(path: &str) -> Result<PathBuf, Trouble> {
+    readable(path, &["zip"])
+}
+
+pub fn picture(path: &str) -> Result<PathBuf, Trouble> {
+    readable(path, &["png"])
+}
+
+pub fn file_name(name: &str) -> String {
+    name.replace(
+        |one: char| NOT_IN_A_NAME.contains(&one) || one.is_control(),
+        "_",
+    )
+}
+
+fn readable(path: &str, endings: &[&str]) -> Result<PathBuf, Trouble> {
     let file = whole(path)?;
     let shown = quoted(path);
-    if !has_ending(&file, &["jar", "zip"]) {
+    if !has_ending(&file, endings) {
         return Err(bad(format!(
-            "{shown} is no .jar or .zip, so the app cannot add it."
+            "{shown} is no .{}, so the app cannot take it.",
+            endings.join(" or .")
         )));
     }
     let found = fs::symlink_metadata(&file).map_err(|_| {
@@ -60,7 +80,32 @@ pub fn content_file(path: &str) -> Result<PathBuf, Trouble> {
     Ok(file)
 }
 
-pub fn program(path: &str) -> Result<PathBuf, Trouble> {
+pub fn java(call: &Call, wanted: &str) -> Result<Value, Trouble> {
+    if wanted.contains(['/', '\\']) {
+        return Ok(json!(program(wanted)?));
+    }
+    let mut found = call.ask("javas", json!({}))?;
+    let all = list(&mut found, "javas");
+    let is_wanted = |java: &&Value| {
+        java["path"].is_string()
+            && (text(java, "name").eq_ignore_ascii_case(wanted)
+                || java["major"].as_u64() == wanted.parse().ok())
+    };
+    if let Some(java) = all.iter().find(is_wanted) {
+        return Ok(java["path"].clone());
+    }
+    let names: Vec<String> = all.iter().map(|java| quoted(text(java, "name"))).collect();
+    Err(Trouble::new(
+        "NOT_FOUND",
+        format!(
+            "There is no Java {} here. There are: {}. manage_instance do=install_java java_version=<number> gets another one.",
+            quoted(wanted),
+            names.join(", ")
+        ),
+    ))
+}
+
+fn program(path: &str) -> Result<PathBuf, Trouble> {
     let file = whole(path)?;
     if file.is_file() {
         Ok(file)
@@ -84,11 +129,7 @@ pub fn folder(path: &str) -> Result<PathBuf, Trouble> {
 pub fn pack_file(path: &str, name: &str, version: &str) -> Result<PathBuf, Trouble> {
     let mut file = whole(path)?;
     if file.is_dir() {
-        let name = format!("{name} {version}.{PACK_FILE}");
-        file.push(name.replace(
-            |one: char| NOT_IN_A_NAME.contains(&one) || one.is_control(),
-            "_",
-        ));
+        file.push(file_name(&format!("{name} {version}.{PACK_FILE}")));
     } else if !has_ending(&file, &[PACK_FILE]) {
         file.as_mut_os_string().push(format!(".{PACK_FILE}"));
     }
@@ -112,20 +153,22 @@ pub fn change(call: &Call, mut with: Value) -> Result<Option<Value>, Trouble> {
     }
     let mut folders = Vec::new();
     for one in &wanted {
-        let copy = keep(call, Path::new(text(one, "path")), &mut folders).map_err(|error| {
-            forget(&folders);
-            Trouble::new(
-                "REFUSED",
-                format!(
-                    "{} is not from Modrinth, and it could not be copied, so nothing was removed: {error}. Turn it off instead.",
-                    quoted(text(one, "file"))
-                ),
-            )
-        })?;
-        for wish in with["changes"].as_array_mut().into_iter().flatten() {
-            if wish["do"] == "remove" && wish["file"] == one["file"] {
-                wish["copy"] = json!(copy);
-            }
+        let known = folders.len();
+        let copy = keep(call, Path::new(text(one, "path")), &mut folders).unwrap_or_else(|_| {
+            forget(&folders.split_off(known));
+            String::new()
+        });
+        let Some(wishes) = with["changes"].as_array_mut() else {
+            continue;
+        };
+        let mut wished = wishes
+            .iter_mut()
+            .filter(|wish| wish["do"] == one["do"] && wish["file"] == one["file"])
+            .peekable();
+        if wished.peek().is_some() {
+            wished.for_each(|wish| wish["copy"] = json!(copy));
+        } else {
+            wishes.push(json!({"do": one["do"], "file": one["file"], "copy": copy}));
         }
     }
     let answer = call.ask_in_time("change", with);

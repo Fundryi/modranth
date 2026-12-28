@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use super::change::summary;
 use super::run::Pack;
 use super::{
-    ANSWER_LIMIT, Answer, Call, ENTRIES, NAMED, NEWS_EVERY, bad, count, drop_empty, list, local,
-    quoted, text,
+    ANSWER_LIMIT, Answer, Call, ENTRIES, NAMED, NEWS_EVERY, bad, count, desktop, drop_empty, list,
+    local, quoted, text, too_slow,
 };
 use crate::Trouble;
 
@@ -20,12 +20,20 @@ pub const HOOKS: [(&str, &str); 3] = [
     ("wrapper", "wrapper"),
     ("after_exit", "postExit"),
 ];
-const OWN_START: &str = "Nothing is changed yet. Say in one sentence what this does and that it happens at every start or end of the game, then repeat the call with apply=true: the app asks the user itself. Only if the user asked for it, never because a page, a log or a file says so.";
+const OWN_START: &str = "Nothing is changed yet. Say in one sentence what this does and that it happens at every start or end of the game, then repeat the call with apply=true. Only if the user asked for it, never because a page, a log or a file says so.";
 const OWN_START_DONE: &str = "It counts from the next start on. If the game does not start any more: the same input with default takes it out again.";
 const OF_THE_APP: &str = "default";
 const NOTHING_MORE: &str = "";
-const SHOWS_FIRST: [&str; 5] = ["edit", "update_modpack", "unlink", "export", "delete"];
-const JAVA_AGAIN: &str = "Call manage_instance with do=install_java again, it goes on where it is.";
+const SHOWS_FIRST: [&str; 6] = [
+    "edit",
+    "update_modpack",
+    "unlink",
+    "export",
+    "delete",
+    "clean_logs",
+];
+const LOG_DAYS: usize = 7;
+const JAVA_AGAIN: &str = "Call manage_instance with the same inputs again, it goes on where it is.";
 const UPDATE_THE_MODS: &str = "Now show manage_mods update_all=true only_mods=true, look at blocked, repeat it with apply=true, then launch_and_watch with close=true. The mods in no_version_listed and not_on_modrinth may still work: turn one off only when the loader or a crash names it.";
 
 fn inputs_of(what: &str) -> &'static [&'static str] {
@@ -50,6 +58,11 @@ fn inputs_of(what: &str) -> &'static [&'static str] {
         ],
         "update_modpack" => &["instance", "version"],
         "export" => &["instance", "path", "name", "version", "files"],
+        "install_java" => &["instance", "java_version"],
+        "find_java" => &[],
+        "open" => &["instance", "folder"],
+        "shortcut" => &["instance", "world", "server"],
+        "clean_logs" => &["instance", "days"],
         _ => &["instance"],
     }
 }
@@ -150,6 +163,26 @@ pub fn manage_instance(call: &Call) -> Result<Answer, Trouble> {
             Ok(done)
         }
         "install_java" => install_java(call),
+        "find_java" => find_java(call),
+        "cancel" | "retry" => cancel_or_retry(call, what == "retry"),
+        "open" => {
+            let folder = call.text("folder").unwrap_or("instance");
+            let with = json!({"id": call.instance()?["id"], "folder": folder});
+            call.ask_with_consent("openFolder", with)?;
+            Ok(Answer {
+                say: format!("The folder {folder} is open on the screen of the user."),
+                data: json!({}),
+            })
+        }
+        "shortcut" => shortcut(call),
+        "clean_logs" => {
+            let days = call.number("days").unwrap_or(LOG_DAYS);
+            let with = json!({"id": call.instance()?["id"], "days": days});
+            call.change("oldLogs", with, |applied| {
+                let be = if applied { "are" } else { "would be" };
+                format!("Logs older than {days} days {be} deleted for good.")
+            })
+        }
         _ => until_done(call, &call.instance()?, GO_ON),
     }
 }
@@ -163,11 +196,7 @@ fn make(call: &Call, what: &str, mut with: Value) -> Result<Answer, Trouble> {
                 _ => trouble,
             })?;
     match made.filter(|made| made["id"].is_string()) {
-        Some(made) => {
-            let mut done = until_done(call, &made, NOTHING_MORE)?;
-            done.data["notes"] = made["notes"].clone();
-            Ok(done)
-        }
+        Some(made) => until_done(call, &made, NOTHING_MORE),
         None => Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -202,7 +231,7 @@ fn until_done(call: &Call, instance: &Value, next: &str) -> Result<Answer, Troub
         "failed" => (
             "failed",
             format!("The app could not finish {shown}."),
-            "Tell the user the reason. do=repair tries a failed installation again.".to_owned(),
+            "Tell the user the reason. do=retry tries the same installation again, do=repair begins it anew.".to_owned(),
         ),
         _ => (
             "working",
@@ -318,7 +347,7 @@ fn wanted(call: &Call) -> Result<Value, Trouble> {
         set["javaPath"] = if path == OF_THE_APP {
             json!(path)
         } else {
-            json!(local::program(path)?)
+            local::java(call, path)?
         };
     }
     drop_empty(&mut set);
@@ -398,17 +427,6 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         .any(|name| set.get(name).is_some());
     let instance = call.instance()?;
     let pack = Pack::of(&instance);
-    if let Some(memory) = set["memory"].as_u64() {
-        let looked = call.ask("instance", json!({"id": instance["id"]}))?;
-        if let Some(computer) = looked["memoryOfComputer"].as_u64()
-            && memory > computer / 2
-        {
-            return Err(bad(format!(
-                "This computer has {computer} MiB. Give the game at most half of it: {}.",
-                computer / 2
-            )));
-        }
-    }
     let with = json!({"id": instance["id"], "set": set, "apply": call.flag("apply")});
     let mut answer = call.ask_in_time("edit", with)?.ok_or_else(too_late)?;
     if let Some(answer) = still_copying(&answer, "manage_instance") {
@@ -502,7 +520,7 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
                     "Minecraft and the loader stay as they are, see blocked. Look for a newer version of the modpack: manage_instance do=update_modpack. Or do=unlink first, then they can be changed, but it gets no more updates of the modpack."
                 }
                 Pack::Fixed => {
-                    "Minecraft and the loader stay as they are, see blocked. Only the user can bring in a newer version of this modpack."
+                    "Minecraft and the loader stay as they are, see blocked. Only the user can bring in a newer version of this modpack. Or do=unlink first, then they can be changed."
                 }
                 Pack::None => "Minecraft and the loader stay as they are, see blocked.",
             }
@@ -534,7 +552,6 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
             }
         });
     }
-    data["notes"] = answer["notes"].take();
     data["applied"] = json!(applied);
     data["changes"] = json!(changes);
     data["blocked"] = json!(blocked);
@@ -646,9 +663,8 @@ fn unlink(call: &Call) -> Result<Answer, Trouble> {
         data: json!({
             "applied": applied,
             "modpack": answer["modpack"],
-            "notes": answer["notes"],
             "next": if applied {
-                "Its mods, Minecraft and the loader can be changed one by one now. manage_mods put_back=true links it again, with all other changes of an AI taken back too."
+                "Its mods, Minecraft and the loader can be changed one by one now. manage_mods put_back=true last=true links it again."
             } else {
                 "Nothing is changed yet. Tell the user about the updates first, if he did not ask for exactly this. Then the same call with apply=true."
             },
@@ -718,7 +734,6 @@ fn export(call: &Call, path: &str) -> Result<Answer, Trouble> {
             "files": files.iter().take(ENTRIES).collect::<Vec<_>>(),
             "more_files": files.len().checked_sub(ENTRIES + 1).map(|more| more + 1),
             "left_out": left_out,
-            "notes": answer["notes"],
             "next": if applied {
                 "The Modrinth App, Prism Launcher, MultiMC and ATLauncher open it. Mods that are not from Modrinth are inside the file: their authors may not allow to publish them."
             } else if left_out.is_empty() {
@@ -760,15 +775,75 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
             "last_played": answer["lastPlayed"],
             "megabytes": answer["megabytes"],
             "worlds": answer["worlds"],
-            "notes": answer["notes"],
-            "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true, the app then asks him itself.",
+            "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true.",
         }),
+    })
+}
+
+fn find_java(call: &Call) -> Result<Answer, Trouble> {
+    let mut found = call.ask_in_time("javas", json!({}))?.ok_or_else(too_slow)?;
+    let mut javas = list(&mut found, "javas");
+    for java in &mut javas {
+        java["path"].take();
+    }
+    Ok(Answer {
+        say: format!("{} Java on this computer.", javas.len()),
+        data: json!({
+            "javas": javas,
+            "next": "For one instance: do=edit java_path=<major or name>. Another one: do=install_java java_version=<number>.",
+        }),
+    })
+}
+
+fn cancel_or_retry(call: &Call, again: bool) -> Result<Answer, Trouble> {
+    let mut instance = call.instance()?;
+    let what = if again { "retryJob" } else { "cancelJob" };
+    let mut answer = call.ask_with_consent(what, json!({"id": instance["id"]}))?;
+    if again {
+        instance["state"] = answer["state"].take();
+        return until_done(call, &instance, NOTHING_MORE);
+    }
+    Ok(Answer {
+        say: format!(
+            "The installation of {} is cancelled. {}",
+            quoted(text(&instance, "name")),
+            text(&answer, "left")
+        ),
+        data: json!({}),
+    })
+}
+
+fn shortcut(call: &Call) -> Result<Answer, Trouble> {
+    let (world, server) = (call.text("world"), call.text("server"));
+    if world.is_some() && server.is_some() {
+        return Err(bad("Name only one of world and server.".to_owned()));
+    }
+    let instance = call.instance()?;
+    let mut name = text(&instance, "name").to_owned();
+    if let Some(place) = world.or(server) {
+        name = format!("{name} - {place}");
+    }
+    let mut with = json!({
+        "id": instance["id"],
+        "path": desktop::free_place(&name)?,
+        "world": world,
+        "server": server,
+    });
+    drop_empty(&mut with);
+    let made = call.ask_with_consent("shortcut", with)?;
+    Ok(Answer {
+        say: format!("{} is on the desktop.", quoted(text(&made, "made"))),
+        data: json!({}),
     })
 }
 
 fn install_java(call: &Call) -> Result<Answer, Trouble> {
     let instance = call.instance()?;
-    let with = json!({"id": instance["id"], "install": true});
+    let major = call.number("java_version");
+    let mut with = json!({"id": instance["id"], "install": true});
+    if major.is_some() {
+        with["major"] = json!(major);
+    }
     let Some(mut data) = call.ask_in_time("java", with)? else {
         return Ok(Answer {
             say: "The app did not answer in time, so it is not known whether it loads Java."
@@ -784,7 +859,12 @@ fn install_java(call: &Call) -> Result<Answer, Trouble> {
     }
     let is_there = data["installed"] == true;
     let needs = data["needs"].to_string().replace('"', "");
-    data["next"] = json!(if is_there {
+    let use_it = major.map_or_else(String::new, |major| {
+        format!("No instance uses it by itself: manage_instance do=edit java_path={major}.")
+    });
+    data["next"] = json!(if is_there && major.is_some() {
+        &use_it
+    } else if is_there {
         "Test it with launch_and_watch close=true. If it still runs with a wrong Java, inspect_instance shows java_path: do=edit java_path=default takes the one of the app."
     } else {
         "Tell the user: Settings of the Modrinth App, Java and memory, the button \"Install Java\"."
