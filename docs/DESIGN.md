@@ -309,7 +309,7 @@ Not offered are personalized ads, because allowing them counts as a consent that
 
 `server-list.ts` changes the server list. The AI gets names only: saved addresses stay on the page, also in the answer to whether a server is online and in the errors. A shared list reaches all instances that share it, and the preview names them.
 
-`folders.ts` opens a folder on the screen and makes shortcuts. The path is built from the instance and a fixed list of names, never taken from the AI.
+`folders.ts` opens a folder on the screen and makes shortcuts. The path is built from the instance and a fixed list of names, never taken from the AI. On Linux the program then rewrites the start line of the new shortcut to the `modrinth://` link, opened with `xdg-open`, because the app's own line starts it without the hook.
 
 ### Collections and skins
 
