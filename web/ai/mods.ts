@@ -13,7 +13,7 @@ import { appTypeIn, comesWith, mainFile, makePlan, NO_ANSWER, readNames, readWis
 import { hiddenAlready } from './private.ts'
 import type { Version } from '../modules/shared/content.ts'
 import { fileOf, readInstance, readItems, type AppInstance, type Listed } from './instances.ts'
-import { canShareAgain, isNewToApp, leaveSharing, readPackIds, readSharing, removeEverywhere, shareAgain, sharesPacks, syncedOf } from './sharing.ts'
+import { canShareAgain, leaveSharing, readPackIds, readSharing, removeEverywhere, shareAgain, sharesPacks, syncedOf } from './sharing.ts'
 
 export interface Change {
   do: Do | 'edit'
@@ -41,6 +41,8 @@ export const show = ({ do: act, name, file, from, to, because, warnings }: Step)
 
 const withSharing = (entry: Entry, shared: Sharing): Entry => ({ ...entry, shared: { ...entry.shared, ...shared } })
 
+const withLast = (entries: Entry[], edit: (entry: Entry) => Entry) => entries.map((entry, i) => (i === entries.length - 1 ? edit(entry) : entry))
+
 export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact: boolean, args: Args, changeNote?: ChangeNote): Promise<Done> {
   const { id } = instance
   const made: Change[] = []
@@ -51,7 +53,6 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     const mods = items.map(asMod)
     const at = mods.findIndex((mod) => mod.file === target?.file)
     const expected = (entries: Entry[]) => expect(others.reduce((all, other) => expect(all, mods, null, other), adopt(entries, mods)), mods, mods[at] ?? null, next)
-    const withLast = (entries: Entry[], edit: (entry: Entry) => Entry) => entries.map((entry, i) => (i === entries.length - 1 ? edit(entry) : entry))
     let wanted = next
     let isSent = false
     const see = async () => {
@@ -90,16 +91,17 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
 
   const addAs = async (step: Step, items: Listed[], next: Mod, others: Mod[], work: (note: () => void) => Promise<unknown>) => {
     const isPack = [next, ...others].some(({ file }) => file?.startsWith('resourcepacks/') ?? step.place?.startsWith('resourcepacks/'))
-    const brought = isPack && (await isNewToApp(app, instance, next))
-    const before = isPack && step.onlyHere && (await sharesPacks(app, instance)) ? await readPackIds(app) : null
+    const before = isPack && (await sharesPacks(app, instance)) ? await readPackIds(app) : null
     await act(step, items, null, next, async (note) => {
       const path = await work(note)
       const seen = (await readItems(app, instance)).find((one) => (typeof path === 'string' ? fileOf(one.file_path) === fileOf(path) : isSame(asMod(one), next)))
       const pack = seen && syncedOf(seen)
-      if (pack && before) await leaveSharing(app, instance, seen, !before.has(pack.id), args)
+      const brought = !!pack && !!before && !before.has(pack.id)
+      if (brought && !step.onlyHere) changeEntries(app, instance, args, (entries) => withLast(entries, (entry) => (entry.was ? entry : withSharing(entry, { brought }))))
+      if (pack && before && step.onlyHere) await leaveSharing(app, instance, seen, brought, args)
       if (seen && step.lock) await freezeAgain(seen.file_path)
       return path
-    }, (entry) => (brought && !entry.was ? withSharing(entry, { brought }) : entry), others)
+    }, undefined, others)
   }
 
   const inPlace = async (project: string | null, work: () => Promise<string | null>): Promise<string | null> => {

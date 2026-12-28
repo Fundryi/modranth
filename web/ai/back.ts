@@ -169,6 +169,8 @@ const isUnpacked = (key: string) => key.startsWith(UNZIP) || key.startsWith(FOLD
 const isInSave = (key: string) => key.startsWith(DATA_PACK) || key.startsWith(PACK)
 const worldsIn = (steps: ValueStep[]): string[] => steps.flatMap(({ key }) => (isInSave(key) ? (worldOf(labelOf(key)) ?? []) : []))
 
+const kindsOfKey = (key: string): Kind[] => (isInSave(key) ? ['content', 'worlds'] : [kindOfKey(key)])
+
 function kindOfKey(key: string): Kind {
   if (key.startsWith(SETTING)) return kindOfKept(key)
   if (key.startsWith(SERVER)) return 'servers'
@@ -176,7 +178,7 @@ function kindOfKey(key: string): Kind {
   if (isUnpacked(key)) return 'unpack'
   if (isSetting(key)) return SETTING_KINDS[key]
   if (key === 'pack') return 'instance'
-  if (key.startsWith(WORLD) || isInSave(key)) return 'worlds'
+  if (key.startsWith(WORLD)) return 'worlds'
   return key.startsWith(FROZEN) ? 'content' : 'files'
 }
 
@@ -334,7 +336,7 @@ async function planBack(app: App, copies: Copies, instance: AppInstance): Promis
   }
   return {
     changes: [...search.steps, ...values.steps.filter(({ key }) => isVersion(key)).map(({ change }) => change), ...mods.steps.map(show), ...[...values.steps, ...options.steps].filter(({ key }) => !isVersion(key)).map(({ change }) => change)],
-    kinds: [...(search.steps.length || mods.steps.length ? ['content' as const] : []), ...[...values.steps, ...options.steps].flatMap(({ key }): Kind[] => (key.startsWith(UNZIP) && app.step === undefined ? [kindOfKey(key), 'files'] : [kindOfKey(key)]))],
+    kinds: [...(search.steps.length || mods.steps.length ? ['content' as const] : []), ...[...values.steps, ...options.steps].flatMap(({ key }): Kind[] => (key.startsWith(UNZIP) && app.step === undefined ? [...kindsOfKey(key), 'files'] : kindsOfKey(key)))],
     blocked: [...values.blocked, ...options.blocked, ...mods.blocked],
     users: [...values.users, ...options.users, ...mods.users],
     rest: options.blocked.length ? null : mods.rest,
@@ -410,7 +412,7 @@ async function goBack(app: App, copies: Copies, instance: AppInstance, asked: Ar
     const now = await readInstance(app, { id })
     const done: string[] = []
     const carry = async (step: ValueStep) => {
-      const why = whyNot(kindOfKey(step.key)) ?? (isInSave(step.key) ? noWorlds : null)
+      const why = kindsOfKey(step.key).map(whyNot).find((one) => one !== null) ?? (isInSave(step.key) ? noWorlds : null)
       if (why) return void blocked.push({ name: step.change.name, why })
       try {
         await ensureClosed(app, now)

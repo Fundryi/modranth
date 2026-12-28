@@ -123,6 +123,7 @@ const AI_READS = [
   'plugin:instance|instance_get_pack_export_candidates',
   'plugin:instance|instance_get_recommended_java_version',
   'plugin:instance|instance_get_synced_option_join_preview',
+  'plugin:instance|instance_get_pack_sync_preview',
   'plugin:instance|instance_get_synced_options_overview',
   'plugin:instance|instance_list',
   'plugin:instance|instance_list_groups',

@@ -402,7 +402,8 @@ export async function changeValue<T>(app: App, instance: Named, key: string, cur
   try {
     await work(() => void noted.push(noteValue(app, instance, key, current, next)))
   } catch (e) {
-    if (noted[0] && markOf(key, await look()) !== markOf(key, next)) noted[0].undo()
+    const seen = noted[0] && (await look().then((value) => markOf(key, value), () => null))
+    if (seen && seen !== markOf(key, next)) noted[0]?.undo()
     throw e
   }
   noted[0]?.settle(await look())

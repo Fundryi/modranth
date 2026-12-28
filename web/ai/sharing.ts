@@ -10,6 +10,12 @@ interface Synced {
   instance_ids?: string[]
 }
 
+interface Target {
+  instance_id: string
+  compatible: boolean
+  participating: boolean
+}
+
 type Seen = Pick<Listed, 'project' | 'hash'>
 
 const APP_SHARES_MS = 20 * 1000
@@ -73,8 +79,13 @@ export async function removeEverywhere(app: App, instance: AppInstance, item: Li
   }
 }
 
-export async function canShareAgain(app: App, instance: AppInstance, item: Listed, { here }: Sharing): Promise<boolean> {
-  return !here || !!item.project || !!syncedOf(item) || !(await isNewToApp(app, instance, { project: null, hash: item.hash ?? null }))
+export async function canShareAgain(app: App, instance: AppInstance, item: Listed, { here, with: others }: Sharing): Promise<boolean> {
+  return !here || !!others || !!syncedOf(item) || !(await isNewToApp(app, instance, { project: item.project?.id ?? null, hash: item.hash ?? null }))
+}
+
+async function readTargets(app: App, { id }: AppInstance, path: string): Promise<Set<string>> {
+  const { instances } = await app.call<{ instances: Target[] }>('sharePreview', { instanceId: id, projectPath: path })
+  return new Set(instances.filter(({ compatible, participating }) => compatible && participating).map((one) => one.instance_id))
 }
 
 export async function shareAgain(app: App, instance: AppInstance, item: Listed, was: Mod, { with: others = [], apart = [] }: Sharing, args: Args): Promise<string[]> {
@@ -124,10 +135,19 @@ export async function shareAgain(app: App, instance: AppInstance, item: Listed, 
       else if (locked && !there.locked) await app.change('freeze', { instanceId: id, projectPath: there.file_path, locked: true }, args)
     })
   }
+  const targets = apart.length ? await readTargets(app, instance, item.file_path) : new Set<string>()
   for (const { id, had } of apart) {
     await tryIn(id, async (other) => {
-      const there = await find(id)
-      if (!there || syncedOf(there)?.id !== pack.id) return
+      const isIn = (one: Listed | undefined) => !!one && syncedOf(one)?.id === pack.id
+      let there = await find(id)
+      const mayCome = () => targets.has(id) && !isIn(there) && (!there || there.hash === was.hash)
+      while (mayCome() && Date.now() < until) {
+        ensureInTime(args)
+        await sleep(app.win, LOOK_AGAIN_MS)
+        there = await find(id)
+      }
+      if (mayCome()) return void missing.push(`${quoted(other.name)}: it did not have this pack, and the app may still put it there. Call this again, then it is taken out.`)
+      if (!there || !isIn(there)) return
       if (had) await leaveSharing(app, other, there, false, args)
       else await app.change('remove', { instanceId: id, projectPath: there.file_path }, args)
     })

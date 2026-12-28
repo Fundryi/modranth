@@ -10,7 +10,7 @@ import { keepGoing, type Going } from './going.ts'
 import { ensureInTime, holdWhile } from './guards.ts'
 import { fileOf, type AppInstance, type Listed } from './instances.ts'
 import { sharedWith, syncedOf } from './sharing.ts'
-import { changeValue, mark, markBytes, markOf, stateOfValue, valuesOf, writeValues } from './kept.ts'
+import { changeValue, mark, markBytes, markOf, noteFor, stateOfValue, valuesOf, writeValues } from './kept.ts'
 import type { AppFile } from './logs.ts'
 import { MOST_PACK, packPath, readPackMark } from './packs.ts'
 import { readWorlds } from './worlds.ts'
@@ -255,50 +255,74 @@ export async function planPack(app: App, instance: AppInstance, wish: PackWish, 
 
 const holdOf = (file: string, { mark: seen }: Pick<PackState, 'mark'>) => `${KEPT}/${mark([file, seen])}`
 
-async function ensureFolder(app: App, id: string, path: string, args: Args, note: () => void): Promise<void> {
+async function ensureFolder(app: App, id: string, path: string, args: Args): Promise<void> {
   const parts = path.split('/')
   for (const [i, name] of parts.entries()) {
-    if (!(await hasFolder(app, id, parts.slice(0, i).join('/'), name))) await app.change('makeFolder', { instanceId: id, path: parts.slice(0, i + 1).join('/') }, args, note)
+    if (!(await hasFolder(app, id, parts.slice(0, i).join('/'), name))) await app.change('makeFolder', { instanceId: id, path: parts.slice(0, i + 1).join('/') }, args)
   }
+}
+
+async function findHeld(app: App, id: string, file: string, state: PackState): Promise<AppFile | null> {
+  const hold = holdOf(file, state)
+  if (!(await hasFolder(app, id, '', BACKUPS)) || !(await hasFolder(app, id, BACKUPS, KEPT.slice(BACKUPS.length + 1))) || !(await hasFolder(app, id, KEPT, hold.slice(KEPT.length + 1)))) return null
+  return (await list(app, id, hold))[0] ?? null
 }
 
 export async function changeDataPack(app: App, instance: AppInstance, file: string, next: PackState | null, args: Args, bytes?: Uint8Array): Promise<void> {
   const { id } = instance
   await takeOver(app, instance, file)
-  const now = await readDataPack(app, id, file)
-  await changeValue(app, instance, DATA_PACK + file, now, next, async (write) => {
-    let isNoted = false
-    const note = () => {
-      if (!isNoted) write()
-      isNoted = true
+  const look = () => readDataPack(app, id, file)
+  const now = await look()
+
+  const step = async (to: PackState | null, command: 'moveFile' | 'removeFile' | 'writeFile', sent: Record<string, unknown>, request: Args) =>
+    changeValue(app, instance, DATA_PACK + file, await look(), to, (note) => app.change(command, { instanceId: id, ...sent }, request, () => noteFor(args, note)), look)
+
+  const takeOut = async (state: PackState, request: Args) => {
+    const found = await findPack(app, id, file)
+    if (!found) return
+    const hold = holdOf(file, state)
+    await ensureFolder(app, id, hold, request)
+    if (await findHeld(app, id, file, state)) await step(null, 'removeFile', { path: found.path, recursive: found.isFolder }, request)
+    else await step(null, 'moveFile', { source: found.path, destination: `${hold}/${found.path.split('/').at(-1)}` }, request)
+  }
+
+  const bringBack = async (state: PackState, request: Args) => {
+    const held = await findHeld(app, id, file, state)
+    if (!held) throw new Refusal('REFUSED', `The old file of ${quoted(file)} is not there any more. It is in the backup of the world, in the folder ${BACKUPS}.`)
+    const source = `${holdOf(file, state)}/${held.name}`
+    const isFolder = held.type === 'directory'
+    const on = isFolder ? (await list(app, id, source)).some(({ name }) => name === META) : state.on
+    await ensureFolder(app, id, file.split('/').slice(0, -1).join('/'), request)
+    await step({ ...state, on }, 'moveFile', { source, destination: isFolder || on ? file : file + OFF }, request)
+  }
+
+  const turn = async (state: PackState, request: Args) => {
+    const found = await findPack(app, id, file)
+    if (!found || found.on === state.on) return
+    const place = found.isFolder ? `${found.path}/${META}` : file
+    await step(state, 'moveFile', { source: state.on ? place + OFF : place, destination: state.on ? place : place + OFF }, request)
+  }
+
+  const isOther = !!now && now.mark !== next?.mark
+  try {
+    if (isOther) await takeOut(now, args)
+    if (!next) return
+    if (bytes) await step(next, 'writeFile', { path: next.on ? file : file + OFF, bytes: Array.from(bytes), createOnly: true }, args)
+    else if (isOther || !now) await bringBack(next, args)
+    await turn(next, args)
+  } catch (e) {
+    if (!isOther || !next || (await look().catch(() => now)) !== null) throw e
+    try {
+      await bringBack(now, GOES_ON.world)
+      await turn(now, GOES_ON.world)
+    } catch {
+      const { code, message } = refusalOf(e)
+      throw new Refusal(code === 'LOST' ? 'NOT_READY' : code, `${message} The world is without the data pack ${quoted(file)} now. Its file is kept: with the game closed, manage_mods put_back=true last=true brings it back. Tell the user.`)
     }
-    let found = await findPack(app, id, file)
-    if (found && now && next?.mark !== now.mark) {
-      const hold = holdOf(file, now)
-      await ensureFolder(app, id, hold, args, note)
-      const name = found.path.split('/').at(-1) ?? ''
-      const isHeld = (await list(app, id, hold)).some((one) => fileOf(one.name) === found?.name)
-      if (isHeld) await app.change('removeFile', { instanceId: id, path: found.path, recursive: found.isFolder }, args, note)
-      else await app.change('moveFile', { instanceId: id, source: found.path, destination: `${hold}/${name}` }, args, note)
-      found = null
-    }
-    if (next && !found) {
-      if (bytes) await app.change('writeFile', { instanceId: id, path: next.on ? file : file + OFF, bytes: Array.from(bytes), createOnly: true }, args, note)
-      else {
-        const hold = holdOf(file, next)
-        const held = (await hasFolder(app, id, '', BACKUPS)) && (await hasFolder(app, id, BACKUPS, KEPT.slice(BACKUPS.length + 1))) && (await hasFolder(app, id, KEPT, hold.slice(KEPT.length + 1))) ? (await list(app, id, hold))[0] : undefined
-        if (!held) throw new Refusal('REFUSED', `The old file of ${quoted(file)} is not there any more. It is in the backup of the world, in the folder ${BACKUPS}.`)
-        const folder = file.split('/').slice(0, -1).join('/')
-        await ensureFolder(app, id, folder, args, note)
-        await app.change('moveFile', { instanceId: id, source: `${hold}/${held.name}`, destination: `${folder}/${held.name}` }, args, note)
-      }
-      found = await findPack(app, id, file)
-    }
-    if (next && found && found.on !== next.on) {
-      const [source, destination] = found.isFolder ? [`${found.path}/${META}`, `${found.path}/${META}`] : [file, file]
-      await app.change('moveFile', { instanceId: id, source: next.on ? source + OFF : source, destination: next.on ? destination : destination + OFF }, args, note)
-    }
-  }, () => readDataPack(app, id, file)).finally(() => showFiles(app, id))
+    throw e
+  } finally {
+    showFiles(app, id)
+  }
 }
 
 async function takeOver(app: App, instance: AppInstance, file: string): Promise<void> {

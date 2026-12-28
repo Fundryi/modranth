@@ -99,6 +99,7 @@ export const COMMANDS = {
   logFiles: 'plugin:logs|logs_get_logs',
   deleteLog: 'plugin:logs|logs_delete_logs_by_filename',
   sharedPacks: 'plugin:instance|instance_list_synced_packs',
+  sharePreview: 'plugin:instance|instance_get_pack_sync_preview',
   sharePack: 'plugin:instance|instance_sync_pack',
   unsharePack: 'plugin:instance|instance_desync_pack',
   removeShared: 'plugin:instance|instance_remove_synced_pack',
