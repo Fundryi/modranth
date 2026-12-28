@@ -34,7 +34,7 @@ const REPAIRED = 'The paths in this command were put in quotes, because the app 
 const NOTES: Record<HookKey, string> = {
   preLaunch: 'The game waits until this command is done, at every start. If it ends with anything but 0, the game does not start.',
   wrapper: 'The game is started through this program every time. Without the program, or if it fails, the game does not start.',
-  postExit: 'It runs only after the game was closed normally, not after a crash, and nobody sees if it fails.',
+  postExit: 'It runs only when the user closes the game himself: not after a crash, and often not when an AI closes the game. Nobody sees if it fails.',
 }
 const ROBOCOPY = 'robocopy ends with 1 when it has copied something, and that stops the start of the game. Let the user put it into a .cmd file that ends with "exit /b 0", and start that.'
 

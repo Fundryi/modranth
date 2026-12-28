@@ -626,7 +626,7 @@ export function settingHands(app: App): Record<string, Hand> {
         const isSame = mark(now) === mark(raw)
         const all = isSame ? ['It is set like this already.'] : notes
         const shown = async (one: unknown) => (setting.id === 'groups' ? plain((one as string[]).filter((group) => group.startsWith('new:')).map((group) => group.slice(4)).concat(await setting.show((one as string[]).filter((group) => !group.startsWith('new:')), place)).filter((name) => name !== NONE).join(', ')) : setting.show(one, place))
-        const answer = { applied, name: setting.name, was: await shown(now), now: await shown(raw), ...(all.length && { notes: all }) }
+        const answer = { applied, name: setting.name, was: await shown(now), now: await shown(raw), ...(isSame && { already: true }), ...(all.length && { notes: all }) }
         return setting.isPrivate ? hiddenAlready(answer, 'was', 'now') : answer
       }
       const queue = id ?? APP_ENTRY.id

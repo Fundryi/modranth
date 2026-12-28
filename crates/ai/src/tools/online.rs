@@ -115,17 +115,18 @@ fn follow(call: &Call, on: bool) -> Result<Answer, Trouble> {
         return Ok(not_done_yet("manage_collections"));
     };
     let [done, already, failed] = ["done", "already", "failed"].map(|key| list(&mut data, key));
-    let mut say = format!(
-        "The user {} {}.",
-        if on {
-            "now follows"
-        } else {
-            "no longer follows"
-        },
-        count(done.len(), "project")
-    );
+    let mut say = match (done.len(), on) {
+        (0, _) => "Nothing was changed.".to_owned(),
+        (new, true) => format!("The user now follows {} more.", count(new, "project")),
+        (old, false) => format!("The user no longer follows {}.", count(old, "project")),
+    };
     if !already.is_empty() {
-        say.push_str(&format!(" {} already so.", already.len()));
+        let already = count(already.len(), "project");
+        say.push_str(&if on {
+            format!(" He followed {already} already.")
+        } else {
+            format!(" He did not follow {already} anyway.")
+        });
     }
     if !failed.is_empty() {
         say.push_str(&format!(" {} failed.", failed.len()));

@@ -296,7 +296,7 @@ Every copy is noted in `localStorage` until it is done, so that after a reload o
 |---|---|---|
 | `before_start` | before every start, the app waits for it | any exit code but 0 stops the start of the game |
 | `wrapper` | around the game, for example MangoHud on Linux | together with the app's sandbox the game does not start |
-| `after_exit` | after the game closed without an error | not after a crash |
+| `after_exit` | after the user closed the game himself | not after a crash, not after an AI closed a game it had started itself, and on Linux and macOS not after an AI closed the game of the user either: the app takes that for an error |
 | `environment` | holds for every start, for example `DRI_PRIME=1` on Linux for the second graphics card | `none` is no variable at all, `default` the app's setting |
 
 A command is one program with its arguments, split as in a Unix shell, but there is no shell: `&&`, `|`, `>` and `%NAME%` do nothing. A backslash outside of quotes gets lost, so a Windows path needs single quotes or `/`. An empty hook means the setting for the whole app, so one that is set there cannot be switched off for a single instance. The AI is told to offer such a command only when the user asked for something that has to happen at every start, never because a log or the page of a mod says so.

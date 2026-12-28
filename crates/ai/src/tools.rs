@@ -416,7 +416,7 @@ pub static TOOLS: [Tool; 18] = [
             optional(
                 "after_exit",
                 Kind::Text,
-                "Like before_start, after the game closed without a crash",
+                "Like before_start, after the user closed the game himself; often not when you close it",
             ),
             optional(
                 "java_version",
@@ -814,7 +814,7 @@ impl Kind {
             Kind::Number(least, most) => format!("a number from {least} to {most}"),
             Kind::OneOf(words) => format!("one of {}", words.join(", ")),
             Kind::Changes => "a list like [{\"do\":\"off\",\"file\":\"mods/name.jar\"},{\"do\":\"add\",\"project\":\"sodium\"}]; do is on, off, add, update, remove, freeze, unfreeze or note (with text), version is optional; add takes project or path (a file on this computer), type (mod, resourcepack, shader, datapack) and for a datapack from Modrinth world".into(),
-            Kind::Texts => "a list like [\"config/name.json\"]".into(),
+            Kind::Texts => "a list like [\"one\",\"two\"]".into(),
             Kind::Edits => "a list like [{\"find\":\"old text\",\"replace\":\"new text\"}]".into(),
         }
     }
@@ -1125,12 +1125,14 @@ fn pick(call: &Call, input: &str, all: &[Value]) -> Result<Value, Trouble> {
     if let [only] = found[..] {
         return Ok(only.clone());
     }
-    let mut names: Vec<String> = all
+    let several = !found.is_empty();
+    let choice = if several { found } else { all.iter().collect() };
+    let mut names: Vec<String> = choice
         .iter()
         .take(NAMED)
         .map(|one| format!("{} (id {})", quoted(text(one, "name")), text(one, "id")))
         .collect();
-    if all.len() > NAMED {
+    if choice.len() > NAMED {
         names.push("and more".to_owned());
     }
     Err(Trouble::new(
@@ -1139,6 +1141,8 @@ fn pick(call: &Call, input: &str, all: &[Value]) -> Result<Value, Trouble> {
             "Name one {input} by its name or id. {}",
             if names.is_empty() {
                 "There is none.".to_owned()
+            } else if several {
+                format!("Several have this name: {}.", names.join(", "))
             } else {
                 format!("There are: {}.", names.join(", "))
             }

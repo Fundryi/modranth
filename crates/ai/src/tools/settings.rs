@@ -52,7 +52,13 @@ pub fn manage_settings(call: &Call) -> Result<Answer, Trouble> {
         let be = if applied { "is" } else { "would be" };
         format!("The setting {} {be} changed {place}.", quoted(setting))
     })?;
-    if answer.data["applied"] == true {
+    if answer.data["already"] == true {
+        answer.say = format!(
+            "The setting {} is like this already {place}, so nothing changes.",
+            quoted(setting)
+        );
+        answer.data["next"] = Value::Null;
+    } else if answer.data["applied"] == true {
         answer.data["next"] = json!(WAY_BACK);
     }
     Ok(answer)
