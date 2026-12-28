@@ -4,6 +4,8 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.8.1
 
+Released: 2026-12-28
+
 ### New
 
 - **You choose what an AI may do.** The settings of the MCP server list 25 things, from "Mods and packs" to "Delete an instance". Set each to "Always allow", "Ask" or "Never". It counts for all your instances.
