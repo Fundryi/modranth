@@ -323,7 +323,11 @@ pub static TOOLS: [Tool; 18] = [
                 "Delete a damaged file; most mods make a new one",
             ),
             optional("rename", Kind::Text, "New path in the same instance"),
-            optional("make_folder", Kind::Flag, "file is the new folder"),
+            optional(
+                "make_folder",
+                Kind::Flag,
+                "file is the new folder, made at once",
+            ),
             optional(
                 "unzip",
                 Kind::Text,

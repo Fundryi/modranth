@@ -95,7 +95,7 @@ If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-mo
    modranth ai diagnose_crash instance="My instance"
    ```
 
-3. Try changes in an instance you can lose. `manage_mods`, `config_files`, and `edit` and `update_modpack` of `manage_instance` only say what they would do until you add `apply=true`. Everything else in `manage_instance` happens at once, after the question in the app.
+3. Try changes in an instance you can lose. Most changes only say what they would do until you add `apply=true`. The description of `apply` in `modranth ai <tool> --help` names what waits for it. Everything else happens at once, after the question in the app.
 
 If you changed `web/ai`, build and copy the script [as for a feature](#change-a-feature). If you changed `crates/ai`, write `cargo run -p modranth-cli -- ai` instead of `modranth ai`.
 
