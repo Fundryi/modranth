@@ -4,7 +4,7 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.7.0
 
-Released: 2026-12-27
+Released: 2026-12-28
 
 ### New
 
