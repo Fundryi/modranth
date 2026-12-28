@@ -1,6 +1,6 @@
 import { quoted, Refusal, type Args, type AskUser, type Once } from './api.ts'
 import { ensureInTime } from './guards.ts'
-import { ALL_KINDS, isOffAtFirst, kindOf, nameOfKind, type Kind } from './kinds.ts'
+import { ALL_KINDS, isEveryday, isOffAtFirst, kindOf, nameOfKind, type Kind } from './kinds.ts'
 import type { May } from './may.ts'
 
 export interface About {
@@ -128,7 +128,7 @@ export function createConsent(ask: AskUser, may: May): Consent {
     },
     follow() {
       const now = askingNow()
-      if (now.some((kind) => !askedBefore.includes(kind))) allowed.clear()
+      if (now.some((kind) => isEveryday(kind) && !askedBefore.includes(kind))) allowed.clear()
       askedBefore = now
       for (const kind of ALL_KINDS) if (may.of(kind) === 'always') lastAlways.set(kind, Date.now())
       ask.follow()
