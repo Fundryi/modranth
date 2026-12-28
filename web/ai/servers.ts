@@ -65,8 +65,6 @@ export function joinedIn(text: string): string[] {
   return [...new Set([...[...text.matchAll(JOINED)].map(([, host = '']) => host), ...named])]
 }
 
-export const withoutJoined = (text: string, whole: string): string => joinedIn(whole).reduce(withoutServer, text)
-
 export function withoutServers(text: string, { hosts, isComplete }: Servers): string {
   const hide = (all: string, before: string, host: string) => (isHost(host) && (before.endsWith('@') || host.includes('.')) ? before + ADDRESS : all)
   const out = [...new Set(hosts)].sort((a, b) => b.length - a.length).reduce(withoutServer, text).replace(IN_FIELD, hide)

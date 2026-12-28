@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { jsonError } from '../../ai/json.ts'
 import { hideInLines, hideSecrets } from '../../ai/secrets.ts'
-import { joinedIn, withoutJoined, withoutServers } from '../../ai/servers.ts'
+import { joinedIn, withoutServers } from '../../ai/servers.ts'
 import { tomlError } from '../../ai/toml.ts'
 
 const HIDDEN = '{REDACTED}'
@@ -91,5 +91,5 @@ test('the address of a server the user joined is out of every line of the log', 
   const code = 'Realms server: java.lang.RuntimeException: x\nMinecraftServer: org.demo.mixin.core.ServerMixin\nMain.java:1234 net.demo:lib:0.16.9'
   assert.equal(withoutServers(code, { hosts: joinedIn(code), isComplete: true }), code)
   assert.equal(withoutServers('host = "dev.demo.example"\nserver=smp.demo.rocks', { hosts: [], isComplete: true }), 'host = "{SERVER_ADDRESS}"\nserver={SERVER_ADDRESS}')
-  assert.equal(withoutJoined(log, log), '[Render thread/INFO]: Connecting to {SERVER_ADDRESS}., 25565\nUnknownHostException: {SERVER_ADDRESS} (example.network stays)\n[INFO]: Connecting to localhost, 1234')
+  assert.equal(withoutServers(log, { hosts: joinedIn(log), isComplete: true }), '[Render thread/INFO]: Connecting to {SERVER_ADDRESS}., 25565\nUnknownHostException: {SERVER_ADDRESS} (example.network stays)\n[INFO]: Connecting to localhost, 1234')
 })

@@ -563,7 +563,6 @@ html:not(.js) .ai-again,html:not(.js) .m-again{display:none}
 @media (max-width:699px){
   .band.ai{padding:236px 0 72px}
   .ai-points{grid-template-columns:minmax(0,1fr)}
-  .ai-points li{padding:9px 0 10px}
   .ai-play{grid-template-columns:minmax(0,1fr);gap:10px}
   .ai-type{display:none}
   .ai-app{--x:66;--w:384;aspect-ratio:384/470}

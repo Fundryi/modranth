@@ -366,7 +366,7 @@ void main(){
     let targets = null
     let flip = 0
     let freshFrom = 0, freshTo = 0
-    let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = 40, lastScroll = -1, settle = 0
+    let frame = 0, raf = 0, lastDraw = -1e9, lastTick = 0, clock = 40, lastScroll = -1
     let dirtyLayout = true, dirtyMask = true, stillLeft = 0, moving = false
     let theme = 'none'
     let lookAt = 1
