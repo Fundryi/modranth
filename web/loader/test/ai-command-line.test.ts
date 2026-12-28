@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readCommand, splitLine } from '../../ai/command-line.ts'
 
-const FOLDER = "C:\\Users\\Alex\\My pack's"
+const FOLDER = "C:\\Users\\you\\My pack's"
 const windows = { isWindows: true, known: { INST_NAME: "My pack's", INST_DIR: FOLDER } }
-const linux = { isWindows: false, known: { INST_NAME: 'My pack', INST_DIR: '/home/alex/My pack' } }
+const linux = { isWindows: false, known: { INST_NAME: 'My pack', INST_DIR: '/home/you/My pack' } }
 const values = (line: string) => splitLine(line)?.map(({ value }) => value) ?? null
 
 test('a command is split like the shlex crate of the app does it', () => {
