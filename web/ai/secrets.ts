@@ -96,6 +96,8 @@ export function levelOf(name: string): Level {
   return level
 }
 
+export const isSecretName = (name: string): boolean => levelOf(name) > WEAK
+
 function isSecret(value: string, level: Level, isBare: boolean): boolean {
   const start = value.slice(0, LONGEST_VALUE)
   const own = (start.includes('{') ? start.replace(ALL_REPLACED, '') : start).trim()

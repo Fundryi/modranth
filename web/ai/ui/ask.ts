@@ -44,6 +44,8 @@ const ONCE: Record<Once['action'], (name: string) => [title: string, text: strin
   signOutModrinth: (name) => [strings.signOutModrinth({ name }), strings.signOutModrinthText],
   closeGame: (name) => [strings.closeGame({ name }), strings.closeGameText],
   java: (name) => [strings.java({ name }), strings.javaText],
+  hooks: (name) => [strings.hooks({ name }), strings.hooksText],
+  environment: (name) => [strings.environment({ name }), strings.environmentText],
   addFile: (name) => [strings.addFile({ name }), strings.addFileText],
 }
 
@@ -54,7 +56,8 @@ function wordsOf(about: Parameters<AskUser>[0]): Words {
   if (about === 'new') return { title: strings.questionNew, text: strings.questionNewText, ...always }
   if (about === 'modranth') return { title: strings.questionModranth, text: strings.questionModranthText, ...always }
   if (!about.once) return { title: strings.question({ name: about.name }), text: strings.questionText, ...always }
-  const [title, text] = ONCE[about.once.action](visible(about.name))
+  const [title, own] = ONCE[about.once.action](visible(about.name))
+  const text = [own, ...(about.once.also ?? []).map((action) => ONCE[action](about.name)[1])].join(' ')
   return { title, text: about.once.isExpired ? `${text} ${strings.switchModrinthExpired}` : text, allow: strings.allowOnce, lines: (about.once.lines ?? []).map(visible) }
 }
 

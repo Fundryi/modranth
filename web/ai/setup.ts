@@ -1,6 +1,6 @@
 import { fittingVersions } from '../modules/shared/add.ts'
 import { loadVersions, type Version } from '../modules/shared/content.ts'
-import { quoted, Refusal, type Args, type Hand } from './api.ts'
+import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { ensureNoSearch, ensureNotSearching } from './bisect.ts'
 import { refusalOf } from './commands.ts'
@@ -12,6 +12,7 @@ import { ensureIdle, ensureInTime, STOPS } from './guards.ts'
 import { isLocked, nameOf, packVersion, readInstance, readItems, readPack, type AppInstance, type Listed } from './instances.ts'
 import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, type Job, type JobState } from './jobs.ts'
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
+import { HOOKS, isSameLaunch, isVariables, LAUNCH_SETTINGS, launchLines, launchNotes, launchOf, launchPatch, placeholder, readHook, readVariables, showLaunch, type LaunchKey, type LaunchSettings, type Variable } from './launch.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { showArgs } from './private.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
@@ -25,7 +26,7 @@ interface GameVersion {
   loaderVersion: string | null
 }
 
-export interface Settings {
+export interface Settings extends LaunchSettings {
   name: string
   memory: number | null
   version: GameVersion
@@ -34,7 +35,7 @@ export interface Settings {
   link: AppInstance['link']
 }
 
-type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string; javaPath: string; javaArgs: string }>
+type Wanted = Partial<Pick<Settings, 'name' | 'memory'> & GameVersion & { pack: string; javaPath: string; javaArgs: string; environment: Variable[] | 'default'; preLaunch: string; wrapper: string; postExit: string }>
 
 interface Java {
   parsed_version: number
@@ -42,8 +43,9 @@ interface Java {
   path: string
 }
 
-const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack', 'javaPath', 'javaArgs']
+const SETTINGS = ['name', 'memory', 'minecraft', 'loader', 'loaderVersion', 'pack', 'javaPath', 'javaArgs', ...LAUNCH_SETTINGS]
 const JAVA_SETTINGS = ['javaPath', 'javaArgs']
+const ASKED_ALWAYS: string[] = [...JAVA_SETTINGS, ...LAUNCH_SETTINGS]
 const OF_THE_APP = 'default'
 const NO_ARGS = 'none'
 const VERSION_SETTINGS = ['minecraft', 'loader', 'loaderVersion']
@@ -65,23 +67,30 @@ export const settingsOf = (instance: AppInstance): Settings => ({
   javaPath: instance.java_path || null,
   javaArgs: instance.extra_launch_args ?? null,
   link: instance.link ?? null,
+  ...launchOf(instance),
 })
 
 export const argsText = (args: string[] | null): string => (args ? args.join(' ') || NO_ARGS : OF_THE_APP)
 
-const PATCHES: { [K in keyof Settings]: (value: Settings[K]) => Record<string, unknown> } = {
+const PATCHES: { [K in keyof Settings]: (value: Settings[K], instance: AppInstance) => Record<string, unknown> } = {
   name: (name) => ({ name }),
   memory: (memory) => ({ memory: memory === null ? null : { maximum: memory } }),
   version: ({ minecraft, loader, loaderVersion }) => ({ game_version: minecraft, loader, loader_version: loaderVersion }),
   javaPath: (path) => ({ java_path: path }),
   javaArgs: (args) => ({ extra_launch_args: args }),
   link: (link) => ({ link }),
+  environment: (value, instance) => launchPatch('environment', value, instance),
+  preLaunch: (value, instance) => launchPatch('preLaunch', value, instance),
+  wrapper: (value, instance) => launchPatch('wrapper', value, instance),
+  postExit: (value, instance) => launchPatch('postExit', value, instance),
 }
 
 export async function changeSetting<K extends keyof Settings>(app: App, instance: AppInstance, key: K, value: Settings[K], args: Args): Promise<void> {
-  const look = async () => settingsOf(await readInstance(app, { id: instance.id }))[key]
-  const now = await look()
-  await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, now, value, (note) => app.change('edit', { instanceId: instance.id, editInstance: PATCHES[key](value) }, args, note), look)
+  const read = () => readInstance(app, { id: instance.id })
+  const look = async () => settingsOf(await read())[key]
+  const fresh = await read()
+  const now = settingsOf(fresh)[key]
+  await changeValue(app, key === 'name' ? { ...instance, name: String(value) } : instance, key, now, value, (note) => app.change('edit', { instanceId: instance.id, editInstance: PATCHES[key](value, fresh) }, args, note), look)
   if (key === 'link') for (const shown of [['linkedModpackInfo', instance.id], ['instances', 'content', instance.id], ['linkedModpackContent', instance.id]]) app.api().refreshQuery(shown)
 }
 
@@ -99,7 +108,7 @@ export async function setVersion(app: App, instance: AppInstance, version: GameV
     return note()
   }
   try {
-    await app.change('edit', { instanceId: instance.id, editInstance: PATCHES.version(version) }, args, note)
+    await app.change('edit', { instanceId: instance.id, editInstance: PATCHES.version(version, instance) }, args, note)
   } catch (e) {
     if (undo && mark(await look()) === mark(now)) (undo as () => void)()
     throw e
@@ -171,9 +180,11 @@ function readSet(value: unknown): Wanted {
   const other = Object.keys(set).find((key) => !SETTINGS.includes(key))
   if (other) throw new Refusal('REFUSED', `"${other}" cannot be changed by an AI, only ${SETTINGS.join(', ')}.`)
   for (const key of [...VERSION_SETTINGS, 'pack']) if (key in set) textOf(set, key)
-  if ('pack' in set && [...VERSION_SETTINGS, ...JAVA_SETTINGS].some((key) => key in set)) throw new Refusal('BAD_REQUEST', 'A new version of the modpack is a change of its own, so name only "pack".')
+  if ('pack' in set && [...VERSION_SETTINGS, ...ASKED_ALWAYS].some((key) => key in set)) throw new Refusal('BAD_REQUEST', 'A new version of the modpack is a change of its own, so name only "pack".')
   if ('javaPath' in set) textOf(set, 'javaPath')
   if ('javaArgs' in set && typeof set.javaArgs !== 'string') throw new Refusal('BAD_REQUEST', '"javaArgs" is a text.')
+  for (const key of HOOKS) if (key in set) textOf(set, key)
+  if ('environment' in set && !isVariables(set.environment)) throw new Refusal('BAD_REQUEST', '"environment" is a list of [name, value], or "default".')
   if ('memory' in set && !Number.isSafeInteger(set.memory)) throw new Refusal('BAD_REQUEST', '"memory" is a whole number of MiB.')
   return { ...set, ...('name' in set && { name: readName(set.name) }) }
 }
@@ -223,8 +234,6 @@ async function readMost(app: App): Promise<{ most: number; why: string }> {
   return { most: MOST_UNKNOWN, why: `The app could not say how much memory this computer has, so it has to be between ${LEAST_MEMORY} and ${MOST_UNKNOWN} MiB.` }
 }
 
-const placeholder = (text: string) => new Refusal('REFUSED', `${quoted(text)} stands for something private that was replaced before you saw it, and it does not fit to what is there now. Only the user can write it, in the settings of the instance, under Java and memory.`)
-
 function readJavaPath(app: App, wanted: string): string | null {
   if (wanted === OF_THE_APP) return null
   if (REPLACED.test(wanted)) throw placeholder(wanted)
@@ -249,6 +258,15 @@ const javaLines = ({ javaPath, javaArgs }: Partial<Settings>): string[] => [
   ...(javaPath !== undefined ? [strings.javaPath({ value: javaPath ?? strings.javaDefault })] : []),
   ...(javaArgs !== undefined ? [strings.javaArgs({ value: javaArgs ? javaArgs.join(' ') || strings.javaNone : strings.javaDefault })] : []),
 ]
+
+const ownLines = (next: Partial<Settings>, instance: AppInstance): string[] => [...launchLines(next, launchOf(instance)), ...javaLines(next)]
+
+function ownQuestion(next: Partial<Settings>, instance: AppInstance): Once | null {
+  const has = (keys: string[]) => keys.some((key) => key in next)
+  const all: Once['action'][] = [...(has(HOOKS) ? ['hooks' as const] : []), ...(has(['environment']) ? ['environment' as const] : []), ...(has(JAVA_SETTINGS) ? ['java' as const] : [])]
+  const [action, ...also] = all
+  return action ? { action, also, target: instance.id, name: instance.name, lines: ownLines(next, instance) } : null
+}
 
 async function ensureJava(app: App, path: string): Promise<void> {
   const java = await app.call<Java | null>('readJava', { path }).catch((e) => {
@@ -280,7 +298,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
       changes.push({ what: 'memory', from, to: wanted.memory })
     }
   }
-  const planJava = async (key: 'javaPath' | 'javaArgs', work: () => Promise<void>) => {
+  const planOwn = async (key: 'javaPath' | 'javaArgs' | LaunchKey, work: () => Promise<void>) => {
     try {
       await work()
     } catch (e) {
@@ -291,7 +309,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
   }
   const { javaPath, javaArgs } = wanted
   if (javaPath !== undefined) {
-    await planJava('javaPath', async () => {
+    await planOwn('javaPath', async () => {
       const path = readJavaPath(app, javaPath)
       if (path === now.javaPath) return
       next.javaPath = path
@@ -299,7 +317,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
     })
   }
   if (javaArgs !== undefined) {
-    await planJava('javaArgs', async () => {
+    await planOwn('javaArgs', async () => {
       const args = await readJavaArgs(app, instance, javaArgs, now.javaArgs)
       if (mark(args) === mark(now.javaArgs)) return
       next.javaArgs = args
@@ -307,6 +325,32 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
       changes.push({ what: 'javaArgs', from: await show(now.javaArgs), to: await show(args) })
     })
   }
+  const launch: Partial<LaunchSettings> = {}
+  const repaired: string[] = []
+  const addLaunch = async (key: LaunchKey) => {
+    const value = launch[key]
+    if (value === undefined || isSameLaunch(value, now[key])) return void delete launch[key]
+    changes.push({ what: key, from: await showLaunch(app, instance.id, now[key]), to: await showLaunch(app, instance.id, value) })
+  }
+  const { environment } = wanted
+  if (environment !== undefined) {
+    await planOwn('environment', async () => {
+      launch.environment = await readVariables(app, instance, environment, now.environment)
+      await addLaunch('environment')
+    })
+  }
+  for (const key of HOOKS) {
+    const command = wanted[key]
+    if (command === undefined) continue
+    await planOwn(key, async () => {
+      const { value, isRepaired } = await readHook(app, instance, command, now[key])
+      launch[key] = value
+      if (isRepaired) repaired.push(key)
+      await addLaunch(key)
+    })
+  }
+  Object.assign(next, launch)
+  const notes = await launchNotes(app, instance, launch, repaired)
   if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion) {
     try {
       if (instance.shared_instance?.role === 'member') throw new Refusal('REFUSED', SHARED)
@@ -331,7 +375,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
       changes.push({ what: 'pack', from: found.from, to: found.to, version: found.id })
     }
   }
-  return { next, pack, changes, blocked, ...(mods && { mods }) }
+  return { next, pack, changes, blocked, ...(notes.length && { notes }), ...(mods && { mods }) }
 }
 
 export function setupHands(app: App, copies: Copies): Record<string, Hand> {
@@ -466,13 +510,13 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         }
       })
       if (args.apply !== true || !plan.changes.length) return { ...plan, applied: false, state: 'ready', ...(shared.length && { shared }) }
-      if (plan.changes.some(({ what }) => !JAVA_SETTINGS.includes(what))) await app.consent.allow(instance, args)
-      const lines = javaLines(planned)
-      if (lines.length) await app.consent.allowOnce({ action: 'java', target: id, name: instance.name, lines }, args)
+      if (plan.changes.some(({ what }) => !ASKED_ALWAYS.includes(what))) await app.consent.allow(instance, args)
+      const question = ownQuestion(planned, instance)
+      if (question) await app.consent.allowOnce(question, args)
       return withCopy(id, args, async (isMade) => {
         ensureInTime(args)
-        const { instance: now, next, pack, changes, blocked, mods } = await look()
-        if (javaLines(next).some((line) => !lines.includes(line))) throw new Refusal('NOT_READY', 'The start arguments were changed just now, so nothing was changed. Try again.')
+        const { instance: now, next, pack, changes, blocked, mods, notes } = await look()
+        if (ownLines(next, now).some((line) => !question?.lines?.includes(line))) throw new Refusal('NOT_READY', 'The settings for the start were changed just now, so nothing was changed. Try again.')
         const copy = pack ? await copies.saveBefore(now, args, isMade) : null
         if (copy && !copy.isDone) return null
         const made = new Set<string>()
@@ -493,6 +537,10 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
           })
         }
         if (javaArgs !== undefined) await carry('javaArgs', ['javaArgs'], () => changeSetting(app, now, 'javaArgs', javaArgs, args))
+        for (const key of LAUNCH_SETTINGS) {
+          const value = next[key]
+          if (value !== undefined) await carry(key, [key], () => changeSetting(app, now, key, value, args))
+        }
         if (memory !== undefined) await carry('memory', ['memory'], () => changeSetting(app, now, 'memory', memory, args))
         if (name !== undefined) await carry('name', ['name'], () => changeSetting(app, now, 'name', name, args))
         if (version) {
@@ -509,7 +557,7 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
             state = stateOf(await changePack(app, { ...now, name: made.has('name') && name ? name : now.name }, pack, args)).state
           })
         }
-        return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(mods && { mods }), applied: made.size > 0, state, ...(copy && { copy: copy.name, shared }) }
+        return { changes: changes.filter(({ what }) => made.has(what)), blocked, ...(notes && { notes }), ...(mods && { mods }), applied: made.size > 0, state, ...(copy && { copy: copy.name, shared }) }
       })
     },
     async unlink(args) {
