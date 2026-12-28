@@ -1,7 +1,7 @@
 import { quoted, type Args } from './api.ts'
 import { sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { ensureInTime, sharesWithOthers } from './guards.ts'
+import { ensureClosed, ensureInTime, sharesWithOthers } from './guards.ts'
 import { fileOf, readInstance, type AppInstance, type Listed } from './instances.ts'
 import type { Mod, Sharing } from './kept.ts'
 
@@ -73,8 +73,10 @@ export async function readSharing(app: App, instance: AppInstance, item: Listed)
 
 export async function removeEverywhere(app: App, instance: AppInstance, item: Listed, args: Args, note: () => void): Promise<void> {
   const packId = syncedOf(item)?.id
+  const ids = othersOf(item, instance.id)
+  for (const other of (await readAll(app)).filter(({ id }) => ids.includes(id))) await ensureClosed(app, other)
   await app.change('remove', { instanceId: instance.id, projectPath: item.file_path }, args, note)
-  for (const id of othersOf(item, instance.id)) {
+  for (const id of ids) {
     const there = (await readOf(app, id)).find((one) => syncedOf(one)?.id === packId)
     if (!there) continue
     await app.change('remove', { instanceId: id, projectPath: there.file_path }, args).catch((e) => {
