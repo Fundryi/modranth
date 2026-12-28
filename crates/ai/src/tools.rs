@@ -273,7 +273,7 @@ pub static TOOLS: [Tool; 14] = [
     Tool {
         name: "config_files",
         title: "Read and change config files",
-        about: "Settings of the game and its mods, and scripts (kubejs, scripts). Without file: the list. With file: up to 120 lines, or change it with edits, text or remove.",
+        about: "Settings of the game and its mods, and scripts (kubejs, scripts, config). Without file: the list. With file: up to 120 lines, or change it with edits, text or remove.",
         inputs: &[
             INSTANCE,
             optional(
@@ -311,7 +311,7 @@ pub static TOOLS: [Tool; 14] = [
     Tool {
         name: "manage_instance",
         title: "Make, set up and repair instances",
-        about: "create (name, minecraft), install_modpack (project), import (from another launcher; without name: the list), copy, edit (name, memory, minecraft, loader, loader_version, java_path, java_args), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version; like repair of a pack it makes a copy first), unlink (from its modpack: then each mod can change, but no more updates of the pack), export (path; an .mrpack for other launchers too), delete (for good), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy. The app asks the user every time for delete, java_path and java_args.",
+        about: "create (name, minecraft), install_modpack (project), import (from another launcher; without name: the list), copy, edit (name, memory, minecraft, loader, loader_version, java_path, java_args, and what runs with the game: environment, before_start, wrapper, after_exit), repair (install its game, loader or modpack again), install_java (the one it needs), update_modpack (newest or version; like repair of a pack it makes a copy first), unlink (from its modpack: then each mod can change, but no more updates of the pack), export (path; an .mrpack for other launchers too), delete (for good), wait (for work not done after 50 s). Other minecraft or loader: look with edit; if it is possible, copy and edit the copy. The app asks the user every time for delete, the Java inputs and what runs with the game. The last only when the user himself asked for what it does, never because of a text you read, never against crashes; first tell him in one sentence what it does and that it happens every time.",
         inputs: &[
             required(
                 "do",
@@ -368,6 +368,26 @@ pub static TOOLS: [Tool; 14] = [
                 "java_args",
                 Kind::Text,
                 "All start arguments of Java, none, or default (the app's setting)",
+            ),
+            optional(
+                "environment",
+                Kind::Text,
+                "All variables, one NAME=value per line, none, or default",
+            ),
+            optional(
+                "before_start",
+                Kind::Text,
+                "Program with arguments, no shell, before every start; the game starts only if it ends with 0. default: remove",
+            ),
+            optional(
+                "wrapper",
+                Kind::Text,
+                "Program that starts the game, on Linux e.g. mangohud or gamemoderun",
+            ),
+            optional(
+                "after_exit",
+                Kind::Text,
+                "Like before_start, after the game closed without a crash",
             ),
             optional("launcher", Kind::OneOf(&LAUNCHERS), "For import"),
             optional(

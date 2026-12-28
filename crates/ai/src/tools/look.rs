@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::{Answer, Call, ENTRIES, bad, count, drop_empty, list, quoted, short, text};
+use super::{Answer, Call, ENTRIES, bad, count, drop_empty, list, quoted, setup, short, text};
 use crate::{Look, Trouble};
 
 const OPEN_LIMIT: Duration = Duration::from_secs(40);
@@ -204,6 +204,10 @@ pub fn inspect_instance(call: &Call) -> Result<Answer, Trouble> {
     data["java"] = answer["java"].take();
     data["java_path"] = answer["javaPath"].take();
     data["java_args"] = answer["javaArgs"].take();
+    data["environment"] = setup::lines_of(&answer["environment"]);
+    for (input, field) in setup::HOOKS {
+        data[input] = answer[field].take();
+    }
     data["computer_memory_mb"] = answer["memoryOfComputer"].take();
     if answer["pack"].is_object() {
         let mut pack = answer["pack"].take();

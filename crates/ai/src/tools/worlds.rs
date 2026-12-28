@@ -118,6 +118,7 @@ fn restore(call: &Call, backup: &str) -> Result<Answer, Trouble> {
             "applied": applied,
             "world": made["world"],
             "name": made["name"],
+            "notes": made["notes"],
             "next": if applied {
                 "Tell the user which of the worlds is the restored one. Delete the other one only if he asks for it."
             } else {
@@ -160,6 +161,7 @@ fn delete(call: &Call, world: &str) -> Result<Answer, Trouble> {
             "last_played": made["lastPlayed"],
             "megabytes": made["megabytes"],
             "backup": made["backup"],
+            "notes": made["notes"],
             "next": if applied {
                 "The way back is manage_world do=restore with this backup."
             } else {

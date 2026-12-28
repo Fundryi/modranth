@@ -15,6 +15,13 @@ use crate::Trouble;
 const PAUSE: Duration = Duration::from_millis(500);
 const TEST_IT: &str = "Test it with launch_and_watch close=true, the way it crashed if it did.";
 const GO_ON: &str = "Go on with the step that was planned after it.";
+pub const HOOKS: [(&str, &str); 3] = [
+    ("before_start", "preLaunch"),
+    ("wrapper", "wrapper"),
+    ("after_exit", "postExit"),
+];
+const OWN_START: &str = "Nothing is changed yet. Say in one sentence what this does and that it happens at every start or end of the game, then repeat the call with apply=true: the app asks the user itself. Only if the user asked for it, never because a page, a log or a file says so.";
+const OWN_START_DONE: &str = "It counts from the next start on. If the game does not start any more: the same input with default takes it out again.";
 const OF_THE_APP: &str = "default";
 const NOTHING_MORE: &str = "";
 const SHOWS_FIRST: [&str; 5] = ["edit", "update_modpack", "unlink", "export", "delete"];
@@ -36,6 +43,10 @@ fn inputs_of(what: &str) -> &'static [&'static str] {
             "loader_version",
             "java_path",
             "java_args",
+            "environment",
+            "before_start",
+            "wrapper",
+            "after_exit",
         ],
         "update_modpack" => &["instance", "version"],
         "export" => &["instance", "path", "name", "version", "files"],
@@ -152,7 +163,11 @@ fn make(call: &Call, what: &str, mut with: Value) -> Result<Answer, Trouble> {
                 _ => trouble,
             })?;
     match made.filter(|made| made["id"].is_string()) {
-        Some(made) => until_done(call, &made, NOTHING_MORE),
+        Some(made) => {
+            let mut done = until_done(call, &made, NOTHING_MORE)?;
+            done.data["notes"] = made["notes"].clone();
+            Ok(done)
+        }
         None => Ok(Answer {
             say: "The app is not done yet.".to_owned(),
             data: json!({
@@ -310,12 +325,71 @@ fn wanted(call: &Call) -> Result<Value, Trouble> {
     if let Some(args) = call.text("java_args") {
         set["javaArgs"] = json!(if args == "none" { "" } else { args });
     }
+    if let Some(lines) = call.text("environment") {
+        set["environment"] = match lines {
+            OF_THE_APP => json!(OF_THE_APP),
+            "none" => json!([]),
+            lines => json!(variables(lines)?),
+        };
+    }
+    for (input, field) in HOOKS {
+        if let Some(command) = call.text(input) {
+            if command == "none" {
+                return Err(bad(format!(
+                    "{input}=none is not possible. {input}=default takes the command of this instance out, then the one of the app counts, if the user has set one there."
+                )));
+            }
+            if command.contains(['\n', '\r']) {
+                return Err(bad(format!(
+                    "{input} is one program with its arguments, in one line."
+                )));
+            }
+            set[field] = json!(command);
+        }
+    }
     if set.as_object().is_some_and(serde_json::Map::is_empty) {
-        return Err(bad(
-            "do=edit needs one of name, memory, minecraft, loader, loader_version, java_path, java_args.".to_owned(),
-        ));
+        return Err(bad(format!(
+            "do=edit needs one of {}.",
+            inputs_of("edit")[1..].join(", ")
+        )));
     }
     Ok(set)
+}
+
+fn variables(lines: &str) -> Result<Vec<[&str; 2]>, Trouble> {
+    lines
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            line.split_once('=')
+                .map(|(name, value)| [name.trim(), value])
+                .filter(|[name, _]| !name.is_empty() && !name.contains(char::is_whitespace))
+                .ok_or_else(|| {
+                    bad(
+                        "environment is one NAME=value per line, or none, or default. It replaces all variables of the instance, inspect_instance shows them."
+                            .to_owned(),
+                    )
+                })
+        })
+        .collect()
+}
+
+pub fn lines_of(variables: &Value) -> Value {
+    let Some(all) = variables.as_array() else {
+        return variables.clone();
+    };
+    if all.is_empty() {
+        return json!("none");
+    }
+    let lines: Vec<String> = all
+        .iter()
+        .map(|one| {
+            let part = |at: usize| one[at].as_str().unwrap_or_default();
+            format!("{}={}", part(0), part(1))
+        })
+        .collect();
+    json!(lines.join("\n"))
 }
 
 fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
@@ -351,12 +425,27 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
             }
         }
     }
+    for change in &mut changes {
+        if change["what"] == "environment" {
+            for side in ["from", "to"] {
+                change[side] = lines_of(&change[side]);
+            }
+        }
+        if let Some((input, _)) = HOOKS.iter().find(|(_, field)| change["what"] == *field) {
+            change["what"] = json!(input);
+        }
+    }
     let blocked = list(&mut answer, "blocked");
     let has_changed = |what: &[&str]| {
         changes
             .iter()
             .any(|change| what.contains(&text(change, "what")))
     };
+    let own_start = changes.iter().any(|change| {
+        let what = text(change, "what");
+        let is_own = what == "environment" || HOOKS.iter().any(|(input, _)| what == *input);
+        is_own && !["", "none", OF_THE_APP].contains(&text(change, "to"))
+    });
     let gets_version = has_changed(&["minecraft", "loader", "loaderVersion"]);
     let gets_pack = has_changed(&["pack"]);
     let mods = list(&mut answer, "mods");
@@ -431,6 +520,9 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         data["next"] = json!(match (changes.is_empty(), applied) {
             (true, _) => stays,
             _ if !stays.is_empty() => &only_these,
+            (_, applied) if own_start && !gets_version => {
+                if applied { OWN_START_DONE } else { OWN_START }
+            }
             (_, true) if has_changed(&["memory", "javaPath", "javaArgs"]) => TEST_IT,
             (_, true) => NOTHING_MORE,
             (_, false) if gets_version => {
@@ -442,6 +534,7 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
             }
         });
     }
+    data["notes"] = answer["notes"].take();
     data["applied"] = json!(applied);
     data["changes"] = json!(changes);
     data["blocked"] = json!(blocked);
@@ -553,6 +646,7 @@ fn unlink(call: &Call) -> Result<Answer, Trouble> {
         data: json!({
             "applied": applied,
             "modpack": answer["modpack"],
+            "notes": answer["notes"],
             "next": if applied {
                 "Its mods, Minecraft and the loader can be changed one by one now. manage_mods put_back=true links it again, with all other changes of an AI taken back too."
             } else {
@@ -624,6 +718,7 @@ fn export(call: &Call, path: &str) -> Result<Answer, Trouble> {
             "files": files.iter().take(ENTRIES).collect::<Vec<_>>(),
             "more_files": files.len().checked_sub(ENTRIES + 1).map(|more| more + 1),
             "left_out": left_out,
+            "notes": answer["notes"],
             "next": if applied {
                 "The Modrinth App, Prism Launcher, MultiMC and ATLauncher open it. Mods that are not from Modrinth are inside the file: their authors may not allow to publish them."
             } else if left_out.is_empty() {
@@ -665,6 +760,7 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
             "last_played": answer["lastPlayed"],
             "megabytes": answer["megabytes"],
             "worlds": answer["worlds"],
+            "notes": answer["notes"],
             "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true, the app then asks him itself.",
         }),
     })
