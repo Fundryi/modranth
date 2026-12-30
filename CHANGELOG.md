@@ -4,6 +4,8 @@ What changed for people who use Modranth, newest version first.
 
 ## 1.8.3
 
+Released: 2026-12-30
+
 ### New
 
 - **Faster pages.** A project opens sooner, because it loads as soon as you press on it. In Discover, filters and page numbers react faster. The start screen no longer fades out. You find it under "Speed", with a switch for each part.
