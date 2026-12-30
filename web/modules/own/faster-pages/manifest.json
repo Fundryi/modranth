@@ -1,0 +1,79 @@
+{
+  "id": "faster-pages",
+  "title": "Faster pages",
+  "description": "Projects open sooner, and Discover reacts at once.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "options": [
+    {
+      "id": "projects",
+      "title": "Open projects faster",
+      "default": true
+    },
+    {
+      "id": "discover",
+      "title": "No fixed wait for filters and page numbers in Discover",
+      "default": true
+    },
+    {
+      "id": "start",
+      "title": "No fading out of the start screen",
+      "default": true
+    }
+  ],
+  "earlyReads": [
+    "plugin:cache|get_project",
+    "plugin:cache|get_project_v3",
+    "plugin:cache|get_version_many",
+    "plugin:cache|get_team",
+    "plugin:cache|get_organization"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/project/:id"
+        },
+        {
+          "kind": "route",
+          "path": "/browse/:projectType"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_project"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_project_v3"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_version_many"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_team"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_organization"
+        },
+        {
+          "kind": "text",
+          "value": "splash-fade"
+        },
+        {
+          "kind": "text",
+          "value": "page-number-container"
+        }
+      ]
+    }
+  ]
+}

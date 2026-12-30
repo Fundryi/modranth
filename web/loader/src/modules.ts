@@ -128,6 +128,9 @@ import activityCode from '../../modules/extras/activity/index.ts'
 import activityManifest from '../../modules/extras/activity/manifest.json'
 import activityAbout from '../../modules/extras/activity/about.json'
 import activityCss from '../../modules/extras/activity/activity.css'
+import fasterPagesCode from '../../modules/own/faster-pages/index.ts'
+import fasterPagesManifest from '../../modules/own/faster-pages/manifest.json'
+import fasterPagesAbout from '../../modules/own/faster-pages/about.json'
 import linksCode from '../../modules/extras/version-links/index.ts'
 import linksManifest from '../../modules/extras/version-links/manifest.json'
 import linksAbout from '../../modules/extras/version-links/about.json'
@@ -199,6 +202,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
   { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
+  { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
@@ -208,6 +212,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
 const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
+  { id: 'speed', title: 'Speed', major: false, features: ['faster-pages'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'sidebar-layout'] },
   { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'old-mods', 'unfreeze'] },
   { id: 'instances', title: 'Your instances', major: false, features: ['pack-ready', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards'] },

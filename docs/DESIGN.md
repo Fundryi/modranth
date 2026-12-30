@@ -182,6 +182,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 |---|---|
 | Public data | `publicApi`: reads from `api.modrinth.com` without login. Modules share the answers, so ask for `/v3/project/<id>` like the others |
 | Requests with the user's login | `callClient`, `requestClient`: only calls listed in the manifest, sent by the app's own client. Changes only after a click |
+| What a page of the app is about to ask | `askEarly`: only `plugin:cache\|get_*` commands named in `earlyReads` of the manifest. The request is shared with the app while it runs and never kept: when it is done, the app's own cache answers. The app stops all its requests for about 10 seconds after 120 a minute, so ask only for what a click is about to open, never for what the pointer passes |
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
 | Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |

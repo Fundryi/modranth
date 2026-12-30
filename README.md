@@ -161,6 +161,12 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 ![The same page in four themes](docs/images/themes.webp)
 
+### Speed
+
+| Feature | What it does |
+|---|---|
+| **Faster pages** | A project loads as soon as you press on it, and more of it at the same time. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes at once instead of fading out. Each part has its own switch |
+
 ### Project pages
 
 | Feature | What it does |

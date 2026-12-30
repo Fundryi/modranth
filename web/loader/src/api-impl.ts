@@ -376,6 +376,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (typeof invoke !== 'function') throw new Error('commands of the app not reachable')
       return (await invoke(command, args)) as T
     },
+    async askEarly<T>(command: string, args: Record<string, unknown>, isRead = false): Promise<T | null> {
+      if (!owner.manifest.earlyReads?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
+      const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<T> } }).__TAURI_INTERNALS__?.invoke
+      return (invoke && (await services.filter?.askEarly(command, args, isRead, invoke))) ?? null
+    },
     loadFailed(what: string, e: unknown): void {
       if (isOutage(e) || failedLoads.has(what)) return
       failedLoads.add(what)

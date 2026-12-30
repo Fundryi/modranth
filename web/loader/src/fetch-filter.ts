@@ -9,8 +9,15 @@ export interface FetchFilter {
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
+  askEarly<T>(command: string, args: Record<string, unknown>, isRead: boolean, invoke: (command: string, args: unknown) => Promise<T>): Promise<T> | null
 }
 
+interface Early {
+  isRead: boolean
+  forApp: Promise<Response> | null
+}
+
+const SHARED = 'plugin:cache|get_'
 const IPC_URL = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/([^?#]*)/
 
 function requestUrl(input: unknown): string {
@@ -57,6 +64,32 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const http = new Map<string, HttpHandler[]>()
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
 
+  const early = new Map<string, Early>()
+  const running = new Set<string>()
+  let isSharing = false
+
+  const startEarly = (key: string, entry: Early, ask: () => Promise<Response>): Promise<Response> => {
+    const response = ask()
+    const both = entry.isRead ? response.then((r) => [r, r.clone()] as const) : null
+    const own = both ? both.then(([first]) => first) : Promise.resolve(syntheticResponse('null', true))
+    entry.forApp = both ? both.then(([, copy]) => copy) : response
+    entry.forApp.catch(() => {})
+    const forget = () => {
+      if (early.get(key) === entry) early.delete(key)
+    }
+    response.then(forget, forget)
+    return own
+  }
+  const askForApp = (key: string, ask: () => Promise<Response>): Promise<Response> => {
+    const shared = early.get(key)?.forApp
+    if (shared) early.delete(key)
+    const response = shared ?? ask()
+    running.add(key)
+    const done = () => running.delete(key)
+    response.then(done, done)
+    return response
+  }
+
   const answerFor = (url: string, command: string | null, init: unknown): Response | null => {
     if (command !== null) {
       stats.ipcSeen++
@@ -93,16 +126,23 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     let command: string | null = null
     let synthetic: Response | null = null
+    let key: string | null = null
+    const ask = () => realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
     try {
       const url = requestUrl(input)
       command = ipcCommand(url)
+      if (isSharing && command?.startsWith(SHARED)) {
+        key = command + String(init?.body)
+        const entry = early.get(key)
+        if (entry && !entry.forApp) return startEarly(key, entry, ask)
+      }
       synthetic = answerFor(url, command, init)
     } catch (e) {
       synthetic = null
       stats.errors.push('fetch: ' + message(e))
     }
     if (synthetic) return Promise.resolve(synthetic)
-    const response = realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
+    const response = key === null ? ask() : askForApp(key, ask)
     try {
       if (command !== null) for (const fn of callListeners) fn(command, response)
     } catch (e) {
@@ -138,6 +178,18 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     },
     onIpc(fn) {
       callListeners.push(fn)
+    },
+    askEarly(command, args, isRead, invoke) {
+      const key = command + JSON.stringify(args)
+      isSharing = true
+      if (stats.fallbackWarningSeen || early.has(key) || running.has(key)) return null
+      const entry: Early = { isRead, forApp: null }
+      early.set(key, entry)
+      try {
+        return invoke(command, args)
+      } finally {
+        if (!entry.forApp) early.delete(key)
+      }
     },
   }
 }

@@ -57,6 +57,7 @@ export interface ModuleManifest {
   clientCalls?: string[]
   clientRequests?: string[]
   appCommands?: string[]
+  earlyReads?: string[]
 }
 
 export type Marks = Readonly<Record<string, Element>>
@@ -200,6 +201,7 @@ export interface ReadyApi extends StartApi {
   callClient<T>(module: string, method: string, ...args: unknown[]): Promise<T>
   requestClient(method: string, path: string): Promise<unknown>
   appCommand<T>(command: string, args: Record<string, unknown>): Promise<T>
+  askEarly<T>(command: string, args: Record<string, unknown>, isRead?: boolean): Promise<T | null>
   componentProvide<T>(key: string): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void
   publicApi: PublicApi
