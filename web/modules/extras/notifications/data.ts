@@ -124,7 +124,7 @@ export async function loadNames(app: ReadyApi, names: Names, entries: readonly E
   const bodies = entries.flatMap((entry) => entry.items.slice(0, VERSIONS_NAMED)).map((n) => n.body ?? {})
   await fill('report', names.reports, bodies.map((b) => b.report_id), reports)
   const reported = (type: string) => bodies.map((b) => names.reports.get(b.report_id ?? '')).map((r) => (r?.item_type === type ? r.item_id : undefined))
-  await fill('version', names.versions, [...bodies.map((b) => b.version_id), ...reported('version')], (ids) => api.getMany<Version>('/v3/versions', ids))
+  await fill('version', names.versions, [...bodies.map((b) => b.version_id), ...reported('version')], (ids) => api.getMany<Version>('/v3/versions?include_changelog=false', ids))
   const ofReportedVersions = reported('version').map((id) => names.versions.get(id ?? '')?.project_id)
   await Promise.all([
     fill('project', names.projects, [...bodies.map((b) => b.project_id), ...reported('project'), ...ofReportedVersions], (ids) => api.getMany<Named>('/v3/projects', ids)),

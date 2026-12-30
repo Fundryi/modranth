@@ -249,8 +249,7 @@ const content: StrategyHooks = {
         asked.clear()
       }
       if (!next) return
-      read(next.instance)
-        .then(() => findProject(next))
+      Promise.all([read(next.instance), findProject(next)])
         .catch((e: unknown) => api.loadFailed('installed projects', e))
     }
     api.onRoute(arrive)

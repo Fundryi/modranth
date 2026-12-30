@@ -59,9 +59,12 @@ export interface ModuleManifest {
   appCommands?: string[]
 }
 
+export type Marks = Readonly<Record<string, Element>>
+
 export interface IslandPlace {
   parent: Element
   before?: Node | null
+  marks?: Marks
 }
 
 export interface IslandMissing {
@@ -80,6 +83,7 @@ export interface KeyedPlace {
   parent: Element
   before: Node | null
   key: string
+  marks?: Marks
 }
 
 export interface IslandsSpec<P extends KeyedPlace> {

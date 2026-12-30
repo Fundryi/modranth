@@ -49,21 +49,22 @@ const content: StrategyHooks = {
         if (!instance) return []
         const places = [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
           const item = page.item(row.dataset.contentCardItem ?? '')
-          const lines = row.querySelector('.flex-col.gap-0\\.5')?.children
-          const parent = lines?.length === 2 ? lines[1] : null
-          if (!item || !parent) return []
+          const lines = row.querySelector('.flex-col.gap-0\\.5')
+          const parent = lines?.children.length === 2 ? lines.children[1] : null
+          const summary = lines?.parentElement
+          if (!item || !parent || !summary) return []
           const file = fileOf(item.id)
           const name = noteKey(item)
           const note = String(notes[instance]?.[name] ?? '')
           const open = drafts.has(file)
-          return [{ parent, before: null, key: `${file}\n${name}\n${open}\n${note}`, instance, file, name, note, open, title: item.project?.title ?? name }]
+          return [{ parent, before: null, key: `${file}\n${name}\n${open}\n${note}`, marks: { 'data-modranth-noted': summary, ...(open && { 'data-modranth-writing': summary }) }, instance, file, name, note, open, title: item.project?.title ?? name }]
         })
         report.rows = places.length
         report.noted = places.filter((place) => place.note).length
         return places
       },
       render(element, { instance, file, name, note, open, title }, onUnmount) {
-        element.className = `modranth-note${open ? ' open' : ''}`
+        element.className = `modranth-note${open ? ' open' : note ? ' written' : ''}`
         element.dataset.file = file
         if (!open) {
           const pen = el(

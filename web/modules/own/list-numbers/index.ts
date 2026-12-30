@@ -111,7 +111,7 @@ const content: StrategyHooks = {
           const parent = version ?? summary?.children[1]
           if (!size || !parent) return []
           const before = version ? version.querySelector(':scope>span:last-child') : parent.querySelector(':scope>.modranth-note')
-          return version && !before ? [] : [{ parent, before, key: String(size), size }]
+          return version && !before ? [] : [{ parent, before, key: String(size), marks: { 'data-modranth-sized': parent }, size }]
         })
         report.sizes = places.length
         return places

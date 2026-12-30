@@ -2,6 +2,12 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 1.8.2
+
+### Fixed
+
+- **Modranth slowed the app down.** Discover and project pages opened slower than without Modranth, most of all on slower computers, and long lists of mods did not scroll smoothly. Now you hardly notice a difference to the app alone. Everything looks and works as before.
+
 ## 1.8.1
 
 Released: 2026-12-28

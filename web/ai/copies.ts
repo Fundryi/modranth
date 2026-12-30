@@ -264,7 +264,7 @@ export function keepCopies(app: App): Copies {
     return { seen, copy: null }
   }
 
-  void bringBack()
+  if (readAside(app)) void bringBack()
   for (const copy of read()) if (copy.job) void follow(copy)
 
   return {

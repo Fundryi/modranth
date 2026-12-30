@@ -228,7 +228,7 @@ const content: StrategyHooks = {
           if (!users || !title.parentElement) return []
           const after = title.nextElementSibling
           const before = after?.getAttribute('data-modranth-island') === 'version-check-mark' ? after.nextSibling : title.nextSibling
-          return [{ parent: title.parentElement, before, key: JSON.stringify(users), users }]
+          return [{ parent: title.parentElement, before, key: JSON.stringify(users), marks: { 'data-modranth-marked-library': title.parentElement }, users }]
         })
       },
       render(element, { users }, onUnmount) {

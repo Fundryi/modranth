@@ -1,4 +1,4 @@
-import type { Island, IslandPlace, IslandSpec, IslandsSpec, KeyedPlace } from './api.ts'
+import type { Island, IslandPlace, IslandSpec, IslandsSpec, KeyedPlace, Marks } from './api.ts'
 import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
@@ -26,6 +26,7 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
   let key = ''
   let failedKey: string | null = null
   let cleanups: Array<() => void> = []
+  let marks: Marks = {}
 
   const unmount = () => {
     for (const fn of cleanups.splice(0).reverse()) {
@@ -37,6 +38,11 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
     }
     element?.remove()
     element = null
+  }
+  const mark = (next: Marks) => {
+    for (const [name, marked] of Object.entries(marks)) if (next[name] !== marked) marked.removeAttribute(name)
+    for (const [name, marked] of Object.entries(next)) if (!marked.hasAttribute(name)) marked.setAttribute(name, '')
+    marks = next
   }
   const mount = (nextKey: string, args: A) => {
     unmount()
@@ -60,12 +66,14 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
       if (failedKey === nextKey && !force) return
       const before = element && place.before === element ? element.nextSibling : (place.before ?? null)
       if (!element || force || nextKey !== key) mount(nextKey, args)
-      if (!element) return
+      if (!element) return mark({})
       const inPlace = element.parentNode === place.parent && (!before || (element.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
       if (!inPlace) place.parent.insertBefore(element, before)
+      mark(place.marks ?? {})
     },
     empty() {
       if (element) unmount()
+      mark({})
       failedKey = null
     },
   }

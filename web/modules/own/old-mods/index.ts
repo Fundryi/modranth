@@ -102,7 +102,8 @@ const content: StrategyHooks = {
           const below = mark.archived && title.parentElement.querySelector('[data-modranth-island=version-check-mark]') ? title.parentElement.nextElementSibling : null
           let before = below ? null : title.nextSibling
           while (before instanceof Element && before.hasAttribute('data-modranth-island')) before = before.nextSibling
-          return [{ parent: below ?? title.parentElement, before, key: JSON.stringify([!!below, mark]), mark, below: !!below }]
+          const parent = below ?? title.parentElement
+          return [{ parent, before, key: JSON.stringify([!!below, mark]), marks: { 'data-modranth-marked-old': parent }, mark, below: !!below }]
         })
         report.marked = places.length
         return places

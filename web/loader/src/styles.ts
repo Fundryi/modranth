@@ -27,7 +27,8 @@ export function installStyles(win: Window, watch: DomWatch): StyleService {
     parent.appendChild(element)
   }
   const update = () => {
-    if (element) element.textContent = text()
+    const next = text()
+    if (element && element.textContent !== next) element.textContent = next
     ensure()
   }
   watch.onChange(ensure)

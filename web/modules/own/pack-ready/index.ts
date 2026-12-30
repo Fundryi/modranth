@@ -173,14 +173,19 @@ const content: StrategyHooks = {
         await Promise.all(parts)
         return parts.length > 0
       }
+      const loadInstalled = async () => {
+        installed ??= await loadVersions(api, lines.flatMap((line) => line.installed || []))
+      }
+      const loadProjects = async () => {
+        projects ??= new Map((await api.publicApi.getMany<Project>('/v2/projects', lines.flatMap((line) => line.project ?? []).sort())).filter(hasLists).map((project) => [project.id, project]))
+      }
       const look = async () => {
         if (looking) return
         looking = true
         failed = false
         draw()
         try {
-          installed ??= await loadVersions(api, lines.flatMap((line) => line.installed || []))
-          projects ??= new Map((await api.publicApi.getMany<Project>('/v2/projects', lines.flatMap((line) => line.project ?? []).sort())).filter(hasLists).map((project) => [project.id, project]))
+          await Promise.all([loadInstalled(), loadProjects()])
           do draw(true)
           while (open && (await askAll()))
         } catch (e) {

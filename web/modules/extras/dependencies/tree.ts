@@ -77,7 +77,7 @@ export async function resolveTree(api: PublicApi, project: string, direct: Depen
       const version = dependency.versionId ?? found.versions.at(-1)
       if (version) versionOf.set(found.id, version)
     }
-    const versions = new Map((await api.getMany<Version>('/v2/versions', [...versionOf.values()])).map((v) => [v.id, v]))
+    const versions = new Map((await api.getMany<Version>('/v2/versions?include_changelog=false', [...versionOf.values()])).map((v) => [v.id, v]))
     layer = [...versionOf].map(([source, id]) => ({ source, dependencies: readDependencies(versions.get(id)) }))
   }
   return alive() ? { nodes: [...nodes.values()], edges: [...edges.values()], cut } : null

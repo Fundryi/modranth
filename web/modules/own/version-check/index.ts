@@ -90,7 +90,7 @@ const content: StrategyHooks = {
         learn(page.items())
         const places = page.rows().flatMap(({ item, title }) => {
           const found = gap(item, target)
-          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), found }] : []
+          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), marks: { 'data-modranth-marked-version': title.parentElement }, found }] : []
         })
         report.marked = places.length
         return places

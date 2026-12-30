@@ -168,6 +168,8 @@ export default { 'empty-feed': emptyFeed } satisfies ModuleCode
 
 All functions are in `web/loader/src/api.ts`. For own elements use `island` (one place) or `islands` (many): the loader puts the element back when Vue drops it, removes it when its place is gone, and reports a place that stays missing on a loaded page.
 
+**Styles around an own element.** When a rule must reach the parent or a neighbour of an own element, give the place `marks`: the loader puts these attributes on the elements you name in the same moment as the own element, and takes them away with it. Do not use `:has()` for it, above all not with an end that fits any element, such as `:has(>.modranth-note)>:first-child`. The browser then works through the whole page at every change, also on pages where the rule never applies, and narrowing the rule to a container does not help.
+
 **Clean-up.** Everything registered through the API is undone when the strategy ends. Whatever a module sets up without it, such as an event listener, it must remove in `onDispose`. Let go of the app's elements when the page changes: one kept element keeps the whole old page in memory.
 
 When the machine lacks something, call `unavailable(reason)`: the page shows it, without a warning. Use `report` for a fault, and `loadFailed` for a failed request; it stays silent when only the network or the server is down.
