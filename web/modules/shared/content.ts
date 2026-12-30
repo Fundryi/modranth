@@ -85,11 +85,23 @@ export interface ContentPage {
 const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
-export const TABLE = '.app-viewport .flex.flex-col.gap-4>[role=table]'
-const EMPTY_LIST = '.app-viewport .flex.flex-col.gap-4>.mx-auto.max-w-\\[448px\\]'
+const COLUMNS = 'flex flex-col gap-4'
+const TABLE = '[role=table]'
+const EMPTY_LIST = '.mx-auto.max-w-\\[448px\\]'
 const FRESH_MS = 5 * 60 * 1000
 
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
+
+let columns: HTMLCollectionOf<Element> | null = null
+
+function inColumn(css: string): Element | null {
+  columns ??= document.getElementsByClassName(COLUMNS)
+  for (const column of columns) {
+    const found = column.closest('.app-viewport') && column.querySelector(`:scope>${css}`)
+    if (found) return found
+  }
+  return null
+}
 
 export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentManager): void; leave?(): void } = {}): ContentPage {
   let table: Element | null = null
@@ -107,7 +119,7 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
   }
   const current = (): ContentManager | null => {
     if (manager && table?.isConnected) return manager
-    const place = document.querySelector(TABLE) ?? (api.route().path.startsWith('/instance/') ? document.querySelector(EMPTY_LIST) : null)
+    const place = inColumn(TABLE) ?? (api.route().path.startsWith('/instance/') ? inColumn(EMPTY_LIST) : null)
     const found = place ? api.componentProvide<ContentManager>(MANAGER) : undefined
     if (!usable(found)) {
       forget()
