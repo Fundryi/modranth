@@ -488,6 +488,7 @@
   }
   let releases = []
   let chosen = -1
+  let picked = false
   let grown = 0
   const grow = (from) => {
     clearTimeout(grown)
@@ -538,7 +539,10 @@
     grow(from)
   }
   const tell = (found) => {
+    if (JSON.stringify(found) === JSON.stringify(releases)) return true
     try {
+      const reading = picked ? releases[chosen]?.name : null
+      const focused = logList.contains(document.activeElement)
       releases = found
       logList.style.setProperty('--n', found.length)
       logList.replaceChildren(...found.map(({ name, at }, n) => {
@@ -548,7 +552,10 @@
         tab.setAttribute('role', 'tab')
         tab.setAttribute('aria-controls', 'log-body')
         tab.append(make('b', name), ...(n ? [] : [make('i', 'Latest')]), day(at, shortDate))
-        tab.addEventListener('click', () => choose(n))
+        tab.addEventListener('click', () => {
+          picked = true
+          choose(n)
+        })
         tab.addEventListener('keydown', (e) => {
           const to = { ArrowDown: n + 1, ArrowRight: n + 1, ArrowUp: n - 1, ArrowLeft: n - 1, Home: 0, End: found.length - 1 }[e.key]
           const next = logList.children[to]
@@ -560,7 +567,8 @@
         return tab
       }))
       chosen = -1
-      choose(0)
+      choose(Math.max(0, found.findIndex(({ name }) => name === reading)))
+      if (focused) logList.children[chosen].focus({ preventScroll: true })
       return true
     } catch {
       return false
@@ -602,7 +610,7 @@
         sessionStorage.setItem(logKey, JSON.stringify({ found, at: Date.now() }))
       } catch {}
     } catch {
-      if (!(kept && tell(kept.found)) && !(await readFile())) sorry()
+      if (!releases.length && !(kept && tell(kept.found)) && !(await readFile())) sorry()
     }
   }
   const lay = () => logList.setAttribute('aria-orientation', stacked.matches ? 'horizontal' : 'vertical')
@@ -612,6 +620,8 @@
     if (!isIntersecting) return
     eye.disconnect()
     readLog()
+    setInterval(() => document.hidden || readLog(), logKept)
+    document.addEventListener('visibilitychange', () => document.hidden || readLog())
   }, { rootMargin: '1400px 0px' }).observe(log)
   show()
 
