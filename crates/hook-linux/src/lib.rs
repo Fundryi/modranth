@@ -4,6 +4,7 @@ mod ai;
 mod attach;
 mod auto_update;
 mod ffi;
+mod graphics;
 mod hook;
 mod log;
 mod page;

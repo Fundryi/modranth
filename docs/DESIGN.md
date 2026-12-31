@@ -41,6 +41,8 @@ macOS puts an app on the App Management list only after its first refused try. S
 
 **The door.** While the MCP server is on, the hook also passes questions of an AI program to the page and the answers back. It understands none of them. While it is off, there is no pipe, no socket and no thread for it.
 
+**Graphics cards.** `java-help` asks the hook which two graphics cards a PC has. On Windows the hook asks DirectX, and after a click it writes the choice for one Java program into the user's own part of the registry (`Software\Microsoft\DirectX\UserGpuPreferences`). It accepts only the full path of a `javaw.exe` or `java.exe` that exists, and keeps what else is in the value. On Linux it only reads `/sys/class/drm`; the choice there is a variable of the instance. Nothing of this runs before the settings of an instance are open.
+
 On Windows the script lands in every web view of the app, also in those for ads and sign-in. The loader therefore stops at once unless it is in the top frame of the app's own page (`facts.ts`).
 
 ## What the loader does at start

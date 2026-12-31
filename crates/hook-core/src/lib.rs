@@ -1,7 +1,9 @@
 mod door;
+mod graphics;
 #[cfg(unix)]
 mod unix;
 pub use door::*;
+pub use graphics::*;
 #[cfg(unix)]
 pub use unix::*;
 

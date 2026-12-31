@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME};
-use crate::{ai, auto_update, log, version};
+use crate::{ai, auto_update, graphics, log, version};
 
 const APP_URIS: [&CStr; 2] = [c"tauri://localhost", c"tauri://localhost/"];
 const MARKER_KEY: &CStr = c"modranth-linux-script";
@@ -56,6 +56,7 @@ unsafe fn register(
         let source = source().ok_or("bundle missing")?;
         let auto_update = auto_update::listen(&api, &webkit, view, manager);
         let ai = ai::listen(&api, &webkit, view, manager);
+        graphics::listen(&api, &webkit, view, manager);
         let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
         let script = (api.script_new)(
             source.as_ptr(),
