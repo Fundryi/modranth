@@ -106,11 +106,7 @@ impl<'a> Text<'a> {
         let line = self.body[start..].lines().next().unwrap_or_default();
         Proof {
             file: self.name.to_owned(),
-            line: self.body[..start]
-                .bytes()
-                .filter(|byte| *byte == b'\n')
-                .count()
-                + 1,
+            line: self.body[..start].matches('\n').count() + 1,
             text: proof_line(line),
         }
     }
@@ -176,16 +172,17 @@ impl<'a> Run<'a> {
         });
         Self { texts, exit, end }
     }
-}
 
-pub fn files_of_run(evidence: &Evidence) -> Vec<&LogFile> {
-    let run = Run::read(evidence);
-    let is_part = |file: &&LogFile| {
-        run.texts
-            .iter()
-            .any(|text| text.kind == file.kind && text.name == file.name)
-    };
-    evidence.files.iter().filter(is_part).collect()
+    pub fn files(&self, evidence: &Evidence) -> Vec<usize> {
+        let is_part = |file: &LogFile| {
+            let mut texts = self.texts.iter();
+            texts.any(|text| text.kind == file.kind && text.name == file.name)
+        };
+        let all = evidence.files.iter().enumerate();
+        all.filter(|(_, file)| is_part(file))
+            .map(|(at, _)| at)
+            .collect()
+    }
 }
 
 fn with_known_exit(mut text: String) -> String {
@@ -264,11 +261,14 @@ fn without_chat(text: String) -> String {
     if !text.contains("]: <") && !text.contains("[Not Secure] <") && !text.contains(CHAT) {
         return text;
     }
-    let lines = text.split_inclusive('\n').map(|line| match said(line) {
-        Some(at) => format!("{}\n", &line[..at]),
-        None => line.to_owned(),
-    });
-    lines.collect()
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        match said(line) {
+            Some(at) => out.extend([&line[..at], "\n"]),
+            None => out.push_str(line),
+        }
+    }
+    out
 }
 
 fn plain(text: &str) -> String {

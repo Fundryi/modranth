@@ -21,9 +21,7 @@ fn file(kind: Kind, name: &str, text: &str) -> LogFile {
     LogFile {
         kind,
         name: name.to_owned(),
-        at: None,
         text: text.to_owned(),
-        cut: false,
     }
 }
 
@@ -55,7 +53,6 @@ fn explained_with(files: Vec<LogFile>, mod_files: ModFiles) -> Diagnosis {
         file: file.to_owned(),
         slug: Some(slug.to_owned()),
         enabled: true,
-        ..Mod::default()
     });
     explain(&Evidence {
         files,
@@ -1020,7 +1017,9 @@ fn a_run_worked_only_when_no_failure_is_in_its_log() {
                 }
             })
         };
-        newer_than_the_last_good_start(evidence, ask, |line| line.contains("Sound engine")).names
+        let files = explain(evidence).files_of_run(evidence);
+        newer_than_the_last_good_start(evidence, &files, ask, |line| line.contains("Sound engine"))
+            .names
     };
     assert_eq!(
         newer(&evidence, "[12:40:00] [Render thread/INFO]: Stopping!"),

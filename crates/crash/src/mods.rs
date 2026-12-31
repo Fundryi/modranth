@@ -171,7 +171,7 @@ impl Who {
                     || entry.keys.contains(&by_name)
             })
         };
-        rows.sort_by_key(|row| same(&known, *row).is_none());
+        rows.sort_by_cached_key(|row| same(&known, *row).is_none());
         for (id, name, file) in rows {
             let by_id = key(id);
             let same = same(&known, (id, name, file));
@@ -344,11 +344,12 @@ impl Who {
         all.into_iter().map(|at| self.known[at].named()).collect()
     }
 
-    pub fn wrote(&self, class: &str) -> Option<Named> {
+    pub fn wrote(&self, class: &str) -> Option<Option<Named>> {
         let (own, inside) = self.carriers(class);
         match own.as_slice() {
-            [one] if inside.iter().all(|at| at == one) => Some(self.known[*one].named()),
-            _ => None,
+            [] if inside.is_empty() => None,
+            [one] if inside.iter().all(|at| at == one) => Some(Some(self.known[*one].named())),
+            _ => Some(None),
         }
     }
 

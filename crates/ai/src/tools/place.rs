@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use modranth_crash::{Evidence, Kind, LogFile, files_of_run};
+use modranth_crash::{Kind, LogFile};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -317,11 +317,7 @@ fn kept(before: Option<Place>, now: &Place, is_searching: bool) -> Option<Place>
     })
 }
 
-pub fn went(evidence: &Evidence) -> Way {
-    way_of(&files_of_run(evidence))
-}
-
-fn way_of(files: &[&LogFile]) -> Way {
+pub fn went(files: &[&LogFile]) -> Way {
     let mut way = Way::default();
     for line in log_of(files).iter().flat_map(|log| log.text.lines()) {
         way.see(line);
@@ -336,7 +332,7 @@ fn log_of<'a>(files: &[&'a LogFile]) -> Option<&'a LogFile> {
 }
 
 fn read(files: &[&LogFile], way: Option<&Way>) -> Option<(Goal, Option<u64>)> {
-    let seen = way_of(files).crash().or_else(|| way?.crash());
+    let seen = went(files).crash().or_else(|| way?.crash());
     if seen.is_some() {
         return seen;
     }
@@ -589,8 +585,9 @@ mod tests {
     }
 
     fn place(files: Value) -> Option<(Goal, Option<u64>)> {
+        let evidence = serde_json::from_value(json!({"files": files})).unwrap();
         read(
-            &files_of_run(&serde_json::from_value(json!({"files": files})).unwrap()),
+            &modranth_crash::explain(&evidence).files_of_run(&evidence),
             None,
         )
     }

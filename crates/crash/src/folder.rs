@@ -9,9 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::run::EXIT;
-use crate::{
-    Diagnosis, Evidence, Instance, Kind, LogFile, Mod, Proof, explain, files_of_run, mod_files,
-};
+use crate::{Diagnosis, Evidence, Instance, Kind, LogFile, Mod, Proof, explain, mod_files};
 
 const START: usize = 1024 * 1024;
 const END: usize = 3 * START;
@@ -91,7 +89,7 @@ fn look(question: Question) -> Option<Answer> {
         mod_files: mod_files::read(&folder),
     };
     let mut found = explain(&evidence);
-    let of_this_run = files_of_run(&evidence);
+    let of_this_run = found.files_of_run(&evidence);
     for proof in found.causes.iter_mut().flat_map(|cause| &mut cause.proof) {
         in_the_game_log(proof, &of_this_run);
         let at = evidence
@@ -168,13 +166,7 @@ fn read(kind: Kind, path: &Path) -> Option<Whole> {
         ends_of(file)
     }?;
     Some(Whole {
-        file: LogFile {
-            kind,
-            name,
-            at: None,
-            text,
-            cut: omitted.is_some(),
-        },
+        file: LogFile { kind, name, text },
         omitted,
     })
 }
@@ -205,23 +197,24 @@ fn ends_of(mut from: impl Read) -> Option<(String, Option<(usize, usize)>)> {
     Some((text, start.map(|start| (start, omitted))))
 }
 
+fn message(line: &str) -> &str {
+    let line = line.trim();
+    let said = line
+        .starts_with('[')
+        .then(|| line.split_once("]: "))
+        .flatten();
+    said.map_or(line, |(_, said)| said)
+}
+
 fn in_the_game_log(proof: &mut Proof, files: &[&LogFile]) {
     if proof.file != LAUNCHER {
         return;
     }
-    let message = |line: &str| {
-        let line = line.trim();
-        let said = line
-            .starts_with('[')
-            .then(|| line.split_once("]: "))
-            .flatten();
-        said.map_or(line, |(_, said)| said).to_owned()
-    };
     let wanted = message(proof.text.trim_end_matches("..."));
     let games = files.iter().filter(|file| file.kind == Kind::Game);
     let found = games.filter(|_| !wanted.is_empty()).find_map(|game| {
         let mut lines = game.text.lines().zip(1..);
-        let (line, number) = lines.find(|(line, _)| message(line).starts_with(&wanted))?;
+        let (line, number) = lines.find(|(line, _)| message(line).starts_with(wanted))?;
         Some((&game.name, number, line))
     });
     if let Some((name, number, line)) = found {

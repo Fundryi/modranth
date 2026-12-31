@@ -253,7 +253,7 @@ fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     };
     let block = main().find(|block| {
         let near = || block.frames.iter().take(CALLERS).map(|(frame, _)| *frame);
-        let by_reader = near().next().is_some_and(is_reader) || near().take(NEAR).any(is_reader);
+        let by_reader = near().take(NEAR).any(is_reader);
         let of_toml = near().next().is_some_and(|frame| frame.contains(".toml."));
         (NOT_READABLE.contains(&kind(block.head)) || of_toml)
             && by_reader
@@ -291,11 +291,10 @@ fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
         what: format!("{which} is damaged and cannot be read: {}", short(&why, 160)),
         sure: if is_sure { Sure::High } else { Sure::Medium },
         mods: owner.into_iter().collect(),
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
         fix: "Look for that file in the config folder. Repair it, or delete it: most mods write a new one."
             .to_owned(),
         proof: vec![text.proof(block.at)],
+        ..Cause::default()
     })
 }
 
@@ -566,12 +565,11 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
                     short(kind(error), 60)
                 ),
                 sure: Sure::Low,
-                mods: Vec::new(),
                 noticed_in: caller.into_iter().collect(),
-                needs: Vec::new(),
                 fix: "Look up which mod this code belongs to, then update that mod or turn it off."
                     .to_owned(),
                 proof: vec![text.proof(error_at), text.proof(at)],
+                ..Cause::default()
             });
         }
         None if follows(block) || lost.as_ref().is_some_and(|lost| !of_the_game(&lost.class)) => {
@@ -601,14 +599,13 @@ fn blame(texts: &[Text], text: &Text, blocks: &[Block], who: &Who) -> Option<Cau
                 .to_owned(),
                 what,
                 sure: Sure::Low,
-                mods: Vec::new(),
-                noticed_in: Vec::new(),
                 needs: off
                     .iter()
                     .map(|off| Need::new(&off.name, None, None))
                     .collect(),
                 fix,
                 proof: vec![text.proof(error_at)],
+                ..Cause::default()
             });
         }
         None => {
@@ -655,13 +652,6 @@ fn asked_by_another(
                 !java.iter().any(|java| class.starts_with(java))
             })
     });
-    let author = |class: &str| {
-        class
-            .split('.')
-            .take(2)
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
     let (asker, _) = asking.find(|(frame, _)| {
         let is_game = || {
             GAME.iter()
@@ -689,7 +679,7 @@ fn asked_by_another(
         Some(Owner::Mod(asker)) => (quoted(&asker.name), vec![asker]),
         Some(Owner::Nobody(package)) if is_of_the_entry(&package, block) => return None,
         Some(Owner::Nobody(package)) => (package, Vec::new()),
-        None if author(class_of(asker)?) == author(&lost.class) => return None,
+        None if author(class_of(asker)?, 2) == author(&lost.class, 2) => return None,
         None => (package(class_of(asker)?), Vec::new()),
     };
     mods.extend(brought.iter().take(MOST_CHANGERS).cloned());
@@ -722,25 +712,21 @@ fn asked_by_another(
     })
 }
 
+fn author(class: &str, parts: usize) -> Vec<&str> {
+    class.split('.').take(parts).collect()
+}
+
 fn only_catches(block: &Block) -> bool {
-    let author = |class: &str| {
-        class
-            .split('.')
-            .take(3)
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
     let classes = || block.frames.iter().filter_map(|(frame, _)| class_of(frame));
-    let Some(first) = classes().next().map(author) else {
+    let Some(first) = classes().next().map(|class| author(class, 3)) else {
         return false;
     };
     let exception = block.head.split([':', ' ']).next().unwrap_or_default();
-    let mut next = block
-        .frames
-        .iter()
-        .take(NEAR)
-        .skip_while(|(frame, _)| class_of(frame).is_some_and(|class| author(class) == first));
-    author(exception) == first
+    let mut next =
+        block.frames.iter().take(NEAR).skip_while(|(frame, _)| {
+            class_of(frame).is_some_and(|class| author(class, 3) == first)
+        });
+    author(exception, 3) == first
         || next
             .next()
             .is_some_and(|(frame, _)| AROUND.iter().any(|around| frame.contains(around)))
@@ -763,18 +749,16 @@ fn in_fabric_api(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
             quoted(&named.name)
         ),
         mods: vec![named],
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
         proof: vec![text.proof(block.at), text.proof(*at)],
+        ..Cause::default()
     })
 }
 
 fn is_of_the_entry(package: &str, block: &Block) -> bool {
-    let author = |package: &str| package.split('.').take(2).collect::<Vec<_>>().join(".");
     let mut classes = block.frames.iter().filter_map(|(frame, _)| class_of(frame));
     classes
         .rfind(|class| !of_the_game(class))
-        .is_some_and(|entry| author(entry) == author(package))
+        .is_some_and(|entry| author(entry, 2) == author(package, 2))
 }
 
 fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> {
@@ -958,10 +942,9 @@ fn file_of_a_mod(
         what,
         sure: Sure::Low,
         fix: format!("Look at that file first: {name}, a resource pack or a data pack brings it."),
-        mods: Vec::new(),
         noticed_in: [named].into_iter().chain(reader).collect(),
-        needs: Vec::new(),
         proof: vec![text.proof(block.at)],
+        ..Cause::default()
     })
 }
 
@@ -997,12 +980,11 @@ fn shared(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
             short(kind(block.head), 60)
         ),
         sure: Sure::Low,
-        mods: Vec::new(),
         noticed_in: mods.into_iter().take(MOST_CHANGERS).collect(),
-        needs: Vec::new(),
         fix: "The log does not show which mod used that library. Look at the lines before the crash with read_log."
             .to_owned(),
         proof: vec![text.proof(block.at), text.proof(at)],
+        ..Cause::default()
     })
 }
 
@@ -1114,10 +1096,9 @@ fn changed(text: &Text, block: &Block, who: &Who) -> Option<Cause> {
         ),
         sure: Sure::Low,
         mods,
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
         fix,
         proof: vec![text.proof(block.at), text.proof(at)],
+        ..Cause::default()
     })
 }
 
@@ -1170,9 +1151,8 @@ fn mixin(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
         sure,
         fix: format!("Install another version of {name} or turn it off."),
         mods: vec![named],
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
         proof: vec![text.proof(block.at)],
+        ..Cause::default()
     })
 }
 
@@ -1251,11 +1231,10 @@ fn earlier(texts: &[Text], last: &Text, block: &Block, victim: &Named, who: &Who
                 quoted(&victim.name)
             ),
             sure,
-            mods: Vec::new(),
             noticed_in: [victim.clone()].into_iter().chain(mods).collect(),
-            needs: Vec::new(),
             fix: fix.to_owned(),
             proof: vec![last.proof(block.at), proof],
+            ..Cause::default()
         });
     }
     Some(Cause {
@@ -1346,12 +1325,11 @@ fn lost_its_own(victim: &Named, block: &Block, who: &Who, proof: &[Proof]) -> Op
         ),
         sure: Sure::Low,
         mods: vec![victim.clone()],
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
         fix: format!(
             "Look for an error before this one with read_log. If there is none, update {name} or turn it off."
         ),
         proof: proof.to_vec(),
+        ..Cause::default()
     })
 }
 
@@ -1579,11 +1557,8 @@ fn owner(frame: &str, who: &Who) -> Option<Owner> {
     }
     let jar = group(&parts.jar);
     let known = jar.and_then(|jar| who.with_file(jar));
-    if let Some(named) = known.or_else(|| who.wrote(class)) {
-        return Some(Owner::Mod(named));
-    }
-    if !who.owners(class).is_empty() {
-        return None;
+    if let Some(owner) = known.map(Some).or_else(|| who.wrote(class)) {
+        return owner.map(Owner::Mod);
     }
     let named = who
         .by_name_of_class(class)

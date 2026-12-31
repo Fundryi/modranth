@@ -15,7 +15,7 @@ use flate2::read::DeflateDecoder;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::{Evidence, Kind, SIGNS_OF_A_CRASH, files_of_run};
+use crate::{Evidence, Kind, LogFile, SIGNS_OF_A_CRASH};
 
 const LONGEST: Duration = Duration::from_secs(2);
 const LONGEST_LOOK: Duration = Duration::from_millis(1800);
@@ -221,7 +221,7 @@ fn open(path: &Path, name: &str, enabled: bool, budget: &mut Budget) -> Option<O
     let print = print(&jar.metadata().ok()?);
     let (raw, list) = entries(&mut jar, budget)?;
     let own = content(&mut jar, &list, !enabled, budget);
-    let is_same = entries(&mut jar, budget)?.0 == raw && is_unchanged(path, &print);
+    let is_same = entries_if(&mut jar, budget, |_| false)?.0 == raw && is_unchanged(path, &print);
     is_same.then(|| Opened {
         file: ModFile {
             file: name.trim_end_matches(".disabled").to_owned(),
@@ -365,6 +365,7 @@ impl Budget {
 
 pub fn newer_than_the_last_good_start(
     evidence: &Evidence,
+    of_this_run: &[&LogFile],
     ask: impl Fn(&str, Value) -> Option<Value>,
     good: impl Fn(&str) -> bool,
 ) -> Newer {
@@ -385,7 +386,6 @@ pub fn newer_than_the_last_good_start(
         signs.any(|sign| line.contains(sign))
     };
     let worked = |text: &str| text.lines().any(&good) && !text.lines().any(failed);
-    let of_this_run = files_of_run(evidence);
     let of_the_run_before = evidence.files.iter().find(|log| {
         log.kind == Kind::Game && !of_this_run.iter().any(|this| std::ptr::eq(*this, *log))
     });

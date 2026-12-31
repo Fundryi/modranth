@@ -5,7 +5,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use modranth_crash::mod_files::{self, ModFiles};
-use modranth_crash::{Evidence, Kind, LogFile, files_of_run};
+use modranth_crash::{Evidence, Kind, LogFile};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -175,6 +175,7 @@ fn diagnose(
         }
     }
     let mut diagnosis = modranth_crash::explain(&evidence);
+    let files = diagnosis.files_of_run(&evidence);
     if diagnosis.is_unsure() {
         let ask = |what: &str, mut with: Value| {
             with["id"] = instance["id"].clone();
@@ -182,7 +183,7 @@ fn diagnose(
         };
         let good = |line: &str| shows(line, Goal::Menu) || shows(line, Goal::World);
         diagnosis.add_newer(mod_files::newer_than_the_last_good_start(
-            &evidence, ask, good,
+            &evidence, &files, ask, good,
         ));
     }
     let unknown = diagnosis.causes.is_empty();
@@ -190,7 +191,7 @@ fn diagnose(
     add_what_the_app_knows(&mut data, &installed, &Pack::of(instance));
     data["instance"] = instance["name"].clone();
     if !diagnosis.crashed {
-        let way = place::went(&evidence);
+        let way = place::went(&files);
         let ended_well = diagnosis
             .exit
             .as_ref()
@@ -207,7 +208,6 @@ fn diagnose(
         return Ok((None, data));
     }
     let cause = diagnosis.causes.first().map(|cause| cause.id.to_string());
-    let files = files_of_run(&evidence);
     let place = place::learn(call, instance, &files, way, cause, is_searching);
     data["crashed_in"] = json!(place.name());
     data["next"] = json!(if unknown {

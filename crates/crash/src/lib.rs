@@ -16,7 +16,6 @@ use mod_files::{ModFiles, Newer};
 pub use mod_names::{NamedFile, mod_names};
 use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
-pub use run::files_of_run;
 use run::{CHAT, End, Run, STOPPED};
 use trace::Behind;
 pub use trace::SIGNS_OF_A_CRASH;
@@ -48,7 +47,6 @@ pub struct Evidence {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Instance {
-    pub name: String,
     pub minecraft: Option<String>,
     pub loader: Option<String>,
     pub loader_version: Option<String>,
@@ -60,10 +58,7 @@ pub struct Instance {
 pub struct LogFile {
     pub kind: Kind,
     pub name: String,
-    pub at: Option<String>,
     pub text: String,
-    #[serde(default)]
-    pub cut: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -80,9 +75,7 @@ pub enum Kind {
 pub struct Mod {
     pub name: String,
     pub file: String,
-    pub project: Option<String>,
     pub slug: Option<String>,
-    pub version: Option<String>,
     #[serde(default = "is_on")]
     pub enabled: bool,
 }
@@ -93,6 +86,8 @@ fn is_on() -> bool {
 
 #[derive(Debug, Default, Serialize)]
 pub struct Diagnosis {
+    #[serde(skip)]
+    files: Vec<usize>,
     pub crashed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exit: Option<String>,
@@ -103,7 +98,7 @@ pub struct Diagnosis {
     pub ignored_for_another_loader: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct Cause {
     pub id: String,
     pub what: String,
@@ -118,9 +113,10 @@ pub struct Cause {
     pub proof: Vec<Proof>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Sure {
+    #[default]
     Low,
     Medium,
     High,
@@ -158,6 +154,10 @@ pub struct Proof {
 }
 
 impl Diagnosis {
+    pub fn files_of_run<'a>(&self, evidence: &'a Evidence) -> Vec<&'a LogFile> {
+        self.files.iter().map(|at| &evidence.files[*at]).collect()
+    }
+
     pub fn is_unsure(&self) -> bool {
         self.crashed
             && self
@@ -190,6 +190,13 @@ type Place = (Weight, bool, Reverse<Sure>, usize);
 
 pub fn explain(evidence: &Evidence) -> Diagnosis {
     let run = Run::read(evidence);
+    Diagnosis {
+        files: run.files(evidence),
+        ..diagnose(evidence, run)
+    }
+}
+
+fn diagnose(evidence: &Evidence, run: Run) -> Diagnosis {
     if run.end == End::Fine {
         return Diagnosis {
             exit: run.exit,
@@ -307,9 +314,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
     }
     causes.sort_by_key(by_place);
     if let Some((first, ..)) = causes.first().map(|(place, _)| *place) {
-        causes.retain(|((weight, ..), _)| {
-            *weight == first || (first == Weight::Failed && *weight == Weight::Failed)
-        });
+        causes.retain(|((weight, ..), _)| *weight == first);
     }
     if causes
         .first()
@@ -339,8 +344,8 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
             .exit
             .map(|exit| exit.replace(&format!(" ({STOPPED})"), "")),
         causes: causes.into_iter().map(|(_, cause)| cause).collect(),
-        newer_than_last_good_start: Vec::new(),
         ignored_for_another_loader: who.for_another_loader(),
+        ..Diagnosis::default()
     }
 }
 
@@ -470,12 +475,11 @@ fn notice(causes: &mut Vec<(Place, Cause)>, hidden: Vec<(Named, Proof)>) {
             "A mod could not change the game the way it wants to, and that showed while {joined} was loading. Which mod it was, this report does not say; {joined} is only where it showed."
         ),
         sure: Sure::Low,
-        mods: Vec::new(),
         noticed_in: names,
-        needs: Vec::new(),
         fix: "Look for Mixin and failed with read_log, that line names the mod. Change nothing before."
             .to_owned(),
         proof: vec![proof],
+        ..Cause::default()
     };
     causes.push(((Weight::Failed, false, Reverse(Sure::Low), 0), cause));
 }
@@ -652,13 +656,8 @@ fn cause(
     }
     let mut cause = Cause {
         id: entry.id.clone(),
-        what: String::new(),
         sure,
-        mods: Vec::new(),
-        noticed_in: Vec::new(),
-        needs: Vec::new(),
-        fix: String::new(),
-        proof: Vec::new(),
+        ..Cause::default()
     };
     let mut sentences: Vec<String> = Vec::new();
     let mut fixes: Vec<(&str, Vec<Values>)> = Vec::new();
