@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_OPERATION_ABORTED, HANDLE};
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_ACTION_REMOVED, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
+    FILE_ACTION_MODIFIED, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
     FILE_NOTIFY_INFORMATION, FileIdInfo, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, OVERLAPPED};
@@ -202,7 +202,7 @@ unsafe extern "system" fn changes_arrived(error: u32, bytes: u32, overlapped: *m
             return finished(error, bytes, overlapped);
         };
         if read.is_overdue && error == ERROR_OPERATION_ABORTED {
-            let packet = removed_packet();
+            let packet = changed_packet();
             (read.buffer as *mut u8).copy_from_nonoverlapping(packet.as_ptr(), packet.len());
             return (read.finished)(0, packet.len() as u32, overlapped);
         }
@@ -285,12 +285,12 @@ fn wake(place: &Path) -> bool {
     unsafe { CancelIoEx(read.folder as HANDLE, *overlapped as *const OVERLAPPED) != 0 }
 }
 
-fn removed_packet() -> Vec<u8> {
+fn changed_packet() -> Vec<u8> {
     let name: Vec<u8> = HISTORY_FILE
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
         .collect();
-    [0, FILE_ACTION_REMOVED, name.len() as u32]
+    [0, FILE_ACTION_MODIFIED, name.len() as u32]
         .into_iter()
         .flat_map(u32::to_le_bytes)
         .chain(name)
