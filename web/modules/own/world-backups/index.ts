@@ -4,6 +4,7 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { likeButton } from '../../shared/add.ts'
 import { folderNamed, groups, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
 import { whyNotNow } from '../../shared/gate.ts'
+import { jumpByLetter } from '../../shared/menu.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -31,7 +32,7 @@ interface Row {
 
 interface Menu extends KeyedPlace {
   before: Element
-  panel: Element
+  panel: HTMLElement
   model: HTMLElement
   world: World
   hindrance: string | null
@@ -422,7 +423,7 @@ const content: StrategyHooks = {
       },
     })
 
-    const menuIn = (panel: Element | null, card: Element | null): Menu[] => {
+    const menuIn = (panel: HTMLElement | null, card: Element | null): Menu[] => {
       const world = id && card && rows(id).find((row) => row.card === card)?.world
       const parent = panel?.querySelector('[data-anchored-scroll-region]')
       const before = [...(parent?.children ?? [])].filter((one) => one.getAttribute('role') === 'separator').at(-1)
@@ -459,17 +460,7 @@ const content: StrategyHooks = {
           return el(document, 'div', { class: model.parentElement?.className ?? '' }, [item])
         }
         element.append(before.cloneNode(), entry(ARCHIVE, strings.now, reason, () => void backUp(instance, world)), entry(HISTORY, strings.show, null, () => show(world)))
-        const onKey = (event: Event) => {
-          const { key, ctrlKey, metaKey, altKey } = event as KeyboardEvent
-          if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return
-          event.stopImmediatePropagation()
-          const items = [...panel.querySelectorAll<HTMLElement>('[role=menuitem]')]
-          const next = items.findIndex((item) => item === document.activeElement) + 1
-          const wanted = key.toLocaleLowerCase()
-          ;[...items.slice(next), ...items.slice(0, next)].find((item) => item.textContent?.trim().toLocaleLowerCase().startsWith(wanted))?.focus()
-        }
-        panel.addEventListener('keydown', onKey, true)
-        onUnmount(() => panel.removeEventListener('keydown', onKey, true))
+        jumpByLetter(panel, onUnmount)
       },
     })
     const onPoint = ({ target }: Event) => {
