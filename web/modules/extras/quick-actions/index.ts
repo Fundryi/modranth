@@ -5,8 +5,7 @@ import { createMenu, createOpener } from './menu.ts'
 import type { Menu } from './menu.ts'
 import { strings } from './strings.ts'
 
-const CARDS = '.search .smart-clickable:has(> .project-card-container)'
-const CARD_BODIES = '.search .project-card-container'
+const RESULTS = '.search.mt-2'
 const ACTIONS = '.grid-project-card-list__actions > .flex.gap-2, .p-4.grow > .shrink-0 > .flex.gap-2'
 const COLLECTIONS_PAGE = 'https://modrinth.com/dashboard/collections'
 
@@ -57,6 +56,8 @@ function ready(api: ReadyApi): void {
   let buttons = 0
   let stopped = false
   let lastError: string | null = null
+  let kept: { results: Element; user: string; places: CardPlace[] } | null = null
+  const changes = new MutationObserver(() => (kept = null))
 
   const failed = (step: string) => {
     lastError = `${step} failed`
@@ -74,18 +75,25 @@ function ready(api: ReadyApi): void {
 
   const places = (): CardPlace[] => {
     const user = api.route().path.startsWith('/browse/') ? currentAccount() : null
-    if (!user) return []
-    const cards = [...document.querySelectorAll(CARDS)]
-    const found = cards.flatMap((card) => {
-      const parent = card.querySelector(ACTIONS)
-      const ref = projectRef(card)
-      const title = card.querySelector('.project-card-title')?.textContent?.trim()
+    if (user && kept?.user === user.id && kept.results.isConnected && !changes.takeRecords().length) return kept.places
+    changes.disconnect()
+    kept = null
+    const results = user && document.querySelector(RESULTS)
+    if (!results) return []
+    changes.observe(results, { childList: true, subtree: true, characterData: true })
+    const bodies = [...results.querySelectorAll('.project-card-container')]
+    const found = bodies.flatMap((body) => {
+      const card = body.parentElement
+      const parent = body.querySelector(ACTIONS)
+      const ref = card && projectRef(card)
+      const title = body.querySelector('.project-card-title')?.textContent?.trim()
       return parent && ref && title ? [{ card, parent, before: parent.firstChild, ref, title, key: `${user.id}\n${ref}\n${title}` }] : []
     })
-    if (!reported && found.length < document.querySelectorAll(CARD_BODIES).length) {
+    if (!reported && found.length < bodies.length) {
       reported = true
       api.report('project cards on the browse page have no usable actions area')
     }
+    kept = { results, user: user.id, places: found }
     return found
   }
 
@@ -276,6 +284,7 @@ function ready(api: ReadyApi): void {
 
   api.onDispose(() => {
     stopped = true
+    changes.disconnect()
     close()
   })
 
