@@ -1,13 +1,13 @@
 use std::collections::HashSet;
-use std::fs::{self, DirEntry, File};
-use std::io::{self, BufReader, Read, Seek, Write};
-use std::path::Path;
+use std::fs::{self, File, Metadata};
+use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
+use std::path::{Component, Path};
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
 use flate2::read::GzDecoder;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use zip::ZipArchive;
 use zip::result::ZipError;
 
@@ -20,6 +20,7 @@ const SESSION_LOCK: &str = "session.lock";
 const UNFINISHED: &str = ".modranth-back-";
 const IN_USE: &str = "in-use";
 const DATA_TAG: &[u8] = b"\x0a\x00\x04Data";
+const NAME_TAG: &[u8] = b"\x08\x00\x09LevelName";
 const LEVEL_LIMIT: u64 = 64 * 1024 * 1024;
 const PIECE: usize = 256 * 1024;
 const RESERVE: u64 = 512 * 1024 * 1024;
@@ -27,8 +28,33 @@ const PER_FILE: u64 = 4096;
 const TRIES: usize = 10;
 const TRY_AGAIN: Duration = Duration::from_millis(500);
 const BEGINNING: Duration = Duration::from_secs(60);
+const KEPT_NOTE: Duration = Duration::from_secs(24 * 60 * 60);
 
-type Archive = ZipArchive<BufReader<File>>;
+type Archive<'a> = ZipArchive<BufReader<Watched<'a>>>;
+
+struct Watched<'a> {
+    file: File,
+    progress: &'a Progress,
+}
+
+impl Read for Watched<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let read = self.file.read(buffer)?;
+        self.progress.moved();
+        Ok(read)
+    }
+}
+
+impl Seek for Watched<'_> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.file.seek(to)
+    }
+}
+
+fn open_zip<'a>(zip: &Path, progress: &'a Progress) -> Result<Archive<'a>, ZipError> {
+    let file = File::open(zip)?;
+    ZipArchive::new(BufReader::new(Watched { file, progress }))
+}
 
 pub enum Trouble {
     Missing,
@@ -73,15 +99,17 @@ struct Found {
     files: Vec<Packed>,
 }
 
-pub fn space(instance: &Path, world: &str) -> Result<Value, Trouble> {
-    if !is_plain(world) {
+pub fn space(instance: &Path, world: &str, progress: &Progress) -> Result<Value, Trouble> {
+    let mut parts = Path::new(world).components();
+    let (Some(Component::Normal(_)), None) = (parts.next(), parts.next()) else {
         return Err(Trouble::Missing);
-    }
+    };
     let saves = instance.join(SAVES);
     let mut bytes = 0;
     let mut folders = vec![saves.join(world)];
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder)? {
+            progress.moved();
             let entry = entry?;
             let kind = entry.file_type()?;
             if kind.is_dir() {
@@ -104,14 +132,16 @@ pub fn restore(
     token: &str,
     progress: &Progress,
 ) -> Result<Value, Trouble> {
-    sweep(instance);
+    progress.wait_longer(true);
+    sweep(instance, None);
     let saves = instance.join(SAVES);
     let backup = instance.join(BACKUPS).join(file);
-    if !is_plain(file) || !fs::symlink_metadata(&backup).is_ok_and(|found| found.is_file()) {
-        return Err(Trouble::Missing);
-    }
-    let zip = BufReader::new(File::open(&backup)?);
-    let mut zip = ZipArchive::new(zip).map_err(|error| broken(error, file))?;
+    let about = fs::symlink_metadata(&backup)
+        .ok()
+        .filter(|about| is_plain(file) && about.is_file())
+        .ok_or(Trouble::Missing)?;
+    progress.wait_longer(is_far_away(&about));
+    let mut zip = open_zip(&backup, progress).map_err(|error| broken(error, file))?;
     let found = find_world(&mut zip, file)?;
     let bytes = found
         .files
@@ -156,7 +186,8 @@ pub fn is_plain(name: &str) -> bool {
 }
 
 fn stays_inside(name: &str) -> bool {
-    !name.contains(['\\', ':', '\0'])
+    !name.contains(['\\', '\0'])
+        && !(cfg!(windows) && name.contains(':'))
         && name.split('/').all(|part| !["", ".", ".."].contains(&part))
 }
 
@@ -202,20 +233,9 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
             name,
         });
     }
-    let depth = |name: &str| name.matches('/').count();
-    let folders: Vec<(usize, &str)> = all
-        .iter()
-        .filter_map(|packed| {
-            let folder = packed.name.strip_suffix(LEVEL)?;
-            (folder.is_empty() || folder.ends_with('/')).then_some((depth(folder), folder))
-        })
-        .collect();
-    let top = folders.iter().map(|(depth, _)| *depth).min();
-    let mut highest = folders.iter().filter(|(depth, _)| Some(*depth) == top);
-    let (Some((_, folder)), None) = (highest.next(), highest.next()) else {
-        return Err(Trouble::NoWorld);
-    };
-    let folder = (*folder).to_owned();
+    let folder = place_of_world(all.iter().map(|packed| packed.name.as_str()))
+        .ok_or(Trouble::NoWorld)?
+        .to_owned();
     let files: Vec<Packed> = all
         .into_iter()
         .filter_map(|packed| {
@@ -230,14 +250,54 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
         return Err(Trouble::Unsafe(packed.name.clone()));
     }
     Ok(Found {
-        folder: folder
-            .trim_end_matches('/')
-            .rsplit('/')
-            .next()
-            .filter(|name| !name.is_empty())
-            .map(str::to_owned),
+        folder: last_folder(&folder).map(str::to_owned),
         files,
     })
+}
+
+fn place_of_world<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let depth = |folder: &str| folder.matches('/').count();
+    let folders: Vec<&str> = names
+        .filter_map(|name| name.strip_suffix(LEVEL))
+        .filter(|folder| folder.is_empty() || folder.ends_with('/'))
+        .collect();
+    let top = folders.iter().map(|folder| depth(folder)).min()?;
+    let mut highest = folders.into_iter().filter(|folder| depth(folder) == top);
+    let folder = highest.next()?;
+    highest.next().is_none().then_some(folder)
+}
+
+fn last_folder(path: &str) -> Option<&str> {
+    let name = path.trim_end_matches('/').rsplit('/').next()?;
+    (!name.is_empty()).then_some(name)
+}
+
+pub fn whose<'a>(
+    instance: &Path,
+    files: impl Iterator<Item = &'a str>,
+    progress: &Progress,
+) -> Map<String, Value> {
+    let backups = instance.join(BACKUPS);
+    let look = |file: &str| {
+        let backup = backups.join(file);
+        let about = fs::symlink_metadata(&backup).ok()?;
+        if !is_plain(file) || !about.is_file() || is_far_away(&about) {
+            return None;
+        }
+        let mut zip = open_zip(&backup, progress).ok()?;
+        let names = zip.file_names().collect::<Result<Vec<_>, _>>().ok()?;
+        let place = place_of_world(names.iter().map(|name| name.as_ref()))?.to_owned();
+        let folder = last_folder(&place)?.to_owned();
+        let name = zip
+            .by_name(&format!("{place}{LEVEL}"))
+            .ok()
+            .and_then(|level| read_level(level))
+            .and_then(|level| name_of_level(&level));
+        Some(json!({"folder": folder, "name": name}))
+    };
+    files
+        .filter_map(|file| Some((file.to_owned(), look(file)?)))
+        .collect()
 }
 
 fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Trouble> {
@@ -248,7 +308,7 @@ fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Tr
             }
             let mut level = Vec::new();
             copy(zip, packed, &mut level, progress)?;
-            if !is_level(&level) {
+            if read_level(&level[..]).is_none() {
                 return Err(Trouble::Unreadable);
             }
         } else {
@@ -258,13 +318,25 @@ fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Tr
     Ok(())
 }
 
-fn is_level(packed: &[u8]) -> bool {
+fn read_level(packed: impl Read) -> Option<Vec<u8>> {
     let mut level = Vec::new();
     GzDecoder::new(packed)
         .take(LEVEL_LIMIT)
         .read_to_end(&mut level)
-        .is_ok()
-        && level.windows(DATA_TAG.len()).any(|part| part == DATA_TAG)
+        .ok()?;
+    find(&level, DATA_TAG).map(|_| level)
+}
+
+fn find(level: &[u8], tag: &[u8]) -> Option<usize> {
+    level.windows(tag.len()).position(|part| part == tag)
+}
+
+fn name_of_level(level: &[u8]) -> Option<String> {
+    let (length, rest) = level
+        .get(find(level, NAME_TAG)? + NAME_TAG.len()..)?
+        .split_first_chunk::<2>()?;
+    let name = rest.get(..u16::from_be_bytes(*length).into())?;
+    String::from_utf8(name.to_vec()).ok()
 }
 
 fn copy(
@@ -350,7 +422,9 @@ fn move_to_worlds(
     backed_up: &HashSet<String>,
     in_use: &mut File,
 ) -> io::Result<String> {
-    let wanted = wanted.trim_end_matches(['.', ' ']);
+    let wanted = wanted
+        .trim_start_matches(UNFINISHED)
+        .trim_end_matches(['.', ' ']);
     let safe = format!("_{wanted}_");
     let wanted = match wanted {
         "" => "World",
@@ -361,7 +435,7 @@ fn move_to_worlds(
         .strip_suffix(')')
         .and_then(|name| name.rsplit_once(" ("))
         .and_then(|(name, count)| Some((name, count.parse::<u32>().ok()?)));
-    let (base, first) = counted.unwrap_or((wanted, 0));
+    let (base, first) = counted.map_or((wanted, 0), |(base, count)| (base, u64::from(count)));
     let mut tries = 0;
     let mut name = wanted.to_owned();
     let mut count = first;
@@ -382,7 +456,7 @@ fn move_to_worlds(
                 }
             }
         }
-        count = count.saturating_add(1);
+        count += 1;
         name = format!("{base} ({count})");
     }
 }
@@ -394,40 +468,50 @@ fn write_name(in_use: &mut File, name: &str) -> io::Result<()> {
     in_use.sync_all()
 }
 
-pub fn sweep(instance: &Path) {
+pub fn sweep(instance: &Path, ended: Option<&str>) {
     let Ok(entries) = fs::read_dir(instance.join(SAVES)) else {
         return;
     };
     for entry in entries.flatten() {
-        let is_ours = entry.file_name().to_string_lossy().starts_with(UNFINISHED)
-            && entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !is_ours || is_beginning(&entry) {
+        let name = entry.file_name();
+        let Some(token) = name.to_str().and_then(|name| name.strip_prefix(UNFINISHED)) else {
             continue;
-        }
-        let is_in_use =
-            File::open(entry.path().join(IN_USE)).is_ok_and(|in_use| in_use.try_lock().is_err());
-        if !is_in_use {
+        };
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        let is_ended = ended == Some(token);
+        if is_folder && is_left_over(&entry.path(), is_ended).unwrap_or(false) {
             remove_folder(&entry.path());
         }
     }
 }
 
-fn is_beginning(folder: &DirEntry) -> bool {
-    let is_young = folder
-        .metadata()
-        .and_then(|about| about.modified())
-        .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < BEGINNING));
-    is_young && is_still_empty(&folder.path()).unwrap_or(false)
-}
-
-fn is_still_empty(folder: &Path) -> io::Result<bool> {
+fn is_left_over(folder: &Path, is_ended: bool) -> io::Result<bool> {
+    let mut has_files = false;
+    let mut note = None;
     for entry in fs::read_dir(folder)? {
         let entry = entry?;
-        if entry.file_name() != IN_USE || entry.metadata()?.len() > 0 {
+        let kind = entry.file_type()?;
+        if kind.is_dir() && Some(entry.file_name().as_os_str()) == folder.file_name() {
+            has_files = true;
+        } else if kind.is_file() && entry.file_name() == IN_USE {
+            note = Some(File::open(entry.path())?);
+        } else {
             return Ok(false);
         }
     }
-    Ok(true)
+    if note.as_ref().is_some_and(|note| note.try_lock().is_err()) {
+        return Ok(false);
+    }
+    if has_files || is_ended {
+        return Ok(true);
+    }
+    let names_a_world = match &note {
+        Some(note) => note.metadata()?.len() > 0,
+        None => false,
+    };
+    let kept_for = if names_a_world { KEPT_NOTE } else { BEGINNING };
+    let changed = fs::metadata(folder)?.modified()?;
+    Ok(changed.elapsed().is_ok_and(|age| age >= kept_for))
 }
 
 fn remove_folder(folder: &Path) {
@@ -448,8 +532,33 @@ fn ensure_space(bytes: u64, free: u64) -> Result<(), Trouble> {
 }
 
 #[cfg(windows)]
+fn is_far_away(about: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
+    };
+    const FAR_AWAY: u32 = FILE_ATTRIBUTE_OFFLINE
+        | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+        | FILE_ATTRIBUTE_RECALL_ON_OPEN;
+    about.file_attributes() & FAR_AWAY != 0
+}
+
+#[cfg(target_os = "macos")]
+fn is_far_away(about: &Metadata) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    const DATALESS: u32 = 0x4000_0000;
+    about.st_flags() & DATALESS != 0
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn is_far_away(_about: &Metadata) -> bool {
+    false
+}
+
+#[cfg(windows)]
 fn free_space(folder: &Path) -> io::Result<u64> {
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_owned());
     let folder = crate::platform::wide(folder.join(""));
     let mut free = 0;
     let is_known = unsafe {

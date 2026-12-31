@@ -23,16 +23,32 @@ const RESTORE: &str = "restore";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const RESTORE_KEPT_FOR: u32 = 30;
 const MOST_IDLE_BEATS: u32 = 480;
+const MOST_PATIENT_BEATS: u32 = 7200;
 
 #[derive(Default)]
 pub struct Progress {
     pub done: AtomicU64,
     pub all: AtomicU64,
+    moves: AtomicU64,
+    is_patient: AtomicBool,
 }
 
 impl Progress {
     pub fn add(&self, bytes: usize) {
         self.done.fetch_add(bytes as u64, Ordering::Relaxed);
+    }
+
+    pub fn moved(&self) {
+        self.moves.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn wait_longer(&self, is_patient: bool) {
+        self.is_patient.store(is_patient, Ordering::Relaxed);
+    }
+
+    fn steps(&self) -> u64 {
+        let done = self.done.load(Ordering::Relaxed);
+        done.wrapping_add(self.moves.load(Ordering::Relaxed))
     }
 }
 
@@ -92,8 +108,8 @@ fn run(file: &Path) -> Option<()> {
             false
         }
     });
-    if is_there && is_about_worlds {
-        worlds::sweep(&instance);
+    if is_there && is_about_worlds && (is_told || !place.exists()) {
+        worlds::sweep(&instance, Some(token));
     }
     is_told.then_some(())
 }
@@ -104,11 +120,19 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
         Some(answer.unwrap_or_else(|trouble| trouble.told()))
     };
     match (word("do")?, word("world"), word("file")) {
-        ("space", Some(world), _) => told(worlds::space(instance, world)),
+        ("space", Some(world), _) => told(worlds::space(instance, world, progress)),
         (RESTORE, _, Some(file)) => told(worlds::restore(instance, file, token, progress)),
         ("sweep", ..) => {
-            worlds::sweep(instance);
+            progress.wait_longer(true);
+            worlds::sweep(instance, word("stopped"));
             Some(json!({}))
+        }
+        ("whose", ..) => {
+            let files = question["files"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str);
+            Some(json!({"inside": worlds::whose(instance, files, progress)}))
         }
         ("crash", ..) => why_it_crashed(question),
         ("mods", ..) => {
@@ -134,15 +158,20 @@ fn beat(file: &Path, progress: &Progress, is_over: &AtomicBool) {
     let mut before = 0;
     while !is_over.load(Ordering::Acquire) {
         beats += 1;
-        let done = progress.done.load(Ordering::Relaxed);
-        idle = if done == before { idle + 1 } else { 0 };
-        before = done;
-        if idle > MOST_IDLE_BEATS {
+        let steps = progress.steps();
+        idle = if steps == before { idle + 1 } else { 0 };
+        before = steps;
+        let most = if progress.is_patient.load(Ordering::Relaxed) {
+            MOST_PATIENT_BEATS
+        } else {
+            MOST_IDLE_BEATS
+        };
+        if idle > most {
             std::process::exit(1);
         }
         let state = json!({
             "beat": beats,
-            "done": done,
+            "done": progress.done.load(Ordering::Relaxed),
             "all": progress.all.load(Ordering::Relaxed),
         });
         let _ = fs::write(file, state.to_string());
