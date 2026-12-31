@@ -495,6 +495,7 @@ const content: StrategyHooks = {
       return actsFor(cause, items, {
         minecraft: api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)?.game_version ?? '',
         needs: needs?.id === id ? { ...needs.loaded, items } : null,
+        isOffline: !navigator.onLine,
         add: !!own && !own.content_locked && (!own.link || !!manager || !!joined?.pack),
         isOwn,
         may: (item) => (manager ? manager.permissions?.(item).toggle === true : isFree) && (!game?.isServerInstance?.value || isOwn(item)),

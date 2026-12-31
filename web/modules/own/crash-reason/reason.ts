@@ -47,6 +47,7 @@ export type Act = Change | { do: 'versions'; item: Item; mod: string } | { do: '
 interface Known {
   minecraft: string
   needs: Needs | null
+  isOffline: boolean
   add: boolean
   may(item: Item): boolean
   isOwn(item: Item): boolean
@@ -136,7 +137,7 @@ export function actsFor(cause: Cause, items: Item[], can: Known): { acts: Act[];
   const blamed = mods.flatMap((mod) => named(items, mod) ?? []).filter((item) => item.enabled).slice(0, MOST)
   const isPick = PICK_ONE.includes(id) || blamed.length > 1
   const isTwice = new Set(blamed.map(nameOf)).size < blamed.length
-  const turnOff = (item: Item): Act[] => (can.needs && !isNeeded(can.needs, item) ? [{ do: 'turnOff', item, mod: isTwice ? fileOf(item.file_name) : nameOf(item) }] : [])
+  const turnOff = (item: Item): Act[] => ((can.needs ? !isNeeded(can.needs, item) : can.isOffline) ? [{ do: 'turnOff', item, mod: isTwice ? fileOf(item.file_name) : nameOf(item) }] : [])
   const acts = blamed.filter(can.may).flatMap((item) => [...(isPick || !item.has_update || item.locked ? [] : update(item)), ...turnOff(item)])
   return { acts, isPick, saysAll: acts.length > 0 && !NEEDS_A_WORD.includes(id) }
 }
