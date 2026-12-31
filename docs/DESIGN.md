@@ -251,7 +251,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts. Whatever else changes mods goes through `changeMods` there. Before a file is overwritten, keep what is on the disk, and read it again right before writing: if it has changed, write nothing |
 | Settings of the app | `appSetting` reads. `saveAppSetting` saves only the zoom, for `app-size`, in line behind the app's own changes, so that none gets lost. Never change the answer of `settings_get`: the app writes it back as a whole |
 | Links | `openExternal`, `https` only, in the system browser |
-| Storage | Own keys, through the API. The files `keep-settings` keeps are in our folder, because they can be too large for the keys. `discover-memory` also reads the app's list of excluded filters, and never writes it |
+| Storage | Own keys, through the API. The files `keep-settings` keeps are in our folder, because they can be too large for the keys. What the user hides in Discover is the app's own list; `web/modules/shared/hidden.ts` reads it for every search of ours, and never writes it |
 
 When Modrinth answers "too many requests", all modules pause together for a minute, or for as long as Modrinth says, at most five minutes.
 

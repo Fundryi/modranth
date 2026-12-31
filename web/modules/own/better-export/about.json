@@ -1,6 +1,6 @@
 {
   "short": "Better export",
-  "what": "The window “Export modpack” remembers the version, the description and the picks of your last export. “For a server” leaves out the mods only a player needs, and shows you which. It warns you when a file can hold a login.",
+  "what": "The window “Export modpack” remembers the version, the description and the picks of your last export. “For a server” leaves out what only a player needs, and shows you which mods. It warns you when a file can hold a login.",
   "where": "In the window “Export modpack” of an instance",
   "network": null,
   "login": false,

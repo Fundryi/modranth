@@ -2,7 +2,7 @@
   "short": "Pack order",
   "what": "Put your resource packs in order, switch on new ones and pick the shader before the game starts. Minecraft uses it from the next start. The shader needs Iris, Oculus or OptiFine.",
   "where": "On the page of an instance, under \"Resource Packs\" and \"Shaders\"",
-  "network": "A small part of a resource pack from cdn.modrinth.com while the window is open, to see which Minecraft it is made for",
+  "network": "A small part of a resource pack from cdn.modrinth.com while the window is open, to see which Minecraft it is made for, and the versions of your packs from Modrinth",
   "login": false,
   "words": "resource pack texture order priority shader iris oculus optifine sort"
 }
