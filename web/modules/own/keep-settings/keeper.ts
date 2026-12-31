@@ -233,7 +233,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
           writes.push({ path, to: was, from })
         }
       }
-      set(id, { entry: { ...seen, state: 'ready', unsure: writes.map(({ path }) => path) } })
+      set(id, { entry: { ...seen, state: seen.state === 'leaving' ? 'ready' : seen.state, unsure: writes.map(({ path }) => path) } })
       let before: Disk
       try {
         before = (await ask(id, { state: files })).now
