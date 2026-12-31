@@ -33,6 +33,7 @@ const content: StrategyHooks = {
     const stopWaiting = api.after(ANSWER_LIMIT_MS, () => api.report('the app gave no answer, so nothing is changed'))
 
     let last = 0
+    let goesOn = false
     let forgetLater = () => {}
     api.afterCommand(ROUND, () => {
       if (report.answer !== 'on') return
@@ -40,10 +41,14 @@ const content: StrategyHooks = {
       const isRound = now - last >= ROUND_MS.least && now - last <= ROUND_MS.most
       last = now
       report.inARow = isRound ? report.inARow + 1 : 0
-      if (report.inARow === ROUNDS_IN_A_ROW) api.unavailable(strings.goesOn)
+      if (report.inARow === ROUNDS_IN_A_ROW) {
+        goesOn = true
+        api.unavailable(strings.goesOn)
+      }
       forgetLater()
       forgetLater = api.after(QUIET_AFTER_MS, () => {
-        if (report.inARow >= ROUNDS_IN_A_ROW) api.unavailable(null)
+        if (goesOn) api.unavailable(null)
+        goesOn = false
         report.inARow = 0
       })
     })
