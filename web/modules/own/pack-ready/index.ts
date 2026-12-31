@@ -1,7 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { listed as listOf } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loaderName, type ContentManager } from '../../shared/content.ts'
+import { hasModsOff } from '../../shared/crash-search.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, openWindow } from '../../shared/window.ts'
@@ -27,6 +29,8 @@ interface PageContext {
 }
 
 const PACK = 'plugin:instance|instance_get_linked_modpack_content'
+const FILES = 'plugin:files|file_list'
+const WORLDS = 'saves'
 const PACKS = ['modrinth_modpack', 'server_project_modpack', 'imported_modpack']
 const UP: Shape[] = [['path', { d: 'M12 19V5M5 12l7-7 7 7' }]]
 
@@ -52,6 +56,19 @@ function leaves({ link, shared_instance: shared }: Instance): string | null {
   if (shared || link?.type === 'shared_instance' || link?.type === 'modrinth_hosting') return strings.leavesOwner
   if (!link) return null
   return PACKS.includes(link.type) ? strings.leavesPack : strings.leavesServer
+}
+
+function lost({ java_path: path, extra_launch_args: args, custom_env_vars: variables, hooks, force_fullscreen: isFull, game_resolution: size, sandbox }: Instance): string | null {
+  const own: Array<[unknown, string]> = [
+    [path, strings.javaPath],
+    [args?.length, strings.javaArguments],
+    [variables?.length, strings.variables],
+    [Object.values(hooks ?? {}).some(Boolean), strings.hooks],
+    [size || typeof isFull === 'boolean', strings.windowSize],
+    [Object.values(sandbox ?? {}).some((value) => value !== null), strings.sandbox],
+  ]
+  const names = own.flatMap(([isSet, name]) => (isSet ? [name] : []))
+  return names.length ? strings.notCopied({ what: listOf(names) }) : null
 }
 
 function offText(notYet: number, unknown: number): string {
@@ -91,7 +108,8 @@ const content: StrategyHooks = {
       const newest = versions[0]
       const context = api.componentProvide<PageContext>('modrinth:InstancePageContext')
       const source = context?.instance?.value
-      if (!manager || !newest || !source) return
+      if (!manager || !newest) return
+      if (!source) return api.report('the instance of the page is not reachable')
       const { gameVersion, loader } = manager.target.value
       const order = allVersions()
 
@@ -112,6 +130,7 @@ const content: StrategyHooks = {
       const list = el(document, 'ul', { class: 'modranth-ready-list', attrs: { tabindex: '0', 'aria-label': strings.list } })
       const empty = el(document, 'div', { class: 'modranth-ready-empty', text: strings.empty })
       const willBeOff = el(document, 'div')
+      const worlds = el(document, 'div', { attrs: { hidden: '' } })
 
       const unfinished = (): Saved | undefined => moves.unfinished(source.id).find((saved) => saved.target === target)
       const make = button(strings.copy({ version: target }), () => {
@@ -155,14 +174,22 @@ const content: StrategyHooks = {
         problem.textContent = trouble.hidden ? '' : count.looking ? strings.failed({ count: count.looking }) : strings.whyOffline
 
         const isLocked = !!(source.quarantined || source.content_locked)
+        const isSearching = hasModsOff(source.id)
         const isKnown = isRead && !looking && !failed && !count.looking
         const hasLoader = loader === 'vanilla' || !!loaderOf?.(target)
-        willBeOff.textContent = isLocked ? strings.locked : looking ? strings.wait : !isKnown ? '' : !hasLoader ? strings.noLoader({ loader: loaderName(loader), version: target }) : lines.length ? offText(count.notYet, count.unknown) : ''
+        willBeOff.textContent = isLocked ? strings.locked : isSearching ? strings.whySearching({ name: shortName(source.name) }) : looking ? strings.wait : !isKnown ? '' : !hasLoader ? strings.noLoader({ loader: loaderName(loader), version: target }) : lines.length ? offText(count.notYet, count.unknown) : ''
         willBeOff.hidden = !willBeOff.textContent
         make.textContent = unfinished() ? strings.goOnCopy : strings.copy({ version: target })
-        make.disabled = isLocked || !isKnown || !hasLoader
+        make.disabled = isLocked || isSearching || !isKnown || !hasLoader
       }
 
+      const lookForLinks = async () => {
+        const linksIn = async (path: string) => (await api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: source.id, path })).filter(({ type }) => type === 'symlink')
+        const isAll = (await linksIn('')).some(({ name }) => name === WORLDS)
+        const count = isAll ? 0 : (await linksIn(WORLDS)).length
+        worlds.textContent = isAll ? strings.allWorldsStay : count ? strings.worldsStay({ count }) : ''
+        worlds.hidden = !worlds.textContent
+      }
       const look = async () => {
         if (looking) return
         looking = true
@@ -212,14 +239,15 @@ const content: StrategyHooks = {
         open = false
       }
       const app = openWindow(api, { title: strings.title, wide: true, onClose: () => closed() })
-      const leaving = leaves(source)
+      const notes = [leaves(source), lost(source)].flatMap((text) => (text ? [el(document, 'div', { text })] : []))
       app.body.classList.add('modranth-ready-body')
       app.body.append(
         el(document, 'div', { class: 'modranth-ready-head' }, [
           el(document, 'div', { class: 'modranth-line' }, [...label(around.slice(0, around.indexOf(pick))), pick, ...label(around.slice(around.indexOf(pick) + 1)), counts]),
           bar,
           trouble,
-          ...(leaving ? [el(document, 'div', { text: leaving })] : []),
+          ...notes,
+          worlds,
         ]),
         list,
         empty,
@@ -234,6 +262,7 @@ const content: StrategyHooks = {
       }
       app.footer.append(make)
       use(page.items() as Named[])
+      lookForLinks().catch(() => {})
       void look()
     }
 

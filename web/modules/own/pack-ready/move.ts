@@ -3,9 +3,9 @@ import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
 import { loaderName } from '../../shared/content.ts'
+import { hasModsOff } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
-import type { State } from './ready.ts'
 import { strings } from './strings.ts'
 
 export interface Instance {
@@ -22,6 +22,13 @@ export interface Instance {
   quarantined?: boolean
   content_locked?: boolean
   memory?: { maximum: number } | null
+  java_path?: string | null
+  extra_launch_args?: string[] | null
+  custom_env_vars?: Array<[string, string]> | null
+  hooks?: Record<string, string | null> | null
+  force_fullscreen?: boolean | null
+  game_resolution?: [number, number] | null
+  sandbox?: Record<string, unknown> | null
 }
 
 interface Job {
@@ -84,6 +91,7 @@ const UPDATE = 'plugin:install|install_bulk_update_content'
 const JOBS = 'plugin:install|install_job_list'
 const JOB = 'plugin:install|install_job_get'
 const LOADERS = 'plugin:metadata|metadata_get_loader_versions'
+const PROCESSES = 'plugin:process|process_get_by_instance_id'
 
 const KEY = 'kept.copies'
 const BREAK_MS = 30 * 1000
@@ -120,7 +128,7 @@ export async function loaderFor(api: ReadyApi, loader: string): Promise<(minecra
   return (minecraft) => newestLoader(list, minecraft)
 }
 
-function whyOf(e: unknown, name: string): Stop {
+function knownWhy(e: unknown, name = ''): Stop | null {
   if (e instanceof Stop) return e
   const said = textOf(e)
   if (e instanceof JobFailed && e.code === 'canceled') return new Stop(strings.whyCancelled)
@@ -130,7 +138,7 @@ function whyOf(e: unknown, name: string): Stop {
   if (damaged) return new Stop(strings.whyDamaged({ file: damaged[1] ?? '', name }))
   if (/os error (?:28|112)\b|no space left|not enough space/i.test(said)) return new Stop(strings.whyFull)
   if (isOutage(e) || (e instanceof JobFailed && e.code === 'network_error') || /too many requests|error sending request/i.test(said)) return new Stop(strings.whyOffline)
-  return new Stop(strings.whySaid({ text: said }))
+  return null
 }
 
 export function createMoves(api: ReadyApi, order: () => string[], changed: () => void) {
@@ -197,8 +205,9 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const { current = 0, total = 0 } = job.progress ?? {}
       say(job.paused ? strings.paused : text(Math.min(current, total), total), from + (total ? Math.min(1, current / total) : 0) * (to - from))
     }
-    const change = <T>(command: string, args: Record<string, unknown>): Promise<T> => {
+    const change = async <T>(command: string, args: Record<string, unknown>): Promise<T> => {
       if (!isLive || !saved.id || saved.id === saved.source) throw new Error('only the copy may be changed')
+      if ((await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: saved.id }))?.length) throw new Stop(strings.whyPlaying)
       return api.appCommand<T>(command, { instanceId: saved.id, ...args })
     }
 
@@ -211,6 +220,8 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const all = await api.appCommand<Instance[]>(LIST, {})
         const source = all.find(({ id }) => id === saved.source)
         if (!source) throw new Stop(strings.whyGone({ name: saved.sourceName }), false)
+        if (source.install_stage !== 'installed' || addingNow(saved.source)) throw new Stop(strings.whyInstalling({ name: source.name }))
+        if (hasModsOff(saved.source)) throw new Stop(strings.whySearching({ name: source.name }))
         const names = all.map(({ name }) => name)
         saved.name = freeName(copyName(source.name, saved.from, saved.target), names)
         saved.working = freeName(strings.unfinishedName({ name: saved.name }), names)
@@ -263,7 +274,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
           await pause(BREAK_MS)
           return update(all, state)
         }
-        if (!(e instanceof JobFailed) || !['pack_error', 'content_error'].includes(e.code) || /stop this instance/i.test(e.message)) throw e
+        if (!(e instanceof JobFailed) || !['pack_error', 'content_error'].includes(e.code) || knownWhy(e)) throw e
         if (all.length === 1) {
           state.done = done + 1
           return all
@@ -283,8 +294,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const version = line.item.synced_pack ? undefined : check.fit(line, target)
         return version ? [[line, version] as const] : []
       }))
-      const pinned = new Set([...fits.values()].flatMap((version) => needsOf(version).map((need) => need.version_id)))
-      const states = new Map(lines.map((line): [Candidate, State] => [line, line.item.synced_pack || pinned.has(line.installed) ? { kind: 'ready', version: null } : check.judge(line, target)]))
+      const states = new Map(lines.flatMap((line) => (line.item.synced_pack ? [] : [[line, check.judge(line, target)] as const])))
       if ([...states.values()].some(({ kind }) => kind === 'looking')) throw new Stop(strings.whyOffline)
 
       const updates = [...fits].flatMap(([line, version]) => (version.id === line.installed ? [] : [{ path: line.item.file_path, version }]))
@@ -351,13 +361,14 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
           }
           await addingNow(saved.id)?.done
         }
+        if (hasModsOff(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
         const result = await moveMods(await setVersion())
         await finish()
         forget(saved)
         show({ kind: 'done', ...result })
       } catch (e) {
         if (!isLive) return
-        const stop = whyOf(e, saved.sourceName)
+        const stop = knownWhy(e, saved.sourceName) ?? new Stop(strings.whySaid({ text: textOf(e) }))
         const isThere = !!saved.id && (await get(saved.id).then((copy) => !!copy, () => true))
         if (!isThere && saved.id) {
           forget(saved)

@@ -1,5 +1,6 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
+import { iconUrl } from '../../shared/cdn.ts'
 import { button, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { versionNow, type Candidate } from './check.ts'
@@ -9,11 +10,6 @@ import { strings } from './strings.ts'
 const LONGEST_NAME = 40
 
 export const shortName = (name: string): string => (name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME - 1).trimEnd()}…` : name)
-
-function pictureOf(path: string | null): string | null {
-  if (!path || /^(https?|data):/.test(path)) return path
-  return (window as Window & { __TAURI_INTERNALS__?: { convertFileSrc?(path: string, protocol: string): string } }).__TAURI_INTERNALS__?.convertFileSrc?.(path, 'asset') ?? null
-}
 
 export function lineOf(line: Candidate, tag: string | null): { row: HTMLElement; next: HTMLElement; status: HTMLElement } {
   const { item, name } = line
@@ -70,7 +66,7 @@ export function showMove(api: ReadyApi, moves: Moves, first: Move, opened?: { ap
   const name = el(document, 'div', { class: 'modranth-strong modranth-cut modranth-ready-copy' })
   const text = el(document, 'div')
   const bar = el(document, 'div', { class: 'modranth-ready-bar', attrs: { role: 'progressbar', 'aria-label': strings.progress, 'aria-valuemin': '0', 'aria-valuemax': '100' } }, [el(document, 'span', { class: 'good' }), el(document, 'span', { class: 'rest' })])
-  const picture = entryIcon(pictureOf(move.saved.icon))
+  const picture = entryIcon(iconUrl(move.saved.icon))
   picture.classList.add('modranth-ready-picture')
   const head = el(document, 'div', { class: 'modranth-ready-head' }, [el(document, 'div', { class: 'modranth-line' }, [picture, el(document, 'div', { class: 'grow' }, [name, text])]), bar])
   const note = (...lines: string[]) => el(document, 'div', { class: 'grow modranth-ready-note' }, lines.map((line) => el(document, 'div', { text: line })))
