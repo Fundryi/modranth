@@ -118,20 +118,21 @@ pub unsafe fn patch_pointer(entry: *mut usize, hook: usize, saved: &AtomicUsize)
         if current == hook {
             return SlotPatch::Already;
         }
-        if let Err(prev) = saved.compare_exchange(0, current, Ordering::AcqRel, Ordering::Acquire)
-            && prev != current
-        {
-            return SlotPatch::Mismatch(current);
-        }
         let mut old: PAGE_PROTECTION_FLAGS = 0;
         let size = size_of::<usize>();
         if VirtualProtect(entry.cast(), size, PAGE_READWRITE, &mut old) == 0 {
             return SlotPatch::ProtectFailed;
         }
-        entry_atomic.store(hook, Ordering::Release);
+        let patch = match saved.compare_exchange(0, current, Ordering::AcqRel, Ordering::Acquire) {
+            Err(prev) if prev != current => SlotPatch::Mismatch(current),
+            _ => {
+                entry_atomic.store(hook, Ordering::Release);
+                SlotPatch::Patched(current)
+            }
+        };
         let mut ignored: PAGE_PROTECTION_FLAGS = 0;
         VirtualProtect(entry.cast(), size, old, &mut ignored);
-        SlotPatch::Patched(current)
+        patch
     }
 }
 
