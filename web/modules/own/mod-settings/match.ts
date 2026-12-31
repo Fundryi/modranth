@@ -1,6 +1,6 @@
 export interface Mod {
   file_name: string
-  project?: { slug?: string; title: string }
+  project?: { id?: string; slug?: string; title: string }
 }
 
 export interface ConfigEntry {
@@ -18,18 +18,20 @@ const FILES = /\.(?:json5?|jsonc|toml|cfg|conf|hocon|properties|ya?ml|ini|txt|cs
 const LOADERS = ['fabric', 'forge', 'neoforge', 'neo', 'quilt', 'merged', 'universal', 'mc', 'minecraft']
 const PARTS = ['client', 'common', 'server', 'config', 'configs', 'options', 'settings', 'mixin', 'mixins', 'main', 'general', 'preferences']
 const INNER = /mixins?$/
+const LABELS = /^(?:\[[^\]]*\][^\p{L}\p{N}[]*)+(?=[\p{L}\p{N}])/u
 
 const words = (text: string): string[] => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-const isVersion = (word: string) => /^(?:v|mc)?\d+[a-z]?$|^mc\d/.test(word)
+const isVersion = (word: string) => /^v?(?![23]d$)\d+[a-z]?$|^mc\d/.test(word)
 
 function stem(file: string): string {
-  const all = words(file.replace(/(?:\.jar)?(?:\.disabled)?$/i, ''))
-  const end = all.findIndex((word, i) => i > 0 && (LOADERS.includes(word) || isVersion(word)))
+  const all = words(file.replace(/(?:\.jar)?(?:\.disabled)?$/i, '').replace(LABELS, ''))
+  const isEnd = (word?: string) => !word || LOADERS.includes(word) || isVersion(word)
+  const end = all.findIndex((word, i) => i > 0 && (isVersion(word) || (LOADERS.includes(word) && isEnd(all[i + 1]))))
   return all.slice(0, end < 0 ? undefined : end).join('')
 }
 
 function namesOf({ file_name, project }: Mod): Set<string> {
-  const title = project?.title.replace(/\s*[([].*$/, '') ?? ''
+  const title = project?.title.replace(LABELS, '').replace(/\s*[([].*$/, '') ?? ''
   const names = [stem(file_name), words(project?.slug ?? '').join(''), words(title).join(''), words(title.replace(/['’]s\b/gi, '')).join('')]
   return new Set(names.filter((name) => name.length > 1 && !LOADERS.includes(name) && !PARTS.includes(name)))
 }
@@ -45,7 +47,7 @@ const usable = ({ name, type, count }: ConfigEntry) => (type === 'directory' ? c
 
 export function settingsOf(mod: Mod, mods: readonly Mod[], config: readonly ConfigEntry[]): Found | null {
   const own = namesOf(mod)
-  const others = new Set(mods.flatMap((other) => (other === mod ? [] : [...namesOf(other)])))
+  const others = new Set(mods.flatMap((other) => (other === mod || (mod.project?.id && other.project?.id === mod.project.id) ? [] : [...namesOf(other)])))
   const mine = config.filter(usable).flatMap((entry) => {
     const { whole, short, inner } = wholeAndShort(entry)
     const fits = own.has(whole) ? !others.has(whole) : own.has(short) && !others.has(whole) && !others.has(short)
