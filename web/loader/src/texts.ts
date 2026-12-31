@@ -22,6 +22,17 @@ export const language = () => current
 export const forIntl = () => (current === ENGLISH ? 'en-GB' : current)
 export const allEnglish = (): ReadonlyMap<string, string> => english
 
+export function perLocale<T>(make: (locale: string) => T): (locale?: string) => T {
+  const made = new Map<string, T>()
+  return (locale = forIntl()) => {
+    const known = made.get(locale) ?? make(locale)
+    made.set(locale, known)
+    return known
+  }
+}
+
+const numbers = perLocale((locale) => new Intl.NumberFormat(locale))
+
 const closest = (wanted: string): string => {
   const codes = Object.keys(languages)
   const base = (code: string) => code.toLowerCase().replace(/^(?!zh)(\w+)-.*/, '$1')
@@ -82,7 +93,7 @@ export function compile(text: string, locale: string, used = new Set<string>()):
         nodes.push(placeholder())
       } else if (char === '#' && counting) {
         flush()
-        nodes.push((_values, count = 0) => [new Intl.NumberFormat(locale).format(count)])
+        nodes.push((_values, count = 0) => [numbers(locale).format(count)])
       } else {
         if (char === "'" && text[at] === "'") at++
         plain += char
@@ -98,7 +109,7 @@ export function compile(text: string, locale: string, used = new Set<string>()):
       at++
       return (values) => {
         const value = values[key]
-        return [typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : (value ?? `{${key}}`)]
+        return [typeof value === 'number' ? numbers(locale).format(value) : (value ?? `{${key}}`)]
       }
     }
     const kind = /^,\s*(plural|select)\s*,/.exec(text.slice(at)) ?? fail('expected } or plural or select')
