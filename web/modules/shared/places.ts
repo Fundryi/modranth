@@ -1,6 +1,7 @@
 import type { Island, Marks, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
 import type { ContentPage } from './content.ts'
+import { unfolds } from './unfold.ts'
 import { useStyles } from './window.ts'
 
 type Kind = 'notice' | 'tool'
@@ -54,9 +55,11 @@ export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { l
     render(element, onUnmount) {
       element.className = 'modranth-tool'
       const label = spec.label()
-      const button = el(document, 'button', { class: 'modranth-tool-button', attrs: { type: 'button', 'aria-label': label }, onClick: spec.onClick }, [icon(document, 16, spec.shapes), el(document, 'span', { text: label })])
+      const name = el(document, 'span', { text: label })
+      const button = el(document, 'button', { class: 'modranth-tool-button', attrs: { type: 'button', 'aria-label': label }, onClick: spec.onClick }, [icon(document, 16, spec.shapes), name])
       element.append(button)
       api.tooltip(button, spec.tip(), onUnmount)
+      unfolds(element, button, { edge: 12, least: 120, label: () => name, mates: () => [...(element.parentElement?.querySelectorAll<HTMLElement>(':scope>.modranth-tool') ?? [])] }, onUnmount)
     },
   })
 }
