@@ -1,13 +1,12 @@
 import type { KeyedPlace, Marks, ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { language } from '../../../loader/src/texts.ts'
-import { contentPage, type Item } from '../../shared/content.ts'
+import { contentPage, LIST_PAGES, type Item } from '../../shared/content.ts'
 import { sizeText } from '../../shared/size.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { addSizeSort, type SizedItem, type SizeSort } from './sort.ts'
 import { countText, strings } from './strings.ts'
 
 const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
-const PAGES = /^\/(instance|hosting\/manage)\//
 const TIGHT = 'modranth-list-numbers-tight'
 const GAP = 8
 const BORDER = 2
@@ -77,7 +76,7 @@ const content: StrategyHooks = {
 
     api.islands({
       id: 'list-numbers-kind',
-      pages: PAGES,
+      pages: LIST_PAGES,
       places() {
         const all = kinds()
         report.kinds = all.map((kind) => kind.count)
@@ -91,7 +90,7 @@ const content: StrategyHooks = {
 
     api.island({
       id: 'list-numbers-updates',
-      pages: PAGES,
+      pages: LIST_PAGES,
       tag: 'span',
       place() {
         const button = bar()?.querySelector(':scope>.ml-auto>.shrink-0>button:only-child')
@@ -121,7 +120,7 @@ const content: StrategyHooks = {
 
     api.islands({
       id: 'list-numbers-size',
-      pages: PAGES,
+      pages: LIST_PAGES,
       places() {
         const places = page.cards().flatMap(({ row, item }): Array<KeyedPlace & { size: number }> => {
           const { size } = item as SizedItem
@@ -147,7 +146,7 @@ const content: StrategyHooks = {
     let sum = 0
     const total = api.island({
       id: 'list-numbers-total',
-      pages: PAGES,
+      pages: LIST_PAGES,
       tag: 'span',
       place() {
         const head = ownList() && page.table()?.querySelector('[role=columnheader].min-w-0:not(.flex)')

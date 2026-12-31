@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
+import { contentPage, LIST_PAGES, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { inLayers } from '../../shared/layers.ts'
@@ -23,7 +23,6 @@ interface Gap {
   key: string
 }
 
-const PAGES = /^\/(instance|hosting\/manage)\//
 const UPDATES = '.update-all-modal'
 const BREAKS_BETWEEN_VERSIONS = ['mod', 'datapack']
 const TAG = 'modranth-tag modranth-version-check-tag'
@@ -104,7 +103,7 @@ const content: StrategyHooks = {
 
     const marks = api.islands({
       id: 'version-check-mark',
-      pages: PAGES,
+      pages: LIST_PAGES,
       places() {
         const target = page.manager()?.target.value
         if (!target) return []
@@ -161,7 +160,7 @@ const content: StrategyHooks = {
     }
     const states = api.islands({
       id: 'version-check-state',
-      pages: PAGES,
+      pages: LIST_PAGES,
       places: () =>
         updateRows.flatMap(({ title, item }) =>
           title.parentElement && canTurnOn(item) ? [{ parent: title.parentElement, before: title.nextSibling, key: `${item.id} ${turnsOn.has(item.id)}`, marks: turnsOn.has(item.id) ? undefined : { 'data-modranth-stays-off': title.parentElement }, id: item.id }] : [],
@@ -182,7 +181,7 @@ const content: StrategyHooks = {
     })
     const updateMarks = api.islands({
       id: 'version-check-update',
-      pages: PAGES,
+      pages: LIST_PAGES,
       places: () =>
         updateRows.flatMap(({ row, item, target }) => {
           const misfits = gap(item, target)
@@ -198,7 +197,7 @@ const content: StrategyHooks = {
 
     const all = api.island({
       id: 'version-check-all',
-      pages: PAGES,
+      pages: LIST_PAGES,
       key: () => disabled.map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
       place() {
         const footer = disabled.length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null

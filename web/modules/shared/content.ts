@@ -95,13 +95,20 @@ const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
 const TABLE = '[role=table]'
 const EMPTY_LIST = '.mx-auto.max-w-\\[448px\\]'
+export const LIST_PAGES = /^\/(instance|hosting\/manage)\//
 const CONTENT_TAB = /^\/instance\/[^/]+(\/projects\/[^/]+)?\/?$/
 const FRESH_MS = 5 * 60 * 1000
 
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
 
 const inColumn = (css: string) => document.querySelector('.app-viewport')?.querySelector(`.flex.flex-col.gap-4>${css}`)
-const listAt = perTurn((path: string): { place: Element | null | undefined; manager?: ContentManager | undefined } => ({ place: inColumn(TABLE) ?? (CONTENT_TAB.test(path) ? inColumn(EMPTY_LIST) : null) }))
+let last: WeakRef<Element> | undefined
+const listAt = perTurn((path: string): { place: Element | null | undefined; manager?: ContentManager | undefined } => {
+  const isStillShown = !!last?.deref()?.isConnected
+  const place = isStillShown || LIST_PAGES.test(path) ? (inColumn(TABLE) ?? (isStillShown || CONTENT_TAB.test(path) ? inColumn(EMPTY_LIST) : null)) : null
+  last = place ? new WeakRef(place) : undefined
+  return { place }
+})
 const rowsOf = perTurn((table: Element) => [...table.querySelectorAll<HTMLElement>(ROWS)].map((row) => ({ row, id: row.dataset.contentCardItem ?? '', title: row.querySelector<HTMLAnchorElement>('a[href*="/project/"]') })))
 
 const indexes = new WeakMap<Item[], Map<string, Item>>()
