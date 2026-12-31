@@ -9,7 +9,7 @@
 .modranth-order-list>p{margin:0;padding:1.5rem}
 .modranth-order-list ul{margin:0;padding:0;list-style:none}
 .modranth-order-list h3{position:sticky;top:0;z-index:2;margin:0;padding:.5rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3);font-size:.875rem;font-weight:600;line-height:1.25rem;color:var(--color-contrast)}
-.modranth-order-list .modranth-entry{height:3rem;min-height:3rem}
+.modranth-order-list .modranth-entry{height:3.25rem;min-height:3.25rem}
 .modranth-order-rest{border-top:1px solid var(--surface-5)}
 .modranth-order-used{counter-reset:place}
 .modranth-order-used>li{counter-increment:place;user-select:none}

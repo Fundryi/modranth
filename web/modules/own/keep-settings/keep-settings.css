@@ -1,5 +1,5 @@
 .modranth-keep-intro{margin:0;padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);line-height:1.5}
-.modranth-entry.modranth-keep-entry{min-height:4rem;border-bottom:1px solid var(--surface-5);background:transparent}
+.modranth-entry.modranth-keep-entry:nth-child(n){min-height:4rem;border-bottom:1px solid var(--surface-5);background:transparent}
 .modranth-keep-entry:last-child,.modranth-keep-entry:has(+[hidden]:last-child){border-bottom:0}
 .modranth-keep-entry>label{display:flex;align-items:center;gap:.75rem;cursor:pointer}
 .modranth-keep-names{display:flex;flex:1;flex-direction:column;min-width:0;line-height:1.4}
