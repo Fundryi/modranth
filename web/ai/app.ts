@@ -1,5 +1,5 @@
 import type { ReadyApi } from '../loader/src/api.ts'
-import { optionKey, type Store } from '../loader/src/settings.ts'
+import type { Store } from '../loader/src/settings.ts'
 import { accountsIn } from './accounts.ts'
 import { Refusal, type Args } from './api.ts'
 import { accountRefusalOf, COMMANDS, isAboutAccounts, isAboutSkins, refusalOf, skinRefusalOf, type ChangingCommand, type Command, type ReadingCommand } from './commands.ts'
@@ -7,9 +7,7 @@ import type { Consent } from './consent.ts'
 import { passGate } from './gate.ts'
 import { noteFor } from './kept.ts'
 
-export { readStored } from '../loader/src/settings.ts'
-
-export const MODULE = 'ai'
+export { keep, MODULE, readStored } from './storage.ts'
 
 export interface App {
   win: Window
@@ -78,13 +76,6 @@ export function textOf(args: Args, name: string): string {
   const value = args[name]
   if (typeof value !== 'string' || !value) throw new Refusal('BAD_REQUEST', `"${name}" is missing.`)
   return value
-}
-
-export function keep(store: Store, module: string, key: string, value: unknown): boolean {
-  const name = optionKey(module, key)
-  if (value === null) store.remove(name)
-  else store.set(name, JSON.stringify(value))
-  return store.get(name) === (value === null ? null : JSON.stringify(value))
 }
 
 export const isoOf = (seconds: number): string | null => (seconds > 0 ? new Date(seconds * 1000).toISOString() : null)

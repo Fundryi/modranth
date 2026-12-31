@@ -1,5 +1,5 @@
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
-import { keep, MODULE, readStored, sleep, textOf, type App } from './app.ts'
+import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { decodeFile, FILE, foldName, KEPT_FOLDER, list, listInside, MOST_KEPT, NOT_PLAIN, OUR_FOLDERS, settleFiles, showFiles } from './files.ts'
 import { fullPath } from './folders.ts'
@@ -11,6 +11,7 @@ import { changeValue, markBytes, noteFor, OPTIONS_NOTE, stateOfValue, valuesOf, 
 import type { AppFile } from './logs.ts'
 import { OPTIONS } from './options.ts'
 import { realFile } from './private.ts'
+import { unfinished } from './storage.ts'
 import { strings } from './ui/strings.ts'
 
 interface Unzipped {
@@ -53,7 +54,7 @@ interface Placing {
 export const UNZIP = 'unzip:'
 export const FOLDER = 'folder:'
 const THERE = 'there'
-const PLACING = 'kept.placing'
+const PLACING = unfinished<Placing>('kept.placing')
 const UNPACKING = `${OUR_FOLDERS}unpack-`
 const LIST = 'list.json'
 const OLD = 'old'
@@ -381,11 +382,8 @@ export const nameOfUnpacked = (key: string): string => (key.startsWith(UNZIP) ? 
 
 function keepPlacing(app: App) {
   const inUse = new Set<string>()
-  const read = (): Placing[] => {
-    const all = readStored<Placing[]>(app.store, MODULE, PLACING)
-    return Array.isArray(all) ? all : []
-  }
-  const save = (all: Placing[]) => keep(app.store, MODULE, PLACING, all.length ? all : null)
+  const read = () => PLACING.read(app.store)
+  const save = (all: Placing[]) => PLACING.save(app.store, all)
   const forget = ({ folder }: Placing) => save(read().filter((one) => one.folder !== folder))
   const tidy = async (one: Placing) => {
     if (one.folder.startsWith(UNPACKING)) {

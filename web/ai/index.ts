@@ -11,7 +11,7 @@ import { collectionHands } from './collections.ts'
 import { CLIENT_CHANGES, CLIENT_READS, CLIENT_REQUESTS, COMMANDS, refusalOf } from './commands.ts'
 import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
-import { isCopyUnfinished, keepCopies } from './copies.ts'
+import { keepCopies } from './copies.ts'
 import { featureHands, type Features } from './features.ts'
 import { folderHands } from './folders.ts'
 import { gameHands } from './game.ts'
@@ -31,6 +31,7 @@ import { serverHands } from './server-list.ts'
 import { settingHands } from './settings.ts'
 import { setupHands } from './setup.ts'
 import { skinHands } from './skins.ts'
+import { isAnyUnfinished } from './storage.ts'
 import { createAsk } from './ui/ask.ts'
 import { unpackHands } from './unpack.ts'
 import { worldHands } from './worlds.ts'
@@ -53,7 +54,7 @@ export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', des
 
 const DOOR_WAITS_S = 110
 
-export const needsAi = (win: Window, facts: unknown, store: Store): boolean => isSwitchedOn(win, facts) || isCopyUnfinished(store)
+export const needsAi = (win: Window, facts: unknown, store: Store): boolean => isSwitchedOn(win, facts) || isAnyUnfinished(store)
 
 export function startAi({ win, facts, versions, store, features, api }: AiSpec): Ai | null {
   const listeners = new Set<() => void>()

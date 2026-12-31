@@ -1,7 +1,7 @@
 import { compareVersions } from '../loader/src/facts.ts'
 import { readBackupName } from '../modules/shared/backups.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
-import { isoOf, keep, MODULE, readStored, sleep, textOf, type App } from './app.ts'
+import { isoOf, sleep, textOf, type App } from './app.ts'
 import { refusalOf, type ChangingCommand } from './commands.ts'
 import { list, listInside, showFiles } from './files.ts'
 import { goingOn } from './gate.ts'
@@ -13,6 +13,7 @@ import { changeValue } from './kept.ts'
 import type { AppFile } from './logs.ts'
 import { hideText } from './private.ts'
 import { withoutServer } from './servers.ts'
+import { unfinished } from './storage.ts'
 
 interface AppWorld {
   type: 'singleplayer' | 'server'
@@ -67,7 +68,7 @@ const BACKUPS = 'backups'
 const LEVEL = 'level.dat'
 const LEVEL_BEFORE = 'level.dat_old'
 const LOCK = 'session.lock'
-const UNPACKING = 'kept.unpacking'
+const UNPACKING = unfinished<Unpacking>('kept.unpacking')
 const OWN_FOLDER = `${BACKUPS}/.modranth-`
 const ZIP = /\.zip$/i
 const MEGABYTE = 1024 * 1024
@@ -150,11 +151,8 @@ async function fitsMemory(app: App, bytes: number): Promise<boolean> {
 
 function keepUnpacking(app: App) {
   let isTidying = false
-  const read = (): Unpacking[] => {
-    const all = readStored<Unpacking[]>(app.store, MODULE, UNPACKING)
-    return Array.isArray(all) ? all : []
-  }
-  const save = (all: Unpacking[]) => keep(app.store, MODULE, UNPACKING, all.length ? all : null)
+  const read = () => UNPACKING.read(app.store)
+  const save = (all: Unpacking[]) => UNPACKING.save(app.store, all)
   const forget = (one: Unpacking) => save(read().filter(({ folder }) => folder !== one.folder))
   const anyway = { until: Infinity }
 

@@ -1,6 +1,5 @@
-import type { Store } from '../loader/src/settings.ts'
 import { quoted, Refusal, type Args } from './api.ts'
-import { keep, MODULE, readStored, sleep, type App } from './app.ts'
+import { sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { list, listInside, OUR_FOLDERS, ourFolderIn } from './files.ts'
 import { GOES_ON } from './gate.ts'
@@ -9,6 +8,7 @@ import { readInstance, readItems, type AppInstance } from './instances.ts'
 import { instanceOf, untilDone, whileAwaited, type Job } from './jobs.ts'
 import { mark } from './kept.ts'
 import type { Kind } from './kinds.ts'
+import { unfinished } from './storage.ts'
 
 interface Copy {
   id: string
@@ -52,8 +52,8 @@ export interface Copies {
 export const LONGEST_NAME = 100
 export const cutName = (name: string, most = LONGEST_NAME): string => name.slice(0, most).replace(/[\ud800-\udbff]$/, '')
 export const stillCopying = (copy: string) => ({ changes: [], blocked: [], applied: false, state: 'working', copy })
-const COPIES = 'kept.copies'
-const ASIDE = 'kept.aside'
+const COPIES = unfinished<Copy>('kept.copies', ({ job }) => !!job)
+const ASIDE = unfinished<Aside>('kept.aside')
 const LINKING = Symbol('linking')
 const FIRST = ['saves', 'config']
 const BACKUPS = 'backups'
@@ -110,13 +110,7 @@ async function inTheWay(app: App, { id }: AppInstance, { unlinked, hasLink }: Se
 
 const needsClick = (files: Shared[], isOn = false) => new Refusal('REFUSED', `The app cannot copy this instance: it shares ${files.map(({ name }) => name).join(', ')} between instances, and this one has a file of its own (${files.map(({ file }) => file).join(', ')}). Nothing was changed. The user can change that in the settings of the instance, under Syncing: switch ${files.map(({ click }) => `"${click}"`).join(', ')} ${isOn ? 'off and on again' : 'on'}.`)
 
-const readAside = ({ store }: Pick<App, 'store'>): Aside | null => readStored<Aside>(store, MODULE, ASIDE)
-const readCopies = ({ store }: Pick<App, 'store'>): Copy[] => {
-  const all = readStored<Copy[]>(store, MODULE, COPIES)
-  return Array.isArray(all) ? all : []
-}
-
-export const isCopyUnfinished = (store: Store): boolean => !!readAside({ store }) || readCopies({ store }).some(({ job }) => job)
+const readAside = ({ store }: App): Aside | undefined => ASIDE.read(store)[0]
 
 async function writeBack(app: App): Promise<void> {
   const aside = readAside(app)
@@ -125,7 +119,7 @@ async function writeBack(app: App): Promise<void> {
   if ((await readInstance(app, { id }).then(() => true, (e) => refusalOf(e).code !== 'NOT_FOUND')) && !(await list(app, id, '')).some(({ name }) => name === path)) {
     await app.change('writeFile', { instanceId: id, path, bytes, createOnly: true }, { until: Infinity })
   }
-  keep(app.store, MODULE, ASIDE, null)
+  ASIDE.save(app.store, [])
 }
 
 async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: Args): Promise<void> {
@@ -138,8 +132,8 @@ async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: 
   for (const { file: path } of await readPlain()) {
     if (!path) continue
     const bytes = Array.from(await app.call<number[]>('file', { instanceId: id, path }))
-    if (!keep(app.store, MODULE, ASIDE, { id, path, bytes } satisfies Aside)) {
-      keep(app.store, MODULE, ASIDE, null)
+    if (!ASIDE.save(app.store, [{ id, path, bytes }])) {
+      ASIDE.save(app.store, [])
       throw new Refusal('APP_ERROR', `"${path}" cannot be kept while the app links it anew, so nothing was changed.`)
     }
     try {
@@ -155,10 +149,10 @@ async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: 
 
 export function keepCopies(app: App): Copies {
   const going = new Map<string, Promise<void>>()
-  const read = () => readCopies(app)
+  const read = () => COPIES.read(app.store)
   const save = (id: string, copy: Copy | null) => {
     const all = [...read().filter((one) => one.id !== id), ...(copy ? [copy] : [])]
-    return keep(app.store, MODULE, COPIES, all.length ? all : null)
+    return COPIES.save(app.store, all)
   }
 
   const isReady = () => {
