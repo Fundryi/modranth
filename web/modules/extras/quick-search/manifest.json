@@ -13,6 +13,7 @@
         { "kind": "route", "path": "/browse/:projectType" },
         { "kind": "route", "path": "/project/:id" },
         { "kind": "route", "path": "/instance/:id" },
+        { "kind": "route", "path": "/user/:user/:projectType?" },
         { "kind": "provide", "key": "modrinth:settingsActions", "fields": ["openSettings", "openProfile", "openSyncedOptions", "openInstanceDefaults"] },
         { "kind": "i18n", "id": "app.settings.tabs.appearance" },
         { "kind": "text", "value": "tag.loader." },
