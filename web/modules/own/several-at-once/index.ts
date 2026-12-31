@@ -107,7 +107,7 @@ const content: StrategyHooks = {
     }
     const picked = () => (target ? [...(baskets.get(target)?.values() ?? [])] : [])
     const isStarting = (id: string) => api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id) === true
-    const hindrance = (id: string, playing = false): string => (isSearching(id) ? words.searching : playing || isStarting(id) ? strings.running : '')
+    const hindrance = (id: string, playing = false): string => (!isFree(instanceOf(id)) ? strings.locked : isSearching(id) ? words.searching : playing || isStarting(id) ? strings.running : '')
 
     const shown = (): Shown | null => {
       if (!target) return null
@@ -153,7 +153,7 @@ const content: StrategyHooks = {
       const all = [...basket.values()]
       if (!all.length) return
       notes.delete(id)
-      const why = isFree(instance) ? hindrance(id) : strings.locked
+      const why = hindrance(id)
       if (why) {
         notes.set(id, why)
         return draw()
@@ -174,7 +174,7 @@ const content: StrategyHooks = {
         if (processes?.length) mine.playing = true
         for (const project of await api.appCommand<string[]>(HERE, { instanceId: id })) added.add(project)
         const wanted = all.filter((project) => !added.has(project.id))
-        for (const [project, version] of await fittingVersions(api, wanted.map((one) => ({ project: one.id, type: one.type })), { gameVersion: instance.game_version, loader: instance.loader })) fits.set(project, version)
+        if (!stopped()) for (const [project, version] of await fittingVersions(api, wanted.map((one) => ({ project: one.id, type: one.type })), { gameVersion: instance.game_version, loader: instance.loader })) fits.set(project, version)
       } catch (e) {
         report.lastError = message(e)
         api.loadFailed('versions of the selected projects', e)
@@ -185,13 +185,14 @@ const content: StrategyHooks = {
         return draw()
       }
       const before = new Set(added)
+      for (const project of before) drop(project)
       const jobs: Job[] = []
       let refused = ''
       if (!stopped()) {
         for (const { id: project, name, type } of all) {
           const version = fits.get(project)
-          if (before.has(project)) drop(project)
-          else if (version) jobs.push({ project, type, version })
+          if (before.has(project)) continue
+          if (version) jobs.push({ project, type, version })
           else {
             drop(project)
             failed.push(strings.noVersion({ project: name, version: `${type === 'mod' ? `${loaderName(instance.loader)} ` : ''}${instance.game_version}` }))
@@ -219,7 +220,7 @@ const content: StrategyHooks = {
       }
       run = null
       if (ended) return
-      const count = mine.all.filter(({ id: project }) => added.has(project)).length
+      const count = all.filter(({ id: project }) => added.has(project) && !before.has(project)).length
       const rest = [...basket.values()].filter((one) => all.includes(one))
       report.installed += count
       const stoppedBy = rest.length ? hindrance(id, mine.playing) || refused : ''
