@@ -10,6 +10,7 @@ export interface Project {
   id: string
   name: string
   words: string
+  key: string
   slug: string
   keys: string[]
   icon: string | null
@@ -33,6 +34,8 @@ export interface Hit {
   title: string
   icon_url?: string | null
 }
+
+export type Rank = (one: { words: string; key: string; slug?: string }) => number
 
 const LOADERS = new Set(['fabric', 'forge', 'neoforge', 'neo', 'quilt', 'mc', 'minecraft'])
 const LIKE_MINECRAFT = /^(1\.\d{1,2}|2\d\.\d)(\.(\d{1,2}|x))?$/
@@ -73,7 +76,7 @@ export function modOf(file: string, game: string): Mod | null {
 
 export function projectOf({ project_id: id, slug, title, icon_url }: Hit): Project {
   const keys = [slug, title.replace(/\([^)]*\)/g, ''), title].map(joined).filter(Boolean)
-  return { id, name: title, words: plain(title), slug: joined(slug), keys: [...new Set(keys)], icon: icon_url ?? null }
+  return { id, name: title, words: plain(title), key: joined(title), slug: joined(slug), keys: [...new Set(keys)], icon: icon_url ?? null }
 }
 
 export function byKey(mods: Mod[]): Map<string, Mod> {
@@ -82,15 +85,17 @@ export function byKey(mods: Mod[]): Map<string, Mod> {
   return keyed
 }
 
-export function rank(words: string, slug: string, query: string): number {
+export function ranking(query: string): Rank {
   const whole = query.replaceAll(' ', '')
-  const name = words.replaceAll(' ', '')
-  if (name === whole) return 0
-  if (slug === whole) return 1
-  if (words.startsWith(query)) return 2
-  if (` ${words}`.includes(` ${query}`)) return 3
-  if (name.includes(whole)) return 4
-  return slug.startsWith(whole) ? 5 : -1
+  const inside = ` ${query}`
+  return ({ words, key, slug }) => {
+    if (key === whole) return 0
+    if (slug === whole) return 1
+    if (words.startsWith(query)) return 2
+    if (words.includes(inside)) return 3
+    if (key.includes(whole)) return 4
+    return slug?.startsWith(whole) ? 5 : -1
+  }
 }
 
 function nearest(mods: Mod[], { words, keys }: Project): Mod | undefined {
@@ -107,10 +112,10 @@ function nearest(mods: Mod[], { words, keys }: Project): Mod | undefined {
   return best.length === 1 ? best[0] : undefined
 }
 
-export function findMods(mods: Mod[], keyed: Map<string, Mod>, projects: Project[], isInstalled: (project: string) => boolean, query: string): Found | null {
+export function findMods(mods: Mod[], keyed: Map<string, Mod>, projects: Project[], isInstalled: (project: string) => boolean, rank: Rank): Found | null {
   const found: Array<Shown & { place: number }> = []
   const named = new Set<Mod>()
-  const show = ({ name, words, slug, icon }: Project, mod?: Mod) => found.push({ name, icon, version: mod?.version ?? '', enabled: mod?.enabled ?? true, place: rank(words, slug, query) })
+  const show = (project: Project, mod?: Mod) => found.push({ name: project.name, icon: project.icon, version: mod?.version ?? '', enabled: mod?.enabled ?? true, place: rank(project) })
   const take = (project: Project, mod: Mod | undefined, isSure = true): boolean => {
     if (!mod) return false
     named.add(mod)
@@ -127,8 +132,8 @@ export function findMods(mods: Mod[], keyed: Map<string, Mod>, projects: Project
       return !take(project, mod, !mod?.enabled || left.every(({ enabled }) => enabled))
     })
   for (const project of projects) if (!isInstalled(project.id)) takeExact(project)
-  const others = mods.filter(({ words }) => rank(words, '', query) >= 0).filter((mod) => !named.has(mod))
-  for (const { name, words, version, enabled } of others) found.push({ name, icon: null, version, enabled, place: rank(words, '', query) })
+  const others = mods.filter((mod) => rank(mod) >= 0 && !named.has(mod))
+  for (const mod of others) found.push({ name: mod.name, icon: null, version: mod.version, enabled: mod.enabled, place: rank(mod) })
   if (!others.length) for (const project of withoutFile) show(project)
   found.sort((a, b) => a.place - b.place || Number(b.enabled) - Number(a.enabled) || a.name.length - b.name.length || a.name.localeCompare(b.name))
   const [best] = found

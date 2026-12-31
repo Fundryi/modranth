@@ -4,7 +4,7 @@ const LINE_REM = 1.25
 
 const isNumber = (found: Computed): found is Computed<number> => typeof found.value === 'number'
 
-export function cardHeights(dragged: unknown): Computed<number>[] {
+function cardHeights(dragged: unknown): Computed<number>[] {
   if (typeof (dragged as Partial<Computed> | undefined)?.dep !== 'object') return []
   return readers(dragged as Computed).flatMap((shown) => {
     const read = isComputed(shown) ? sources(shown) : []

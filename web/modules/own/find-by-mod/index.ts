@@ -5,7 +5,7 @@ import { isComputed, renew, type Computed } from '../../shared/computed.ts'
 import { canListNames, listNames } from '../../shared/file-names.ts'
 import { BOX } from '../../shared/icons.ts'
 import { tallerCards } from './heights.ts'
-import { byKey, findMods, modOf, plain, projectOf, rank, type Found, type Hit, type Mod, type Project, type Shown } from './mods.ts'
+import { byKey, findMods, modOf, plain, projectOf, ranking, type Found, type Hit, type Mod, type Project, type Rank, type Shown } from './mods.ts'
 import { strings } from './strings.ts'
 
 interface Instance {
@@ -117,14 +117,15 @@ const content: StrategyHooks = {
       const text = plain(view.search.value)
       return text.length < SHORTEST ? '' : text
     }
-    const relevant = (text: string) => [...projects.values()].filter(({ words, slug }) => rank(words, slug, text) >= 0)
+    const relevant = (rank: Rank) => [...projects.values()].filter((project) => rank(project) >= 0)
     const match = (text: string): Map<string, Found> => {
       const hits = new Map<string, Found>()
       if (!view || !text) return hits
-      const named = relevant(text)
+      const rank = ranking(text)
+      const named = relevant(rank)
       for (const { id } of view.tabInstances.value) {
         const { mods, keyed } = contents.get(id) ?? none
-        const hit = findMods(mods, keyed, named, (project) => !!installed.get(project)?.has(id), text)
+        const hit = findMods(mods, keyed, named, (project) => !!installed.get(project)?.has(id), rank)
         if (hit) hits.set(id, hit)
       }
       return hits
@@ -155,8 +156,9 @@ const content: StrategyHooks = {
     const ask = async () => {
       const text = asked()
       if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
+      const rank = ranking(text)
       try {
-        const old = relevant(text).filter(({ id }) => outdated.has(id))
+        const old = relevant(rank).filter(({ id }) => outdated.has(id))
         if (old.length) {
           await findInstalled(old)
           show()
@@ -164,7 +166,7 @@ const content: StrategyHooks = {
         if (searched.has(text)) return
         report.searches++
         const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
-        const fitting = hits.map(projectOf).filter(({ words, slug }) => rank(words, slug, text) >= 0)
+        const fitting = hits.map(projectOf).filter((project) => rank(project) >= 0)
         await findInstalled(fitting)
         for (const project of fitting) projects.set(project.id, project)
         searched.add(text)
@@ -240,7 +242,7 @@ const content: StrategyHooks = {
     const look = async (rest?: number) => {
       if (!isWanted()) return
       const waiting = unread(rest)
-      if (!waiting.length) return reading.size ? undefined : finish()
+      if (!waiting.length) return reading.size ? undefined : finish(false)
       if (!canListNames(api)) return lookSlowly(waiting)
       const at = performance.now()
       const all = waiting.length
@@ -285,9 +287,10 @@ const content: StrategyHooks = {
       report.lastRead = { instances: all, ms: Math.round(performance.now() - at) }
       finish()
     }
-    const finish = () => {
+    const finish = (isNew = true) => {
       progress = null
-      show()
+      if (isNew) show()
+      else note.refresh()
       if (view?.tabInstances.value.some(({ id }) => contents.get(id)?.stale)) plan(READ_AGAIN_MS)
     }
     const plan = (atLeast = 0) => {
