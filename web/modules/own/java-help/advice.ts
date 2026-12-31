@@ -12,7 +12,7 @@ const BY_MODS: Array<[mods: number, range: Range]> = [
 const MOST_SHARE = 0.6
 const LEAST_GB = 2
 
-export type Verdict = 'low' | 'good' | 'more' | 'high'
+type Verdict = 'low' | 'good' | 'more' | 'high'
 
 export function memoryFor(mods: number, total: number): Range | null {
   const wanted = BY_MODS.find(([least]) => mods >= least)?.[1]

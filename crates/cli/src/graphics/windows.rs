@@ -1,6 +1,5 @@
-use std::ffi::{OsStr, c_void};
+use std::ffi::c_void;
 use std::mem::{size_of_val, transmute, zeroed};
-use std::os::windows::ffi::OsStrExt;
 use std::path::{Component, Path, Prefix};
 use std::ptr::null_mut;
 
@@ -16,6 +15,7 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::core::{GUID, HRESULT};
 
 use super::Cards;
+use crate::platform::wide;
 
 const CHOICES_KEY: &str = r"Software\Microsoft\DirectX\UserGpuPreferences";
 const CHOICE_FIELD: &str = "GpuPreference=";
@@ -133,7 +133,7 @@ fn take_back(
     write(program, with_choice(now, old).as_deref())
 }
 
-pub fn choice_of(value: Option<&str>) -> &'static str {
+fn choice_of(value: Option<&str>) -> &'static str {
     let fields = || value.unwrap_or_default().split(';');
     let mut choices = fields().filter_map(|field| field.strip_prefix(CHOICE_FIELD));
     if fields().any(|field| field.starts_with(ONE_CARD_FIELD)) {
@@ -155,7 +155,7 @@ fn others(value: Option<&str>) -> impl Iterator<Item = &str> {
         .filter(|field| !field.is_empty() && !field.starts_with(CHOICE_FIELD))
 }
 
-pub fn with_choice(value: Option<&str>, choice: Option<&str>) -> Option<String> {
+fn with_choice(value: Option<&str>, choice: Option<&str>) -> Option<String> {
     let value = value.unwrap_or_default();
     let field = choice.map(|choice| format!("{CHOICE_FIELD}{choice}"));
     let is_there = value
@@ -220,10 +220,6 @@ fn is_on_local_drive(path: &Path) -> bool {
     let drive = wide(format!("{}:\\", char::from(letter)));
     parts.next() == Some(Component::RootDir)
         && LOCAL_DRIVES.contains(&unsafe { GetDriveTypeW(drive.as_ptr()) })
-}
-
-fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
-    text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
 fn read(program: &str) -> Result<Option<String>, u32> {

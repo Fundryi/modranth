@@ -1,6 +1,5 @@
 .modranth-java-help-memory{line-height:1.5}
 section>.modranth-java-help-memory{margin-top:.75rem}
-.modranth-java-help-memory>.modranth-button{min-height:2rem}
 [data-modranth-java-wrong]>span:not([data-modranth-island]){display:none!important}
 .modranth-java-help-wrong{display:flex;align-items:center;gap:.375rem;min-width:0;font-weight:500;color:var(--color-orange)}
 .modranth-java-help-wrong>svg{flex:none}

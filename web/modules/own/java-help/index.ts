@@ -296,7 +296,8 @@ const settings: StrategyHooks = {
     }
     const learnEarly = () => {
       const roots = cards === undefined ? [...document.querySelectorAll('[data-modal-root]')] : []
-      const settings = roots.find((root) => [...root.querySelectorAll('button')].some((node) => node.textContent?.trim() === api.t('instance.settings.tabs.java.label'))) ?? null
+      const tab = roots.length ? api.t('instance.settings.tabs.java.label') : ''
+      const settings = roots.find((root) => [...root.querySelectorAll('button')].some((node) => node.textContent?.trim() === tab)) ?? null
       if (settings === askedIn) return
       askedIn = settings
       const instance = settings && api.componentProvide<Panel['settings']>('modrinth:instanceSettings')?.instance.value
@@ -379,13 +380,13 @@ const settings: StrategyHooks = {
     }
 
     const part = (spec: IslandSpec & { key(): string }) => {
-      let drawn: string | null = null
+      let drawn = 'null'
       const island = api.island({
         ...spec,
         render(element, onUnmount) {
           drawn = spec.key()
           onUnmount(() => {
-            drawn = null
+            drawn = 'null'
           })
           spec.render(element, onUnmount)
         },
@@ -404,10 +405,11 @@ const settings: StrategyHooks = {
       id: 'java-help-memory',
       place() {
         const open = current()
-        const at = open && page(open)
+        if (!open) return null
+        const at = page(open)
+        if (!at) return { missing: 'the fields of the Java settings' }
         const section = document.getElementById('max-memory')?.closest('section')
-        if (open && !at) return { missing: 'the fields of the Java settings' }
-        if (!open || !at || !section || !memoryLine(open)) return null
+        if (!section || !memoryLine(open)) return null
         return at.isApp ? { parent: at.outer, before: at.fields } : { parent: section }
       },
       key: memoryKey,

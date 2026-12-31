@@ -1,7 +1,7 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { askProgram, type Told } from '../../shared/jobs.ts'
 
-export type Choice = 'none' | '0' | '1' | '2' | 'own'
+type Choice = 'none' | '0' | '1' | '2' | 'own'
 export type Variables = Array<[name: string, value: string]>
 
 export interface Cards {
@@ -17,7 +17,7 @@ export interface State {
   before: string | null
 }
 
-export interface Answer {
+interface Answer {
   cards: Cards | null
   state: State | null
 }
