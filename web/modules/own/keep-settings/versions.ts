@@ -57,8 +57,10 @@ export function unwritten(files: Version[], now: Disk, unsure: string[] = []): V
   })
 }
 
+export const hasPlayed = (played: number, since: number): boolean => played >= Math.floor(since / 1000) * 1000
+
 export const onOffer = (files: Version[], now: Disk, played: number, isShared: boolean): Version[] =>
-  needed(files, now).filter((file) => !isTaken(file) && !(file.waits && played < Math.floor(file.at / 1000) * 1000) && !(isShared && isOptions(file.path)))
+  needed(files, now).filter((file) => !isTaken(file) && !(file.waits && !hasPlayed(played, file.at)) && !(isShared && isOptions(file.path)))
 
 export function entryOf(entry: Entry, files: Version[], now: Disk, played: number, isShared: boolean, failed: string[] = []): Entry {
   const paths = (some: Version[]) => new Set(some.map(({ path }) => path))

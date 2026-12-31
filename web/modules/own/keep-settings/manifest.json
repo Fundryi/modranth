@@ -24,7 +24,7 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": true,
+      "usesIpc": false,
       "usesInternals": true,
       "stylesheet": "keep-settings.css",
       "anchors": [

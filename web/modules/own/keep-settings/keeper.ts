@@ -5,7 +5,7 @@ import { askProgram, newToken } from '../../shared/jobs.ts'
 import { words } from '../../shared/words.ts'
 import { isOptions } from './lines.ts'
 import { strings } from './strings.ts'
-import { entryOf, isLike, isTaken, judge, merge, needed, onOffer, unwritten, type Copy, type Disk, type Entry, type Version } from './versions.ts'
+import { entryOf, hasPlayed, isLike, isTaken, judge, merge, needed, onOffer, unwritten, type Copy, type Disk, type Entry, type Version } from './versions.ts'
 
 interface Job {
   job_id: string
@@ -46,14 +46,13 @@ interface AppEvents {
   on(type: string, fn: (payload: never) => void): () => void
 }
 
-export type Keeper = ReturnType<typeof createKeeper>
-
 const ROWS = 'kept.settings'
 const UPDATE = 'install_pack_to_existing_instance'
 const CREATED = 'create_modpack_instance'
 const IMPORTED = 'imported_modpack'
 const ACTIVE = ['queued', 'running']
-const BACK_MS = 7 * 86400e3
+export const BACK_MS = 7 * 86400e3
+const NO_SUCH_JOB = /unknown install job/
 const LOOKS = 4
 const LOOK_AGAIN_MS = 250
 
@@ -71,6 +70,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
   if (typeof events?.on !== 'function') throw new Error('events of the app not reachable')
   const rows = new Map(Object.entries(api.stored<Record<string, Row>>(ROWS) ?? {}))
   const running = new Map<string, Promise<unknown>>()
+  const ended = new Map<string, string>()
   const queues = new Map<string, Promise<unknown>>()
   const going = new Set<string>()
   let root = ''
@@ -136,18 +136,20 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     return tell(id, own, files, now)
   }
 
-  const begin = async (job: string, id: string) => {
+  const begin = async (job: string, id: string, isFromStart: boolean) => {
+    if (!isFromStart && !ACTIVE.includes((await jobOf(job)).status ?? '')) return void running.delete(job)
     const at = nextTime()
     const name = `${job}-${at}`
     const note = (from: string | null) => set(id, { attempts: { ...attemptsOf(id), [name]: { job, from, at } } })
     note(null)
     const token = newToken()
     const isStarted = rootOf().then((folder) => api.jobs?.start(token, { do: 'kept', instance: folder, id: folderOf(id), wait: name, job }))
-    note(versionOf(await instanceOf(id)))
+    const instance = await instanceOf(id)
+    if (isFromStart && attemptsOf(id)[name]) note(versionOf(instance))
     await isStarted
     return token
   }
-  const compareAll = async (id: string, done: Array<[string, Attempt]>) => {
+  const compareAll = async (id: string, done: Array<[string, Attempt]>, known: string[]) => {
     const last = done.at(-1)?.[1] ?? null
     const instance = await instanceOf(id)
     const to = versionOf(instance)
@@ -157,7 +159,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       return (files.find(({ primary }) => primary) ?? files[0])?.hashes?.sha512 ?? null
     }
     const { state, copies, now } = await ask(id, { copies: Object.fromEntries(done.map(([name, { from }]) => [name, packOf(from)])) })
-    if (isChanging(id)) return false
+    if (Object.keys(attemptsOf(id)).some((name) => !known.includes(name))) return false
     const isWhole = done.every(([, { job }]) => done.some(([name, other]) => other.job === job && copies[name]?.isWhole))
     const own = entry(id)
     const older = needed(
@@ -170,7 +172,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     let files = older
     for (const [name, { at }] of done) files = merge(files, copies[name] ? judge(copies[name], now, at) : [])
     const isNews = files.some(({ at }) => done.some(([, own]) => own.at === at))
-    const next: Entry = { state: 'ready', at: Date.now(), how: older.length ? 'several' : to && to === last?.from ? 'repair' : 'update', version: versions.get(to ?? '')?.version_number ?? null, yours: 0, maybe: 0, back: 0, waits: false, isPartial: !isWhole || !!own?.isPartial, failed: [], unsure: [] }
+    const next: Entry = { state: 'ready', at: Date.now(), how: older.length || new Set(done.map(([, { job }]) => job)).size > 1 ? 'several' : to && to === last?.from ? 'repair' : 'update', version: versions.get(to ?? '')?.version_number ?? null, yours: 0, maybe: 0, back: 0, waits: false, isPartial: !isWhole || !!own?.isPartial, failed: [], unsure: [] }
     const isNoted = instance?.link?.type === IMPORTED
     await ask(id, { state: files, first: isNoted })
     if (isNoted) set(id, { isNoted })
@@ -184,12 +186,17 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     )
     return true
   }
+  const jobOf = (job: string): Promise<Job> =>
+    api.appCommand<Job>('plugin:install|install_job_get', { jobId: job }).catch((e: unknown) => {
+      if (NO_SUCH_JOB.test(reasonOf(e))) return { job_id: job, status: 'succeeded' }
+      throw e
+    })
   const settle = async (id: string) => {
     const attempts = Object.entries(attemptsOf(id)).sort(([, a], [, b]) => a.at - b.at)
     if (!attempts.length || isChanging(id)) return
     const jobs = new Map<string, Job>()
     for (const { job } of new Map(attempts).values()) {
-      const now = jobs.get(job) ?? (await api.appCommand<Job>('plugin:install|install_job_get', { jobId: job }))
+      const now = jobs.get(job) ?? (await jobOf(job))
       if (ACTIVE.includes(now.status ?? '')) return
       jobs.set(job, now)
     }
@@ -197,7 +204,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     if (!over.length) return
     const names = over.map(([name]) => name)
     const done = over.filter(([, { job, isMerged }]) => !isMerged && jobs.get(job)?.status === 'succeeded')
-    if (done.length && !(await compareAll(id, done))) return
+    if (done.length && !(await compareAll(id, done, attempts.map(([name]) => name)))) return
     await ask(id, { over: names })
     set(id, { attempts: Object.fromEntries(Object.entries(attemptsOf(id)).filter(([name]) => !names.includes(name))) })
     if (!done.length) await lookAgain(id)
@@ -227,8 +234,9 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
         }
       }
       set(id, { entry: { ...seen, state: 'ready', unsure: writes.map(({ path }) => path) } })
+      let before: Disk
       try {
-        await ask(id, { state: files })
+        before = (await ask(id, { state: files })).now
       } catch (e) {
         set(id, { entry: seen })
         failed('no copy stored, so no settings file changed')(e)
@@ -236,6 +244,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       }
       const isWritten = new Set<string>()
       for (const { path, to, from } of writes) {
+        if (before[path] !== from || (isOptions(path) && (await sharesOptions(await instanceOf(id))) !== false)) continue
         if (await whyNot(id)) break
         await (to === null ? api.appCommand('plugin:files|file_delete', { instanceId: id, path, recursive: false }) : api.appCommand('plugin:files|file_write', { instanceId: id, path, bytes: bytesOf(to), createOnly: from === null })).then(
           () => isWritten.add(path),
@@ -294,7 +303,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     if (Object.keys(row.attempts).length) return settle(id)
     if (row.entry?.state === 'leaving') return
     if (row.entry?.state === 'back' && Date.now() - row.entry.at > BACK_MS) return close(id)
-    if (row.entry?.unsure.length || (row.entry?.waits && playedOf(await instanceOf(id)) > row.entry.at && !(await whyNot(id)))) await lookAgain(id)
+    if (row.entry?.unsure.length || (row.entry?.waits && hasPlayed(playedOf(await instanceOf(id)), row.entry.at) && !(await whyNot(id)))) await lookAgain(id)
   }
   const look = (id: string) => void alone(id, () => arrive(id)).catch(failed('kept settings not compared'))
 
@@ -304,8 +313,9 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       const id = job.instance_id ?? job.target?.instance_id
       if (!id) return
       if (ACTIVE.includes(status)) {
-        const isNew = status === 'queued' || !Object.values(attemptsOf(id)).some(({ job: known }) => known === number)
-        if (kind === UPDATE && isNew && !running.has(number)) running.set(number, begin(number, id).catch(failed('the settings of this update are not kept')))
+        const isFromStart = status === 'queued'
+        const isKnown = isFromStart ? ended.get(number) === 'succeeded' : ended.has(number) || Object.values(attemptsOf(id)).some(({ job: known }) => known === number)
+        if (kind === UPDATE && !isKnown && !running.has(number)) running.set(number, begin(number, id, isFromStart).catch(failed('the settings of this update are not kept')))
         return
       }
       if (kind === CREATED && status === 'succeeded') {
@@ -318,10 +328,13 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       if (kind !== UPDATE) return
       const begun = running.get(number)
       running.delete(number)
+      ended.set(number, status)
       void alone(id, async () => {
         const token = await begun
+        const end = () => typeof token === 'string' && api.jobs?.end(token)
+        if (status !== 'succeeded') end()
         await settle(id)
-        if (typeof token === 'string') api.jobs?.end(token)
+        end()
       }).catch(failed('kept settings not compared'))
     }),
   )
@@ -343,8 +356,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       if (there.has(id)) {
         alone(id, () => letGo(id)).catch(failed('kept files not removed'))
         look(id)
-      }
-      else if (there.size) alone(id, () => goneWith(id)).catch(failed('kept files not removed'))
+      } else if (there.size) alone(id, () => goneWith(id)).catch(failed('kept files not removed'))
     }
   }
   start().catch(failed('kept settings not looked at'))

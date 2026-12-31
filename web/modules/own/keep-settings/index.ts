@@ -5,7 +5,7 @@ import { allItems } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { createKeeper, report } from './keeper.ts'
+import { BACK_MS, createKeeper, report } from './keeper.ts'
 import { compare, countOf, isOptions, linesOf, type Difference } from './lines.ts'
 import { ownerOf, type Named } from './owner.ts'
 import { strings } from './strings.ts'
@@ -26,7 +26,6 @@ interface InstancePage {
 
 const MOST_LINES = 200
 const MOST_WIDE = 400
-const BACK_DAYS = 7
 
 const pageOf = (api: ReadyApi) => api.componentProvide<InstancePage>('modrinth:InstancePageContext')
 
@@ -238,7 +237,7 @@ const content: StrategyHooks = {
     const isTold = (entry: Entry | null): entry is Entry => {
       if (!entry) return false
       const { state, yours, maybe, back, failed, unsure, isPartial, at } = entry
-      return state === 'leaving' || isPartial || failed.length + unsure.length + yours + maybe > 0 || (back > 0 && Date.now() - at < BACK_DAYS * 86400e3)
+      return state === 'leaving' || isPartial || failed.length + unsure.length + yours + maybe > 0 || (back > 0 && Date.now() - at < BACK_MS)
     }
     const line = notice(api, page, 'keep-settings', {
       shown: () => isTold(keeper.entry(here())) || note?.id === here(),

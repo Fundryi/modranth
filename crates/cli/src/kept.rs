@@ -85,14 +85,9 @@ fn wait(root: &Path, backup: &Path, going: &Path, progress: &Progress) -> io::Re
         }
         thread::sleep(PAUSE);
     };
-    let instance = backup.join("instance");
-    let is_empty = pauses > 0 && !instance.exists();
-    let Settings { files, is_whole } = settings_in(&instance, Some(made));
+    let Settings { files, is_whole } = settings_in(&backup.join("instance"), Some(made));
     let copy = going.with_extension("json");
-    write(
-        &copy,
-        &json!({"files": files, "isWhole": is_whole || is_empty}),
-    )?;
+    write(&copy, &json!({"files": files, "isWhole": is_whole}))?;
     if going.exists() {
         Ok(())
     } else {
