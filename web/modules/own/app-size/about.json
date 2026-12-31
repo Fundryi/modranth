@@ -1,6 +1,6 @@
 {
   "short": "App size",
-  "what": "Makes the whole app bigger or smaller, from 50 to 200 percent: with Ctrl and plus, minus or 0 (Cmd on a Mac), with Ctrl and the mouse wheel, or with “Zoom” in the settings, which Modrinth keeps hidden. Tabs and lists that would run off the edge fit into the window. Switched off, the app is back at 100 percent.",
+  "what": "Makes the whole app bigger or smaller, from 50 to 200 percent: with Ctrl and plus, minus or 0 (Cmd on a Mac), with Ctrl and the mouse wheel, or with “Zoom” in the settings, which Modrinth keeps hidden. Tabs and lists that would run off the edge fit into the window. Switched off, the app is back at 100 percent, unless you had made “Zoom” visible yourself.",
   "where": "Everywhere with the keys, and in the settings of the app under “Appearance”",
   "network": null,
   "login": false,
