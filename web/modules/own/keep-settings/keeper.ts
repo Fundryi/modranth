@@ -226,7 +226,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
           writes.push({ path, to: was, from })
         }
       }
-      set(id, { entry: { ...seen, unsure: writes.map(({ path }) => path) } })
+      set(id, { entry: { ...seen, state: 'ready', unsure: writes.map(({ path }) => path) } })
       try {
         await ask(id, { state: files })
       } catch (e) {
@@ -257,7 +257,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
       }
       const left = stillNeeded(id, unwritten(files, after.now), after.now)
       await ask(id, { state: left }).catch(failed('what became of the settings files not stored'))
-      await tell(id, { ...seen, at: Date.now() }, left, after.now, missed)
+      await tell(id, { ...seen, state: 'ready', at: Date.now() }, left, after.now, missed)
       return ''
     })
 
