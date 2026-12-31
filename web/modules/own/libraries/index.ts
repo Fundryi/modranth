@@ -161,7 +161,7 @@ const content: StrategyHooks = {
       }
       const changing = async (change: (current: Manager) => Promise<void>) => {
         const current = manager()
-        if (current?.persistKey) await changeMods(api, current.persistKey, () => change(current))
+        if (current?.persistKey) await changeMods(api, current.persistKey, () => change(current), '', true)
       }
       const ask = async () => {
         const items = chosen()

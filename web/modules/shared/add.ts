@@ -97,11 +97,11 @@ export async function install(api: ReadyApi, instance: string, { project, type, 
   }
 }
 
-export async function changeMods<T>(api: ReadyApi, instance: string, change: () => Promise<T>, project = ''): Promise<T> {
+export async function changeMods<T>(api: ReadyApi, instance: string, change: () => Promise<T>, project = '', mayPlay = false): Promise<T> {
   const leave = takePlace(instance, project)
   if (!leave) throw new NotNow(words.changing)
   try {
-    const reason = await whyNotNow(api, instance)
+    const reason = await whyNotNow(api, instance, mayPlay)
     if (reason) throw new NotNow(reason)
     return await change()
   } finally {

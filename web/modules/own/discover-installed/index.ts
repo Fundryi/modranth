@@ -120,8 +120,8 @@ const content: StrategyHooks = {
         if (!now?.free) return
         const file = { instanceId: instance, projectPath: now.path }
         let path = now.path
-        if (act === 'remove') await changeMods(api, instance, () => api.appCommand(REMOVE, file), id)
-        else if (now.enabled !== (act === 'on')) path = await changeMods(api, instance, () => api.appCommand<string>(TOGGLE, { ...file, desiredEnabled: act === 'on' }), id)
+        if (act === 'remove') await changeMods(api, instance, () => api.appCommand(REMOVE, file), id, true)
+        else if (now.enabled !== (act === 'on')) path = await changeMods(api, instance, () => api.appCommand<string>(TOGGLE, { ...file, desiredEnabled: act === 'on' }), id, true)
         turn++
         if (page?.instance !== instance) return
         if (act === 'remove') {

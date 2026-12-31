@@ -110,7 +110,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | File | Shared |
 |---|---|
 | `add.ts` | The queue: one module at a time adds to an instance |
-| `gate.ts` | May mods be changed now? Asked right before every change: does the game run or start, is a crash search open, is something being installed |
+| `gate.ts` | May mods be changed now? Asked right before every change: does the game run or start, is a crash search open, is something being installed. `discover-installed` and `libraries` may do it while the game runs, because the app lets the user do the same there |
 | `crash-search.ts` | Whether the crash finder, or the search of an AI, has mods of an instance off. Ask it before you change mods, and change none while it does |
 | `filters.ts` | The entries in the filter menu of the content list. Several features extend it at once, and each takes only its own away again, in any order |
 | `places.ts` | The order of the buttons and cards above the content list. While the card of `crash-finder` or `crash-reason` is open, the ones after it are hidden (`instance.css`) |
