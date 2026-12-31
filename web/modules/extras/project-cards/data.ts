@@ -1,5 +1,6 @@
 import type { PublicApi } from '../../../loader/src/api.ts'
 import { onCdn } from '../../shared/cdn.ts'
+import { hiddenFilter, hiddenIn } from '../../shared/hidden.ts'
 import { modsrcUrl, primaryJar } from '../shared/jar.ts'
 
 export interface Project {
@@ -47,7 +48,8 @@ const hasType = (project: Project, types: string[]) => project.project_types.som
 
 export async function fetchModpacks(api: PublicApi, project: Project): Promise<Modpack[]> {
   if (!hasType(project, PACKABLE_TYPES)) return []
-  const filter = `compatible_dependency_project_ids = \`${project.id}\` AND project_types = \`modpack\``
+  const hidden = hiddenIn('modpack')
+  const filter = [`compatible_dependency_project_ids = \`${project.id}\` AND project_types = \`modpack\``, ...(hidden.length ? [hiddenFilter(hidden)] : [])].join(' AND ')
   const answer = await api.get<{ hits: Modpack[] }>(`/v2/search?index=downloads&limit=${MODPACK_LIMIT}&new_filters=${encodeURIComponent(filter)}`)
   if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
   return answer.hits

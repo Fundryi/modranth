@@ -151,7 +151,7 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
   const runBrowse = () => {
     remember()
     const target = type ?? 'mod'
-    const query = browseQuery(text(), chips)
+    const query = browseQuery(text(), target, chips)
     close()
     openBrowse(app, target, query)
   }

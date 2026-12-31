@@ -1,4 +1,5 @@
 import type { PublicApi } from '../../../loader/src/api.ts'
+import { hiddenFilter, hiddenIn, hiddenQuery } from '../../shared/hidden.ts'
 
 export const TYPES = ['modpack', 'mod', 'resourcepack', 'datapack', 'shader', 'server'] as const
 export const KINDS = ['loader', 'category', 'version'] as const
@@ -48,10 +49,12 @@ export const sameChip = (a: Chip, b: Chip) => a.kind === b.kind && a.value === b
 
 const queryValue = (chip: Chip) => (chip.param === 'g' || chip.param === 'f' ? `categories:${chip.value}` : chip.value)
 
-export function browseQuery(text: string, chips: readonly Chip[]): Record<string, string[]> {
+export function browseQuery(text: string, type: TypeId, chips: readonly Chip[]): Record<string, string[]> {
   const query: Record<string, string[]> = {}
   if (text) query.q = [text]
   for (const chip of chips) (query[chip.param] ??= []).push(queryValue(chip))
+  const hidden = hiddenIn(type)
+  if (hidden.length && Object.keys(query).length) query.a = hiddenQuery(hidden, type === 'server')
   return query
 }
 
@@ -65,6 +68,8 @@ export function searchPath(text: string, type: TypeId | null, chips: readonly Ch
   }
   const query = new URLSearchParams({ query: text, limit: String(limit) })
   if (facets.length) query.set('facets', JSON.stringify(facets))
+  const hidden = hiddenIn(type)
+  if (hidden.length) query.set('new_filters', hiddenFilter(hidden))
   return `/v2/search?${query}`
 }
 

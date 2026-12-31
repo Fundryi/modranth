@@ -1,6 +1,7 @@
 import { compareVersions } from '../loader/src/facts.ts'
 import { loadersOf } from '../modules/shared/add.ts'
 import type { Version } from '../modules/shared/content.ts'
+import { hiddenFilter, hiddenIn } from '../modules/shared/hidden.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { readInstance, readItems } from './instances.ts'
@@ -74,12 +75,15 @@ export const searchHands = (app: App): Record<string, Hand> => ({
     const { instance, minecraft, loader } = await readTarget(app, args)
     const limit = typeof args.limit === 'number' ? Math.min(Math.max(Math.floor(args.limit), 1), MOST) : MOST
     const fitting = [...(minecraft ? [[`versions:${minecraft}`]] : []), ...(loader && WITH_LOADER.includes(type) ? [loadersOf(type, loader).map((one) => `categories:${one}`)] : [])]
-    const find = async (facets: string[][]) => (await app.api().publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(query)}&index=${query ? 'relevance' : 'downloads'}&limit=${limit}&facets=${encodeURIComponent(JSON.stringify([[`project_type:${type}`], ...facets]))}`)).hits
+    const hidden = hiddenIn(type)
+    const leftOut = hidden.length ? `&new_filters=${encodeURIComponent(hiddenFilter(hidden))}` : ''
+    const find = async (facets: string[][]) => (await app.api().publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(query)}&index=${query ? 'relevance' : 'downloads'}&limit=${limit}&facets=${encodeURIComponent(JSON.stringify([[`project_type:${type}`], ...facets]))}${leftOut}`)).hits
     const [items, good] = await Promise.all([instance ? readItems(app, instance) : [], find(fitting)])
     const known = new Set(good.map((hit) => hit.project_id))
     const others = fitting.length && good.length < limit ? (await find([])).filter((hit) => !known.has(hit.project_id)) : []
     const installed = new Set(items.flatMap((item) => item.project?.id ?? []))
     return {
+      ...(hidden.length && { hidden_by_the_user: hidden }),
       projects: [...good, ...others].slice(0, limit).map((hit) => ({ project: hit.project_id, slug: hit.slug, name: hit.title, author: hit.author, about: hit.description, downloads: hit.downloads, ...(fitting.length && { fits: known.has(hit.project_id) }), ...(instance && { installed: installed.has(hit.project_id) }) })),
     }
   },

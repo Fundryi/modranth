@@ -1,3 +1,5 @@
+import { hiddenQuery } from '../../shared/hidden.ts'
+
 export interface Filter {
   type: string
   option: string
@@ -34,9 +36,7 @@ export const UNSET: Memory = { filters: [], sort: 'relevance', count: 20 }
 
 const HANDLED_BY_APP = ['advanced', 'server_status', 'project_id']
 const FROM_INSTANCE = ['game_version', 'server_game_version', 'environment', 'mod_loader', 'modpack_loader', 'plugin_loader', 'plugin_platform', 'shader_loader']
-const PROJECT_KINDS = ['mod', 'plugin', 'datapack']
 
-export const excludes = (type: string, id: string) => !PROJECT_KINDS.includes(id) || (PROJECT_KINDS.includes(type) && id !== type)
 export const own = (filter: Filter) => !HANDLED_BY_APP.includes(filter.type)
 const free = (filter: Filter) => !FROM_INSTANCE.includes(filter.type)
 
@@ -72,6 +72,6 @@ export function toQuery(memory: Memory, server: boolean, instance: boolean, excl
   const query = usable(memory, instance).map(({ param, value }): [string, string] => [param, value])
   if (memory.sort !== UNSET.sort) query.push([server ? 'ss' : 's', memory.sort])
   if (memory.count !== UNSET.count) query.push(['m', String(memory.count)])
-  if (query.length) for (const id of excluded) query.push(['a', server ? `!${id}` : `${PROJECT_KINDS.includes(id) ? 'all_project_types' : 'disclosure_types'}!=${id}`])
+  if (query.length) for (const value of hiddenQuery(excluded, server)) query.push(['a', value])
   return query
 }

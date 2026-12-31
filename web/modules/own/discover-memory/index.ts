@@ -1,6 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { hiddenIn } from '../../shared/hidden.ts'
 import { button, useStyles } from '../../shared/window.ts'
-import { excludes, keep, own, toQuery, UNSET, usable, type Filter, type FilterType, type Memory } from './memory.ts'
+import { keep, own, toQuery, UNSET, usable, type Filter, type FilterType, type Memory } from './memory.ts'
 import { strings } from './strings.ts'
 
 interface Ref<T> {
@@ -36,7 +37,6 @@ interface State {
 }
 
 const MANAGER = 'modrinth:browseManagerContext'
-const EXCLUDED = 'modrinth-advanced-exclusion-filters'
 const CONTEXT = ['i', 'ai', 'shi', 'env', 'sid', 'wid', 'from']
 const CANCEL = ['wheel', 'touchstart', 'mousedown', 'keydown']
 const RETURN_MS = 2000
@@ -50,15 +50,6 @@ const address = () => location.pathname + location.search
 const same = (a: string, b: string) => new URL(a, location.origin).href === new URL(b, location.origin).href
 const search = (of: string) => [...new URL(of, location.origin).searchParams].filter(([key]) => !CONTEXT.includes(key)).map(String).sort().join()
 const viewport = () => document.querySelector<HTMLElement>('.app-viewport')
-
-function excluded(type: string): string[] {
-  try {
-    const ids: unknown = JSON.parse(localStorage.getItem(EXCLUDED) ?? '[]')
-    return Array.isArray(ids) ? ids.map(String).filter((id) => excludes(type, id)) : []
-  } catch {
-    return []
-  }
-}
 
 const content: StrategyHooks = {
   ready(api) {
@@ -126,7 +117,7 @@ const content: StrategyHooks = {
       if (query.has('i') && !query.has('ai') && api.stored<boolean>('hide')) query.append('ai', 'true')
       if (memory && here) {
         if (memory.sort !== UNSET.sort) query.append('s', memory.sort)
-      } else if (memory) for (const [key, value] of toQuery(memory, server, query.has('i'), excluded(type))) query.append(key, value)
+      } else if (memory) for (const [key, value] of toQuery(memory, server, query.has('i'), hiddenIn(type))) query.append(key, value)
       if ([...query].length === before) return
       sent = path
       return `${path}?${query}`
@@ -141,7 +132,7 @@ const content: StrategyHooks = {
       const server = type === 'server'
       const filters = [
         ...(server ? status : []),
-        ...excluded(type).map((option) => ({ type: 'advanced', option, negative: true })),
+        ...hiddenIn(type).map((option) => ({ type: 'advanced', option, negative: true })),
         ...usable(memory, !!query.i).map(({ type: id, option, negative }) => ({ type: id, option, negative })),
       ]
       Object.defineProperty(view.isServerType, 'value', { configurable: true, value: server })
