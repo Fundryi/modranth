@@ -44,16 +44,19 @@ pub fn heard_job(
     let (question, answer) = (file(QUESTION_ENDING), file(ANSWER_ENDING));
     match step {
         JobStep::Start(text) => {
-            let text = text.to_owned();
+            let not_started = move |error: &io::Error| {
+                let why = json_string(&error.to_string());
+                let told = format!(r#"{{"over":true,"trouble":"not-started","about":{why}}}"#);
+                let _ = fs::write(&answer, told);
+            };
+            if let Err(error) = private_folder(&place).and_then(|()| fs::write(&question, text)) {
+                return not_started(&error);
+            }
             let _ = thread::Builder::new().spawn(move || {
-                let started = private_folder(&place)
-                    .and_then(|()| fs::write(&question, text))
-                    .and_then(|()| start(&question));
-                if let Err(error) = started {
-                    let _ = fs::remove_file(&question);
-                    let why = json_string(&error.to_string());
-                    let told = format!(r#"{{"over":true,"trouble":"not-started","about":{why}}}"#);
-                    let _ = fs::write(&answer, told);
+                if let Err(error) = start(&question)
+                    && fs::remove_file(&question).is_ok()
+                {
+                    not_started(&error);
                 }
             });
         }

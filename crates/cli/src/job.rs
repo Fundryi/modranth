@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -5,7 +6,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use hook_core::{ANSWER_ENDING, JOB_COMMAND, JOBS_FOLDER, QUESTION_ENDING, is_job_token};
+use hook_core::{
+    ANSWER_ENDING, JOB_COMMAND, JOBS_FOLDER, PROGRAM_FILE, QUESTION_ENDING, is_job_token,
+};
 use modranth_crash::{mod_names, why_it_crashed};
 use serde_json::{Value, json};
 
@@ -14,9 +17,12 @@ use crate::{graphics, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
-const ABOUT_WORLDS: [&str; 3] = ["space", "restore", "sweep"];
+const ABOUT_WORLDS: [&str; 3] = ["space", RESTORE, "sweep"];
 const ABOUT_THE_PC: &str = "graphics";
-const FORGOTTEN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
+const RESTORE: &str = "restore";
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const RESTORE_KEPT_FOR: u32 = 30;
+const MOST_IDLE_BEATS: u32 = 480;
 
 #[derive(Default)]
 pub struct Progress {
@@ -48,7 +54,7 @@ fn run(file: &Path) -> Option<()> {
         .file_stem()?
         .to_str()
         .filter(|word| is_job_token(word))?;
-    let place = file.parent().filter(|place| place.ends_with(JOBS_FOLDER))?;
+    let place = file.parent().filter(|place| is_ours(place))?;
     if file.extension()? != QUESTION_ENDING {
         return None;
     }
@@ -56,9 +62,8 @@ fn run(file: &Path) -> Option<()> {
     let _ = fs::remove_file(file);
     let question: Value = serde_json::from_slice(&question).unwrap_or_default();
     let instance = PathBuf::from(question["instance"].as_str().unwrap_or_default());
-    let is_about_worlds = question["do"]
-        .as_str()
-        .is_some_and(|job| ABOUT_WORLDS.contains(&job));
+    let job = question["do"].as_str().unwrap_or_default().to_owned();
+    let is_about_worlds = ABOUT_WORLDS.contains(&job.as_str());
     let is_there = instance.is_absolute() && instance.is_dir();
     forget_old(place);
     let answer_file = file.with_extension(ANSWER_ENDING);
@@ -77,7 +82,7 @@ fn run(file: &Path) -> Option<()> {
         beating.thread().unpark();
         answer.unwrap_or_else(|| json!({"trouble": "not-understood"}))
     });
-    let mut last = json!({"over": true});
+    let mut last = json!({"over": true, "do": job});
     if let (Some(last), Value::Object(answer)) = (last.as_object_mut(), answer) {
         last.extend(answer);
     }
@@ -100,7 +105,7 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
     };
     match (word("do")?, word("world"), word("file")) {
         ("space", Some(world), _) => told(worlds::space(instance, world)),
-        ("restore", _, Some(file)) => told(worlds::restore(instance, file, token, progress)),
+        (RESTORE, _, Some(file)) => told(worlds::restore(instance, file, token, progress)),
         ("sweep", ..) => {
             worlds::sweep(instance);
             Some(json!({}))
@@ -115,13 +120,29 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
     }
 }
 
+fn is_ours(place: &Path) -> bool {
+    let program = place
+        .parent()
+        .and_then(|home| home.join(PROGRAM_FILE).canonicalize().ok());
+    let this = std::env::current_exe().and_then(|this| this.canonicalize());
+    place.ends_with(JOBS_FOLDER) && program.is_some() && program == this.ok()
+}
+
 fn beat(file: &Path, progress: &Progress, is_over: &AtomicBool) {
     let mut beats = 0u64;
+    let mut idle = 0;
+    let mut before = 0;
     while !is_over.load(Ordering::Acquire) {
         beats += 1;
+        let done = progress.done.load(Ordering::Relaxed);
+        idle = if done == before { idle + 1 } else { 0 };
+        before = done;
+        if idle > MOST_IDLE_BEATS {
+            std::process::exit(1);
+        }
         let state = json!({
             "beat": beats,
-            "done": progress.done.load(Ordering::Relaxed),
+            "done": done,
             "all": progress.all.load(Ordering::Relaxed),
         });
         let _ = fs::write(file, state.to_string());
@@ -129,14 +150,25 @@ fn beat(file: &Path, progress: &Progress, is_over: &AtomicBool) {
     }
 }
 
+fn is_of_a_restore(answer: &Path) -> bool {
+    let told = fs::read(answer).unwrap_or_default();
+    serde_json::from_slice::<Value>(&told).is_ok_and(|told| told["do"] == RESTORE)
+}
+
 fn forget_old(place: &Path) {
     for entry in fs::read_dir(place).into_iter().flatten().flatten() {
+        let file = entry.path();
+        let word = |part: Option<&OsStr>| part.and_then(OsStr::to_str).map(str::to_owned);
+        let is_named = word(file.file_stem()).is_some_and(|token| is_job_token(&token))
+            && word(file.extension())
+                .is_some_and(|ending| [QUESTION_ENDING, ANSWER_ENDING].contains(&ending.as_str()));
         let changed = entry.metadata().and_then(|about| about.modified());
         let age = changed
             .ok()
-            .and_then(|at| SystemTime::now().duration_since(at).ok());
-        if age.is_some_and(|age| age > FORGOTTEN_AFTER) {
-            let _ = fs::remove_file(entry.path());
+            .and_then(|at| SystemTime::now().duration_since(at).ok())
+            .filter(|age| is_named && *age > DAY);
+        if age.is_some_and(|age| age > DAY * RESTORE_KEPT_FOR || !is_of_a_restore(&file)) {
+            let _ = fs::remove_file(file);
         }
     }
 }
