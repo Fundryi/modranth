@@ -98,6 +98,13 @@
           "fields": [
             "on"
           ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
         }
       ],
       "stylesheet": "java-help.css"

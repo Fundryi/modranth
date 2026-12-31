@@ -23,7 +23,7 @@ const ONE_CARD_FIELD: &str = "SpecificAdapter=";
 const STRONG_CHOICE: &str = "2";
 const OWN_CHOICE: &str = "own";
 const VALUE_LIMIT: usize = 4096;
-const JAVA_PROGRAMS: [&str; 2] = ["javaw.exe", "java.exe"];
+const JAVA_PROGRAM: &str = "javaw.exe";
 const JAVA_LIBRARIES: [&str; 3] = ["server", "client", "j9vm"];
 const LOCAL_DRIVES: [u32; 3] = [2, 3, 6];
 
@@ -190,15 +190,13 @@ pub fn real_java(asked: &str) -> Option<String> {
     }
     let mut real = path.canonicalize().ok()?;
     if real.is_dir() {
-        real = real.join(JAVA_PROGRAMS[0]).canonicalize().ok()?;
+        real = real.join(JAVA_PROGRAM).canonicalize().ok()?;
     }
     let is_java = is_on_local_drive(&real)
         && real.is_file()
-        && real.file_name().is_some_and(|name| {
-            JAVA_PROGRAMS
-                .iter()
-                .any(|java| name.eq_ignore_ascii_case(java))
-        })
+        && real
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(JAVA_PROGRAM))
         && real.parent().is_some_and(|folder| {
             let of_the_kit = folder.with_file_name("jre").join("bin");
             JAVA_LIBRARIES.iter().any(|library| {
