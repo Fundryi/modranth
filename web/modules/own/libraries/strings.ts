@@ -12,7 +12,7 @@ export const strings = defineTexts('libraries', {
   moreNames: '{count} more',
   count: '{count, plural, one {# library} other {# libraries}}',
   leftOver: '{count, plural, one {{libraries} may be left over. None of your mods needs it.} other {{libraries} may be left over. None of your mods needs them.}}',
-  show: '{count, plural, one {Show it} other {Show them}}',
+  show: 'Show',
   title: 'Libraries that may be left over',
   intro: 'No mod in this instance says that it needs these. Keep what you added on purpose.',
   unclearOne: 'Modrinth does not know what {file} needs. It may need a library from this list.',

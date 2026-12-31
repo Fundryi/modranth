@@ -15,7 +15,7 @@ export const strings = defineTexts('better-export', {
   nothing: 'Nothing to leave out',
   check: '{count, plural, one {Please check # mod.} other {Please check # mods.}}',
   checkWhy: '{count, plural, one {It does not say if a server needs it, so it goes in.} other {They do not say if a server needs them, so they go in.}}',
-  show: 'Show them',
+  show: 'Show',
   reading: 'Looking at your mods ...',
   failed: 'Your mods could not be read, so nothing was left out.',
   again: 'Try again',

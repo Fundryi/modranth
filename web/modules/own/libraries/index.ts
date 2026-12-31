@@ -247,7 +247,7 @@ const content: StrategyHooks = {
       shown: () => lineKey !== '',
       key: () => lineKey,
       render(element, onUnmount) {
-        const open = button(strings.show({ count: unused.length }), openList, 'small')
+        const open = button(strings.show, openList, 'small')
         const close = cross(words.close, () => {
           const instance = page.manager()?.persistKey
           closed = unused.flatMap((item) => item.project?.id ?? [])

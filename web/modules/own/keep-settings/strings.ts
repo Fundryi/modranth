@@ -5,7 +5,7 @@ export const strings = defineTexts('keep-settings', {
   replacedYours: '{how, select, repair {The repair replaced {files} you had changed.} several {The last updates replaced {files} you had changed.} unnamed {The update replaced {files} you had changed.} other {The update to {version} replaced {files} you had changed.}}',
   replaced: '{how, select, repair {The repair replaced {files}.} several {The last updates replaced {files}.} unnamed {The update replaced {files}.} other {The update to {version} replaced {files}.}}',
   missed: '{how, select, repair {Not all of your settings files could be kept at the repair. Ones you had changed may be replaced.} several {Not all of your settings files could be kept at the last updates. Ones you had changed may be replaced.} unnamed {Not all of your settings files could be kept at the update. Ones you had changed may be replaced.} other {Not all of your settings files could be kept at the update to {version}. Ones you had changed may be replaced.}}',
-  show: 'Show them',
+  show: 'Show',
   keepNew: 'Keep the new ones',
   stays: 'The new settings files stay.',
   areBack: '{files} {count, plural, one {is} other {are}} yours again.',

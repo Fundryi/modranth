@@ -43,7 +43,7 @@ const strings = defineTexts('overview', {
   someProblems: '{count, plural, one {# feature is} other {# features are}} on, with a problem',
   oneProblemText: 'It is running, but something did not go as planned. Parts of it may be missing.',
   someProblemsText: 'They are running, but something did not go as planned. Parts of them may be missing.',
-  show: 'Show it',
+  show: 'Show',
 })
 
 const STARTS = [
