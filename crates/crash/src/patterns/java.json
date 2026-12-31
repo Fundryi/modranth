@@ -30,6 +30,16 @@
     "fix": "In the settings of the instance, under Java and memory, choose Java {java_needed}."
   },
   {
+    "id": "wrong-minecraft",
+    "kind": "failed",
+    "sure": "high",
+    "find": [
+      "UnsupportedClassVersionError: (?P<class>[^ \\n]+) (?:\\([^\\n]*?\\) )?has been compiled by a more recent version of the Java Runtime \\(class file version (?P<classfile>[0-9]+)[^\\n]*\\n(?:[^\\n]*\\bat [^\\n]*\\n){0,40}?[^\\n]*\\bat net\\.minecraft\\.launchwrapper\\."
+    ],
+    "what": "[{mod2}|{class}] needs Java {java_needed} or newer, but the mod loader of this Minecraft runs only with Java 8.",
+    "fix": "Install a version of that mod that is made for this Minecraft."
+  },
+  {
     "id": "wrong-java",
     "kind": "failed",
     "sure": "high",
@@ -85,11 +95,30 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "ClassCastException: class jdk\\.internal\\.loader\\.ClassLoaders\\$AppClassLoader cannot be cast to class java\\.net\\.URLClassLoader",
-      "IllegalAccessError: class cpw\\.mods\\.modlauncher\\.SecureJarHandler [^\\n]*cannot access class sun\\.security\\.util\\.ManifestEntryVerifier"
+      "ClassCastException: class jdk\\.internal\\.loader\\.ClassLoaders\\$AppClassLoader cannot be cast to class java\\.net\\.URLClassLoader"
     ],
     "what": "This old mod loader does not run on a Java that new, it needs Java 8.",
     "fix": "In the settings of the instance, under Java and memory, choose Java 8."
+  },
+  {
+    "id": "wrong-loader-version",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "fml\\.mcVersion, 1\\.16\\.5[,\\]](?s:.*?)(?P<broken>IllegalAccessError: class cpw\\.mods\\.modlauncher\\.SecureJarHandler [^\\n]*ManifestEntryVerifier|NoSuchMethodError: [^\\n]*ManifestEntryVerifier\\.<init>)"
+    ],
+    "what": "This version of Forge does not run with the Java versions of today, also not with today's Java 8.",
+    "fix": "In the settings of the instance, under Installation, choose Forge 36.2.26 or newer."
+  },
+  {
+    "id": "needs-older-java",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "fml\\.mcVersion, 1\\.(?:1[345](?:\\.[0-9]+)?|16(?:\\.[1-4])?)[,\\]](?s:.*?)(?P<broken>IllegalAccessError: class cpw\\.mods\\.modlauncher\\.SecureJarHandler [^\\n]*ManifestEntryVerifier|NoSuchMethodError: [^\\n]*ManifestEntryVerifier\\.<init>)"
+    ],
+    "what": "Forge for this Minecraft does not run with the Java versions of today, also not with today's Java 8.",
+    "fix": "Get an older Java 8, up to 8u312, for example from the archive of adoptium.net, and choose it in the settings of the instance, under Java and memory."
   },
   {
     "id": "wrong-java-options",

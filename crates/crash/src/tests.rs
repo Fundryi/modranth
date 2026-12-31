@@ -223,6 +223,23 @@ Caused by: java.io.EOFException: End of input at line 1 column 37 path $.overrid
     }
     for (trace, id) in [
         (
+            "[20:00:02] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher running: args [--fml.mcVersion, 1.16.5, --fml.forgeGroup, net.minecraftforge]
+Exception in thread \"main\" java.lang.IllegalAccessError: class cpw.mods.modlauncher.SecureJarHandler (in unnamed module @0x1) cannot access class sun.security.util.ManifestEntryVerifier (in module java.base)
+\tat cpw.mods.modlauncher.SecureJarHandler.<clinit>(SecureJarHandler.java:41)",
+            "wrong-loader-version",
+        ),
+        (
+            "[20:00:02] [main/INFO] [Launcher/MODLAUNCHER]: ModLauncher running: args [--fml.mcVersion, 1.16.4, --fml.forgeGroup, net.minecraftforge]
+[20:00:02] [main/INFO] [STDERR/]: [java.lang.ThreadGroup:uncaughtException:1052]: java.lang.NoSuchMethodError: sun.security.util.ManifestEntryVerifier.<init>(Ljava/util/jar/Manifest;)V",
+            "needs-older-java",
+        ),
+        (
+            "Exception in thread \"main\" java.lang.UnsupportedClassVersionError: glow/Tweak has been compiled by a more recent version of the Java Runtime (class file version 60.0), this version of the Java Runtime only recognizes class file versions up to 52.0
+\tat java.lang.ClassLoader.loadClass(ClassLoader.java:351)
+\tat net.minecraft.launchwrapper.LaunchClassLoader.findClass(LaunchClassLoader.java:106)",
+            "wrong-minecraft",
+        ),
+        (
             "java.io.IOException: Auf dem Datentr\u{e4}ger steht nicht genug Speicherplatz zur Verf\u{fc}gung
 \tat java.base/sun.nio.ch.FileDispatcherImpl.pwrite0(Native Method)
 \tat net.example.indium.Paints.save(Paints.java:4)",

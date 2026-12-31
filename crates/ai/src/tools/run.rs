@@ -366,8 +366,9 @@ fn way_out(
         "wrong-java-options" => {
             "manage_instance do=edit java_args: inspect_instance shows them now, leave out what fix names, or java_args=default for those of the app"
         }
-        "java-crash" | "native-crash" | "graphics-driver" | "no-opengl" | "not-responding"
-        | "out-of-code-memory" | "shader-broken" | "disk-full" | "world-open-twice" => {
+        "needs-older-java" | "java-crash" | "native-crash" | "graphics-driver" | "no-opengl"
+        | "not-responding" | "out-of-code-memory" | "shader-broken" | "disk-full"
+        | "world-open-twice" => {
             return "This is something for the user: tell him the fix.".to_owned();
         }
         "world-broken" | "world-other-version" => {
