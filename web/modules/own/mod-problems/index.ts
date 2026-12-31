@@ -2,10 +2,11 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { addProjects, InstallFailed } from '../../shared/add.ts'
+import { addingNow, addProjects, InstallFailed, takePlace } from '../../shared/add.ts'
 import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
+import { isHalfOff, isSwitching } from '../../shared/crash-search.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
-import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
+import { allItems, atOdds, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
 import { bestFirst, filesToAsk, findProblems, shaderModFor, unmetNeeds, type InstalledItem, type Problem, type Project } from './problems.ts'
@@ -82,6 +83,7 @@ const content: StrategyHooks = {
     let repair: Repair | null = null
     let failed = ''
     let seen: Item[] | null = null
+    let instance = ''
     let seenTarget = ''
     let problems: Problem[] = []
     let hidden: Problem[] = []
@@ -93,8 +95,9 @@ const content: StrategyHooks = {
     let focusNext = false
     let all: AppWindow | null = null
 
+    const knowsGame = () => !!(game?.playing && game.loading && game.stopping)
     const gameRuns = () => !!(game?.playing?.value || game?.loading?.value || game?.stopping?.value)
-    const isBusy = () => loading > 0 || installing || !!repair
+    const isBusy = () => loading > 0 || installing || !!repair || isSwitching(instance)
     const redraw = () => {
       const next = `${turns} ${isBusy()} ${gameRuns()} ${repair?.problem} ${failed}`
       if (next === drawn) return
@@ -115,9 +118,11 @@ const content: StrategyHooks = {
       arrive() {
         game = api.componentProvide<InstancePage>(INSTANCE)
         report.manager = true
+        if (!knowsGame()) api.report('the page does not say whether the game runs')
       },
       leave() {
         game = undefined
+        instance = ''
         seen = null
         if ([...fitting.values()].includes(null)) {
           projects.clear()
@@ -188,7 +193,7 @@ const content: StrategyHooks = {
       const current = manager()
       const id = current?.persistKey
       const own = game?.instance?.value
-      if (!current || !id || !own || current.target.value.kind !== 'instance') return null
+      if (!current || !id || !own || !knowsGame() || current.target.value.kind !== 'instance') return null
       if (own.shared_instance?.role === 'member' || own.content_locked || own.quarantined || current.busy?.value) return null
       const managed = current.managed?.value as Managed
       if (managed ? managed.card?.kind !== 'modpack' : own.link) return null
@@ -204,6 +209,7 @@ const content: StrategyHooks = {
         return show([], [])
       }
       const { id, target } = now
+      instance = id
       const runsOn = `${id} ${target.loader} ${target.gameVersion}`
       if (runsOn !== seenTarget) {
         projects.clear()
@@ -218,6 +224,13 @@ const content: StrategyHooks = {
       if (items !== seen) installing = items.some((item) => item.installing)
       seen = items
       if (installing || (repair && !repair.done(items))) return redraw()
+      if (isHalfOff(id, items)) {
+        repair = null
+        toFix = new Set()
+        filter.refresh()
+        all?.close()
+        return show([], [])
+      }
       const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
       if (fresh.length) return void load(() => loadVersionNeeds(fresh))
       const needs = { ...known, items }
@@ -271,31 +284,40 @@ const content: StrategyHooks = {
         })
         .finally(() => box.refresh())
     }
+    const drop = (mine: Repair) => {
+      if (repair === mine) repair = null
+    }
     const replace = (item: Item, version: Version) => async (mine: Repair) => {
-      await manager()?.installVersion?.(item, version)
+      const current = manager()
+      const id = instance
+      for (let other = addingNow(id); other; other = addingNow(id)) await other.done
+      if (repair !== mine || gameRuns()) return drop(mine)
+      const leave = takePlace(id, version.project_id)
+      try {
+        await current?.installVersion?.(item, version)
+      } finally {
+        leave?.()
+      }
       mine.done = () => true
     }
     const add = (version: Version) => async (mine: Repair) => {
-      const instance = manager()?.persistKey
       const project = version.project_id
-      if (!instance) return
+      const added = new Set<string>()
       let problem: unknown
-      await addProjects(api, instance, [{ project, type: 'mod', version }], new Set(), {
+      await addProjects(api, instance, [{ project, type: 'mod', version }], added, {
         stopped: () => repair !== mine || gameRuns(),
         changed(_, state, e) {
           if (state === 'failed') problem = e
         },
       })
       if (problem) throw problem
+      if (!added.has(project)) return drop(mine)
       const until = Date.now() + SHOWS_UP_MS
       mine.done = (items) => Date.now() > until || items.some((item) => item.project?.id === project)
       api.after(SHOWS_UP_MS + 1, () => box.refresh())
     }
 
-    const fileFor = (item: Item): Version | null | undefined => {
-      const found = fitting.get(item.project?.id ?? '')
-      return found ? (bestFirst(found)[0] ?? null) : undefined
-    }
+    const filesFor = (item: Item): Version[] | null | undefined => fitting.get(item.project?.id ?? '')
     const here = (): Target => manager()?.target.value ?? { loader: '', gameVersion: '' }
     const sentence = <N>(problem: Problem, name: Name<N>): Array<string | N> => {
       if (problem.kind === 'double') {
@@ -307,7 +329,7 @@ const content: StrategyHooks = {
       if (problem.kind === 'conflict') return strings.conflict.parts({ mod: name(nameOf(problem.by)), other: name(nameOf(problem.other)) })
       if (problem.kind === 'loader') {
         const about = { mod: name(nameOf(problem.item)), loaders: listed(problem.loaders.map(loaderName)), runs: loaderName(here().loader), version: here().gameVersion }
-        return strings[problem.twice ? 'loaderTwice' : fileFor(problem.item) === null ? 'loaderOnly' : 'loader'].parts(about)
+        return strings[problem.twice ? 'loaderTwice' : filesFor(problem.item)?.length === 0 ? 'loaderOnly' : 'loader'].parts(about)
       }
       if (problem.kind === 'shader') {
         const count = problem.by.length
@@ -344,7 +366,7 @@ const content: StrategyHooks = {
       if (problem.kind === 'loader') {
         const { item, twice } = problem
         if (twice) return [change(strings.turnItOff, () => turn([item], false))]
-        const version = fileFor(item)
+        const version = bestFirst(filesFor(item) ?? []).find((one) => !atOdds(known, one))
         const current = manager()
         const loader = version && loadersFor(here().loader).find((name) => version.loaders.includes(name))
         if (!loader || !current?.installVersion || item.locked || current.permissions?.(item).changeVersion === false) return []
