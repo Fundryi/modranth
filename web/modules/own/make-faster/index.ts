@@ -210,7 +210,7 @@ const content: StrategyHooks = {
           }
           const picked = chosen()
           const count = picked.filter((row) => row.offer).length
-          const label = !count && picked.length ? strings.change : count && picked.length > count ? strings.addBoth({ count }) : strings.addMods({ count })
+          const label = !count && (picked.length || !rows.some((row) => row.offer)) ? strings.change : count && picked.length > count ? strings.addBoth({ count }) : strings.addMods({ count })
           if (add.textContent !== label) add.textContent = label
           add.hidden = !rows.some((row) => row.usable && row.state !== 'done') || (phase === 'done' && !picked.length)
           add.disabled = !idle || !!mine.reason || !picked.length
