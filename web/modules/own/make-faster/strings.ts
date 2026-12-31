@@ -69,5 +69,4 @@ export const strings = defineTexts('make-faster', {
   takeBackFailed: 'Not everything could be undone. Try it again.',
   locked: 'This instance is locked. Nothing can be changed.',
   installing: 'This instance is still being installed. Come back when it is done.',
-  playing: 'The game is running. Close it first.',
 })

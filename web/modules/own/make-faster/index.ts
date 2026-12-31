@@ -6,13 +6,14 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, emptyButton, fittingVersions, install, InstallFailed, kindsOf, takePlace, type Job } from '../../shared/add.ts'
 import { contentPage, loaderName, loadersFor, loadVersions, onUpdates, type ContentManager, type Target, type Version } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
+import { whyNotNow } from '../../shared/gate.ts'
 import { LOADER_APIS, loadNeeds } from '../../shared/needs.ts'
 import { tool } from '../../shared/places.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { isIn, isVersion, readMod, type Inside } from './inside.ts'
 import { mods as texts } from './mods.ts'
-import { isBefore, isNamed, lookAt, neededStill, offersFor, pinsOf, titleOf, usersFirst, type Installed, type Listed, type Offer } from './offers.ts'
+import { isBefore, isNamed, lookAt, neededStill, offersFor, pinsOf, plain, titleOf, usersFirst, type Installed, type Listed, type Offer } from './offers.ts'
 import { strings } from './strings.ts'
 import { planVideo, putBack, setLow, type Change, type PlayedInstance } from './video.ts'
 
@@ -78,7 +79,6 @@ const ITEMS = 'plugin:instance|instance_get_content_items'
 const PACK = 'plugin:instance|instance_get_linked_modpack_content'
 const REMOVE = 'plugin:instance|instance_remove_project'
 const FILE = 'plugin:files|file_read'
-const PROCESSES = 'plugin:process|process_get_by_instance_id'
 const STATES = ['instance', 'playing', 'loading', 'stopping']
 const MOST_BYTES = 8e6
 const KEPT = 'kept.added'
@@ -95,7 +95,6 @@ const judge = (items: Listed[]) => ({ mods }: Kept) => ({
   mods: mods.flatMap((entry) => (items.some((item) => isAbout(item, entry)) ? [{ ...entry, hash: items.find((item) => isOurs(item, entry))?.hash ?? entry.hash }] : [])),
 })
 const without = (gone: Listed[]) => ({ mods }: Kept) => ({ mods: mods.filter(({ id }) => !gone.some((item) => item.project?.id === id)) })
-const plainId = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 function videoText(changes: Change[]): string {
   const distance = changes.find(({ id }) => id === 'render_distance')
@@ -116,7 +115,7 @@ const lookInside = (api: ReadyApi, instance: string, loader: string): Look => as
   }
 }
 
-async function whyBroken(look: Look, instance: Instance, { loader, gameVersion }: Target, fresh: Listed[], others: Listed[]): Promise<string | null> {
+async function whyBroken(look: Look, instance: Instance, { loader, gameVersion }: Target, fresh: Listed[], others: Listed[]): Promise<string> {
   const version = (instance.loader_version ?? '').replace(`${gameVersion}-`, '')
   for (const item of fresh) {
     const inside = await look(item)
@@ -125,13 +124,13 @@ async function whyBroken(look: Look, instance: Instance, { loader, gameVersion }
       return strings.needsLoader({ loader: loader === 'fabric' ? 'Fabric Loader' : loaderName(loader), needed: /\d[\w.]*/.exec(inside.loader[0] ?? '')?.[0] ?? '', version })
     }
     for (const [id, ranges] of Object.entries(inside.breaks)) {
-      for (const other of others.filter((entry) => entry.enabled && isNamed(entry, [plainId(id)]))) {
+      for (const other of others.filter((entry) => entry.enabled && isNamed(entry, [plain(id)]))) {
         const found = await look(other)
         if (found?.id === id && isVersion(found.version) && isIn(found.version, ranges)) return strings.clash({ mod: titleOf(other), version: found.version })
       }
     }
   }
-  return null
+  return ''
 }
 
 async function usersByFile(look: Look, strangers: Listed[], ours: Listed[]): Promise<{ users: Map<Listed, Listed[]>; unclear: Listed[] }> {
@@ -157,11 +156,6 @@ const content: StrategyHooks = {
     let view: View | null = null
     let alive = true
     let last: Promise<unknown> = Promise.resolve()
-    const inTurn = (job: () => Promise<void>): Promise<void> => {
-      const mine = last.then(job)
-      last = mine.catch(() => {})
-      return mine
-    }
     api.onDispose(() => {
       alive = false
     })
@@ -237,7 +231,6 @@ const content: StrategyHooks = {
       let phase: 'looking' | 'ready' | 'working' | 'done' = 'looking'
       let offline = false
       let said = ''
-      let turn = 0
 
       const listOf = (command: string) => api.appCommand<Listed[]>(command, { instanceId: id })
       const read = async (): Promise<{ added: Listed[]; all: Listed[] }> => {
@@ -270,10 +263,10 @@ const content: StrategyHooks = {
         const instance = game?.instance?.value
         if (instance?.content_locked || instance?.quarantined) return strings.locked
         if (instance?.install_stage !== 'installed' || (manager.busy?.value && phase !== 'working') || manager.items.value.some((item) => item.installing)) return strings.installing
-        if (game?.playing?.value || game?.loading?.value || game?.stopping?.value || api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id)) return strings.playing
+        if (game?.playing?.value || game?.loading?.value || game?.stopping?.value) return words.playing
         return isSearching(id) ? words.searching : ''
       }
-      const inTheWay = async (): Promise<string> => whyNot() || ((await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: id }))?.length ? strings.playing : '')
+      const inTheWay = async (): Promise<string> => whyNot() || (await whyNotNow(api, id))
       const chosen = () => rows.filter((row) => row.usable && row.box.checked && row.state !== 'done')
       const keptText = (): string => {
         const kept = keptOf(id)
@@ -366,7 +359,6 @@ const content: StrategyHooks = {
       }
 
       const load = async () => {
-        const at = ++turn
         phase = 'looking'
         offline = false
         if (!rows.length) {
@@ -375,24 +367,22 @@ const content: StrategyHooks = {
         }
         mine.draw()
         await last
-        if (view !== mine || at !== turn) return
+        if (view !== mine) return
         const [mods, video] = await Promise.allSettled([
           read().then(({ added, all }) => {
             const { unclear } = settle(added)
-            const isMod = (item: Listed) => item.project_type === 'mod' && !item.installing
-            const installed = lookAt(all.filter(isMod), target)
-            return findOffers(installed, all.filter(isMod)).then(
-              (found) => ({ installed, found, unclear }),
-              (e: unknown) => {
-                failed('speed mods that fit', e)
-                offline = true
-                return { installed, found: null, unclear }
-              },
-            )
+            const present = all.filter((item) => item.project_type === 'mod')
+            const installed = lookAt(present, target)
+            const found = findOffers(installed, present).catch((e: unknown) => {
+              failed('speed mods that fit', e)
+              offline = true
+              return null
+            })
+            return found.then((offers) => ({ installed, found: offers, unclear }))
           }),
           planVideo(api, now()),
         ])
-        if (view !== mine || at !== turn) return
+        if (view !== mine) return
         if (mods.status === 'rejected') {
           failed('mods of this instance', mods.reason)
           offline = true
@@ -424,7 +414,7 @@ const content: StrategyHooks = {
         report.offered = offered.length
         const inAlready = [...(installed?.already ?? []).map((item) => (item.enabled ? titleOf(item) : strings.alreadyOff({ mod: titleOf(item) }))), ...(isLow ? [strings.video] : [])]
         const leftOut = [...(found?.leftOut ?? [])].map(([other, against]) => strings.leftOut({ mod: other, mods: listed(against.map(({ project }) => title(project))) }))
-        const remarks = [...(found && !offered.length ? [(installed?.already.length ? strings.nothingMore : strings.nothing)({ version: runs })] : []), ...leftOut, ...(inAlready.length ? [strings.already({ mods: listed(inAlready) })] : []), ...(unclear.length ? [notSure(unclear)] : [])]
+        const remarks = [...(found && !offered.length ? [(installed?.already.length ? strings.nothingMore : strings.nothing)({ version: runs })] : []), ...leftOut, ...(inAlready.length ? [strings.already({ mods: listed(inAlready) })] : []), ...(unclear.length && !said ? [notSure(unclear)] : [])]
         list.replaceChildren(
           ...((isPack || isMember) && offered.length ? [el(document, 'div', { class: 'modranth-line modranth-faster-pack' }, [el(document, 'span', { class: 'modranth-dot' }), el(document, 'span', { class: 'grow', text: isPack ? strings.pack : strings.shared })])] : []),
           ...section(heading(strings.safe.parts({ safe: el(document, 'b', { text: strings.safeWord }), version: runs })), offered.filter((row) => row.offer?.safe)),
@@ -502,7 +492,7 @@ const content: StrategyHooks = {
             strangers: kept.strangers ?? all.filter(isStranger).flatMap((item) => item.hash ?? []),
           }))
         }
-        why ||= (await whyBroken(look, now(), target, fresh, all)) ?? ''
+        why ||= await whyBroken(look, now(), target, fresh, all)
         return why ? undone(fresh, why) : { added: fresh }
       }
       const addRow = ({ mod, version, helper }: Offer) =>
@@ -577,11 +567,11 @@ const content: StrategyHooks = {
         }
         report.added += count
         for (const row of picked) {
+          if (row.state === 'failed') row.box.checked = false
           if (row.state !== 'waiting') continue
           row.state = 'ready'
           row.draw()
         }
-        for (const row of picked) if (row.state === 'failed') row.box.checked = false
         if (view !== mine) return
         for (const project of picked.flatMap((row) => row.offer?.mod.project ?? [])) cameWith.delete(project)
         const extra = listed([...cameWith.values()])
@@ -628,15 +618,16 @@ const content: StrategyHooks = {
         if (view !== mine) return
         said = told.join(' ')
       }
-      const begin = async (job: () => Promise<void>, text = '') => {
+      const begin = async (job: () => Promise<unknown>, text = '') => {
         if (mine.reason || phase === 'working' || phase === 'looking') return
         phase = 'working'
         said = text
         mine.draw()
-        await inTurn(job).catch((e: unknown) => {
+        last = job().catch((e: unknown) => {
           report.lastError = message(e)
           api.report(`speed mods stopped (${message(e)})`)
         })
+        await last
         if (view !== mine) return
         if (phase === 'working') await load()
         focusBack()

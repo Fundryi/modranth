@@ -923,7 +923,6 @@
   "make-faster.nothingMore": "There are no more speed mods for {version}.",
   "make-faster.offline": "Modrinth does not answer right now, so no mods can be added.",
   "make-faster.pack": "Undo these mods before you update the modpack. The update leaves them as they are, and the new version may bring the same mods or another Minecraft.",
-  "make-faster.playing": "The game is running. Close it first.",
   "make-faster.risk": "With a risk",
   "make-faster.safe": "{safe} and made for {version}",
   "make-faster.safeWord": "Safe",

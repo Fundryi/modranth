@@ -1,6 +1,6 @@
 import { compareVersions } from '../../../loader/src/facts.ts'
 import type { Item, Target, Version } from '../../shared/content.ts'
-import { clashes, otherPin, type Need, type Needs } from '../../shared/needs.ts'
+import { atOdds, otherPin, type Needs } from '../../shared/needs.ts'
 import { SPEED_MODS, type SpeedMod } from './mods.ts'
 
 export type Listed = Item & { hash?: string; size?: number; embedded_metadata?: { name?: string | null } | null }
@@ -21,7 +21,7 @@ export interface Installed {
 
 const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft', 'mod']
 
-const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+export const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export function stemOf(path: string): string {
   const words = (path.split('/').at(-1) ?? '').toLowerCase().split(/[^a-z0-9]+/)
@@ -53,8 +53,6 @@ export function lookAt(mods: Listed[], { loader, gameVersion }: Target): Install
   return { wanted, already, against }
 }
 
-const needsOf = (version: Version): Need[] => (version.dependencies ?? []).flatMap((need) => (need.project_id ? [{ project: need.project_id, type: need.dependency_type, version: need.version_id ?? null }] : []))
-
 export const pinsOf = (needs: Needs, fits: Map<string, Version>): Map<string, string> => {
   const all = needs.items.flatMap((item) => (item.enabled ? (needs.needs.get(item.version?.id ?? '') ?? []) : []))
   return new Map([...fits.values()].flatMap(({ id, project_id }) => {
@@ -66,7 +64,6 @@ export const pinsOf = (needs: Needs, fits: Map<string, Version>): Map<string, st
 export function offersFor({ wanted, against }: Installed, needs: Needs, fits: Map<string, Version>, { loader, gameVersion }: Target): { offers: Offer[]; leftOut: Map<string, SpeedMod[]> } {
   const offers: Offer[] = []
   const leftOut = new Map<string, SpeedMod[]>()
-  const running = needs.items.filter((item) => item.enabled && item.project)
   for (const mod of wanted) {
     const version = fits.get(mod.project)
     if (!version || offers.some((offer) => offer.mod.clashes.some((name) => mod.names.includes(name)) || mod.clashes.some((name) => offer.mod.names.includes(name)))) continue
@@ -74,7 +71,7 @@ export function offersFor({ wanted, against }: Installed, needs: Needs, fits: Ma
     const hasHelper = helper && isBefore(gameVersion, helper.before)
     const there = hasHelper ? needs.items.filter((item) => (item.project ? item.project.id === helper.project : isNamed(item, [plain(helper.name)]))) : []
     const extra = (hasHelper && !there.length && fits.get(helper.project)) || null
-    const other = running.find((item) => [version, ...(extra ? [extra] : [])].some((one) => clashes(needs.needs.get(item.version?.id ?? '') ?? [], one.project_id, one.id) || clashes(needsOf(one), item.project?.id ?? '', item.version?.id)))
+    const other = atOdds(needs, version) ?? (extra ? atOdds(needs, extra) : undefined)
     const reason = against.get(mod) ?? (other && titleOf(other))
     if (reason) {
       leftOut.set(reason, [...(leftOut.get(reason) ?? []), mod])
