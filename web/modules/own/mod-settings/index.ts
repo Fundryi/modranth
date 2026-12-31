@@ -1,6 +1,6 @@
 import type { KeyedPlace, ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import type { Shape } from '../../../loader/src/ui/dom.ts'
+import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { likeButton } from '../../shared/add.ts'
 import { contentPage } from '../../shared/content.ts'
 import { canListNames, listNames } from '../../shared/file-names.ts'
@@ -12,12 +12,12 @@ import { strings } from './strings.ts'
 interface Menu {
   parent: Element
   panel: HTMLElement
-  found: Found | null
+  found: Found[]
 }
 
 interface Spot extends KeyedPlace {
   panel: HTMLElement
-  found: Found
+  found: Found[]
 }
 
 const PAGE = /^\/instance\/[^/]+(\/projects\/[^/]+)?\/?$/
@@ -82,10 +82,10 @@ const content: StrategyHooks = {
       refresh()
     }
 
-    const find = (trigger: Element): Found | null => {
+    const find = (trigger: Element): Found[] => {
       const item = page.item(trigger.closest<HTMLElement>('[data-content-card-item]')?.dataset.contentCardItem ?? '')
       const items = item?.project_type === 'mod' && config?.entries ? allItems(api, page) : null
-      return item && items && config?.entries ? settingsOf(item, items.filter((one) => one.project_type === 'mod'), config.entries) : null
+      return item && items && config?.entries ? settingsOf(item, items.filter((one) => one.project_type === 'mod'), config.entries) : []
     }
     const places = (): Spot[] => {
       if (id) watch(page.table())
@@ -97,7 +97,7 @@ const content: StrategyHooks = {
         menus.push({ parent: region, panel, found: find(trigger) })
         refresh()
       }
-      return menus.flatMap(({ parent, panel, found }) => (found ? [{ parent, before: parent.firstChild, key: found.path, panel, found }] : []))
+      return menus.flatMap(({ parent, panel, found }) => (found.length ? [{ parent, before: parent.firstChild, key: found.map(({ path }) => path).join(' '), panel, found }] : []))
     }
 
     const open = ({ file, path }: Found) => {
@@ -110,17 +110,20 @@ const content: StrategyHooks = {
       render(element, { parent, panel, found }, onUnmount) {
         const model = parent.querySelector<HTMLElement>(ENTRY)
         if (!model) return
-        const entry = likeButton(model, FILE_COG, found.file ? strings.file : strings.folder, () => {
-          panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-          api.after(0, () => open(found))
-        })
-        element.className = model.parentElement?.className ?? ''
-        element.append(entry)
+        const labelOf = ({ file, path }: Found) => (found.length > 1 ? strings.named({ name: path.slice(path.lastIndexOf('/') + 1) }) : file ? strings.file : strings.folder)
+        const entries = found.map((one) =>
+          likeButton(model, FILE_COG, labelOf(one), () => {
+            panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+            api.after(0, () => open(one))
+          }),
+        )
+        element.style.display = 'contents'
+        element.append(...entries.map((entry) => el(document, 'div', { class: model.parentElement?.className ?? '' }, [entry])))
         jumpByLetter(panel, onUnmount)
         onUnmount(() => {
-          if (document.activeElement === entry) model.focus()
+          if (entries.some((entry) => document.activeElement === entry)) model.focus()
         })
-        if (document.activeElement === model) entry.focus()
+        if (document.activeElement === model) entries[0]?.focus()
       },
     })
     api.onRoute(arrive)

@@ -1,6 +1,6 @@
 {
   "short": "Mod settings",
-  "what": "A new entry in the menu of a mod opens its settings file in the editor of the app. If a mod has several, their folder opens. The entry is only there when the file can be found.",
+  "what": "A new entry in the menu of a mod opens its settings file in the editor of the app. If a mod has several, each one is listed by name, and with more than four their folder opens. The entry is only there when a file can be found.",
   "where": "In the menu of a mod in the mod list of an instance",
   "network": null,
   "login": false,

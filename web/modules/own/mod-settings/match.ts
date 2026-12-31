@@ -17,6 +17,7 @@ export interface Found {
 const FILES = /\.(?:json5?|jsonc|toml|cfg|conf|hocon|properties|ya?ml|ini|txt|css|snbt)$/i
 const LOADERS = ['fabric', 'forge', 'neoforge', 'neo', 'quilt', 'merged', 'universal', 'mc', 'minecraft']
 const PARTS = ['client', 'common', 'server', 'config', 'configs', 'options', 'settings', 'mixin', 'mixins', 'main', 'general', 'preferences']
+const MOST = 4
 const INNER = /mixins?$/
 const LABELS = /^(?:\[[^\]]*\][^\p{L}\p{N}[]*)+(?=[\p{L}\p{N}])/u
 
@@ -45,7 +46,7 @@ function wholeAndShort(entry: ConfigEntry): { whole: string; short: string; inne
 
 const usable = ({ name, type, count }: ConfigEntry) => (type === 'directory' ? count !== 0 : type === 'file' && FILES.test(name))
 
-export function settingsOf(mod: Mod, mods: readonly Mod[], config: readonly ConfigEntry[]): Found | null {
+export function settingsOf(mod: Mod, mods: readonly Mod[], config: readonly ConfigEntry[]): Found[] {
   const own = namesOf(mod)
   const others = new Set(mods.flatMap((other) => (other === mod || (mod.project?.id && other.project?.id === mod.project.id) ? [] : [...namesOf(other)])))
   const mine = config.filter(usable).flatMap((entry) => {
@@ -54,8 +55,6 @@ export function settingsOf(mod: Mod, mods: readonly Mod[], config: readonly Conf
     return fits ? [{ entry, inner }] : []
   })
   const shown = mine.some(({ inner }) => !inner) ? mine.filter(({ inner }) => !inner) : mine
-  const [first, ...more] = shown
-  if (!first) return null
-  if (more.length) return { path: 'config', file: false }
-  return { path: `config/${first.entry.name}`, file: first.entry.type === 'file' }
+  if (shown.length > MOST) return [{ path: 'config', file: false }]
+  return shown.map(({ entry }) => ({ path: `config/${entry.name}`, file: entry.type === 'file' })).sort((a, b) => a.path.localeCompare(b.path))
 }

@@ -5,8 +5,7 @@ import { settingsOf, type ConfigEntry, type Mod } from '../../modules/own/mod-se
 const mod = (file_name: string, slug?: string, title = slug ?? ''): Mod => ({ file_name, ...(slug && { project: { slug, title } }) })
 const files = (...names: string[]): ConfigEntry[] => names.map((name) => (name.endsWith('/') ? { name: name.slice(0, -1), type: 'directory', count: 1 } : { name, type: 'file' }))
 const find = (one: Mod, config: ConfigEntry[], others: Mod[] = []) => {
-  const found = settingsOf(one, [one, ...others], config)
-  return found && `${found.path}${found.file ? '' : '/'}`
+  return settingsOf(one, [one, ...others], config).map((found) => `${found.path}${found.file ? '' : '/'}`).join(' ') || null
 }
 
 test('names as real mods use them', () => {
@@ -19,8 +18,10 @@ test('names as real mods use them', () => {
   assert.equal(find(mod('yet_another_config_lib_v3-3.6.6+1.20.1-fabric.jar', 'yacl', 'YetAnotherConfigLib (YACL)'), files('yacl.json5')), 'config/yacl.json5')
 })
 
-test('several files open the folder', () => {
-  assert.equal(find(mod('carryon-fabric-26.4-2.13.1.jar', 'carry-on', 'Carry On'), files('carryon-client.json', 'carryon-common.json')), 'config/')
+test('several files are listed by name, too many open the folder', () => {
+  const carryOn = mod('carryon-fabric-26.4-2.13.1.jar', 'carry-on', 'Carry On')
+  assert.equal(find(carryOn, files('carryon-common.json', 'carryon-client.json')), 'config/carryon-client.json config/carryon-common.json')
+  assert.equal(find(carryOn, files('carryon.json', 'carryon-client.json', 'carryon-common.json', 'carryon-server.json', 'carryon/')), 'config/')
 })
 
 test('no entry rather than a wrong one', () => {
@@ -29,5 +30,5 @@ test('no entry rather than a wrong one', () => {
   assert.equal(find(mod('better-options-1.0.jar', 'better-options'), files('better.json'), [mod('better-1.0.jar', 'better')]), null)
   assert.equal(find(mod('better-1.0.jar', 'better'), files('better-options.json'), [mod('better-options-1.0.jar', 'better-options')]), null)
   assert.equal(find(mod('client-1.0.jar'), files('client.toml', 'forge-client.toml')), null)
-  assert.equal(settingsOf(mod('empty-1.0.jar', 'empty'), [], [{ name: 'empty', type: 'directory', count: 0 }]), null)
+  assert.deepEqual(settingsOf(mod('empty-1.0.jar', 'empty'), [], [{ name: 'empty', type: 'directory', count: 0 }]), [])
 })
