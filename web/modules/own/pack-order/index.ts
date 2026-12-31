@@ -3,11 +3,13 @@ import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { iconUrl } from '../../shared/cdn.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
+import { whyNotNow } from '../../shared/gate.ts'
 import { CHECK, CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { filesOf, LeftCopy } from './files.ts'
 import { openChoices } from './menu.ts'
 import { hasPackList } from './options.ts'
@@ -34,7 +36,7 @@ interface Shader {
 
 const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
 const SAVED_MS = 2500
-const WRITES = ['plugin:files|file_write', 'plugin:files|file_delete']
+const WRITES = ['plugin:files|file_write', 'plugin:files|file_delete', 'plugin:files|file_rename']
 const ORDER: Shape[] = [['path', { d: 'm3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16' }]]
 
 const report = { lastError: null as string | null, shader: null as string | null, saved: 0 }
@@ -55,6 +57,19 @@ const packsOf = (items: readonly Item[], folder: string): Pack[] => {
   return [...new Map(found.map((pack) => [pack.file, pack])).values()].sort((a, b) => a.title.localeCompare(b.title))
 }
 
+async function whyNotWhileSharing(api: ReadyApi, id: string): Promise<string> {
+  const [all, shared, games] = await Promise.all([
+    api.appCommand<Array<{ id: string; name: string; synced_options?: { game_options?: boolean } }>>('plugin:instance|instance_list', {}),
+    api.appCommand<{ game_options?: boolean }>('plugin:instance|instance_get_global_synced_options', {}),
+    api.appCommand<Array<{ instance_id: string }>>('plugin:process|process_get_all', {}),
+  ])
+  const sharing = shared.game_options === false ? [] : all.filter((one) => one.synced_options?.game_options)
+  if (!sharing.some((one) => one.id === id)) return ''
+  const launch = api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')
+  const open = sharing.find((one) => one.id !== id && (games.some((game) => game.instance_id === one.id) || launch?.isStarting(one.id)))
+  return open ? strings.sharedPlays({ instance: open.name }) : ''
+}
+
 const tabsOf = perTurn((table: Element) => [...(table.parentElement?.firstElementChild?.querySelectorAll('[role=tab]') ?? [])])
 
 function shownType(manager: Manager, table: Element): string | null {
@@ -71,7 +86,7 @@ const content: StrategyHooks = {
     let order: ReturnType<typeof openOrder> | null = null
     let shader: Shader | null = null
     let drawn = ''
-    let isSaving = false
+    let saving = 0
 
     const page = contentPage(api, {
       arrive() {
@@ -92,7 +107,7 @@ const content: StrategyHooks = {
       return shownType(manager, table) === type ? manager : null
     }
     const plays = () => !!(own?.playing?.value || own?.loading?.value || own?.stopping?.value)
-    const whyNot = (): string => (!own?.playing || !own.loading || !own.stopping ? strings.unknown : plays() ? strings.playing : own.instance?.value?.install_stage !== 'installed' ? strings.installing : '')
+    const whyNot = (): string => (!own?.playing || !own.loading || !own.stopping ? words.unclear : plays() ? words.playing : own.instance?.value?.install_stage !== 'installed' ? words.changing : '')
     const failed = (what: string) => (e: unknown) => {
       report.lastError = message(e)
       api.report(`${what} (${report.lastError})`)
@@ -107,6 +122,7 @@ const content: StrategyHooks = {
         packs: packsOf(allItems(api, page) ?? page.items(), 'resourcepacks'),
         gameVersion: manager.target.value.gameVersion,
         whyNot,
+        whyNotNow: async () => (await whyNotNow(api, id)) || whyNotWhileSharing(api, id),
         saved() {
           report.saved++
           opener.style.minWidth = `${opener.offsetWidth}px`
@@ -176,17 +192,16 @@ const content: StrategyHooks = {
     }
     const choose = async (name: string | null) => {
       const at = line()
-      if (!at || whyNot()) return
+      if (!at) return
       const { id, mod, now } = at
       const files = filesOf(api, id)
-      now.problem = ''
-      isSaving = true
+      saving++
       try {
         await files.alone(mod.file, async () => {
           const text = await files.read(mod.file)
-          const next = writeShader(text ?? '', mod, name)
-          if (whyNot() || shader !== now) return
-          await files.replace(mod.file, text, next)
+          now.problem = await whyNotNow(api, id)
+          if (now.problem || shader !== now) return
+          await files.replace(mod.file, text, writeShader(text ?? '', mod, name))
           now.name = name
           report.saved++
         })
@@ -195,7 +210,7 @@ const content: StrategyHooks = {
         failed('shader not changed')(e)
         await look(id, mod, now)
       } finally {
-        isSaving = false
+        saving--
       }
       if (shader !== now) return
       box.refresh()
@@ -219,8 +234,10 @@ const content: StrategyHooks = {
         else if (now.state === 'unread') text.textContent = strings.shaderUnread
         else if (now.state === 'first') text.textContent = strings.shaderFirst
         else if (now.state === 'known') text.append(...(now.name ? strings.startsWith.parts({ shader: el(document, 'b', { text: title }) }) : [strings.startsWithout]))
+        let close = () => {}
         const opener = button(strings.change, () => {
-          openChoices(api, opener, strings.shaders, [
+          if (opener.getAttribute('aria-expanded') === 'true') return close()
+          close = openChoices(api, opener, strings.shaders, [
             { label: strings.noShader, chosen: now.name === null, choose: () => void choose(null) },
             ...all.map(({ file, title: label, icon: url }) => ({ label, icon: url, chosen: file === now.name, choose: () => void choose(file) })),
           ])
@@ -236,10 +253,12 @@ const content: StrategyHooks = {
     })
 
     for (const command of WRITES) {
-      api.afterCommand(command, () => () => {
-        if (!shader || isSaving) return
-        shader.key = ''
-        box.refresh()
+      api.afterCommand(command, (args) => {
+        if (saving || !shader?.key.startsWith(`${(args as { instanceId?: string } | undefined)?.instanceId}/`)) return
+        return () => {
+          if (shader) shader.key = ''
+          box.refresh()
+        }
       })
     }
     api.onDomChange(() => {

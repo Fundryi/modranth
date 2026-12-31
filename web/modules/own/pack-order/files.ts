@@ -20,7 +20,7 @@ export interface Files {
   bytes(path: string): Promise<Uint8Array>
   read(path: string): Promise<string | null>
   names(folder: string): Promise<Set<string>>
-  replace(path: string, before: string | null, after: string): Promise<void>
+  replace(path: string, before: string | null, after: string, isOver?: () => boolean): Promise<void>
   alone<T>(path: string, work: () => Promise<T>): Promise<T>
 }
 
@@ -51,7 +51,7 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
         return null
       }
     },
-    async replace(path, before, after) {
+    async replace(path, before, after, isOver = () => false) {
       const copy = path + COPY
       const different = new Error(`${path} is not what was saved`)
       if (before === after) return remove(copy).catch(() => {})
@@ -62,7 +62,7 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
       }
       await put(copy, before)
       if ((await load(copy)) !== before) throw new Error(`${copy} reads back differently`)
-      const isSame = (await now(path)) === before
+      const isSame = (await now(path)) === before && !isOver()
       const problem: unknown = isSame && (await put(path, after).then(() => null, (e: unknown) => e))
       const found = isSame ? await now(path) : null
       if (isSame && found !== after && found !== before) throw new LeftCopy(copy, problem || different)

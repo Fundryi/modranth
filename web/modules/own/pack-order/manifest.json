@@ -11,7 +11,11 @@
     "plugin:files|file_list",
     "plugin:files|file_read",
     "plugin:files|file_write",
-    "plugin:files|file_delete"
+    "plugin:files|file_delete",
+    "plugin:instance|instance_get_global_synced_options",
+    "plugin:instance|instance_list",
+    "plugin:process|process_get_all",
+    "plugin:process|process_get_by_instance_id"
   ],
   "strategies": [
     {
@@ -52,6 +56,33 @@
           "kind": "text",
           "value": "ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2",
           "chunk": "ListToolbar"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_global_synced_options",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_list",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_all",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
         },
         {
           "kind": "ipc",

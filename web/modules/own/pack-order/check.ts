@@ -16,9 +16,7 @@ const STORED = 'formats'
 const MOST_STORED = 300
 const FIELDS = ['pack_format', 'supported_formats', 'min_format', 'max_format']
 
-export type Check = (pack: Pack) => Promise<Fit | null>
-
-export function checker(api: ReadyApi, files: Files, packs: Pack[], gameVersion: string): Check {
+export function checker(api: ReadyApi, files: Files, packs: Pack[], gameVersion: string, isOver: () => boolean): (pack: Pack) => Promise<Fit | null> {
   const game = gameFormat(gameVersion)
   const known = new Map<string, Promise<Fit | null>>()
   const waiting: Array<() => void> = []
@@ -78,7 +76,7 @@ export function checker(api: ReadyApi, files: Files, packs: Pack[], gameVersion:
     }
   }
   return (pack) => {
-    const asked = known.get(pack.file) ?? inTurn(() => judge(pack))
+    const asked = known.get(pack.file) ?? inTurn(async () => (isOver() ? null : judge(pack)))
     known.set(pack.file, asked)
     return asked
   }

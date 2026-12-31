@@ -1,6 +1,6 @@
 export type Fit = 'fits' | 'older' | 'newer' | 'other'
 
-export interface Format {
+interface Format {
   major: number
   minor: number
 }
@@ -125,7 +125,7 @@ export async function readMeta(size: number, read: Read): Promise<unknown> {
       const part = await read(offset, Math.min(size, offset + 30 + name + HEADER_SPARE + packed))
       const header = new DataView(part.buffer, part.byteOffset, part.byteLength)
       const data = 30 + header.getUint16(26, true) + header.getUint16(28, true)
-      const raw = part.subarray(data, data + packed)
+      const raw = data + packed > part.length ? await read(offset + data, offset + data + packed) : part.subarray(data, data + packed)
       return JSON.parse(new TextDecoder().decode(entries.getUint16(at + 10, true) ? await inflate(raw) : raw).replace(/[\x00-\x1f]/g, ' '))
     }
     at += 46 + name + entries.getUint16(at + 30, true) + entries.getUint16(at + 32, true)

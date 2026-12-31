@@ -1,8 +1,7 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { CROSS } from '../../shared/icons.ts'
-import { button, entryIcon, openWindow } from '../../shared/window.ts'
+import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { checker } from './check.ts'
 import { LeftCopy, type Files } from './files.ts'
@@ -25,6 +24,7 @@ interface Spec {
   packs: Pack[]
   gameVersion: string
   whyNot(): string
+  whyNotNow(): Promise<string>
   saved(): void
   failed(e: unknown): void
   closed(): void
@@ -34,13 +34,14 @@ const OPTIONS = 'options.txt'
 const FOLDER = 'resourcepacks'
 const GRIP: Shape[] = [5, 12, 19].flatMap((cy) => [9, 15].map((cx): Shape => ['circle', { cx: String(cx), cy: String(cy), r: '1' }]))
 
-export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, saved, failed, closed }: Spec): { draw(): void; close(): void } {
+export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, whyNotNow, saved, failed, closed }: Spec): { draw(): void; close(): void } {
   const known = new Map(packs.map((pack) => [pack.file, pack]))
   const added = new Set<string>()
   const fits = new Map<string, Fit | null>()
   let foreign = new Set<string>()
-  const check = checker(api, files, packs, gameVersion)
+  const check = checker(api, files, packs, gameVersion, () => isClosed)
   let shown: PackList | null = null
+  let isClosed = false
   let saving = false
   let problem = ''
   let told = false
@@ -53,8 +54,8 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     el(document, 'span', { class: 'grow modranth-strong modranth-cut', text: strings.base }),
     el(document, 'span', { class: 'modranth-order-last', text: strings.last }),
   ])
-  const heading = el(document, 'h3')
-  const unused = el(document, 'ul', { attrs: { 'aria-label': strings.unused({ count: packs.length }) } })
+  const heading = el(document, 'h3', { attrs: { id: 'modranth-order-unused' } })
+  const unused = el(document, 'ul', { attrs: { 'aria-labelledby': heading.id } })
   const rest = el(document, 'section', { class: 'modranth-order-rest' }, [heading, unused])
   const scroller = el(document, 'div', { class: 'modranth-order-list' })
   const spoken = el(document, 'span', { class: 'sr-only', attrs: { role: 'status' } })
@@ -73,10 +74,11 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
   const draw = () => {
     const reason = whyNot()
     head.hidden = told
+    scroller.inert = saving
     save.hidden = !shown
     save.disabled = saving || !!reason
     cancel.textContent = shown ? words.cancel : words.close
-    say(shown ? reason || problem || ([...added].some((file) => fits.get(file) === null) ? strings.secondStart : strings.nextStart) : '')
+    say(shown ? reason || problem || ([...added].some((file) => fits.get(file) === null) ? strings.unsure : strings.nextStart) : '')
     note.classList.toggle('modranth-order-problem', !!problem && !reason)
     used.style.setProperty('--modranth-places', `${String(used.children.length).length}ch`)
     heading.textContent = strings.unused({ count: unused.children.length })
@@ -100,7 +102,8 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
   const mark = (file: string) => {
     const fit = fits.get(file)
     const text = fit === 'fits' ? '' : fit ? strings[fit] : fit === null && added.has(file) ? strings.unchecked : foreign.has(file) ? strings.other : ''
-    for (const note of scroller.querySelectorAll<HTMLElement>('[data-fit]')) if (note.dataset.fit === file) note.textContent = text
+    const at = scroller.querySelector(`[data-fit="${CSS.escape(file)}"]`)
+    if (at) at.textContent = text
   }
   const judge = async (file: string) => {
     const pack = known.get(file)
@@ -138,7 +141,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
         edited()
         back.querySelector('button')?.focus()
       }
-      row.append(el(document, 'button', { class: 'modranth-cross', attrs: { type: 'button', 'aria-label': strings.leaveOut({ pack: titleOf(file) }) }, onClick: out }, [icon(document, 16, CROSS)]))
+      row.append(cross(strings.leaveOut({ pack: titleOf(file) }), out))
     }
     return row
   }
@@ -172,7 +175,8 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     const list = file === null ? null : readPackList(file)
     if (file === null || !list) return tell(strings.startFirst)
     const present = new Set(known.keys())
-    if (list.entries.some((entry) => isPack(entry) && !present.has(packName(entry)))) for (const one of await files.names(FOLDER).catch(() => [])) present.add(one)
+    const isPlain = !spellPack('', gameVersion)
+    if (list.entries.some((entry) => (isPlain || isPack(entry)) && !present.has(packName(entry)))) for (const one of await files.names(FOLDER).catch(() => [])) if (isPlain || !list.entries.includes(one)) present.add(one)
     if (isUnclear(list, present)) return tell(strings.unread)
     const on = [...new Set(list.entries.map(packName))].filter((one) => present.has(one)).reverse()
     added.clear()
@@ -193,33 +197,35 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
 
   const write = async () => {
     try {
-      if (knowsSecondList(gameVersion)) await Promise.all([...added].map(judge))
       const now = await files.read(OPTIONS)
       const list = now === null ? null : readPackList(now)
       if (now === null || !list || list.entries.join('\n') !== shown?.entries.join('\n')) {
         await start()
         if (shown) problem = strings.changed
-      } else if (!whyNot()) {
-        const next = arrange(list.entries, order(), gameVersion)
-        const sorted = next.join('\n') === list.entries.join('\n') ? now : writePackList(now, list, next)
-        const wanted = new Map([...added].map((file) => [spellPack(file, gameVersion), fits.get(file) !== 'fits']))
-        const after = knowsSecondList(gameVersion) ? markForeign(sorted, wanted) : sorted
-        await files.replace(OPTIONS, now, after)
-        saved()
-        app.close()
+        return
       }
+      problem = await whyNotNow()
+      if (problem || isClosed) return
+      const next = arrange(list.entries, order(), gameVersion)
+      const sorted = next.join('\n') === list.entries.join('\n') ? now : writePackList(now, list, next)
+      const wanted = new Map([...added].flatMap((file) => (fits.get(file) ? [[spellPack(file, gameVersion), fits.get(file) !== 'fits']] : [])))
+      const after = knowsSecondList(gameVersion) ? markForeign(sorted, wanted) : sorted
+      await files.replace(OPTIONS, now, after, () => isClosed)
+      saved()
+      app.close()
     } catch (e) {
+      if (isClosed && !(e instanceof LeftCopy)) return
       failed(e)
       if (e instanceof LeftCopy) tell(strings.leftCopy({ file: e.copy }))
       else problem = strings.notSaved
     }
   }
   const keep = async () => {
-    if (!shown || saving || whyNot()) return
     saving = true
     problem = ''
     draw()
-    await files.alone(OPTIONS, write)
+    if (knowsSecondList(gameVersion)) await Promise.all([...added].map(judge))
+    if (!isClosed) await files.alone(OPTIONS, write)
     saving = false
     draw()
   }
@@ -227,6 +233,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
   const app = openWindow(api, {
     title: strings.tool,
     onClose() {
+      isClosed = true
       seen.disconnect()
       closed()
     },

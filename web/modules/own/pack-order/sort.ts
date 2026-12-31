@@ -49,6 +49,7 @@ export function sortable(scroller: HTMLElement, list: HTMLElement, rowsOf: () =>
     }
     const onMove = (event: PointerEvent) => {
       if (event.pointerId !== down.pointerId) return
+      if (!event.buttons) return stop()
       y = event.clientY
       if (!dragging) {
         if (Math.abs(y - down.clientY) < 4) return
