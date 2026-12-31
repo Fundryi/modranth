@@ -28,13 +28,14 @@ interface Spec {
   saved(): void
   failed(e: unknown): void
   closed(): void
+  reopen(): void
 }
 
 const OPTIONS = 'options.txt'
 const FOLDER = 'resourcepacks'
 const GRIP: Shape[] = [5, 12, 19].flatMap((cy) => [9, 15].map((cx): Shape => ['circle', { cx: String(cx), cy: String(cy), r: '1' }]))
 
-export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, whyNotNow, saved, failed, closed }: Spec): { draw(): void; close(): void } {
+export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, whyNotNow, saved, failed, closed, reopen }: Spec): { draw(): void; close(): void } {
   const known = new Map(packs.map((pack) => [pack.file, pack]))
   const added = new Set<string>()
   const fits = new Map<string, Fit | null>()
@@ -171,6 +172,9 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, wh
   }
 
   const load = async () => {
+    if (isClosed) return
+    const copy = files.leftCopy(OPTIONS)
+    if (copy) return tell(strings.leftCopy({ file: copy }))
     const file = await files.read(OPTIONS)
     const list = file === null ? null : readPackList(file)
     if (file === null || !list) return tell(strings.startFirst)
@@ -204,20 +208,21 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, wh
         if (shown) problem = strings.changed
         return
       }
-      problem = await whyNotNow()
-      if (problem || isClosed) return
       const next = arrange(list.entries, order(), gameVersion)
       const sorted = next.join('\n') === list.entries.join('\n') ? now : writePackList(now, list, next)
       const wanted = new Map([...added].flatMap((file) => (fits.get(file) ? [[spellPack(file, gameVersion), fits.get(file) !== 'fits']] : [])))
       const after = knowsSecondList(gameVersion) ? markForeign(sorted, wanted) : sorted
-      await files.replace(OPTIONS, now, after, () => isClosed)
+      problem = await files.replace(OPTIONS, now, after, whyNotNow, () => isClosed)
+      if (problem) return
       saved()
       app.close()
     } catch (e) {
-      if (isClosed && !(e instanceof LeftCopy)) return
+      const isLeft = e instanceof LeftCopy
+      if (isClosed && !isLeft) return
       failed(e)
-      if (e instanceof LeftCopy) tell(strings.leftCopy({ file: e.copy }))
-      else problem = strings.notSaved
+      if (!isLeft) problem = strings.notSaved
+      else if (isClosed) reopen()
+      else await start()
     }
   }
   const keep = async () => {

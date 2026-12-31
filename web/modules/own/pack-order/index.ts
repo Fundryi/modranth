@@ -10,7 +10,7 @@ import { notice } from '../../shared/places.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { filesOf, LeftCopy } from './files.ts'
+import { filesOf } from './files.ts'
 import { openChoices } from './menu.ts'
 import { hasPackList } from './options.ts'
 import { findShaderMod, readShader, writeShader, type ShaderMod } from './shader.ts'
@@ -139,6 +139,7 @@ const content: StrategyHooks = {
         closed() {
           if (order === mine) order = null
         },
+        reopen: () => void (order ?? show(opener, name)),
       })
       order = mine
     }
@@ -188,6 +189,8 @@ const content: StrategyHooks = {
         failed('shader setting')(e)
       }
       report.shader = now.state
+      const copy = await files.alone(mod.file, async () => (shader === now && now.key ? files.leftCopy(mod.file) : null))
+      if (copy) now.problem = strings.leftCopy({ file: copy })
       if (shader === now) box.refresh()
     }
     const choose = async (name: string | null) => {
@@ -199,14 +202,14 @@ const content: StrategyHooks = {
       try {
         await files.alone(mod.file, async () => {
           const text = await files.read(mod.file)
-          now.problem = await whyNotNow(api, id)
-          if (now.problem || shader !== now) return
-          await files.replace(mod.file, text, writeShader(text ?? '', mod, name))
+          if (shader !== now) return
+          now.problem = await files.replace(mod.file, text, writeShader(text ?? '', mod, name), () => whyNotNow(api, id))
+          if (now.problem) return
           now.name = name
           report.saved++
         })
       } catch (e) {
-        now.problem = e instanceof LeftCopy ? strings.leftCopy({ file: e.copy }) : strings.notSaved
+        now.problem = strings.notSaved
         failed('shader not changed')(e)
         await look(id, mod, now)
       } finally {
