@@ -1,6 +1,7 @@
 const COLD_MS = 120
 const WARM_MS = 50
 const LEAVE_MS = 120
+const CHECK_MS = 400
 const GAP = 8
 const OPEN = 'modranth-unfolded'
 
@@ -15,6 +16,8 @@ const besides = (a: HTMLElement, b: HTMLElement) => a.offsetTop < b.offsetTop + 
 
 export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, least = 0, label, mates }: Unfolding, onUnmount: (fn: () => void) => void): () => void {
   let timer = 0
+  let check = 0
+  let moved: HTMLElement[] = []
   const later = (ms: number, fn: () => void) => {
     window.clearTimeout(timer)
     timer = window.setTimeout(fn, ms)
@@ -22,7 +25,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, least = 
   const isOpen = () => slot.classList.contains(OPEN)
   const isWanted = () => button.matches(':hover,:focus-visible,[aria-expanded=true]')
 
-  const lay = (open: boolean) => {
+  const unfold = () => {
     const name = label()
     const row = slot.parentElement
     if (!name || !row) return
@@ -32,7 +35,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, least = 
     const side = Math.max(edge, (least - inner) / 2)
     const wide = Math.ceil(inner + 2 * side)
     const more = wide - slot.offsetWidth
-    if (open && more <= GAP) return
+    if (more <= GAP) return
     const line = mates().filter((mate) => besides(mate, slot))
     const at = line.indexOf(slot)
     const first = line[0] ?? slot
@@ -45,17 +48,26 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, least = 
     slot.style.setProperty('--modranth-wide-edge', `${side}px`)
     slot.style.justifyContent = toLeft ? '' : 'flex-start'
     for (const [i, mate] of line.entries()) {
-      mate.classList.toggle(OPEN, open && mate === slot)
-      mate.style.translate = open && (toLeft ? i < at : i > at) ? `${push}px` : ''
+      mate.classList.toggle(OPEN, mate === slot)
+      mate.style.translate = (toLeft ? i < at : i > at) ? `${push}px` : ''
     }
+    moved = line
+    window.clearInterval(check)
+    check = window.setInterval(foldUnlessWanted, CHECK_MS)
+  }
+  const fold = () => {
+    window.clearInterval(check)
+    if (!isOpen()) return
+    slot.classList.remove(OPEN)
+    for (const mate of moved) mate.style.translate = ''
+  }
+  const foldUnlessWanted = () => {
+    if (!isOpen() || !isWanted()) fold()
   }
   const open = () => {
-    if (!isOpen()) lay(true)
+    if (!isOpen()) unfold()
   }
-  const closeSoon = () =>
-    later(LEAVE_MS, () => {
-      if (isOpen() && !isWanted()) lay(false)
-    })
+  const closeSoon = () => later(LEAVE_MS, foldUnlessWanted)
 
   slot.classList.add('modranth-slot')
   button.addEventListener('pointerenter', (event) => {
@@ -72,9 +84,9 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, least = 
   })
   onUnmount(() => {
     window.clearTimeout(timer)
-    if (isOpen()) lay(false)
+    fold()
   })
   return () => {
-    if (isOpen()) lay(true)
+    if (isOpen()) unfold()
   }
 }
