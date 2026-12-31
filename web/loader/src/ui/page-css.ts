@@ -75,7 +75,7 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:var(--m-control-height);padding:0 var(--m-space-4);border-radius:var(--m-radius-m);background:var(--m-control);color:var(--m-strong);font-weight:600;white-space:nowrap;transition:background-color var(--m-quick)}
 .btn:hover:not(:disabled){background:var(--m-line)}
 .btn.primary{background:var(--m-brand);color:var(--m-on-brand)}
-.btn.primary:hover{background:var(--m-brand);filter:brightness(1.1)}
+.btn.primary:hover{background:var(--m-brand);filter:brightness(var(--hover-brightness,1.1))}
 .link{color:var(--m-strong);font-weight:500;text-decoration:underline;text-decoration-color:var(--m-quiet);text-underline-offset:3px}
 .link:hover{text-decoration-color:var(--m-strong)}
 .address{align-self:center;overflow-wrap:anywhere;user-select:text}

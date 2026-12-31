@@ -30,7 +30,7 @@ h2,p{margin:0;padding:0}
 button{font:inherit;margin:0;cursor:pointer;border:0;background:transparent;color:inherit}
 button:focus-visible{outline:2px solid var(--m-brand);outline-offset:2px}
 .btn{padding:6px 12px;border-radius:var(--m-radius-s);background:var(--m-control);color:var(--m-strong);font-weight:600}
-.btn:hover{filter:brightness(1.15)}
+.btn:hover{filter:brightness(var(--hover-brightness,1.15))}
 .btn.primary{background:var(--m-brand);color:var(--m-on-brand)}
 .btn.quiet{background:transparent;color:var(--m-quiet);font-weight:500}
 .btn.quiet:hover{color:var(--m-strong);filter:none}

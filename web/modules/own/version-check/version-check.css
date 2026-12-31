@@ -4,7 +4,7 @@
 .modranth-version-check-tag[data-modranth-island=version-check-update]{margin-right:-1.75rem}
 .modranth-version-check-tag.on{background:var(--color-brand-highlight);color:var(--color-brand)}
 button.modranth-version-check-tag{cursor:pointer}
-button.modranth-version-check-tag:hover{filter:brightness(1.15)}
+button.modranth-version-check-tag:hover{filter:brightness(var(--hover-brightness,1.15))}
 .modranth-version-check-state{display:flex;flex:none}
 [data-modranth-stays-off]>:is(img,svg,.avatar,[data-changelog-id]){filter:grayscale(1);opacity:.5}
 .modranth-version-check-all{display:flex;flex:none;align-items:center;gap:.75rem;padding:.875rem 1.5rem;border-top:1px solid var(--surface-5);color:var(--color-contrast);font-weight:500;cursor:pointer}
