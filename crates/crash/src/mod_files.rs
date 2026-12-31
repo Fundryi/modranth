@@ -521,6 +521,7 @@ fn content(
 }
 
 pub(crate) fn parsed(about: &str) -> Option<Value> {
+    let about = about.replace(char::is_control, " ");
     serde_json::from_str(about.trim_start_matches('\u{feff}')).ok()
 }
 
