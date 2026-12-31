@@ -22,6 +22,7 @@ export interface Mod {
 }
 
 export type List = (folder: string) => Promise<Entry[]>
+export type Found = Record<'logins' | 'copies' | 'unread', string[]>
 
 export const PACKS = 'resourcepacks'
 export const SHADERS = 'shaderpacks'
@@ -67,17 +68,22 @@ export async function isGone(path: string, top: Entry[], list: List): Promise<bo
   return false
 }
 
-export async function lookThrough(entries: Entry[], list: List, tell: Record<'login' | 'copy' | 'unread', (path: string) => void>): Promise<void> {
-  const folders = entries.filter(({ path, type }) => {
-    const name = path.toLowerCase()
-    const isFolder = type === 'directory'
-    if (LOGINS.has(name) || (!isFolder && LOGIN_NAME.test(name.slice(name.lastIndexOf('/') + 1)))) tell.login(path)
-    if (!isFolder && path.endsWith('.modranth-old')) tell.copy(path)
-    return isFolder && LOOKED_INTO.has(name)
-  })
-  await Promise.all(folders.map(async ({ path }) => {
-    const inside = await list(path).catch(() => null)
-    if (inside) await lookThrough(inside, list, tell)
-    else tell.unread(path)
-  }))
+export async function lookThrough(top: Entry[], list: List): Promise<Found> {
+  const found: Found = { logins: [], copies: [], unread: [] }
+  const look = async (entries: Entry[]): Promise<void> => {
+    const folders = entries.filter(({ path, type }) => {
+      const name = path.toLowerCase()
+      const isFolder = type === 'directory'
+      if (LOGINS.has(name) || (!isFolder && LOGIN_NAME.test(name.slice(name.lastIndexOf('/') + 1)))) found.logins.push(path)
+      if (!isFolder && path.endsWith('.modranth-old')) found.copies.push(path)
+      return isFolder && LOOKED_INTO.has(name)
+    })
+    await Promise.all(folders.map(async ({ path }) => {
+      const inside = await list(path).catch(() => null)
+      if (inside) await look(inside)
+      else found.unread.push(path)
+    }))
+  }
+  await look(top)
+  return found
 }

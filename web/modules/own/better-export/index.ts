@@ -5,7 +5,7 @@ import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { BOX } from '../../shared/icons.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { entryNamed, isForPlayers, isGone, lookThrough, modsOf, PACKS, pathOf, SHADERS, type List, type ListedItem, type Mod } from './files.ts'
+import { entryNamed, isForPlayers, isGone, lookThrough, modsOf, PACKS, pathOf, SHADERS, type Found, type List, type ListedItem, type Mod } from './files.ts'
 import { findDialog, openForm, type Form } from './form.ts'
 import { keep, keptFor, type Audience, type Kept } from './kept.ts'
 import { isPicked, picksAgain, samePicks, topOf, withMoves, withPick, type Entry, type Move, type Picks, type Side } from './picks.ts'
@@ -16,16 +16,8 @@ const PACK = 'plugin:instance|instance_get_linked_modpack_content'
 const FILES = 'plugin:instance|instance_get_pack_export_candidates'
 const EXPORT = 'plugin:instance|instance_export_mrpack'
 const SAVE = 'plugin:dialog|save'
-const TIME_TO_READ_MS = 1000
 
-interface Sent {
-  instanceId?: unknown
-  exportLocation?: unknown
-  includedOverrides?: unknown
-  excludedOverrides?: unknown
-  versionId?: unknown
-  description?: unknown
-}
+type Sent = Record<'instanceId' | 'exportLocation' | 'versionId', string> & Record<'includedOverrides' | 'excludedOverrides', string[]> & { description: string | null }
 
 interface Session {
   instance: string
@@ -38,26 +30,12 @@ interface Session {
   restored: Picks | null
   mods: Mod[]
   filled: Set<string>
-  logins: Set<string>
-  unread: Set<string>
-  copies: Set<string>
-  warned: Map<string, number>
+  found: Found
   compared: Promise<void>
   looked: Promise<void>
   lookedThrough(): void
   isSaving: boolean
-  savedAt: number
-  target: unknown
   state: 'idle' | 'reading' | 'stopped' | 'failed'
-}
-
-interface Told {
-  one: Session
-  audience: Audience
-  picks: Picks
-  sent: Sent
-  files: string[]
-  folders: string[]
 }
 
 const report = { opened: 0, restored: 0, moved: 0, exports: 0, players: 0, unknown: 0, logins: 0, lastError: null as string | null }
@@ -67,6 +45,8 @@ const content: StrategyHooks = {
     let session: Session | null = null
     let notOurs = findDialog(api)
     let remembered = Promise.resolve()
+    let isOn = true
+    const messages = new Map<string, { close(): void; takenOut: string[] }>()
     let draw = () => {}
     useStyles(api)
 
@@ -83,10 +63,11 @@ const content: StrategyHooks = {
         return { ...item, file_path: (entryNamed(folder, top)?.path ?? folder) + path.slice(folder.length) }
       })
     }
-    const inPack = (paths: Iterable<string>, picks: Picks) => [...paths].filter((path) => isPicked(picks, path)).sort()
-    const without = (paths: Iterable<string>, picks: Picks) => inPack(paths, picks).reduce((left, path) => withPick(left, path, false), picks)
+    const listFiles = (instanceId: string, parent: string | null) => api.appCommand<Entry[]>(FILES, { instanceId, parent })
+    const inPack = (paths: string[], picks: Picks) => paths.filter((path) => isPicked(picks, path)).sort()
+    const without = (paths: string[], picks: Picks) => inPack(paths, picks).reduce((left, path) => withPick(left, path, false), picks)
     const apply = async (one: Session, wanted: Picks): Promise<boolean> => {
-      const picks = one.isSaving ? without(one.copies, wanted) : wanted
+      const picks = one.isSaving ? without(one.found.copies, wanted) : wanted
       const before = one.form.picks()
       one.form.pick(picks)
       await Promise.resolve()
@@ -116,7 +97,7 @@ const content: StrategyHooks = {
     const begin = (instance: string, form: Form): Session => {
       const lists = new Map<string, Promise<Entry[]>>()
       const list: List = (folder) => {
-        const known = lists.get(folder) ?? api.appCommand<Entry[]>(FILES, { instanceId: instance, parent: folder })
+        const known = lists.get(folder) ?? listFiles(instance, folder)
         lists.set(folder, known)
         known.catch(() => lists.delete(folder))
         return known
@@ -129,7 +110,7 @@ const content: StrategyHooks = {
       const looked = new Promise<void>((resolve) => {
         lookedThrough = resolve
       })
-      return { instance, form, kept, list, top: [], audience: 'players', sides: {}, restored: null, mods: [], filled: new Set(), logins: new Set(), unread: new Set(), copies: new Set(), warned: new Map(), compared: Promise.resolve(), looked, lookedThrough, isSaving: false, savedAt: 0, target: null, state: 'idle' }
+      return { instance, form, kept, list, top: [], audience: 'players', sides: {}, restored: null, mods: [], filled: new Set(), found: { logins: [], copies: [], unread: [] }, compared: Promise.resolve(), looked, lookedThrough, isSaving: false, state: 'idle' }
     }
     const compare = async (one: Session, side: Side) => {
       one.restored = picksAgain(side, one.top)
@@ -147,22 +128,9 @@ const content: StrategyHooks = {
       }
     }
     const lookForFiles = async (one: Session) => {
-      one.unread.clear()
-      await lookThrough(one.top, one.list, {
-        login(path) {
-          one.logins.add(path)
-          draw()
-        },
-        copy(path) {
-          one.copies.add(path)
-          if (one.isSaving && isLive(one)) void apply(one, one.form.picks())
-        },
-        unread(folder) {
-          one.unread.add(folder)
-          draw()
-        },
-      })
-      report.logins = one.logins.size
+      one.found = await lookThrough(one.top, one.list)
+      report.logins = one.found.logins.length
+      if (one.isSaving && isLive(one)) void apply(one, one.form.picks())
       draw()
     }
     const start = (one: Session) => {
@@ -273,24 +241,15 @@ const content: StrategyHooks = {
         const again = button(strings.again, () => void toServer(one), 'small')
         const note = el(document, 'div', { class: 'modranth-export-note' }, [text, show, again])
         const loginText = el(document, 'div', { attrs: { role: 'status' } })
-        const loginOut = button(strings.leaveOut, () => void apply(one, without(one.logins, one.form.picks())), 'small')
+        const loginOut = button(strings.leaveOut, () => void apply(one, without(one.found.logins, one.form.picks())), 'small')
         const lookAgain = button(strings.again, () => void lookForFiles(one), 'small')
         const login = el(document, 'div', { class: 'modranth-export-note modranth-export-login' }, [el(document, 'span', { class: 'modranth-dot' }), loginText, loginOut, lookAgain])
-        let isSeen = false
-        const warned = () => {
-          if (isSeen) for (const path of inPack([...one.logins, ...one.unread], one.form.picks())) if (!one.warned.has(path)) one.warned.set(path, Date.now())
-        }
-        const seen = new IntersectionObserver((changes) => {
-          isSeen = !!changes.at(-1)?.isIntersecting
-          warned()
-        }, { threshold: 0.9 })
-        seen.observe(login)
         element.append(el(document, 'div', { class: 'modranth-export-row' }, [el(document, 'div', { class: 'modranth-export-sides', attrs: { role: 'group', 'aria-label': strings.audience } }, [players, server]), said]), login, note)
         let drawn = ''
         draw = () => {
           if (!one.form.isOpen()) return
           const picks = one.form.picks()
-          const now = JSON.stringify([one.audience, one.state, picks, ...[one.logins, one.unread].map((paths) => [...paths]), one.restored])
+          const now = JSON.stringify([one.audience, one.state, picks, one.found, one.restored])
           if (now === drawn) return
           drawn = now
           const isServer = one.audience === 'server'
@@ -306,8 +265,8 @@ const content: StrategyHooks = {
             const count = one.mods.filter(({ path, need }) => need === 'unknown' && isPicked(picks, path)).length
             text.replaceChildren(el(document, 'p', {}, leftOut(one, picks)), ...(count ? [el(document, 'p', {}, [el(document, 'b', { text: strings.check({ count }) }), ' ', strings.checkWhy({ count })])] : []))
           } else text.replaceChildren(...(one.state === 'idle' ? [] : [el(document, 'p', { text: strings[one.state] })]))
-          const files = inPack(one.logins, picks)
-          const folders = inPack(one.unread, picks)
+          const files = inPack(one.found.logins, picks)
+          const folders = inPack(one.found.unread, picks)
           login.hidden = !files.length && !folders.length
           loginOut.hidden = !files.length
           lookAgain.hidden = !folders.length
@@ -315,12 +274,10 @@ const content: StrategyHooks = {
             ...(files.length ? [el(document, 'p', { attrs: { title: listed(files) } }, strings.login.parts({ files: el(document, 'b', { text: listed(files) }) })), el(document, 'p', { text: strings.loginWhy })] : []),
             ...(folders.length ? [el(document, 'p', {}, strings.unread.parts({ folders: el(document, 'b', { text: listed(folders) }) }))] : []),
           )
-          warned()
         }
         draw()
         onUnmount(() => {
           draw = () => {}
-          seen.disconnect()
         })
       },
     })
@@ -365,7 +322,6 @@ const content: StrategyHooks = {
       const one = session
       if (!one?.form.isOpen()) return null
       one.isSaving = true
-      one.savedAt = Date.now()
       if (one.state === 'reading') one.state = 'stopped'
       void apply(one, one.form.picks())
       return one.looked.then(() => one.compared)
@@ -375,64 +331,67 @@ const content: StrategyHooks = {
       if (!one?.form.isOpen()) return
       return (path) => {
         one.isSaving = !!path
-        if (path) one.target = path
       }
     })
     api.afterCommand(EXPORT, (args) => {
-      const one = session
-      const sent = args as Sent | undefined
-      if (!one || sent?.instanceId !== one.instance || !Array.isArray(sent.includedOverrides) || !Array.isArray(sent.excludedOverrides)) return
-      const { audience, savedAt } = one
-      const picks = { included: sent.includedOverrides.map(String), excluded: sent.excludedOverrides.map(String) }
+      const sent = args as Sent
+      const isByAi = sent.description === null
+      if (isByAi) return
+      const picks = { included: sent.includedOverrides, excluded: sent.excludedOverrides }
+      const one = session?.instance === sent.instanceId ? session : null
+      const audience = one?.audience
       return () => {
-        if (!session || !sent.exportLocation || sent.exportLocation !== one.target) return
-        one.target = null
-        rememberNext(one, audience, picks, sent)
-        void tellUnseen(one, audience, picks, sent, savedAt)
+        if (!isOn) return
+        if (one && audience) remembered = remembered.then(() => remember(one, audience, picks, sent)).catch((e: unknown) => failed('picks not kept', e))
+        void lookIntoPack(sent, picks)
       }
     })
 
-    const tellUnseen = async (one: Session, audience: Audience, picks: Picks, sent: Sent, savedAt: number) => {
-      await one.looked
-      if (one.unread.size) await lookForFiles(one)
-      const unseen = (paths: Iterable<string>) => inPack(paths, picks).filter((path) => (one.warned.get(path) ?? Infinity) > savedAt - TIME_TO_READ_MS)
-      const [files, folders] = [unseen(one.logins), unseen(one.unread)]
-      if (session && files.length + folders.length) showUnseen({ one, audience, picks, sent, files, folders })
-    }
-    const showUnseen = (told: Told, hasFailed = false) => {
-      const { one, audience, picks, sent, files, folders } = told
-      const app = openWindow(api, { title: strings.toldTitle })
-      const bold = (text: string) => el(document, 'b', { class: 'modranth-strong', text })
-      const pack = () => bold(String(sent.exportLocation).split(/[\\/]/).at(-1) ?? '')
+    const lookIntoPack = async (sent: Sent, picks: Picks) => {
+      const { instanceId, exportLocation } = sent
+      const before = messages.get(exportLocation)
+      const takenOut = before?.takenOut ?? []
+      if (!takenOut.length) before?.close()
+      const mine = { close() {}, takenOut: [] as string[] }
+      messages.set(exportLocation, mine)
+      const found = await listFiles(instanceId, null).then((top) => lookThrough(top, (folder) => listFiles(instanceId, folder)), () => ({ logins: [], unread: picks.included }))
+      if (messages.get(exportLocation) !== mine) return
+      before?.close()
+
+      const files = inPack(found.logins, picks)
+      const folders = inPack(found.unread, picks)
       const count = files.length
-      const say = (...lines: Array<Array<Node | string>>) => text.replaceChildren(...lines.map((line) => el(document, 'p', {}, line)))
-      const text = el(document, 'div', { class: 'modranth-export-told', attrs: { role: 'status' } })
-      const unread = folders.length ? [strings.toldUnread.parts({ folders: bold(listed(folders)), pack: pack() })] : []
-      if (hasFailed) say(strings.notReplaced.parts({ files: bold(listed(files)), pack: pack() }), ...unread)
-      else say(...(count ? [strings.told.parts({ files: bold(listed(files)), pack: pack() }), [`${strings.toldWhy({ count })} ${strings.replaces}`]] : []), ...unread)
-      const again = button(strings.without({ count }), async () => {
-        again.disabled = true
-        say([strings.exporting])
-        const less = without(files, picks)
-        try {
-          await api.appCommand(EXPORT, { ...sent, includedOverrides: less.included, excludedOverrides: less.excluded })
-          rememberNext(one, audience, less, sent)
-          say(strings.replaced.parts({ files: bold(listed(files)), pack: pack() }), ...unread)
-          again.remove()
-        } catch (e) {
-          failed('not exported again', e)
-          app.close()
-          if (session) showUnseen(told, true)
-        }
-      }, 'main')
-      app.body.append(text)
-      app.footer.append(el(document, 'span', { class: 'grow' }), button(words.close, app.close), ...(count ? [again] : []))
+      const bold = (...names: string[]) => el(document, 'b', { class: 'modranth-strong', text: listed(names) })
+      const name = exportLocation.split(/[\\/]/).at(-1) ?? ''
+      const show = (hasFailed = false) => {
+        const again = button(strings.without({ count }), () => {
+          again.disabled = true
+          again.textContent = strings.exporting
+          mine.takenOut = files
+          const { included, excluded } = without(files, picks)
+          api.appCommand(EXPORT, { ...sent, includedOverrides: included, excludedOverrides: excluded }).catch((e: unknown) => {
+            failed('not exported again', e)
+            mine.takenOut = []
+            mine.close()
+            if (messages.get(exportLocation) === mine) show(true)
+          })
+        }, 'main')
+        const lines = [
+          ...(hasFailed ? [strings.notReplaced.parts({ files: bold(...files), pack: bold(name) })] : []),
+          ...(count && !hasFailed ? [strings.told.parts({ count, files: bold(...files), pack: bold(name) }), [strings.toldWhy({ count })]] : []),
+          ...(!count && takenOut.length ? [strings.replaced.parts({ files: bold(...takenOut), pack: bold(name) })] : []),
+          ...(folders.length ? [strings.toldUnread.parts({ folders: bold(...folders), pack: bold(name) })] : []),
+        ]
+        if (!lines.length) return
+        const app = openWindow(api, { title: count + folders.length ? strings.toldTitle : strings.replacedTitle })
+        mine.close = app.close
+        app.body.append(el(document, 'div', { class: 'modranth-export-told' }, lines.map((line) => el(document, 'p', {}, line))))
+        app.footer.append(el(document, 'span', { class: 'grow' }), button(words.close, app.close), ...(count ? [again] : []))
+      }
+      show()
     }
-    const rememberNext = (one: Session, audience: Audience, picks: Picks, { versionId, description }: Sent) => {
-      remembered = remembered.then(() => remember(one, audience, picks, String(versionId ?? ''), String(description ?? ''))).catch((e: unknown) => failed('picks not kept', e))
-    }
-    const remember = async (one: Session, audience: Audience, picks: Picks, version: string, description: string) => {
-      const excluded = picks.excluded.filter((path) => !one.copies.has(path))
+    const remember = async (one: Session, audience: Audience, picks: Picks, { versionId: version, description }: Sent) => {
+      const excluded = picks.excluded.filter((path) => !one.found.copies.includes(path))
       const known = new Map<string, string | undefined>(one.mods.map(({ path, key }) => [path, key === path ? undefined : key]))
       const nested = [...picks.included, ...excluded].filter((path) => /^(?:mods|resourcepacks|shaderpacks|datapacks)\//i.test(path))
       if (nested.some((path) => !known.has(path))) {
@@ -446,13 +405,15 @@ const content: StrategyHooks = {
         const project = known.get(path)
         return project ? [[path, project]] : []
       }))
-      keep(api, one.instance, audience, description, { included: picks.included, excluded, version, seen: one.top.map(({ path }) => path), projects, mods: audience === 'server' ? one.mods.map(({ key }) => key) : [] })
+      keep(api, one.instance, audience, description ?? '', { included: picks.included, excluded, version, seen: one.top.map(({ path }) => path), projects, mods: audience === 'server' ? one.mods.map(({ key }) => key) : [] })
       report.exports++
     }
     api.onDispose(() => {
       document.removeEventListener('click', nameForServer, true)
       const one = session
       session = null
+      isOn = false
+      messages.clear()
       if (one?.form.isOpen() && one.audience === 'server' && one.sides.players) one.form.pick(one.sides.players)
     })
   },
