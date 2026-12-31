@@ -1,4 +1,4 @@
-import type { AppRoute, AppUser, DataMark, Facts, IpcAnswer, IpcCall, Island, IslandSpec, IslandsSpec, KeyedPlace, ModuleManifest, ModuleOption, PublicApi, ReadyApi, RouteTarget, Shortcut, StartApi, Step } from './api.ts'
+import type { AppRoute, AppSettings, AppUser, DataMark, Facts, IpcAnswer, IpcCall, Island, IslandSpec, IslandsSpec, KeyedPlace, ModuleManifest, ModuleOption, PublicApi, ReadyApi, RouteTarget, Shortcut, StartApi, Step } from './api.ts'
 import type { FetchFilter } from './fetch-filter.ts'
 import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
@@ -49,7 +49,7 @@ interface AppClient {
   labrinth?: Record<string, Record<string, unknown> | undefined>
 }
 
-const CONTENT_QUERIES = [['instances', 'list'], ['instances', 'content'], ['linkedModpackContent']]
+const CONTENT_QUERIES = [['instances', 'list'], ['instances', 'summary'], ['instances', 'content'], ['linkedModpackContent'], ['system', 'java-versions'], ['system', 'jre'], ['system', 'memory']]
 const ID_PATTERN = '[A-Za-z0-9]{8}'
 
 function allowsRequest(allowed: readonly string[], request: string): boolean {
@@ -470,14 +470,14 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return unsubscribe
     },
     contentQuery<T>(key: readonly unknown[]): T | undefined {
-      if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only instances and their content can be read')
+      if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only instances, their content, Java and the memory can be read')
       return queryClient(services.vue)?.getQueryData<T>(key)
     },
     refreshQuery(key: readonly unknown[]): void {
       queryClient(services.vue)?.invalidateQueries?.({ queryKey: key }).catch((e: unknown) => report(`content not read again (${message(e)})`))
     },
-    appSetting(name: 'show_play_time'): boolean | undefined {
-      return queryClient(services.vue)?.getQueryData<Partial<Record<typeof name, boolean>>>(['app-settings'])?.[name]
+    appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined {
+      return queryClient(services.vue)?.getQueryData<Partial<AppSettings>>(['app-settings'])?.[name]
     },
     onDomChange(fn: () => void): () => void {
       const stop = services.watch.onChange(fn)

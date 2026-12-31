@@ -168,6 +168,12 @@ export interface StartApi {
   addStyle(css: string): () => void
 }
 
+export interface AppSettings {
+  show_play_time: boolean
+  memory: { maximum: number }
+  custom_env_vars: Array<[name: string, value: string]>
+}
+
 export interface ReadyApi extends StartApi {
   rootProvide<T>(key: string): T | undefined
   t(id: string): string
@@ -180,7 +186,7 @@ export interface ReadyApi extends StartApi {
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
   contentQuery<T>(key: readonly unknown[]): T | undefined
   refreshQuery(key: readonly unknown[]): void
-  appSetting(name: 'show_play_time'): boolean | undefined
+  appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined
   onDomChange(fn: () => void): () => void
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void
