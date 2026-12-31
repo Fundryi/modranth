@@ -35,7 +35,7 @@ web/modules/extras/quick-search/tags.ts
 
 web/modules/extras/quick-search/palette.ts
   From: src/components/header/QuickSearch.vue
-  Changed 2026-12-23: plain DOM instead of Vue; project results added; sort, licence and environment filters removed
+  Changed 2026-12-23: plain DOM instead of Vue; project results added; sort, licence and environment filters removed; 2026-12-31: instances, pages of the settings and pasted links among the results
 
 web/modules/extras/quick-search/quick-search.css
   From: src/components/header/QuickSearch.vue

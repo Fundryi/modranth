@@ -1,5 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { fadeAway } from '../../shared/motion.ts'
+import { guardMouseButtons } from './mouse.ts'
 import { renderPalette } from './palette.ts'
 import type { Tags } from './tags.ts'
 import { loadTags } from './tags.ts'
@@ -84,6 +85,7 @@ const palette: StrategyHooks = {
     api.onRoute((route) => {
       if (route.path !== openedAt) close()
     })
+    guardMouseButtons(api, APP_MODAL)
   },
   snapshot() {
     return { ...facts, open: !!document.querySelector('.modranth-quick-search') }

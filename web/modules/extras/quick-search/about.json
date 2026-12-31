@@ -1,8 +1,8 @@
 {
   "short": "Quick search",
-  "what": "Opens a search for projects on any page when you press Ctrl+K (Cmd+K on a Mac), with filters for type, loader, game version and category. Your last six searches are kept on this computer.",
+  "what": "Opens a search on any page when you press Ctrl+K (Cmd+K on a Mac). It finds projects, your instances and the pages of the settings, opens a Modrinth link you paste, and filters by type, loader, game version and category. Your last six searches are kept on this computer. While a window is open, the back and forward buttons of the mouse no longer change the page behind it.",
   "where": "In a window over the page you are on, after Ctrl+K or Cmd+K",
-  "network": "Search results, filters and project icons, from Modrinth. What you type is sent there to search.",
+  "network": "Search results, filters and project icons, from Modrinth. What you type is sent there to search. Your instances and the settings are found on this computer.",
   "login": false,
-  "words": "keyboard shortcut palette find"
+  "words": "keyboard shortcut palette find instance settings link paste mouse back forward"
 }

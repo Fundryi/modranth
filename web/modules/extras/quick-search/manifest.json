@@ -1,7 +1,7 @@
 {
   "id": "quick-search",
   "title": "Quick search",
-  "description": "Press Ctrl+K (Cmd+K on a Mac) on any page to search for projects.",
+  "description": "Press Ctrl+K (Cmd+K on a Mac) on any page to search for projects, your instances and the pages of the settings, or paste a Modrinth link.",
   "default": "off",
   "verifiedOn": ["0.25.1"],
   "strategies": [
@@ -12,6 +12,9 @@
       "anchors": [
         { "kind": "route", "path": "/browse/:projectType" },
         { "kind": "route", "path": "/project/:id" },
+        { "kind": "route", "path": "/instance/:id" },
+        { "kind": "provide", "key": "modrinth:settingsActions", "fields": ["openSettings", "openProfile", "openSyncedOptions", "openInstanceDefaults"] },
+        { "kind": "i18n", "id": "app.settings.tabs.appearance" },
         { "kind": "text", "value": "tag.loader." },
         { "kind": "provide", "key": "modrinth:modalBehavior", "fields": ["noblur"] },
         { "kind": "text", "value": "browseManagerContext", "chunk": "BrowsePage" },
