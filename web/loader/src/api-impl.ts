@@ -219,7 +219,7 @@ interface QueryClient {
   getQueryState(key: readonly unknown[]): { status?: string } | undefined
   invalidateQueries?(filter: { queryKey: readonly unknown[] }): Promise<void>
   getMutationCache?(): { build(client: QueryClient, options: Record<string, unknown>): { execute(variables?: unknown): Promise<unknown> } }
-  getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown } }) => void): () => void }
+  getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown; queryHash?: string } }) => void): () => void }
 }
 
 export function globalProperties(vue: VueCapture): GlobalProperties {
@@ -274,6 +274,10 @@ export function readUser(vue: VueCapture): AppUser | null | undefined {
   const raw = auth.user?.value
   if (!raw || typeof raw.id !== 'string') return null
   return { id: raw.id, username: String(raw.username ?? ''), avatarUrl: typeof raw.avatar_url === 'string' ? raw.avatar_url : null }
+}
+
+function isSameUser(a: AppUser | null | undefined, b: AppUser | null | undefined): boolean {
+  return a === b || (!!a && !!b && a.id === b.id && a.username === b.username && a.avatarUrl === b.avatarUrl)
 }
 
 export function createReadyApi(services: Services, owner: Owner): ReadyApi {
@@ -353,12 +357,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     },
     user: () => readUser(services.vue),
     onUser(fn: (user: AppUser | null | undefined) => void): () => void {
-      let last = JSON.stringify(readUser(services.vue))
-      const stop = services.watch.onChange(() => {
+      let last = readUser(services.vue)
+      const stop = services.watch.onAppChange(() => {
         const next = readUser(services.vue)
-        const text = JSON.stringify(next)
-        if (text === last) return
-        last = text
+        if (isSameUser(next, last)) return
+        last = next
         fn(next)
       })
       add(stop)
@@ -389,12 +392,12 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     beforeCommand(command, wait): void {
       if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not held by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')
-      add(services.filter.holdIpc(command, wait))
+      add(services.filter.holdIpc(command, wait, label))
     },
     afterCommand(command, sent): void {
       if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not followed by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')
-      add(services.filter.followIpc(command, sent))
+      add(services.filter.followIpc(command, sent, label))
     },
     jobs: services.jobs && {
       ...services.jobs,
@@ -484,7 +487,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const wanted = JSON.stringify(key)
       const unsubscribe = client.getQueryCache().subscribe((event) => {
         try {
-          if (event.query && JSON.stringify(event.query.queryKey) === wanted) fn()
+          if (event.query && (event.query.queryHash ?? JSON.stringify(event.query.queryKey)) === wanted) fn()
         } catch (e) {
           services.report(`${label}: query listener threw (${message(e)})`)
         }

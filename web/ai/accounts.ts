@@ -1,3 +1,4 @@
+import { noteOpening } from '../loader/src/opening.ts'
 import { isRecord } from '../loader/src/settings.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 import { textOf, type App } from './app.ts'
@@ -83,7 +84,10 @@ export function accountHands(app: App): Record<string, Hand> {
     void Promise.resolve().then(() => app.api().rootProvide<{ value?: { refreshValues?(): Promise<void> } | null }>('modrinth:minecraftAccounts')?.value?.refreshValues?.()).catch(() => {})
   }
 
-  const loadAgain = () => app.win.setTimeout(() => app.win.location.reload(), ANSWER_FIRST_MS)
+  const loadAgain = () => app.win.setTimeout(() => {
+    noteOpening(app.win)
+    app.win.location.reload()
+  }, ANSWER_FIRST_MS)
 
   const readOne = async (service: Service, id: string): Promise<Account> => {
     const found = (await readAccounts(service)).find((one) => one.id === id)

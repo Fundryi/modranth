@@ -2,36 +2,34 @@ import type { DomWatch } from './observer.ts'
 
 export interface StyleService {
   add(css: string): () => void
-  hiddenRule(): void
 }
-
-export const HIDDEN_ATTRIBUTE = 'data-modranth-hidden'
 
 export function installStyles(win: Window, watch: DomWatch): StyleService {
   const sheets: string[] = []
   let element: HTMLStyleElement | null = null
-  let hidden = false
+  let stopWatching = () => {}
 
-  const text = () => (hidden ? [`[${HIDDEN_ATTRIBUTE}]{display:none!important}`] : []).concat([...new Set(sheets)]).join('\n')
   const ensure = () => {
-    const doc = win.document
-    if (element && element.isConnected) return
-    if (!element && !hidden && sheets.length === 0) return
-    const parent = doc.head || doc.documentElement
-    if (!parent) return
-    if (!element) {
-      element = doc.createElement('style')
-      element.setAttribute('data-modranth', '')
-    }
-    element.textContent = text()
-    parent.appendChild(element)
+    if (!element || element.isConnected) return
+    const parent = win.document.head || win.document.documentElement
+    if (parent) parent.appendChild(element)
   }
   const update = () => {
-    const next = text()
-    if (element && element.textContent !== next) element.textContent = next
+    if (!sheets.length) {
+      stopWatching()
+      element?.remove()
+      element = null
+      return
+    }
+    if (!element) {
+      element = win.document.createElement('style')
+      element.setAttribute('data-modranth', '')
+      stopWatching = watch.onAppChange(ensure)
+    }
+    const next = [...new Set(sheets)].join('\n')
+    if (element.textContent !== next) element.textContent = next
     ensure()
   }
-  watch.onChange(ensure)
 
   return {
     add(css) {
@@ -41,15 +39,9 @@ export function installStyles(win: Window, watch: DomWatch): StyleService {
       return () => {
         if (!live) return
         live = false
-        const index = sheets.indexOf(css)
-        if (index >= 0) sheets.splice(index, 1)
+        sheets.splice(sheets.indexOf(css), 1)
         update()
       }
-    },
-    hiddenRule() {
-      if (hidden) return
-      hidden = true
-      update()
     },
   }
 }

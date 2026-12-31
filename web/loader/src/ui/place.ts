@@ -46,15 +46,16 @@ export function createPlace(win: Window, watch: DomWatch, router: Partial<AppRou
 
   const style = doc.createElement('style')
   style.textContent = FILL_CSS
-  doc.head.append(style)
 
   const show = (as: 'route' | 'layer') => {
     current = as
+    doc.head.append(style)
     spec.shown(as)
   }
   const hide = () => {
     if (!current) return
     current = null
+    style.remove()
     spec.element().remove()
     spec.hidden()
   }

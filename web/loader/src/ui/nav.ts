@@ -75,18 +75,26 @@ export function installNavEntry(win: Window, watch: DomWatch, settingsLabel: () 
     if (active) button.setAttribute('aria-current', 'page')
     else button.removeAttribute('aria-current')
   }
+  let stopLooking: (() => void) | null = null
+  const around = new MutationObserver(() => place())
   const place = () => {
     if (button.isConnected) return
     hideTooltip()
+    around.disconnect()
     const navbar = doc.querySelector('.app-grid-navbar')
     const gear = navbar ? settingsButton(navbar, settingsLabel()) : null
-    if (!navbar || !gear) return
+    if (!navbar || !gear) {
+      stopLooking ??= watch.onAppChange(place)
+      return
+    }
+    stopLooking?.()
+    stopLooking = null
     button.className = gear.className
     for (const { name } of Array.from(gear.attributes)) if (name.startsWith('data-v-')) button.setAttribute(name, '')
     showActive()
     navbar.insertBefore(button, gear)
+    for (let parent: Element | null = navbar; parent; parent = parent.parentElement) around.observe(parent, { childList: true })
   }
-  watch.onChange(place)
   place()
 
   return {

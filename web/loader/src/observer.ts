@@ -2,19 +2,30 @@ import { message } from './message.ts'
 
 export interface DomWatch {
   onChange(fn: () => void): () => void
+  onAppChange(fn: () => void): () => void
   onFrame(fn: () => void): () => void
-  schedule(): void
   changed(): void
 }
 
+interface Listener {
+  fn: () => void
+  isForApp: boolean
+}
+
+const OURS = '[data-modranth-island],[data-modranth-nav],[data-modranth-layer],[data-modranth],.modranth-window-root'
+
+const isOurs = (node: Node) => 'matches' in node && (node as Element).matches(OURS)
+const isInsideOurs = ({ target }: MutationRecord) => !!('closest' in target ? (target as Element) : target.parentElement)?.closest(OURS)
+const placesOurs = ({ addedNodes, removedNodes }: MutationRecord) => addedNodes.length + removedNodes.length > 0 && [...addedNodes, ...removedNodes].every(isOurs)
+
 export function installObserver(win: Window, errors: string[]): DomWatch {
-  const sync: Array<() => void> = []
+  const listeners: Listener[] = []
   const framed: Array<() => void> = []
   let frame = 0
-  let listening = false
+  let isWatching = false
 
-  const run = (list: Array<() => void>, where: string) => {
-    for (const fn of [...list]) {
+  const run = (fns: Array<() => void>, where: string) => {
+    for (const fn of fns) {
       try {
         fn()
       } catch (e) {
@@ -22,45 +33,55 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
       }
     }
   }
-  const flush = () => {
-    frame = 0
-    run(framed, 'frame')
-  }
   const schedule = () => {
     if (frame || framed.length === 0) return
-    frame = win.requestAnimationFrame(flush)
+    frame = win.requestAnimationFrame(() => {
+      frame = 0
+      run([...framed], 'frame')
+    })
   }
-  const onMutations = () => {
-    run(sync, 'observer')
+  const tell = (isFromApp: boolean) => {
+    run(listeners.filter(({ isForApp }) => isFromApp || !isForApp).map(({ fn }) => fn), 'observer')
     schedule()
   }
-
-  if (typeof MutationObserver === 'function') {
-    new MutationObserver(onMutations).observe(win.document, { childList: true, subtree: true, characterData: true })
-  } else {
-    errors.push('observer: MutationObserver missing')
+  const heard = (records: MutationRecord[]) => {
+    const seen = records.filter((record) => !isInsideOurs(record))
+    if (seen.length) tell(!seen.every(placesOurs))
   }
 
-  const remove = (list: Array<() => void>, fn: () => void) => () => {
-    const index = list.indexOf(fn)
-    if (index >= 0) list.splice(index, 1)
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(heard) : null
+  if (!observer) errors.push('observer: MutationObserver missing')
+  const watchWhileHeard = () => {
+    const isHeard = listeners.length + framed.length > 0
+    if (isHeard === isWatching) return
+    isWatching = isHeard
+    if (isHeard) {
+      observer?.observe(win.document, { childList: true, subtree: true, characterData: true })
+      win.addEventListener('resize', schedule, { passive: true })
+    } else {
+      observer?.disconnect()
+      win.removeEventListener('resize', schedule)
+    }
+  }
+  const add = <T>(list: T[], item: T) => {
+    list.push(item)
+    watchWhileHeard()
+    return () => {
+      const index = list.indexOf(item)
+      if (index < 0) return
+      list.splice(index, 1)
+      watchWhileHeard()
+    }
   }
 
   return {
-    onChange(fn) {
-      sync.push(fn)
-      return remove(sync, fn)
-    },
+    onChange: (fn) => add(listeners, { fn, isForApp: false }),
+    onAppChange: (fn) => add(listeners, { fn, isForApp: true }),
     onFrame(fn) {
-      framed.push(fn)
-      if (!listening) {
-        listening = true
-        win.addEventListener('resize', schedule, { passive: true })
-      }
+      const stop = add(framed, fn)
       schedule()
-      return remove(framed, fn)
+      return stop
     },
-    schedule,
-    changed: onMutations,
+    changed: () => tell(true),
   }
 }

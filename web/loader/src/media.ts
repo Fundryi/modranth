@@ -4,6 +4,7 @@ import { message } from './message.ts'
 export interface MediaShim {
   replace(query: string, replacement: string): () => void
   seen(query: string): boolean
+  uninstall(): void
 }
 
 function normalizeQuery(query: string): string {
@@ -15,7 +16,7 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
   if (typeof realMatchMedia !== 'function') return null
   const replacements = new Map<string, string[]>()
   const requested = new Set<string>()
-  win.matchMedia = function (query: string): MediaQueryList {
+  const wrapped = function (query: string): MediaQueryList {
     let effective = query
     try {
       const normal = normalizeQuery(query)
@@ -33,6 +34,7 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
     }
     return realMatchMedia.call(win, effective)
   }
+  win.matchMedia = wrapped
   return {
     replace(query, replacement) {
       const normal = normalizeQuery(query)
@@ -46,6 +48,9 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
     },
     seen(query) {
       return requested.has(normalizeQuery(query))
+    },
+    uninstall() {
+      if (win.matchMedia === wrapped) win.matchMedia = realMatchMedia
     },
   }
 }

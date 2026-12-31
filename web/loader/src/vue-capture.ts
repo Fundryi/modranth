@@ -46,6 +46,7 @@ export interface VueCapture {
   rootProvide<T>(key: string): T | undefined
   componentProvide<T>(key: string): T | undefined
   provided(key: string): Record<string, unknown> | undefined
+  letGo(): void
 }
 
 export function installVueCapture(win: Window, watch: DomWatch, step: (name: string, done: boolean, reason?: string) => void, errors: string[], record: { mountedAt: number | null; mountedVia: string | null }, captureBeforeMount: boolean): VueCapture {
@@ -54,6 +55,8 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
   const firedValues = new Map<symbol, Record<string, unknown>>()
   let captured: VueApp | null = null
   let mounted = false
+  let isI18nArmed = false
+  let stopLooking = () => {}
 
   const fail = (where: string, e: unknown) => errors.push(where + ': ' + message(e))
 
@@ -102,6 +105,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
   const afterMount = (via: string) => {
     if (mounted) return
     mounted = true
+    letGo()
     record.mountedAt = win.performance.now()
     record.mountedVia = via
     const root = rootInstance()
@@ -150,6 +154,14 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
     step('mountWrap', true)
   }
 
+  const isArmed = (holder: object, key: PropertyKey) => !!Object.getOwnPropertyDescriptor(holder, key)?.set
+  const letGo = () => {
+    stopLooking()
+    if (isI18nArmed && isArmed(Object.prototype, I18N_KEY)) delete (Object.prototype as Record<string, unknown>)[I18N_KEY]
+    const provides = captured?._context.provides
+    if (provides) for (const { symbol } of registrations) if (isArmed(provides, symbol)) delete provides[symbol]
+  }
+
   const armI18nSetter = () => {
     Object.defineProperty(Object.prototype, I18N_KEY, {
       configurable: true,
@@ -171,6 +183,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
   if (captureBeforeMount) {
     try {
       armI18nSetter()
+      isI18nArmed = true
       step('i18nSetter', true, 'armed')
     } catch (e) {
       step('i18nSetter', false, String(e))
@@ -179,7 +192,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
     step('i18nSetter', false, 'not needed')
   }
 
-  watch.onChange(() => {
+  stopLooking = watch.onAppChange(() => {
     if (!mounted && container()?.__vue_app__) afterMount('observer')
   })
 
@@ -214,5 +227,6 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
       if (value && typeof value === 'object') return value as Record<string, unknown>
       return firedValues.get(symbol)
     },
+    letGo,
   }
 }

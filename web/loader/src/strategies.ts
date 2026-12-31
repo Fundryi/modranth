@@ -12,6 +12,7 @@ export interface StrategyCheck {
 interface Decision {
   active: string | null
   reload: boolean
+  isTransient: boolean
 }
 
 export function withChosenStrategies(manifest: ModuleManifest, options: Record<string, OptionValue>): ModuleManifest {
@@ -57,12 +58,10 @@ export function evaluateStrategies(
   })
 }
 
-export function decide(checks: StrategyCheck[], registered: ReadonlySet<string>): Decision {
+export function decide(checks: StrategyCheck[], registered: ReadonlySet<string>, ranEarly: boolean): Decision {
   const winner = checks.find((c) => c.pass)
   const active = winner && registered.has(winner.id) ? winner.id : null
-  const transient = checks.some((c) => !c.pass && c.transient)
-  const reload = registered.size > 0 && active === null && !transient
-  return { active, reload }
+  return { active, reload: ranEarly && active === null, isTransient: checks.some((c) => !c.pass && c.transient) }
 }
 
 export function cacheResults(checks: StrategyCheck[]): Record<string, StrategyResult> {

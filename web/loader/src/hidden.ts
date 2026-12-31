@@ -1,7 +1,9 @@
 import type { DataMark } from './api.ts'
 import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
-import { HIDDEN_ATTRIBUTE, type StyleService } from './styles.ts'
+import type { StyleService } from './styles.ts'
+
+const HIDDEN = 'data-modranth-hidden'
 
 export function markAttribute(watch: DomWatch, find: () => Element[], name: string, value: string): () => void {
   const marked = new Set<Element>()
@@ -27,8 +29,12 @@ export function markAttribute(watch: DomWatch, find: () => Element[], name: stri
 }
 
 export function markHidden(watch: DomWatch, styles: StyleService, find: () => Element[], tag: string): () => void {
-  styles.hiddenRule()
-  return markAttribute(watch, find, HIDDEN_ATTRIBUTE, tag)
+  const show = styles.add(`[${HIDDEN}]{display:none!important}`)
+  const unmark = markAttribute(watch, find, HIDDEN, tag)
+  return () => {
+    unmark()
+    show()
+  }
 }
 
 function dataAttributeName(name: string): string {
@@ -71,7 +77,7 @@ export function markData(win: Window, watch: DomWatch, name: string, compute: ()
       errors.push(attribute + ': ' + message(e))
     }
   }
-  const stop = watch.onChange(() => {
+  const stop = watch.onAppChange(() => {
     if (!within?.isConnected) schedule()
   })
   win.addEventListener('resize', schedule, { passive: true })

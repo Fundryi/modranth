@@ -6,9 +6,10 @@ export interface PageLoad {
   settled(): boolean
   onChange(fn: () => void): () => void
   routeChanged(): void
+  listen(filter: FetchFilter | null): () => void
 }
 
-export function watchPageLoad(doc: Document, filter: FetchFilter | null, path: () => string): PageLoad {
+export function watchPageLoad(doc: Document, path: () => string): PageLoad {
   const listeners = new Set<() => void>()
   const failed = new Set<string>()
   const page = () => path().split('/', 3).join('/')
@@ -24,7 +25,7 @@ export function watchPageLoad(doc: Document, filter: FetchFilter | null, path: (
     changed()
   }
 
-  filter?.onIpc((command, response) => {
+  const onCommand = (command: string, response: Promise<Response>) => {
     if (!PAGE_COMMAND.test(command)) return
     routeChanged()
     const startedOn = current
@@ -40,8 +41,7 @@ export function watchPageLoad(doc: Document, filter: FetchFilter | null, path: (
       changed()
     }
     response.then((r) => finish(r.headers.get('Tauri-Response') === 'ok'), () => finish(false))
-  })
-  doc.addEventListener('visibilitychange', changed)
+  }
 
   return {
     settled: () => running === 0 && failed.size === 0 && !doc.hidden,
@@ -50,5 +50,10 @@ export function watchPageLoad(doc: Document, filter: FetchFilter | null, path: (
       return () => listeners.delete(fn)
     },
     routeChanged,
+    listen(filter) {
+      filter?.onIpc(onCommand)
+      doc.addEventListener('visibilitychange', changed)
+      return () => doc.removeEventListener('visibilitychange', changed)
+    },
   }
 }

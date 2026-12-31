@@ -1,22 +1,27 @@
 import type { IpcAnswer, IpcCall, LaterAnswer, LoaderStats } from './api.ts'
 import { message } from './message.ts'
 
-type IpcHandler = { answer: (call: IpcCall) => IpcAnswer; owner: string }
-type LaterHandler = { answer: (call: IpcCall) => Promise<LaterAnswer> | undefined; owner: string }
-type HttpHandler = { body: string }
-type Wait = (args: unknown) => Promise<unknown> | null
-
-type Sent = (args: unknown) => ((answer: unknown) => void) | void
+type Hold = (args: unknown) => Promise<unknown> | null
+type Answer = (call: IpcCall) => IpcAnswer
+type Later = (call: IpcCall) => Promise<LaterAnswer> | undefined
+type Follow = (args: unknown) => ((answer: unknown) => void) | void
+type Ask = () => Promise<Response>
 
 export interface FetchFilter {
   realFetch: typeof fetch
-  answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
-  answerLater(command: string, answer: (call: IpcCall) => Promise<LaterAnswer> | undefined, owner: string): () => void
+  holdIpc(command: string, wait: Hold, owner: string): () => void
+  answerIpc(command: string, answer: Answer, owner: string): () => void
+  answerLater(command: string, answer: Later, owner: string): () => void
+  followIpc(command: string, sent: Follow, owner: string): () => void
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
-  holdIpc(command: string, wait: Wait): () => void
-  followIpc(command: string, sent: Sent): () => void
   askEarly<T>(command: string, args: Record<string, unknown>, isRead: boolean, invoke: (command: string, args: unknown) => Promise<T>): Promise<T> | null
+  uninstall(): void
+}
+
+interface Handler<F> {
+  run: F
+  owner: string
 }
 
 interface Early {
@@ -56,29 +61,38 @@ function callArgs(init: unknown): unknown {
   }
 }
 
-function syntheticResponse(json: string, tauri: boolean): Response {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (tauri) headers['Tauri-Response'] = 'ok'
-  return new Response(json, { status: 200, headers })
+const isOk = (response: Response) => response.headers.get('Tauri-Response') === 'ok'
+
+function jsonResponse(value: unknown, headers: Record<string, string> = { 'Tauri-Response': 'ok' }): Response {
+  return new Response(JSON.stringify(value) ?? 'null', { status: 200, headers: { 'Content-Type': 'application/json', ...headers } })
 }
 
-function sharedResponse(take: () => unknown, ask: () => Promise<Response>): Response {
-  const response = new Response(null, { headers: { 'Content-Type': 'application/json', 'Tauri-Response': 'ok' } })
-  const json = async () => {
-    try {
-      return take()
-    } catch {
-      return (await ask()).json()
-    }
-  }
-  return Object.defineProperties(response, {
-    json: { value: json },
-    text: { value: async () => (await ask()).text() },
-    arrayBuffer: { value: async () => (await ask()).arrayBuffer() },
-    blob: { value: async () => (await ask()).blob() },
-    bytes: { value: async () => (await ask()).bytes() },
-    clone: { value: () => sharedResponse(take, ask) },
+function valueResponse(value: unknown): Response {
+  const whole = () => jsonResponse(value)
+  return Object.defineProperties(new Response(null, { headers: { 'Content-Type': 'application/json', 'Tauri-Response': 'ok' } }), {
+    json: { value: async () => value },
+    text: { value: () => whole().text() },
+    arrayBuffer: { value: () => whole().arrayBuffer() },
+    blob: { value: () => whole().blob() },
+    bytes: { value: () => whole().bytes() },
+    clone: { value: () => valueResponse(structuredClone(value)) },
   })
+}
+
+function handlers<F>() {
+  const all = new Map<string, ReadonlyArray<Handler<F>>>()
+  return {
+    of: (key: string) => all.get(key) ?? [],
+    add(key: string, run: F, owner: string): () => void {
+      const handler = { run, owner }
+      all.set(key, [...(all.get(key) ?? []), handler])
+      return () => {
+        const left = (all.get(key) ?? []).filter((other) => other !== handler)
+        if (left.length) all.set(key, left)
+        else all.delete(key)
+      }
+    },
+  }
 }
 
 function bump(counts: Record<string, number>, key: string): void {
@@ -88,200 +102,161 @@ function bump(counts: Record<string, number>, key: string): void {
 export function installFetchFilter(win: Window, stats: LoaderStats, report: (line: string) => void): FetchFilter | null {
   const realFetch = win.fetch
   if (typeof realFetch !== 'function') return null
-  const ipc = new Map<string, IpcHandler[]>()
-  const later = new Map<string, LaterHandler[]>()
-  const http = new Map<string, HttpHandler[]>()
-  const followers = new Map<string, Sent[]>()
+  const holds = handlers<Hold>()
+  const answers = handlers<Answer>()
+  const laters = handlers<Later>()
+  const follows = handlers<Follow>()
+  const pages = handlers<() => Response>()
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
-  const holds = new Map<string, Wait[]>()
 
-  const heldFor = (command: string, init: unknown): Promise<unknown> | null => {
-    const waits = [...(holds.get(command) ?? [])].flatMap((wait) => {
+  const failed = (owner: string, step: string, command: string, e: unknown) => report(`${owner}: ${step} ${command} threw (${message(e)})`)
+  const each = <F, R>(step: string, command: string, all: ReadonlyArray<Handler<F>>, call: (run: F) => R | null | undefined | void): Array<Handler<R>> =>
+    all.flatMap(({ run, owner }) => {
       try {
-        return wait(callArgs(init)) ?? []
+        const given = call(run)
+        return given ? [{ run: given, owner }] : []
       } catch (e) {
-        stats.errors.push(`hold ${command}: ${message(e)}`)
+        failed(owner, step, command, e)
         return []
       }
     })
-    return waits.length ? Promise.race([Promise.allSettled(waits), new Promise((resolve) => win.setTimeout(resolve, MOST_HELD_MS))]) : null
+
+  const held = (command: string, init: unknown): Promise<unknown> | null => {
+    const waits = each('hold of', command, holds.of(command), (wait) => wait(callArgs(init)))
+    return waits.length ? Promise.race([Promise.allSettled(waits.map(({ run }) => run)), new Promise((resolve) => win.setTimeout(resolve, MOST_HELD_MS))]) : null
+  }
+
+  const answered = (command: string, init: unknown): Promise<Response> | null => {
+    const [first] = each('answer to', command, answers.of(command), (answer) => {
+      const given = answer({ command, args: callArgs(init) })
+      return given && jsonResponse(given.value)
+    })
+    bump(first ? stats.ipcAnswered : stats.ipcPassedThrough, command)
+    return first ? Promise.resolve(first.run) : null
+  }
+
+  const answeredLater = (command: string, init: unknown, ask: Ask): Promise<Response> | null => {
+    const coming = each('later answer to', command, laters.of(command), (answer) => answer({ command, args: callArgs(init) }))
+    if (!coming.length) return null
+    return new Promise((resolve, reject) => {
+      let isAsked = false
+      let isOver = false
+      const end = (response: Response) => {
+        isOver = true
+        win.clearTimeout(timer)
+        resolve(response)
+      }
+      const askApp = () => {
+        if (isAsked) return
+        isAsked = true
+        ask().then(end, (e) => {
+          isOver = true
+          reject(e)
+        })
+      }
+      const timer = win.setTimeout(askApp, OWN_REQUEST_MS)
+      const takeFirst = async () => {
+        for (const { run, owner } of coming) {
+          const take = await run.catch(() => null)
+          if (isOver) return
+          try {
+            if (take) return end(valueResponse(take()))
+          } catch (e) {
+            failed(owner, 'later answer to', command, e)
+          }
+        }
+        askApp()
+      }
+      void takeFirst()
+    })
+  }
+
+  const follow = (command: string, init: unknown, response: Promise<Response>): void => {
+    for (const { run: done, owner } of each('follower of', command, follows.of(command), (sent) => sent(callArgs(init)))) {
+      const read = async (r: Response) => {
+        if (isOk(r)) done(await r.clone().json())
+      }
+      response.then((r) => read(r).catch((e: unknown) => failed(owner, 'follower of', command, e)), () => {})
+    }
   }
 
   const early = new Map<string, Early>()
   const running = new Set<string>()
   let isSharing = false
+  let isOff = false
 
-  const startEarly = (key: string, entry: Early, ask: () => Promise<Response>): Promise<Response> => {
+  const startEarly = (key: string, entry: Early, ask: Ask): Promise<Response> => {
     const response = ask()
     const both = entry.isRead ? response.then((r) => [r, r.clone()] as const) : null
-    const own = both ? both.then(([first]) => first) : Promise.resolve(syntheticResponse('null', true))
     entry.forApp = both ? both.then(([, copy]) => copy) : response
     entry.forApp.catch(() => {})
     const forget = () => {
       if (early.get(key) === entry) early.delete(key)
     }
     response.then(forget, forget)
-    return own
-  }
-  const askForApp = (key: string, ask: () => Promise<Response>): Promise<Response> => {
-    const shared = early.get(key)?.forApp
-    if (shared) early.delete(key)
-    const response = shared ?? ask()
-    running.add(key)
-    const done = () => running.delete(key)
-    response.then(done, done)
-    return response
+    return both ? both.then(([own]) => own) : Promise.resolve(jsonResponse(null))
   }
 
-  const answerFor = (url: string, command: string | null, init: unknown): Response | null => {
-    if (command !== null) {
-      stats.ipcSeen++
-      const handlers = ipc.get(command)
-      if (handlers) {
-        for (const handler of [...handlers]) {
-          let json: string | undefined
-          try {
-            const result = handler.answer({ command, args: callArgs(init) })
-            if (result === undefined) continue
-            json = result.value === undefined ? 'null' : JSON.stringify(result.value)
-            if (json === undefined) json = 'null'
-          } catch (e) {
-            remove(ipc, command, handler)()
-            report(`${handler.owner}: IPC answer for ${command} threw (${message(e)}), removed`)
-            continue
-          }
-          bump(stats.ipcAnswered, command)
-          return syntheticResponse(json, true)
-        }
-      }
-      bump(stats.ipcPassedThrough, command)
-      return null
-    }
-    const handlers = http.get(url)
-    const handler = handlers && handlers[0]
-    if (handler) {
-      bump(stats.httpAnswered, url)
-      return syntheticResponse(handler.body, false)
-    }
-    return null
-  }
+  const handle = (command: string, init: unknown, ask: Ask): Promise<Response> => {
+    stats.ipcSeen++
+    const key = isSharing && command.startsWith(SHARED) ? command + String((init as RequestInit | undefined)?.body) : null
+    const entry = key === null ? undefined : early.get(key)
+    if (key !== null && entry && !entry.forApp) return startEarly(key, entry, ask)
+    const shared = entry?.forApp
+    if (key !== null) early.delete(key)
+    const send = () => shared ?? ask()
 
-  const whicheverIsFirst = (answer: Promise<LaterAnswer>, ask: () => Promise<Response>): Promise<Response> => {
-    let own: Promise<Response> | null = null
-    const askOnce = () => (own ??= ask())
-    let timer = 0
-    const late = new Promise<Response>((resolve) => {
-      timer = win.setTimeout(() => resolve(askOnce()), OWN_REQUEST_MS)
-    })
-    const ours = answer.catch(() => null).then((take) => {
-      win.clearTimeout(timer)
-      return take ? sharedResponse(take, askOnce) : askOnce()
-    })
-    return Promise.race([ours, late])
-  }
-  const answerLater = (command: string | null, init: unknown, ask: () => Promise<Response>): Promise<Response> => {
-    for (const { answer, owner } of later.get(command ?? '') ?? []) {
+    const go = () => {
+      const response = answered(command, init) ?? answeredLater(command, init, send) ?? send()
+      follow(command, init, response)
+      return response
+    }
+    const hold = held(command, init)
+    const response = hold ? hold.then(go) : go()
+
+    if (key !== null) {
+      const done = () => running.delete(key)
+      running.add(key)
+      response.then(done, done)
+    }
+    for (const fn of callListeners) {
       try {
-        const found = answer({ command: command ?? '', args: callArgs(init) })
-        if (found) return whicheverIsFirst(found, ask)
+        fn(command, response)
       } catch (e) {
-        report(`${owner}: later answer for ${command} threw (${message(e)})`)
+        stats.errors.push('fetch: ' + message(e))
       }
     }
-    return ask()
-  }
-
-  const follow = (command: string, init: unknown, response: Promise<Response>) => {
-    for (const sent of followers.get(command) ?? []) {
-      const done = sent(callArgs(init))
-      if (!done) continue
-      response
-        .then(
-          async (r) => {
-            if (r.headers.get('Tauri-Response') === 'ok') done(await r.clone().json())
-          },
-          () => {},
-        )
-        .catch((e: unknown) => report(`answer of ${command} not read (${message(e)})`))
-    }
+    return response
   }
 
   const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    let command: string | null = null
-    let synthetic: Response | null = null
-    let key: string | null = null
-    let held: Promise<unknown> | null = null
-    const ask = () => realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
+    let sent: Promise<Response> | null = null
+    const ask = () => (sent ??= realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?]))
+    if (isOff) return ask()
     try {
       const url = requestUrl(input)
-      command = ipcCommand(url)
-      if (isSharing && command?.startsWith(SHARED)) {
-        key = command + String(init?.body)
-        const entry = early.get(key)
-        if (entry && !entry.forApp) return startEarly(key, entry, ask)
-      }
-      synthetic = answerFor(url, command, init)
-      if (command !== null && !synthetic && holds.has(command)) held = heldFor(command, init)
-    } catch (e) {
-      synthetic = null
-      stats.errors.push('fetch: ' + message(e))
-    }
-    if (synthetic) return Promise.resolve(synthetic)
-    const next = () => answerLater(command, init, () => (key === null ? ask() : askForApp(key, ask)))
-    const response = held ? held.then(next) : next()
-    try {
-      if (command !== null) for (const fn of callListeners) fn(command, response)
-      if (command !== null && followers.has(command)) follow(command, init, response)
+      const command = ipcCommand(url)
+      if (command !== null) return handle(command, init, ask)
+      const [page] = pages.of(url)
+      if (!page) return ask()
+      bump(stats.httpAnswered, url)
+      return Promise.resolve(page.run())
     } catch (e) {
       stats.errors.push('fetch: ' + message(e))
+      return ask()
     }
-    return response
   }
   win.fetch = wrapped as typeof fetch
 
-  const remove = <T>(map: Map<string, T[]>, key: string, item: T) => () => {
-    const list = map.get(key)
-    if (!list) return
-    const index = list.indexOf(item)
-    if (index >= 0) list.splice(index, 1)
-  }
-
   return {
     realFetch,
-    answerIpc(command, answer, owner) {
-      const handler = { answer, owner }
-      const list = ipc.get(command) ?? []
-      list.push(handler)
-      ipc.set(command, list)
-      return remove(ipc, command, handler)
-    },
-    answerLater(command, answer, owner) {
-      const handler = { answer, owner }
-      later.set(command, [...(later.get(command) ?? []), handler])
-      return remove(later, command, handler)
-    },
-    answerHttp(url, body) {
-      const json = JSON.stringify(body === undefined ? null : body) ?? 'null'
-      const handler = { body: json }
-      const list = http.get(url) ?? []
-      list.push(handler)
-      http.set(url, list)
-      return remove(http, url, handler)
-    },
+    holdIpc: holds.add,
+    answerIpc: answers.add,
+    answerLater: laters.add,
+    followIpc: follows.add,
+    answerHttp: (url, body) => pages.add(url, () => jsonResponse(body, {}), 'page'),
     onIpc(fn) {
       callListeners.push(fn)
-    },
-    holdIpc(command, wait) {
-      holds.set(command, [...(holds.get(command) ?? []), wait])
-      return () => {
-        const left = (holds.get(command) ?? []).filter((other) => other !== wait)
-        if (left.length) holds.set(command, left)
-        else holds.delete(command)
-      }
-    },
-    followIpc(command, sent) {
-      followers.set(command, [...(followers.get(command) ?? []), sent])
-      return remove(followers, command, sent)
     },
     askEarly(command, args, isRead, invoke) {
       const key = command + JSON.stringify(args)
@@ -294,6 +269,10 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       } finally {
         if (!entry.forApp) early.delete(key)
       }
+    },
+    uninstall() {
+      isOff = true
+      if (win.fetch === wrapped) win.fetch = realFetch
     },
   }
 }
