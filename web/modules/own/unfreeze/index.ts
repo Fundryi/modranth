@@ -50,7 +50,7 @@ const content: StrategyHooks = {
       report.frozen = items.filter((item) => item.locked).length
     }
     const readLeftOut = (): Item[] => {
-      const updates = document.querySelector(UPDATES)
+      const updates = manager() && document.querySelector(UPDATES)
       if (!updates) return []
       const candidates = page.items().filter(hasUpdate)
       const frozen = candidates.filter((item) => item.locked)
@@ -91,11 +91,10 @@ const content: StrategyHooks = {
       places() {
         const now = manager()
         if (!now?.menu || !now.permissions) return []
-        return [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
-          const item = page.item(row.dataset.contentCardItem ?? '')
-          const slot = item?.locked && now.permissions?.(item).toggle ? row.querySelector('.w-9>button:disabled')?.parentElement : null
-          const off = !!now.busy?.value || !!item?.installing
-          return item && slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, item, off }] : []
+        return page.cards().flatMap(({ row, item }) => {
+          const slot = item.locked && now.permissions?.(item).toggle ? row.querySelector('.w-9>button:disabled')?.parentElement : null
+          const off = !!now.busy?.value || !!item.installing
+          return slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, item, off }] : []
         })
       },
       render(element, { parent, item, off }, onUnmount) {

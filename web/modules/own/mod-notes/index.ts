@@ -47,12 +47,11 @@ const content: StrategyHooks = {
       places() {
         const instance = page.manager()?.persistKey
         if (!instance) return []
-        const places = [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
-          const item = page.item(row.dataset.contentCardItem ?? '')
+        const places = page.cards().flatMap(({ row, item }) => {
           const lines = row.querySelector('.flex-col.gap-0\\.5')
           const parent = lines?.children.length === 2 ? lines.children[1] : null
           const summary = lines?.parentElement
-          if (!item || !parent || !summary) return []
+          if (!parent || !summary) return []
           const file = fileOf(item.id)
           const name = noteKey(item)
           const note = String(notes[instance]?.[name] ?? '')

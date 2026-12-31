@@ -1,5 +1,6 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { createChecks, visibility, visibleCount } from '../../shared/checks.ts'
+import { perTurn } from '../../shared/turn.ts'
 
 const UPGRADE_LINK = 'a[href="https://modrinth.plus?app"]'
 const MENU_LINK = `${UPGRADE_LINK}[role="menuitem"]`
@@ -7,9 +8,7 @@ const BADGE_LINK = 'a.rounded-2xl[href="https://modrinth.com/plus"]'
 const SKIPPED_BY_MENU_KEYS = 'data-button-menu-submenu-item'
 const BADGE_LINK_TEXT = 'user.profile.badge.plus.link'
 
-function menuLinks(): Element[] {
-  return Array.from(document.querySelectorAll(MENU_LINK))
-}
+const menuLinks = perTurn((_: void): Element[] => Array.from(document.querySelectorAll(MENU_LINK)))
 
 function isSeparator(element: Element): boolean {
   return element.getAttribute('role') === 'separator'
@@ -26,7 +25,7 @@ function danglingSeparators(link: Element): Element[] {
 
 function badgeLinkTexts(api: ReadyApi): Element[] {
   const text = api.t(BADGE_LINK_TEXT)
-  return Array.from(document.querySelectorAll('.v-popper__inner span.text-secondary')).filter((e) => e.textContent?.trim() === text)
+  return Array.from(document.querySelectorAll('.v-popper__inner'), (popup) => Array.from(popup.querySelectorAll('span.text-secondary'))).flat().filter((e) => e.textContent?.trim() === text)
 }
 
 function keepBadgeClosed(event: Event): void {

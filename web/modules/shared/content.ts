@@ -1,4 +1,5 @@
 import type { PublicApi, ReadyApi } from '../../loader/src/api.ts'
+import { perTurn } from './turn.ts'
 
 export interface Item {
   id: string
@@ -68,9 +69,13 @@ export interface ContentManager {
   applyUpdates?(selections: Selection[], ...rest: unknown[]): Promise<void>
 }
 
-export interface Row {
+export interface Card {
   row: HTMLElement
   item: Item
+  title: HTMLAnchorElement | null
+}
+
+export interface Row extends Card {
   title: HTMLAnchorElement
 }
 
@@ -79,29 +84,22 @@ export interface ContentPage {
   table(): Element | null
   items(): Item[]
   item(id: string): Item | undefined
+  cards(): Card[]
   rows(): Row[]
 }
 
 const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
-const COLUMNS = 'flex flex-col gap-4'
+const COLUMN = '.app-viewport .flex.flex-col.gap-4'
 const TABLE = '[role=table]'
 const EMPTY_LIST = '.mx-auto.max-w-\\[448px\\]'
 const FRESH_MS = 5 * 60 * 1000
 
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
 
-let columns: HTMLCollectionOf<Element> | null = null
-
-function inColumn(css: string): Element | null {
-  columns ??= document.getElementsByClassName(COLUMNS)
-  for (const column of columns) {
-    const found = column.closest('.app-viewport') && column.querySelector(`:scope>${css}`)
-    if (found) return found
-  }
-  return null
-}
+const inColumn = perTurn((css: string) => document.querySelector(`${COLUMN}>${css}`))
+const rowsOf = perTurn((table: Element) => [...table.querySelectorAll<HTMLElement>(ROWS)].map((row) => ({ row, title: row.querySelector<HTMLAnchorElement>('a[href*="/project/"]') })))
 
 export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentManager): void; leave?(): void } = {}): ContentPage {
   let table: Element | null = null
@@ -142,6 +140,13 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     }
     return known
   }
+  const cards = () => {
+    const listed = index(items())
+    return (table ? rowsOf(table) : []).flatMap(({ row, title }): Card[] => {
+      const item = listed.get(row.dataset.contentCardItem ?? '')
+      return item ? [{ row, item, title }] : []
+    })
+  }
   let path = api.route().path
   api.onRoute((route) => {
     if (route.path === path) return
@@ -154,15 +159,8 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     table: () => (current() ? table : null),
     items,
     item: (id) => index(items()).get(id),
-    rows() {
-      const listed = index(items())
-      if (!table) return []
-      return [...table.querySelectorAll<HTMLElement>(ROWS)].flatMap((row) => {
-        const item = listed.get(row.dataset.contentCardItem ?? '')
-        const title = item && row.querySelector<HTMLAnchorElement>('a[href*="/project/"]')
-        return item && title ? [{ row, item, title }] : []
-      })
-    },
+    cards,
+    rows: () => cards().filter((card): card is Row => card.title !== null),
   }
 }
 

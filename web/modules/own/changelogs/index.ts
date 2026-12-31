@@ -113,7 +113,8 @@ const content: StrategyHooks = {
     }
 
     api.onDomChange(() => {
-      const target = document.querySelector('[data-modal-root]') && page.manager()?.target.value
+      const now = page.manager()
+      const target = now && document.querySelector('[data-modal-root]') ? now.target.value : null
       view = target ? (allUpdates() ?? oneUpdate()) : null
       const next = view ? JSON.stringify([view.item.id, view.item.version?.id, view.number]) : ''
       if (next === key) return

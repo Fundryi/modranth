@@ -104,9 +104,9 @@ const content: StrategyHooks = {
     })
 
     const readUpdateRows = (): UpdateRow[] => {
-      const updates = document.querySelector(UPDATES)
-      const target = updates && page.manager()?.target.value
-      if (!target) return []
+      const target = page.manager()?.target.value
+      const updates = target && document.querySelector(UPDATES)
+      if (!updates) return []
       return [...updates.querySelectorAll<HTMLElement>('tr [data-changelog-id]')].flatMap((title) => {
         const row = title.closest('tr')
         const item = page.item(title.dataset.changelogId ?? '')
