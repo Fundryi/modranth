@@ -11,7 +11,7 @@ Modrinth App starts ──> hook ──adds modranth.js──> page
 
 | Part | Where | Job |
 |---|---|---|
-| Hook | `crates/hook-windows`, `crates/hook-linux`, `crates/hook-macos`, shared code in `crates/hook-core` | Gets the script into the page. Knows no features |
+| Hook | `crates/hook-windows`, `crates/hook-linux`, `crates/hook-macos`, shared code in `crates/hook-core` | Gets the script into the page. Knows no features, except the one below for the history of commands on Windows |
 | Loader | `web/loader` | Settings, checks after an app update, notice, the Modranth page, the API for modules |
 | Modules | `web/modules` | One feature each, with its own switch |
 | Installer | `crates/cli` | Places the files, updates them and removes them again |
@@ -30,6 +30,8 @@ Three rules hold everywhere:
 The hook reads `modranth.js` from our folder and passes it the hook version, the app version, the system, the starting point, whether automatic updates are on, whether the MCP server is on, and the path of our program. It only takes a script of its own version, which the build writes into the second line; otherwise that start runs as shipped. It logs to `hook.log` in our folder. It adds nothing when a file named `safe-start` is there (`modranth safe-start on`), when `MODRANTH_SAFE_START=1` is set, or when the process is only a helper of the app.
 
 **Windows.** The hook is a DLL named `pdh.dll` in the app's folder. The app uses the system DLL of that name, and Windows looks in the program's own folder first. Ours forwards every function to the real one (`build.rs` generates the list). At load it redirects one entry in the import table of the running program, in memory, to notice when the app creates its web view, and then calls WebView2's `AddScriptToExecuteOnDocumentCreated`. The app's updater replaces only the app's own files, so the DLL stays.
+
+**The history of commands on Windows.** The app shares `command_history.txt` between instances through a hard link where Windows refuses symbolic links, makes that link again whenever its watcher reports the file, and so wakes itself every 1.25 seconds for each instance. When the page says `["modranth:calm-history:on"]`, `calm_history.rs` redirects the program's import of `ReadDirectoryChangesW` and keeps a report from the app only when it names nothing but this file, comes from a watch without subfolders, and the file is the very file the app shares, with the size and the time of writing the app has already heard of. Everything else goes through untouched: another file, a new file, changed words, a symbolic link, a copy on another drive, an error, a report too long for its buffer. The hook changes no file. The answer is the event `modranth:calm-history` with `on` or `off`; `off` after `on` means the import was not found. Nothing is redirected before the first `on`, and nothing is remembered for the next start, so the page has to say it each time.
 
 **Linux.** The hook is `libmodranth.so`, loaded through `LD_PRELOAD` by a menu entry of the user. It stands in front of WebKitGTK's `webkit_web_view_load_uri` and `webkit_web_view_load_request`, and adds a user script just before the app's page loads. It is active only in the app itself. With the deb or rpm it removes itself from `LD_PRELOAD` at start, so other programs do not inherit it. With the AppImage it stays, because the app would restart without the hook after an update; in other processes the library does nothing.
 
