@@ -3,12 +3,14 @@ import { message } from './message.ts'
 
 type IpcHandler = { answer: (call: IpcCall) => IpcAnswer; owner: string }
 type HttpHandler = { body: string }
+type Wait = (args: unknown) => Promise<unknown> | null
 
 export interface FetchFilter {
   realFetch: typeof fetch
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
+  holdIpc(command: string, wait: Wait): () => void
   askEarly<T>(command: string, args: Record<string, unknown>, isRead: boolean, invoke: (command: string, args: unknown) => Promise<T>): Promise<T> | null
 }
 
@@ -18,6 +20,7 @@ interface Early {
 }
 
 const SHARED = 'plugin:cache|get_'
+const MOST_HELD_MS = 1500
 const IPC_URL = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/([^?#]*)/
 
 function requestUrl(input: unknown): string {
@@ -63,6 +66,19 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const ipc = new Map<string, IpcHandler[]>()
   const http = new Map<string, HttpHandler[]>()
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
+  const holds = new Map<string, Wait[]>()
+
+  const heldFor = (command: string, init: unknown): Promise<unknown> | null => {
+    const waits = [...(holds.get(command) ?? [])].flatMap((wait) => {
+      try {
+        return wait(callArgs(init)) ?? []
+      } catch (e) {
+        stats.errors.push(`hold ${command}: ${message(e)}`)
+        return []
+      }
+    })
+    return waits.length ? Promise.race([Promise.allSettled(waits), new Promise((resolve) => win.setTimeout(resolve, MOST_HELD_MS))]) : null
+  }
 
   const early = new Map<string, Early>()
   const running = new Set<string>()
@@ -127,6 +143,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     let command: string | null = null
     let synthetic: Response | null = null
     let key: string | null = null
+    let held: Promise<unknown> | null = null
     const ask = () => realFetch.apply(win, arguments as unknown as [RequestInfo | URL, RequestInit?])
     try {
       const url = requestUrl(input)
@@ -137,12 +154,13 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
         if (entry && !entry.forApp) return startEarly(key, entry, ask)
       }
       synthetic = answerFor(url, command, init)
+      if (command !== null && !synthetic && holds.has(command)) held = heldFor(command, init)
     } catch (e) {
       synthetic = null
       stats.errors.push('fetch: ' + message(e))
     }
     if (synthetic) return Promise.resolve(synthetic)
-    const response = key === null ? ask() : askForApp(key, ask)
+    const response = held ? held.then(ask) : key === null ? ask() : askForApp(key, ask)
     try {
       if (command !== null) for (const fn of callListeners) fn(command, response)
     } catch (e) {
@@ -178,6 +196,14 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     },
     onIpc(fn) {
       callListeners.push(fn)
+    },
+    holdIpc(command, wait) {
+      holds.set(command, [...(holds.get(command) ?? []), wait])
+      return () => {
+        const left = (holds.get(command) ?? []).filter((other) => other !== wait)
+        if (left.length) holds.set(command, left)
+        else holds.delete(command)
+      }
     },
     askEarly(command, args, isRead, invoke) {
       const key = command + JSON.stringify(args)

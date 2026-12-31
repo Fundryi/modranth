@@ -376,6 +376,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (typeof invoke !== 'function') throw new Error('commands of the app not reachable')
       return (await invoke(command, args)) as T
     },
+    beforeCommand(command, wait): void {
+      if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not held by modules`)
+      if (!services.filter) throw new Error('fetch filter not installed')
+      add(services.filter.holdIpc(command, wait))
+    },
     async askEarly<T>(command: string, args: Record<string, unknown>, isRead = false): Promise<T | null> {
       if (!owner.manifest.earlyReads?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
       const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<T> } }).__TAURI_INTERNALS__?.invoke
