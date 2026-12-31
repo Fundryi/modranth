@@ -7,7 +7,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::core::HRESULT;
 
 use crate::com::{self, Handler, HandlerVtbl};
-use crate::{auto_update, door, hook};
+use crate::{auto_update, calm_history, door, hook};
 
 const APP_PAGE: &str = "http://tauri.localhost/";
 const OUR_WORDS: &str = r#"["modranth:"#;
@@ -61,7 +61,7 @@ unsafe extern "system" fn message_received(
             door::heard(webview, from_page);
         } else if let Some(job) = hook_core::job_from_page(&json) {
             auto_update::heard_job(webview, job);
-        } else {
+        } else if !calm_history::heard(webview, &json) {
             auto_update::heard(webview, &json);
         }
     }

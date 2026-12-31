@@ -42,7 +42,8 @@ unsafe fn ascii_eq(ptr: *const u8, expected: &[u8], ignore_case: bool) -> bool {
     unsafe { *ptr.add(expected.len()) == 0 }
 }
 
-pub unsafe fn hook_exe_get_proc_address(
+pub unsafe fn hook_exe_import(
+    name: &[u8],
     replacement: usize,
     original: &AtomicUsize,
 ) -> Result<Patch, &'static str> {
@@ -72,21 +73,19 @@ pub unsafe fn hook_exe_get_proc_address(
         let mut descriptor = base.add(import_rva);
         loop {
             let ilt = read_u32(descriptor, 0) as usize;
-            let name = read_u32(descriptor, 12) as usize;
+            let library = read_u32(descriptor, 12) as usize;
             let iat = read_u32(descriptor, 16) as usize;
-            if name == 0 && iat == 0 {
+            if library == 0 && iat == 0 {
                 break;
             }
-            if ilt != 0 && ascii_eq(base.add(name), b"kernel32.dll", true) {
+            if ilt != 0 && ascii_eq(base.add(library), b"kernel32.dll", true) {
                 let mut i = 0usize;
                 loop {
                     let entry = base.add(ilt).cast::<usize>().add(i).read_unaligned();
                     if entry == 0 {
                         break;
                     }
-                    if entry & ORDINAL_FLAG == 0
-                        && ascii_eq(base.add(entry + 2), b"GetProcAddress", false)
-                    {
+                    if entry & ORDINAL_FLAG == 0 && ascii_eq(base.add(entry + 2), name, false) {
                         let slot = base.add(iat).cast::<usize>().add(i) as *mut usize;
                         let patch = patch_pointer(slot, replacement, original);
                         if matches!(patch, SlotPatch::Patched(_)) {
@@ -100,7 +99,7 @@ pub unsafe fn hook_exe_get_proc_address(
         }
 
         match original.load(Ordering::Acquire) {
-            0 => Err("GetProcAddress not imported by name from kernel32.dll"),
+            0 => Err("not imported by name from kernel32.dll"),
             orig if slots == 0 => Err(if orig == replacement {
                 "already hooked"
             } else {

@@ -22,7 +22,8 @@ pub fn on_process_attach() {
     );
 
     let iat_result = (outcome == Outcome::Loaded).then(|| unsafe {
-        iat::hook_exe_get_proc_address(
+        iat::hook_exe_import(
+            b"GetProcAddress",
             hook::hook_get_proc_address as *const () as usize,
             &hook::ORIG_GET_PROC_ADDRESS,
         )

@@ -2,6 +2,7 @@
 
 mod attach;
 mod auto_update;
+mod calm_history;
 mod com;
 mod door;
 mod hook;
