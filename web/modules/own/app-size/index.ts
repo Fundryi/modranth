@@ -38,17 +38,19 @@ const flag: StrategyHooks = {
         api.report(`size not saved (${report.lastError})`)
       }
     }
+    const control = () => api.componentProvide<{ zoom?: { value?: { value?: number }; update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
+    const wanted = () => control()?.value?.value ?? store.appZoom
     const change = (zoom: number) => {
       const next = Math.min(MOST, Math.max(LEAST, zoom))
-      if (next === store.appZoom) return
+      if (next === wanted()) return
       store.appZoom = next
       report.changed++
       stopSaving()
-      const control = api.componentProvide<{ zoom?: { update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
-      if (control?.update) control.update(next)
+      const open = control()
+      if (open?.update) open.update(next)
       else stopSaving = api.after(SAVE_MS, () => void save(next))
     }
-    const step = (by: 1 | -1) => change((by > 0 ? Math.floor(store.appZoom / STEP) + 1 : Math.ceil(store.appZoom / STEP) - 1) * STEP)
+    const step = (by: 1 | -1) => change((by > 0 ? Math.floor(wanted() / STEP) + 1 : Math.ceil(wanted() / STEP) - 1) * STEP)
 
     const isHeld = (event: MouseEvent | KeyboardEvent) => (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey
     let turned = 0

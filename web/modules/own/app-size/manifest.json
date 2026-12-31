@@ -12,6 +12,7 @@
       "usesInternals": true,
       "anchors": [
         { "kind": "provide", "key": "modrinth:pageContext", "fields": ["featureFlags"] },
+        { "kind": "text", "value": "serverRamAsBytesAlwaysOn" },
         { "kind": "text", "value": "app_zoom" },
         { "kind": "text", "value": "getFeatureFlag" },
         { "kind": "ipc", "command": "plugin:webview|set_webview_zoom" },
