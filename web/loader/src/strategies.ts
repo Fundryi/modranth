@@ -51,7 +51,7 @@ export function evaluateStrategies(
       if (anchor.os && anchor.os !== os) continue
       const outcome = check(anchor)
       if (!outcome.pass) {
-        return { id: strategy.id, pass: false, failed: failureText(anchor, outcome.reason), transient: outcome.reason === 'bundle text not readable' }
+        return { id: strategy.id, pass: false, failed: failureText(anchor, outcome.reason), transient: /not (readable|reachable)$/.test(outcome.reason) }
       }
     }
     return { id: strategy.id, pass: true }
