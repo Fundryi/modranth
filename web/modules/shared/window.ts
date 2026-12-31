@@ -55,7 +55,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
   ])
   const back = el(document, 'div', { class: `modranth-window-back${behavior?.noblur?.value ? ' noblur' : ''}` })
   const closeByMouse = (event: MouseEvent) => {
-    if (event.detail < 2) close()
+    if (event.detail !== 2) close()
   }
   back.addEventListener('click', closeByMouse)
   cross.addEventListener('click', closeByMouse)
@@ -101,6 +101,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
     stopRoute()
     document.removeEventListener('keydown', onKey, true)
     document.removeEventListener('click', onClick, true)
+    window.removeEventListener('beforeunload', close)
     root.remove()
     behavior?.onHide?.()
     if (document.activeElement === document.body && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
@@ -108,6 +109,7 @@ export function openWindow(api: ReadyApi, spec: { title: string; wide?: boolean;
   })
   document.addEventListener('keydown', onKey, true)
   document.addEventListener('click', onClick, true)
+  window.addEventListener('beforeunload', close)
   document.body.append(root)
   behavior?.onShow?.()
   panel.focus({ preventScroll: true })
