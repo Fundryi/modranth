@@ -173,7 +173,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     for (const [name, { at }] of done) files = merge(files, copies[name] ? judge(copies[name], now, at) : [])
     const isNews = files.some(({ at }) => done.some(([, own]) => own.at === at))
     const next: Entry = { state: 'ready', at: Date.now(), how: older.length || new Set(done.map(([, { job }]) => job)).size > 1 ? 'several' : to && to === last?.from ? 'repair' : 'update', version: versions.get(to ?? '')?.version_number ?? null, yours: 0, maybe: 0, back: 0, waits: false, isPartial: !isWhole || !!own?.isPartial, failed: [], unsure: [] }
-    const isNoted = instance?.link?.type === IMPORTED
+    const isNoted = instance?.link?.type === IMPORTED && !hasPlayed(playedOf(instance), last?.at ?? 0)
     await ask(id, { state: files, first: isNoted })
     if (isNoted) set(id, { isNoted })
     await tell(
