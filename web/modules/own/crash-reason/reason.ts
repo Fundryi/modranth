@@ -84,7 +84,7 @@ export const nameOf = (item: Item): string => item.project?.title ?? fileOf(item
 
 const named = (items: Item[], { name, file }: Named) => {
   const mods = items.filter((item) => item.project_type === 'mod')
-  return mods.find((item) => file && fileOf(item.file_path ?? item.file_name) === fileOf(file)) ?? mods.find((item) => nameOf(item) === name)
+  return mods.find((item) => file && fileOf(pathOf(item)) === fileOf(file)) ?? mods.find((item) => nameOf(item) === name)
 }
 
 const needed = (items: Item[], { name, title }: Need) => {
@@ -130,7 +130,9 @@ export function actsFor(cause: Cause, items: Item[], can: Known): { acts: Act[];
 
 export const losesBlocks = ({ id }: Cause, acts: Act[]): boolean => id !== 'duplicate-mod' && acts.some((act) => act.do === 'turnOff')
 
-export const isSame = (one: Act, other: Act): boolean => one.do === other.do && 'item' in one && 'item' in other && one.item.id === other.item.id && one.item.version?.id === other.item.version?.id && one.item.update_version_id === other.item.update_version_id
+const pathOf = (item: Item): string => item.file_path ?? item.file_name
+
+export const isSame = (one: Act, other: Act): boolean => one.do === other.do && 'item' in one && 'item' in other && pathOf(one.item) === pathOf(other.item) && one.item.version?.id === other.item.version?.id && one.item.update_version_id === other.item.update_version_id
 
 export function related({ causes }: Found, items: Item[]): Item[] {
   const [cause] = causes
