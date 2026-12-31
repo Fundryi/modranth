@@ -1,0 +1,23 @@
+{
+  "id": "smoother-pages",
+  "title": "Smoother scrolling",
+  "description": "Long lists scroll more smoothly, and pages change with less work for the computer.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        {
+          "kind": "selector",
+          "css": ".universal-modal .universal-card"
+        }
+      ]
+    }
+  ]
+}

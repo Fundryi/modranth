@@ -176,6 +176,9 @@ import betterExportCode from '../../modules/own/better-export/index.ts'
 import betterExportManifest from '../../modules/own/better-export/manifest.json'
 import betterExportAbout from '../../modules/own/better-export/about.json'
 import betterExportCss from '../../modules/own/better-export/better-export.css'
+import smootherPagesCode from '../../modules/own/smoother-pages/index.ts'
+import smootherPagesManifest from '../../modules/own/smoother-pages/manifest.json'
+import smootherPagesAbout from '../../modules/own/smoother-pages/about.json'
 import fasterPagesCode from '../../modules/own/faster-pages/index.ts'
 import fasterPagesManifest from '../../modules/own/faster-pages/manifest.json'
 import fasterPagesAbout from '../../modules/own/faster-pages/about.json'
@@ -264,6 +267,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: { 'game-ready.css': gameReadyCss } },
   { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: { 'better-export.css': betterExportCss } },
   { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },
+  { about: smootherPagesAbout, manifest: smootherPagesManifest as ModuleManifest, code: smootherPagesCode, stylesheets: {} },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
   { about: layoutAbout, manifest: layoutManifest as ModuleManifest, code: layoutCode, stylesheets: { 'sidebar-layout.css': layoutCss } },
@@ -273,7 +277,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
 const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background', 'app-size'] },
-  { id: 'speed', title: 'Speed', major: false, features: ['faster-pages'] },
+  { id: 'speed', title: 'Speed', major: false, features: ['faster-pages', 'smoother-pages'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'pack-content', 'sidebar-layout'] },
   { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'mod-settings', 'old-mods', 'unfreeze'] },
   { id: 'instances', title: 'Your instances', major: false, features: ['world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards', 'better-export'] },
