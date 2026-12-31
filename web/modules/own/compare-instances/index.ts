@@ -3,6 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { forIntl } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, InstallFailed, kindsOf, type Job } from '../../shared/add.ts'
+import { iconUrl } from '../../shared/cdn.ts'
 import { contentPage, loaderName, type Target, type Version } from '../../shared/content.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { tool } from '../../shared/places.ts'
@@ -43,11 +44,6 @@ const COMPARE: Shape[] = [['path', { d: 'M4 4h5v16H4zM15 4h5v16h-5zM12 2v20' }]]
 const report = { lastError: null as string | null, missing: 0, versions: 0, states: 0, only: 0, same: 0, added: 0 }
 
 const kindOf = ({ type }: Entry) => (type === 'resourcepack' || type === 'datapack' || type === 'shader' ? strings[type] : '')
-
-function iconUrl(path?: string | null): string | null {
-  if (!path || /^(https?|data):/.test(path)) return path || null
-  return (window as Window & { __TAURI_INTERNALS__?: { convertFileSrc?(path: string, protocol: string): string } }).__TAURI_INTERNALS__?.convertFileSrc?.(path, 'asset') ?? null
-}
 
 const content: StrategyHooks = {
   ready(api) {
