@@ -167,6 +167,7 @@ import gameReadyAbout from '../../modules/own/game-ready/about.json'
 import betterExportCode from '../../modules/own/better-export/index.ts'
 import betterExportManifest from '../../modules/own/better-export/manifest.json'
 import betterExportAbout from '../../modules/own/better-export/about.json'
+import betterExportCss from '../../modules/own/better-export/better-export.css'
 import fasterPagesCode from '../../modules/own/faster-pages/index.ts'
 import fasterPagesManifest from '../../modules/own/faster-pages/manifest.json'
 import fasterPagesAbout from '../../modules/own/faster-pages/about.json'
@@ -253,7 +254,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
   { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: {} },
   { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: {} },
-  { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: {} },
+  { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: { 'better-export.css': betterExportCss } },
   { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },

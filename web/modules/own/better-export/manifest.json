@@ -1,24 +1,65 @@
 {
   "id": "better-export",
   "title": "Better export",
-  "description": "The export window remembers your picks and can leave out what a server does not need.",
+  "description": "The export window remembers the last picks and can leave out what a server does not need.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:instance|instance_get_content_items"
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_get_linked_modpack_content",
+    "plugin:instance|instance_get_pack_export_candidates"
   ],
   "strategies": [
     {
       "id": "content",
-      "usesIpc": false,
+      "usesIpc": true,
       "usesInternals": true,
+      "stylesheet": "better-export.css",
       "anchors": [
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.export-modal.header"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.export-modal.version-number-placeholder"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.export-modal.description-placeholder"
+        },
+        {
+          "kind": "text",
+          "value": "instance_export_mrpack"
+        },
+        {
+          "kind": "text",
+          "value": "includedOverrides"
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_pack_export_candidates"
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_content_items"
+        },
+        {
+          "kind": "text",
+          "value": "excludedPaths",
+          "chunk": "ExportModal"
+        },
+        {
+          "kind": "text",
+          "value": "defaultSelected",
+          "chunk": "ExportModal"
         }
       ]
     }
