@@ -166,17 +166,28 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
 
 type UpdateListener = (selections: Selection[]) => void
 
-const listeners = new WeakMap<ContentManager, Set<UpdateListener>>()
+const listeners = new WeakMap<ContentManager, { all: Set<UpdateListener>; undo(): void }>()
 
 export function onUpdates(manager: ContentManager, listener: UpdateListener): () => void {
   let known = listeners.get(manager)
   if (!known) {
     const all = new Set<UpdateListener>()
-    known = all
-    listeners.set(manager, all)
     const { applyUpdates, installVersion } = manager
+    const undo = () => {
+      if (applyUpdates) manager.applyUpdates = applyUpdates
+      if (installVersion) manager.installVersion = installVersion
+      listeners.delete(manager)
+    }
+    known = { all, undo }
+    listeners.set(manager, known)
     const tell = (selections: Selection[]) => {
-      for (const fn of all) fn(selections)
+      for (const fn of all) {
+        try {
+          fn(selections)
+        } catch (e) {
+          reportError(e)
+        }
+      }
     }
     if (applyUpdates) {
       manager.applyUpdates = (selections, ...rest) => {
@@ -191,8 +202,11 @@ export function onUpdates(manager: ContentManager, listener: UpdateListener): ()
       }
     }
   }
-  known.add(listener)
-  return () => known.delete(listener)
+  const { all, undo } = known
+  all.add(listener)
+  return () => {
+    if (all.delete(listener) && !all.size) undo()
+  }
 }
 
 const byId = (versions: Version[]) => new Map(versions.filter((version) => Array.isArray(version.game_versions) && Array.isArray(version.loaders)).map((version) => [version.id, version]))
@@ -207,10 +221,11 @@ export async function loadVersions({ publicApi }: ReadyApi, ids: Iterable<string
   for (const [id, { at }] of known) if (Date.now() - at > FRESH_MS) known.delete(id)
   const unknown = wanted.filter((id) => !known.has(id))
   if (unknown.length) {
+    const at = Date.now()
     const answer = publicApi.getMany<Version>('/v2/versions?include_changelog=false', unknown).then(byId)
-    for (const id of unknown) known.set(id, { at: Date.now(), version: answer.then((versions) => versions.get(id)) })
+    for (const id of unknown) known.set(id, { at, version: answer.then((versions) => versions.get(id)) })
     answer.catch(() => {
-      for (const id of unknown) known.delete(id)
+      for (const id of unknown) if (known.get(id)?.at === at) known.delete(id)
     })
   }
   const versions = await Promise.all(wanted.map((id) => known.get(id)?.version))

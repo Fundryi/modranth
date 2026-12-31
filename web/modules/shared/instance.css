@@ -68,7 +68,7 @@
 @media (prefers-reduced-motion:no-preference){.modranth-slot,.modranth-log-errors{transition:translate .2s cubic-bezier(.2,0,0,1)}.modranth-slot>button{transition:width .2s cubic-bezier(.2,0,0,1),padding .2s cubic-bezier(.2,0,0,1),background-color .15s}.modranth-slot>button>span{transition:opacity .15s}}
 .modranth-window-root{position:fixed;inset:0;z-index:var(--modranth-layer);display:flex;align-items:center;justify-content:center}
 .modranth-window-back{position:absolute;inset:0;background:linear-gradient(#1d302b85 0%,#0e151af2 100%);backdrop-filter:blur(5px)}
-.modrinth-parent__no-modal-blurs .modranth-window-back{backdrop-filter:none}
+.modranth-window-back.noblur{backdrop-filter:none}
 .modranth-window-grip{position:absolute;inset:0 0 auto;height:6.25rem}
 .modranth-window{position:relative;display:flex;flex-direction:column;width:min(44rem,100vw - 6rem);max-height:calc(100dvh - 6rem);overflow:hidden;border:1px solid var(--surface-5);border-radius:1.25rem;outline:0;background:var(--surface-3);box-shadow:4px 4px 26px 10px #00000014;color:var(--color-base)}
 .modranth-window.wide{width:min(64rem,100vw - 6rem)}

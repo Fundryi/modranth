@@ -31,7 +31,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, label, m
     const { borderRightWidth, paddingLeft } = getComputedStyle(button)
     const text = name.getBoundingClientRect()
     const inner = text.right - button.getBoundingClientRect().left - parseFloat(paddingLeft) + parseFloat(borderRightWidth)
-    const shift = parseFloat(slot.style.translate) || 0
+    const shift = isOpen() ? 0 : parseFloat(slot.style.translate) || 0
     const wide = Math.max(Math.ceil(inner + 2 * edge), slot.offsetWidth + Math.abs(shift))
     const more = wide - slot.offsetWidth
     if (more <= 2 * edge) return
@@ -44,13 +44,16 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, label, m
     const end = before instanceof HTMLElement && besides(before, first) ? before.offsetLeft + before.offsetWidth + GAP : start
     const toLeft = shift ? shift < 0 : slot.offsetLeft + slot.offsetWidth - wide >= start
     const room = toLeft ? first.offsetLeft - end : start + row.clientWidth - last.offsetLeft - last.offsetWidth
+    const left = slot.offsetLeft + (toLeft ? slot.offsetWidth - wide : 0)
+    const inside = Math.max(start - left, Math.min(0, start + row.clientWidth - left - wide))
     const push = Math.min(more, Math.max(0, room)) * (toLeft ? -1 : 1)
     slot.style.setProperty('--modranth-wide', `${wide}px`)
     slot.style.setProperty('--modranth-wide-edge', `${(wide - inner) / 2}px`)
     slot.style.justifyContent = toLeft ? '' : 'flex-start'
     for (const [i, mate] of line.entries()) {
       mate.classList.toggle(OPEN, mate === slot)
-      mate.style.translate = (toLeft ? i < at : i > at) ? `${push}px` : ''
+      const by = i === at ? inside : (toLeft ? i < at : i > at) ? push : 0
+      mate.style.translate = by ? `${by}px` : ''
     }
     moved = line
     window.clearInterval(check)
@@ -68,7 +71,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, label, m
     if (!isOpen() || !isWanted()) fold()
   }
   const open = () => {
-    if (!isOpen()) unfold()
+    if (!isOpen() && !mates().some((mate) => mate !== slot && mate.querySelector('[aria-expanded=true]'))) unfold()
   }
   const closeSoon = () => later(LEAVE_MS, foldUnlessWanted)
 
@@ -77,7 +80,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, label, m
     if (event.pointerType === 'touch') return
     later(mates().some((mate) => mate.classList.contains(OPEN)) ? WARM_MS : COLD_MS, open)
   })
-  button.addEventListener('pointerleave', closeSoon)
+  slot.addEventListener('pointerleave', closeSoon)
   button.addEventListener('focus', () => {
     if (button.matches(':focus-visible')) later(0, open)
     else if (isOpen()) closeSoon()
