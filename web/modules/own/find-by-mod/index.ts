@@ -10,7 +10,6 @@ import { strings } from './strings.ts'
 
 interface Instance {
   id: string
-  path: string
   name: string
   game_version: string
   last_played?: string | null
@@ -42,7 +41,7 @@ interface Spot extends KeyedPlace {
 }
 
 interface AppEvents {
-  on(type: 'instance', handler: (event: { instance_id: string }) => void): () => void
+  on(type: 'instance', handler: (event: { instance_id: string; event: string }) => void): () => void
 }
 
 const FILES = 'plugin:files|file_list'
@@ -62,6 +61,7 @@ const AT_ONCE = 2
 const SHOW_EVERY_MS = 600
 const READ_AGAIN_MS = 15000
 const NAMED = 8
+const NOT_CONTENT = /^(world|server|servers|screenshots)_/
 
 const report = { attached: false, reads: 0, searches: 0, lastError: null as string | null, lastRead: null as null | { instances: number; ms: number } }
 
@@ -97,6 +97,7 @@ const content: StrategyHooks = {
     const searched = new Set<string>()
     const none: Pick<Content, 'mods' | 'keyed'> = { mods: [], keyed: new Map() }
     const outdated = new Set<string>()
+    const latest = new Map<string, unknown>()
     let stopAsking = () => {}
     let page: Element | null = null
     let view: View | null = null
@@ -104,6 +105,7 @@ const content: StrategyHooks = {
     let query = ''
     let found = new Map<string, Found>()
     let progress: { done: number; all: number } | null = null
+    let late = 0
     let run = 0
     let stopTimer = () => {}
     let path = api.route().path
@@ -118,9 +120,9 @@ const content: StrategyHooks = {
     const relevant = (text: string) => [...projects.values()].filter(({ words, slug }) => rank(words, slug, text) >= 0)
     const match = (text: string): Map<string, Found> => {
       const hits = new Map<string, Found>()
-      if (!text) return hits
+      if (!view || !text) return hits
       const named = relevant(text)
-      for (const id of new Set([...contents.keys(), ...named.flatMap((project) => [...(installed.get(project.id) ?? [])])])) {
+      for (const { id } of view.tabInstances.value) {
         const { mods, keyed } = contents.get(id) ?? none
         const hit = findMods(mods, keyed, named, (project) => !!installed.get(project)?.has(id), text)
         if (hit) hits.set(id, hit)
@@ -138,9 +140,11 @@ const content: StrategyHooks = {
       await Promise.all(
         wanted.map(async ({ id }) => {
           outdated.delete(id)
+          const answer = api.appCommand<Array<{ id: string; installed: boolean }>>(INSTALLED, { projectId: id, projectType: 'mod', targets: [] })
+          latest.set(id, answer)
           try {
-            const all = await api.appCommand<Array<{ id: string; installed: boolean }>>(INSTALLED, { projectId: id, projectType: 'mod', targets: [] })
-            installed.set(id, new Set(all.flatMap((instance) => (instance.installed ? [instance.id] : []))))
+            const all = await answer
+            if (latest.get(id) === answer) installed.set(id, new Set(all.flatMap((instance) => (instance.installed ? [instance.id] : []))))
           } catch (e) {
             outdated.add(id)
             throw e
@@ -241,12 +245,12 @@ const content: StrategyHooks = {
       const at = performance.now()
       const all = waiting.length
       const stopNote = api.after(NOTE_MS, () => {
-        progress = { done: 0, all }
+        late = all
         note.refresh()
       })
       const isRead = await readAll(waiting)
       stopNote()
-      progress = null
+      late = 0
       const failed = isRead ? waiting.filter(({ id }) => contents.get(id)?.failed) : []
       for (const { id } of failed) contents.delete(id)
       if (!isWanted()) return
@@ -373,8 +377,13 @@ const content: StrategyHooks = {
       },
     })
 
-    const failures = () => (view && query && !isOnlyName(query, view.tabInstances.value) ? view.tabInstances.value.filter(({ id }) => contents.get(id)?.failed).length : 0)
-    const noteText = () => (progress ? strings.looking(progress) : failures() ? strings.unread({ count: failures() }) : '')
+    const noteText = () => {
+      if (progress) return strings.looking(progress)
+      if (!view || !isWanted()) return ''
+      if (late) return strings.looking({ done: 0, all: late })
+      const count = view.tabInstances.value.filter(({ id }) => contents.get(id)?.failed).length
+      return count ? strings.unread({ count }) : ''
+    }
     const note = api.island({
       id: 'find-by-mod-note',
       key: noteText,
@@ -406,8 +415,9 @@ const content: StrategyHooks = {
         attach(now)
       } else api.report('the search of the library cannot look for mods')
     }
-    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('instance', ({ instance_id }) => {
-      for (const id of installed.keys()) outdated.add(id)
+    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('instance', ({ instance_id, event }) => {
+      if (NOT_CONTENT.test(event)) return
+      for (const id of latest.keys()) outdated.add(id)
       const known = contents.get(instance_id)
       if (known) known.stale = true
       if (!query || progress) return

@@ -3,7 +3,6 @@ import { askProgram, type Told } from './jobs.ts'
 
 export interface Place {
   id: string
-  path: string
 }
 
 export interface FileNames {
@@ -21,19 +20,12 @@ const restsUntil = new WeakMap<ReadyApi, number>()
 
 export const canListNames = (api: ReadyApi): boolean => !!api.jobs && Date.now() >= (restsUntil.get(api) ?? 0)
 
-async function folderOfOne(api: ReadyApi, places: Place[]): Promise<string | null> {
-  for (const { id, path } of places) {
-    const folder = await api.appCommand<string>(FOLDER, { instanceId: id }).catch(() => '')
-    if (folder.split(/[\\/]/).at(-1) === path) return folder
-  }
-  return null
-}
-
 export async function listNames(api: ReadyApi, places: Place[], folders: string[]): Promise<Map<string, FileNames>> {
-  const one = await folderOfOne(api, places)
+  const paths = await Promise.all(places.map(({ id }) => api.appCommand<string>(FOLDER, { instanceId: id }).catch(() => '')))
+  const one = paths.find(Boolean)
   if (!one) return new Map()
   try {
-    const { instances } = await askProgram<Told & { instances?: FileNames[] }>(api, 'names', one, { instances: places.map(({ path }) => path), folders }, LONGEST_MS)
+    const { instances } = await askProgram<Told & { instances?: FileNames[] }>(api, 'names', one, { instances: paths, folders }, LONGEST_MS)
     if (!Array.isArray(instances) || instances.length !== places.length) throw new Error('the list of the file names is not readable')
     return new Map(places.map(({ id }, i) => [id, instances[i] as FileNames]))
   } catch (e) {

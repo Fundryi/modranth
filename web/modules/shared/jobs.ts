@@ -21,7 +21,7 @@ export async function follow<T extends Told>(api: ReadyApi, token: string, every
   const forget = api.onDispose(() => {
     isOff = true
   })
-  for (let silent = 0; silent < looks && performance.now() < end; silent++) {
+  for (let silent = 0; silent < looks; silent++) {
     const told = ((await api.jobs?.look(token)) ?? null) as T | null
     if (isOff) return new Promise(() => {})
     if (told?.over) {
@@ -35,6 +35,7 @@ export async function follow<T extends Told>(api: ReadyApi, token: string, every
       silent = 0
       if (told) onChange(told)
     }
+    if (performance.now() >= end) break
     await new Promise<void>((resolve) => void api.after(every, resolve))
   }
   forget()

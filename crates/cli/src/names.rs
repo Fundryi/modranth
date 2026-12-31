@@ -5,8 +5,6 @@ use std::thread;
 
 use serde_json::{Value, json};
 
-use crate::worlds::is_plain;
-
 const FOLDERS: [&str; 5] = [
     "mods",
     "resourcepacks",
@@ -24,23 +22,15 @@ struct Names {
     failed: bool,
 }
 
-pub fn names(one_instance: &Path, question: &Value) -> Option<Value> {
-    let root = one_instance.parent()?;
+pub fn names(_: &Path, question: &Value) -> Option<Value> {
     let instances = words(&question["instances"])?;
     let folders = words(&question["folders"])?;
     if !folders.iter().all(|folder| FOLDERS.contains(folder)) {
         return None;
     }
     let part = instances.len().div_ceil(READERS).max(1);
-    let read = |name: &&str| {
-        let names = if is_plain(name) {
-            in_instance(root, &root.join(name), &folders)
-        } else {
-            Names {
-                failed: true,
-                ..Names::default()
-            }
-        };
+    let read = |instance: &&str| {
+        let names = in_instance(Path::new(instance), &folders);
         json!({
             "files": names.files,
             "folders": names.folders,
@@ -66,14 +56,12 @@ fn words(list: &Value) -> Option<Vec<&str>> {
     list.as_array()?.iter().map(Value::as_str).collect()
 }
 
-fn in_instance(root: &Path, instance: &Path, folders: &[&str]) -> Names {
+fn in_instance(instance: &Path, folders: &[&str]) -> Names {
     let mut names = Names::default();
-    let instance = match inside(root, instance) {
-        Ok(Some(instance)) => instance,
-        _ => {
-            names.failed = true;
-            return names;
-        }
+    let is_there = instance.is_absolute() && instance.is_dir();
+    let Some(root) = instance.parent().filter(|_| is_there) else {
+        names.failed = true;
+        return names;
     };
     for folder in folders {
         let read = inside(root, &instance.join(folder))
