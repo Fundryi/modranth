@@ -21,7 +21,7 @@ Three rules hold everywhere:
 
 - **Fail closed.** When something in the app is not as expected, that part switches itself off and the app runs as shipped.
 - **Nothing stays in the background.** Our code runs in the app, in the installer, or for a moment beside the app to look for an update or to do a [job](#the-hook) for the page. With the MCP server there is one process more, `modranth mcp`: an AI program starts it, and it ends with that program.
-- **The app's data changes only after a click,** and only through the app itself: adding and removing projects of an instance, turning them on or off, their versions, unfreezing them, and marking an instance as a favorite. The MCP server goes further: it starts the game, makes and deletes instances, changes their content, settings, config files, scripts, server lists and worlds, the settings of the app, collections and skins, and switches accounts. It also does that through the app, but after a yes to a question in the app instead of a click, or without the question if the user always allows that kind of thing or skips all questions. What he set to Never is refused. Two things the app has no command for: a checked [zip](#zip-files) our program copies into the instance itself, and on Linux it rewrites the start line of a shortcut the app has just made. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
+- **The app's data changes only after a click,** and only through the app itself: the projects of an instance, settings files in it, its memory, Java and environment variables, its mark as a favorite, a copy of it, backups of worlds, and the zoom of the app. No module starts to write into an instance while its game runs. Two things go past the app, because it has no command for them: our program [brings a world back](#the-hook), always as a new one, and `java-help` writes the choice of the [graphics card](#the-hook) into the user's part of the Windows registry. The MCP server goes further: it starts the game, makes and deletes instances, changes their content, settings, config files, scripts, server lists and worlds, the settings of the app, collections and skins, and switches accounts. It also does that through the app, but after a yes to a question in the app instead of a click, or without the question if the user always allows that kind of thing or skips all questions. What he set to Never is refused. Here too the app lacks two commands: a checked [zip](#zip-files) our program copies into the instance itself, and on Linux it rewrites the start line of a shortcut the app has just made. Everything else stays untouched. Own settings are in the page's `localStorage`, under keys that start with `modranth:`.
 
 ## The hook
 
@@ -71,7 +71,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 **Cache.** The check reads the app's script files, so its result is stored in `modranth:anchors` for this app version and this version of `modranth.js`. Later starts register only the first strategy not known to fail, and read the files again only for an anchor that is not stored yet, for example of a feature that was off.
 
-**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`), or hold one back with `beforeCommand` until it has read something, at most 1.5 seconds. With `afterCommand` it learns the answer of a command of the app that worked. If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
+**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`), or hold one back with `beforeCommand` until it has read something, at most 1.5 seconds. With `answerLater` it answers one after a request of its own, at most 0.4 seconds later, or lets it pass. When two modules want the same command, it is held first and answered then. With `afterCommand` it learns the answer of a command of the app that worked. If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
 
 **Notice.** A card appears only when something needs the user, for example "Remove ads is off for this app version."
 
@@ -83,7 +83,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, an unfinished copy, what `make-faster`, `keep-settings` and `java-help` need to undo a change, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
 - **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program and puts back what an AI changed. `permissions.ts` beside it shows what an AI may do, one row per kind. Whether it is on is a file in our folder too.
 
@@ -101,7 +101,19 @@ web/modules/extras/<id>/   ported from modrinth-extras, listed in NOTICE
 
 A new module also needs its imports and one line in `web/loader/src/modules.ts`, and a place in the list `ORDER` there, which holds the groups of the page. Without a place it appears at the end of "Extras". The build checks the first three files.
 
-`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers for both are in `web/modules/shared`; the only state they share between modules is caches, the queue in `add.ts` and the entries in the filter menu of the content list in `filters.ts`. Several features extend that menu at once, and each takes only its own entries away again, in any order. Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
+`own` and `extras` never import from each other, so taking over something from modrinth-extras never touches our own modules. Helpers for both are in `web/modules/shared`. Most keep nothing. These hold something for several modules:
+
+| File | Shared |
+|---|---|
+| `add.ts` | The queue: one module at a time adds to an instance |
+| `crash-search.ts` | Whether the crash finder, or the search of an AI, has mods of an instance off. Ask it before you change mods, and change none while it does |
+| `filters.ts` | The entries in the filter menu of the content list. Several features extend it at once, and each takes only its own away again, in any order |
+| `places.ts` | The order of the buttons and cards above the content list. While the card of `crash-finder` or `crash-reason` is open, the ones after it are hidden (`instance.css`) |
+| `mod-files.ts` | What our program read in the mod files, until the list of mods changes |
+| `notes.ts` | The form of the user's notes, for `mod-notes` and `web/ai` |
+| `backups.ts` | How the app names the backups of worlds, for `world-backups` and `web/ai` |
+
+Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
 
 ### Manifest
 
@@ -114,7 +126,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `verifiedOn` | App versions the module was seen working on |
 | `options` | Settings of kind `toggle` (the default), `choice` or `colour`. All but `toggle` need an own `optionsView`, see `themes` |
 | `clientCalls`, `clientRequests` | Every request the module may make with the user's login |
-| `appCommands` | Every command to the app's Rust side the module may send, only of the kind `plugin:instance\|instance_...`. One more is allowed, `plugin:logs\|logs_get_live_log_buffer`: it returns the live log with the login data already replaced, so `copy-logs` never copies a live log from the page. `faster-pages` may also use the commands for the list of versions, and throw away the app's stored copy of that list and nothing else: `plugin:cache\|purge_cache_types:project_versions` |
+| `appCommands` | Every command to the app's Rust side the module may send. All of the kind `plugin:instance\|instance_...` are possible, others only when `MODULE_COMMANDS` in `web/build.ts` names them: for files and worlds of an instance, installing, loaders, Java, whether a game runs, and the list of versions. A name with a second colon allows one argument only: `plugin:cache\|purge_cache_types:project_versions` throws away the app's stored list of versions and nothing else. `plugin:logs\|logs_get_live_log_buffer` returns the live log with the login data already replaced, so `copy-logs` never copies a live log from the page |
 | `programJobs` | Every [job](#the-hook) the module may start, from `PROGRAM_JOBS` in `web/build.ts` |
 | `strategies` | One or more ways to do the job, best first |
 
@@ -145,7 +157,7 @@ The build collects all English texts in `web/locales/en-US.json` and packs the o
 
 By default only the files named in the app's `index.html` are searched. `chunk` names a file the app loads later, without its hash, for example `BrowsePage`. `os` limits an anchor to one system. `bundleOnly` marks a string that exists only in the built app, not in its source.
 
-Command names, text ids, component names, paths and readable class names survive a new build; hashes and shortened variable names do not. Give an anchor to everything whose absence would leave a wrong or partial result.
+Command names, text ids, component names, paths and readable class names survive a new build; hashes and shortened variable names do not. Give an anchor to everything whose absence would leave a wrong or partial result. `provide` sees only what the root of the app provides. An object of a single page, such as `InstancePageContext`, is not there at the start, and an anchor for it would always fail: check its fields when the page opens, show nothing if one is missing, and `report` it.
 
 ### Example
 
@@ -183,6 +195,8 @@ All functions are in `web/loader/src/api.ts`. For own elements use `island` (one
 
 **Styles around an own element.** When a rule must reach the parent or a neighbour of an own element, give the place `marks`: the loader puts these attributes on the elements you name in the same moment as the own element, and takes them away with it. Several own elements may put the same attribute on one element: it stays until the last of them is gone. Do not use `:has()` for it, above all not with an end that fits any element, such as `:has(>.modranth-note)>:first-child`. The browser then works through the whole page at every change, also on pages where the rule never applies, and narrowing the rule to a container does not help.
 
+**Buttons above the content list** come from `tool()` in `places.ts`. Where there is little room they show only the icon, and open with their name under the mouse or with the keyboard focus (`unfold.ts`): to the left, and the ones beside it move aside, so the line never wraps. So the hint says what the button does and does not repeat its name. Any other button that shows only an icon in a narrow window uses `unfolds()` too.
+
 **Clean-up.** Everything registered through the API is undone when the strategy ends. Whatever a module sets up without it, such as an event listener, it must remove in `onDispose`. Let go of the app's elements when the page changes: one kept element keeps the whole old page in memory.
 
 When the machine lacks something, call `unavailable(reason)`: the page shows it, without a warning. Use `report` for a fault, and `loadFailed` for a failed request; it stays silent when only the network or the server is down.
@@ -199,7 +213,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | An answer to a page of the app that has to be fetched first | `answerLater`: a promise with a function that gives the value, or with `null`, and then the app's own request goes out. It also goes out when the answer takes longer than 0.4 seconds, and the first one wins. The function is only called when the page takes our answer; the page gets the value itself, not a copy. `faster-pages` gives the project page the list of versions without the changelogs this way, and adds a changelog before the app shows it: the page of a version waits in `router.beforeEach`, the windows "Switch version" and "Choose version" wait for all of them. After a second they open anyway with the app's "Loading changelog...", and the text follows |
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
-| Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
+| Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts. Before a file is overwritten, keep what is on the disk, and read it again right before writing: if it has changed, write nothing |
 | Settings of the app | `appSetting` reads. `saveAppSetting` saves only the zoom, for `app-size`, in line behind the app's own changes, so that none gets lost. Never change the answer of `settings_get`: the app writes it back as a whole |
 | Links | `openExternal`, `https` only, in the system browser |
 | Storage | Own keys, through the API. `keep-settings` has a database of its own in the page, `modranth-settings`, for the files it keeps, because they can be too large for the keys; it removes them with the instance and as soon as the user has decided. `discover-memory` also reads the app's list of excluded filters, and never writes it |
@@ -222,6 +236,8 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 3. [Build the script and try it in the app](../CONTRIBUTING.md#change-a-feature).
 4. Remove the key `modranth:anchors` from `localStorage` in the developer tools and reload. Otherwise the stored result of the old check still counts, because the version of `modranth.js` is the same.
 5. When it works, add the app version to `verifiedOn`.
+
+**A new Minecraft** needs a look at tables of our own, no anchor finds them: `GAME` and `UNKNOWN_FROM` in `pack-order/formats.ts` (which resource packs fit) and the list in `make-faster/mods.ts`.
 
 `npm run build:test` also builds variants with broken anchors, to see that modules switch off cleanly.
 

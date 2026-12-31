@@ -68,12 +68,14 @@ Copy `web/dist/modranth.js` over the installed one and restart the app:
 
 `modranth repair` puts the released file back.
 
+Some features let the program do a part of the work (`programJobs` in their `manifest.json`). If you change that part, [build the program](#build-the-program) and install it.
+
 If a feature broke after an app update, [these steps](docs/DESIGN.md#fixing-a-module-after-an-app-update) lead to the cause.
 
 ## Add a feature
 
 1. Make a folder `web/modules/own/<id>/`. `web/modules/own/news` is a small one to start from.
-2. `manifest.json` says what the feature needs from the app, `about.json` what the Modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
+2. `manifest.json` says what the feature needs from the app and which commands it may send, `about.json` what the Modranth page says about it. `short` in there is the name in the list on the left, so keep it to two or three words.
 3. `index.ts` has the code.
 4. Add the imports and one line to `web/loader/src/modules.ts`, and the id to a group in the list `ORDER` in the same file.
 5. `preview.svg` shows the feature, with it and without it. Draw everything yourself. You can leave the picture for last: without it the page shows none.
@@ -175,5 +177,6 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
+- A feature that changes mods or files of an instance does nothing while the game runs or the crash finder searches, and never loses what was there before.
 - Nothing changes the app's data without a click, fakes an account state or stays running in the background. The MCP server needs a yes to its question in the app instead of a click, unless the user chose to skip the question. [Some actions](docs/DESIGN.md#what-is-refused-and-where) ask every time.
 - No files, logos or code of the Modrinth App in this repository.
