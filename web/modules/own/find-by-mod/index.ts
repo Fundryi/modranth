@@ -40,6 +40,11 @@ interface Spot extends KeyedPlace {
   found: Found
 }
 
+interface Version {
+  id: string
+  files: Array<{ filename: string; primary: boolean }>
+}
+
 interface AppEvents {
   on(type: 'instance', handler: (event: { instance_id: string; event: string }) => void): () => void
 }
@@ -153,6 +158,16 @@ const content: StrategyHooks = {
         }),
       )
     }
+    const learnFileNames = async (some: Project[]) => {
+      const unlike = some.filter(({ id, newest, keys }) => newest && [...(installed.get(id) ?? [])].some((instance) => !keys.some((key) => contents.get(instance)?.keyed.has(key))))
+      const versions = await api.publicApi.getMany<Version>('/v2/versions?include_changelog=false', unlike.map(({ newest }) => newest))
+      for (const project of unlike) {
+        const file = versions.find(({ id }) => id === project.newest)?.files.find(({ primary }) => primary)
+        const key = file && modOf(file.filename, '')?.key
+        if (key) project.keys.push(key)
+        project.newest = ''
+      }
+    }
     const ask = async () => {
       const text = asked()
       if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
@@ -166,8 +181,11 @@ const content: StrategyHooks = {
         if (searched.has(text)) return
         report.searches++
         const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
-        const fitting = hits.map(projectOf).filter((project) => rank(project) >= 0)
+        const fitting = hits.map((hit) => projects.get(hit.project_id) ?? projectOf(hit)).filter((project) => rank(project) >= 0)
         await findInstalled(fitting)
+        await learnFileNames(fitting).catch((e) => {
+          report.lastError = message(e)
+        })
         for (const project of fitting) projects.set(project.id, project)
         searched.add(text)
         show()

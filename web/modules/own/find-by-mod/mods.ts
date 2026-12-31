@@ -13,6 +13,7 @@ export interface Project {
   key: string
   slug: string
   keys: string[]
+  newest: string
   icon: string | null
 }
 
@@ -33,6 +34,7 @@ export interface Hit {
   slug: string
   title: string
   icon_url?: string | null
+  latest_version?: string | null
 }
 
 export type Rank = (one: { words: string; key: string; slug?: string }) => number
@@ -43,8 +45,6 @@ const NUMBER = /^\d+(\.\w+)+$/
 const EARLY = /^(alpha|beta|rc|pre)\b/i
 const FILE = /\.(jar|zip)(\.disabled)?$/i
 const NUMBERED = /^(mc|v)?\d+(\.|$)/i
-const SHORT_KEY = 4
-const SHORT_WORD = 3
 
 export const plain = (text: string): string => text.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
@@ -74,9 +74,9 @@ export function modOf(file: string, game: string): Mod | null {
   return { name, words: plain(name), key: joined(name), version: cut < 0 ? '' : shortVersion(parts.slice(cut), game), enabled: !/\.disabled$/i.test(file) }
 }
 
-export function projectOf({ project_id: id, slug, title, icon_url }: Hit): Project {
+export function projectOf({ project_id: id, slug, title, icon_url, latest_version }: Hit): Project {
   const keys = [slug, title.replace(/\([^)]*\)/g, ''), title].map(joined).filter(Boolean)
-  return { id, name: title, words: plain(title), key: joined(title), slug: joined(slug), keys: [...new Set(keys)], icon: icon_url ?? null }
+  return { id, name: title, words: plain(title), key: joined(title), slug: joined(slug), keys: [...new Set(keys)], newest: latest_version ?? '', icon: icon_url ?? null }
 }
 
 export function byKey(mods: Mod[]): Map<string, Mod> {
@@ -98,43 +98,26 @@ export function ranking(query: string): Rank {
   }
 }
 
-function nearest(mods: Mod[], { words, keys }: Project): Mod | undefined {
-  const title = words.split(' ')
-  let most = 0
-  let best: Mod[] = []
-  for (const mod of mods) {
-    const isPart = mod.key.length >= SHORT_WORD && mod.words.split(' ').every((word) => title.includes(word))
-    const letters = isPart ? mod.key.length : Math.max(...keys.map((key) => (key.startsWith(mod.key) || mod.key.startsWith(key) ? Math.min(key.length, mod.key.length) : 0)))
-    if (letters < (isPart ? SHORT_WORD : SHORT_KEY) || letters < most) continue
-    best = letters > most ? [mod] : [...best, mod]
-    most = letters
-  }
-  return best.length === 1 ? best[0] : undefined
-}
-
 export function findMods(mods: Mod[], keyed: Map<string, Mod>, projects: Project[], isInstalled: (project: string) => boolean, rank: Rank): Found | null {
   const found: Array<Shown & { place: number }> = []
   const named = new Set<Mod>()
   const show = (project: Project, mod?: Mod) => found.push({ name: project.name, icon: project.icon, version: mod?.version ?? '', enabled: mod?.enabled ?? true, place: rank(project) })
-  const take = (project: Project, mod: Mod | undefined, isSure = true): boolean => {
+  const takeFile = (project: Project): boolean => {
+    const mod = project.keys.map((key) => keyed.get(key)).find((one) => one && !named.has(one))
     if (!mod) return false
     named.add(mod)
-    show(project, isSure ? mod : undefined)
+    show(project, mod)
     return true
   }
-  const takeExact = (project: Project) => take(project, project.keys.map((key) => keyed.get(key)).find((mod) => mod && !named.has(mod)))
-  const withoutFile = projects
-    .filter(({ id }) => isInstalled(id))
-    .filter((project) => !takeExact(project))
-    .filter((project) => {
-      const left = mods.filter((mod) => !named.has(mod))
-      const mod = nearest(left, project)
-      return !take(project, mod, !mod?.enabled || left.every(({ enabled }) => enabled))
-    })
-  for (const project of projects) if (!isInstalled(project.id)) takeExact(project)
-  const others = mods.filter((mod) => rank(mod) >= 0 && !named.has(mod))
+  const withoutFile = projects.filter(({ id }) => isInstalled(id)).filter((project) => !takeFile(project))
+  for (const project of projects) if (!isInstalled(project.id)) takeFile(project)
+  const others = new Set(mods.filter((mod) => rank(mod) >= 0 && !named.has(mod)))
+  for (const project of withoutFile) {
+    show(project)
+    const own = [...others].find(({ key }) => project.keys.some((one) => one.includes(key) || key.includes(one)))
+    if (own) others.delete(own)
+  }
   for (const mod of others) found.push({ name: mod.name, icon: null, version: mod.version, enabled: mod.enabled, place: rank(mod) })
-  if (!others.length) for (const project of withoutFile) show(project)
   found.sort((a, b) => a.place - b.place || Number(b.enabled) - Number(a.enabled) || a.name.length - b.name.length || a.name.localeCompare(b.name))
   const [best] = found
   return best ? { best, all: found } : null
