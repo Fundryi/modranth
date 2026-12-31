@@ -381,6 +381,8 @@ async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: strin
     charset: 'utf8',
     legalComments: 'none',
     sourcemap: false,
+    minifyWhitespace: true,
+    minifySyntax: true,
     loader: { '.css': 'text' },
     define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: pictureTexts, MODRANTH_LANGUAGES: languageTexts },
     plugins: [manifests(flavor)],
@@ -389,7 +391,8 @@ async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: strin
   const file = result.outputFiles[0]
   if (!file) throw new Error('no output')
   const code = file.text.trim().replace(/;$/, '')
-  const source = `function (__modranthFacts) {\n${flavor === 'ask-stale' ? SEED_STALE_ASK : ''}${code}\n}\n`
+  const source = `function (__modranthFacts) {\n"use strict";\nvar BUNDLE_VERSION = "${version}";\n${flavor === 'ask-stale' ? SEED_STALE_ASK : ''}${code}\n}\n`
+  if (source.split('BUNDLE_VERSION = "')[1]?.split('"')[0] !== version) throw new Error(`${flavor}: the hook and the installer cannot read the version of the output`)
   for (const banned of ['sourceMappingURL', 'eval(', 'import(', 'new Function']) {
     if (source.includes(banned)) throw new Error(`${flavor}: output contains ${banned}`)
   }
