@@ -111,6 +111,7 @@ function start(app: ReadyApi): void {
     if (!lessMotion()) closing.parts[1]?.animate({ scale: ['1', '0.97'] }, { duration: 200, easing: 'ease-in-out' })
     stopLeaving = fadeAway(app, dialogElement, closing.parts, () => {
       dialogLeaving = false
+      dialogElement = null
       dialogIsland.refresh()
     })
   }
