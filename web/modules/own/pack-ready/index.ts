@@ -35,7 +35,7 @@ const WORLDS = 'saves'
 const PACKS = ['modrinth_modpack', 'server_project_modpack', 'imported_modpack']
 const UP: Shape[] = [['path', { d: 'M12 19V5M5 12l7-7 7 7' }]]
 
-const report = { lastError: null as string | null, copies: 0 }
+const report = { lastError: null as string | null }
 
 const createLine = (candidate: Candidate): Line => ({ candidate, name: candidate.name, state: { kind: 'looking' }, ...lineOf(candidate, candidate.item.enabled ? null : words.disabled) })
 
@@ -309,7 +309,6 @@ const content: StrategyHooks = {
         element.append(line)
       },
     })
-    report.copies = moves.count()
   },
   snapshot: () => ({ ...report }),
 }

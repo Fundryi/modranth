@@ -444,7 +444,6 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     begin: (source: Instance, target: string): Move =>
       start({ source: source.id, sourceName: source.name, sourcePlayed: null, icon: source.icon_path ?? null, from: source.game_version, target, id: '', name: copyName(source.name, source.game_version, target), working: '', isCopied: false, isTorn: false, frozen: [], added: [] }),
     goOn: (saved: Saved): Move => start(saved),
-    count: () => kept.length,
     leave(move: Move): void {
       if (move.now.kind === 'running') return
       const at = moves.indexOf(move)

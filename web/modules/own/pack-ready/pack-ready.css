@@ -9,10 +9,9 @@
 .modranth-ready-list>.modranth-entry{display:grid;grid-template-columns:1.75rem minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 14.5rem}
 .modranth-ready-name{display:flex;align-items:center;gap:.5rem;min-width:0}
 .modranth-ready-empty{padding:1.5rem}
-.modranth-ready-note{line-height:1.5}
+.modranth-ready-note{line-height:1.5;overflow-wrap:anywhere}
 .modranth-ready-head [hidden],.modranth-ready-list[hidden],.modranth-ready-empty[hidden]{display:none}
 .modranth-ready-head:last-child{border-bottom:0}
-.modranth-ready-note{min-width:0;overflow-wrap:anywhere}
 .modranth-ready-copy{font-size:1.125rem;line-height:1.5rem}
 .modranth-line>.modranth-ready-picture{width:3rem;height:3rem;border-radius:.75rem}
 .modranth-ready-picture>svg{width:1.5rem;height:1.5rem}
