@@ -3,6 +3,8 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use hook_core::guard;
+
 use crate::ffi::{Api, INJECT_AT_DOCUMENT_START, INJECT_TOP_FRAME};
 use crate::{ai, auto_update, log, version};
 
@@ -28,7 +30,10 @@ pub unsafe fn before_load(
     };
     log::step(&match result {
         Ok(detail) => format!("{entry} target=app {detail}"),
-        Err(reason) => format!("{entry} skipped: {reason}"),
+        Err(reason) => {
+            guard::no_page();
+            format!("{entry} skipped: {reason}")
+        }
     });
     unsafe { *libc::__errno_location() = errno };
 }
@@ -56,6 +61,9 @@ unsafe fn register(
         let source = source().ok_or("bundle missing")?;
         let auto_update = auto_update::listen(&api, &webkit, view, manager);
         let ai = ai::listen(&api, &webkit, view, manager);
+        if ai.is_none() {
+            guard::no_page();
+        }
         let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
         let script = (api.script_new)(
             source.as_ptr(),

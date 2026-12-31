@@ -2,6 +2,7 @@ use std::ffi::c_void;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
+use hook_core::guard;
 use windows_sys::Win32::Foundation::{E_FAIL, S_OK};
 use windows_sys::Win32::System::LibraryLoader::{
     FindResourceW, GetModuleFileNameW, GetModuleHandleW, LoadResource, LockResource, SizeofResource,
@@ -117,6 +118,7 @@ unsafe extern "system" fn hook_create_env_internal(
             return orig(check_edge, runtime_type, user_data_folder, options, handler);
         }
         if script().is_none() {
+            guard::no_page();
             log::step("skipped: bundle missing");
             return orig(check_edge, runtime_type, user_data_folder, options, handler);
         }
@@ -139,6 +141,9 @@ unsafe extern "system" fn env_completed_invoke(
         let env10 = (hr >= 0 && !env.is_null())
             .then(|| com::query_interface(env, &com::IID_ENVIRONMENT10))
             .flatten();
+        if env10.is_none() {
+            guard::no_page();
+        }
         if let Some(env10) = env10 {
             let slot3 = com::patch_slot(
                 env,
@@ -299,6 +304,9 @@ unsafe extern "system" fn controller_completed_invoke(
         } else {
             "skipped: no controller".to_owned()
         };
+        if detail.contains("skipped") {
+            guard::no_page();
+        }
         log::step(&format!(
             "ctrl_ready hr={:#010x} ctrl={controller:p} {detail}",
             hr as u32
@@ -344,8 +352,9 @@ fn load_source() -> Option<String> {
 }
 
 fn load_script() -> Option<Vec<u16>> {
-    let source = source()?;
     let folder = log::folder()?;
+    guard::begin(Some(&folder));
+    let source = source()?;
     let app_version = app_version();
     let facts = hook_core::facts_json(
         env!("CARGO_PKG_VERSION"),

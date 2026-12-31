@@ -57,6 +57,7 @@ unsafe extern "system" fn message_received(
         {
             return S_OK;
         }
+        hook_core::guard::heard(&json);
         if let Some(from_page) = hook_core::from_page(&json) {
             door::heard(webview, from_page);
         } else if let Some(job) = hook_core::job_from_page(&json) {

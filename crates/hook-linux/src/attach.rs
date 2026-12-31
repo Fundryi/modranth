@@ -2,8 +2,6 @@ use std::ffi::{OsStr, c_char, c_int};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use hook_core::Outcome;
-
 use crate::{auto_update, log};
 
 const SYSTEM_APP: &str = "/usr/bin/ModrinthApp";
@@ -35,7 +33,7 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
         Package::AppImage => ("appimage", "kept for relaunch"),
     };
     log::step(&format!("package={name} preload={preload}"));
-    if outcome == Outcome::Loaded {
+    if outcome.looks_for_updates() {
         auto_update::begin();
     }
 }

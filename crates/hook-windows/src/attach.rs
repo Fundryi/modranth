@@ -1,6 +1,6 @@
 use std::mem::{size_of, zeroed};
 
-use hook_core::Outcome;
+use hook_core::{Outcome, guard};
 use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
@@ -16,10 +16,8 @@ const SYNCHRONIZE: u32 = 0x0010_0000;
 pub fn on_process_attach() {
     let command_line = hook::wide_to_string(unsafe { GetCommandLineW() });
     let folder = log::folder();
-    let outcome = hook_core::decide(
-        &command_line,
-        hook_core::safe_start_requested(folder.as_deref()),
-    );
+    let is_helper = hook_core::is_helper(&command_line);
+    let outcome = hook_core::decide(is_helper, folder.as_deref());
 
     let iat_result = (outcome == Outcome::Loaded).then(|| unsafe {
         iat::hook_exe_import(
@@ -63,9 +61,12 @@ pub fn on_process_attach() {
                 patch.slots, patch.original
             ));
         }
-        Some(Err(reason)) => log::step(&format!("iat_hook failed reason={reason}")),
+        Some(Err(reason)) => {
+            guard::no_page();
+            log::step(&format!("iat_hook failed reason={reason}"));
+        }
     }
-    if outcome == Outcome::Loaded {
+    if outcome.looks_for_updates() {
         auto_update::begin();
     }
 }

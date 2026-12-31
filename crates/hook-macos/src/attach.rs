@@ -1,6 +1,6 @@
 use std::ffi::{c_char, c_int};
 
-use hook_core::Outcome;
+use hook_core::{Outcome, guard};
 
 use crate::{auto_update, hook, log, replaced};
 
@@ -27,11 +27,13 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
     };
 
     replaced::watch(exe);
-    if outcome != Outcome::Loaded {
-        return;
-    }
-    if let Err(reason) = hook::install() {
+    if outcome == Outcome::Loaded
+        && let Err(reason) = hook::install()
+    {
+        guard::no_page();
         log::step(&format!("hook failed: {reason}"));
     }
-    auto_update::begin();
+    if outcome.looks_for_updates() {
+        auto_update::begin();
+    }
 }

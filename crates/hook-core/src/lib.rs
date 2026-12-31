@@ -1,4 +1,5 @@
 mod door;
+pub mod guard;
 mod jobs;
 #[cfg(unix)]
 mod unix;
@@ -66,6 +67,8 @@ impl Preset {
 pub enum SkipReason {
     Helper,
     SafeStart,
+    Paused,
+    PausedAndStill,
 }
 
 impl fmt::Display for SkipReason {
@@ -73,6 +76,8 @@ impl fmt::Display for SkipReason {
         f.write_str(match self {
             SkipReason::Helper => "helper",
             SkipReason::SafeStart => "safe start",
+            SkipReason::Paused => "paused",
+            SkipReason::PausedAndStill => "paused, without a look for an update",
         })
     }
 }
@@ -81,6 +86,12 @@ impl fmt::Display for SkipReason {
 pub enum Outcome {
     Loaded,
     Skipped(SkipReason),
+}
+
+impl Outcome {
+    pub fn looks_for_updates(self) -> bool {
+        matches!(self, Self::Loaded | Self::Skipped(SkipReason::Paused))
+    }
 }
 
 impl fmt::Display for Outcome {
@@ -92,24 +103,24 @@ impl fmt::Display for Outcome {
     }
 }
 
-fn is_helper(command_line: &str) -> bool {
+pub fn is_helper(command_line: &str) -> bool {
     command_line
         .split_whitespace()
         .any(|token| token.trim_matches('"') == HELPER_ARG)
 }
 
-pub fn safe_start_requested(folder: Option<&Path>) -> bool {
+fn safe_start_requested(folder: Option<&Path>) -> bool {
     std::env::var(SAFE_START_ENV).is_ok_and(|v| v.trim() == "1")
         || folder.is_some_and(|f| f.join(SAFE_START_FILE).exists())
 }
 
-pub fn decide(command_line: &str, safe_start: bool) -> Outcome {
-    if is_helper(command_line) {
+pub fn decide(is_helper: bool, folder: Option<&Path>) -> Outcome {
+    if is_helper {
         Outcome::Skipped(SkipReason::Helper)
-    } else if safe_start {
+    } else if safe_start_requested(folder) {
         Outcome::Skipped(SkipReason::SafeStart)
     } else {
-        Outcome::Loaded
+        guard::begin(folder).map_or(Outcome::Loaded, Outcome::Skipped)
     }
 }
 
@@ -159,11 +170,20 @@ pub fn self_update_later<W: FnOnce()>(
     let _ = thread::Builder::new().spawn(move || {
         let folder = folder.as_ref();
         thread::sleep(SELF_UPDATE_DELAY);
-        load_script();
+        let is_paused = guard::is_paused(folder);
+        if !is_paused {
+            load_script();
+        }
         if !self_update_is_due(folder) {
             return;
         }
-        match start(&folder.join(PROGRAM_FILE)) {
+        let begin = || start(&folder.join(PROGRAM_FILE));
+        let started = if is_paused {
+            guard::search(folder, begin)
+        } else {
+            begin()
+        };
+        match started {
             Ok(wait) => {
                 log_step(Some(folder), library, "self_update started");
                 wait();
@@ -253,6 +273,10 @@ pub fn facts_json(
             on_or_off(on),
             json_string(&program.to_string_lossy())
         ));
+    }
+    let bad_starts = guard::bad_starts();
+    if bad_starts > 0 {
+        facts.push_str(&format!(",\"badStarts\":{bad_starts}"));
     }
     facts.push('}');
     facts

@@ -4,6 +4,8 @@ use std::ptr::NonNull;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
+use hook_core::guard;
+
 use crate::objc::{self, LoadRequestFn, Object, Selector};
 use crate::{ai, auto_update, log};
 
@@ -30,7 +32,10 @@ unsafe extern "C" fn load_request(
     if hook_core::is_active() {
         log::step(&match unsafe { register(view, request) } {
             Ok(()) => "load_request target=app script_registered webkit=\"system\"".to_owned(),
-            Err(reason) => format!("load_request skipped: {reason}"),
+            Err(reason) => {
+                guard::no_page();
+                format!("load_request skipped: {reason}")
+            }
         });
     }
     let Some(original) = NonNull::new(ORIGINAL.load(Ordering::Acquire)) else {
@@ -61,8 +66,11 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
         if !objc::mark_once(manager, &MARKER) {
             return Err("already registered");
         }
-        let source = with_facts(source, auto_update::listen(manager), ai::listen(manager))
-            .ok_or("bundle unusable")?;
+        let (auto_update, ai) = (auto_update::listen(manager), ai::listen(manager));
+        if ai.is_none() {
+            guard::no_page();
+        }
+        let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
         let script = objc::user_script(source).ok_or("no user script")?;
         objc::run(manager, c"addUserScript:", script);
         objc::release(script);

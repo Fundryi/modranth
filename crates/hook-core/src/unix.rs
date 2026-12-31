@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use crate::{
     AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, JOB_COMMAND, Keys, Outcome, PROGRAM_FILE, Place,
-    SELF_UPDATE_COMMAND, SkipReason, auto_update_answer, door_file, from_page, heard, heard_job,
+    SELF_UPDATE_COMMAND, auto_update_answer, decide, door_file, from_page, guard, heard, heard_job,
     is_for_hook, job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
-    safe_start_requested, serve, set_auto_update, start_in_spite_of_an_update,
+    serve, set_auto_update, start_in_spite_of_an_update,
 };
 
 const SOCKET_FILE: &str = "socket";
@@ -30,6 +30,7 @@ static DOOR: Mutex<Option<Door>> = Mutex::new(None);
 
 unsafe extern "C" {
     fn recv(socket: c_int, buffer: *mut c_void, length: usize, flags: c_int) -> isize;
+    fn atexit(run: extern "C" fn()) -> c_int;
 }
 
 struct Door {
@@ -100,6 +101,12 @@ pub fn is_active() -> bool {
     ACTIVE_PID.load(Ordering::Acquire) == std::process::id()
 }
 
+extern "C" fn at_end() {
+    if is_active() {
+        guard::at_end();
+    }
+}
+
 #[allow(clippy::missing_safety_doc)]
 pub unsafe fn start_in_app(
     folder: fn() -> Option<&'static Path>,
@@ -117,12 +124,11 @@ pub unsafe fn start_in_app(
         return None;
     }
     let folder = folder();
-    let outcome = if safe_start_requested(folder) {
-        Outcome::Skipped(SkipReason::SafeStart)
-    } else {
+    let outcome = decide(false, folder);
+    if outcome == Outcome::Loaded {
         ACTIVE_PID.store(std::process::id(), Ordering::Release);
-        Outcome::Loaded
-    };
+        unsafe { atexit(at_end) };
+    }
     log_start(
         folder,
         library,
@@ -135,6 +141,7 @@ pub unsafe fn start_in_app(
 }
 
 pub fn read_script(folder: Option<&Path>, library: &str, version: &str) -> Option<String> {
+    guard::begin(folder);
     let source = std::fs::read(folder?.join(BUNDLE_FILE)).ok()?;
     let source = String::from_utf8(source).ok()?;
     if !is_for_hook(&source, version) {
@@ -207,6 +214,7 @@ fn start(
 }
 
 pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&str)) {
+    guard::heard(message);
     if let Some(job) = job_from_page(message) {
         let (home, library) = (folder.to_owned(), library.to_owned());
         let start = move |question: &Path| begin_job(&home, &library, question);
