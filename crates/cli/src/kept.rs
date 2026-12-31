@@ -21,7 +21,6 @@ const PAUSE: Duration = Duration::from_millis(5);
 const PAUSES_PER_LOOK_AT_THE_APP: u32 = 400;
 const PAUSES_FOR_A_START: u32 = 200;
 const MOST_TOLD: usize = 7 * 1024 * 1024;
-const LEFT_FOR_UNDO: usize = 2 * 1024 * 1024;
 const ENDINGS: &str =
     "json json5 jsonc toml cfg properties txt ini conf config yaml yml hjson snbt xml options";
 const NO_SETTINGS: &str = "mods resourcepacks datapacks saves scripts logs crash-reports backups";
@@ -165,7 +164,7 @@ fn look(root: &Path, place: &Path, question: &Value) -> io::Result<Value> {
             now.insert(path.to_owned(), there);
         }
     }
-    let mut room = room.saturating_sub(LEFT_FOR_UNDO);
+    let mut room = room.saturating_sub(size(&state));
     let mut copies = Map::new();
     for (name, pack) in question["copies"].as_object().into_iter().flatten() {
         let copy = plain(name).and_then(|name| read(&place.join(name).with_extension("json")));
@@ -190,7 +189,9 @@ fn look(root: &Path, place: &Path, question: &Value) -> io::Result<Value> {
                 continue;
             }
             let file = json!({"path": path, "mine": mine, "old": old});
-            if let Some(left) = room.checked_sub(size(&file) + size(&json!({path: there}))) {
+            let when_taken_back = size(mine);
+            let needs = size(&file) + size(&json!({path: there})) + when_taken_back;
+            if let Some(left) = room.checked_sub(needs) {
                 room = left;
                 files.push(file);
                 now.extend(there.map(|there| (path.clone(), there)));
