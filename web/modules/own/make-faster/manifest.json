@@ -1,7 +1,7 @@
 {
   "id": "make-faster",
   "title": "Make this instance faster",
-  "description": "Adds the speed mods that fit, and takes them back with one click.",
+  "description": "Adds the speed mods that fit. One click undoes it.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [

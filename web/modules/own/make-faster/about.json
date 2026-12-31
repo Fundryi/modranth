@@ -1,6 +1,6 @@
 {
   "short": "Make it faster",
-  "what": "Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the heaviest video settings of Minecraft. One click takes all of it back.",
+  "what": "Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the heaviest video settings of Minecraft. One click undoes all of it.",
   "where": "Above the mod list of an instance, behind the button “Make it faster”",
   "network": "The speed mods, their versions and what your mods need, from Modrinth, when you open the window.",
   "login": false,

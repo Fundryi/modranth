@@ -10,7 +10,7 @@ What changed for people who use Modranth, newest version first.
 - **Why did it crash?** After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has a button for the next step. When it is not sure, it says so. You need no AI for it.
 - **A copy on a newer Minecraft.** "Ready for a newer Minecraft?" now also makes the move: one click copies the instance and moves the mods that are ready. The others are turned off in the copy. Your instance stays as it is.
 - **Keep your settings when a modpack updates.** An update of a modpack puts its settings files over yours. Now you see which of yours were replaced, compare them, and take back the ones you want.
-- **Make an instance faster.** See which speed mods fit your version and add them together. Safe ones are ticked, risky ones say why they are not. It can also lower the render distance and turn off the shadows under mobs, but not on Minecraft 26.4 yet. One click takes it all back.
+- **Make an instance faster.** See which speed mods fit your version and add them together. Safe ones are ticked, risky ones say why they are not. It can also lower the render distance and turn off the shadows under mobs, but not on Minecraft 26.4 yet. One click undoes all of it.
 - **Several at once.** Tick several projects in Discover and install all of them with one click.
 - **What is in this modpack.** A new tab shows every mod, resource pack and shader before you install a modpack. Before you switch its version, you see what is new, what is gone and what changes.
 - **Find instances by mod.** Type the name of a mod into the search of your library and see every instance that has it.

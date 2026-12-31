@@ -225,7 +225,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | Feature | What it does |
 |---|---|
 | **Why did it crash?** | After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has a button for the next step. When it is not sure, it says so |
-| **Make this instance faster** | Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the render distance and turn off the shadows under mobs, but not yet on Minecraft 26.4. One click takes all of it back |
+| **Make this instance faster** | Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the render distance and turn off the shadows under mobs, but not yet on Minecraft 26.4. One click undoes all of it |
 | **Java and memory help** | Says when an instance has too little or too much memory, or a Java that Minecraft does not start with, and changes it with one click. If your PC has two graphics cards, a switch lets the game use the strong one, on Windows and Linux |
 | **Pack order and shader** | Put your resource packs in order and pick the shader before the game starts. The shader needs Iris, Oculus or OptiFine |
 | **Tell me when the game is ready** | Shows how long the game still loads and tells you when the main menu is there. The time comes from earlier starts, so the first one has none. For Minecraft 1.16 and newer |
@@ -316,7 +316,7 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Find the mod that crashes** turns mods off and on again while you search, and at the end you put everything back.
 - **Turn off and remove in Discover** turns off or removes that one project.
 - **Compare two instances**, **Add a whole collection** and **Several at once** add the projects you choose and what they need.
-- **Make this instance faster** adds the speed mods you tick and what they need, and changes the render distance and the shadows under mobs in the settings of the game. "Take it back" removes only what it added. Settings files these mods made stay.
+- **Make this instance faster** adds the speed mods you tick and what they need, and changes the render distance and the shadows under mobs in the settings of the game. "Undo" removes only what it added. Settings files these mods made stay.
 - **Java and memory help** changes the memory or the Java of that one instance, and lets the app install a Java it does not have. On Linux the choice of the graphics card is an environment variable of the instance.
 - **Pack order and shader** changes the list of resource packs in `options.txt` and the shader in the settings of Iris, Oculus or OptiFine, nothing else in these files. If instances share their packs, the app gives the new order to all of them.
 - **Keep your settings at a modpack update** writes the settings files back that you pick. You can undo that.

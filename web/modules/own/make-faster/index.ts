@@ -305,7 +305,6 @@ const content: StrategyHooks = {
           back.disabled = !idle || !!mine.reason
           again.hidden = !offline || !idle || !!mine.reason
           close.textContent = add.hidden ? words.close : words.cancel
-          close.classList.toggle('main', add.hidden)
           const text = mine.reason || said || (offline ? strings.offline : phase === 'looking' || (add.hidden && back.hidden) ? '' : keptText())
           if (note.textContent !== text) note.textContent = text
         },
