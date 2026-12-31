@@ -3,12 +3,13 @@ import type { Item, Target, Version } from '../../shared/content.ts'
 import { clashes, otherPin, type Need, type Needs } from '../../shared/needs.ts'
 import { SPEED_MODS, type SpeedMod } from './mods.ts'
 
-export type Listed = Item & { embedded_metadata?: { name?: string | null } | null }
+export type Listed = Item & { size?: number; embedded_metadata?: { name?: string | null } | null }
 
 export interface Offer {
   mod: SpeedMod
   version: Version
   helper: Version | null
+  helperOff: string | null
   safe: boolean
 }
 
@@ -53,7 +54,7 @@ export function lookAt(mods: Listed[], { loader, gameVersion }: Target): Install
 const needsOf = (version: Version): Need[] => (version.dependencies ?? []).flatMap((need) => (need.project_id ? [{ project: need.project_id, type: need.dependency_type, version: need.version_id ?? null }] : []))
 
 export const pinsOf = (needs: Needs, fits: Map<string, Version>): Map<string, string> => {
-  const all = [...needs.needs.values()].flat()
+  const all = needs.items.flatMap((item) => (item.enabled ? (needs.needs.get(item.version?.id ?? '') ?? []) : []))
   return new Map([...fits.values()].flatMap(({ id, project_id }) => {
     const pin = otherPin(all, project_id, id)
     return pin ? [[project_id, pin] as const] : []
@@ -67,32 +68,36 @@ export function offersFor({ wanted, against }: Installed, needs: Needs, fits: Ma
   for (const mod of wanted) {
     const version = fits.get(mod.project)
     if (!version || offers.some((offer) => offer.mod.clashes.some((name) => mod.names.includes(name)) || mod.clashes.some((name) => offer.mod.names.includes(name)))) continue
-    const own = needsOf(version)
-    const other = running.find((item) => clashes(needs.needs.get(item.version?.id ?? '') ?? [], mod.project, version.id) || clashes(own, item.project?.id ?? '', item.version?.id))
+    const { helper } = mod
+    const hasHelper = helper && isBefore(gameVersion, helper.before)
+    const there = hasHelper ? needs.items.filter((item) => item.project?.id === helper.project) : []
+    const extra = (hasHelper && !there.length && fits.get(helper.project)) || null
+    const other = running.find((item) => [version, ...(extra ? [extra] : [])].some((one) => clashes(needs.needs.get(item.version?.id ?? '') ?? [], one.project_id, one.id) || clashes(needsOf(one), item.project?.id ?? '', item.version?.id)))
     const reason = against.get(mod) ?? (other && titleOf(other))
     if (reason) {
       leftOut.set(reason, [...(leftOut.get(reason) ?? []), mod])
       continue
     }
-    const { helper } = mod
+    const off = there.some((item) => item.enabled) ? undefined : there[0]
     offers.push({
       mod,
       version,
-      helper: (helper && isBefore(gameVersion, helper.before) && !needs.items.some((item) => item.project?.id === helper.project) && fits.get(helper.project)) || null,
-      safe: mod.safe && version.version_type === 'release' && version.loaders.includes(loader),
+      helper: extra,
+      helperOff: off ? titleOf(off) : null,
+      safe: mod.safe && !off && version.version_type === 'release' && version.loaders.includes(loader),
     })
   }
   return { offers, leftOut }
 }
 
-export function neededStill(needs: Needs, ours: Listed[]): Map<Listed, Listed[]> {
+export function neededStill(needs: Needs, ours: Listed[], byFile = new Map<Listed, Listed[]>()): Map<Listed, Listed[]> {
   const stays = new Map<Listed, Listed[]>()
   const outside = needs.items.filter((item) => !ours.includes(item))
   for (let again = true; again; ) {
     again = false
     for (const item of ours) {
       if (stays.has(item)) continue
-      const users = [...outside, ...stays.keys()].filter((other) => (needs.needs.get(other.version?.id ?? '') ?? []).some((need) => need.type === 'required' && needs.has(item, need.project)))
+      const users = [...outside, ...stays.keys()].filter((other) => byFile.get(item)?.includes(other) || (needs.needs.get(other.version?.id ?? '') ?? []).some((need) => need.type === 'required' && needs.has(item, need.project)))
       if (!users.length) continue
       stays.set(item, users)
       again = true

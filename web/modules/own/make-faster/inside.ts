@@ -2,6 +2,7 @@ export interface Inside {
   id: string
   version: string
   loader: Range[]
+  needs: string[]
   breaks: Record<string, Range[]>
 }
 
@@ -16,6 +17,7 @@ interface FabricMod {
 
 const LISTS = ['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'META-INF/MANIFEST.MF']
 const LOADERS = ['fabricloader', 'neoforge', 'forge']
+const GAME = [...LOADERS, 'minecraft', 'java']
 const NUMBERS = /\d+(?:\.\d+)*/
 
 async function inflate(data: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -28,7 +30,7 @@ async function readLists(bytes: Uint8Array<ArrayBuffer>): Promise<Map<string, st
   const found = new Map<string, string>()
   let end = bytes.length - 22
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--
-  if (end < 0) return found
+  if (end < 0) throw new Error('not a zip file')
   let at = view.getUint32(end + 16, true)
   for (let left = view.getUint16(end + 10, true); left > 0 && view.getUint32(at, true) === 0x02014b50; left--) {
     const [method, size, nameLength] = [view.getUint16(at + 10, true), view.getUint32(at + 20, true), view.getUint16(at + 28, true)]
@@ -52,23 +54,26 @@ export function readFabric(text: string): Inside {
     id: mod.id ?? '',
     version: mod.version ?? '',
     loader: rangesOf(mod.depends?.fabricloader),
+    needs: Object.keys(mod.depends ?? {}).filter((id) => !GAME.includes(id)),
     breaks: Object.fromEntries(Object.entries(mod.breaks ?? {}).map(([id, value]) => [id, rangesOf(value)])),
   }
 }
 
 export function readToml(text: string, jarVersion = ''): Inside {
-  const tables = text.split(/^[ \t]*\[\[/m).slice(1).map((part) => {
-    const name = part.slice(0, part.indexOf(']]')).trim()
+  const tables = text.split(/^[ \t]*(?=\[)/m).filter((part) => part.startsWith('[[')).map((part) => {
+    const name = part.slice(2, part.indexOf(']]')).trim()
     const values = [...part.matchAll(/^[ \t]*(\w+)[ \t]*=[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|(\w+))/gm)].map(([, key, double, single, bare]) => [key ?? '', double ?? single ?? bare ?? ''])
     return { name, values: Object.fromEntries(values) as Record<string, string | undefined> }
   })
   const own = tables.find(({ name }) => name === 'mods')?.values
   const needs = tables.filter(({ name }) => name.startsWith('dependencies')).map(({ values }) => values)
   const stated = own?.version ?? ''
+  const isRequired = ({ mandatory, type }: Record<string, string | undefined>) => mandatory !== 'false' && (type ?? 'required') === 'required'
   return {
     id: own?.modId ?? '',
     version: stated.includes('${') ? jarVersion : stated,
-    loader: needs.flatMap(({ modId, versionRange, mandatory, type }) => (LOADERS.includes(modId ?? '') && versionRange && mandatory !== 'false' && (type ?? 'required') === 'required' ? [versionRange] : [])),
+    loader: needs.filter(isRequired).flatMap(({ modId, versionRange }) => (LOADERS.includes(modId ?? '') && versionRange ? [versionRange] : [])),
+    needs: needs.filter(isRequired).flatMap(({ modId }) => (modId && !GAME.includes(modId) ? [modId] : [])),
     breaks: Object.fromEntries(needs.flatMap(({ modId, versionRange, type }) => (modId && type === 'incompatible' ? [[modId, [versionRange || '*']]] : []))),
   }
 }
@@ -84,11 +89,12 @@ export async function readMod(bytes: Uint8Array<ArrayBuffer>, loader: string): P
 function compare(a: string, b: string): number {
   const split = (version: string) => {
     const [numbers = '', ...rest] = version.replace(/\+.*$/, '').split('-')
-    return { numbers: numbers.split('.').map(Number), early: rest.join('-') }
+    const parts = numbers.split('.').map((part) => /^(\d*)(.*)$/.exec(part) ?? [])
+    return { numbers: parts.map((part) => Number(part[1])), letters: parts.map((part) => part[2] ?? ''), early: rest.join('-') }
   }
   const [one, other] = [split(a), split(b)]
   for (let i = 0; i < Math.max(one.numbers.length, other.numbers.length); i++) {
-    const difference = (one.numbers[i] ?? 0) - (other.numbers[i] ?? 0)
+    const difference = (one.numbers[i] ?? 0) - (other.numbers[i] ?? 0) || (one.letters[i] ?? '').localeCompare(other.letters[i] ?? '', 'en')
     if (difference) return difference
   }
   if (one.early === other.early) return 0

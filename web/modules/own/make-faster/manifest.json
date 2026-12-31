@@ -15,7 +15,8 @@
     "plugin:instance|instance_get_local_game_options_config",
     "plugin:instance|instance_install_project_with_dependencies",
     "plugin:instance|instance_remove_project",
-    "plugin:instance|instance_save_local_game_option_changes"
+    "plugin:instance|instance_save_local_game_option_changes",
+    "plugin:process|process_get_by_instance_id"
   ],
   "strategies": [
     {
@@ -37,6 +38,23 @@
           "fields": [
             "on"
           ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
         },
         {
           "kind": "text",

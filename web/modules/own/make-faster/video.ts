@@ -95,8 +95,8 @@ export async function setLow(api: ReadyApi, instance: PlayedInstance, remember: 
   return done.length
 }
 
-export async function putBack(api: ReadyApi, instance: PlayedInstance, kept: Change[]): Promise<'all' | 'some' | 'none'> {
-  if (await isShared(api, instance)) return 'none'
+export async function putBack(api: ReadyApi, instance: PlayedInstance, kept: Change[]): Promise<'all' | 'some' | 'none' | 'shared'> {
+  if (await isShared(api, instance)) return 'shared'
   const wanted = kept.filter(({ id }) => id !== 'graphics')
   const done = await save(api, instance.id, (editor) => wanted.flatMap(({ id, before, after }) => (same(editor.settings.find(({ option_id }) => option_id === id)?.canonical_value, after) ? [{ id, value: before }] : [])))
   return done.length === wanted.length ? 'all' : done.length ? 'some' : 'none'
