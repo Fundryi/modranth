@@ -8,18 +8,25 @@
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:instance|instance_get_content_items"
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_get_linked_modpack_content"
   ],
   "strategies": [
     {
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "find-by-mod.css",
       "anchors": [
-        {
-          "kind": "route",
-          "path": "/instance/:id"
-        }
+        { "kind": "route", "path": "/" },
+        { "kind": "i18n", "id": "app.library.search.no-results.title" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_content_items", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_linked_modpack_content", "chunk": "queries" },
+        { "kind": "text", "value": "libraryView", "chunk": "library-page" },
+        { "kind": "text", "value": "visibleInstanceGroups", "chunk": "library-page" },
+        { "kind": "text", "value": "data-library-page-background", "chunk": "library-page" },
+        { "kind": "text", "value": "data-library-instance-card", "chunk": "library-page" },
+        { "kind": "text", "value": "flex-col items-start justify-center gap-1 px-0.5", "chunk": "library-page" }
       ]
     }
   ]

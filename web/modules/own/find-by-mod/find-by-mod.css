@@ -1,0 +1,8 @@
+.modranth-find-by-mod{display:flex;align-items:center;gap:.375rem;width:100%;min-width:0;margin-top:.125rem;color:var(--color-contrast);font-size:.875rem;font-weight:600;line-height:1.125rem;white-space:nowrap}
+.modranth-find-by-mod :is(img,.modranth-find-by-mod-box){display:flex;flex:none;align-items:center;justify-content:center;width:1.125rem;height:1.125rem;border-radius:.3125rem;object-fit:cover}
+.modranth-find-by-mod-box{color:var(--color-secondary)}
+.modranth-find-by-mod-name{flex:0 1000 auto;min-width:1.25rem;overflow:hidden;text-overflow:ellipsis}
+.modranth-find-by-mod-version{flex:0 1 auto;min-width:0;max-width:65%;margin-left:-.125rem;overflow:hidden;text-overflow:ellipsis}
+.modranth-find-by-mod-more{flex:none;color:var(--color-secondary)}
+.modranth-find-by-mod-note{color:var(--color-base);font-size:1rem;line-height:1.5rem}
+[data-modranth-find-by-mod-low].aspect-square{aspect-ratio:6/5}
