@@ -17,7 +17,7 @@ interface FabricMod {
   breaks?: Record<string, string | string[]>
 }
 
-const LISTS = ['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'META-INF/MANIFEST.MF']
+const LISTS = ['fabric.mod.json', 'quilt.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'META-INF/MANIFEST.MF']
 const LOADERS = ['fabricloader', 'neoforge', 'forge']
 const GAME = [...LOADERS, 'minecraft', 'java']
 const NUMBERS = /\d+(?:\.\d+)*/
@@ -87,6 +87,7 @@ export function readToml(text: string, jarVersion = ''): Inside {
 export async function readMod(bytes: Uint8Array<ArrayBuffer>, loader: string): Promise<Inside | null> {
   const lists = await readLists(bytes)
   const fabric = lists.get('fabric.mod.json')
+  if (loader === 'quilt' && !fabric && lists.has('quilt.mod.json')) throw new Error('a mod only for Quilt')
   if (loader === 'fabric' || loader === 'quilt') return fabric ? readFabric(fabric) : null
   const toml = (loader === 'neoforge' ? lists.get('META-INF/neoforge.mods.toml') : undefined) ?? lists.get('META-INF/mods.toml')
   return toml ? readToml(toml, /^Implementation-Version:\s*(\S+)/m.exec(lists.get('META-INF/MANIFEST.MF') ?? '')?.[1]) : null

@@ -62,6 +62,24 @@
           "chunk": "files"
         },
         {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_global_synced_options",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_linked_modpack_content",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_local_game_options_config"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_save_local_game_option_changes"
+        },
+        {
           "kind": "text",
           "value": "instance_get_content_items"
         },

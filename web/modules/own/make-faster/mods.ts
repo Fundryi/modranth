@@ -8,7 +8,7 @@ export interface SpeedMod {
   before?: string
   text: keyof typeof mods
   clashes: string[]
-  helper?: { project: string; before: string }
+  helper?: { project: string; name: string; before: string }
 }
 
 export const mods = defineTexts('make-faster.mod', {
@@ -27,7 +27,7 @@ const OPTIFINE = ['optifine', 'optifabric', 'optiforge']
 const RENDERERS = ['canvas', 'vulkanmod', ...OPTIFINE]
 
 export const SPEED_MODS: SpeedMod[] = [
-  { project: 'AANobbMI', names: ['sodium'], loaders: ['fabric', 'quilt', 'neoforge'], safe: true, text: 'sodium', clashes: ['embeddium', 'rubidium', 'magnesium', 'xenon', ...RENDERERS], helper: { project: 'Orvt0mRa', before: '1.21' } },
+  { project: 'AANobbMI', names: ['sodium'], loaders: ['fabric', 'quilt', 'neoforge'], safe: true, text: 'sodium', clashes: ['embeddium', 'rubidium', 'magnesium', 'xenon', ...RENDERERS], helper: { project: 'Orvt0mRa', name: 'Indium', before: '1.21' } },
   { project: 'sk9rgfiA', names: ['embeddium'], loaders: ['neoforge', 'forge'], safe: true, text: 'sodium', clashes: ['sodium', 'rubidium', 'magnesium', 'reforgium', 'xenon', 'indium', ...RENDERERS] },
   { project: 'gvQqBUqZ', names: ['lithium'], loaders: ['fabric', 'quilt', 'neoforge'], safe: true, text: 'lithium', clashes: ['radium', 'canary', ...OPTIFINE] },
   { project: '2gvRmQXx', names: ['radium'], loaders: ['neoforge', 'forge'], safe: false, text: 'radium', clashes: ['lithium', 'canary', ...OPTIFINE] },

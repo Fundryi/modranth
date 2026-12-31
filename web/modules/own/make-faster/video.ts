@@ -1,5 +1,6 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { compareVersions } from '../../../loader/src/facts.ts'
+import { message } from '../../../loader/src/message.ts'
 import { LOW_VIDEO } from './mods.ts'
 import { strings } from './strings.ts'
 
@@ -39,11 +40,18 @@ const SAVE = 'plugin:instance|instance_save_local_game_option_changes'
 const SHARED = 'plugin:instance|instance_get_global_synced_options'
 const PRESETS_SINCE = '1.21.11'
 
-const same = (a: Value | null | undefined, b: Value) => a?.type === b.type && a.value === b.value
+const CUSTOM: Value = { type: 'enum', value: 'custom' }
+
+const valueIn = ({ settings }: Editor, id: string) => settings.find(({ option_id }) => option_id === id)?.canonical_value
+const holds = (editor: Editor, id: string, value: Value) => {
+  const now = valueIn(editor, id)
+  return now?.type === value.type && now.value === value.value
+}
+const hasPreset = (editor: Editor, minecraft: string) => compareVersions(minecraft, PRESETS_SINCE) >= 0 && !!valueIn(editor, 'graphics') && !holds(editor, 'graphics', CUSTOM)
 
 const isShared = async (api: ReadyApi, instance: PlayedInstance): Promise<boolean> => !!instance.synced_options?.game_options && (await api.appCommand<{ game_options?: boolean }>(SHARED, {})).game_options !== false
 
-function planOf(editor: Editor, minecraft: string): Change[] {
+function planOf(editor: Editor): Change[] {
   const changes: Change[] = []
   const add = (id: string, wanted: Value, needed: (now: Value) => boolean) => {
     const setting = editor.settings.find(({ option_id }) => option_id === id)
@@ -52,52 +60,50 @@ function planOf(editor: Editor, minecraft: string): Change[] {
   }
   add('render_distance', { type: 'integer', value: LOW_VIDEO.renderDistance }, (now) => Number(now.value) > LOW_VIDEO.renderDistance)
   add('entity_shadows', { type: 'bool', value: false }, (now) => now.value === true)
-  if (changes.length && compareVersions(minecraft, PRESETS_SINCE) >= 0) add('graphics', { type: 'enum', value: 'custom' }, (now) => now.value !== 'custom')
   return changes
 }
 
 export async function planVideo(api: ReadyApi, instance: PlayedInstance): Promise<Video> {
   if (await isShared(api, instance)) return { cannot: strings.videoShared }
-  const editor = await api.appCommand<Editor>(READ, { instanceId: instance.id }).catch((e: unknown) => {
+  const editor = await readEditor(api, instance.id).catch((e: unknown) => {
     if (instance.last_played) throw e
     return null
   })
   if (!editor) return { cannot: strings.videoFirstStart }
   if (!editor.settings.some(({ option_id }) => option_id === 'render_distance')) return { cannot: strings.videoUnknown({ version: instance.game_version }) }
-  return { changes: planOf(editor, instance.game_version) }
+  return { changes: planOf(editor) }
 }
 
-async function save(api: ReadyApi, instance: string, pick: (editor: Editor) => Array<{ id: string; value: Value }>): Promise<string[]> {
-  const editor = await api.appCommand<Editor>(READ, { instanceId: instance })
-  const wanted = pick(editor)
+const readEditor = (api: ReadyApi, instanceId: string) => api.appCommand<Editor>(READ, { instanceId })
+
+async function write(api: ReadyApi, instanceId: string, editor: Editor, wanted: Array<{ id: string; value: Value }>): Promise<string[]> {
   if (!wanted.length) return []
   const revisions = new Map(editor.settings.map(({ option_id, option_revision }) => [option_id, option_revision]))
-  const result = await api.appCommand<{ state?: Editor | null; conflicts?: string[] }>(SAVE, {
-    instanceId: instance,
-    request: {
-      expected_summary_revision: editor.summary_revision,
-      expected_canonical_revision: editor.canonical_revision,
-      expected_catalog_revision: editor.catalog_revision,
-      changes: wanted.map(({ id, value }) => ({ option_id: id, base_option_revision: revisions.get(id) ?? 0, canonical_value: value })),
-    },
-  })
-  const failed = wanted.filter(({ id, value }) => !same(result.state?.settings.find(({ option_id }) => option_id === id)?.canonical_value, value))
-  if (result.conflicts?.length || failed.length) throw new Error('the game settings changed at the same moment')
-  return wanted.map(({ id }) => id)
+  const request = {
+    expected_summary_revision: editor.summary_revision,
+    expected_canonical_revision: editor.canonical_revision,
+    expected_catalog_revision: editor.catalog_revision,
+    changes: wanted.map(({ id, value }) => ({ option_id: id, base_option_revision: revisions.get(id) ?? 0, canonical_value: value })),
+  }
+  await api.appCommand(SAVE, { instanceId, request }).catch((e: unknown) => api.report(`video settings not saved (${message(e)})`))
+  const after = await readEditor(api, instanceId)
+  return wanted.flatMap(({ id, value }) => (holds(after, id, value) ? [id] : []))
 }
 
-export async function setLow(api: ReadyApi, instance: PlayedInstance, remember: (changes: Change[]) => void): Promise<number> {
-  const done = await save(api, instance.id, (editor) => {
-    const changes = planOf(editor, instance.game_version)
-    if (changes.length) remember(changes)
-    return changes.map(({ id, after }) => ({ id, value: after }))
-  })
-  return done.length
+export async function setLow(api: ReadyApi, instance: PlayedInstance): Promise<{ written: Change[]; isWhole: boolean }> {
+  const editor = await readEditor(api, instance.id)
+  const changes = planOf(editor)
+  const wanted = [...changes.map(({ id, after }) => ({ id, value: after })), ...(changes.length && hasPreset(editor, instance.game_version) ? [{ id: 'graphics', value: CUSTOM }] : [])]
+  const done = await write(api, instance.id, editor, wanted)
+  return { written: changes.filter(({ id }) => done.includes(id)), isWhole: done.length === wanted.length }
 }
 
-export async function putBack(api: ReadyApi, instance: PlayedInstance, kept: Change[]): Promise<'all' | 'some' | 'none' | 'shared'> {
-  if (await isShared(api, instance)) return 'shared'
-  const wanted = kept.filter(({ id }) => id !== 'graphics')
-  const done = await save(api, instance.id, (editor) => wanted.flatMap(({ id, before, after }) => (same(editor.settings.find(({ option_id }) => option_id === id)?.canonical_value, after) ? [{ id, value: before }] : [])))
-  return done.length === wanted.length ? 'all' : done.length ? 'some' : 'none'
+export async function putBack(api: ReadyApi, instance: PlayedInstance, kept: Change[]): Promise<{ text: string; left: Change[] }> {
+  if (await isShared(api, instance)) return { text: strings.videoShared, left: kept }
+  const editor = await readEditor(api, instance.id)
+  if (kept.some(({ id }) => !valueIn(editor, id))) return { text: strings.videoUnknown({ version: instance.game_version }), left: kept }
+  const ours = hasPreset(editor, instance.game_version) ? [] : kept.filter(({ id, after }) => holds(editor, id, after))
+  const done = await write(api, instance.id, editor, ours.map(({ id, before }) => ({ id, value: before })))
+  const left = ours.filter(({ id }) => !done.includes(id))
+  return { text: left.length ? strings.takeBackFailed : done.length === kept.length ? strings.videoBack : done.length ? strings.videoPartly : strings.videoStays, left }
 }

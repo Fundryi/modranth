@@ -3,13 +3,13 @@ import type { Item, Target, Version } from '../../shared/content.ts'
 import { clashes, otherPin, type Need, type Needs } from '../../shared/needs.ts'
 import { SPEED_MODS, type SpeedMod } from './mods.ts'
 
-export type Listed = Item & { size?: number; embedded_metadata?: { name?: string | null } | null }
+export type Listed = Item & { hash?: string; size?: number; embedded_metadata?: { name?: string | null } | null }
 
 export interface Offer {
   mod: SpeedMod
   version: Version
   helper: Version | null
-  helperOff: string | null
+  helperIs: 'off' | 'missing' | null
   safe: boolean
 }
 
@@ -72,7 +72,7 @@ export function offersFor({ wanted, against }: Installed, needs: Needs, fits: Ma
     if (!version || offers.some((offer) => offer.mod.clashes.some((name) => mod.names.includes(name)) || mod.clashes.some((name) => offer.mod.names.includes(name)))) continue
     const { helper } = mod
     const hasHelper = helper && isBefore(gameVersion, helper.before)
-    const there = hasHelper ? needs.items.filter((item) => item.project?.id === helper.project) : []
+    const there = hasHelper ? needs.items.filter((item) => (item.project ? item.project.id === helper.project : isNamed(item, [plain(helper.name)]))) : []
     const extra = (hasHelper && !there.length && fits.get(helper.project)) || null
     const other = running.find((item) => [version, ...(extra ? [extra] : [])].some((one) => clashes(needs.needs.get(item.version?.id ?? '') ?? [], one.project_id, one.id) || clashes(needsOf(one), item.project?.id ?? '', item.version?.id)))
     const reason = against.get(mod) ?? (other && titleOf(other))
@@ -80,30 +80,37 @@ export function offersFor({ wanted, against }: Installed, needs: Needs, fits: Ma
       leftOut.set(reason, [...(leftOut.get(reason) ?? []), mod])
       continue
     }
-    const off = there.some((item) => item.enabled) ? undefined : there[0]
+    const helperIs = !hasHelper || extra || there.some((item) => item.enabled) ? null : there.length ? 'off' : 'missing'
     offers.push({
       mod,
       version,
       helper: extra,
-      helperOff: off ? titleOf(off) : null,
-      safe: mod.safe && !off && version.version_type === 'release' && version.loaders.includes(loader),
+      helperIs,
+      safe: mod.safe && !helperIs && version.version_type === 'release' && version.loaders.includes(loader),
     })
   }
   return { offers, leftOut }
 }
 
-export function neededStill(needs: Needs, ours: Listed[], byFile = new Map<Listed, Listed[]>()): Map<Listed, Listed[]> {
+const uses = ({ needs, has }: Needs, by: Listed, item: Listed): boolean => (needs.get(by.version?.id ?? '') ?? []).some((need) => need.type === 'required' && has(item, need.project))
+
+export function neededStill(needs: Needs, ours: Listed[], byFile: Map<Listed, Listed[]>): Map<Listed, Listed[]> {
   const stays = new Map<Listed, Listed[]>()
   const outside = needs.items.filter((item) => !ours.includes(item))
   for (let again = true; again; ) {
     again = false
     for (const item of ours) {
       if (stays.has(item)) continue
-      const users = [...outside, ...stays.keys()].filter((other) => byFile.get(item)?.includes(other) || (needs.needs.get(other.version?.id ?? '') ?? []).some((need) => need.type === 'required' && needs.has(item, need.project)))
+      const users = [...outside, ...stays.keys()].filter((other) => byFile.get(item)?.includes(other) || uses(needs, other, item))
       if (!users.length) continue
       stays.set(item, users)
       again = true
     }
   }
   return stays
+}
+
+export function usersFirst(needs: Needs, items: Listed[]): Listed[] {
+  const left = [...items]
+  return items.flatMap(() => left.splice(Math.max(0, left.findIndex((item) => !left.some((other) => other !== item && uses(needs, other, item)))), 1))
 }
