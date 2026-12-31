@@ -43,6 +43,11 @@ export const clashes = (needs: Need[], project: string, version: string | undefi
   return about.some((need) => need.type === 'incompatible' && (need.version ? need.version === version : about.every((one) => one.type === 'incompatible')))
 }
 
+export function atOdds({ items, needs }: Needs, coming: Version): Item | undefined {
+  const own = (coming.dependencies ?? []).flatMap((need): Need[] => (need.project_id ? [{ project: need.project_id, type: need.dependency_type, version: need.version_id ?? null }] : []))
+  return items.find((item) => item.enabled && item.project && item.project.id !== coming.project_id && (clashes(needs.get(item.version?.id ?? '') ?? [], coming.project_id, coming.id) || clashes(own, item.project.id, item.version?.id)))
+}
+
 const merged = new WeakMap<Item[], { from: unknown[]; items: Item[] | null }>()
 
 export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {

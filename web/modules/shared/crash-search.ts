@@ -199,6 +199,15 @@ export function changes<T extends Listed>(search: Search, items: T[], there = fi
   return { on: wrong(true), off: wrong(false) }
 }
 
+export function isHalfOff(instance: string, items: Listed[]): boolean {
+  try {
+    const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
+    return !!search && changes({ ...search, back: search.back ?? [] }, items).on.length > 0
+  } catch {
+    return false
+  }
+}
+
 export const missing = (search: Search, items: Listed[], there = find(search, items)): Mod[] => started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))
 
 export const CHECKS = 1
