@@ -17,6 +17,8 @@ export interface Form {
   pick(picks: Picks): void
   description(): string
   fill(version: string, description: string): void
+  isExport(target: EventTarget | null): boolean
+  rename(name: (now: string) => string): () => void
 }
 
 function findComponent(node: unknown, fits: (component: Component) => boolean): Component | null {
@@ -68,6 +70,16 @@ export function openForm(api: ReadyApi, dialog: Element): Form | null {
     fill(version, description) {
       type(named<HTMLInputElement>('input', 'app.export-modal.version-number-placeholder'), version)
       type(words(), description)
+    },
+    isExport: (target) => target instanceof Element && dialog.contains(target) && target.closest('button')?.textContent?.trim() === api.t('app.export-modal.export-button'),
+    rename(name) {
+      const field = named<HTMLInputElement>('input', 'app.export-modal.modpack-name-placeholder')
+      const before = field?.value ?? ''
+      const after = name(before)
+      type(field, after)
+      return () => {
+        if (field?.value === after) type(field, before)
+      }
     },
   }
 }

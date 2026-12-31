@@ -342,6 +342,7 @@
   "better-export.check": "{count, plural, one {Please check # mod.} other {Please check # mods.}}",
   "better-export.checkWhy": "{count, plural, one {It does not say if a server needs it, so it goes in.} other {They do not say if a server needs them, so they go in.}}",
   "better-export.failed": "Your mods could not be read, so nothing was left out.",
+  "better-export.fileName": "{name} server",
   "better-export.goesIn": "Goes in",
   "better-export.leaveOut": "Leave out",
   "better-export.leaveOutName": "Leave out {name}",

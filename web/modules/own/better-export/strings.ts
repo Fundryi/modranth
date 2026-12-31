@@ -27,6 +27,7 @@ export const strings = defineTexts('better-export', {
   putInName: 'Put in {name}',
   goesIn: 'Goes in',
   staysOut: 'Stays out',
+  fileName: '{name} server',
   title: 'What a server gets',
   titleCheck: 'Please check: does a server need these?',
   titlePlayer: 'Only a player needs these',

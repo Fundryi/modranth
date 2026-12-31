@@ -36,6 +36,14 @@
           "id": "app.export-modal.description-placeholder"
         },
         {
+          "kind": "i18n",
+          "id": "app.export-modal.modpack-name-placeholder"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.export-modal.export-button"
+        },
+        {
           "kind": "text",
           "value": "instance_export_mrpack"
         },
@@ -60,6 +68,18 @@
           "kind": "text",
           "value": "defaultSelected",
           "chunk": "ExportModal"
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_linked_modpack_content"
+        },
+        {
+          "kind": "text",
+          "value": "exportLocation"
+        },
+        {
+          "kind": "text",
+          "value": "plugin:dialog|save"
         }
       ]
     }

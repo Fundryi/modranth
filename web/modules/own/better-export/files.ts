@@ -41,7 +41,7 @@ export function modsOf(items: ListedItem[], files: Entry[]): Mod[] {
   const mods = new Map<string, Mod>()
   for (const item of items) {
     const path = pathOf(item)
-    if (topOf(path) !== 'mods') continue
+    if (topOf(path).toLowerCase() !== 'mods') continue
     mods.set(path, { path, key: item.project?.id ?? path, name: item.project?.title ?? item.embedded_metadata?.name ?? logical(item.file_name), icon: item.project?.icon_url ?? null, enabled: item.enabled !== false, need: needOf(item.environment) })
   }
   for (const { path, type } of files) {
@@ -67,11 +67,23 @@ async function find(path: string, top: Entry[], list: List): Promise<Entry | nul
   return found
 }
 
-export const isGone = async (path: string, top: Entry[], list: List): Promise<boolean> => (await find(path, top, list)) === null
+export async function isGone(path: string, top: Entry[], list: List): Promise<boolean> {
+  const found = await find(path, top, list)
+  return found !== undefined && found?.path !== path
+}
 
-export async function findLogins(top: Entry[], list: List): Promise<string[]> {
+export const folderNamed = (name: string, top: Entry[]): string | undefined => (top.find(({ path }) => path === name) ?? top.find(({ path }) => path.toLowerCase() === name.toLowerCase()))?.path
+
+export async function looseFiles(top: Entry[], list: List): Promise<Entry[]> {
+  const configs = top.filter(({ path }) => path.toLowerCase() === 'config')
+  const inside = await Promise.all(configs.map(({ path }) => list(path).catch(() => [])))
+  return [...top, ...inside.flat()].filter(({ type }) => type !== 'directory')
+}
+
+export const ownCopies = (files: Entry[]): string[] => files.flatMap(({ path }) => (path.endsWith('.modranth-old') ? [path] : []))
+
+export async function findLogins(files: Entry[], top: Entry[], list: List): Promise<string[]> {
   const known = await Promise.all(LOGINS.map((path) => find(path, top, list)))
-  const config = top.some(({ path }) => path === 'config') ? await list('config').catch(() => []) : []
-  const named = [...top, ...config].filter(({ path, type }) => type !== 'directory' && LOGIN_NAME.test(path.slice(path.lastIndexOf('/') + 1).toLowerCase()))
+  const named = files.filter(({ path }) => LOGIN_NAME.test(path.slice(path.lastIndexOf('/') + 1).toLowerCase()))
   return [...new Set([...known, ...named].flatMap((entry) => (entry ? [entry.path] : [])))].sort()
 }
