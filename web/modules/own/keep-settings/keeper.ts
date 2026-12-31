@@ -131,8 +131,8 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     const own = entry(id)
     if (!own) return null
     const { state, now } = await ask(id, {})
-    const files = unwritten(state, now, own.unsure)
-    if (files.filter(isTaken).length < state.filter(isTaken).length) await ask(id, { state: files })
+    const files = stillNeeded(id, unwritten(state, now, own.unsure), now)
+    if (files.length < state.length || files.filter(isTaken).length < state.filter(isTaken).length) await ask(id, { state: files })
     return tell(id, own, files, now)
   }
 
