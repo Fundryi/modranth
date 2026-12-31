@@ -3,12 +3,12 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use hook_core::PROGRAM_BUNDLE;
+use hook_core::{PROGRAM_BUNDLE, guard};
 use serde_json::{Value, json};
 
 use super::{BINARY, HOOK_FILE, bundle, found_apps, info, macho, running, window_command};
 use crate::Options;
-use crate::commands::{Action, Part};
+use crate::commands::{Action, Part, is_turned_off};
 use crate::failure::{Code, Failure, IoContext};
 use crate::platform::{PROGRAM_FILE, Unlinked, hidden_command};
 use crate::record::Record;
@@ -326,7 +326,13 @@ pub fn status_lines(home: &Path, app: Option<&Path>) -> Vec<(&'static str, Strin
     let text = match app.map(|app| linked(app, &library)) {
         None => "unknown, the app was not found",
         Some(Err(_)) => "unknown, the app cannot be read",
-        Some(Ok(Linked::Yes)) if library.is_file() => "with Modranth",
+        Some(Ok(Linked::Yes)) if library.is_file() => {
+            if is_turned_off(home) || guard::is_paused(home) {
+                "without Modranth for now, see \"State\""
+            } else {
+                "with Modranth"
+            }
+        }
         Some(Ok(Linked::No | Linked::Yes)) => "without Modranth, run \"modranth repair\"",
         Some(Ok(Linked::Damaged)) => "the app is damaged, run \"modranth repair\"",
         Some(Ok(Linked::ByAnotherUser)) => "with the Modranth of another user of this Mac",
