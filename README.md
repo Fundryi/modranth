@@ -131,7 +131,7 @@ It finds the right file for your computer, downloads it from GitHub, checks it, 
 
 Click the Modranth button in the app (three sliders, above the settings gear). It opens a page with a switch for every feature.
 
-With "Default", everything below is on except themes, Quick search, Snowfall and the experiment "Quiet in the background". "Default, with ads" also leaves "Remove ads" off.
+With "Default", everything below is on except themes, Snowfall and the experiment "Quiet in the background". "Default, with ads" also leaves "Remove ads" off.
 
 Modranth speaks only English for now. Every text can be translated, and it then follows the language you picked in the Modrinth App. [Help translate](CONTRIBUTING.md#translate), you don't have to program for it.
 
@@ -199,7 +199,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author and by when you added a mod. The other features here add their tags to the same menu: not for this instance, something to fix, needed by other mods, may be left over, archived, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
-| **Open a mod's settings** | A new entry in the menu of a mod opens its settings file in the editor of the app. It is only there when Modranth finds the file |
+| **Open a mod's settings** | A new entry in the menu of a mod opens its settings file in the editor of the app. A mod with several files has an entry for each, with more than four the folder opens. It is only there when Modranth finds a file |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 | **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |
 
@@ -311,7 +311,7 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 - **Version check for mods** turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update.
 - **Go back after an update** brings the old versions back.
-- **Check before you play** fixes a problem it found: it turns a mod on or off, gets the file for your loader or adds a shader mod.
+- **Check before you play** fixes a problem it found: it turns a mod on or off, removes a file that is there twice after asking again, gets the file for your loader or adds a shader mod.
 - **Why did it crash?** updates a mod or turns it on or off.
 - **Libraries nobody needs** turns off or deletes the libraries you pick.
 - **Find the mod that crashes** turns mods off and on again while you search, and at the end you put everything back.

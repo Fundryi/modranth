@@ -16,7 +16,7 @@ import { bestFirst, filesToAsk, findProblems, fitsRenderer, needsInside, ownLoad
 import { strings } from './strings.ts'
 
 type Managed = { card?: { kind?: string } } | null | undefined
-type Manager = ContentManager & { permissions?(item: Item): { changeVersion?: boolean } }
+type Manager = ContentManager & { permissions?(item: Item): { changeVersion?: boolean; remove?: boolean } }
 type Running = Partial<Record<'playing' | 'loading' | 'stopping', { value: unknown }>>
 
 interface InstancePage extends Running {
@@ -39,6 +39,8 @@ const SHOWS_UP_MS = 30000
 const PATIENCE_MS = 500
 const FOCUS_MS = 50
 const REASON_MS = 10000
+const SURE_MS = 5000
+const DOUBLE_CLICK_MS = 500
 
 const report = { lastError: null as string | null, manager: false, problems: 0, ignored: 0 }
 
@@ -322,13 +324,14 @@ const content: StrategyHooks = {
         })
       } else if (!(e instanceof InstallFailed)) api.report(`mods not changed (${message(e)})`)
     }
-    const turn = (problem: Problem, items: Item[], on: boolean) => {
+    const work = (problem: Problem, job: (current: Manager) => Promise<void>) => {
       const current = manager()
       if (!current || isBusy()) return
       failed = ''
       focusNext = !all
-      void load(() => changeMods(api, instance, () => current.setEnabled(items, on)).catch((e: unknown) => refuse(idOf(problem), e)))
+      void load(() => changeMods(api, instance, () => job(current)).catch((e: unknown) => refuse(idOf(problem), e)))
     }
+    const turn = (problem: Problem, items: Item[], on: boolean) => work(problem, (current) => current.setEnabled(items, on))
     const begin = (problem: Problem, width: number, work: (mine: Repair) => Promise<void>) => {
       if (isBusy()) return
       const mine: Repair = { problem: idOf(problem), width, done: () => false }
@@ -416,10 +419,34 @@ const content: StrategyHooks = {
       if (runs && repair) press.style.minWidth = `${repair.width}px`
       return press
     }
+    const remover = (problem: Problem, items: Item[], label: string): HTMLElement[] => {
+      const current = manager()
+      if (!current || !items.every((item) => page.item(item.id) && !item.locked && current.permissions?.(item).remove !== false)) return []
+      let askedAt = 0
+      let cancel = () => {}
+      const ask = (on: boolean) => {
+        askedAt = on ? Date.now() : 0
+        cancel()
+        cancel = on ? api.after(SURE_MS, () => ask(false)) : () => {}
+        press.textContent = on ? strings.sure : label
+        press.classList.toggle('danger', on)
+      }
+      const press = change(label, () => {
+        if (!askedAt) return ask(true)
+        if (Date.now() - askedAt < DOUBLE_CLICK_MS) return
+        ask(false)
+        work(problem, (now) => now.remove(items))
+      })
+      return [press]
+    }
     const fixes = (problem: Problem): HTMLElement[] => {
       if (problem.kind === 'missing') return [button(strings.show, () => open(problem.project.id), 'small')]
       if (problem.kind === 'off') return [change(strings.turnItOn, () => turn(problem, [problem.item], true))]
-      if (problem.kind === 'twin') return problem.versions ? [change(strings.turnOffOlder({ count: problem.items.length - 1 }), () => turn(problem, problem.items.slice(0, -1), false))] : []
+      if (problem.kind === 'twin') {
+        const older = problem.items.slice(0, -1)
+        const { length: count } = older
+        return problem.versions ? [change(strings.turnOffOlder({ count }), () => turn(problem, older, false)), ...remover(problem, older, strings.remove({ count }))] : []
+      }
       if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => change(strings.turnOffMod({ mod: nameOf(item) }), () => turn(problem, [item], false)))
       if (problem.kind === 'loader') {
         const { item, twice } = problem
@@ -440,7 +467,7 @@ const content: StrategyHooks = {
       }
       const { keep, drop, older } = problem
       const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder({ count: drop.length }) : strings.keepVersion({ version: versionNames([keep, ...drop], known.versions)[0] ?? '' })
-      return [change(label, () => turn(problem, drop, false))]
+      return [change(label, () => turn(problem, drop, false)), ...remover(problem, drop, strings[older ? 'remove' : 'removeRest']({ count: drop.length }))]
     }
     const ignorer = (problem: Problem) => {
       const press = el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreProblem({ problem: plain(problem) }) }, onClick: () => ignore(problem.keys) })

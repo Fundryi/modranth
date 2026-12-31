@@ -20,7 +20,7 @@ Released: 2026-12-31
 - **Pack order and shader.** Sort your resource packs and pick the shader before the game starts.
 - **App size.** Make the whole app bigger or smaller with `Ctrl` and plus or minus, or with `Ctrl` and the mouse wheel. On a Mac it is `Cmd`.
 - **Tell me when the game is ready.** See how long the game still loads, and get a message when the main menu is there. The first two starts have no time yet. For Minecraft 1.16 and newer.
-- **Open a mod's settings.** The menu of a mod opens its settings file.
+- **Open a mod's settings.** The menu of a mod opens its settings file. If a mod has several, each one is listed by name.
 - **Better export.** "Export modpack" remembers your last picks, can leave out what a server does not need, and warns you when a file can hold a login.
 - **Quiet in the background, an experiment.** Since September 2026, a new Modrinth App shares the command history between your instances. On Windows without Developer Mode, it then writes to your disk about once a second for as long as it is open, around 20 MB a minute with 10 instances. This stops it, and the history is still shared. It works deep inside the app, so it is marked as experimental and off until you switch it on.
 - **All of this is on,** except the experiment, unless you started with "Everything off". Every feature has its own switch on the Modranth page.
@@ -31,8 +31,8 @@ Released: 2026-12-31
 - **Project pages open faster.** The more versions a project has, the more you gain. On our test computer, the page of Just Enough Items opened in 0.4 seconds instead of 1.2, and Sodium in 0.3 instead of 0.4. That is the first time you open them, in the real app on Linux. Small projects you have opened before are as fast as they were.
 - **Long lists scroll more smoothly.** Scrolling through 126 mods takes about half the work, and the library about 40 percent less. That is the new feature "Smoother scrolling". We measured it with the pages of the app in a browser, not in the app itself, so it can differ for you.
 - **Modranth itself needs less.** Its own part of the work is a quarter of what it was when you scroll a library with 60 instances, and two thirds in a list of 126 mods, measured the same way.
-- **Check before you play finds more.** Mods made for another loader, and shaders without a shader mod. If there is a file that fits, one click gets it.
-- **Quick search finds more.** It also finds your instances and the pages of the settings, and opens a Modrinth link you paste. While a window is open, the back button of the mouse no longer changes the page behind it. Quick search is off until you switch it on.
+- **Check before you play finds more.** Mods made for another loader, and shaders without a shader mod. If there is a file that fits, one click gets it. If the older file of a mod is still in the folder, you can now remove it there, not only turn it off.
+- **Quick search finds more.** It also finds your instances and the pages of the settings, and opens a Modrinth link you paste. While a window is open, the back button of the mouse no longer changes the page behind it. It is on from the start now, unless you switched it off yourself or started with "Everything off".
 - **Small buttons show their name.** In a narrow window, the buttons above your mods are only icons. Point at one and it opens with its name.
 
 ### Fixed

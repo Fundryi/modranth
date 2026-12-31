@@ -1,6 +1,6 @@
 {
   "short": "Problem check",
-  "what": "Finds mods that are missing or turned off but needed by others, mods that are there twice, mods made for another loader, mods that don't work together and shaders without a shader mod. Each one comes with a button that fixes it or shows the missing mod, when there is a fix. What you ignore stays quiet.",
+  "what": "Finds mods that are missing or turned off but needed by others, mods that are there twice, mods made for another loader, mods that don't work together and shaders without a shader mod. Each one comes with a button that fixes it or shows the missing mod, when there is a fix. A file that is there twice can be turned off or removed. What you ignore stays quiet.",
   "where": "Above the mod list of an instance, only when something is wrong",
   "network": "What your mods need, the names of missing mods and the files that fit, from Modrinth.",
   "login": false,
