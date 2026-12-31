@@ -188,7 +188,8 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
 export const kindsOf = (manager: ContentManager & { types?: { value: string[] } }): string[] => manager.types?.value ?? []
 
 export function aboveMessages(app: AppWindow): AppWindow {
-  app.element.style.setProperty('--modranth-layer', '201')
+  app.element.dataset.modalDepth = '9'
+  app.element.style.setProperty('--modranth-layer', '209')
   return app
 }
 
