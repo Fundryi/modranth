@@ -31,7 +31,7 @@ export const strings = defineTexts('make-faster', {
   again: 'Try again',
   pack: 'Undo these mods before you update the modpack. The update leaves them as they are, and the new version may bring the same mods or another Minecraft.',
   shared: 'Undo these mods before you update this shared instance. The update leaves them as they are, and the new version may bring the same mods or another Minecraft.',
-  canTakeBack: 'One click undoes all of it.',
+  canTakeBack: 'One click takes it back.',
   addMods: '{count, plural, =0 {Add mods} one {Add # mod} other {Add # mods}}',
   addBoth: '{count, plural, one {Add # mod and change settings} other {Add # mods and change settings}}',
   change: 'Change settings',

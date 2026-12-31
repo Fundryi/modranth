@@ -904,7 +904,7 @@
   "make-faster.already": "In already: {mods}.",
   "make-faster.alreadyOff": "{mod} (off)",
   "make-faster.beta": "Beta",
-  "make-faster.canTakeBack": "One click undoes all of it.",
+  "make-faster.canTakeBack": "One click takes it back.",
   "make-faster.change": "Change settings",
   "make-faster.changed": "Changed",
   "make-faster.changing": "Changing ...",
