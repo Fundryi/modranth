@@ -24,6 +24,14 @@
       "default": true
     }
   ],
+  "appCommands": [
+    "plugin:cache|get_project_versions",
+    "plugin:cache|get_version",
+    "plugin:cache|get_version_many",
+    "plugin:cache|purge_cache_types:project_versions",
+    "plugin:instance|instance_get",
+    "plugin:instance|instance_get_installed_project_ids"
+  ],
   "earlyReads": [
     "plugin:cache|get_project",
     "plugin:cache|get_project_v3",
@@ -56,6 +64,22 @@
         {
           "kind": "ipc",
           "command": "plugin:cache|get_version_many"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_project_versions"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:contentInstall",
+          "fields": [
+            "setIncompatibilityWarningModal",
+            "incompatibilityWarningVersions"
+          ]
+        },
+        {
+          "kind": "i18n",
+          "id": "app.project.install-button.switch-version"
         },
         {
           "kind": "ipc",
