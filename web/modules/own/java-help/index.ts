@@ -1,4 +1,4 @@
-import type { IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import type { IslandPlace, IslandSpec, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import type { Item } from '../../shared/content.ts'
@@ -27,15 +27,17 @@ interface Java {
   architecture: string
 }
 
-interface InstancePage {
-  playing?: { value: unknown }
-  loading?: { value: unknown }
+interface AppEvents {
+  on(type: 'process', handler: (event: { instance_id: string; event: string }) => void): () => void
 }
+
+type Part = 'memory' | 'install' | 'java' | 'graphics'
+
+class Playing extends Error {}
 
 interface Panel {
   box: HTMLElement
   settings: { instance: { value: Instance } }
-  page: InstancePage | undefined
   id: string
   mods: number | null
   isMemoryShown: boolean
@@ -43,8 +45,10 @@ interface Panel {
   java: { now: string; kept: string | null; before: number } | null
   isInstalling: boolean
   isWorking: boolean
-  failed: 'memory' | 'install' | 'java' | 'graphics' | null
-  isAsked: boolean
+  failed: { part: Part; isPlaying: boolean } | null
+  isPlaying: boolean
+  askedFor: string | null
+  isSilent: boolean
   stop: Array<() => void>
 }
 
@@ -65,6 +69,7 @@ const ITEMS = 'plugin:instance|instance_get_content_items'
 const PACK_COUNTS = 'plugin:instance|instance_get_linked_modpack_content_counts'
 const INSTALL_JAVA = 'plugin:jre|jre_auto_install_java'
 const READ_JAVA = 'plugin:jre|jre_get_jre'
+const PROCESSES = 'plugin:process|process_get_by_instance_id'
 const KEPT = 'kept.graphics'
 const READ_AGAIN_MS = 2000
 const FOCUS_AGAIN_MS = 400
@@ -93,13 +98,21 @@ const settings: StrategyHooks = {
   ready(api) {
     const { os } = api.facts
     let panel: Panel | null = null
-    let isLearning = false
-    let early: string | undefined
+    let askedIn: Element | null = null
     let cards: Cards | null | undefined = os === 'macos' ? null : undefined
     const states = new Map<string, State>()
 
     const instanceOf = (open: Panel) => api.contentQuery<Instance>(['instances', 'summary', open.id]) ?? open.settings.instance.value
-    const isPlaying = (open: Panel) => !!(open.page?.playing?.value || open.page?.loading?.value)
+    const isRunning = async (id: string) => !!api.rootProvide<{ isStarting?(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting?.(id) || (await api.appCommand<unknown[]>(PROCESSES, { instanceId: id })).length > 0
+    const nowPlaying = (open: Panel, isPlaying: boolean) => {
+      open.isPlaying = isPlaying
+      if (!isPlaying && open.failed?.isPlaying) open.failed = null
+      if (panel === open) draw()
+    }
+    const refuseWhilePlaying = async (open: Panel) => {
+      open.isPlaying = await isRunning(open.id)
+      if (open.isPlaying) throw new Playing('the game runs')
+    }
 
     const close = () => {
       for (const stop of panel?.stop ?? []) stop()
@@ -114,9 +127,16 @@ const settings: StrategyHooks = {
       const settings = api.componentProvide<Panel['settings']>('modrinth:instanceSettings')
       const id = settings?.instance.value.id
       if (!settings || !id) return null
-      const open: Panel = { box, settings, id, page: api.componentProvide<InstancePage>('modrinth:InstancePageContext'), mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, isAsked: false, stop: [] }
+      const open: Panel = { box, settings, id, mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, isPlaying: false, askedFor: null, isSilent: false, stop: [] }
       panel = open
       open.stop.push(api.onQueryChange(['instances', 'summary', id], draw))
+      const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('process', ({ instance_id: one, event }) => {
+        if (one === id) nowPlaying(open, event === 'launched')
+      })
+      if (stopEvents) open.stop.push(stopEvents)
+      isRunning(id)
+        .then((isPlaying) => nowPlaying(open, isPlaying))
+        .catch((e: unknown) => api.report(`running games not read (${message(e)})`))
       countMods(api, settings.instance.value)
         .then((mods) => {
           open.mods = mods
@@ -131,17 +151,18 @@ const settings: StrategyHooks = {
       target?.focus({ preventScroll: true })
       return !!target
     }
-    const change = async (open: Panel, what: NonNullable<Panel['failed']>, run: () => Promise<void>) => {
-      if (open.isWorking || isPlaying(open)) return
+    const change = async (open: Panel, part: Part, run: () => Promise<void>) => {
+      if (open.isWorking || open.isPlaying) return
       const from = document.activeElement?.closest<HTMLElement>('[data-modranth-island]')?.dataset.modranthIsland
       open.isWorking = true
       open.failed = null
       draw()
       try {
+        await refuseWhilePlaying(open)
         await run()
       } catch (e) {
-        open.failed = open.isInstalling ? 'install' : what
-        api.report(`${open.failed} failed (${message(e)})`)
+        open.failed = { part: open.isInstalling ? 'install' : part, isPlaying: e instanceof Playing }
+        if (!open.failed.isPlaying) api.report(`${open.failed.part} failed (${message(e)})`)
       } finally {
         open.isWorking = false
         open.isInstalling = false
@@ -149,7 +170,9 @@ const settings: StrategyHooks = {
         if (from && !focus(from)) api.after(FOCUS_AGAIN_MS, () => focus(from))
       }
     }
-    const edit = async (id: string, editInstance: Partial<Instance>) => {
+    const edit = async (open: Panel, editInstance: Partial<Instance>) => {
+      const { id } = open
+      await refuseWhilePlaying(open)
       await api.appCommand(EDIT, { instanceId: id, editInstance })
       const key = ['instances', 'summary', id]
       const before = api.contentQuery(key)
@@ -199,7 +222,7 @@ const settings: StrategyHooks = {
     const setMemory = (open: Panel, size: number, now: number) =>
       change(open, 'memory', async () => {
         const kept = instanceOf(open).memory ?? null
-        await edit(open.id, { memory: { maximum: size * 1024 } })
+        await edit(open, { memory: { maximum: size * 1024 } })
         open.memory = { now: size * 1024, before: now, kept }
       })
 
@@ -227,34 +250,32 @@ const settings: StrategyHooks = {
           java = await read(await api.appCommand<string>(INSTALL_JAVA, { javaVersion: about.needed }))
           open.isInstalling = false
         }
-        if (panel !== open || instanceOf(open).java_path !== about.path || isPlaying(open)) return
-        await edit(open.id, { java_path: java.path })
+        if (panel !== open || instanceOf(open).java_path !== about.path) return
+        await edit(open, { java_path: java.path })
         open.java = { now: java.path, kept: about.path, before: about.now }
       })
 
     const variablesNow = (open: Panel): Variables => instanceOf(open).custom_env_vars ?? api.appSetting('custom_env_vars') ?? []
     const programOf = (instance: Instance, own?: string): string | undefined => (os === 'windows' ? instance.java_path || own : undefined)
-    const learnGraphics = async (program?: string) => {
+    const learnGraphics = async (program?: string): Promise<boolean> => {
       try {
         const answer = await askGraphics(api, { program })
         cards = answer.cards
         if (program && answer.state) states.set(program, answer.state)
+        report.graphics = cards?.way ?? 'one card'
+        return true
       } catch (e) {
-        cards = null
         api.report(`graphics cards not read (${message(e)})`)
+        return false
       }
-      report.graphics = cards?.way ?? 'one card'
-      draw()
     }
     const learnEarly = () => {
-      if (cards !== undefined || isLearning || !api.route().path.startsWith('/instance/')) return
-      const settings = document.querySelector('[data-modal-root]')
-      const tab = settings && api.t('instance.settings.tabs.java.label')
-      if (!settings || ![...settings.querySelectorAll('button')].some((button) => button.textContent?.trim() === tab)) return
-      const instance = api.componentProvide<Panel['settings']>('modrinth:instanceSettings')?.instance.value
-      isLearning = true
-      early = instance && programOf(instance)
-      void learnGraphics(early)
+      const roots = cards === undefined ? [...document.querySelectorAll('[data-modal-root]')] : []
+      const settings = roots.find((root) => [...root.querySelectorAll('button')].some((button) => button.textContent?.trim() === api.t('instance.settings.tabs.java.label'))) ?? null
+      if (settings === askedIn) return
+      askedIn = settings
+      const instance = settings && api.componentProvide<Panel['settings']>('modrinth:instanceSettings')?.instance.value
+      if (instance) void learnGraphics(programOf(instance)).then(draw)
     }
     const graphicsRow = (open: Panel) => {
       if (!cards) return null
@@ -264,13 +285,16 @@ const settings: StrategyHooks = {
         return now === 'own' ? null : { cards, program: '', state: null, isOn: now === 'on', isKnown: true }
       }
       if (!program) return null
-      if (!open.isAsked) {
-        open.isAsked = true
-        if (early !== program) void learnGraphics(program)
-        early = undefined
+      if (open.askedFor !== program) {
+        open.askedFor = program
+        open.isSilent = false
+        void learnGraphics(program).then((isTold) => {
+          if (open.askedFor === program) open.isSilent = !isTold
+          draw()
+        })
       }
       const state = states.get(program)
-      return state?.choice === 'own' ? null : { cards, program, state, isOn: state?.choice === '2', isKnown: !!state }
+      return state?.choice === 'own' || (!state && open.isSilent) ? null : { cards, program, state, isOn: state?.choice === '2', isKnown: !!state }
     }
     const setGraphics = (open: Panel, { cards: { way }, program, state, isOn }: NonNullable<ReturnType<typeof graphicsRow>>) =>
       change(open, 'graphics', async () => {
@@ -295,14 +319,14 @@ const settings: StrategyHooks = {
         if (!isOn) {
           const added = missingVariables(now, way)
           const hadNone = !instanceOf(open).custom_env_vars
-          await edit(open.id, { custom_env_vars: [...now, ...added] })
+          await edit(open, { custom_env_vars: [...now, ...added] })
           save({ names: added.map(([name]) => name), hadNone })
           return
         }
         const { names, hadNone } = kept && 'names' in kept && kept.names.length ? kept : { names: namesFor(way), hadNone: false }
         const left = now.filter(([name]) => !names.includes(name))
         const isDefault = hadNone && JSON.stringify(left) === JSON.stringify(api.appSetting('custom_env_vars') ?? [])
-        await edit(open.id, { custom_env_vars: isDefault ? null : left })
+        await edit(open, { custom_env_vars: isDefault ? null : left })
         save()
       })
 
@@ -311,21 +335,39 @@ const settings: StrategyHooks = {
       const outer = fields?.parentElement
       return fields && outer ? { fields, outer, isApp: fields.hasAttribute('inert') } : null
     }
+    const failure = ({ failed }: Panel, part: Part) => failed?.part === part && (failed.isPlaying ? strings.playing : strings.notSaved)
     const button = (className: string, text: string, open: Panel, run: () => void, onUnmount: (fn: () => void) => void, hint?: string) => {
       const node = el(document, 'button', { class: `modranth-button ${className}`, text, attrs: { type: 'button' }, onClick: run })
       node.disabled = open.isInstalling
-      if (isPlaying(open)) node.setAttribute('aria-disabled', 'true')
-      const said = isPlaying(open) ? strings.playing : hint
+      if (open.isPlaying) node.setAttribute('aria-disabled', 'true')
+      const said = open.isPlaying ? strings.playing : hint
       if (said) api.tooltip(node, said, onUnmount)
       return node
+    }
+
+    const part = (spec: IslandSpec & { key(): string }) => {
+      let drawn: string | null = null
+      const island = api.island({
+        ...spec,
+        render(element, onUnmount) {
+          drawn = spec.key()
+          onUnmount(() => {
+            drawn = null
+          })
+          spec.render(element, onUnmount)
+        },
+      })
+      return () => {
+        if (spec.key() !== drawn) island.refresh()
+      }
     }
 
     const memoryKey = () => {
       const open = current()
       const about = open && memoryLine(open)
-      return JSON.stringify(open && about && [about.verdict, about.range, about.mods, open.memory, open.failed === 'memory', isPlaying(open)])
+      return JSON.stringify(open && about && [about.verdict, about.range, about.mods, open.memory, failure(open, 'memory'), open.isPlaying])
     }
-    const memory = api.island({
+    const memory = part({
       id: 'java-help-memory',
       place() {
         const open = current()
@@ -342,17 +384,17 @@ const settings: StrategyHooks = {
         if (!open || !about) return
         const { verdict, range, mods, total, now } = about
         element.className = 'modranth-line modranth-java-help-memory'
-        const isFailed = open.failed === 'memory'
+        const failed = failure(open, 'memory')
         const said = el(document, 'span', { class: 'grow', attrs: { role: 'status' } })
-        element.append(el(document, 'span', { class: `modranth-dot${isFailed ? ' bad' : open.memory || verdict === 'good' ? ' good' : ''}` }), said)
-        if (open.memory) {
+        element.append(el(document, 'span', { class: `modranth-dot${failed ? ' bad' : open.memory || verdict === 'good' ? ' good' : ''}` }), said)
+        if (open.memory && !failed) {
           const { before, kept } = open.memory
           said.append(...strings.nowSet.parts({ size: el(document, 'b', { text: strings.size({ size: gb(open.memory.now) }) }), before: gb(before) }))
-          element.append(button('quiet', strings.undo, open, () => void change(open, 'memory', () => edit(open.id, { memory: kept }).then(() => void (open.memory = null))), onUnmount))
+          element.append(button('quiet', strings.undo, open, () => void change(open, 'memory', () => edit(open, { memory: kept }).then(() => void (open.memory = null))), onUnmount))
           return
         }
         const text = { range: el(document, 'b', { text: sizeOf(range) }), count: mods, total }
-        said.append(...(isFailed ? [strings.notSaved] : verdict === '32-bit' ? [strings.only32Bit] : verdict === 'high' ? strings.tooMuch.parts(text) : mods ? strings.fits.parts(text) : strings.fitsWithoutMods.parts(text)))
+        said.append(...(failed ? [failed] : verdict === '32-bit' ? [strings.only32Bit] : verdict === 'high' ? strings.tooMuch.parts(text) : mods ? strings.fits.parts(text) : strings.fitsWithoutMods.parts(text)))
         if (verdict === 'good' || verdict === '32-bit') return
         const size = verdict === 'low' ? range.from : range.to
         element.append(button('small', strings.set({ size }), open, () => void setMemory(open, size, now), onUnmount))
@@ -368,9 +410,9 @@ const settings: StrategyHooks = {
     }
     const javaKey = () => {
       const state = javaState()
-      return JSON.stringify(state && [{ ...state.about, path: '' }, state.open.java?.before, state.open.isInstalling, state.open.failed, isPlaying(state.open)])
+      return JSON.stringify(state && [{ ...state.about, path: '' }, state.open.java?.before, state.open.isInstalling, state.open.failed, state.open.isPlaying])
     }
-    const javaText = api.island({
+    const javaText = part({
       id: 'java-help-java',
       tag: 'span',
       place(): IslandPlace | null {
@@ -386,11 +428,11 @@ const settings: StrategyHooks = {
         const { open, about } = state
         element.className = 'modranth-java-help-wrong'
         element.setAttribute('role', 'status')
-        const text = open.failed === 'install' ? strings.notInstalled({ java: about.needed }) : open.failed === 'java' ? strings.notSaved : (about.loader === 'forge' && about.now > about.needed ? strings.noStartForge : strings.noStart)({ version: about.version, java: about.now })
+        const text = (failure(open, 'install') && strings.notInstalled({ java: about.needed })) || failure(open, 'java') || (about.loader === 'forge' && about.now > about.needed ? strings.noStartForge : strings.noStart)({ version: about.version, java: about.now })
         element.append(icon(document, 16, WARNING), el(document, 'span', { text }))
       },
     })
-    const javaButton = api.island({
+    const javaButton = part({
       id: 'java-help-use',
       tag: 'span',
       place() {
@@ -406,7 +448,7 @@ const settings: StrategyHooks = {
         const { java } = open
         const node =
           java && !about.isWrong
-            ? button('quiet', strings.back({ java: java.before }), open, () => void change(open, 'java', () => edit(open.id, { java_path: java.kept }).then(() => void (open.java = null))), onUnmount)
+            ? button('quiet', strings.back({ java: java.before }), open, () => void change(open, 'java', () => edit(open, { java_path: java.kept }).then(() => void (open.java = null))), onUnmount)
             : button('main', (open.isInstalling ? strings.installing : about.own ? strings.use : strings.install)({ java: about.needed }), open, () => void useJava(open, about), onUnmount, about.own ? strings.useHint : strings.installHint)
         element.className = 'modranth-java-help-use'
         element.append(node)
@@ -416,9 +458,9 @@ const settings: StrategyHooks = {
     const graphicsKey = () => {
       const open = current()
       const row = open && graphicsRow(open)
-      return JSON.stringify(open && row && [row.cards, row.isOn, row.isKnown, row.state?.choice, open.failed === 'graphics', isPlaying(open)])
+      return JSON.stringify(open && row && [row.cards, row.isOn, row.isKnown, row.state?.choice, failure(open, 'graphics'), open.isPlaying])
     }
-    const graphics = api.island({
+    const graphics = part({
       id: 'java-help-graphics',
       tag: 'section',
       place() {
@@ -440,7 +482,7 @@ const settings: StrategyHooks = {
         const other = isWindows ? weak : strings.vendorGraphics({ vendor: weak })
         const runs = row.isOn ? strings.runsOn({ card, other }) : isWindows && row.state?.choice !== '1' ? strings.windowsChooses({ strong, weak }) : strings.runsOn({ card: other, other: card })
         const toggle = el(document, 'button', { class: 'modranth-java-help-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(row.isOn), 'aria-labelledby': 'modranth-java-help-graphics', 'aria-describedby': 'modranth-java-help-graphics-text' }, onClick: () => void setGraphics(open, row) }, [el(document, 'span')])
-        if (isPlaying(open)) {
+        if (open.isPlaying) {
           toggle.setAttribute('aria-disabled', 'true')
           api.tooltip(toggle, strings.playing, onUnmount)
         }
@@ -448,20 +490,15 @@ const settings: StrategyHooks = {
         element.append(
           el(document, 'div', {}, [
             el(document, 'h2', { text: strings.graphics, attrs: { id: 'modranth-java-help-graphics' } }),
-            el(document, 'p', { text: open.failed === 'graphics' ? strings.notSaved : isWindows ? `${runs} ${strings.everyInstance}` : runs, attrs: { id: 'modranth-java-help-graphics-text' } }),
+            el(document, 'p', { text: failure(open, 'graphics') || (isWindows ? `${runs} ${strings.everyInstance}` : runs), attrs: { id: 'modranth-java-help-graphics-text' } }),
           ]),
           toggle,
         )
       },
     })
 
-    const parts = [memory, javaText, javaButton, graphics].map((island, i) => ({ island, key: [memoryKey, javaKey, javaKey, graphicsKey][i], drawn: '' }))
     function draw() {
-      for (const part of parts) {
-        const key = part.key?.() ?? ''
-        if (key !== part.drawn) part.island.refresh()
-        part.drawn = key
-      }
+      for (const update of [memory, javaText, javaButton, graphics]) update()
     }
     api.onDispose(close)
   },
