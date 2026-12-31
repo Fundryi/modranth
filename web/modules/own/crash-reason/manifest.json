@@ -72,6 +72,17 @@
           "chunk": "layout"
         },
         {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "process_get_all"
+        },
+        {
           "kind": "text",
           "value": "instance_kill"
         },

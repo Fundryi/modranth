@@ -3,22 +3,24 @@ import { message } from '../../../loader/src/message.ts'
 import { listed, perLocale } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { changeMods, NotNow } from '../../shared/add.ts'
-import { contentPage, loadVersions, type ContentManager, type Item } from '../../shared/content.ts'
+import { contentPage, withoutDisabled, type ContentManager, type Item } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
 import { daysAgo } from '../../shared/days.ts'
 import { askProgram, NoProgram } from '../../shared/jobs.ts'
-import { allItems } from '../../shared/needs.ts'
+import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
+import { redact } from '../../shared/redact.ts'
 import { createMark, findLogView, plain, shownBy, type Line } from '../../shared/terminal.ts'
 import { button, cross, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { actsFor, asFound, isAboutJava, isCrash, isFindable, isInTheWorld, isSame, isSettled, isSure, losesBlocks, marked, nameOf, personIn, related, seenIn, updatesOf, whatHappened, whatToDo, withoutPerson, type Act, type Change, type Found, type Part, type Proof } from './reason.ts'
+import { actsFor, asFound, isAboutJava, isCrash, isFindable, isInTheWorld, isSame, isSettled, isSure, losesBlocks, marked, nameOf, pathOf, related, seenIn, whatHappened, whatToDo, type Act, type Cause, type Change, type Found, type Part, type Proof } from './reason.ts'
 import { strings } from './strings.ts'
 
-type Manager = ContentManager & { permissions?(item: Item): { toggle?: boolean; changeVersion?: boolean } }
+type Manager = ContentManager & { permissions?(item: Item): { toggle?: boolean } }
 
 interface Game {
-  instance?: { value?: { shared_instance?: { role?: string } | null; quarantined?: boolean } | null }
+  instance?: { value?: { shared_instance?: { role?: string } | null; quarantined?: boolean; content_locked?: boolean; link?: unknown } | null }
+  isServerInstance?: { value: boolean }
   playing?: { value: unknown }
   loading?: { value: unknown }
   stopping?: { value: unknown }
@@ -32,6 +34,10 @@ interface Instance {
   loader_version?: string
   memory?: { maximum?: number }
   link?: unknown
+}
+
+interface AppEvents {
+  on(type: 'process', handler: (event: { instance_id: string }) => void): () => void
 }
 
 interface Logs {
@@ -86,7 +92,7 @@ const INSTALLATION_TAB = 1
 const JAVA_TAB = 4
 const HEADERLESS_RUN_MS = 20000
 const CLOCK_MS = 2000
-const NUMBER_LIMIT_MS = 1500
+const NEEDS_LIMIT_MS = 1500
 const WAITING_LIMIT_MS = 15000
 const STILL_WRITTEN_MS = 30000
 const MOST_LOOKS = 5
@@ -96,6 +102,8 @@ const UPDATE_LIMIT_MS = 20000
 const JUMP_LIMIT_MS = 8000
 const LINE_IN_VIEW_PX = 300
 const NO_FILES: string[] = []
+const NO_ITEMS: Item[] = []
+const A_PATH = /[\\/]/
 const NO_BUTTONS: Buttons = { acts: [], saysAll: false, losesBlocks: false }
 
 const report = { asked: 0, shown: null as string | null, lastError: null as string | null }
@@ -116,17 +124,17 @@ const proofIn = ({ causes: [cause] }: Found): Proof | undefined => (JAVA_REPORT.
 const instanceIn = (path: string) => /^\/instance\/([^/]+)(\/logs)?/.exec(path)
 
 function createReader(api: ReadyApi) {
-  const people = new Map<string, string | null>()
+  const folders = new Map<string, string>()
   let isMissing = false
   return {
     missing(why: string) {
       isMissing = true
       api.unavailable(`Crashes are not read: ${why}.`)
     },
-    clean: (id: string) => (text: string) => withoutPerson(text, people.get(id) ?? null),
+    clean: (id: string, text: string) => redact(text, folders.get(id) ?? '', true),
     async ask(id: string, items: Item[], more: { since?: number; log?: string }): Promise<Found> {
       const folder = await api.appCommand<string>(FOLDER, { instanceId: id })
-      people.set(id, personIn(folder))
+      folders.set(id, folder)
       const instance = api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)
       report.asked++
       const found = asFound(
@@ -158,7 +166,8 @@ const content: StrategyHooks = {
     let mark: ReturnType<typeof createMark> | null = null
     let wanted: { id: string; proof: Proof } | null = null
     let waiting: { id: string; act: Change } | null = null
-    const numbers = new Map<string, string>()
+    let needs: { id: string; loaded: Needs } | null = null
+    let needsAsked: Item[] | null = null
     let refocus = false
 
     if ((api.stored<number>(SINCE) ?? Infinity) > Date.now()) api.store(SINCE, Date.now())
@@ -171,10 +180,7 @@ const content: StrategyHooks = {
       api.store(name, { ...Object.fromEntries(kept), [id]: at })
     }
     const closedAt = (id: string) => times(CLOSED)[id] ?? 0
-    const after = (id: string) => {
-      const closed = closedAt(id)
-      return waiting?.id === id ? 0 : Math.max(api.stored<number>(SINCE) ?? Date.now(), closed > Date.now() ? 0 : closed)
-    }
+    const after = (id: string) => (waiting?.id === id ? 0 : Math.max(0, ...[api.stored<number>(SINCE) ?? Date.now(), closedAt(id)].filter((at) => at <= Date.now())))
     const wasStopped = (id: string, { at, began }: Found) => {
       const stopped = times(STOPPED)[id] ?? 0
       const from = Date.parse(began?.replace(' ', 'T') ?? '') || at - HEADERLESS_RUN_MS
@@ -206,6 +212,14 @@ const content: StrategyHooks = {
       game ??= api.componentProvide<Game>(INSTANCE)
       return !game || !!(game.playing?.value || game.loading?.value || game.stopping?.value)
     }
+    const forget = (id: string) => {
+      known.delete(id)
+      if (chosen?.id === id) chosen = null
+      if (run?.id === id && !run.doing) run = null
+    }
+    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('process', ({ instance_id: id }) => forget(id))
+    api.onDispose(() => stopEvents?.())
+    const contentOf = (id: string) => api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', id])?.contentItems
     let joined: { all: Item[]; pack: unknown; items: Item[] } | null = null
     const itemsOf = (id: string): { items: Item[]; isWhole: boolean } | null => {
       const manager = page.manager()
@@ -213,29 +227,34 @@ const content: StrategyHooks = {
         const items = allItems(api, page)
         return items && manager.persistKey === id ? { items, isWhole: true } : null
       }
-      const all = api.contentQuery<{ contentItems?: Item[] | null }>(['instances', 'content', id])?.contentItems
+      const all = contentOf(id)
       const pack = api.contentQuery<Item[]>(['linkedModpackContent', id])
       if (!Array.isArray(all)) return null
       if (joined?.all !== all || joined.pack !== pack) joined = { all, pack, items: [...(Array.isArray(pack) ? pack : []), ...all] }
       return { items: joined.items, isWhole: false }
     }
-    let concerned: { found: Found; items: Item[]; files: string[]; list: Item[]; isOver: boolean } | null = null
+    let concerned: { found: Found; items: Item[]; files: string[]; key: string; isOver: boolean } | null = null
     const concernedBy = (found: Found, items: Item[], files = NO_FILES) => {
       if (concerned?.found !== found || concerned.items !== items || concerned.files !== files) {
         const isGone = items.length > 0 && files.some((file) => !items.some((item) => item.file_name === file))
-        concerned = { found, items, files, list: related(found, items), isOver: isGone || isSettled(found, items) }
+        const list = related(found, items)
+        concerned = { found, items, files, key: JSON.stringify([items.filter((item) => item.enabled).length, ...list.map((item) => [item.id, item.has_update])]), isOver: isGone || isSettled(found, items, list) }
       }
       return concerned
     }
-    const updatesFor = (id: string, found: Found, files?: string[]) => concernedBy(found, itemsOf(id)?.items ?? [], files).list.map((item) => [item.id, item.has_update, numbers.get(item.update_version_id ?? '')])
-    const askNumbers = async (found: Found, items: Item[]): Promise<void> => {
-      const ids = updatesOf(found, items).flatMap((item) => item.update_version_id ?? []).filter((id) => !numbers.has(id))
-      if (!ids.length) return
-      const asked = loadVersions(api, ids).then((versions) => {
-        for (const id of ids) numbers.set(id, versions.get(id)?.version_number ?? '')
+    const listKey = (id: string, found: Found, files?: string[]) => concernedBy(found, itemsOf(id)?.items ?? NO_ITEMS, files).key
+    const askNeeds = async (id: string, found: Found, items: Item[]): Promise<void> => {
+      const about = isSure(found) ? related(found, items) : NO_ITEMS
+      if (!about.length || needsAsked === items) return
+      needsAsked = items
+      const coming = about.flatMap(({ update_version_id: next }) => (next ? [{ version: { id: next } } as Item] : []))
+      const asked = loadNeeds(api, [...items, ...coming]).then((loaded) => {
+        needs = { id, loaded }
         refresh()
+      }).catch(() => {
+        needsAsked = null
       })
-      await Promise.race([asked.catch(() => {}), new Promise<void>((resolve) => void api.after(NUMBER_LIMIT_MS, resolve))])
+      await Promise.race([asked, new Promise<void>((resolve) => void api.after(NEEDS_LIMIT_MS, resolve))])
     }
     const failed = (e: unknown, isAsked = false) => {
       report.lastError = message(e)
@@ -254,7 +273,7 @@ const content: StrategyHooks = {
       const isSame = !!before && before.found.at === found.at && before.isWhole >= mine.isWhole
       if (isSame) found = before.found
       mine.files = isSame ? before.files : related(found, items).map((item) => item.file_name)
-      known.set(mine.id, { found, files: mine.files, isWhole: mine.isWhole || isSame })
+      known.set(mine.id, { found, files: mine.files, isWhole: mine.isWhole || (isSame && before.isWhole) })
       const isNew = found.at > after(mine.id) && (found.at !== closedAt(mine.id) || waiting?.id === mine.id)
       const isShown = isNew && isCrash(found) && !wasStopped(mine.id, found) && !concernedBy(found, items, mine.files).isOver
       if (isNew && !isShown && mine.isWhole) close(mine.id, found.at)
@@ -262,15 +281,13 @@ const content: StrategyHooks = {
     }
     const look = async (mine: Run, items: Item[], times = 1): Promise<void> => {
       try {
-        const before = known.get(mine.id)
-        const seen = before && before.isWhole >= mine.isWhole ? before.found.at : 0
-        const found = await reader.ask(mine.id, items, { since: Math.max(after(mine.id), seen) })
+        const found = await reader.ask(mine.id, items, { since: after(mine.id) })
         if (run !== mine) return
         if (!found.ended && times < MOST_LOOKS && Date.now() - found.at < STILL_WRITTEN_MS) {
           api.after(1000, () => void (run === mine && look(mine, items, times + 1)))
           return
         }
-        if (found.crashed) await askNumbers(found, items)
+        if (found.crashed) await askNeeds(mine.id, found, items)
         if (run !== mine) return
         settle(mine, items, found)
       } catch (e) {
@@ -282,7 +299,7 @@ const content: StrategyHooks = {
       const at = here()
       if (!at) return null
       if (isBusy()) {
-        if (!run?.doing) run = null
+        if (game) forget(at.id)
         return null
       }
       const now = itemsOf(at.id)
@@ -290,8 +307,9 @@ const content: StrategyHooks = {
         if (!now) return null
         const mine: Run = { id: at.id, isWhole: now.isWhole, files: [] }
         run = mine
-        void look(mine, now.items)
-        return null
+        const before = known.get(at.id)
+        if (before && before.isWhole >= now.isWhole && (before.found.crashed || waiting?.id !== at.id)) settle(mine, now.items, before.found)
+        else void look(mine, now.items)
       }
       if (!run.found) return null
       if (isSearching(run.id) || (now && !run.doing && !run.done && concernedBy(run.found, now.items, run.files).isOver)) {
@@ -320,14 +338,15 @@ const content: StrategyHooks = {
       return logs && source && box?.parentElement ? { logs, source, box, column: box.parentElement } : null
     }
     const chosenLog = (id: string, name: string): Found | null => {
-      if (isBusy()) return null
+      const items = itemsOf(id)?.items
+      if (isBusy() || !items) return null
       if (chosen?.id !== id || chosen.name !== name) {
         const mine: Chosen = { id, name }
         chosen = mine
         reader
-          .ask(id, itemsOf(id)?.items ?? [], name === LATEST ? {} : { log: name })
+          .ask(id, items, name === LATEST ? {} : { log: name })
           .then(async (found) => {
-            if (name === LATEST) await askNumbers(found, itemsOf(id)?.items ?? [])
+            if (name === LATEST) await askNeeds(id, found, items)
             return found
           })
           .catch((e: unknown) => failed(e, true))
@@ -358,18 +377,20 @@ const content: StrategyHooks = {
         const isGone = proof.file === LAUNCHER && !!now.source.live && !now.logs.logLines.value.length && latest >= 0
         const named = isGone ? latest : sources.findIndex(({ name, live }) => (proof.file === LAUNCHER ? live : name === proof.file))
         if (picked !== null && active.value !== picked) return
+        const isOpen = active.value === named
         if (named >= 0) active.value = picked = named
-        if (isGone || (named >= 0 && showLine(now.logs.logLines.value, proof))) return
+        if (isGone || (isOpen && showLine(id, now.logs.logLines.value, proof, Date.now() > until - JUMP_LIMIT_MS / 2))) return
       }
       if (Date.now() < until) api.after(150, () => jump(id, proof, until, picked))
     }
-    const showLine = (lines: Line[], proof: Proof): boolean => {
+    const showLine = (id: string, lines: Line[], proof: Proof, isLate: boolean): boolean => {
       const view = findLogView()
       if (!view || !lines.length) return false
-      const text = proof.text.replace(/\.{3}$/, '')
+      const texts = [proof.text, reader.clean(id, proof.text)].map((text) => text.replace(/\.{3}$/, ''))
       const near = (i: number) => Math.abs(i - proof.line + 1)
-      const same = lines.flatMap((line, i) => (plain(line.text).trim().startsWith(text) ? [i] : [])).sort((a, b) => near(a) - near(b))
-      const index = same[0] ?? proof.line - 1
+      const isProof = (line: string) => texts.some((text) => line.startsWith(text))
+      const same = lines.flatMap((line, i) => (isProof(plain(line.text).trim()) ? [i] : [])).sort((a, b) => near(a) - near(b))
+      const index = same[0] ?? (isLate ? proof.line - 1 : -1)
       const line = lines[index]
       const shown = shownBy(view.levels(), view.search())
       if (!line || (shown && !shown(line))) return !!line
@@ -392,34 +413,31 @@ const content: StrategyHooks = {
         let until = Date.now() + ms
         const check = () => {
           if (run !== mine || page.manager() !== manager) return resolve(false)
-          if (test(manager.items.value) || test(allItems(api, page) ?? [])) return resolve(true)
+          if (test(allItems(api, page) ?? NO_ITEMS)) return resolve(true)
           if (manager.busy?.value) until = Date.now() + ms
           if (Date.now() > until) return resolve(false)
           api.after(250, check)
         }
         check()
       })
-    const carryOut = async (mine: Run, manager: Manager, act: Change): Promise<string | null> => {
+    const offered = (id: string, cause: Cause, wish: Change) => choices(id, cause, allItems(api, page) ?? NO_ITEMS).acts.find((one): one is Change => isSame(one, wish))
+    const carryOut = async (mine: Run, manager: Manager, cause: Cause, act: Change): Promise<string | null> => {
       const { item, mod } = act
-      const { project, update_version_id: next } = item
-      if (act.do === 'update') {
-        if (!project || !next || !manager.applyUpdates) return null
-        const version = (await loadVersions(api, [next])).get(next)
-        if (!version || run !== mine || page.manager() !== manager || isBusy()) return null
-        const { applyUpdates } = manager
-        const update = () => {
-          if (!navigator.onLine) throw new NotNow(words.offline)
-          return applyUpdates([{ id: item.id, projectId: project.id, version }])
-        }
-        await changeMods(api, mine.id, update, project.id)
-        const isThere = await comesTrue(mine, manager, (items) => items.some((one) => one.project?.id === project.id && one.version?.id === next), UPDATE_LIMIT_MS)
-        return isThere ? strings.updated({ mod, version: version.version_number }) : null
+      const change = async () => {
+        const now = run === mine && page.manager() === manager ? offered(mine.id, cause, act) : undefined
+        if (!now) throw new NotNow(strings.failed)
+        if (now.do !== 'update') return manager.setEnabled([now.item], now.do === 'turnOn')
+        if (!navigator.onLine) throw new NotNow(words.offline)
+        await manager.applyUpdates?.([{ id: pathOf(now.item), projectId: now.version.project_id, version: now.version }])
       }
-      const on = act.do === 'turnOn'
-      const file = item.file_name.replace(/\.disabled$/i, '')
-      await changeMods(api, mine.id, () => manager.setEnabled([item], on))
-      const isThere = await comesTrue(mine, manager, (items) => items.some((one) => one.enabled === on && one.file_name.replace(/\.disabled$/i, '') === file), TOGGLE_LIMIT_MS)
-      return isThere ? (on ? strings.turnedOn : strings.turnedOff)({ mod }) : null
+      if (act.do === 'update') {
+        const { id, project_id: project, version_number: version } = act.version
+        await changeMods(api, mine.id, change, project)
+        return (await comesTrue(mine, manager, (items) => items.some((one) => one.project?.id === project && one.version?.id === id), UPDATE_LIMIT_MS)) ? strings.updated({ mod, version }) : null
+      }
+      await changeMods(api, mine.id, change)
+      const isThere = await comesTrue(mine, manager, (items) => items.some((one) => withoutDisabled(pathOf(one)) === withoutDisabled(pathOf(item))) && !items.some((one) => pathOf(one) === pathOf(item)), TOGGLE_LIMIT_MS)
+      return isThere ? (act.do === 'turnOn' ? strings.turnedOn : strings.turnedOff)({ mod }) : null
     }
     const start = async (id: string, wish: Change) => {
       const mine = run
@@ -427,13 +445,13 @@ const content: StrategyHooks = {
       const [cause] = mine?.found?.causes ?? []
       const at = mine?.found?.at
       if (!mine || !manager || !cause || at === undefined || mine.id !== id || manager.persistKey !== id || mine.doing || isBusy() || manager.busy?.value) return
-      const act = actsFor(cause, allItems(api, page) ?? [], knownOf(id)).acts.find((one): one is Change => isSame(one, wish))
+      const act = offered(id, cause, wish)
       mine.doing = true
       mine.trouble = ''
       refocus = true
       refresh()
       try {
-        const done = act ? await carryOut(mine, manager, act) : null
+        const done = act ? await carryOut(mine, manager, cause, act) : null
         if (act && done) {
           mine.done = done
           mine.isWithout = losesBlocks(cause, [act])
@@ -446,7 +464,7 @@ const content: StrategyHooks = {
       }
       mine.doing = false
       mine.trouble = mine.done ? '' : mine.trouble || strings.failed
-      refocus = true
+      refocus = run === mine
       refresh()
     }
     const perform = (id: string, act: Act) => {
@@ -469,18 +487,25 @@ const content: StrategyHooks = {
       }
     }
 
-    const knownOf = (id: string) => {
+    const choices = (id: string, cause: Cause, items: Item[]) => {
       const manager: Manager | null = page.manager()
-      const may = (right: 'toggle' | 'changeVersion') => (item: Item) => (manager ? manager.permissions?.(item)[right] === true : !item.locked)
-      const minecraft = api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)?.game_version ?? ''
-      return { toggle: may('toggle'), changeVersion: may('changeVersion'), minecraft, next: (item: Item) => numbers.get(item.update_version_id ?? '') }
+      const own = game?.instance?.value
+      const isFree = !!own && !own.content_locked && own.shared_instance?.role !== 'member'
+      const isOwn = (item: Item) => !!contentOf(id)?.some((one) => pathOf(one) === pathOf(item))
+      return actsFor(cause, items, {
+        minecraft: api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)?.game_version ?? '',
+        needs: needs?.id === id ? { ...needs.loaded, items } : null,
+        add: !!own && !own.content_locked && (!own.link || !!manager || !!joined?.pack),
+        isOwn,
+        may: (item) => (manager ? manager.permissions?.(item).toggle === true : isFree) && (!game?.isServerInstance?.value || isOwn(item)),
+      })
     }
     const buttonsFor = (id: string, found: Found): Buttons => {
       const [cause] = found.causes
       if (!cause || !(isSure(found) || isAboutJava(found))) return NO_BUTTONS
-      const items = itemsOf(id)?.items ?? []
-      void askNumbers(found, items)
-      const { acts, isPick, saysAll } = actsFor(cause, items, knownOf(id))
+      const items = itemsOf(id)?.items ?? NO_ITEMS
+      void askNeeds(id, found, items)
+      const { acts, isPick, saysAll } = choices(id, cause, items)
       const busy = !!run?.doing || !!page.manager()?.busy?.value
       const buttons = acts.map((act, i) => {
         const label = 'mod' in act ? strings[act.do]({ mod: act.mod }) : strings[act.do]
@@ -501,7 +526,7 @@ const content: StrategyHooks = {
       return link
     }
     const render = (element: HTMLElement, id: string, found: Found, titles: [sure: string, unsure: string], head: HTMLElement[], isOnContent: boolean, { acts, saysAll, losesBlocks }: Buttons) => {
-      const clean = reader.clean(id)
+      const clean = (text: string) => (A_PATH.test(text) ? reader.clean(id, text) : text)
       const [cause] = found.causes
       const sure = isSure(found)
       const title = el(document, 'b', { text: sure ? titles[0] : titles[1] })
@@ -530,11 +555,10 @@ const content: StrategyHooks = {
       const cause = found.causes[0]
       const proof = cause?.proof[0]
       if (!cause || !proof?.text) return []
-      const clean = reader.clean(id)
       return [
         el(document, 'div', { class: 'modranth-crash-reason-proof' }, [
           el(document, 'span', { text: strings.line({ line: String(proof.line), file: proof.file }) }),
-          ...marked(clean(proof.text.replace(/^- /, '')), cause).map(({ text, isHit }) => (isHit ? el(document, 'mark', { text }) : text)),
+          ...marked(proof.text.replace(/^- /, ''), cause).map(({ text, isHit }) => (isHit ? el(document, 'mark', { text }) : reader.clean(id, text))),
         ]),
       ]
     }
@@ -550,7 +574,7 @@ const content: StrategyHooks = {
         }
         return !!now?.found
       },
-      key: () => (run?.found ? JSON.stringify([run.id, run.found.at, run.doing, run.done, run.trouble, !!page.manager()?.busy?.value, !!finder(), updatesFor(run.id, run.found, run.files)]) : ''),
+      key: () => (run?.found ? JSON.stringify([run.id, run.found.at, run.doing, run.done, run.trouble, !!page.manager()?.busy?.value, !!finder(), listKey(run.id, run.found, run.files)]) : ''),
       render(element, onUnmount) {
         const mine = run
         const found = mine?.found
@@ -607,7 +631,7 @@ const content: StrategyHooks = {
       },
       key() {
         const now = inLogs()
-        return now ? JSON.stringify([now.id, now.source.name, now.found.at, now.isLast && updatesFor(now.id, now.found, now.source.live ? run?.files : undefined)]) : ''
+        return now ? JSON.stringify([now.id, now.source.name, now.found.at, now.isLast && listKey(now.id, now.found, now.source.live ? run?.files : undefined)]) : ''
       },
       render(element) {
         const now = inLogs()

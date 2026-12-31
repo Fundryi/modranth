@@ -39,7 +39,7 @@ function read(text: string, minecraft: string): Version | null {
   const parts = own.length > 1 || build.length ? own.filter((part) => !isGame(part)) : own
   const [first, second, ...more] = parts.length ? parts : partsOf(build.join('-')).filter((part) => !isGame(part))
   const test = second === undefined ? null : TEST.exec(second)
-  if (!first || !NUMBERS.test(first) || more.length || (second !== undefined && !test)) return null
+  if (!first || !NUMBERS.test(first) || !(parts.length || first.includes('.')) || more.length || (second !== undefined && !test)) return null
   return { numbers: numbersOf(first), build: build.join('+'), test: test && { stage: STAGES.indexOf(test[1] ?? ''), numbers: numbersOf(test[2] ?? '0') } }
 }
 

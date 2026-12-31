@@ -1,8 +1,8 @@
 {
   "short": "Crash reason",
-  "what": "After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has the button for the next step. When it is not sure, it says so. Nothing leaves this computer, and nothing changes without your click. Other cards above the list wait until you close this one.",
+  "what": "After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has the button for the next step. When it is not sure, it says so. The log stays on this computer, and nothing changes without your click. Other cards above the list wait until you close this one.",
   "where": "Above the mods of an instance after a crash, and in its logs",
-  "network": null,
+  "network": "What your mods need and their new versions, from Modrinth.",
   "login": false,
   "words": "crash crashed error log report reason explain why fix broken"
 }
