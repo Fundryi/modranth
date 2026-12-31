@@ -456,7 +456,6 @@ const content: StrategyHooks = {
     const onPoint = ({ target }: Event) => {
       pointedAt = id && target instanceof Element ? target.closest(CARD) : null
     }
-    document.addEventListener('contextmenu', onPoint, true)
 
     const arrive = () => {
       const { path, params } = api.route()
@@ -469,6 +468,7 @@ const content: StrategyHooks = {
       backups = null
       unread = false
       pointedAt = null
+      document[next ? 'addEventListener' : 'removeEventListener']('contextmenu', onPoint, true)
       if (!next) return
       const query = ['worlds', next]
       lastWorlds = api.contentQuery<AppWorld[]>(query)
