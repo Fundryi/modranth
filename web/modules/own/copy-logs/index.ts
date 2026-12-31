@@ -8,6 +8,7 @@ import { CHECK, CROSS } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
 import { tool } from '../../shared/places.ts'
 import { redact } from '../../shared/redact.ts'
+import { unfolds } from '../../shared/unfold.ts'
 import { useStyles } from '../../shared/window.ts'
 import { newScan, plain, scanOn, shownBy, type Line } from './errors.ts'
 import { listText, type Format, type Listed } from './list.ts'
@@ -154,7 +155,12 @@ function logTools(api: ReadyApi): void {
       const errors = el(document, 'span', { class: 'modranth-log-errors' }, [count, arrow(strings.previous, UP, -1), arrow(strings.next, DOWN, 1)])
 
       const copy = el(document, 'button', { class: look, attrs: { type: 'button', 'aria-label': strings.copyLog }, onClick: () => void press() })
-      const say = (text: string, shapes: Shape[]) => copy.replaceChildren(icon(document, 20, shapes), el(document, 'span', { class: 'wide', text }))
+      const slot = el(document, 'span', { class: 'modranth-log-copy' }, [copy])
+      const fit = unfolds(slot, copy, { edge: 16, label: () => copy.querySelector('span'), mates: () => [errors, slot] }, onUnmount)
+      const say = (text: string, shapes: Shape[]) => {
+        copy.replaceChildren(icon(document, 20, shapes), el(document, 'span', { text }))
+        fit()
+      }
       let stopTimer = () => {}
       const copyLog = async (reading: Promise<string>) => {
         try {
@@ -178,7 +184,7 @@ function logTools(api: ReadyApi): void {
         })
       }
       say(strings.copy, COPY)
-      element.append(errors, copy, status)
+      element.append(errors, slot, status)
 
       let drawn = -1
       draw = () => {
