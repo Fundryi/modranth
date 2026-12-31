@@ -117,8 +117,14 @@ html:not(.js) .console{display:block}
 @media (hover:hover){.starts button:hover{color:var(--text)}}
 .starts button:active{transform:scale(.97)}
 .starts button[aria-pressed=true]{background:var(--panel-2);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
-.group{display:contents}
-.label{padding:10px 8px 2px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
+.switches,.group{display:contents}
+@media (min-width:1200px){
+  .rail{contain:size;padding-bottom:0}
+  .switches{display:block;flex:1;min-height:0;margin:6px -10px 0;padding:0 10px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+  .switches .sw{width:100%}
+  .switches::after{content:"";position:sticky;z-index:1;bottom:0;display:block;height:34px;margin:-10px -10px 0;background:linear-gradient(#0000,var(--panel));pointer-events:none}
+}
+.label{padding:12px 8px 3px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
 .sw{flex:1 1 31px;min-height:31px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;border-radius:8px;font-size:14.5px;line-height:20px;transition:background .12s,transform .5s var(--spring)}
 .sw:active{background:var(--panel-2);transform:scale(.98);transition-duration:.12s,.09s}
 @media (hover:hover){.sw:hover{background:var(--panel-2)}}
@@ -367,19 +373,17 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   :root{--stage-h:clamp(500px,calc(100svh - 198px),780px)}
 }
 @media (min-width:1200px) and (max-height:859px),(min-width:1200px) and (max-width:1389px){
-  .sw{flex-basis:25px;min-height:25px}
-  .label{padding-block:4px 1px}
+  .sw{min-height:28px}
+  .label{padding-block:8px 2px}
   .status{min-height:50px;padding-block:6px}
   .themes button{height:26px}
 }
 @media (min-width:1200px) and (max-height:739px),(min-width:1200px) and (max-width:1239px){
-  .sw{flex-basis:23px;min-height:23px}
-  .label{padding-block:2px 1px}
   .status{min-height:48px;padding-block:5px}
   .themes button{height:24px}
 }
-@media (min-width:1200px) and (min-height:780px){
-  .label:not(#g-ads){flex-grow:3;display:flex;align-items:flex-end}
+@media (min-width:1200px){
+  #g-ads{padding-top:8px}
 }
 
 @media (max-width:1199px){
@@ -447,10 +451,10 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .app[data-crop] .window::after{content:none}
   .rail{display:flex;flex-direction:column;gap:4px}
   .kinds{display:flex;border-bottom:1px solid var(--line);font-size:15px;line-height:20px}
-  .kinds button{flex:1 1 0;min-height:44px;text-align:center;color:var(--muted);transition:color .16s,box-shadow .16s}
+  .kinds button{flex:1 1 auto;min-width:44px;min-height:44px;text-align:center;color:var(--muted);transition:color .16s,box-shadow .16s}
   .kinds button[aria-pressed=true]{color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
   .rail .label,.rail .group{display:none}
-  .rail[data-tab=ads] .group[data-tab=ads],.rail[data-tab=look] .group[data-tab=look],.rail[data-tab=more] .group[data-tab=more]{display:flex}
+  .rail[data-tab=ads] .group[data-tab=ads],.rail[data-tab=look] .group[data-tab=look],.rail[data-tab=mods] .group[data-tab=mods],.rail[data-tab=instances] .group[data-tab=instances],.rail[data-tab=game] .group[data-tab=game],.rail[data-tab=more] .group[data-tab=more]{display:flex}
   .themes{grid-template-columns:repeat(3,1fr);padding-top:8px}
   .starts{order:1;margin-top:auto}
 }
@@ -458,6 +462,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .console{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto;gap:0 26px;align-items:start}
   .stick{grid-column:1;width:min(100%,max(380px,calc((100svh - 84px)*1.6)));margin:0 0 0 auto}
   .rail{grid-column:2;grid-row:1;margin:0;min-height:401px}
+  .kinds{font-size:13.5px}
   .themes button{height:46px}
 }
 @media (max-width:699px){
@@ -474,7 +479,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .rail{min-height:401px}
   .status{min-height:62px}
   .sw{min-height:48px}
-  .group[data-tab=more] .sw{min-height:44px}
+  .group:not([data-tab=ads],[data-tab=look]) .sw{min-height:44px}
   .themes button{height:54px}
   .under{grid-template-columns:minmax(0,1fr)}
   .band{padding:40px 0}

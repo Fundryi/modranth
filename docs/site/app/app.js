@@ -10,6 +10,8 @@
   }
   const light = ["cherry-grove"]
   const icons = {
+    bolt: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>',
+    up: '<path d="m5 12 7-7 7 7M12 19V5"/>',
     warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
     arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
     right: "<path d=\"m9 18 6-6-6-6\"/>",
@@ -97,9 +99,9 @@
   const instances = [
     ['lantern', 'Lantern Valley', 'Fabric 26.4.1', '2 hours ago'],
     ['deep', 'Deep and Down', 'NeoForge 1.21.1', '26 hours ago'],
-    ['sky', 'Skyport', 'Fabric 1.21.11', '3 days ago'],
+    ['sky', 'Skyport', 'Fabric 26.3', '3 days ago'],
     ['winter', 'Winter World', 'Forge 1.20.1', '8 days ago'],
-    ['build', 'Building with Friends', 'Fabric 26.4.1', '14 days ago'],
+    ['build', 'Create with Friends', 'Fabric 26.4.1', '14 days ago'],
     ['test', 'Shader Test', 'Fabric 26.4', '20 days ago'],
   ]
   const friends = ['mossy_fox', 'pixelwren', 'cobalt_owl']
@@ -131,8 +133,8 @@
     { name: 'Warm Roofs', sign: 'house', by: 0, on: true, size: 540, version: '1.0.7', next: '1.0.8', build: 'warm-roofs-*.jar' },
   ]
   const updates = content.filter((c) => c.next)
-  const counts = { Mods: content.length, 'Resource Packs': 2 }
-  const counted = (kind) => `${kind}${counts[kind] ? `<span class="count">${counts[kind]}</span>` : ''}`
+  const kinds = { Mods: 'content', 'Resource Packs': 'packs', 'Data Packs': '', Shaders: 'shaders' }
+  const counts = { Mods: content.length, 'Resource Packs': 4, Shaders: 2 }
   const sized = (size) => (size < 1000 ? `${size} KB` : `${(size / 1000).toFixed(1)} MB`)
   const runs = '26.4.1'
   const loaders = { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge', quilt: 'Quilt' }
@@ -140,7 +142,7 @@
   const plate = '<i class="p"></i>'
   const tag = (name) => (loaders[name] ? `<span class="tag as-${name}">${icon(name, 16)}${loaders[name]}</span>` : places[name] ? `<span class="tag">${icon(places[name][0], 16)}${places[name][1]}</span>` : `<span class="tag flat">${name}</span>`)
   const chip = (name, sign, ban = true) => `<span class="chip">${plate}<span class="sign as-${sign}">${icon(sign, 16)}</span><span class="name">${name}${ban ? `<i>${icon('ban', 16)}</i>` : ''}</span></span>`
-  const field = (text, more = '') => `<span class="field ${more}">${plate}${icon('search')}${text}</span>`
+  const field = (text, more = '', act = '') => `<span class="field ${more}"${act && ` data-do="${act}"`}>${plate}${icon('search')}${text}</span>`
 
   const pack = window.modpack
   const kind = { required: 'Required', optional: 'Optional', embedded: 'Embedded' }
@@ -163,20 +165,21 @@
     <span data-page="home">${icon('play')}<b>Home</b></span>
     <span data-page="discover">${icon('compass')}<b>Discover mods</b></span>
     <span data-page="project">${icon('play')}Home${icon('right', 20, 'next')}${image('f-pack.webp')}<b>Fabulously Optimized</b></span>
-    <span data-page="instance">${image('i-lantern.webp')}<b>Lantern Valley</b></span>
+    ${['instance', 'sky', 'winter'].map((name, n) => `<span data-page="${name}">${image(`i-${n ? name : 'lantern'}.webp`)}<b>${instances[[0, 2, 3][n]][1]}</b></span>`).join('')}
+    <span data-page="add">${image('i-lantern.webp')}Lantern Valley${icon('right', 20, 'next')}${icon('compass')}<b>Discover mods</b></span>
   </div>
   <span class="bell">${icon('bell')}</span>
-  <span class="state"><i></i>No instances running</span>
+  <span class="state"><i></i><span>No instances running</span></span>
 </div>
 <div class="nav">
   <span class="to" data-to="home">${icon('play', 24, 'shift')}</span>
   <span class="to" data-to="discover">${icon('compass', 24)}</span>
   <span class="to off-able" data-of="hosting-promo">${icon('server', 24)}</span>
   <i class="rule"></i>
-  ${instances.map(([id], n) => `<span class="to"${n ? '' : ' data-to="instance"'}>${image(`i-${id}.webp`)}</span>`).join('')}
+  ${instances.map(([id], n) => `<span class="to"${{ lantern: ' data-to="instance"', sky: ' data-to="sky"', winter: ' data-to="winter"' }[id] ?? ''}>${image(`i-${id}.webp`)}</span>`).join('')}
   <i class="rule two"></i>
   <span class="to">${icon('plus', 24)}</span>
-  <div class="low"><span class="to ours">${sliders}<span class="tip">Modranth</span></span><span class="to">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
+  <div class="low"><span class="to ours">${sliders}<span class="tip">Modranth</span></span><span class="to" data-do="settings">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
 </div>`
 
   const home = () => `
@@ -188,15 +191,16 @@
   <div class="grip"></div>
   <h2>Library</h2>
   <div class="tools"><div class="tabs"><b>Installed</b><span>Cloud</span></div><span class="space"></span><span class="ghost">${icon('newgroup')}New group</span><span class="go">${icon('plus')}New instance</span></div>
-  <div class="tools second">${field('Search 6 instances...')}<span class="pick">${icon('clock')}Last played${icon('updown')}</span><span class="pick">${icon('tree')}Custom group${icon('updown')}</span></div>
+  <div class="tools second">${field('Search 6 instances...', 'finder', 'find')}<span class="pick">${icon('clock')}Last played${icon('updown')}</span><span class="pick">${icon('tree')}Custom group${icon('updown')}</span></div>
   <span class="ghost small">${icon('filter', 16)}Add filter</span>
 </div>`
 
+  const modCard = ([p, name, by, text, tags, downloads, follows, time, shot, more], deal) => `<div class="mod">${plate}<span class="shot">${image(`${shot}.webp`)}${more ? `<button type="button" aria-label="Previous picture" disabled>${icon('left', 16)}</button><button type="button" aria-label="Next picture">${icon('right', 16)}</button><span class="where">${[shot, ...more].map((_, n) => `<i${n ? '' : ' class="now"'}></i>`).join('')}</span>` : ''}</span>${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span>${deal}<div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`
   const discover = () => `
 <div class="page" data-page="discover">
   <div class="tabs kinds"><span>Modpacks</span><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
   <div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="ghost ball looks">${icon('lines')}${icon('grid')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>4065</span><span>${icon('right')}</span></span></div>
-  <div class="mods">${mods.map(([p, name, by, text, tags, downloads, follows, time, shot, more]) => `<div class="mod">${plate}<span class="shot">${image(`${shot}.webp`)}${more ? `<button type="button" aria-label="Previous picture" disabled>${icon('left', 16)}</button><button type="button" aria-label="Next picture">${icon('right', 16)}</button><span class="where">${[shot, ...more].map((_, n) => `<i${n ? '' : ' class="now"'}></i>`).join('')}</span>` : ''}</span>${image(`${p}.webp`)}<div class="what"><div><b>${name}</b><span>by ${by}${by === 'CaffeineMC' ? icon('external', 16) : ''}</span></div><p>${text}</p></div><div class="tags">${tags.map(tag).join('')}</div><div class="deal"><span class="mark">${icon('bookmark')}</span><span class="add-to">${icon('plus')}Add to an instance</span><div class="numbers">${icon('download')}<span>${downloads}</span>${icon('heart')}<span>${follows}</span></div><div class="time">${icon('history')}${time}</div></div></div>`).join('')}</div>
+  <div class="mods">${mods.map((mod) => modCard(mod, `<span class="add-to">${icon('plus')}Add to an instance</span>`)).join('')}</div>
 </div>`
 
   const project = () => `
@@ -211,8 +215,8 @@
     <div class="chart"><svg width="164.72" height="36" viewBox="0 0 176 36" preserveAspectRatio="none"><path class="area" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36V36H0Z"/><path class="line" d="M0 29.64L1.98 25.35L3.96 31.23L5.93 35.54L7.91 35.99L9.89 36L11.87 35.99L13.84 35.54L15.82 31.23L17.8 25.59L19.78 31.23L21.75 35.54L23.73 35.97L25.71 35.08L27.69 26.01L29.66 10.42L31.64 16.06L33.62 30.32L35.6 35.52L37.57 35.99L39.55 36L41.53 36L43.51 35.99L45.48 35.54L47.46 31.23L49.44 25.59L51.42 31.23L53.39 35.54L55.37 35.99L57.35 36L59.33 36L61.3 36L63.28 36L65.26 35.98L67.24 35.09L69.21 26.47L71.19 15.18L73.17 26.47L75.15 35.09L77.12 35.98L79.1 36L81.08 36L83.06 36L85.03 36L87.01 36L88.99 36L90.97 36L92.94 35.99L94.92 35.54L96.9 31.23L98.88 25.59L100.85 31.23L102.83 35.54L104.81 35.99L106.79 36L108.76 36L110.74 36L112.72 36L114.7 36L116.67 36L118.65 36L120.63 36L122.61 35.99L124.58 35.54L126.56 31.23L128.54 25.59L130.52 31.23L132.49 35.54L134.47 35.98L136.45 35.54L138.43 31.23L140.4 25.59L142.38 31.23L144.36 35.08L146.34 30.77L148.31 20.83L150.29 20.83L152.27 30.78L154.25 35.52L156.22 35.53L158.2 31.23L160.18 25.56L162.16 29.85L164.13 20.79L166.11 0L168.09 11.3L170.07 29.86L172.04 35.51L174.02 35.99L176 36"/></svg><span class="tip">18 releases in the last 90 days</span></div>
     <hr>
   </div>
-  <div class="pills"><b>Description</b><span>Versions</span><span class="changelog">Changelog</span><span>Gallery</span></div>
-  <div class="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>
+  <div class="pills"><span class="now" data-leaf="story" data-do="leaf:story">Description</span><span class="inside" data-leaf="inside" data-do="leaf:inside">Content<span class="many">43</span></span><span>Versions</span><span class="changelog">Changelog</span><span>Gallery</span></div>
+  <div class="story leaf now" data-leaf="story">${plate}<div class="badges"><b>${icon('download', 16)}How to install</b><b>Discord</b><b>Rate</b></div><p>A simple Minecraft modpack focusing on performance and graphics enhancements.</p>
     <p><em>By using this modpack, <a>you agree to the following disclaimers</a>.</em></p>
     <h3>Performance</h3><p>Fabulously Optimized is faster than competing game clients, thanks to <a>modern performance mods</a> like Sodium, Lithium, and others. The bundled mods have been carefully selected to be safe in your worlds and provide noticeable speed benefits on any device.</p>
     <h3>OptiFine parity</h3><p>Fabulously Optimized <a>supports most OptiFine features</a>, including shaders, connected textures, and zoom. If your resource pack states "OptiFine required," it will probably function here as well. <a>You can even get your own free cape!</a></p>
@@ -222,29 +226,39 @@
   const glyph = (c, size) => `<span class="glyph as-${c.sign}">${icon(c.sign, size)}</span>`
   const tick = (on) => `<span class="tick ${on ? 'on' : ''}">${on ? icon('check', 18) : ''}</span>`
   const tools = [
-    ['compare', 'compare', 'compare-instances', 'Compare: see what another instance has and this one does not'],
-    ['copylist', 'copy', 'copy-logs', 'Copy the list of what is installed'],
-    ['history', 'history', 'update-history', 'History: see what was updated and undo it'],
-    ['bug', 'crash', 'crash-finder', 'Find a crash: find the mod that crashes the game'],
+    ['bolt', 'faster', 'make-faster', 'Make it faster', 'Add the speed mods that fit, or take them back'],
+    ['up', 'newer', 'pack-ready', 'Newer Minecraft', 'See which of your mods are ready for a newer Minecraft'],
+    ['compare', 'compare', 'compare-instances', 'Compare', 'See what another instance has and this one does not'],
+    ['copylist', 'copy', 'copy-logs', 'Copy list', 'Copy the list of what is installed'],
+    ['history', 'history', 'update-history', 'History', 'See what was updated and undo it'],
+    ['bug', 'crash', 'crash-finder', 'Find a crash', 'Find the mod that crashes the game'],
   ]
+  const pages = [['content packs shaders', 'boxes', 'Content'], ['files', 'folder', 'Files'], ['', 'photo', 'Screenshots'], ['worlds', 'play', 'Quickplay'], ['logs', 'terminal', 'Logs'], ['', 'adduser', 'Share']]
+  const act = (leaf) => (leaf ? ` data-do="leaf:${leaf.split(' ')[0]}" data-leaf="${leaf}"` : '')
+  const head = (id, name, version, hours, played) => `<div class="head mini">
+    ${image(`i-${id}.webp`)}
+    <div class="about"><h2>${name}</h2><div class="counts">${icon(version.split(' ')[0].toLowerCase())}<span>${version}</span><i></i>${icon('timer')}<span>${hours}</span><i></i><span class="when">${icon('played')}<span>${played}</span></span></div></div>
+    <span class="go huge play"${id === 'lantern' ? ' data-do="play"' : ''}>${icon('play')}Play</span><span class="dots huge gear"${id === 'winter' ? ' data-do="gear"' : ''}>${icon('settings', 24)}</span><span class="dots huge" data-do="more">${icon('more', 24)}</span>
+    <hr>
+  </div>`
+  const pills = (lives) => `<div class="pills signs">${pages.map(([leaf, sign, name], n) => `<span class="${n ? '' : 'now'}"${lives ? act(leaf) : ''}>${icon(sign)}${name}</span>`).join('')}</div>`
+  const kindLine = (now, count = {}, more = '') => `<div class="tools second"><div class="tabs">${Object.keys(kinds).map((kind) => `<span class="${kind === now ? 'now' : ''}"${count === counts ? act(kinds[kind]) : ''}>${kind}${count[kind] ? `<span class="count">${count[kind]}</span>` : ''}</span>`).join('')}</div><span class="space"></span>${more}<span class="go split"${count === counts ? ' data-do="add"' : ''}>${icon('plus')}Add content<i>${icon('down')}</i></span></div>`
+  const searchLine = (text, extra) => `<div class="tools second">${field(text)}<span class="pick">${icon('az')}Name${icon('updown')}</span>${extra ?? `<span class="pick">${icon('tree')}No grouping${icon('updown')}</span><span class="ghost ball">${icon('newgroup')}</span>`}<span class="ghost ball">${icon('refresh')}</span></div>`
+  const toolLine = (without) => `<div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span><span class="space"></span>${tools.filter(([, name]) => !without.includes(name)).map(([sign, name, of, text, tip]) => `<span class="ghost small tool" data-do="tool:${name}" data-for="${of}">${icon(sign, 16)}<em><span>${text}</span></em><span class="tip">${tip}</span></span>`).join('')}</div>`
+  const labels = (list) => `<div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version<em class="size">${sized(list.reduce((sum, c) => sum + c.size, 0))} in total</em></b><b class="acts">Actions</b><hr></div>`
+  const item = (c) => `<div class="item${c.on ? '' : ' dim'}">${plate}<div class="sum">${tick()}<div class="what-mod">${c.tile ? `<i class="tile" data-n="${c.tile}" data-size="48"></i>` : glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${c.tile ? '' : image(`f${c.by}.png`)}<span>${friends[c.by] ?? c.by}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b>${c.version}</b><em class="size">${sized(c.size)}</em><span>${c.build.replace('*', c.version)}</span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span class="row-dots" data-do="row">${icon('more')}</span></div><hr></div>`
+  const itemList = (list) => `<div class="items">${labels(list)}${list.map(item).join('')}${plate}</div>`
   const instance = () => `
 <div class="page" data-page="instance">
-  <div class="head mini">
-    ${image('i-lantern.webp')}
-    <div class="about"><h2>Lantern Valley</h2><div class="counts">${icon('fabric')}<span>Fabric ${runs}</span><i></i>${icon('timer')}<span>9 hours</span><i></i>${icon('played')}<span>Last played 2 hours ago</span></div></div>
-    <span class="go huge">${icon('play')}Play</span><span class="dots huge gear">${icon('settings', 24)}</span><span class="dots huge">${icon('more', 24)}</span>
-    <hr>
-  </div>
-  <div class="pills signs"><b>${icon('boxes')}Content</b><span>${icon('folder')}Files</span><span>${icon('photo')}Screenshots</span><span>${icon('play')}Quickplay</span><span>${icon('terminal')}Logs</span><span>${icon('adduser')}Share</span></div>
-  <div class="tools second"><div class="tabs"><b>${counted('Mods')}</b>${['Resource Packs', 'Data Packs', 'Shaders'].map((kind) => `<span>${counted(kind)}</span>`).join('')}</div><span class="space"></span><span class="update-all">${icon('download')}Update all<span class="waiting">(${updates.length})</span></span><span class="go split">${icon('plus')}Add content<i>${icon('down')}</i></span></div>
-  <div class="tools second">${field(`Search ${content.length} mods...`)}<span class="pick">${icon('az')}Name${icon('updown')}</span><span class="pick">${icon('tree')}No grouping${icon('updown')}</span><span class="ghost ball">${icon('newgroup')}</span><span class="ghost ball">${icon('refresh')}</span></div>
-  <div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span><span class="space"></span>${tools.map(([sign, tip, of, text]) => `<span class="ghost small tool" data-tip="${tip}" data-for="${of}">${icon(sign, 16)}<span class="tip">${text}</span></span>`).join('')}</div>
+  ${head('lantern', 'Lantern Valley', `Fabric ${runs}`, '9 hours', 'Last played 2 hours ago')}
+  ${pills(true)}
+  <div class="leaf now" data-leaf="content">
+  ${kindLine('Mods', counts, `<span class="update-all">${icon('download')}Update all<span class="waiting">(${updates.length})</span></span>`)}
+  ${searchLine(`Search ${content.length} mods...`)}
+  ${toolLine(['newer'])}
   <div class="notice done" hidden>${plate}<i></i><p><b></b><span></span></p><span class="view" data-tip="history">What changed</span><span class="view undo">Undo</span><span class="quiet hide">${icon('x', 16)}</span></div>
   <div class="notice broken" hidden>${plate}<i></i><p><b>Moth Lamps</b> needs <b>Odd Compass</b>, which is turned off.</p><span class="view turn-on">Turn it on</span><span class="quiet ignore">Ignore</span></div>
-  <div class="items">
-    <div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version<em class="size">${sized(content.reduce((sum, c) => sum + c.size, 0))} in total</em></b><b class="acts">Actions</b><hr></div>
-    ${content.map((c) => `<div class="item">${plate}<div class="sum">${tick()}<div class="what-mod">${glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${image(`f${c.by}.png`)}<span>${friends[c.by]}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b></b><em class="size">${sized(c.size)}</em><span></span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span>${icon('more')}</span></div><hr></div>`).join('')}
-    ${plate}
+  ${itemList(content)}
   </div>
 </div>`
 
@@ -298,17 +312,23 @@
   const over = () => `
 <div class="over graph"><div class="shade"></div><div class="sheet"><div class="cap">Dependency graph<span class="key close">${icon('x')}</span></div><div class="map">${graph()}</div><div class="list"><b>${tree.length - 1} dependencies</b><div class="rows">${tree.map((n) => `<div class="need" data-key="${n.key}"><div class="choice">${mark(n)}<div>${n.name}<span>${deep(n)}</span></div></div>${n.depth ? `<span class="key">${icon('arrow')}</span>` : ''}</div>`).join('')}</div></div></div></div>
 <div class="over search"><div class="shade"></div><div class="sheet"><div class="input">${icon('search')}<span class="typed"></span><i></i><span class="hint">Search projects...</span><span class="clear">${icon('x', 16)}</span></div><div class="types"><b>All</b><span>Modpacks</span><span>Mods</span><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span><span>Servers</span></div>
-  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for “create” in Mods</b></div></div></div></div></div>
+  <div class="answers"><div><p>Type a name, or a loader, game version, category or project type to filter.</p></div><div><div class="answer">${image('i-build.webp')}<div><b>Create with Friends</b><span>Your instance, Fabric 26.4.1</span></div></div>${found.map(([p, name, downloads]) => `<div class="answer">${image(`${p}.webp`)}<div><b>${name}</b><span>Mod</span></div>${icon('download')}<span>${downloads}</span></div>`).join('')}<div class="answer all">${icon('search')}<b>Search for “create” in Mods</b></div></div></div></div></div>
 <div class="over updates"><div class="shade"></div><div class="sheet"><div class="cap">Update projects<span class="key close">${icon('x')}</span></div>
   <div class="changes"><div class="change labels">${tick(true)}<b>Project</b><b>Current version / New version</b><b>Changelog</b></div>
     ${updates.map((c) => `<div class="change">${tick(true)}<div class="who-mod">${glyph(c, 18)}<b>${c.name}</b>${c.on ? '' : `<span class="turns" data-name="${c.name}"></span>`}</div><span>${c.version}</span>${icon('arrow')}<em>R</em><b class="to-build">${c.next}</b>${c.only ? `<span class="fits">Supports ${runs}</span>` : ''}<span class="view">${icon('panel', 16)}View</span></div>`).join('')}</div>
   <div class="turn-all"><i class="flick"></i><span></span></div>
   <div class="foot-line">${icon('alert', 24)}<p>We can’t guarantee updates are safe for your worlds. Review the changelogs and consider a backup.</p><span class="ghost cancel">${icon('x')}Cancel</span><span class="go do-update">${icon('download')}Update ${updates.length} projects</span></div></div></div>
+<div class="over win"><div class="shade"></div><div class="sheet"></div></div>
 <div class="wins"><span>${icon('minus')}</span><span>${icon('square')}</span><span>${icon('x')}</span></div>`
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  const order = ['home', 'discover', 'project', 'instance']
-  const place = { news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance', 'mod-problems': 'instance' }
+  const order = ['home', 'discover', 'project', 'instance', 'add', 'sky', 'winter']
+  const late = ['add', 'sky', 'winter']
+  const sideOf = (page) => (['sky', 'winter'].includes(page) ? 'instance' : page)
+  const place = { 'pack-content': 'project', 'mod-settings': 'instance', 'world-backups': 'instance', 'pack-ready': 'sky', 'keep-settings': 'winter', 'find-by-mod': 'home', 'better-export': 'instance', 'crash-reason': 'instance', 'make-faster': 'instance', 'java-help': 'winter', 'pack-order': 'instance', 'game-ready': 'instance', 'several-at-once': 'add',  news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance', 'mod-problems': 'instance' }
+  const extras = new Set(['app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once'])
+  const firstLeaf = { instance: 'content', project: 'story' }
+  const leafFor = { 'pack-content': 'inside', 'world-backups': 'worlds', 'pack-order': 'packs' }
   const word = 'create'
   const CUT = 260
   const FAR = 400
@@ -343,16 +363,18 @@
   const motion = (box) => {
     const parts = new Map()
     const add = (e, page) => parts.set(e, { page, grows: e.closest('.roll') ? null : growth(e), spring: e.matches('.to') ? lively : calm, folds: !!e.dataset.of && !!e.closest('.roll'), up: null })
-    box.querySelectorAll('.to, .rule, .side, .fade.ad, .ring > *').forEach((e) => add(e, null))
-    for (const page of box.querySelectorAll('.page')) {
+    const pages = []
+    const take = (page) => {
+      pages.push(page)
       add(page, page)
       page.querySelectorAll(page.closest('.main') ? inMain : inPage).forEach((e) => add(e, page))
     }
-    for (const [e, part] of parts) for (let up = e.parentElement; up && up !== box; up = up.parentElement) if (parts.has(up)) {
-      part.up = up
-      break
+    const climb = () => {
+      for (const [e, part] of parts) for (let up = e.parentElement; !part.up && up && up !== box; up = up.parentElement) if (parts.has(up)) part.up = up
     }
-    const pages = [...box.querySelectorAll('.page')]
+    box.querySelectorAll('.to, .rule, .side, .fade.ad, .ring > *').forEach((e) => add(e, null))
+    box.querySelectorAll('.page').forEach(take)
+    climb()
     const frameOf = box.querySelector('.ring')
     const runs = new Map()
     let rests = new Map()
@@ -364,7 +386,7 @@
     }
     const origin = () => {
       const r = box.getBoundingClientRect()
-      return { left: r.left, top: r.top, scale: r.width / 1280 }
+      return { left: r.left, top: r.top, scale: r.width / box.offsetWidth }
     }
     const sample = (e) => {
       const run = runs.get(e)
@@ -393,6 +415,12 @@
 
     return {
       forget: () => (rests = new Map()),
+      adopt(page, more) {
+        if (more) page.querySelectorAll(more).forEach((e) => parts.has(e) || add(e, page))
+        else take(page)
+        climb()
+        rests = new Map()
+      },
       follow(copy) {
         if (!runs.size) return
         const own = [...box.querySelectorAll('*')].filter((e) => !e.closest('.page:not([data-at="now"], .moving), .over, .ring, canvas'))
@@ -408,10 +436,10 @@
           change()
           return settled()
         }
-        const coming = next ? pages.filter((p) => p.dataset.page === next) : []
+        const coming = next ? pages.filter((p) => p.dataset.page === (p.closest('.main') ? next : sideOf(next))) : []
         const going = pages.filter((p) => p.dataset.at === 'now' || p.classList.contains('moving'))
         const seen = new Set([null, ...going, ...coming])
-        const list = [...parts].filter(([e, part]) => (only ? only(e) : seen.has(part.page)) && !(e.parentElement.matches('.ring:not(.on)')))
+        const list = [...parts].filter(([e, part]) => (e.isConnected || parts.delete(e) && false) && (only ? only(e) : seen.has(part.page)) && !(e.parentElement.matches('.ring:not(.on)')))
         const now = new Map(list.map(([e]) => [e, sample(e)]))
         for (const [e] of list) {
           runs.get(e)?.motion.cancel()
@@ -682,6 +710,12 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
   }
 
+  const script = new URL('more.js', document.currentScript.src).href
+  const fetchMore = () => (createApp.loading ??= Promise.all([['link', { rel: 'stylesheet', href: script.replace(/js$/, 'css') }], ['script', { src: script }]].map(([tag, values]) => new Promise((done, failed) => {
+    const part = Object.assign(document.createElement(tag), values, { onload: done, onerror: failed })
+    document.head.append(part)
+  }))))
+
   window.createApp = (element, { marker = false, page = 'home' } = {}) => {
     const app = document.createElement('div')
     app.className = 'mapp'
@@ -695,7 +729,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const frame = find('.ring')
     const slot = find('.slot')
     const ad = slot.firstElementChild
-    const { flip, forget, follow } = motion(box)
+    const { flip, forget, follow: trail, adopt } = motion(box)
     const shards = shatter(app, ad)
 
     const wanted = new Set()
@@ -713,10 +747,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     let several = false
     let waiting = null
     let sliding = 0
+    let more
+    const leaves = { ...firstLeaf }
     const awake = new Set()
+    const patched = new Set()
 
-    const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search', problem: page === 'instance' && problem(), updates: open === 'updates' ? 'open' : page !== 'instance' ? null : !updated ? 'ready' : last && wanted.has('update-history') ? 'done' : null })
-    const problem = () => wanted.has('mod-problems') && !ignored && !awake.has('Odd Compass')
+    const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search', problem: page === 'instance' && problem(), updates: open === 'updates' ? 'open' : page !== 'instance' ? null : !updated ? 'ready' : last && wanted.has('update-history') ? 'done' : null, next: more?.next()?.[0] ?? null, own: !!more?.scene() })
+    const problem = () => leaves.instance === 'content' && wanted.has('mod-problems') && !ignored && !awake.has('Odd Compass')
     const tell = () => element.dispatchEvent(new CustomEvent('change', { detail: state() }))
     const later = (work, wait) => timers.push(setTimeout(work, still.matches ? 0 : wait))
     const calmDown = () => {
@@ -742,18 +779,20 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       }
       return [left, top, e.offsetWidth, e.offsetHeight]
     }
-    const edgeOf = () => (shown.has('ads') ? 980 : 944)
+    const edgeOf = () => box.offsetWidth - (shown.has('ads') ? 300 : 336)
     const boxOf = (name) => {
       const edge = edgeOf()
-      const right = 1279 - edge
-      if (name === 'ads') return [edge + 8, 528, right - 14, 264]
-      if (name === 'plus-upsell') return shown.has('ads') ? null : [1004, 480, 220, 36]
+      const right = box.offsetWidth - 1 - edge
+      const low = box.offsetHeight
+      if (extras.has(name)) return more?.boxOf(name) ?? null
+      if (name === 'ads') return [edge + 8, low - 272, right - 14, 264]
+      if (name === 'plus-upsell') return shown.has('ads') ? null : [edge + 60, low - 320, 220, 36]
       if (name === 'hosting-promo') return [8, 152, 48, 48]
       if (place[name] !== page) return null
       if (name === 'gallery-background') return [66, 50, edge - 68, 240]
       if (name === 'version-check') {
         const [left, top] = placeOf(find('.items'))
-        return [left + 6, top + 6, 330, 786 - top]
+        return leaves.instance === 'content' ? [left + 6, top + 6, 330, low - 14 - top] : null
       }
       if (name === 'mod-problems') return find('.broken').hidden ? null : placeOf(find('.broken'))
       if (name === 'activity') return [edge - 208, 154, 184, 54]
@@ -761,8 +800,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (!part) return null
       const [, start, , height] = placeOf(part)
       const top = start + 6
-      const low = Math.min(shown.has('ads') ? 794 : 516, camera ? camera[1] + camera[2] * 0.625 - 8 : 800)
-      return [edge + 7, top, right - 13, Math.max(40, Math.min(height - 12, low - top))]
+      const end = Math.min(low - (shown.has('ads') ? 6 : 284), camera ? camera[1] + camera[2] * 0.625 - 8 : low)
+      return [edge + 7, top, right - 13, Math.max(40, Math.min(height - 12, end - top))]
     }
     const put = (at) => Object.assign(frame.style, { left: `${at[0]}px`, top: `${at[1]}px`, width: `${at[2]}px`, height: `${at[3]}px` })
     const point = (name) => {
@@ -805,13 +844,14 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       box.dataset.on = [...shown].join(' ')
       for (const e of all('[data-of]').filter((e) => !e.closest('.old'))) {
         const name = e.dataset.of
+        if (!name) continue
         e.classList.toggle('off', shown.has(name) === (name === 'news' || name === 'hosting-promo'))
       }
-      const roll = find(`.side .page[data-page="${page}"] .roll`)
+      const roll = find(`.side .page[data-page="${sideOf(page)}"] .roll`)
       let top = 0
       if (scroll) {
-        const target = find(`.side .page[data-page="${page}"] [data-of="${scroll}"]`)
-        const room = shown.has('ads') ? 752 : 472
+        const target = find(`.side .page[data-page="${sideOf(page)}"] [data-of="${scroll}"]`)
+        const room = box.offsetHeight - (shown.has('ads') ? 48 : 328)
         if (target && target.offsetTop + target.offsetHeight > room - 8) top = Math.max(0, Math.min(target.offsetTop - 8, roll.offsetHeight - room + 24))
       }
       roll.style.top = `${-top}px`
@@ -820,6 +860,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       find('.done').hidden = !last || !shown.has('update-history')
       find('.done b').textContent = `${updates.length} projects ${last === 'back' ? 'are back' : 'updated'}`
       find('.broken').hidden = !problem()
+      more?.draw()
       if (adGoes) return shown.has('ads')
     }
     const adMoves = (away) => {
@@ -869,14 +910,15 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       updated = next
       box.classList.toggle('updated', updated)
       content.forEach((c, n) => {
-        const fresh = updated && !!c.next
+        const fresh = (updated || patched.has(c.name)) && !!c.next
         const [version, , file] = items[n].querySelector('.build').children
         version.textContent = fresh ? c.next : c.version
         file.textContent = c.build.replace('*', version.textContent)
-        items[n].classList.toggle('waits', !updated && !!c.next)
+        items[n].classList.toggle('waits', !fresh && !!c.next)
         items[n].classList.toggle('fresh', fresh)
         items[n].classList.toggle('dim', !c.on && !awake.has(c.name))
       })
+      find('.waiting').textContent = `(${updates.filter((c) => !patched.has(c.name)).length})`
     }
     const setPictures = (next) => {
       if (next === !!box.dataset.pictures) return
@@ -887,6 +929,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const reset = () => {
       awake.clear()
+      patched.clear()
       last = null
       ignored = false
       fill(false)
@@ -910,6 +953,8 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (open === next) return
       drop()
       if (next === 'updates') pickAll(always)
+      if (open === 'win') more.closed()
+      if (next === 'win') frame.classList.remove('on')
       open = next
       box.dataset.open = next ?? ''
       if (next !== 'search') return
@@ -925,17 +970,58 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
 
     const arrange = () => {
+      const side = sideOf(page)
       box.dataset.page = page
-      for (const p of all('.page')) p.dataset.at = p.dataset.page === page ? 'now' : order.indexOf(p.dataset.page) < order.indexOf(page) ? 'before' : 'after'
+      box.dataset.side = side
+      for (const p of all('.page')) {
+        const at = p.closest('.main') ? page : side
+        p.dataset.at = p.dataset.page === at ? 'now' : order.indexOf(p.dataset.page) < order.indexOf(at) ? 'before' : 'after'
+      }
+      for (const e of all('.crumbs > span')) e.classList.toggle('here', e.dataset.page === page)
+      for (const e of all('[data-to]')) e.classList.toggle('at', e.dataset.to === page)
     }
-    const show = (next, spot, scroll) => {
+    const setLeaf = (at, name) => {
+      if (!firstLeaf[at]) return
+      leaves[at] = name
+      for (const e of find(`.main .page[data-page="${at}"]`).querySelectorAll('[data-leaf]')) e.classList.toggle('now', e.dataset.leaf.split(' ').includes(name))
+    }
+    const turnLeaf = (name) => {
+      if (leaves[page] === name) return false
+      const swap = () => {
+        setOpen(null)
+        setLeaf(page, name)
+        draw()
+      }
+      frame.classList.remove('on')
+      if (element.dataset.crop) cut(swap)
+      else {
+        if (!still.matches) fadeFrom(200)
+        swap()
+        forget()
+      }
+      return true
+    }
+    const load = () => (more === undefined ? fetchMore().then(() => {
+      more ??= createApp.more(core)
+      adopted()
+    }, () => (more = null)) : Promise.resolve())
+    const adopted = () => {
+      forget()
+      arrange()
+      more.draw()
+      frame.classList.remove('on')
+    }
+    const show = (next, spot, scroll, leaf) => {
       if (page === next || !order.includes(next)) return
+      if (late.includes(next) && !more) return more === undefined && load().then(() => more && show(next, spot, scroll, leaf))
       calmDown()
+      more?.calm()
       frame.classList.remove('on')
       const swap = () => {
         setOpen(null)
         page = next
-        if (page === 'instance') reset()
+        setLeaf(next, leaf ?? firstLeaf[next])
+        if (page === 'instance' && !leaf) reset()
         arrange()
         return draw(scroll)
       }
@@ -974,7 +1060,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     const spotOf = (name) => {
       const edge = edgeOf()
       const wide = { 'gallery-background': [52, 36, edge - 44], activity: [edge - 424, 60, 440], dependencies: wanted.has('ads') ? [680, 322, 600] : null, news: [760, wanted.has('ads') ? 440 : 54, 520] }
-      return wide[name] ?? spots[name] ?? null
+      return wide[name] ?? spots[name] ?? more?.spotOf(name) ?? null
     }
     const turnTo = (spot, swift) => {
       clearTimeout(back)
@@ -990,12 +1076,21 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (camera && !stay) back = setTimeout(aim, still.matches ? 4200 : 3000, null)
       return moved
     }
+    const goalOf = (name) => {
+      const target = more || !extras.has(name) ? place[name] : null
+      return [target, target && (leafFor[name] ?? firstLeaf[target])]
+    }
     const visit = (name) => {
       const spot = name ? flipped(name, () => spotOf(name)) : null
-      const target = place[name]
+      const [target, leaf] = goalOf(name)
+      if (open && open !== 'graph') setOpen(null)
       if (target && target !== page) {
-        show(target, spot)
+        show(target, spot, 0, leaf)
         return element.dataset.crop ? CUT + 80 : 520
+      }
+      if (leaf && turnLeaf(leaf)) {
+        if (element.dataset.crop) turnTo(spot)
+        return 260
       }
       return element.dataset.crop && turnTo(spot) ? 400 : 0
     }
@@ -1004,7 +1099,10 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
 
     const settle = () => {
+      if (more === undefined && [...changed].some((name) => extras.has(name))) return load().then(settle)
       const only = !several && changed.size === 1 ? [...changed][0] : null
+      const own = more && extras.has(only)
+      more?.calm()
       if (waiting && only && waiting !== only) {
         const away = flipped(only, () => draw())
         if (away !== undefined) slot.classList.toggle('gone', away)
@@ -1030,13 +1128,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
           return tell()
         }
       }
-      const target = place[only]
+      const [target, leaf] = goalOf(only)
       const travels = target && target !== page
+      const turns = target && !travels && leaf && turnLeaf(leaf)
       const removes = only === 'news' && wanted.has(only)
       const apply = () => {
         waiting = null
-        const turns = only && wanted.has(only) !== shown.has(only)
-        const marks = marker && turns && only !== 'ads'
+        const marks = marker && only && wanted.has(only) !== shown.has(only) && only !== 'ads'
         const before = marks ? boxOf(only) : null
         if (!before) frame.classList.remove('on')
         else if (!frame.classList.contains('on')) {
@@ -1063,7 +1161,12 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
           }))
           return later(act, 420)
         }
+        if (own) more.ready(only, wanted.has(only))
         act(only === 'news' && element.dataset.crop && wanted.has('ads') ? 0 : only)
+        if (own) {
+          more.turn(only, wanted.has(only))
+          tell()
+        }
         if (searches) {
           setOpen('search')
           tell()
@@ -1076,12 +1179,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       let arrive = 0
       if (travels) {
         const spot = spotOf(only)
-        flipped(only, () => show(target, spot, removes && !wanted.has('ads') && only))
-        look(only)
+        flipped(only, () => show(target, spot, removes && !wanted.has('ads') && only, leaf))
+        look(only, own)
         arrive = element.dataset.crop ? CUT - 40 : ARRIVES
       } else if (only === 'quick-search' && !searches) look(null)
-      else if (only && !(only === 'plus-upsell' && wanted.has('ads')) && look(only, searches, true)) arrive = camera ? 180 : 380
+      else if (only && !(only === 'plus-upsell' && wanted.has('ads')) && look(only, searches || own, true)) arrive = camera ? 180 : 380
       if (!searches) setOpen(null)
+      if (turns) arrive = Math.max(arrive, 220)
       if (!travels) arrive = Math.max(arrive, sliding - performance.now())
       if (arrive > 0) {
         later(apply, arrive)
@@ -1111,7 +1215,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       const copy = spare ?? twin()
       spare = null
       if (!copy.isConnected) {
-        follow(copy)
+        trail(copy)
         box.after(copy)
       }
       copy.classList.add('past')
@@ -1156,7 +1260,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       tell()
     }
     app.style.setProperty('--sheet', `url("${sheet}")`)
-    for (const e of all('.tile')) e.style.backgroundPosition = `${-(e.dataset.n % 8) * 32}px ${-Math.floor(e.dataset.n / 8) * 32}px`
+    const lineUp = (root) => {
+      for (const e of root.querySelectorAll('.tile[data-n]')) {
+        const size = Number(e.dataset.size ?? 32)
+        e.style.cssText = `${size === 32 ? '' : `width:${size}px;height:${size}px;background-size:${size * 8}px ${size * 6}px;border-radius:${size / 4}px;margin:0;`}background-position:${-(e.dataset.n % 8) * size}px ${-Math.floor(e.dataset.n / 8) * size}px`
+      }
+    }
+    lineUp(box)
     let map = null
     let picked = null
     const summary = find('.picked')
@@ -1194,7 +1304,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       pack.wheel = isTrusted
       toggle('graph', true)
     })
-    for (const part of box.querySelectorAll('.close, .shade, .clear, .cancel')) part.addEventListener('click', () => toggle(open, false))
+    for (const part of box.querySelectorAll('.close, .shade, .clear, .cancel')) part.addEventListener('click', () => (open === 'win' ? more.shut() : toggle(open, false)))
     const hint = (detail) => element.dispatchEvent(new CustomEvent('hint', { detail }))
     const update = () => {
       chosen.forEach((name) => awake.add(name))
@@ -1266,6 +1376,12 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     fill(false)
     mark()
     for (const part of all('[data-to]')) part.addEventListener('click', () => show(part.dataset.to))
+    box.addEventListener('click', ({ target }) => {
+      const part = target.closest('[data-do]')
+      if (!part) more?.away(target)
+      else if (more) more.run(part.dataset.do, part)
+      else load().then(() => more?.run(part.dataset.do, part))
+    })
 
     new ResizeObserver(fit).observe(element)
     fit()
@@ -1279,10 +1395,22 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       setTimeout(() => early.classList.remove('early'), 1200)
     }
 
+    const follow = () => {
+      if (!element.dataset.crop) return
+      turnTo(more.spotOf(more.scene()))
+      if (camera && !more.next()) back = setTimeout(aim, 3000, null)
+    }
+    const refill = (old) => {
+      if (old) last = null
+      fill(updated && !old)
+      mark()
+    }
+    const core = { box, find, all, icons, icon, image, glyph, tick, plate, modCard, field, head, pills, kindLine, searchLine, toolLine, itemList, item, inMain, discoverSide, content, counts, mods, instances, lineUp, wanted, patched, leaves, place, later, calmDown, change, draw, leave, refill, fadeFrom, forget, adopt, show, turnLeaf, setOpen, placeOf, follow, tell, still, page: () => page, open: () => open, hint: (name) => hint(name) }
+
     return {
-      set(feature, on, more = false) {
+      set(feature, on, together = false) {
         if (wanted.has(feature) === !!on) return
-        several ||= more
+        several ||= together
         if (on) wanted.add(feature)
         else wanted.delete(feature)
         if (!changed.size) queueMicrotask(settle)
@@ -1313,7 +1441,13 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       search: (on = true) => toggle('search', on),
       update: () => ({ open: update, done: undo }[state().updates] ?? (() => toggle('updates', true)))(),
       fix,
-      close: () => open && toggle(open, false),
+      close: () => (open === 'win' ? more.shut() : open && toggle(open, false)),
+      load,
+      next: () => {
+        const part = more?.next()?.[1]
+        return part ? find(part) : null
+      },
+      step: () => more?.step(),
       state,
       themes: Object.keys(themes),
     }

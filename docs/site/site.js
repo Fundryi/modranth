@@ -17,7 +17,7 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {
@@ -37,8 +37,34 @@
     'mod-problems': ['A mod needs one that is turned off. One click above the list fixes it.', 'The hints above the list are gone.'],
     'quick-search': ['Quick search. In the app, Ctrl K, or Cmd K on a Mac, opens it on any page.', 'Quick search is off.'],
     snow: ['It snows.', 'It stopped snowing.'],
+    'app-size': ['The whole app bigger or smaller. In the app, Ctrl with plus or minus does it too.', 'The app has its own size again.'],
+    'pack-content': ['Everything inside a modpack, before you install it.', 'The Content tab is gone.'],
+    'mod-settings': ['The menu of a mod opens its settings file.', 'The entry in the menu is gone.'],
+    'world-backups': ['Backups of your worlds. One comes back as a new world.', 'The backups are gone from the menu. The files stay.'],
+    'pack-ready': ['Which of your mods are ready for a newer Minecraft. Click Newer Minecraft.', 'The button is gone.'],
+    'keep-settings': ['An update replaced settings you had changed. Click Show them.', 'The line above the list is gone.'],
+    'find-by-mod': ['The search of your library finds mods too.', 'The search finds only names of instances again.'],
+    'better-export': ['A modpack for players, or for a server. Click For a server.', 'The export window is as Modrinth made it.'],
+    'crash-reason': ['Why the game crashed, in plain words, with the button that fixes it.', 'The card is gone.'],
+    'make-faster': ['Speed mods that fit your version. Click Make it faster.', 'The button is gone.'],
+    'java-help': ['How much memory fits, and which Java works.', 'The hints in the settings are gone.'],
+    'pack-order': ['Put your resource packs in order before the game starts. Click Pack order.', 'The button is gone.'],
+    'game-ready': ['How long the game still loads, and a message when it is ready.', 'The time and the message are gone.'],
+    'several-at-once': ['Tick several projects and install them with one click.', 'The ticks are gone.'],
   }
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
+  const lastSays = {
+    'mod-settings': 'The settings file of the mod, in the app’s own editor.',
+    'world-backups': 'It is back as a new world, below the one you play.',
+    'pack-ready': 'The copy is ready. Your instance stays as it was.',
+    'keep-settings': 'Your settings are back.',
+    'better-export': 'Without what only players need.',
+    'crash-reason': 'The mod is updated.',
+    'make-faster': 'Added. One click takes all of it back.',
+    'java-help': 'That fits.',
+    'pack-order': 'Saved. Minecraft uses it from the next start.',
+    'several-at-once': 'All installed.',
+  }
   const pickSays = 'Pick the disabled mods to turn on after the update.'
   const hints = {
     pictures: 'Large pictures instead of the list. The button brings it back.',
@@ -108,7 +134,7 @@
   })
 
   const say = (text) => {
-    status.textContent = small.matches ? text.replace(/ Click (Show graph to see it drawn|Update all)\.| In the app, Ctrl K, or Cmd K on a Mac, opens it on any page\./, '') : text
+    status.textContent = small.matches ? text.replace(/ Click [A-Z][^.]*\.| In the app, Ctrl[^.]*\./, '') : text
     status.classList.remove('new')
     requestAnimationFrame(() => status.classList.add('new'))
   }
@@ -116,16 +142,20 @@
   const deskKey = document.getElementById('graph-key')
   const updateKey = document.getElementById('update-key')
   const fixKey = document.getElementById('fix-key')
+  const nextKey = document.getElementById('next-key')
+  const keyOf = (key) => switches.find((b) => b.dataset.key === key)
   let step = null
   const offer = () => {
-    const { page, features, graph, updates, problem } = app.state()
+    const { page, features, graph, updates, problem, next, own } = app.state()
     deskKey.hidden = !(graph || features.includes('dependencies'))
     updateKey.hidden = !updates
     fixKey.hidden = !problem
-    graphKey.hidden = !small.matches || !(updates || (page !== 'instance' && !deskKey.hidden))
+    nextKey.hidden = !next
+    nextKey.textContent = next
+    graphKey.hidden = !small.matches || !(next || (!own && (updates || (['home', 'discover', 'project'].includes(page) && !deskKey.hidden))))
     deskKey.textContent = graph ? 'Close the graph' : 'Show the graph'
     updateKey.textContent = { open: 'Update', done: 'Undo' }[updates] ?? 'Update all'
-    graphKey.textContent = (updates ? updateKey : deskKey).textContent
+    graphKey.textContent = (next ? nextKey : updates ? updateKey : deskKey).textContent
     if (step === 'open' && page === 'instance' && updates !== 'open' && updates !== 'ready') say(`Updated.${features.includes('version-check') ? ' Only the mods you picked turned on.' : ''}${updates ? ' Undo goes back.' : ''}`)
     else if (step !== updates && features.includes('version-check')) {
       if (updates === 'open') say(pickSays)
@@ -136,14 +166,19 @@
   place.addEventListener('change', offer)
   updateKey.addEventListener('click', () => {
     app.update()
-    if (updateKey.hidden) updateKey.previousElementSibling.focus()
+    if (updateKey.hidden) keyOf('version-check').focus()
   })
   fixKey.addEventListener('click', () => {
     app.fix()
-    fixKey.previousElementSibling.focus()
+    keyOf('mod-problems').focus()
   })
   place.addEventListener('hint', ({ detail }) => say(hints[detail]))
+  nextKey.addEventListener('click', () => {
+    app.step()
+    if (nextKey.hidden) nextKey.previousElementSibling.focus()
+  })
   graphKey.addEventListener('click', () => {
+    if (app.state().next) return app.step()
     if (app.state().updates) return app.update()
     app.graph(!app.state().graph)
     say(app.state().graph ? graphSays : says.dependencies[0])
@@ -152,7 +187,7 @@
     const { graph } = app.state()
     app.graph(!graph)
     say(graph ? says.dependencies[0] : graphSays)
-    if (graph) deskKey.previousElementSibling.focus()
+    if (graph) keyOf('dependencies').focus()
   })
   small.addEventListener('change', () => {
     crop()
@@ -176,6 +211,7 @@
     for (const key of [...switches.map((s) => s.dataset.key), ...quiet]) app.set(key, starts[name].includes(key), true)
   }
   const flip = (key, on) => {
+    keyOf(key).after(nextKey)
     app.set(key, on)
     show()
     if (key === 'snow' && on && still.matches) return say('It snows, but not while your system asks for less motion.')
@@ -185,6 +221,7 @@
   const near = () => {
     for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.removeEventListener(kind, near)
     app.ahead()
+    app.load()
     window.requestIdleCallback?.(app.lay, { timeout: 1500 })
   }
   for (const kind of ['pointerover', 'touchstart', 'focusin']) panel.addEventListener(kind, near, { passive: true })
@@ -715,6 +752,7 @@
     panel.append(hand)
     const live = status
     live.setAttribute('aria-live', 'off')
+    const list = document.querySelector('.switches')
     let at = [panel.offsetWidth * 0.62, panel.offsetHeight * 0.55]
     let over = false
     let rest = null
@@ -760,8 +798,21 @@
       at = to
       await wait(time)
     }
+    const reveal = async (e) => {
+      const [box, r] = [list, e].map((part) => part.getBoundingClientRect())
+      if (over || list.scrollHeight <= list.clientHeight + 1 || (r.top > box.top + 8 && r.bottom < box.bottom - 44)) return
+      const from = list.scrollTop
+      const to = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, from + (r.top < box.top + 8 ? r.top - box.top - 40 : (e.closest('.group').firstElementChild.getBoundingClientRect().top - box.top - 6))))
+      const begun = performance.now()
+      for (let t = 0; t < 1 && !over;) {
+        t = Math.min(1, (performance.now() - begun) / 420)
+        list.scrollTop = from + (to - from) * t * t * (3 - 2 * t)
+        await new Promise(requestAnimationFrame)
+      }
+    }
     const go = async (e, ready = 0) => {
       const begun = performance.now()
+      if (list.contains(e)) await reveal(e)
       const own = e.closest('.rail .group')?.dataset.tab
       if (own && own !== rail.dataset.tab && !over) {
         const tab = kinds.find((k) => k.dataset.tab === own)
@@ -780,13 +831,14 @@
       await go(e, ready)
       await press()
     }
-    const pull = async (node, dx, dy, time) => {
-      const tile = node.children[1]
+    const pull = async (node, dx, dy, time, grip) => {
+      const tile = grip ?? node.children[1]
       await hit(tile)
       if (over) return
       const r = tile.getBoundingClientRect()
       const from = [r.left + r.width / 2, r.top + r.height / 2]
-      const reach = wide.matches ? 1 : place.clientWidth / 870
+      const reach = grip || wide.matches ? 1 : place.clientWidth / 870
+      const arc = grip ? 0 : 46
       dx *= reach
       dy *= reach
       const home = at
@@ -797,7 +849,7 @@
       for (let t = 0; t < 1 && !over;) {
         t = Math.min(1, (performance.now() - begun) / time)
         const k = t * t * (3 - 2 * t)
-        const [x, y] = [dx * k, dy * k - Math.sin(t * Math.PI) * 46]
+        const [x, y] = [dx * k, dy * k - Math.sin(t * Math.PI) * arc]
         at = [home[0] + x, home[1] + y]
         hand.style.transform = `translate(${at[0]}px,${at[1]}px)`
         send('pointermove', from[0] + x, from[1] + y)
@@ -815,11 +867,26 @@
       'mod-problems': 'A mod needs one that is turned off.',
       'version-check': 'Mods that don’t fit your Minecraft version get a tag.',
       'quick-search': 'Quick search. Ctrl K or Cmd K opens it.',
+      'app-size': 'The whole app, bigger or smaller.',
+      'pack-content': 'Everything inside a modpack.',
+      'mod-settings': 'The settings file of a mod.',
+      'world-backups': 'Backups of your worlds.',
+      'pack-ready': 'Are your mods ready for a newer Minecraft?',
+      'keep-settings': 'An update replaced your settings. Modranth kept them.',
+      'find-by-mod': 'Which instances have this mod?',
+      'better-export': 'Export a modpack, also for a server.',
+      'crash-reason': 'Why the game crashed, in plain words.',
+      'make-faster': 'Speed mods that fit your version.',
+      'java-help': 'How much memory fits, and which Java works.',
+      'pack-order': 'Which resource pack wins?',
+      'game-ready': 'How long the game still loads.',
+      'several-at-once': 'Install several projects with one click.',
     }
     const goes = ['plus-upsell', 'ads', 'news', 'hosting-promo']
     const turn = async (key, time, on = true) => {
       if (over) return
-      await go(switches.find((b) => b.dataset.key === key), app.visit(key))
+      await app.load()
+      await go(keyOf(key), app.visit(key))
       if (over) return
       if (goes.includes(key)) {
         app.point(key)
@@ -832,6 +899,18 @@
       if (on && tells[key]) say(tells[key])
       await wait(time + more)
       return true
+    }
+    const steps = async (key, holds, first) => {
+      if (!(await turn(key, first))) return
+      for (const hold of holds) {
+        const part = app.next()
+        if (over || !part) return
+        await hit(part)
+        if (over) return
+        app.step()
+        await wait(hold + more / 2)
+      }
+      if (!over && lastSays[key]) say(lastSays[key])
     }
     const wear = async (id, time) => {
       if (over) return
@@ -859,6 +938,8 @@
     app.ahead('project')
     await wear('app', 650)
     await turn('gallery-background', 850)
+    await steps('app-size', [250, 800], 650)
+    await turn('app-size', 350, false)
     if (await turn('dependencies', 900)) {
       await hit(key('.show-graph'))
       if (!over) {
@@ -875,6 +956,7 @@
     }
     app.ahead('instance')
     await turn('activity', 850)
+    await steps('pack-content', [], 1200)
     if (await turn('mod-problems', 1000)) {
       await hit(app.part('.turn-on'))
       if (!over) app.fix()
@@ -894,6 +976,42 @@
       }
       if (over && app.state().updates === 'open') app.close()
     }
+    await steps('mod-settings', [900], 650)
+    await steps('world-backups', [600, 850], 800)
+    await steps('pack-ready', [900, 1750], 300)
+    if (!over) {
+      await hit(app.part('.m-switch'), app.visit('keep-settings'))
+      if (!over) app.part('.m-switch').click()
+      if (!over) say('And what an update of it changes.')
+      await wait(1400 + more)
+      await hit(app.part('[data-do=update-pack]') ?? app.part('.m-switch'))
+      if (!over) app.part('[data-do=update-pack]')?.click()
+      await wait(300)
+    }
+    await steps('keep-settings', [800, 700], 700)
+    await steps('find-by-mod', [], 2150)
+    await steps('better-export', [950], 550)
+    await steps('crash-reason', [800], 1350)
+    await steps('make-faster', [800, 1300], 300)
+    await steps('java-help', [500, 650], 900)
+    if (await turn('pack-order', 350)) {
+      await hit(app.next())
+      if (!over) {
+        app.step()
+        await wait(500 + more)
+        const row = app.part('.m-grab:nth-child(3)')
+        if (row && !over) await pull(row, 0, -2 * row.getBoundingClientRect().height, 620, row.firstElementChild)
+        await wait(350)
+      }
+      if (!over && app.next()) {
+        await hit(app.next())
+        if (!over) app.step()
+        if (!over) say(lastSays['pack-order'])
+        await wait(500 + more)
+      }
+    }
+    await steps('game-ready', [], 3300)
+    await steps('several-at-once', [1850], 750)
     const opened = await turn('quick-search', 2050)
     if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)

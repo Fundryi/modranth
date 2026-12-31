@@ -60,7 +60,7 @@
       "screenshot": "https://modranth.fundryi.de/images/app.webp",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Windows 11, Linux, macOS",
-      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Going back after an update", "Finds the mod that crashes", "Finds missing and conflicting mods", "Compares two instances", "Picture view in Discover", "Opens project pages faster", "MCP server: lets your AI program find out why a modpack crashes, fix the mods and manage instances"],
+      "featureList": ["Removes the ads", "Removes the Modrinth+ and Hosting offers", "39 themes", "Quick search", "Dependency graph", "Notification bell", "Says why Minecraft crashed", "Finds the mod that crashes", "World backups", "Adds speed mods that fit", "Memory and Java help", "Copies an instance to a newer Minecraft", "Keeps your settings at a modpack update", "Going back after an update", "Finds missing and conflicting mods", "Shows what is inside a modpack", "Finds instances by mod", "Installs several projects at once", "Sorts resource packs", "Compares two instances", "Picture view in Discover", "App size from 50 to 200 percent", "Opens project pages faster", "Smoother scrolling", "MCP server: lets your AI program find out why a modpack crashes, fix the mods and manage instances"],
       "softwareRequirements": "Modrinth App",
       "softwareHelp": { "@type": "WebPage", "url": "https://modranth.fundryi.de/mcp/" },
       "downloadUrl": "https://github.com/Fundryi/modranth/releases/latest",
@@ -124,13 +124,17 @@
       <div class="kinds" role="group" aria-label="Kinds of switches">
         <button type="button" data-tab="ads" aria-pressed="true">Ads</button>
         <button type="button" data-tab="look" aria-pressed="false">Look</button>
-        <button type="button" data-tab="more" aria-pressed="false">Extras</button>
+        <button type="button" data-tab="mods" aria-pressed="false">Mods</button>
+        <button type="button" data-tab="instances" aria-pressed="false">Instances</button>
+        <button type="button" data-tab="game" aria-pressed="false">Game</button>
+        <button type="button" data-tab="more" aria-pressed="false">More</button>
       </div>
       <div class="starts" role="group" aria-label="Starting points">
         <button type="button" data-start="default" aria-pressed="false" title="Default">Default</button>
         <button type="button" data-start="ads" aria-pressed="false" title="Default, with ads">With ads</button>
         <button type="button" data-start="off" aria-pressed="true" title="Everything off">Everything off</button>
       </div>
+      <div class="switches">
       <div class="group" role="group" aria-labelledby="g-ads" data-tab="ads">
         <p class="label" id="g-ads">Ads and offers</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="ads"><span>Remove ads</span><i></i></button>
@@ -150,30 +154,55 @@
         </div>
         <p class="theme-name"><span id="theme-name">App theme</span><span>5 of 39 to try</span></p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="gallery-background"><span>Gallery image</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="app-size"><span>App size</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-project" data-tab="more">
+      <div class="group" role="group" aria-labelledby="g-project" data-tab="mods">
         <p class="label" id="g-project">Project pages</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="dependencies"><span>Dependencies</span><i></i></button>
         <button type="button" class="key-only" id="graph-key" hidden>Show the graph</button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="activity"><span>Release activity</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="pack-content"><span>Modpack content</span><i></i></button>
       </div>
-      <div class="group" role="group" aria-labelledby="g-mods" data-tab="more">
+      <div class="group" role="group" aria-labelledby="g-mods" data-tab="mods">
         <p class="label" id="g-mods">Your mods</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="version-check"><span>Version check</span><i></i></button>
         <button type="button" class="key-only" id="update-key" hidden>Update all</button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="mod-problems"><span>Problem check</span><i></i></button>
         <button type="button" class="key-only" id="fix-key" hidden>Turn it on</button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="mod-settings"><span>Mod settings</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-instances" data-tab="instances">
+        <p class="label" id="g-instances">Your instances</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="world-backups"><span>World backups</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="pack-ready"><span>Newer Minecraft</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="keep-settings"><span>Keep your settings</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="find-by-mod"><span>Find by mod</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="better-export"><span>Better export</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-game" data-tab="game">
+        <p class="label" id="g-game">Minecraft itself</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="crash-reason"><span>Crash reason</span><i></i></button>
+        <button type="button" class="key-only" id="next-key" hidden>Next</button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="make-faster"><span>Make it faster</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="java-help"><span>Java and memory</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="pack-order"><span>Pack order</span><i></i></button>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="game-ready"><span>Game ready</span><i></i></button>
+      </div>
+      <div class="group" role="group" aria-labelledby="g-discover" data-tab="more">
+        <p class="label" id="g-discover">Discover</p>
+        <button type="button" class="sw" role="switch" aria-checked="false" data-key="several-at-once"><span>Several at once</span><i></i></button>
       </div>
       <div class="group" role="group" aria-labelledby="g-extras" data-tab="more">
         <p class="label" id="g-extras">Extras</p>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="quick-search"><span>Quick search</span><i></i></button>
         <button type="button" class="sw" role="switch" aria-checked="false" data-key="snow"><span>Snowfall</span><i></i></button>
       </div>
+      </div>
     </div>
   </div>
 
   <div class="under pane">
-    <p>Modranth has 37 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, more project details, quick search, a notification bell, and reading a mod’s code. For your instances: a version check, a way back after an update, a check for missing mods, a finder for the mod that crashes, and a comparison of two instances. And <a href="/mcp/">an MCP server</a>, so your AI can help with all of that. In Discover, large pictures instead of the list. And project pages open faster.</p>
+    <p>Modranth has 37 features, each with its own switch. No ads, no Modrinth+ or Hosting offers, no surveys, no news. 39 themes, gallery images, a dependency graph, what is inside a modpack, quick search, a notification bell, and reading a mod’s code. When the game crashes, it says why and has the button that fixes it. It backs up your worlds, adds the speed mods that fit, tells you how much memory to give, moves a copy to a newer Minecraft, and keeps your settings when a modpack updates. It checks your mods for old versions and missing ones, undoes an update, and finds every instance with a certain mod. In Discover, large pictures and several projects at once. Pages open faster, long lists scroll more smoothly, and on Windows the app no longer writes to your disk every second. And <a href="/mcp/">an MCP server</a>, so your AI can help too.</p>
     <p>The app here is a copy, drawn for this page (<a href="NOTICE.txt">credits</a>). Nothing you flip changes your computer. The real one is in <a href="demo.mp4">this film</a>, 18 seconds without sound. The extras and the color themes are based on <a href="https://github.com/creeperkatze/modrinth-extras">modrinth-extras</a> by creeperkatze, a browser extension for the Modrinth website. Thank you for it.</p>
   </div>
 </div></section>
@@ -233,10 +262,10 @@
   <div class="sec-body">
     <p class="big">Modranth loads its own code into an app that knows your login, so you should ask.</p>
     <dl class="facts">
-      <div><dt>What it changes</dt><dd>On Windows and Linux the app’s own files stay as they are, and Modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app’s folder and adds itself to the Start menu, to Installed apps and to your PATH. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads Modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
-      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, turn off or remove projects in Discover, add projects from a collection or from another instance, unfreeze a project, and mark an instance as a favorite. The crash finder turns mods off and on again, and at the end you put everything back. With the MCP server switched on, an AI program you connect can start the game and look after your mods, settings, worlds, instances and accounts, after you allow it in the app. For the risky things, such as deleting an instance, <a href="/mcp/#every-time">the app asks every time</a>, unless you always allow them. Mods, scripts and settings it changed can be put back, a deleted instance cannot. It can also change the settings of the app and of Modranth, with a permission for each. The history of updates stays on your computer, and so do your notes on mods, unless an AI reads them through the MCP server. A copied log is not uploaded anywhere.</dd></div>
-      <div><dt>What it never touches</dt><dd>The app’s database. Your worlds neither, unless you use the MCP server: if you allow it, an AI can start the game in a world, change its data packs, change the settings mods keep in it, back it up, bring a backup back beside it, rename it, and delete it after a backup. Only two features can change something in your Modrinth account, the notification bell and “Follow and save”, and only when you click. With the MCP server, an AI can also switch or sign out an account, and change your collections, your follows and your skin, if you allow it.</dd></div>
-      <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new Modranth and installs it. You can switch that off. The Modranth window also asks when you open it. Some features load project data and pictures from Modrinth. Quick search sends what you type there, and the MCP server what an AI searches for and which mods it checks. If you are logged in, some also load your notifications, what you follow and your collections. There is no telemetry.</dd></div>
+      <div><dt>What it changes</dt><dd>On Windows and Linux the app’s own files stay as they are, and Modranth needs no administrator rights. On Windows it puts one file, pdh.dll, into the app’s folder and adds itself to the Start menu, to Installed apps and to your PATH. If you let the game use the strong graphics card, it puts that choice into the Windows settings, and takes it out when you switch it off. On Linux it adds menu entries, an icon and a command. On macOS it does change the app: it adds an entry that loads Modranth and signs the app again on your Mac. The original is kept and comes back when you uninstall.</dd></div>
+      <div><dt>What it changes in your instances</dt><dd>Nothing by itself, only after you click. Then it can turn mods on after an update, bring old versions back, turn off or delete libraries, fix a problem it found, turn off or remove projects in Discover, add projects from a collection, from another instance or several at once, unfreeze a project, and mark an instance as a favorite. It can add speed mods and lower the video settings of Minecraft, change the memory and Java, sort resource packs, pick a shader, and put your settings files back after a modpack update. For a newer Minecraft it makes a copy and changes only that. The zoom is a setting of the app itself, and Modranth saves it there. The crash finder turns mods off and on again, and at the end you put everything back. With the MCP server switched on, an AI program you connect can start the game and look after your mods, settings, worlds, instances and accounts, after you allow it in the app. For the risky things, such as deleting an instance, <a href="/mcp/#every-time">the app asks every time</a>, unless you always allow them. Mods, scripts and settings it changed can be put back, a deleted instance cannot. It can also change the settings of the app and of Modranth, with a permission for each. The history of updates stays on your computer, and so do your notes on mods, unless an AI reads them through the MCP server. A copied log is not uploaded anywhere.</dd></div>
+      <div><dt>What it never touches</dt><dd>The app’s database. A world you have is never overwritten: a backup is a full copy, it comes back as a new world, and you can delete it. Only with the MCP server can more happen to your worlds: if you allow it, an AI can start the game in a world, change its data packs, change the settings mods keep in it, back it up, bring a backup back beside it, rename it, and delete it after a backup. Only two features can change something in your Modrinth account, the notification bell and “Follow and save”, and only when you click. With the MCP server, an AI can also switch or sign out an account, and change your collections, your follows and your skin, if you allow it.</dd></div>
+      <div><dt>What it loads</dt><dd>At most once a day it asks GitHub for a new Modranth and installs it. You can switch that off. The Modranth window also asks when you open it. Some features load project data and pictures from Modrinth. Quick search and Find by mod send what you type there, and the MCP server what an AI searches for and which mods it checks. Java and a newer Minecraft are downloaded by the app, after your click. Why a crash happened is worked out on your computer. If you are logged in, some also load your notifications, what you follow and your collections. There is no telemetry.</dd></div>
       <div><dt>What you have to trust</dt><dd>The script runs inside the app’s page, so it could reach your login. Modranth’s code keeps its features away from it, but you only have our word and <a href="https://github.com/Fundryi/modranth">the source</a> for that. Download it only from <a href="https://github.com/Fundryi/modranth/releases/latest">our releases on GitHub</a>. The <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">security page</a> has the longer version.</dd></div>
     </dl>
   </div>
@@ -401,6 +430,7 @@
     <h2>Questions</h2>
     <details><summary>How do I remove the ads from the Modrinth App?</summary><p>Install Modranth and pick Default. The next time the app opens, the ads are gone and the sidebar uses the space. Modrinth’s own paid plan, Modrinth+, removes them too.</p></details>
     <details><summary>Can I change the theme of the Modrinth App?</summary><p>With Modranth, yes. It has 39 themes, among them Nord, Dracula, Gruvbox, Catppuccin and Cherry Grove, and you can pick your own accent color.</p></details>
+    <details><summary>Why does my Minecraft crash?</summary><p>With Modranth, a card above your mods says it in plain words, shows the line of the log that proves it, and has the button for the next step. It works on your computer, without an AI. When it is not sure, it says so.</p></details>
     <details><summary>Do I need another launcher?</summary><p>No. Modranth works inside the Modrinth App you already have. Your account, your instances and the app’s updates stay.</p></details>
     <details><summary>Can an AI find out why my modpack crashes?</summary><p>Yes. Switch on the MCP server in Modranth and connect your AI program. It can read the logs, find the cause, fix the mods and test the game. It is not always right.</p></details>
     <details><summary>Is there an MCP server for Modrinth?</summary><p>Modranth has one for the Modrinth App, free and not made by Modrinth. <a href="/mcp/">See what it can do</a>.</p></details>
