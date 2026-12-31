@@ -792,6 +792,7 @@
   "make-faster.mod.immediatelyFast": "Faster maps, signs, texts and menus.",
   "make-faster.mod.lithium": "Mobs, blocks and hoppers slow the game down less.",
   "make-faster.mod.modernFix": "Starts faster and needs less memory.",
+  "make-faster.mod.radium": "Less slowdown from mobs. Can crash with Supplementaries, Ender IO and Valkyrien Skies.",
   "make-faster.mod.sodium": "Draws the world much faster. This one helps most.",
   "make-faster.mod.starlight": "Works out light much faster. Can break other mods that change light.",
   "make-faster.needsLoader": "Needs {loader} {needed} or newer, this instance has {version}. Change that in the settings of the instance, then try again.",

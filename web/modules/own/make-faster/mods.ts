@@ -14,6 +14,7 @@ export interface SpeedMod {
 export const mods = defineTexts('make-faster.mod', {
   sodium: 'Draws the world much faster. This one helps most.',
   lithium: 'Mobs, blocks and hoppers slow the game down less.',
+  radium: 'Less slowdown from mobs. Can crash with Supplementaries, Ender IO and Valkyrien Skies.',
   immediatelyFast: 'Faster maps, signs, texts and menus.',
   ferriteCore: 'Needs less memory.',
   modernFix: 'Starts faster and needs less memory.',
@@ -29,7 +30,7 @@ export const SPEED_MODS: SpeedMod[] = [
   { project: 'AANobbMI', names: ['sodium'], loaders: ['fabric', 'quilt', 'neoforge'], safe: true, text: 'sodium', clashes: ['embeddium', 'rubidium', 'magnesium', 'xenon', ...RENDERERS], helper: { project: 'Orvt0mRa', before: '1.21' } },
   { project: 'sk9rgfiA', names: ['embeddium'], loaders: ['neoforge', 'forge'], safe: true, text: 'sodium', clashes: ['sodium', 'rubidium', 'magnesium', 'reforgium', 'xenon', 'indium', ...RENDERERS] },
   { project: 'gvQqBUqZ', names: ['lithium'], loaders: ['fabric', 'quilt', 'neoforge'], safe: true, text: 'lithium', clashes: ['radium', 'canary', ...OPTIFINE] },
-  { project: '2gvRmQXx', names: ['radium'], loaders: ['neoforge', 'forge'], safe: true, text: 'lithium', clashes: ['lithium', 'canary', ...OPTIFINE] },
+  { project: '2gvRmQXx', names: ['radium'], loaders: ['neoforge', 'forge'], safe: false, text: 'radium', clashes: ['lithium', 'canary', ...OPTIFINE] },
   { project: '5ZwdcRci', names: ['immediatelyfast'], loaders: ['fabric', 'quilt', 'neoforge', 'forge'], safe: true, text: 'immediatelyFast', clashes: ['vulkanmod', ...OPTIFINE] },
   { project: 'uXXizFIs', names: ['ferritecore'], loaders: ['fabric', 'quilt', 'neoforge', 'forge'], safe: true, text: 'ferriteCore', clashes: ['hydrogen'] },
   { project: 'nmDcB62a', names: ['modernfix'], loaders: ['fabric', 'quilt', 'neoforge', 'forge'], safe: true, text: 'modernFix', clashes: ['modernfixmvus', 'dashloader', ...OPTIFINE] },
