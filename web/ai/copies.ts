@@ -1,3 +1,4 @@
+import type { Store } from '../loader/src/settings.ts'
 import { quoted, Refusal, type Args } from './api.ts'
 import { keep, MODULE, readStored, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
@@ -109,7 +110,13 @@ async function inTheWay(app: App, { id }: AppInstance, { unlinked, hasLink }: Se
 
 const needsClick = (files: Shared[], isOn = false) => new Refusal('REFUSED', `The app cannot copy this instance: it shares ${files.map(({ name }) => name).join(', ')} between instances, and this one has a file of its own (${files.map(({ file }) => file).join(', ')}). Nothing was changed. The user can change that in the settings of the instance, under Syncing: switch ${files.map(({ click }) => `"${click}"`).join(', ')} ${isOn ? 'off and on again' : 'on'}.`)
 
-const readAside = (app: App): Aside | null => readStored<Aside>(app.store, MODULE, ASIDE)
+const readAside = ({ store }: Pick<App, 'store'>): Aside | null => readStored<Aside>(store, MODULE, ASIDE)
+const readCopies = ({ store }: Pick<App, 'store'>): Copy[] => {
+  const all = readStored<Copy[]>(store, MODULE, COPIES)
+  return Array.isArray(all) ? all : []
+}
+
+export const isCopyUnfinished = (store: Store): boolean => !!readAside({ store }) || readCopies({ store }).some(({ job }) => job)
 
 async function writeBack(app: App): Promise<void> {
   const aside = readAside(app)
@@ -148,10 +155,7 @@ async function linkShared(app: App, { id }: AppInstance, files: Shared[], args: 
 
 export function keepCopies(app: App): Copies {
   const going = new Map<string, Promise<void>>()
-  const read = (): Copy[] => {
-    const all = readStored<Copy[]>(app.store, MODULE, COPIES)
-    return Array.isArray(all) ? all : []
-  }
+  const read = () => readCopies(app)
   const save = (id: string, copy: Copy | null) => {
     const all = [...read().filter((one) => one.id !== id), ...(copy ? [copy] : [])]
     return keep(app.store, MODULE, COPIES, all.length ? all : null)

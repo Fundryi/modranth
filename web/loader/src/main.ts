@@ -1,4 +1,4 @@
-import { aiManifest, startAi } from '../../ai/index.ts'
+import { aiManifest, needsAi, startAi } from '../../ai/index.ts'
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
 import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
@@ -270,7 +270,7 @@ function run(win: Window, rawFacts: unknown): void {
     },
   }
   const aiOwner: Owner = { module: aiManifest.id, manifest: aiManifest, strategy: 'helper', disposers: [] }
-  const ai = startAi({
+  const makeAi = () => startAi({
     win,
     facts: rawFacts,
     versions: { modranth: BUNDLE_VERSION, app: facts.appVersion, os: facts.os },
@@ -299,6 +299,7 @@ function run(win: Window, rawFacts: unknown): void {
       },
     },
   })
+  let ai = needsAi(win, rawFacts, store) ? makeAi() : null
   const openLink = (url: string): boolean => {
     const context = vue.rootProvide<{ openExternalUrl?: (url: string) => void }>('modrinth:pageContext')
     if (typeof context?.openExternalUrl !== 'function') return false
@@ -312,7 +313,7 @@ function run(win: Window, rawFacts: unknown): void {
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: updates,
-    ai: ai?.helper ?? null,
+    ai: (ai ??= makeAi())?.helper ?? null,
     updatedTo: updated,
     openLink,
     os: facts.os,

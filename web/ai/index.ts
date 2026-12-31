@@ -5,13 +5,13 @@ import type { AiHelper, Hand } from './api.ts'
 import { connectApp, MODULE } from './app.ts'
 import { backHands, putBack } from './back.ts'
 import { bisectHands } from './bisect.ts'
-import { openBridge } from './bridge.ts'
+import { isSwitchedOn, openBridge } from './bridge.ts'
 import { checkHands } from './check.ts'
 import { collectionHands } from './collections.ts'
 import { CLIENT_CHANGES, CLIENT_READS, CLIENT_REQUESTS, COMMANDS, refusalOf } from './commands.ts'
 import { configHands } from './configs.ts'
 import { createConsent } from './consent.ts'
-import { keepCopies } from './copies.ts'
+import { isCopyUnfinished, keepCopies } from './copies.ts'
 import { featureHands, type Features } from './features.ts'
 import { folderHands } from './folders.ts'
 import { gameHands } from './game.ts'
@@ -52,6 +52,8 @@ export interface Ai {
 export const aiManifest: ModuleManifest = { id: MODULE, title: 'MCP server', description: '', default: 'off', verifiedOn: [], strategies: [], appCommands: Object.values(COMMANDS), clientCalls: [...CLIENT_READS, ...CLIENT_CHANGES], clientRequests: [...CLIENT_REQUESTS] }
 
 const DOOR_WAITS_S = 110
+
+export const needsAi = (win: Window, facts: unknown, store: Store): boolean => isSwitchedOn(win, facts) || isCopyUnfinished(store)
 
 export function startAi({ win, facts, versions, store, features, api }: AiSpec): Ai | null {
   const listeners = new Set<() => void>()

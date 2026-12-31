@@ -27,6 +27,10 @@ function changedSinceStart(win: Window): string | null {
   }
 }
 
+const factsOf = (facts: unknown) => (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>
+
+export const isSwitchedOn = (win: Window, facts: unknown): boolean => (changedSinceStart(win) ?? factsOf(facts).ai) === 'on'
+
 const switchedOff = () => new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
 
 interface Question {
@@ -51,9 +55,9 @@ function tell(win: NativeWindow, ...parts: unknown[]) {
 }
 
 export function openBridge(win: Window, facts: unknown, version: string, hands: Record<string, Hand>, changed = () => {}): Bridge | null {
-  const { ai, program } = (facts && typeof facts === 'object' ? facts : {}) as Record<string, unknown>
+  const { ai, program } = factsOf(facts)
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
-  let on = (changedSinceStart(win) ?? ai) === 'on'
+  let on = isSwitchedOn(win, facts)
   let problem = ''
   let turned = () => {}
   const open = new Map<number, AbortController>()
