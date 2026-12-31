@@ -137,7 +137,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
-  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: picking a theme recolors the app, an instance is compared with another one, shaders show as large pictures, and the dependencies of a mod open as a graph">
+  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: a card says why the game crashed and one click fixes it, speed mods are added, a world is backed up and comes back as a new one, a modpack shows everything inside it, and a theme recolors the app">
 </picture>
 
 <sub>The demo is sped up, waiting times are cut.</sub>

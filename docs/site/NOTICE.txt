@@ -20,16 +20,20 @@ Fabulously Optimized (https://modrinth.com/modpack/fabulously-optimized)
   BSD 3-Clause License: app/fabulously-optimized-LICENSE.txt
   Gallery picture: by ThePumpkinPigs
 
-The film demo.mp4 shows the real app with BetterEnd
-(https://modrinth.com/mod/betterend, MIT License), the mods in its dependency
-graph, the mods in two instances and the projects in the lists of Discover. They
-belong to their authors too. The large pictures in it are from these shaders:
-  MakeUp - Ultra Fast by KDXavier, LGPL-3.0-or-later
-    https://modrinth.com/shader/makeup-ultra-fast-shaders
-  Mellow by TheCMK, MIT License: https://modrinth.com/shader/mellow
-  Miniature Shader by ukrech, MIT License
-    https://modrinth.com/shader/miniature-shader
-  VanillAA by vriska, MPL-2.0: https://modrinth.com/shader/vanillaa
+The film demo.mp4 shows the real app with real projects from Modrinth. They
+belong to their authors too. Besides Fabulously Optimized and mods in it, these
+can be seen:
+  AppleSkin by squeek502, Unlicense: https://modrinth.com/mod/appleskin
+  Carry On by Tschipp, LGPL-3.0-only: https://modrinth.com/mod/carry-on
+  Geckolib by Gecko, MIT License: https://modrinth.com/mod/geckolib
+  Concurrent Chunk Management Engine by ishland, LGPL-3.0-only
+    https://modrinth.com/mod/c2me-fabric
+  Cobblemon Official Modpack by Cobbled Studios, MPL-2.0
+    https://modrinth.com/modpack/cobblemon-fabric
+  Sodium Plus by HappyRedstone Modding, MIT License
+    https://modrinth.com/modpack/sodiumplus
+  Vanilla Perfected by demonjoeTV, MIT License
+    https://modrinth.com/modpack/vanilla-perfected
 
 Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
   Copyright 2023 The Schibsted-Grotesk Project Authors
