@@ -545,6 +545,7 @@ function run(win: Window, rawFacts: unknown): void {
   const kept = readLeftOut(win)
   const leftOut: LeftOut = kept ?? {}
   const isMarkLost = !kept && isReloaded(win)
+  if (!kept && live.length) keepLeftOut(win, leftOut)
   const plans = new Map<ModuleState, string[]>()
   for (const state of live) {
     const { manifest } = state.entry
@@ -672,8 +673,11 @@ function run(win: Window, rawFacts: unknown): void {
     keepLanguage()
   }
   const isIdle = ({ unavailable, owners }: ModuleState) => unavailable !== null && ![...owners.values()].some(({ disposers }) => disposers.length)
+  const isUsed = () => states.some((s) => s.owners.size && !isIdle(s))
   const unwrapIfUnused = () => {
-    if (!states.some((s) => s.owners.size && !isIdle(s))) unwrap?.()
+    if (!isUsed()) opening.onceAsked(() => {
+      if (!isUsed()) unwrap?.()
+    })
     if (life.readyAt !== null && !states.some((s) => s.enabled && usesIpc(s))) life.ipcInactive = false
   }
 

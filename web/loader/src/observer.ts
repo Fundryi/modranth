@@ -44,8 +44,11 @@ export function installObserver(win: Window, errors: string[], path: () => strin
     })
   }
   const tell = (isFromApp: boolean) => {
-    const at = path()
-    run(listeners.filter(({ isForApp, concerns }) => (isFromApp || !isForApp) && (!concerns || concerns(at))).map(({ fn }) => fn), 'observer')
+    let at: string | undefined
+    const told = listeners.filter(({ isForApp }) => isFromApp || !isForApp)
+    run(told.map(({ fn, concerns }) => () => {
+      if (!concerns || concerns(at ??= path())) fn()
+    }), 'observer')
     schedule()
   }
   const heard = (records: MutationRecord[]) => {

@@ -12,6 +12,7 @@ export interface Opening {
   stopAnswering(): void
   given(): 'unknown' | 'nothing' | 'something'
   isUntouched(): boolean
+  onceAsked(fn: () => void): void
   beforeReload(): void
 }
 
@@ -34,13 +35,22 @@ export function watchOpening(win: Window, stats: LoaderStats, report: (line: str
   let given: ReturnType<Opening['given']> = isHandled ? 'nothing' : 'unknown'
   let isFollowed = false
   let isUntouched = true
+  let isAsked = false
+  let waiting: Array<() => void> = []
   let stopAnswering = () => {}
+  const asked = () => {
+    isAsked = true
+    for (const fn of waiting.splice(0)) fn()
+  }
 
   return {
     follow(filter) {
       isFollowed ||= stats.mountedAt === null
       if (isHandled) {
-        filter.answerIpc(OPENING, () => ({ value: null }), 'loader')
+        filter.answerIpc(OPENING, () => {
+          asked()
+          return { value: null }
+        }, 'loader')
         return
       }
       filter.followIpc(INITIALIZE, () => () => {
@@ -49,6 +59,7 @@ export function watchOpening(win: Window, stats: LoaderStats, report: (line: str
       filter.followIpc(OPENING, () => (command) => {
         given = command === null ? 'nothing' : 'something'
         noteOpening(win)
+        asked()
       }, 'loader')
     },
     answerAlone() {
@@ -57,12 +68,17 @@ export function watchOpening(win: Window, stats: LoaderStats, report: (line: str
       stopAnswering = filter.uninstall
       filter.answerIpc(OPENING, () => {
         filter.uninstall()
+        asked()
         return { value: null }
       }, 'loader')
     },
     stopAnswering: () => stopAnswering(),
     given: () => given,
     isUntouched: () => isUntouched,
+    onceAsked(fn) {
+      if (isAsked || !isFollowed) fn()
+      else waiting.push(fn)
+    },
     beforeReload() {
       const isSeen = isFollowed && !stats.fallbackWarningSeen
       if (!isSeen && win.document.querySelector(ASKED_BY_THEN)) noteOpening(win)

@@ -99,6 +99,7 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
 export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, path: () => string, report: (message: string) => void, spec: IslandSpec): Island {
   let removed = false
   let missing: { text: string; path: string; timer: number } | null = null
+  const { pages } = spec
   const reportOnce = oncePerText(report)
   const slot = createSlot(win.document, spec.id, spec.tag ?? 'div', spec.render.bind(spec), reportOnce)
 
@@ -126,7 +127,7 @@ export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, p
     if (removed) return
     try {
       const found = spec.place()
-      watchMissing(found && 'missing' in found ? found.missing : null)
+      watchMissing(found && 'missing' in found && (!pages || pages.test(path())) ? found.missing : null)
       if (!found || 'missing' in found) slot.empty()
       else slot.fill(found, spec.key?.() ?? '', force)
     } catch (e) {
@@ -134,8 +135,7 @@ export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, p
       reportOnce(`island ${spec.id} not placed (${message(e)})`)
     }
   }
-  const { pages } = spec
-  const stop = watch.onChange(() => update(false), pages && ((at) => !slot.isEmpty() || pages.test(at)))
+  const stop = watch.onChange(() => update(false), pages && ((at) => !slot.isEmpty() || missing !== null || pages.test(at)))
   const stopPageLoad = pageLoad.onChange(startTimer)
   update(false)
   return {
