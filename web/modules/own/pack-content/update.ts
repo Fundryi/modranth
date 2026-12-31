@@ -91,6 +91,7 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
         settle(of, [before, after])
         redraw(of)
       }
+      if (change !== of) return void changes.delete(`${of.from} ${of.to}`)
       if (of.difference) {
         const { added, gone, updated } = of.difference
         await names.loadProjects([...added, ...gone, ...updated.map(({ project }) => project)])

@@ -81,7 +81,8 @@ export function createPack() {
       if (project?.project_type !== 'modpack') return null
       const list = Array.isArray(versions) ? versions : []
       const visited = `${project.id} ${page.query.i}`
-      if (list[0] && list[0].project_id !== project.id) return earlier.get(visited) ?? null
+      const isComing = !list.length && !!project.versions.length && (earlier.has(visited) || typeof page.query.i === 'string')
+      if (isComing || (list[0] && list[0].project_id !== project.id)) return earlier.get(visited) ?? null
       const inputs = [project, versions, instance, instance?.link?.version_id, instance?.game_version, instance?.loader, instance?.update_channel]
       if (!last || last.inputs.some((input, i) => input !== inputs[i])) last = { inputs, picked: pick(project, list, instance ?? null) }
       earlier.set(visited, last.picked)
