@@ -1,8 +1,8 @@
 {
   "short": "Java and memory",
-  "what": "Says how much memory fits your mods and your PC, and warns about a Java that Minecraft does not start with. On laptops with two graphics cards, a switch lets the game use the strong one.",
+  "what": "Says when an instance has too little or too much memory for its mods and your PC, and warns about a Java that Minecraft does not start with. One click changes it, one click takes it back. On PCs with two graphics cards, a switch lets the game use the strong one. That choice stays until you switch it off there.",
   "where": "In the settings of an instance, under “Java and memory”",
-  "network": null,
+  "network": "Java, from Azul through the app, when you install one it does not have yet.",
   "login": false,
-  "words": "java ram memory gpu graphics card nvidia amd laptop slow"
+  "words": "java ram memory gb gpu graphics card nvidia amd intel laptop slow"
 }

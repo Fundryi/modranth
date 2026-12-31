@@ -157,6 +157,7 @@ import severalAtOnceCss from '../../modules/own/several-at-once/several-at-once.
 import javaHelpCode from '../../modules/own/java-help/index.ts'
 import javaHelpManifest from '../../modules/own/java-help/manifest.json'
 import javaHelpAbout from '../../modules/own/java-help/about.json'
+import javaHelpCss from '../../modules/own/java-help/java-help.css'
 import packOrderCode from '../../modules/own/pack-order/index.ts'
 import packOrderManifest from '../../modules/own/pack-order/manifest.json'
 import packOrderAbout from '../../modules/own/pack-order/about.json'
@@ -170,6 +171,7 @@ import appSizeAbout from '../../modules/own/app-size/about.json'
 import gameReadyCode from '../../modules/own/game-ready/index.ts'
 import gameReadyManifest from '../../modules/own/game-ready/manifest.json'
 import gameReadyAbout from '../../modules/own/game-ready/about.json'
+import gameReadyCss from '../../modules/own/game-ready/game-ready.css'
 import betterExportCode from '../../modules/own/better-export/index.ts'
 import betterExportManifest from '../../modules/own/better-export/manifest.json'
 import betterExportAbout from '../../modules/own/better-export/about.json'
@@ -255,11 +257,11 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: { 'keep-settings.css': keepSettingsCss } },
   { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: { 'find-by-mod.css': findByModCss } },
   { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: { 'several-at-once.css': severalAtOnceCss } },
-  { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: {} },
+  { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: { 'java-help.css': javaHelpCss } },
   { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: { 'pack-order.css': packOrderCss } },
   { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
   { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: {} },
-  { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: {} },
+  { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: { 'game-ready.css': gameReadyCss } },
   { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: { 'better-export.css': betterExportCss } },
   { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
