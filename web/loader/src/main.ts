@@ -16,7 +16,7 @@ import { installObserver } from './observer.ts'
 import { watchOpening } from './opening.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
 import { isReloaded, keepLeftOut, readLeftOut, type LeftOut } from './left-out.ts'
-import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, turnOffExperimental, type AnchorCache, type Store } from './settings.ts'
+import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { hasProblem, statusLine, type OffReason, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, withChosenStrategies, type StrategyCheck } from './strategies.ts'
@@ -122,17 +122,30 @@ function run(win: Window, rawFacts: unknown): void {
   const now = () => win.performance.now()
   const startedAt = now()
   const facts = readFacts(rawFacts, win)
-  const loading = () => tellHook(win, ['modranth:new-page'])
-  loading()
-  win.setTimeout(loading)
-  const stillLoading = win.setInterval(loading, STILL_LOADING_MS)
+  const isDrawn = () => !!win.document.querySelector('#app')?.hasChildNodes()
+  const sayLoading = () => tellHook(win, ['modranth:new-page'])
+  const beat = () => {
+    if (now() - startedAt < MOUNT_WAIT_MS) sayLoading()
+    else if (isDrawn()) return started()
+    nextBeat = win.setTimeout(beat, STILL_LOADING_MS)
+  }
+  sayLoading()
+  let nextBeat = win.setTimeout(beat)
   const store: Store = openStore(win)
   setLanguage(store.get(KEY.language) ?? ENGLISH)
-  const manifests = modules.map((m) => m.manifest)
-  const settings = readSettings(store, manifests, facts.preset)
+  const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset)
   const kept = readLeftOut(win)
   const badStarts = kept || isReloaded(win) ? 0 : facts.badStarts
-  if (badStarts > 0) turnOffExperimental(store, settings, manifests)
+  const keepTurnedOff = (ids: string[]) => {
+    settings.turnedOff = ids
+    store.set(KEY.turnedOff, ids.join(' '))
+  }
+  for (const { manifest: { id, experimental } } of badStarts > 0 ? modules : []) {
+    if (!experimental || !settings.modules[id]) continue
+    settings.modules[id] = false
+    store.set(moduleKey(id), 'off')
+    keepTurnedOff([...settings.turnedOff, id])
+  }
   const wanted = { mode: settings.mode, modules: { ...settings.modules }, options: { ...settings.options } }
   const update = readUpdate(settings, facts.appVersion)
   const stats: LoaderStats = {
@@ -187,20 +200,16 @@ function run(win: Window, rawFacts: unknown): void {
 
   let watched = 0
   const started = () => {
-    win.clearInterval(stillLoading)
+    win.clearTimeout(nextBeat)
     win.clearTimeout(watched)
     const isGood = () => tellHook(win, ['modranth:good-start'])
-    if (life.stopped || !states.some((s) => s.enabled && s.entry.manifest.experimental)) return isGood()
+    if (life.stopped || !states.some((s) => s.enabled && !s.off && s.entry.manifest.experimental)) return isGood()
     tellHook(win, ['modranth:ready'])
     watched = win.setTimeout(isGood, EXPERIMENT_WATCH_MS)
   }
 
-  const forgetTurnedOff = () => {
-    settings.turnedOff = []
-    store.remove(KEY.turnedOff)
-  }
-  const leaveOff = () => {
-    forgetTurnedOff()
+  const leaveOff = (ids: string[]) => {
+    keepTurnedOff(settings.turnedOff.filter((id) => !ids.includes(id)))
     if (life.readyAt !== null) showNotice(noticeContent)
   }
   const turnOnAgain = () => {
@@ -283,7 +292,7 @@ function run(win: Window, rawFacts: unknown): void {
     setModule(id, on) {
       wanted.modules[id] = on
       store.set(moduleKey(id), on ? 'on' : 'off')
-      if (settings.turnedOff.includes(id)) leaveOff()
+      if (settings.turnedOff.includes(id)) leaveOff([id])
       switchLive()
     },
     setOption(module, option, value) {
@@ -570,6 +579,7 @@ function run(win: Window, rawFacts: unknown): void {
     stopRun(() => showNotice(() => ({
       lines: [strings.didNotStart],
       actions: [{ label: strings.turnOnAgain, style: 'normal', run: runModulesAgain }],
+      alwaysShow: true,
     })))
     return
   }
@@ -656,8 +666,8 @@ function run(win: Window, rawFacts: unknown): void {
       if (state.enabled && !state.active) lines.push(strings.featureOff({ feature: titleOf(id) }))
       else if (state.active && ownReports(id).length > 0) lines.push(strings.featureProblem({ feature: titleOf(id) }))
     }
-    const actions: NoticeContent['actions'] = [{ label: strings.turnedOffOnAgain, style: 'normal', run: turnOnAgain }, { label: strings.leaveOff, style: 'quiet', run: leaveOff }]
-    return { lines, ...(olderCheck !== null ? { hint: strings.appIsNewer } : {}), ...(turnedOff.length > 0 ? { actions, alwaysShow: true, closed: forgetTurnedOff } : {}) }
+    const actions: NoticeContent['actions'] = [{ label: strings.turnedOffOnAgain, style: 'normal', run: turnOnAgain }, { label: strings.leaveOff, style: 'quiet', run: () => leaveOff(turnedOff) }]
+    return { lines, ...(olderCheck !== null ? { hint: strings.appIsNewer } : {}), ...(turnedOff.length > 0 ? { actions, alwaysShow: true, closed: () => keepTurnedOff([]) } : {}) }
   }
 
   const lookAtUser = () => {
@@ -801,7 +811,7 @@ function run(win: Window, rawFacts: unknown): void {
     }
     step('anchorCheck', true)
     cache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, text, modules: cachedModules }
-    store.set(KEY.anchors, JSON.stringify(cache))
+    if (isDrawn()) store.set(KEY.anchors, JSON.stringify(cache))
     return without
   }
 
@@ -874,13 +884,10 @@ function run(win: Window, rawFacts: unknown): void {
   const takeBack = (why: string) => {
     for (const state of live) if (!state.off) turnOff(state, why, 'app changed')
     unwrapIfUnused()
-    showNotice(noticeContent)
+    if (isDrawn()) showNotice(noticeContent)
     refreshUi()
   }
-  let isTakenBack = false
   const tooLate = win.setTimeout(() => {
-    win.clearInterval(stillLoading)
-    isTakenBack = true
     vue.letGo()
     takeBack(`the page of the app did not appear within ${MOUNT_WAIT_MS / 1000} seconds`)
   }, MOUNT_WAIT_MS)
@@ -888,7 +895,6 @@ function run(win: Window, rawFacts: unknown): void {
     win.clearTimeout(tooLate)
     settleLanguage()
     win.setTimeout(startUi, 0)
-    if (isTakenBack) return started()
     checkAll().catch((e) => {
       stats.errors.push('anchorCheck: ' + message(e))
       if (life.readyAt === null) takeBack('its check failed: ' + message(e))

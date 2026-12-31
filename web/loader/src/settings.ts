@@ -150,17 +150,6 @@ function parseAnchorCache(raw: string | null): AnchorCache | null {
   }
 }
 
-export function turnOffExperimental(store: Store, settings: Settings, manifests: ModuleManifest[]): void {
-  const ids = manifests.filter((m) => m.experimental && settings.modules[m.id]).map((m) => m.id)
-  if (ids.length === 0) return
-  for (const id of ids) {
-    settings.modules[id] = false
-    store.set(moduleKey(id), 'off')
-  }
-  settings.turnedOff.push(...ids)
-  store.set(KEY.turnedOff, settings.turnedOff.join(' '))
-}
-
 export function readSettings(store: Store, manifests: ModuleManifest[], preset: Preset): Settings {
   const mode = store.get(KEY.mode)
   const approved = store.get(KEY.approvedAppVersion)
