@@ -167,6 +167,7 @@ export function versionList(api: ReadyApi) {
 
   const forPage = async (opening: Opening, ids: string[], { id, version, installsAny }: { id: string; version: string; installsAny: boolean }): Promise<LaterAnswer> => {
     const versions = await opening.list
+    if (!versions && expected.get(id) === opening) expected.delete(id)
     if (!versions || !names(versions, ids)) return null
     opening.versions = versions
     const opened = versions.find((v) => v.id === version)
