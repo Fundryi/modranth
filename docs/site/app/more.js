@@ -16,7 +16,7 @@ createApp.more = (core) => {
     shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
     frame: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 4v5M10 4v5"/>',
     clip: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M16 4h2a2 2 0 0 1 2 2v4M21 14H11M15 10l-4 4 4 4"/>',
-    grab: '<path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/>',
+    grab: '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
     stop: '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
     done: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
@@ -110,7 +110,7 @@ createApp.more = (core) => {
 <div class="m-pack">${plate}<div class="m-pack-top">${image('i-winter.webp')}<div><h2>Modpack content</h2><div class="counts">${icon('box')}<span>142 mods</span><i></i>${icon('brush')}<span>2 resource packs</span><i></i>${icon('glasses')}<span>1 shader</span></div></div><span class="pick">${icon('eye')}View content</span><span class="ghost ball gear">${icon('wrench')}</span></div><hr><div class="m-pack-low counts">${icon('lock')}<span>Provided by</span>${image('i-winter.webp')}<span>Frostpine</span><i></i><span class="m-now"></span><i></i>${icon('played')}<span class="m-ago"></span><span class="space"></span><span class="m-switch" data-do="switch">${icon('swap')}Switch version</span></div></div>
 <h2 class="m-also">Additional content</h2>
 ${kindLine('Mods', { Mods: 3 })}${searchLine('Search 3 mods...')}${toolLine(['newer', 'faster', 'history'])}
-<div class="notice m-keep" hidden>${plate}<i></i><p></p><span class="view" data-do="keep">Show them</span><span class="quiet" data-do="kept:null">${icon('x', 16)}</span></div>
+<div class="notice m-keep" hidden>${plate}<i></i><p></p><span class="view" data-do="keep">Show</span><span class="quiet" data-do="kept:null">${icon('x', 16)}</span></div>
 ${itemList(sky.slice(3).map((c) => ({ ...c, version: c.version.replace('26.3', '1.20.1') })))}`
   const adds = `<div class="m-add-head"><span class="ghost ball gear" data-do="back">${icon('left', 24)}</span>${head('lantern', 'Lantern Valley', 'Fabric 26.4.1', '9 hours', 'Installing content')}</div>
 <div class="tabs"><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span></div>
@@ -143,12 +143,12 @@ ${on('app-size') ? `<div class="m-row m-zoom"><div><h3>Zoom</h3><p>Adjust the si
 <div class="m-row"><div><h3>Advanced rendering</h3><p>Blur effects and more. Turn it off if the app is slow.</p></div><i class="flick on"></i></div>
 <div class="m-row"><div><h3>System window frame</h3><p>Use the title bar of your operating system.</p></div><i class="flick"></i></div></div></div>`]
     },
-    backups: () => ['704', `${cap('Backups of Hollow Creek')}<div>${st.backups.map(([when, size, ago], n) => `<div class="m-line">${image('i-deep.webp')}<div><b>${when}</b><span>${size} MB</span></div>${button('Bring it back', `bring:${ago ?? 0}`)}<span class="m-bin" data-do="bin:${n}">${icon('trash', 16)}<em>Delete</em></span></div>`).join('')}</div>${foot(st.said || 'It comes back as a new world. Hollow Creek stays as it is.', button('Back up now', 'backup', 'prime'))}`],
+    backups: () => ['704', `${cap('Backups of Hollow Creek')}<div class="m-intro">A backup comes back as a new world. Hollow Creek stays as it is.</div><div>${st.backups.map(([when, size, ago], n) => `<div class="m-line">${image('i-deep.webp')}<div><b>${when}</b><span>${size} MB</span></div>${button('Bring it back', `bring:${ago ?? 0}`)}<span class="m-bin" data-do="bin:${n}">${icon('trash', 18)}<em>Delete</em></span></div>`).join('')}</div>${foot(st.said, button('Back up now', 'backup', 'prime'))}`],
     faster: () => {
       const line = ([name, n, text], k) => `<div class="m-line m-tall" data-do="${st.added ? 'none' : `tick:${k}`}">${tick(st.ticks[k])}${typeof n === 'number' ? tile(n, 28) : `<span class="m-sign">${icon(n, 18)}</span>`}<div><b>${name}</b><span>${text}</span></div>${st.added > k && st.ticks[k] ? '<em class="m-good">Added</em>' : ''}</div>`
       const chosen = st.ticks.slice(0, 6).filter(Boolean).length
       const done = st.added >= 7
-      return ['704', `${cap('Make this instance faster')}<div class="m-part"><b>Safe</b> and made for Fabric 26.4.1</div>${spare.map(line).join('')}<div class="m-risky"><div class="m-part"><b>With a risk</b></div>${line(['Entity Culling', 21, 'Skips what you cannot see. Can hide beacon beams and big moving parts.'], 5)}<div class="m-part"><b>In the game</b></div>${line(['Fast video settings', 'monitor', 'Render distance from 16 to 10, no shadows under mobs.'], 6)}</div>${foot(done ? `${chosen} mod${chosen > 1 ? 's' : ''} added.` : st.added ? 'Adding ...' : 'You can take all of it back with one click.', done ? button('Take it back', 'unadd') + button('Close', 'shut', 'prime') : button('Cancel', 'shut') + button(st.ticks[6] ? `Add ${chosen} mods and change settings` : `Add ${chosen} mod${chosen === 1 ? '' : 's'}`, 'add-mods', `prime${chosen && !st.added ? '' : ' soft'}`))}`]
+      return ['704', `${cap('Make this instance faster')}<div class="m-part"><b>Safe</b> and made for Fabric 26.4.1</div>${spare.map(line).join('')}<div class="m-risky"><div class="m-part"><b>With a risk</b></div>${line(['Entity Culling', 21, 'Skips what you cannot see. Can hide beacon beams and big moving parts.'], 5)}<div class="m-part"><b>In the game</b></div>${line(['Fast video settings', 'monitor', 'Render distance from 16 to 10, no shadows under mobs.'], 6)}</div>${foot(done ? `${chosen} mod${chosen > 1 ? 's' : ''} added.` : st.added ? 'Adding ...' : 'One click undoes all of it.', done ? button('Undo', 'unadd') + button('Close', 'shut') : button('Cancel', 'shut') + button(st.ticks[6] ? `Add ${chosen} mods and change settings` : `Add ${chosen} mod${chosen === 1 ? '' : 's'}`, 'add-mods', `prime${chosen && !st.added ? '' : ' soft'}`))}`]
     },
     ready: () => {
       const row = (c, off) => `<div class="m-line m-ready">${glyph(c, 18)}<b>${c.name}${off ? '<i>Off</i>' : ''}</b><span>${c.version}</span>${off ? '<b></b>' : c.next === c.version ? '<span>Same version</span>' : `<b>${c.next ?? ''}</b>`}${c.next ? '<em class="m-good">Ready</em>' : '<em class="m-wait">Newest is for 26.3</em>'}</div>`
@@ -174,7 +174,7 @@ ${on('pack-content') ? `<div class="m-changes"><h4>What this update changes<span
       const rows = [['config', 1], ['logs', 0], ['mods', st.server ? 2 : 1], ['resourcepacks', st.server ? 0 : 1], ['saves', 0]]
       const box = (n) => (n === 2 ? `<span class="tick">${icon('minus', 16)}</span>` : tick(n))
       return ['736', `${cap('Export modpack')}<div class="m-export"><div class="m-half"><label>Modpack name</label><label>Version number</label><span class="m-input">Lantern Valley${icon('x', 16)}</span><span class="m-input">1.0.0${icon('x', 16)}</span></div><label>Description</label><span class="m-input m-area">Enter modpack description...</span>
-${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.server ? '' : 'now'}" data-do="server:0">For players</span><span class="${st.server ? 'now' : ''}" data-do="server:1">For a server</span></div>${st.server ? '<p>This makes a modpack file, not a ready server</p>' : ''}</div>${st.server ? `<div class="m-out"><p>Left out: <b>2 mods only a player needs</b>, resource packs and shaders</p>${button('Show them', 'none')}</div>` : ''}` : ''}
+${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.server ? '' : 'now'}" data-do="server:0">For players</span><span class="${st.server ? 'now' : ''}" data-do="server:1">For a server</span></div>${st.server ? '<p>This makes a modpack file, not a ready server</p>' : ''}</div>${st.server ? `<div class="m-out"><p>Left out: <b>2 mods only a player needs</b>, resource packs and shaders</p>${button('Show', 'none')}</div>` : ''}` : ''}
 <div class="m-files"><div><span class="tick">${icon('minus', 16)}</span><b>Name</b><b>Size</b><b>Modified</b></div>${rows.map(([name, ticked]) => `<div>${box(ticked)}${icon(name === 'resourcepacks' ? 'brush' : 'folder')}<span>${name}</span><span>${day(8, { day: 'numeric', month: 'short', year: 'numeric' })}</span>${icon('right', 16)}</div>`).join('')}</div></div>${foot('', `<span class="ghost m-ghost" data-do="shut">${icon('x')}Cancel</span>` + button(`${icon('box')}Export`, 'shut', 'prime'))}`]
     },
     java: () => {
@@ -592,7 +592,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     if (st.kept) {
       const count = st.take.filter(Boolean).length
       put(keep.querySelector('p'), st.kept === 'back' ? `<b>${count} settings file${count > 1 ? 's' : ''}</b> ${count > 1 ? 'are' : 'is'} yours again.` : 'The update to 2.4.0 replaced <b>3 settings files</b> you had changed.')
-      put(keep.querySelector('.view'), st.kept === 'back' ? 'Undo' : 'Show them')
+      put(keep.querySelector('.view'), st.kept === 'back' ? 'Undo' : 'Show')
     }
     find('.m-now').textContent = st.version
     find('.m-ago').textContent = st.version === '2.4.0' ? 'Updated just now' : 'Updated 5 weeks ago'
@@ -646,7 +646,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     'mod-settings': () => st.menu && ['Open settings file', '.m-menu [data-do="config"]'],
     'world-backups': () => (st.win ? (st.said ? ['Close', '.win .close'] : ['Bring it back', '[data-do="bring:4"]']) : !st.said && ['Show backups', '.m-menu [data-do="backups"]', () => acts.backups()]),
     'pack-ready': () => (st.win ? (st.copy === 'done' ? ['Open the copy', '[data-do="open-copy"]'] : st.copy ? null : ['Make a copy', '[data-do="copy"]']) : !st.isCopy && ['Show the window', '.page[data-page="sky"] [data-do="tool:newer"]']),
-    'keep-settings': () => (st.win ? ['Take back 2 files', '[data-do="kept:back"]'] : st.kept === 'new' && ['Show them', '.m-keep .view']),
+    'keep-settings': () => (st.win ? ['Take back 2 files', '[data-do="kept:back"]'] : st.kept === 'new' && ['Show', '.m-keep .view']),
     'better-export': () => st.win && !st.server && ['For a server', '[data-do="server:1"]'],
     'crash-reason': () => st.crash === 'open' && ['Update Acorn Lib', `${leaves.instance === 'logs' ? '.m-why' : '.m-crash'} [data-do="fix"]`],
     'make-faster': () => (st.win ? (st.added === null ? ['Add 5 mods', '[data-do="add-mods"]'] : st.added >= 7 && ['Close', '.m-foot [data-do="shut"]']) : !list.querySelector('.m-extra') && ['Make it faster', '.leaf.now [data-do="tool:faster"]']),

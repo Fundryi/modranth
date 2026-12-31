@@ -181,7 +181,7 @@
 .mapp .m-foot .m-button,.mapp .m-ghost{height:36px;padding-inline:16px;border-radius:12px;font-size:16px}
 .mapp .m-ghost{padding-inline:12px;cursor:pointer}
 .mapp .m-line{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 24px;border-top:1px solid var(--s5);background:var(--s2)}
-.mapp .cap+.m-line,.mapp .cap+div>.m-line:first-child,.mapp .m-part+.m-line,.mapp .m-intro+.m-line{border-top:0}
+.mapp .cap+.m-line,.mapp .m-intro+div>.m-line:first-child,.mapp .m-part+.m-line,.mapp .m-intro+.m-line{border-top:0}
 .mapp .m-line>div{flex:1;min-width:0}
 .mapp .m-line>div>:is(b,span){display:block;line-height:20px}
 .mapp .m-line>div>span,.mapp .m-line>p{font-size:14px;line-height:20px;color:var(--t3);text-align:right}
@@ -321,7 +321,7 @@
 .mapp .m-changes section p b{flex:1;font-weight:500}
 .mapp .m-changes section p span{color:var(--t3)}
 
-.mapp .m-grab,.mapp .m-last{min-height:48px;font-weight:600}
+.mapp .m-grab,.mapp .m-last{min-height:52px;font-weight:600}
 .mapp .m-line.m-grab{position:relative;cursor:grab;touch-action:none;transition:translate .16s ease}
 .mapp .m-line.m-grab.held{z-index:1;cursor:grabbing;background:var(--s4);box-shadow:0 8px 20px #0006;transition:none}
 .mapp .m-grab>.i{margin-inline:-4px 0;color:var(--t2)}

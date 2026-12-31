@@ -226,7 +226,7 @@
   const glyph = (c, size) => `<span class="glyph as-${c.sign}">${icon(c.sign, size)}</span>`
   const tick = (on) => `<span class="tick ${on ? 'on' : ''}">${on ? icon('check', 18) : ''}</span>`
   const tools = [
-    ['bolt', 'faster', 'make-faster', 'Make it faster', 'Add the speed mods that fit, or take them back'],
+    ['bolt', 'faster', 'make-faster', 'Make it faster', 'Add the speed mods that fit, or undo it'],
     ['up', 'newer', 'pack-ready', 'Newer Minecraft', 'See which of your mods are ready for a newer Minecraft'],
     ['compare', 'compare', 'compare-instances', 'Compare', 'See what another instance has and this one does not'],
     ['copylist', 'copy', 'copy-logs', 'Copy list', 'Copy the list of what is installed'],
