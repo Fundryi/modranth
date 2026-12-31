@@ -273,7 +273,7 @@ const content: StrategyHooks = {
         everything = false
       }
       report.open = !!page?.open
-      if (!page?.open) dim(!route.path.endsWith('/gallery'))
+      if (!page?.open) dim(!route.hash && !route.path.endsWith('/gallery'))
       if (page?.open === before?.open) return
       list.refresh()
       sync()
