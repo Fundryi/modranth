@@ -294,7 +294,7 @@ function settingsOfApp(app: App): Setting[] {
   return [
     field('theme', 'Theme', 'The colours of the app. More themes: manage_modranth, feature themes.', word('dark', 'light', 'oled', 'retro', 'system')),
     field('locale', 'Language', 'The language of the app, like en-US or de-DE.', LOCALE),
-    field('app_zoom', 'Zoom', 'The size of everything in the app, in percent, 50 to 200.', number(50, 200), { notes: (_, { settings }) => ((settings.feature_flags as Record<string, boolean> | undefined)?.app_zoom ? [] : ['The app has its zoom switched off in this version, so this may change nothing.']) }),
+    field('app_zoom', 'Zoom', 'The size of everything in the app, in percent, 50 to 200.', number(50, 200), { notes: (_, { settings }) => ((settings.feature_flags as Record<string, boolean> | undefined)?.app_zoom ? [] : ['This counts only while the feature "App size" of Modranth is on.']) }),
     field('default_page', 'First page', 'The page the app starts with.', words({ home: 'Home', library: 'Library' })),
     toggle('advanced_rendering', 'Advanced rendering', 'Blur and other effects that need a graphics card.'),
     toggle('native_decorations', 'Title bar of the system', 'Use the title bar of the system. Not on macOS.'),
