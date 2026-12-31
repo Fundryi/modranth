@@ -792,7 +792,7 @@
   "java-help.vendorCard": "{vendor} card",
   "java-help.vendorGraphics": "{vendor} graphics",
   "java-help.windowsChooses": "Windows chooses between the {strong} and the {weak}.",
-  "keep-settings.about.network": "When an update or a repair starts: the list of files inside the pack from cdn.modrinth.com, to tell your changes from the pack's own files",
+  "keep-settings.about.network": "After an update or a repair: the name of the old and the new version of the pack, from Modrinth. Your settings are not sent",
   "keep-settings.about.short": "Keep your settings",
   "keep-settings.about.title": "Keep your settings at a modpack update",
   "keep-settings.about.what": "An update or a repair of a modpack puts the pack's settings files over yours. This keeps yours, tells you afterwards how many were replaced, and you compare them and take back the ones you want. You can undo that. If the game has trouble with an old file, undo it.",
