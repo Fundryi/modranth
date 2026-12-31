@@ -59,7 +59,7 @@ export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { l
       const button = el(document, 'button', { class: 'modranth-tool-button', attrs: { type: 'button', 'aria-label': label }, onClick: spec.onClick }, [icon(document, 16, spec.shapes), name])
       element.append(button)
       api.tooltip(button, spec.tip(), onUnmount)
-      unfolds(element, button, { edge: 12, least: 120, label: () => name, mates: () => [...(element.parentElement?.querySelectorAll<HTMLElement>(':scope>.modranth-tool') ?? [])] }, onUnmount)
+      unfolds(element, button, { edge: 12, label: () => name, mates: () => [...(element.parentElement?.querySelectorAll<HTMLElement>(':scope>.modranth-tool') ?? [])] }, onUnmount)
     },
   })
 }
