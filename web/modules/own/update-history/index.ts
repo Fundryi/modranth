@@ -173,12 +173,15 @@ const content: StrategyHooks = {
       run = mine
       open.say([strings.running])
       open.draw()
-      changeMods(api, mine.id, () => {
+      changeMods(api, mine.id, async () => {
+        if (run !== mine) return
         if (!navigator.onLine) throw new NotNow(words.offline)
         goingBack = true
-        const sent = manager.applyUpdates(selections)
-        goingBack = false
-        return sent
+        try {
+          return manager.applyUpdates(selections)
+        } finally {
+          goingBack = false
+        }
       }).catch((e: unknown) => {
         if (!(e instanceof NotNow)) return fail(mine)
         if (run !== mine) return

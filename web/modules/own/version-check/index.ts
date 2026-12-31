@@ -147,7 +147,7 @@ const content: StrategyHooks = {
     api.onDomChange(() => {
       updateRows = readUpdateRows()
       const open = updateRows.length > 0
-      if (open && !windowOpen) searching = isSearching(page.manager()?.persistKey ?? '')
+      searching = open && (windowOpen ? searching : isSearching(page.manager()?.persistKey ?? ''))
       disabled = updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
       if (open && !windowOpen && api.remembered('turnOn')) for (const id of disabled) turnsOn.add(id)
       if (!open && windowOpen) turnsOn.clear()
