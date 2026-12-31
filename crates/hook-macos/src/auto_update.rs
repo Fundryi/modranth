@@ -44,13 +44,9 @@ unsafe extern "C" fn received(
     _manager: *mut c_void,
     message: *mut c_void,
 ) {
-    if let (Some((view, word)), Some(folder)) = (unsafe { page::read(message) }, log::folder()) {
-        let on = match word.as_str() {
-            "on" => true,
-            "off" => false,
-            _ => return,
-        };
-        let answer = hook_core::auto_update_answer(hook_core::set_auto_update(folder, on));
+    if let (Some((view, word)), Some(folder)) = (unsafe { page::read(message) }, log::folder())
+        && let Some(answer) = hook_core::auto_update_message(folder, &word)
+    {
         unsafe { page::run(view, &answer) };
     }
 }

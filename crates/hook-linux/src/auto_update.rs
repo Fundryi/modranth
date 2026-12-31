@@ -55,16 +55,10 @@ unsafe extern "C" fn received(
     view: *mut c_void,
 ) -> c_int {
     if let (Some(word), Some(folder)) = (unsafe { page::read(message, reply, view) }, log::folder())
+        && let Some(answer) = hook_core::auto_update_message(folder, &word)
+        && let Ok(answer) = CString::new(answer)
     {
-        let on = match word.as_str() {
-            "on" => true,
-            "off" => false,
-            _ => return 1,
-        };
-        let answer = hook_core::auto_update_answer(hook_core::set_auto_update(folder, on));
-        if let Ok(answer) = CString::new(answer) {
-            unsafe { page::run(view, &answer) };
-        }
+        unsafe { page::run(view, &answer) };
     }
     1
 }

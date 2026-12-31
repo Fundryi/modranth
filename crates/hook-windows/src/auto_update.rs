@@ -3,9 +3,8 @@ use std::io;
 use std::mem::{size_of, zeroed};
 use std::path::Path;
 use std::ptr::null;
-use std::thread;
 
-use hook_core::{PROGRAM_FILE, SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
+use hook_core::{JOB_COMMAND, JobStep, PROGRAM_FILE, SELF_UPDATE_COMMAND};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Threading::{
     BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, CreateProcessW, PROCESS_INFORMATION,
@@ -13,7 +12,7 @@ use windows_sys::Win32::System::Threading::{
 };
 
 use crate::messages::{run_script, wide};
-use crate::{hook, log};
+use crate::{hook, log, mail};
 
 const WORDS: [(&str, bool); 2] = [
     (r#"["modranth:auto-update:on"]"#, true),
@@ -21,25 +20,35 @@ const WORDS: [(&str, bool); 2] = [
 ];
 
 pub fn begin() {
-    let Some(folder) = log::folder().filter(|folder| hook_core::self_update_is_due(folder)) else {
+    hook_core::self_update_later(
+        log::folder(),
+        crate::PROXY_NAME,
+        || {
+            hook::source();
+        },
+        |program| start(program, SELF_UPDATE_COMMAND).map(|()| || ()),
+    );
+}
+
+pub unsafe fn heard_job(webview: *mut c_void, job: (&str, JobStep<'_>)) {
+    let Some(folder) = log::folder() else {
         return;
     };
-    let _ = thread::Builder::new().spawn(move || {
-        thread::sleep(SELF_UPDATE_DELAY);
-        hook::source();
-        if !hook_core::self_update_is_due(&folder) {
-            return;
-        }
-        log::step(
-            &match start(&folder.join(PROGRAM_FILE), SELF_UPDATE_COMMAND) {
-                Ok(()) => "self_update started".to_owned(),
-                Err(error) => format!("self_update failed: {error}"),
-            },
-        );
+    if let Err(error) = unsafe { mail::remember(webview) } {
+        return log::step(&format!("job failed: {error}"));
+    }
+    let program = folder.join(PROGRAM_FILE);
+    let begin = move |question: &Path| {
+        let words = format!("{JOB_COMMAND} \"{}\"", question.display());
+        hook_core::start_in_spite_of_an_update(|| start(&program, &words))
+            .inspect_err(|error| log::step(&format!("job failed: {error}")))
+    };
+    hook_core::heard_job(&folder, job, begin, |script| {
+        mail::send(script);
     });
 }
 
-pub fn start(program: &Path, words: &str) -> io::Result<()> {
+fn start(program: &Path, words: &str) -> io::Result<()> {
     let mut command = wide(format!("\"{}\" {words}", program.display()));
     let folder = std::env::var_os("SystemRoot").map(wide);
     unsafe {

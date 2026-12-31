@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use crate::{
     AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, JOB_COMMAND, Keys, Outcome, PROGRAM_FILE, Place,
-    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, heard_job,
+    SELF_UPDATE_COMMAND, SkipReason, auto_update_answer, door_file, from_page, heard, heard_job,
     is_for_hook, job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
-    safe_start_requested, self_update_is_due, serve, start_in_spite_of_an_update,
+    safe_start_requested, serve, set_auto_update, start_in_spite_of_an_update,
 };
 
 const SOCKET_FILE: &str = "socket";
@@ -157,33 +157,10 @@ pub fn begin_self_update(
     kept_variables: &[&'static str],
     load_script: impl FnOnce() + Send + 'static,
 ) {
-    let Some(folder) = folder.filter(|folder| self_update_is_due(folder)) else {
-        return;
-    };
     let environment = environment(kept_variables);
-    let _ = thread::Builder::new().spawn(move || {
-        thread::sleep(SELF_UPDATE_DELAY);
-        load_script();
-        if !self_update_is_due(folder) {
-            return;
-        }
-        match start(
-            &folder.join(PROGRAM_FILE),
-            &[OsStr::new(SELF_UPDATE_COMMAND)],
-            environment,
-        ) {
-            Ok(mut program) => {
-                log_step(Some(folder), library, "self_update started");
-                let _ = program.wait();
-            }
-            Err(error) => {
-                log_step(
-                    Some(folder),
-                    library,
-                    &format!("self_update failed: {error}"),
-                );
-            }
-        }
+    crate::self_update_later(folder, library, load_script, |program| {
+        let mut program = start(program, &[OsStr::new(SELF_UPDATE_COMMAND)], environment)?;
+        Ok(move || drop(program.wait()))
     });
 }
 
@@ -191,6 +168,15 @@ fn environment(kept: &[&'static str]) -> Vec<(&'static str, OsString)> {
     kept.iter()
         .filter_map(|&name| Some((name, std::env::var_os(name)?)))
         .collect()
+}
+
+pub fn auto_update_message(folder: &Path, word: &str) -> Option<String> {
+    let on = match word {
+        "on" => true,
+        "off" => false,
+        _ => return None,
+    };
+    Some(auto_update_answer(set_auto_update(folder, on)))
 }
 
 fn begin_job(folder: &Path, library: &str, question: &Path) -> io::Result<()> {

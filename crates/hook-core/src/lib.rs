@@ -11,6 +11,7 @@ use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const HELPER_ARG: &str = "--modrinth-sandbox-helper";
@@ -144,6 +145,36 @@ pub fn log_start(
             if is_helper { "yes" } else { "no" }
         ),
     );
+}
+
+pub fn self_update_later<W: FnOnce()>(
+    folder: Option<impl AsRef<Path> + Send + 'static>,
+    library: &'static str,
+    load_script: impl FnOnce() + Send + 'static,
+    start: impl FnOnce(&Path) -> io::Result<W> + Send + 'static,
+) {
+    let Some(folder) = folder.filter(|folder| self_update_is_due(folder.as_ref())) else {
+        return;
+    };
+    let _ = thread::Builder::new().spawn(move || {
+        let folder = folder.as_ref();
+        thread::sleep(SELF_UPDATE_DELAY);
+        load_script();
+        if !self_update_is_due(folder) {
+            return;
+        }
+        match start(&folder.join(PROGRAM_FILE)) {
+            Ok(wait) => {
+                log_step(Some(folder), library, "self_update started");
+                wait();
+            }
+            Err(error) => log_step(
+                Some(folder),
+                library,
+                &format!("self_update failed: {error}"),
+            ),
+        }
+    });
 }
 
 pub fn log_step(folder: Option<&Path>, library: &str, text: &str) {

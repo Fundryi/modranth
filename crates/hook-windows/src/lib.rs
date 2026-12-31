@@ -7,8 +7,8 @@ mod com;
 mod door;
 mod hook;
 mod iat;
-mod jobs;
 mod log;
+mod mail;
 mod messages;
 mod pipe;
 
