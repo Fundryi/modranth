@@ -217,7 +217,7 @@ const content: StrategyHooks = {
       } catch (e) {
         report.lastError = reasonOf(e)
         troubles.set(key, inWords(e))
-        if (id === task.id) await read(task.id)
+        if (id === task.id) void read(task.id).then(redraw)
       }
       running = null
       redraw()
