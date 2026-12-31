@@ -17,8 +17,7 @@ export function trackBottomFade(api: StartApi, name: string): void {
     const sidebar = document.querySelector('.app-sidebar')
     const fade = sidebar?.querySelector('.sidebar-scroll-fade.bottom-0')
     const viewport = sidebarViewport(sidebar)
-    if (!fade || !viewport) return null
-    const watch = viewport.firstElementChild ? [viewport, viewport.firstElementChild] : [viewport]
-    return { element: fade, value: bottomFadeNeeded(viewport) ? '1' : '0', watch }
+    if (!sidebar || !fade || !viewport) return null
+    return { element: fade, value: bottomFadeNeeded(viewport) ? '1' : '0', within: sidebar, watch: [viewport, ...viewport.children] }
   })
 }

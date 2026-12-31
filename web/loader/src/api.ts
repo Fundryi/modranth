@@ -149,7 +149,8 @@ export type IpcAnswer = { value: unknown } | undefined
 export interface DataMark {
   element: Element
   value: string
-  watch?: Element[]
+  within: Element
+  watch: Element[]
 }
 
 export interface StartApi {

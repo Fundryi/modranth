@@ -181,7 +181,7 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       add(wrapGlobal(services.win, name, wrap, (e) => services.report(`${owner.module}: wrapping window.${name} failed (${message(e)})`)))
     },
     markData(name: string, compute: () => DataMark | null): void {
-      add(markData(services.watch, name, compute, services.errors))
+      add(markData(services.win, services.watch, name, compute, services.errors))
     },
     addStyle(css: string): () => void {
       return removable(owner, services.styles.add(css))

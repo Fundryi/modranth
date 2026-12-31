@@ -35,32 +35,52 @@ function dataAttributeName(name: string): string {
   return 'data-modranth-' + name.replace(/[^a-z0-9-]/gi, '').toLowerCase()
 }
 
-export function markData(watch: DomWatch, name: string, compute: () => DataMark | null, errors: string[]): () => void {
+export function markData(win: Window, watch: DomWatch, name: string, compute: () => DataMark | null, errors: string[]): () => void {
   const attribute = dataAttributeName(name)
   const marked = new Set<Element>()
+  let within: Element | null = null
   let watched: Element[] = []
-  const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => watch.schedule()) : null
-  const sameList = (a: Element[], b: Element[]) => a.length === b.length && a.every((e, i) => e === b[i])
+  let frame = 0
+  const schedule = () => {
+    frame ||= win.requestAnimationFrame(apply)
+  }
+  const resize = new ResizeObserver(schedule)
+  const changes = new MutationObserver(schedule)
+  const follow = (root: Element | null, sized: Element[]) => {
+    if (root !== within) {
+      changes.disconnect()
+      within?.removeEventListener('scroll', schedule, true)
+      root?.addEventListener('scroll', schedule, { capture: true, passive: true })
+      if (root) changes.observe(root, { childList: true, subtree: true, characterData: true })
+      within = root
+    }
+    if (sized.length === watched.length && sized.every((element, i) => element === watched[i])) return
+    resize.disconnect()
+    for (const element of sized) resize.observe(element, { box: 'border-box' })
+    watched = sized
+  }
   const apply = () => {
+    frame = 0
     try {
       const mark = compute()
+      follow(mark?.within ?? null, mark?.watch ?? [])
       if (!mark) return
-      const watch = mark.watch ?? []
-      if (resize && !sameList(watch, watched)) {
-        resize.disconnect()
-        for (const element of watch) resize.observe(element)
-        watched = watch
-      }
       if (mark.element.getAttribute(attribute) !== mark.value) mark.element.setAttribute(attribute, mark.value)
       marked.add(mark.element)
     } catch (e) {
       errors.push(attribute + ': ' + message(e))
     }
   }
-  const stop = watch.onFrame(apply)
+  const stop = watch.onChange(() => {
+    if (!within?.isConnected) schedule()
+  })
+  win.addEventListener('resize', schedule, { passive: true })
+  schedule()
   return () => {
     stop()
-    if (resize) resize.disconnect()
+    win.removeEventListener('resize', schedule)
+    win.cancelAnimationFrame(frame)
+    follow(null, [])
     for (const element of marked) element.removeAttribute(attribute)
     marked.clear()
   }

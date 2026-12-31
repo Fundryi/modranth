@@ -55,7 +55,6 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
       framed.push(fn)
       if (!listening) {
         listening = true
-        win.document.addEventListener('scroll', schedule, { capture: true, passive: true })
         win.addEventListener('resize', schedule, { passive: true })
       }
       schedule()
