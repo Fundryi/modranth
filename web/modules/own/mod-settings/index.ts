@@ -77,10 +77,12 @@ const content: StrategyHooks = {
     }
 
     const onPress = (event: Event) => {
+      if (!(event.target instanceof Node && held?.trigger.contains(event.target))) held = null
       const at = target(event)
       if (at) load(at.instance)
     }
     const onOpen = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent && (event.key === 'Escape' || event.key === 'Tab')) held = null
       if (event instanceof KeyboardEvent && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
       const at = target(event)
       if (!at || at.trigger.getAttribute('aria-expanded') === 'true') return
