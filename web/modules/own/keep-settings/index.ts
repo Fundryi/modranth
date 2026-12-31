@@ -1,14 +1,14 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
-import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentPage } from '../../shared/content.ts'
 import { allItems } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { createKeeper, report, type Keeper } from './keeper.ts'
+import { createKeeper, report } from './keeper.ts'
 import { readKept, writeKept, type Entry, type KeptFile } from './kept.ts'
-import { compare, countOf, isSame, linesOf, type Difference } from './lines.ts'
+import { compare, countOf, linesOf, type Difference } from './lines.ts'
+import { diskOf, entryAfter, isOpen, move, reasonOf } from './moves.ts'
 import { ownerOf, type Named } from './owner.ts'
 import { strings } from './strings.ts'
 
@@ -17,11 +17,13 @@ interface Shown {
   owner: Named
   differences: Difference[]
   isGone: boolean
+  isUnread: boolean
 }
 
 interface InstancePage {
   playing?: { value?: unknown }
   loading?: { value?: unknown }
+  stopping?: { value?: unknown }
   linkedProject?: { value?: { name?: string } | null }
 }
 
@@ -36,42 +38,12 @@ const howOf = ({ how, version }: Entry, pack = '') => ({ how: how === 'update' &
 
 const inTheWay = (api: ReadyApi, page: ContentPage): string | null => {
   const here = pageOf(api)
-  if (here?.playing?.value || here?.loading?.value) return strings.playing
+  if (!here?.playing || !here.loading || !here.stopping) return strings.unknown
+  if (here.playing.value || here.loading.value || here.stopping.value) return strings.playing
   return page.manager()?.busy?.value ? strings.busy : null
 }
 
-async function swap(api: ReadyApi, page: ContentPage, keeper: Keeper, id: string, files: KeptFile[], isWanted: (file: KeptFile) => boolean, isBack: boolean): Promise<string[]> {
-  const chosen = files.filter(isWanted)
-  const there = new Map<KeptFile, Uint8Array | null>()
-  for (const file of chosen) {
-    const now = await keeper.readFile(id, file.path)
-    there.set(file, now)
-  }
-  const wanted = new Map(chosen.map((file) => [file, isBack ? file.mine : (file.other ?? null)]))
-  for (const [file, now] of there) {
-    if (isBack) file.other = now
-    else if (now) file.mine = now
-  }
-  await writeKept(id, files)
-  const failed: string[] = []
-  for (const [file, bytes] of wanted) {
-    const { path } = file
-    const before = there.get(file)
-    try {
-      if (inTheWay(api, page)) throw new Error('the game was started')
-      if (bytes) await api.appCommand('plugin:files|file_write', { instanceId: id, path, bytes: [...bytes], createOnly: !before })
-      else if (before) await api.appCommand('plugin:files|file_delete', { instanceId: id, path, recursive: false })
-      const now = await keeper.readFile(id, path)
-      if (bytes ? !now || !isSame(now, bytes) : now) throw new Error('the file is not as written')
-    } catch (e) {
-      report.lastError = `${path}: ${message(e)}`
-      failed.push(path)
-    }
-  }
-  return failed
-}
-
-function comparison(differences: Difference[], isGone: boolean): HTMLElement {
+function comparison(differences: Difference[], none: string): HTMLElement {
   let room = MOST_LINES
   let hidden = 0
   const cells: HTMLElement[] = []
@@ -82,9 +54,9 @@ function comparison(differences: Difference[], isGone: boolean): HTMLElement {
     hidden += size - shown
     if (!shown) continue
     const indent = Math.min(...[...mine, ...now].map((line) => line.length - line.trimStart().length))
-    const side = (lines: string[], none: string) => (lines.length ? el(document, 'div', { class: 'modranth-keep-side', text: lines.slice(0, shown).map((line) => line.slice(indent, indent + MOST_WIDE)).join('\n') }) : el(document, 'div', { class: 'modranth-keep-side none', text: none }))
+    const side = (lines: string[], instead: string) => (lines.length ? el(document, 'div', { class: 'modranth-keep-side', text: lines.slice(0, shown).map((line) => line.slice(indent, indent + MOST_WIDE)).join('\n') }) : el(document, 'div', { class: 'modranth-keep-side none', text: instead }))
     if (under) cells.push(el(document, 'p', { class: 'modranth-keep-under', text: under }))
-    cells.push(side(mine, strings.nothingHere), side(now, isGone ? strings.noFile : strings.nothingHere))
+    cells.push(side(mine, strings.nothingHere), side(now, none))
   }
   if (hidden) cells.push(el(document, 'p', { class: 'modranth-keep-under', text: strings.cut({ count: hidden }) }))
   return el(document, 'div', { class: 'modranth-keep-columns', attrs: { tabindex: '0' } }, [el(document, 'b', { text: strings.yours }), el(document, 'b', { text: strings.now }), ...cells])
@@ -127,73 +99,85 @@ const content: StrategyHooks = {
       }
     })
 
-    const look = async (id: string): Promise<Shown[]> => {
+    const look = async (id: string, files: KeptFile[]): Promise<Shown[]> => {
       const items = allItems(api, page) ?? page.items()
+      const disk = diskOf(api, id)
       const all = await Promise.all(
-        (await readKept(id)).map(async (file): Promise<Shown[]> => {
-          if (file.waits) return []
-          const now = await keeper.readFile(id, file.path)
+        files.map(async (file): Promise<Shown[]> => {
+          if (file.waits || !isOpen(file)) return []
+          const now = await disk.read(file.path).catch(() => undefined)
           const differences = compare(linesOf(file.path, file.mine), now ? linesOf(file.path, now) : [])
           if (now && !differences.length) return []
           const owner = file.path === OPTIONS ? { title: strings.gameOptions, icon: null } : ownerOf(file.path, items)
-          return [{ file, owner, differences, isGone: !now }]
+          return [{ file, owner, differences, isGone: now === null, isUnread: now === undefined }]
         }),
       )
-      const place = ({ file, isGone }: Shown) => (isGone ? 2 : file.alsoInPack ? 1 : 0)
+      const place = ({ file, isGone, isUnread }: Shown) => (isGone || isUnread ? 2 : file.alsoInPack ? 1 : 0)
       return all.flat().sort((a, b) => place(a) - place(b) || a.owner.title.localeCompare(b.owner.title) || (a.file.path < b.file.path ? -1 : 1))
     }
 
-    const work = async (id: string, isBack: boolean, run: (files: KeptFile[]) => Promise<void>) => {
+    const work = async (id: string, isBack: boolean, choose: () => Promise<{ files: KeptFile[]; chosen: KeptFile[] }>) => {
+      const entry = keeper.entry(id)
+      if (!entry || isWorking) return
+      const mine: Entry = { ...entry, writing: isBack ? 'back' : 'undo' }
       isWorking = true
       problem = null
-      refresh()
+      keeper.set(id, mine)
       try {
-        await run(await readKept(id))
+        const { files, chosen } = await choose()
+        const save = async () => {
+          if (keeper.entry(id) !== mine) throw new Error('the entry was changed in between')
+          await writeKept(id, files)
+        }
+        const failed = (path: string, e: unknown) => {
+          report.lastError = `${path}: ${reasonOf(e)}`
+        }
+        const tried = await move(api, diskOf(api, id), files, chosen, isBack, { save, stop: () => inTheWay(api, page), failed })
+        if (keeper.entry(id) === mine) keeper.set(id, entryAfter(mine, files, tried, isBack))
       } catch (e) {
-        report.lastError = message(e)
-        api.report(`settings files not ${isBack ? 'taken back' : 'undone'} (${message(e)})`)
+        report.lastError = reasonOf(e)
+        api.report(`settings files not ${isBack ? 'taken back' : 'undone'} (${report.lastError})`)
         problem = strings.failed
       }
       isWorking = false
       refresh()
     }
-    const takeBack = (id: string, entry: Entry, paths: Set<string>) =>
-      work(id, true, async (files) => {
-        const failed = await swap(api, page, keeper, id, files, ({ path }) => paths.has(path), true)
-        for (const file of files) if (!paths.has(file.path) || failed.includes(file.path)) delete file.other
-        await writeKept(id, files)
-        if (failed.length) problem = strings.notWritten({ files: failed.join(', ') })
-        if (failed.length < paths.size) keeper.set(id, { ...entry, at: Date.now(), state: 'back', yours: paths.size - failed.length })
+    const undo = (id: string) =>
+      work(id, false, async () => {
+        const files = await readKept(id)
+        return { files, chosen: files.filter(({ place }) => place) }
       })
-    const undo = (id: string, entry: Entry) =>
-      work(id, false, async (files) => {
-        const failed = await swap(api, page, keeper, id, files, ({ other }) => other !== undefined, false)
-        const shown = files.filter(({ waits }) => !waits)
-        const yours = shown.filter(({ isYours }) => isYours).length
-        if (failed.length) problem = strings.notWritten({ files: failed.join(', ') })
-        else keeper.set(id, { ...entry, state: 'ready', yours, maybe: shown.length - yours })
-      })
+    const closeBack = async (id: string, entry: Entry) => {
+      if (entry.state !== 'back' || !(entry.failed.length + entry.unsure.length)) return keeper.forget(id)
+      const files = (await readKept(id)).filter(isOpen).map(({ place: _place, ...file }) => file)
+      if (keeper.entry(id) !== entry) return
+      if (!files.length) return keeper.forget(id)
+      await writeKept(id, files)
+      keeper.set(id, entryAfter(entry, files, [], true))
+    }
 
     const show = async () => {
       const id = here()
       const entry = keeper.entry(id)
       if (!entry || isOpening) return
       isOpening = true
-      const all = await look(id).catch((e: unknown) => {
-        report.lastError = message(e)
-        return null
+      const files = await readKept(id).catch((e: unknown) => {
+        report.lastError = reasonOf(e)
+        return []
       })
+      const all = files.length ? await look(id, files) : null
       isOpening = false
       if (here() !== id || keeper.entry(id) !== entry) return
-      if (all?.length) return open(id, entry, all)
+      if (all?.length) return open(id, entry, files, all)
       isSettled = !!all
       problem = all ? null : strings.failed
       refresh()
     }
-    const open = (id: string, entry: Entry, all: Shown[]) => {
+    const open = (id: string, entry: Entry, files: KeptFile[], all: Shown[]) => {
       const yours = all.filter(({ file }) => file.isYours)
       const others = all.filter(({ file }) => !file.isYours)
-      const chosen = new Set(yours.filter(({ file, isGone }) => !file.alsoInPack && !isGone).map(({ file }) => file.path))
+      const chosen = new Set(new Map(yours.filter(({ file, isGone, isUnread }) => !file.alsoInPack && !isGone && !isUnread).map(({ file }) => [file.path, file])).values())
+      const boxes = new Map<KeptFile, HTMLInputElement>()
       const view = openWindow(api, {
         title: strings.title,
         onClose() {
@@ -206,7 +190,7 @@ const content: StrategyHooks = {
       const drawFooter = (text = '') => {
         const keepNew = button(strings.keepNew, () => {
           view.close()
-          letGo(id, entry)
+          if (keeper.entry(id) === entry) letGo(id, entry)
         })
         const main = button(strings.takeBack({ count: chosen.size }), () => void run(), 'main')
         main.disabled = isWorking || !chosen.size
@@ -214,29 +198,35 @@ const content: StrategyHooks = {
         view.footer.replaceChildren(el(document, 'span', { class: 'grow modranth-keep-say', text }), keepNew, main)
       }
       const run = async () => {
+        if (keeper.entry(id) !== entry) return view.close()
         const reason = inTheWay(api, page)
         if (reason) return drawFooter(reason)
-        const done = takeBack(id, entry, new Set(chosen))
+        const done = work(id, true, async () => ({ files, chosen: [...chosen] }))
         for (const box of view.body.querySelectorAll('input')) box.disabled = true
         drawFooter(strings.working)
         await done
         view.close()
         if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-modranth-island=keep-settings-notice] button')?.focus({ preventScroll: true })
       }
-      const rowOf = ({ file, owner, differences, isGone }: Shown): HTMLElement[] => {
+      const rowOf = ({ file, owner, differences, isGone, isUnread }: Shown): HTMLElement[] => {
         const { path } = file
         const box = el(document, 'input', { attrs: { type: 'checkbox' } })
-        box.checked = chosen.has(path)
+        box.checked = chosen.has(file)
+        boxes.set(file, box)
         box.addEventListener('change', () => {
-          if (box.checked) chosen.add(path)
-          else chosen.delete(path)
+          for (const [other, its] of boxes) {
+            if (other.path !== path) continue
+            its.checked = other === file && box.checked
+            if (its.checked) chosen.add(other)
+            else chosen.delete(other)
+          }
           drawFooter()
         })
         const under = el(document, 'div', { class: 'modranth-keep-compare' })
         const toggle = button('', () => name(!under.hidden), 'small')
         const name = (isHidden: boolean) => {
           under.hidden = isHidden
-          if (!isHidden && !under.childElementCount) under.append(comparison(differences, isGone))
+          if (!isHidden && !under.childElementCount) under.append(comparison(differences, isUnread ? strings.unread : isGone ? strings.noFile : strings.nothingHere))
           toggle.textContent = isHidden ? strings.compare : strings.hide
           toggle.setAttribute('aria-expanded', String(!isHidden))
           toggle.setAttribute('aria-label', (isHidden ? strings.compareFile : strings.hideFile)({ path }))
@@ -249,7 +239,7 @@ const content: StrategyHooks = {
               entryIcon(owner.icon),
               el(document, 'span', { class: 'modranth-keep-names' }, [el(document, 'span', { class: 'modranth-strong modranth-cut', text: owner.title }), el(document, 'span', { class: 'modranth-keep-path', text: path })]),
             ]),
-            el(document, 'span', { class: 'modranth-status' }, [isGone ? strings.removed : strings.differ({ count: countOf(differences) }), ...(file.alsoInPack && !isGone ? [el(document, 'span', { class: 'modranth-keep-also', text: strings.alsoInPack })] : [])]),
+            el(document, 'span', { class: 'modranth-status' }, [isUnread ? strings.unread : isGone ? strings.removed : strings.differ({ count: countOf(differences) }), ...(file.alsoInPack && !isGone && !isUnread ? [el(document, 'span', { class: 'modranth-keep-also', text: strings.alsoInPack })] : [])]),
             toggle,
           ]),
           under,
@@ -274,7 +264,7 @@ const content: StrategyHooks = {
       shown() {
         const entry = keeper.entry(here())
         if (!entry) return false
-        if (entry.state === 'back') return Date.now() - entry.at < BACK_DAYS * 86400e3
+        if (entry.state === 'back') return entry.failed.length + entry.unsure.length > 0 || Date.now() - entry.at < BACK_DAYS * 86400e3
         return entry.state === 'leaving' || entry.yours + entry.maybe > 0 || (entry.isPartial && !entry.waits)
       },
       key: () => JSON.stringify([keeper.entry(here()), problem, isSettled, isWorking]),
@@ -282,16 +272,17 @@ const content: StrategyHooks = {
         const id = here()
         const entry = keeper.entry(id)
         if (!entry) return
-        const { state, yours, maybe } = entry
+        const { state, yours, maybe, back, failed, unsure } = entry
         const bold = (count: number) => el(document, 'b', { text: strings.files({ count }) })
         const isMissed = state === 'ready' && !yours && !maybe
-        const isOpen = state === 'ready' && !isMissed && !isSettled
+        const canChoose = state === 'ready' && !isMissed && !isSettled
+        const notes = [...(failed.length ? [strings.notWritten({ files: failed.join(', ') })] : []), ...(unsure.length ? [strings.notChecked({ files: unsure.join(', ') })] : []), ...(problem ? [problem] : [])]
         const told = isSettled
           ? [strings.same]
           : state === 'leaving'
             ? [strings.stays]
             : state === 'back'
-              ? strings.areBack.parts({ count: yours, files: bold(yours) })
+              ? back ? strings.areBack.parts({ count: back, files: bold(back) }) : []
               : isMissed
                 ? [strings.missed(howOf(entry))]
                 : (yours ? strings.replacedYours : strings.replaced).parts({ ...howOf(entry), files: bold(yours || maybe) })
@@ -302,22 +293,23 @@ const content: StrategyHooks = {
           }
           problem = inTheWay(api, page)
           if (problem) refresh()
-          else void undo(id, entry)
+          else void undo(id)
         }, 'small')
         const showAll = button(strings.show, () => void show(), 'small')
         again.disabled = showAll.disabled = isWorking
-        const label = isOpen ? strings.keepNew : words.close
+        const label = canChoose ? strings.keepNew : words.close
         const close = cross(label, () => {
           problem = null
           isSettled = false
-          if (isOpen) letGo(id, entry)
-          else keeper.forget(id)
+          if (canChoose) letGo(id, entry)
+          else void closeBack(id, entry)
         })
+        close.disabled = isWorking
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
-            el(document, 'span', { class: `modranth-dot${isOpen || isMissed ? '' : ' good'}` }),
-            el(document, 'span', { class: 'grow', attrs: { role: 'status' } }, [...told, ...(problem ? [` ${problem}`] : [])]),
-            ...(isOpen ? [showAll] : isMissed || isSettled ? [] : [again]),
+            el(document, 'span', { class: `modranth-dot${canChoose || isMissed || !!notes.length ? '' : ' good'}` }),
+            el(document, 'span', { class: 'grow', attrs: { role: 'status' } }, [...told, ...notes.map((note, i) => (i || told.length ? ` ${note}` : note))]),
+            ...(canChoose ? [showAll] : isMissed || isSettled ? [] : [again]),
             close,
           ]),
         )

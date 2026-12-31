@@ -5,7 +5,7 @@ export interface Difference {
 }
 
 const TEXT = /\.(?:json5?|jsonc|toml|cfg|properties|txt|ini|conf|config|ya?ml|hjson|snbt|xml|options)$/i
-const NO_SETTINGS = /^\.|^(?:mods|resourcepacks|datapacks|saves|scripts|logs|crash-reports|backups)\/|^kubejs\/(?!config\/)|cache[^/]*\//i
+const NO_SETTINGS = /^\.|^(?:mods|resourcepacks|datapacks|saves|scripts|logs|crash-reports|backups)\/|^kubejs\/(?!config\/)|^[^/]*cache[^/]*\//i
 const LONG_NUMBER = /\d{16}/
 const STATE_OF_THE_GAME = /^(?:version|lastServer|joinedFirstServer|skipMultiplayerWarning|tutorialStep|hideBundleTutorial|onboardAccessibility):/
 const MOST_COMPARED = 4_000_000

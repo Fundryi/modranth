@@ -4,7 +4,9 @@ export interface KeptFile {
   isYours: boolean
   waits: boolean
   alsoInPack: boolean
-  other?: Uint8Array | null
+  place?: 'writing' | 'back'
+  was?: Array<Uint8Array | null>
+  isOlder?: boolean
 }
 
 export interface Entry {
@@ -16,6 +18,10 @@ export interface Entry {
   maybe: number
   waits: boolean
   isPartial: boolean
+  back: number
+  failed: string[]
+  unsure: string[]
+  writing: 'back' | 'undo' | null
 }
 
 export interface Running {
@@ -23,6 +29,7 @@ export interface Running {
   from: string | null
   to: string | null
   isPartial: boolean
+  isRaced: boolean
 }
 
 const NAME = 'modranth-settings'

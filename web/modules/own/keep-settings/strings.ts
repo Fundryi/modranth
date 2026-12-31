@@ -30,10 +30,13 @@ export const strings = defineTexts('keep-settings', {
   cut: '{count, plural, one {# more line} other {# more lines}}',
   takeBack: '{count, plural, =0 {Take back} one {Take back # file} other {Take back # files}}',
   playing: 'The game is running. Close it first.',
+  unknown: 'Modranth cannot see if the game is running, so it changes nothing.',
   busy: 'The instance is being changed right now. Try again when that is done.',
   working: 'Taking them back...',
   undoing: 'Undoing...',
   notWritten: 'This did not work, so nothing was changed there: {files}.',
+  notChecked: 'Modranth could not check afterwards if this worked: {files}.',
+  unread: 'Cannot be read',
   same: 'Your settings are the same as the new ones by now. There is nothing to take back.',
   failed: 'The kept files could not be read. Try again later.',
 })

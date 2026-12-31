@@ -1,8 +1,8 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { message } from '../../../loader/src/message.ts'
 import { loadVersions } from '../../shared/content.ts'
 import { dropKept, keptKeys, readKept, readPrints, writeKept, writePrints, type Entry, type KeptFile, type Running } from './kept.ts'
 import { isSame, isSettings, linesOf, onlyAdds } from './lines.ts'
+import { diskOf, entryAfter, findPlace, isOpen, reasonOf } from './moves.ts'
 import { crcOf, openPack, type Pack, type PackFile, type PackVersion } from './pack.ts'
 
 interface Job {
@@ -48,9 +48,11 @@ interface Run {
   to: string | null
   packs: Promise<Packs>
   mine: Map<string, Uint8Array>
+  seen: Set<string>
   hasJob: boolean
   isOver: boolean
   isPartial: boolean
+  isRaced: boolean
   done: Promise<void>
   noted: Promise<void>
 }
@@ -59,7 +61,6 @@ export interface Keeper {
   entry(id: string): Entry | null
   set(id: string, entry: Entry): void
   forget(id: string): void
-  readFile(id: string, path: string): Promise<Uint8Array | null>
   arrive(id: string): void
 }
 
@@ -125,8 +126,8 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     running = put(RUNNING, running, id, now)
   }
   const failed = (what: string) => (e: unknown) => {
-    report.lastError = message(e)
-    api.report(`${what} (${message(e)})`)
+    report.lastError = reasonOf(e)
+    api.report(`${what} (${report.lastError})`)
   }
   const forget = (id: string) => {
     if (entries[id]) setEntry(id, null)
@@ -138,18 +139,13 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
   }
 
   const instanceOf = (id: string) => api.appCommand<Instance | null>('plugin:instance|instance_get', { instanceId: id })
-  const readFile = (id: string, path: string) =>
-    api.appCommand<number[]>('plugin:files|file_read', { instanceId: id, path }).then(
-      (bytes) => Uint8Array.from(bytes),
-      () => null,
-    )
   const packOf = async (version: string | null): Promise<Pack | null> => {
     if (!version) return null
     try {
       const found = (await loadVersions(api, [version])).get(version) as PackVersion | undefined
       return found ? await openPack(found) : null
     } catch (e) {
-      report.lastError = message(e)
+      report.lastError = reasonOf(e)
       return null
     }
   }
@@ -201,24 +197,31 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     run.packs = packsOf(run.id, run.from, run.to)
     const inTime = await Promise.race([run.packs, new Promise<Packs>((resolve) => api.after(SLOW_MS, () => resolve(UNKNOWN)))])
     const places = [...placesOf(inTime, inTime.old && inTime.next ? null : await listFiles(run.id)).values()]
+    const disk = diskOf(api, run.id)
     let left = MOST_KEPT
     await each(places.slice(0, MOST_FILES), async ({ path, old, next }) => {
       if (run.isOver) return
-      const bytes = await readFile(run.id, path)
-      if (!bytes && old && run.hasJob) run.isPartial = true
-      if (run.isOver || !bytes || bytes.includes(0)) return
+      const bytes = await disk.read(path).catch(() => {
+        run.isPartial = true
+      })
+      if (run.isOver || !bytes) return
+      run.seen.add(keyOf(path))
+      if (bytes.includes(0)) return
       if (old || next) {
         const crc = crcOf(bytes)
         if (crc === old?.crc || crc === next?.crc) return
       }
-      left -= bytes.length
-      if (left < 0 || bytes.length > MOST_BYTES) run.isPartial = true
-      else run.mine.set(path, bytes)
+      if (bytes.length > Math.min(left, MOST_BYTES)) run.isPartial = true
+      else {
+        left -= bytes.length
+        run.mine.set(path, bytes)
+      }
     })
-    if (run.isOver || places.length > MOST_FILES) run.isPartial = true
+    if (places.length > MOST_FILES) run.isPartial = true
+    run.isRaced = run.hasJob
   }
   const start = (id: string, wanted: (own: string | null) => string | null): Promise<void> => {
-    const run: Run = { id, from: null, to: null, packs: Promise.resolve(UNKNOWN), mine: new Map(), hasJob: false, isOver: false, isPartial: false, done: Promise.resolve(), noted: Promise.resolve() }
+    const run: Run = { id, from: null, to: null, packs: Promise.resolve(UNKNOWN), mine: new Map(), seen: new Set(), hasJob: false, isOver: false, isPartial: false, isRaced: false, done: Promise.resolve(), noted: Promise.resolve() }
     runs.set(id, run)
     run.done = read(run, wanted).catch((e: unknown) => {
       run.isPartial = true
@@ -233,17 +236,15 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
   const note = async (run: Run, job: string) => {
     await run.done
     if (runs.get(run.id) !== run) return
-    const own = new Set([...run.mine.keys()].map(keyOf))
-    const stranded = running[run.id] ? await readKept(pendingKey(run.id)) : []
-    const mine = [...run.mine].map(([path, bytes]): KeptFile => ({ path, mine: bytes, isYours: false, waits: false, alsoInPack: false }))
-    await writeKept(pendingKey(run.id), [...mine, ...stranded.filter(({ path }) => !own.has(keyOf(path)))])
-    setRunning(run.id, { job, from: run.from, to: run.to, isPartial: run.isPartial })
+    await writeKept(pendingKey(run.id), [...run.mine].map(([path, bytes]) => ({ path, mine: bytes, isYours: false, waits: false, alsoInPack: false })))
+    setRunning(run.id, { job, from: run.from, to: run.to, isPartial: run.isPartial, isRaced: run.isRaced })
   }
 
   const replacedOf = async (id: string, files: KeptFile[]) => {
+    const disk = diskOf(api, id)
     const replaced: Array<{ file: KeptFile; mine: string[]; now: string[] | null }> = []
     await each(files, async (file) => {
-      const bytes = await readFile(id, file.path)
+      const bytes = await disk.read(file.path).catch(() => null)
       if (bytes && isSame(bytes, file.mine)) return
       const mine = linesOf(file.path, file.mine)
       const now = bytes && linesOf(file.path, bytes)
@@ -263,16 +264,14 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
       const lines = original && linesOf(file.path, original)
       if (lines && isSame(lines, mine)) return []
       const waits = !!lines && now !== null && onlyAdds(lines, mine)
-      return [{ ...file, isYours: !waits, waits, alsoInPack: !!place.next && place.next.crc !== place.old.crc }]
+      return [{ ...file, isYours: !!lines && !waits, waits, alsoInPack: !!place.next && place.next.crc !== place.old.crc }]
     })
   }
   const store = async (id: string, entry: Entry, files: KeptFile[]) => {
     if (!files.length && !entry.isPartial) return forget(id)
     await writeKept(id, files)
-    const yours = files.filter((file) => file.isYours).length
-    const waiting = files.filter((file) => file.waits).length
     report.kept = files.length
-    setEntry(id, { ...entry, state: 'ready', yours, maybe: files.length - yours - waiting, waits: waiting > 0 })
+    setEntry(id, { ...entryAfter(entry, files, [], true), at: entry.at, waits: files.some((file) => file.waits) })
   }
   const tidy = async () => {
     const there = new Set((await api.appCommand<Instance[]>('plugin:instance|instance_list', {})).map(({ id }) => id))
@@ -283,9 +282,10 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
   }
   const takePrints = async (id: string) => {
     if ((await instanceOf(id))?.link?.type !== IMPORTED) return
+    const disk = diskOf(api, id)
     const prints: Array<[string, number]> = []
     await each(await listFiles(id), async (path) => {
-      const bytes = await readFile(id, path)
+      const bytes = await disk.read(path).catch(() => null)
       if (bytes) prints.push([path, crcOf(bytes)])
     })
     await writePrints(printsKey(id), prints)
@@ -297,13 +297,17 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     const now = running[id]
     if (now?.job !== job) return
     const files = await readKept(pendingKey(id))
-    const found = files.length ? await judge(id, await (run?.packs ?? packsOf(id, now.from, now.to)), files) : []
+    const packs = await (run?.packs ?? packsOf(id, now.from, now.to))
+    const isWhole = !!run && !!packs.old && [...packs.old.files.keys()].every((path) => !isSettings(path) || run.seen.has(keyOf(path)))
+    const isPartial = now.isPartial || (now.isRaced && !isWhole)
+    const found = await judge(id, packs, files)
     const version = now.to ? (await loadVersions(api, [now.to]).catch(() => null))?.get(now.to)?.version_number : null
     const before = entries[id]
     const own = new Set(files.map(({ path }) => keyOf(path)))
-    const older = before?.state === 'ready' ? (await replacedOf(id, (await readKept(id)).filter(({ path }) => !own.has(keyOf(path))))).map(({ file }) => file) : []
-    report.isPartial = now.isPartial
-    await store(id, { state: 'ready', at: Date.now(), how: older.length ? 'several' : now.to && now.to === now.from ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial: now.isPartial }, [...found, ...older])
+    const isLeft = !!before && before.state !== 'leaving' && (before.state === 'ready' || before.failed.length + before.unsure.length > 0)
+    const older = isLeft ? (await replacedOf(id, (await readKept(id)).filter((file) => isOpen(file) && !own.has(keyOf(file.path))))).map(({ file: { place: _place, was: _was, ...file } }) => file) : []
+    report.isPartial = isPartial
+    await store(id, { state: 'ready', at: Date.now(), how: older.length ? 'several' : now.to && now.to === now.from ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial, back: 0, failed: [], unsure: [], writing: null }, [...found, ...older])
     forgetRunning(id)
     await takePrints(id)
     await tidy()
@@ -373,21 +377,34 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     if (!jobId) return null
     return api.appCommand<Job>('plugin:install|install_job_get', { jobId }).then((job) => {
       const id = instanceOfJob(job)
-      return job.kind === KIND && id ? start(id, () => (running[id]?.job === jobId ? running[id].to : null)) : undefined
+      return job.kind === KIND && id && !job.rollback_error ? start(id, () => (running[id]?.job === jobId ? running[id].to : null)) : undefined
     })
   })
 
-  for (const [id, { state }] of Object.entries(entries)) if (state === 'leaving') forget(id)
-  for (const [id, { job }] of Object.entries(running)) {
+  const goOn = async (id: string, entry: Entry) => {
+    const files = await readKept(id)
+    const begun = files.filter(({ place }) => place === 'writing')
+    for (const file of begun) await findPlace(api, diskOf(api, id), file)
+    if (entries[id] !== entry) return
+    await writeKept(id, files)
+    setEntry(id, entryAfter(entry, files, begun, entry.writing === 'back'))
+  }
+  for (const [id, entry] of Object.entries(entries)) {
+    if (entry.state === 'leaving') forget(id)
+    else if (entry.writing) goOn(id, entry).catch(failed('settings files not looked at again'))
+  }
+  for (const { job } of Object.values(running)) {
     api
       .appCommand<Job>('plugin:install|install_job_get', { jobId: job })
       .then(onJob)
-      .catch(() => forgetRunning(id))
+      .catch((e: unknown) => {
+        report.lastError = reasonOf(e)
+      })
   }
   api.onStored(ENTRIES, () => {
     entries = load(ENTRIES)
     changed()
   })
 
-  return { entry: (id) => entries[id] ?? null, set: setEntry, forget, readFile, arrive: look }
+  return { entry: (id) => entries[id] ?? null, set: setEntry, forget, arrive: look }
 }
