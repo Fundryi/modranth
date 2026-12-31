@@ -28,7 +28,7 @@ const content: StrategyHooks = {
     let config: { instance: string; at: number; entries: ConfigEntry[] | null; done: Promise<void> } | null = null
     let opened: Opened | null = null
     let passing = false
-    let waiting = false
+    let held: { trigger: HTMLElement; event: MouseEvent | KeyboardEvent } | null = null
 
     const page = contentPage(api, {
       leave() {
@@ -79,19 +79,21 @@ const content: StrategyHooks = {
       }
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (waiting) return
-      waiting = true
+      const isFirst = !held
+      held = { trigger: at.trigger, event }
+      if (!isFirst) return
       let stopTimer = () => {}
       const late = new Promise<void>((resolve) => {
         stopTimer = api.after(LONGEST_WAIT_MS, resolve)
       })
       void Promise.race([done, late]).then(() => {
         stopTimer()
-        waiting = false
-        if (!at.trigger.isConnected) return
+        const last = held
+        held = null
+        if (!last?.trigger.isConnected) return
         passing = true
-        if (event instanceof KeyboardEvent) at.trigger.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, bubbles: true, cancelable: true }))
-        else at.trigger.click()
+        if (last.event instanceof KeyboardEvent) last.trigger.dispatchEvent(new KeyboardEvent('keydown', { key: last.event.key, bubbles: true, cancelable: true }))
+        else last.trigger.click()
         passing = false
       })
     }
