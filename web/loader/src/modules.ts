@@ -149,9 +149,11 @@ import keepSettingsCss from '../../modules/own/keep-settings/keep-settings.css'
 import findByModCode from '../../modules/own/find-by-mod/index.ts'
 import findByModManifest from '../../modules/own/find-by-mod/manifest.json'
 import findByModAbout from '../../modules/own/find-by-mod/about.json'
+import findByModCss from '../../modules/own/find-by-mod/find-by-mod.css'
 import severalAtOnceCode from '../../modules/own/several-at-once/index.ts'
 import severalAtOnceManifest from '../../modules/own/several-at-once/manifest.json'
 import severalAtOnceAbout from '../../modules/own/several-at-once/about.json'
+import severalAtOnceCss from '../../modules/own/several-at-once/several-at-once.css'
 import javaHelpCode from '../../modules/own/java-help/index.ts'
 import javaHelpManifest from '../../modules/own/java-help/manifest.json'
 import javaHelpAbout from '../../modules/own/java-help/about.json'
@@ -250,8 +252,8 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
   { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: { 'pack-content.css': packContentCss } },
   { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: { 'keep-settings.css': keepSettingsCss } },
-  { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: {} },
-  { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: {} },
+  { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: { 'find-by-mod.css': findByModCss } },
+  { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: { 'several-at-once.css': severalAtOnceCss } },
   { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: {} },
   { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: {} },
   { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
