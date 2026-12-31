@@ -27,14 +27,20 @@ const flag: StrategyHooks = {
     const holdKey = isMac ? 'Meta' : 'Control'
     const root = document.documentElement.style
     let unsaved: number | null = null
+    let setting: { value?: number } | undefined
+    const hold = () => {
+      if (setting && setting.value !== unsaved) unsaved = null
+      if (unsaved !== null) store.appZoom = unsaved
+    }
     store.getFeatureFlag = (name) => {
       if (name !== FLAG) return real(name)
-      if (unsaved !== null) store.appZoom = unsaved
+      hold()
       if (isMac) root.setProperty('--modranth-app-size', String(store.appZoom / NORMAL))
       return true
     }
 
     const save = () => {
+      hold()
       if (unsaved === null) return
       api.saveAppSetting('app_zoom', unsaved).catch((e: unknown) => {
         lastError = message(e)
@@ -42,14 +48,15 @@ const flag: StrategyHooks = {
       })
       unsaved = null
     }
-    let stopWaiting = () => {}
+    let timer = 0
     const change = (to: (now: number) => number) => {
-      const open = api.componentProvide<{ zoom?: { value?: { value?: number }; update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
+      const open = api.componentProvide<{ zoom?: { value?: typeof setting; update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
       unsaved = Math.min(MOST, Math.max(LEAST, to(open?.value?.value ?? store.appZoom)))
       store.appZoom = unsaved
       open?.update?.(unsaved)
-      stopWaiting()
-      stopWaiting = api.after(SAVE_MS, save)
+      setting = open?.value
+      window.clearTimeout(timer)
+      timer = window.setTimeout(save, SAVE_MS)
     }
 
     const isHeld = (event: MouseEvent | KeyboardEvent) => (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey
@@ -83,7 +90,6 @@ const flag: StrategyHooks = {
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', letGo)
     api.onDispose(() => {
-      save()
       store.getFeatureFlag = real
       root.removeProperty('--modranth-app-size')
       letGo()

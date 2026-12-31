@@ -9,7 +9,7 @@
 @media (max-height:544px){
 .app-grid-navbar{--modranth-button:calc((100vh - 113px)/9)}
 .app-grid-navbar.app-grid-navbar :is(a,button){width:var(--modranth-button);height:var(--modranth-button);margin-inline:auto}
-.app-grid-navbar :is(a,button) svg:not(.avatar){width:min(1.5rem,.6*var(--modranth-button));height:min(1.5rem,.6*var(--modranth-button));overflow:visible}
+.app-grid-navbar :is(a,button) svg:not(.avatar){min-width:0;min-height:0;width:min(1.5rem,.6*var(--modranth-button));height:min(1.5rem,.6*var(--modranth-button));overflow:visible}
 .app-grid-navbar :is(a,button) .avatar.avatar{--_override-size:min(var(--_size),.8*var(--modranth-button));width:var(--_override-size)!important;height:var(--_override-size)!important}
 }
 .mac-traffic-lights .app-title-bar.app-title-bar{padding-left:calc(5rem/min(1,var(--modranth-app-size,1)))}
