@@ -53,7 +53,7 @@ pub const APP_HELP: &str =
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
 pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove Modranth later, open Modranth from the Start menu.";
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a new terminal."];
-pub const HOME_FILES: &[&str] = &[];
+pub const HOME_FILES: &[&str] = &[hook_core::LINK_TEST_FILE];
 
 const RIGHTS_REFUSED: &str = "You answered No, so the Modrinth App did not start. Windows asks because \"Run this program as administrator\" is switched on for the app. Every mod gets these rights too. To switch it off: right-click Modrinth App.exe, Properties, Compatibility.";
 const UNINSTALL_KEY: &str = if TEST_BUILD {

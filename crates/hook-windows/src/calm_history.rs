@@ -1,36 +1,35 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::c_void;
-use std::fs;
+use std::fs::{self, File, OpenOptions};
+use std::io::Read as _;
 use std::mem::{offset_of, size_of, transmute, zeroed};
-use std::os::windows::fs::symlink_file;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt, symlink_file};
+use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
-use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{ERROR_OPERATION_ABORTED, HANDLE};
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_DIRECTORY,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
-    FILE_NOTIFY_INFORMATION, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, FileIdInfo, GetFileInformationByHandle, GetFileInformationByHandleEx,
-    GetFinalPathNameByHandleW, OPEN_EXISTING,
+    FILE_ACTION_REMOVED, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
+    FILE_NOTIFY_INFORMATION, FileIdInfo, GetFileInformationByHandleEx, GetFinalPathNameByHandleW,
 };
-use windows_sys::Win32::System::IO::OVERLAPPED;
+use windows_sys::Win32::System::IO::{CancelIoEx, OVERLAPPED};
 
-use crate::messages::{run_script, wide};
+use crate::messages::run_script;
 use crate::{iat, log};
 
 const WORDS: [(&str, bool); 2] = [
     (r#"["modranth:calm-history:on"]"#, true),
     (r#"["modranth:calm-history:off"]"#, false),
 ];
+const NEW_PAGE: &str = r#"["modranth:new-page"]"#;
 const HISTORY_FILE: &str = "command_history.txt";
 const SHARED_FOLDER: &str = "synced-options";
-const LINK_ATTEMPTS: usize = 3;
-const LINK_PAUSE: Duration = Duration::from_millis(10);
+const LONGEST_HISTORY: u64 = 256 * 1024;
+const LINK_RETURNS_WITHIN: Duration = Duration::from_millis(100);
 
 type CompletionFn = unsafe extern "system" fn(u32, u32, *mut OVERLAPPED);
 type ReadChangesFn = unsafe extern "system" fn(
@@ -44,40 +43,47 @@ type ReadChangesFn = unsafe extern "system" fn(
     Option<CompletionFn>,
 ) -> i32;
 
-#[derive(Clone, Copy)]
 struct Read {
     folder: usize,
+    place: Option<PathBuf>,
     buffer: usize,
     length: u32,
     filter: u32,
     finished: CompletionFn,
+    is_overdue: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Content {
-    volume: u64,
-    file: [u8; 16],
-    size: (u32, u32),
-    written: (u32, u32),
+#[derive(Clone, PartialEq, Eq)]
+struct History {
+    file: FileId,
+    words: Vec<u8>,
 }
 
-impl Content {
-    fn is_same_file(&self, other: &Self) -> bool {
-        (self.volume, self.file) == (other.volume, other.file)
-    }
+enum News {
+    None,
+    Unsure,
+    Some,
 }
+
+type FileId = (u64, [u8; 16]);
 
 static READ_CHANGES: AtomicUsize = AtomicUsize::new(0);
 static FINISHED: AtomicUsize = AtomicUsize::new(0);
 static IS_ON: AtomicBool = AtomicBool::new(false);
 static READS: Mutex<BTreeMap<usize, Read>> = Mutex::new(BTreeMap::new());
-static TOLD: Mutex<BTreeMap<PathBuf, Content>> = Mutex::new(BTreeMap::new());
+static UNSURE: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+static IS_LOOKING: AtomicBool = AtomicBool::new(false);
+static TOLD: Mutex<BTreeMap<PathBuf, History>> = Mutex::new(BTreeMap::new());
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub unsafe fn heard(webview: *mut c_void, json: &str) -> bool {
+    if json == NEW_PAGE {
+        IS_ON.store(false, Ordering::Release);
+        return true;
+    }
     let Some((_, on)) = WORDS.iter().find(|(word, _)| *word == json) else {
         return false;
     };
@@ -99,6 +105,7 @@ fn turn(on: bool) -> &'static str {
         return "off";
     }
     if app_can_link() {
+        IS_ON.store(false, Ordering::Release);
         return "links";
     }
     if READ_CHANGES.load(Ordering::Acquire) == 0 {
@@ -126,7 +133,8 @@ fn app_can_link() -> bool {
     let Some(folder) = log::folder() else {
         return false;
     };
-    let link = folder.join(format!("link-test-{}", std::process::id()));
+    let link = folder.join(hook_core::LINK_TEST_FILE);
+    let _ = fs::remove_file(&link);
     let is_made = symlink_file(HISTORY_FILE, &link).is_ok();
     if is_made {
         let _ = fs::remove_file(&link);
@@ -169,10 +177,12 @@ unsafe extern "system" fn read_changes(
         };
         let read = Read {
             folder: folder as usize,
+            place: folder_path(folder),
             buffer: buffer as usize,
             length,
             filter,
             finished: own,
+            is_overdue: false,
         };
         FINISHED.store(own as usize, Ordering::Release);
         lock(&READS).insert(overlapped as usize, read);
@@ -187,18 +197,32 @@ unsafe extern "system" fn read_changes(
 unsafe extern "system" fn changes_arrived(error: u32, bytes: u32, overlapped: *mut OVERLAPPED) {
     let read = lock(&READS).remove(&(overlapped as usize));
     unsafe {
-        let Some(read) = read else {
+        let Some(mut read) = read else {
             let finished: CompletionFn = transmute(FINISHED.load(Ordering::Acquire));
             return finished(error, bytes, overlapped);
         };
+        if read.is_overdue && error == ERROR_OPERATION_ABORTED {
+            let packet = removed_packet();
+            (read.buffer as *mut u8).copy_from_nonoverlapping(packet.as_ptr(), packet.len());
+            return (read.finished)(0, packet.len() as u32, overlapped);
+        }
+        if let Some(place) = &read.place {
+            if error != 0 {
+                lock(&TOLD).remove(place);
+            } else if read.is_overdue {
+                look_again_later(place);
+            }
+        }
         if error == 0
             && bytes != 0
             && bytes <= read.length
             && IS_ON.load(Ordering::Acquire)
             && is_known_to_app(&read, bytes)
-            && keep_reading(read, bytes, overlapped)
         {
-            return;
+            match keep_reading(read, bytes, overlapped) {
+                None => return,
+                Some(refused) => read = refused,
+            }
         }
         (read.finished)(error, bytes, overlapped);
     }
@@ -206,8 +230,71 @@ unsafe extern "system" fn changes_arrived(error: u32, bytes: u32, overlapped: *m
 
 unsafe fn is_known_to_app(read: &Read, bytes: u32) -> bool {
     let packet = unsafe { std::slice::from_raw_parts(read.buffer as *const u8, bytes as usize) };
-    names_only_history(packet)
-        && folder_path(read.folder as HANDLE).is_some_and(|folder| is_relinked_only(&folder))
+    let Some(place) = read.place.as_deref().filter(|_| names_only_history(packet)) else {
+        return false;
+    };
+    match news(place) {
+        News::None => true,
+        News::Unsure => look_again_later(place),
+        News::Some => false,
+    }
+}
+
+fn look_again_later(place: &Path) -> bool {
+    let mut unsure = lock(&UNSURE);
+    if !IS_LOOKING.load(Ordering::Acquire) {
+        if thread::Builder::new()
+            .spawn(tell_unless_linked_again)
+            .is_err()
+        {
+            return false;
+        }
+        IS_LOOKING.store(true, Ordering::Release);
+    }
+    unsure.insert(place.to_owned());
+    true
+}
+
+fn tell_unless_linked_again() {
+    loop {
+        thread::sleep(LINK_RETURNS_WITHIN);
+        let mut places = std::mem::take(&mut *lock(&UNSURE));
+        places.retain(|place| {
+            let now = history_in(place);
+            let is_linked_again = now.is_some() && now.as_ref() == lock(&TOLD).get(place);
+            !is_linked_again && !wake(place)
+        });
+        let mut unsure = lock(&UNSURE);
+        unsure.append(&mut places);
+        if unsure.is_empty() {
+            IS_LOOKING.store(false, Ordering::Release);
+            return;
+        }
+    }
+}
+
+fn wake(place: &Path) -> bool {
+    let mut reads = lock(&READS);
+    let Some((overlapped, read)) = reads
+        .iter_mut()
+        .find(|(_, read)| read.place.as_deref() == Some(place))
+    else {
+        return !IS_ON.load(Ordering::Acquire) || !place.exists();
+    };
+    read.is_overdue = true;
+    unsafe { CancelIoEx(read.folder as HANDLE, *overlapped as *const OVERLAPPED) != 0 }
+}
+
+fn removed_packet() -> Vec<u8> {
+    let name: Vec<u8> = HISTORY_FILE
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    [0, FILE_ACTION_REMOVED, name.len() as u32]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .chain(name)
+        .collect()
 }
 
 fn names_only_history(packet: &[u8]) -> bool {
@@ -242,68 +329,66 @@ fn names_only_history(packet: &[u8]) -> bool {
         if next == 0 {
             return true;
         }
-        entry += next;
+        let Some(after) = entry.checked_add(next) else {
+            return false;
+        };
+        entry = after;
     }
 }
 
-fn is_relinked_only(folder: &Path) -> bool {
-    let Some(shared) = folder
-        .parent()
-        .and_then(Path::parent)
-        .map(|app| app.join(SHARED_FOLDER).join(HISTORY_FILE))
-    else {
-        return false;
-    };
-    let linked = || {
-        let here = content(&folder.join(HISTORY_FILE))?;
-        content(&shared)
-            .is_some_and(|shared| here.is_same_file(&shared))
-            .then_some(here)
-    };
-    let told = lock(&TOLD).get(folder).copied();
-    let mut now = linked();
-    if told.is_some() {
-        for _ in 0..LINK_ATTEMPTS {
-            if now.is_some() {
-                break;
-            }
-            thread::sleep(LINK_PAUSE);
-            now = linked();
-        }
-    }
-    if now.is_some() && now == told {
-        return true;
-    }
-    let mut known = lock(&TOLD);
+fn news(place: &Path) -> News {
+    let now = history_in(place);
+    let mut told = lock(&TOLD);
     match now {
-        Some(now) => known.insert(folder.to_owned(), now),
-        None => known.remove(folder),
-    };
-    false
+        Some(now) if told.get(place) == Some(&now) => News::None,
+        Some(now) => {
+            told.insert(place.to_owned(), now);
+            News::Some
+        }
+        None if told.contains_key(place) => News::Unsure,
+        None => News::Some,
+    }
 }
 
-unsafe fn keep_reading(read: Read, bytes: u32, overlapped: *mut OVERLAPPED) -> bool {
+fn history_in(place: &Path) -> Option<History> {
+    let shared = place.parent()?.parent()?.join(SHARED_FOLDER);
+    let history = open_history(&place.join(HISTORY_FILE))?;
+    let file = file_id(&history)?;
+    if file_id(&open_history(&shared.join(HISTORY_FILE))?)? != file {
+        return None;
+    }
+    let mut words = Vec::new();
+    history
+        .take(LONGEST_HISTORY + 1)
+        .read_to_end(&mut words)
+        .ok()?;
+    (words.len() as u64 <= LONGEST_HISTORY).then_some(History { file, words })
+}
+
+unsafe fn keep_reading(read: Read, bytes: u32, overlapped: *mut OVERLAPPED) -> Option<Read> {
     unsafe {
         let original: ReadChangesFn = transmute(READ_CHANGES.load(Ordering::Acquire));
-        let packet = std::slice::from_raw_parts_mut(read.buffer as *mut u8, bytes as usize);
-        let kept = packet.to_vec();
-        packet.fill(0);
+        let (folder, length, filter) = (read.folder as HANDLE, read.length, read.filter);
+        let buffer = read.buffer as *mut u8;
+        let mut kept = vec![0u8; bytes as usize];
+        buffer.copy_to_nonoverlapping(kept.as_mut_ptr(), kept.len());
+        buffer.write_bytes(0, kept.len());
         lock(&READS).insert(overlapped as usize, read);
         let is_started = original(
-            read.folder as HANDLE,
-            read.buffer as *mut c_void,
-            read.length,
+            folder,
+            buffer.cast(),
+            length,
             0,
-            read.filter,
+            filter,
             &mut 0,
             overlapped,
             Some(changes_arrived),
         );
-        if is_started == 0 {
-            lock(&READS).remove(&(overlapped as usize));
-            packet.copy_from_slice(&kept);
+        if is_started != 0 {
+            return None;
         }
-        is_started != 0
+        buffer.copy_from_nonoverlapping(kept.as_ptr(), kept.len());
+        lock(&READS).remove(&(overlapped as usize))
     }
 }
 
@@ -316,41 +401,26 @@ fn folder_path(folder: HANDLE) -> Option<PathBuf> {
     Some(PathBuf::from(String::from_utf16(path).ok()?))
 }
 
-fn content(path: &Path) -> Option<Content> {
+fn open_history(path: &Path) -> Option<File> {
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .ok()?;
+    let is_link = file.metadata().ok()?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    (!is_link).then_some(file)
+}
+
+fn file_id(file: &File) -> Option<FileId> {
     unsafe {
-        let file = CreateFileW(
-            wide(path).as_ptr(),
-            FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            null(),
-            OPEN_EXISTING,
-            FILE_FLAG_OPEN_REPARSE_POINT,
-            null_mut(),
-        );
-        if file == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let mut facts: BY_HANDLE_FILE_INFORMATION = zeroed();
         let mut id: FILE_ID_INFO = zeroed();
-        let is_read = GetFileInformationByHandle(file, &mut facts) != 0
-            && GetFileInformationByHandleEx(
-                file,
-                FileIdInfo,
-                (&raw mut id).cast(),
-                size_of::<FILE_ID_INFO>() as u32,
-            ) != 0;
-        CloseHandle(file);
-        let is_plain =
-            facts.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) == 0;
-        (is_read && is_plain).then_some(Content {
-            volume: id.VolumeSerialNumber,
-            file: id.FileId.Identifier,
-            size: (facts.nFileSizeHigh, facts.nFileSizeLow),
-            written: (
-                facts.ftLastWriteTime.dwHighDateTime,
-                facts.ftLastWriteTime.dwLowDateTime,
-            ),
-        })
+        let is_read = GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileIdInfo,
+            (&raw mut id).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        ) != 0;
+        is_read.then_some((id.VolumeSerialNumber, id.FileId.Identifier))
     }
 }
 
