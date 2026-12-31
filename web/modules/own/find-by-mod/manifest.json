@@ -19,6 +19,7 @@
       "stylesheet": "find-by-mod.css",
       "anchors": [
         { "kind": "route", "path": "/" },
+        { "kind": "provide", "key": "modrinth:appEvents", "fields": ["on"] },
         { "kind": "i18n", "id": "app.library.search.no-results.title" },
         { "kind": "ipc", "command": "plugin:files|file_list", "chunk": "files" },
         { "kind": "ipc", "command": "plugin:instance|instance_get_install_candidates", "chunk": "queries" },

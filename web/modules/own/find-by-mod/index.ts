@@ -51,8 +51,9 @@ const HITS = 20
 const PAGE = 'section[data-library-page-background]'
 const CARD = '[data-library-instance-card]'
 const SHORTEST = 3
-const TYPING_MS = 250
-const SETTLED_MS = 500
+const ASK_MS = 500
+const READ_MS = 1000
+const READ_NAMED_MS = 2500
 const AT_ONCE = 2
 const SHOW_EVERY_MS = 600
 const READ_AGAIN_MS = 15000
@@ -63,7 +64,9 @@ const report = { attached: false, reads: 0, searches: 0, lastError: null as stri
 const usable = (view: View | undefined): view is View =>
   isComputed(view?.instanceGroups) && typeof view.search?.value === 'string' && typeof view.activeTab?.value === 'string' && typeof view.displayState?.value?.group === 'string' && Array.isArray(view.tabInstances?.value)
 
-const isOnlyName = (query: string, instances: Instance[]): boolean => query.includes(' ') && instances.some(({ name }) => plain(name).startsWith(query))
+const startsName = (query: string, instances: Instance[]): boolean => instances.some(({ name }) => plain(name).startsWith(query))
+
+const isOnlyName = (query: string, instances: Instance[]): boolean => query.includes(' ') && startsName(query, instances)
 
 const label = ({ name, version, enabled }: Shown): string => {
   const mod = `${name} ${version}`.trim()
@@ -89,7 +92,7 @@ const content: StrategyHooks = {
     const installed = new Map<string, Set<string>>()
     const searched = new Set<string>()
     const none: Pick<Content, 'mods' | 'keyed'> = { mods: [], keyed: new Map() }
-    let changed = false
+    const outdated = new Set<string>()
     let stopAsking = () => {}
     let page: Element | null = null
     let view: View | null = null
@@ -98,6 +101,7 @@ const content: StrategyHooks = {
     let found = new Map<string, Found>()
     let progress: { done: number; all: number } | null = null
     let run = 0
+    let isEverywhere = false
     let stopTimer = () => {}
     let path = api.route().path
     let drag: { activeInstanceGroupDrag?: unknown } | undefined
@@ -130,15 +134,27 @@ const content: StrategyHooks = {
     const findInstalled = async (wanted: Project[]) => {
       await Promise.all(
         wanted.map(async ({ id }) => {
-          const all = await api.appCommand<Array<{ id: string; installed: boolean }>>(INSTALLED, { projectId: id, projectType: 'mod', targets: [] })
-          installed.set(id, new Set(all.flatMap((instance) => (instance.installed ? [instance.id] : []))))
+          outdated.delete(id)
+          try {
+            const all = await api.appCommand<Array<{ id: string; installed: boolean }>>(INSTALLED, { projectId: id, projectType: 'mod', targets: [] })
+            installed.set(id, new Set(all.flatMap((instance) => (instance.installed ? [instance.id] : []))))
+          } catch (e) {
+            outdated.add(id)
+            throw e
+          }
         }),
       )
     }
     const ask = async () => {
       const text = asked()
-      if (!view || !text || searched.has(text) || isOnlyName(text, view.tabInstances.value)) return
+      if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
       try {
+        const old = relevant(text).filter(({ id }) => outdated.has(id))
+        if (old.length) {
+          await findInstalled(old)
+          show()
+        }
+        if (searched.has(text)) return void look(false)
         report.searches++
         const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
         const fitting = hits.map(projectOf).filter(({ words, slug }) => rank(words, slug, text) >= 0)
@@ -146,6 +162,7 @@ const content: StrategyHooks = {
         for (const project of fitting) projects.set(project.id, project)
         searched.add(text)
         show()
+        void look(false)
       } catch (e) {
         report.lastError = message(e)
         api.loadFailed('names of mods', e)
@@ -160,8 +177,9 @@ const content: StrategyHooks = {
       contents.set(id, next)
       try {
         const list = (path: string) => api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: id, path })
-        const lists = await Promise.allSettled(FOLDERS.map(list))
-        if (lists.every(({ status }) => status === 'rejected')) await list('')
+        const folders = (await list('')).filter(({ name, type }) => type !== 'file' && FOLDERS.includes(name))
+        const lists = await Promise.allSettled(folders.map(({ name }) => list(name)))
+        next.failed = lists.some(({ status }) => status === 'rejected')
         next.mods = lists.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])).flatMap(({ name, type }) => (type === 'directory' ? [] : (modOf(name, game_version) ?? [])))
         next.keyed = byKey(next.mods)
       } catch (e) {
@@ -178,29 +196,26 @@ const content: StrategyHooks = {
         return !reading.has(id) && (!known || ((known.stale || known.failed) && now - known.at > READ_AGAIN_MS))
       })
     }
-    const look = async () => {
+    const look = async (everywhere: boolean) => {
       const text = asked()
-      if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
-      if (changed) {
-        changed = false
-        findInstalled(relevant(text)).then(show, (e: unknown) => api.loadFailed('instances with a mod', e))
-      }
-      const waiting = unread().sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
+      if (!view || !text || isOnlyName(text, view.tabInstances.value) || (!everywhere && isEverywhere)) return
+      const waiting = unread().filter(({ id }) => everywhere || found.has(id)).sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
       const take = () => waiting.splice(Math.max(0, waiting.findIndex(({ id }) => found.has(id))), 1)[0]
-      if (!waiting.length) return again()
+      if (!waiting.length) return everywhere ? finish() : undefined
       const mine = ++run
       const at = performance.now()
       const all = waiting.length
       let shownAt = at
       let done = 0
-      progress = { done, all }
+      isEverywhere = everywhere
+      if (everywhere) progress = { done, all }
       note.refresh()
       const work = async () => {
         for (let next = take(); next && mine === run; next = take()) {
           await read(next)
           done++
-          if (mine !== run) return
-          progress = { done, all }
+          if (mine !== run) return query ? show() : undefined
+          if (everywhere) progress = { done, all }
           if (performance.now() - shownAt < SHOW_EVERY_MS) continue
           shownAt = performance.now()
           show()
@@ -208,17 +223,19 @@ const content: StrategyHooks = {
       }
       await Promise.all(Array.from({ length: AT_ONCE }, work))
       if (mine !== run) return
-      progress = null
+      if (!everywhere) return show()
       report.lastRead = { instances: all, ms: Math.round(performance.now() - at) }
+      finish()
+    }
+    const finish = () => {
+      isEverywhere = false
+      progress = null
       show()
-      again()
+      if (view?.tabInstances.value.some(({ id }) => contents.get(id)?.stale)) plan(READ_AGAIN_MS)
     }
     const plan = (ms: number) => {
       stopTimer()
-      stopTimer = api.after(ms, () => void look())
-    }
-    const again = () => {
-      if (view?.tabInstances.value.some(({ id }) => contents.get(id)?.stale)) plan(READ_AGAIN_MS)
+      stopTimer = api.after(ms, () => void look(true))
     }
     const changedQuery = () => {
       const next = asked()
@@ -226,11 +243,15 @@ const content: StrategyHooks = {
       query = next
       run++
       progress = null
+      isEverywhere = false
       stopTimer()
       stopAsking()
-      if (query) {
-        plan(TYPING_MS)
-        stopAsking = api.after(SETTLED_MS, () => void ask())
+      const instances = view?.tabInstances.value ?? []
+      if (query && !isOnlyName(query, instances)) {
+        const all = unread().length
+        if (all && !instances.some(({ id, name }) => found.has(id) || name.toLowerCase().includes(query))) progress = { done: 0, all }
+        plan(startsName(query, instances) ? READ_NAMED_MS : READ_MS)
+        stopAsking = api.after(ASK_MS, () => void ask())
       }
       cards.refresh()
       note.refresh()
@@ -329,25 +350,25 @@ const content: StrategyHooks = {
         attach(now)
       } else api.report('the search of the library cannot look for mods')
     }
-    const events = api.rootProvide<AppEvents>('modrinth:appEvents')
-    if (typeof events?.on !== 'function') api.report('changes of instances are not noticed')
-    else {
-      api.onDispose(
-        events.on('instance', ({ instance_id }) => {
-          changed = true
-          const known = contents.get(instance_id)
-          if (!known) return
-          known.stale = true
-          if (query && !progress) plan(Math.max(TYPING_MS, known.at + READ_AGAIN_MS + 1 - Date.now()))
-        }),
-      )
-    }
+    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('instance', ({ instance_id }) => {
+      for (const id of installed.keys()) outdated.add(id)
+      const known = contents.get(instance_id)
+      if (known) known.stale = true
+      if (!query || progress) return
+      const wait = Math.max(READ_MS, (known?.at ?? 0) + READ_AGAIN_MS + 1 - Date.now())
+      plan(wait)
+      stopAsking()
+      stopAsking = api.after(wait, () => void ask())
+    })
     api.onRoute((route) => {
       path = route.path
       lookAtPage()
     })
     api.onDomChange(lookAtPage)
-    api.onDispose(() => restore())
+    api.onDispose(() => {
+      stopEvents?.()
+      restore()
+    })
     lookAtPage()
   },
   snapshot: () => ({ ...report }),
