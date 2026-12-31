@@ -363,7 +363,8 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     trouble = ''
     settled = !!link || text().length < MIN_LENGTH
     if (settled) hits = []
-    if (link) timer = window.setTimeout(() => void follow(link), !behind || (event as InputEvent | undefined)?.inputType === 'insertFromPaste' ? 0 : DEBOUNCE_MS)
+    if (link && !behind) void follow(link)
+    else if (link) timer = window.setTimeout(() => void follow(link), (event as InputEvent | undefined)?.inputType === 'insertFromPaste' ? 0 : DEBOUNCE_MS)
     else if (!settled) timer = window.setTimeout(() => void load(), DEBOUNCE_MS)
     clearText.hidden = !input.value
     chipSlot.replaceChildren(
