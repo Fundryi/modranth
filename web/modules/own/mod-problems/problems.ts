@@ -163,7 +163,7 @@ function needsIn({ needs }: ModFile, target: Target): string[] {
 function surelyLacks(needs: Needs, target: Target, inside: Inside): (item: Item, project: Project, off: Item | null) => boolean {
   const mods = runningMods(needs)
   const files = mods.map((item) => readIn(inside, item))
-  if (mods.some(({ project }, i) => !files[i] || (!project && !files[i]?.complete))) return () => false
+  if (mods.some(({ project }, i) => !files[i]?.complete && !(project && files[i]?.loaders.length))) return () => false
   const idsOf = (file?: ModFile) => [...(file?.ids ?? []), ...(file?.provides ?? [])]
   const ids = new Set(files.flatMap(idsOf))
   const jars = files.flatMap((file) => file?.holds?.map(plain) ?? [])

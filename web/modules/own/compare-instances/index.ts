@@ -128,7 +128,8 @@ const content: StrategyHooks = {
             if (state === 'added') {
               states.delete(project)
               report.added++
-            } else states.set(project, state)
+            } else if (state === 'stopped') states.delete(project)
+            else states.set(project, state)
             if (state === 'failed') {
               reasons.set(project, message(e))
               report.lastError = message(e)

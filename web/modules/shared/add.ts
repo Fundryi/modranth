@@ -34,6 +34,8 @@ export const TOOLBAR = '.min-h-\\[42px\\]'
 const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
 const MOST_PAUSES = 5
+const TOO_MANY = /too many (?:requests|API errors)/i
+const IS_DOWN = /too many API errors/i
 const PAUSE_S = 10
 const LONGEST_PAUSE_MS = 2 * 60 * 1000
 const PAUSE_MARGIN_MS = 1000
@@ -117,7 +119,7 @@ export async function changeMods<T>(api: ReadyApi, instance: string, change: () 
 const errorOf = (e: unknown): Error => (e instanceof Error ? e : new Error((e as { message?: string } | null)?.message ?? String(e)))
 
 function pauseFor({ message: text }: Error): number {
-  if (!/too many requests/i.test(text)) return 0
+  if (!TOO_MANY.test(text)) return 0
   const [minutes, seconds] = [/(\d+) minute/, /(\d+) second/].map((unit) => Number(unit.exec(text)?.[1] ?? 0))
   return ((minutes ?? 0) * 60 + (seconds ?? 0) || PAUSE_S) * 1000
 }
@@ -128,8 +130,9 @@ const rest = (api: ReadyApi, ms: number) =>
     api.after(ms, end)
   })
 
-export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void; waiting?(project: string): void }): Promise<string> {
+export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed' | 'stopped', error?: unknown): void; waiting?(project: string): void }): Promise<string> {
   let reason = ''
+  let begun = ''
   let pauses = 0
   let isOff = false
   const forget = api.onDispose(() => {
@@ -150,6 +153,7 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
       try {
         reason = await whyNotNow(api, instance)
         if (reason || stopped()) break
+        begun = project
         hooks.changed(project, 'adding')
         installed = await install(api, instance, job)
         for (const id of installed) added.add(id)
@@ -157,9 +161,10 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
       } catch (e) {
         const error = errorOf(e)
         const pause = pauseFor(error)
+        const isDown = IS_DOWN.test(error.message)
         if (!pause) hooks.changed(project, 'failed', error)
-        else if (pause > LONGEST_PAUSE_MS || ++pauses > MOST_PAUSES) {
-          reason = words.tooMany({ count: Math.ceil(pause / 60000) })
+        else if (isDown || pause > LONGEST_PAUSE_MS || ++pauses > MOST_PAUSES) {
+          reason = (isDown ? words.down : words.tooMany)({ count: Math.ceil(pause / 60000) })
           break
         } else {
           if (!stopped()) hooks.waiting?.(project)
@@ -171,9 +176,11 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
       }
     }
     jobs.shift()
+    begun = ''
     if (added.has(project)) hooks.changed(project, 'added')
   }
   jobs.length = 0
+  if (begun) hooks.changed(begun, 'stopped')
   forget()
   return reason
 }

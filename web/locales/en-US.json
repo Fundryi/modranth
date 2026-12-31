@@ -413,6 +413,7 @@
   "common.changing": "This instance is being changed right now. Try again when that is done.",
   "common.close": "Close",
   "common.disabled": "Disabled",
+  "common.down": "Modrinth does not answer right now. Try again in {count, plural, one {# minute} other {# minutes}}.",
   "common.offline": "There is no internet connection right now. Try again when it is back.",
   "common.playing": "The game is running. Close it first.",
   "common.save": "Save",
