@@ -38,6 +38,7 @@ function find(mods: Mod[], { ignored = [] as string[], loader = 'fabric', projec
     if (problem.kind === 'off') return `${problem.by.map((item) => item.project?.id).join('+')} needs ${problem.item.id}`
     if (problem.kind === 'double') return `keep ${problem.keep.id}, drop ${problem.drop.map((item) => item.id).join('+')}${problem.older ? ', older' : ''}`
     if (problem.kind === 'loader') return `${problem.item.id} is for ${problem.loaders.join('+')}${problem.twice ? ', twice' : ''}`
+    if (problem.kind === 'twin') return `${problem.items.map((item) => item.id).join('+')} are one mod`
     if (problem.kind === 'shader') return `${problem.by.map((item) => item.id).join('+')} without shader mod`
     return `${problem.by.id} against ${problem.other.id}`
   })

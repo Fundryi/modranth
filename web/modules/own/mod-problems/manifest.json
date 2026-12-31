@@ -5,7 +5,8 @@
   "default": "on",
   "startsLive": true,
   "verifiedOn": ["0.25.1"],
-  "appCommands": ["plugin:instance|instance_install_project_with_dependencies"],
+  "appCommands": ["plugin:instance|instance_install_project_with_dependencies", "plugin:instance|instance_get_full_path"],
+  "programJobs": ["mods"],
   "strategies": [
     {
       "id": "content",

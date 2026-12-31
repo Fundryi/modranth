@@ -6,10 +6,12 @@ import { addingNow, addProjects, InstallFailed, takePlace } from '../../shared/a
 import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
 import { isSearching, isSwitching } from '../../shared/crash-search.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
+import { NoProgram } from '../../shared/jobs.ts'
+import { readModFiles } from '../../shared/mod-files.ts'
 import { allItems, atOdds, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
-import { bestFirst, filesToAsk, findProblems, shaderModFor, unmetNeeds, type InstalledItem, type Problem, type Project } from './problems.ts'
+import { bestFirst, filesToAsk, findProblems, needsInside, shaderModFor, shortVersion, unmetNeeds, type InstalledItem, type Inside, type Problem, type Project } from './problems.ts'
 import { strings } from './strings.ts'
 
 type Managed = { card?: { kind?: string } } | null | undefined
@@ -33,22 +35,21 @@ const IGNORED = 'kept.ignored'
 const IN_LIST = 3
 const MAX_PROJECTS = 100
 const SHOWS_UP_MS = 30000
+const PATIENCE_MS = 500
+const FOCUS_MS = 50
 
 const report = { lastError: null as string | null, manager: false, problems: 0, ignored: 0 }
 
 const nameOf = (item: InstalledItem) => item.project?.title ?? item.embedded_metadata?.name ?? item.file_name
 const sameVersion = (items: Item[]) => new Set(items.map((item) => item.version?.id)).size === 1
 
-function shortVersion({ version_number, loaders, game_versions }: Pick<Version, 'version_number' | 'loaders' | 'game_versions'>): string {
-  const about = new Set([...loaders, ...game_versions.flatMap((game) => [game, `mc${game}`])])
-  const [short = '', ...rest] = version_number.split(/[-+_ ]/).filter((part) => part && !about.has(part.toLowerCase()))
-  return rest.length ? '' : short
-}
-
 function versionNames(items: Item[], versions: ReadonlyMap<string, Version>): string[] {
   const numbers = items.map((item) => item.version?.version_number ?? item.file_name)
   if (sameVersion(items)) return numbers
-  const short = items.flatMap((item) => shortVersion(versions.get(item.version?.id ?? '') ?? { version_number: '', loaders: [], game_versions: [] }) || [])
+  const short = items.flatMap((item) => {
+    const version = versions.get(item.version?.id ?? '')
+    return (version && shortVersion(version.version_number, version.loaders, version.game_versions)) || []
+  })
   if (new Set(short).size === items.length) return short
   return new Set(numbers).size < numbers.length ? items.map((item) => item.file_name) : numbers
 }
@@ -56,6 +57,7 @@ function versionNames(items: Item[], versions: ReadonlyMap<string, Version>): st
 const files = (problem: Problem): string[] => {
   if (problem.kind === 'off' || problem.kind === 'loader') return [problem.item.id]
   if (problem.kind === 'double') return problem.drop.map((item) => item.id)
+  if (problem.kind === 'twin') return problem.items.map((item) => item.id)
   if (problem.kind === 'conflict') return [problem.by.id, problem.other.id]
   return problem.kind === 'shader' && problem.off ? [problem.off.id] : []
 }
@@ -64,6 +66,7 @@ const involved = (problem: Problem): Item[] => {
   if (problem.kind === 'missing') return problem.by
   if (problem.kind === 'off') return [problem.item, ...problem.by]
   if (problem.kind === 'double') return [problem.keep, ...problem.drop]
+  if (problem.kind === 'twin') return problem.items
   if (problem.kind === 'loader') return [problem.item]
   if (problem.kind === 'shader') return [...problem.by, ...(problem.off ? [problem.off] : [])]
   return [problem.by, problem.other]
@@ -78,6 +81,10 @@ const content: StrategyHooks = {
     const asked = new Set<string>()
     const projects = new Map<string, Project | null>()
     const fitting = new Map<string, Version[] | null>()
+    let inside: Inside = new Map()
+    let askedInside: Item[] | null = null
+    let isWaiting = false
+    let asksLater = false
     let loading = 0
     let installing = false
     let repair: Repair | null = null
@@ -128,6 +135,10 @@ const content: StrategyHooks = {
           projects.clear()
           fitting.clear()
         }
+        inside = new Map()
+        askedInside = null
+        isWaiting = false
+        asksLater = false
         installing = false
         repair = null
         failed = ''
@@ -165,6 +176,32 @@ const content: StrategyHooks = {
         repair = null
         if (runsOn === seenTarget) show([], [])
       }
+    }
+    const lookInside = (id: string, items: Item[]) => {
+      asksLater = gameRuns()
+      if (asksLater || askedInside === items) return
+      askedInside = items
+      isWaiting = true
+      const goOn = () => {
+        if (askedInside !== items) return
+        isWaiting = false
+        seen = null
+        box.refresh()
+      }
+      api.after(PATIENCE_MS, () => {
+        if (isWaiting) goOn()
+      })
+      readModFiles(api, id, items)
+        .then((files) => {
+          if (askedInside !== items) return
+          inside = new Map(files.map((file) => [file.file, file]))
+          goOn()
+        })
+        .catch((e: unknown) => {
+          report.lastError = message(e)
+          if (!(e instanceof NoProgram)) api.report(`names in the mod files not read (${message(e)})`)
+          goOn()
+        })
     }
     const loadFitting = async (missing: string[], others: string[], { loader, gameVersion }: Target) => {
       const runsOn = seenTarget
@@ -220,6 +257,10 @@ const content: StrategyHooks = {
         seenTarget = runsOn
         show([], [])
       }
+      if (asksLater && !gameRuns()) {
+        asksLater = false
+        seen = null
+      }
       if (loading || (items === seen && !repair?.done(items))) return redraw()
       if (items !== seen) installing = items.some((item) => item.installing)
       seen = items
@@ -234,19 +275,22 @@ const content: StrategyHooks = {
       const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
       if (fresh.length) return void load(() => loadVersionNeeds(fresh))
       const needs = { ...known, items }
+      if (needsInside(needs, target)) lookInside(id, items)
+      if (isWaiting && !problems.length) return redraw()
       const ignored = new Set(readIgnored()[id])
-      const found = findProblems(needs, target, projects, (key) => ignored.has(key))
+      const found = findProblems(needs, target, projects, (key) => ignored.has(key), inside)
       const missing = [...unmetNeeds(needs, target)].flatMap(([project, { off }]) => (off || projects.has(project) ? [] : [project]))
       const others = found.flatMap(filesToAsk).filter((project) => !fitting.has(project))
       if (missing.length || others.length) return void load(() => loadFitting(missing, others, target))
       known = needs
       toFix = new Set(found.flatMap(involved).map(fileOf))
       filter.refresh()
-      failed = repair && found.some((problem) => idOf(problem) === repair?.problem) ? repair.problem : ''
+      const tried = repair?.problem ?? failed
+      failed = found.some((problem) => idOf(problem) === tried) ? tried : ''
       repair = null
       show(
         found,
-        ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key)) : [],
+        ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key), inside) : [],
       )
     }
 
@@ -326,6 +370,10 @@ const content: StrategyHooks = {
         const count = versions.length
         return new Set(versions).size === 1 ? strings.doubleSameVersion.parts({ mod, count, version: versions[0] ?? '' }) : strings.double.parts({ mod, count, versions: listed(versions) })
       }
+      if (problem.kind === 'twin') {
+        const { items, versions } = problem
+        return strings.double.parts({ mod: name(problem.title), count: items.length, versions: listed(versions ?? items.map((item) => item.file_name)) })
+      }
       if (problem.kind === 'conflict') return strings.conflict.parts({ mod: name(nameOf(problem.by)), other: name(nameOf(problem.other)) })
       if (problem.kind === 'loader') {
         const about = { mod: name(nameOf(problem.item)), loaders: listed(problem.loaders.map(loaderName)), runs: loaderName(here().loader), version: here().gameVersion }
@@ -362,6 +410,7 @@ const content: StrategyHooks = {
     const fixes = (problem: Problem): HTMLElement[] => {
       if (problem.kind === 'missing') return [button(strings.show, () => open(problem.project.id), 'small')]
       if (problem.kind === 'off') return [change(strings.turnItOn, () => turn([problem.item], true))]
+      if (problem.kind === 'twin') return problem.versions ? [change(strings.turnOffOlder({ count: problem.items.length - 1 }), () => turn(problem.items.slice(0, -1), false))] : []
       if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => change(strings.turnOffMod({ mod: nameOf(item) }), () => turn([item], false)))
       if (problem.kind === 'loader') {
         const { item, twice } = problem
@@ -441,11 +490,12 @@ const content: StrategyHooks = {
             ...problems.slice(0, IN_LIST).map((problem) => line(problem, 'modranth-line')),
           )
         }
-        const next = focusNext && (element.querySelector<HTMLButtonElement>('[data-modranth-again]:not(:disabled)') ?? element.querySelector<HTMLButtonElement>('button:not(:disabled)'))
-        if (!next) return
+        if (!focusNext || !element.querySelector('button:not(:disabled)')) return
         focusNext = false
-        api.after(0, () => {
-          if (document.activeElement === document.body) next.focus({ preventScroll: true })
+        api.after(FOCUS_MS, () => {
+          const now = document.querySelector('[data-modranth-island=mod-problems-notice]')
+          const next = now?.querySelector<HTMLButtonElement>('[data-modranth-again]:not(:disabled)') ?? now?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+          if (document.activeElement === document.body) next?.focus({ preventScroll: true })
         })
       },
     })
