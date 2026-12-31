@@ -19,6 +19,45 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "route",
+          "path": "/instance/:id/files"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "aria-haspopup",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "aria-controls",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "query.editing",
+          "chunk": "layout"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_list",
+          "chunk": "files"
         }
       ]
     }
