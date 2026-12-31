@@ -122,7 +122,10 @@ const content: StrategyHooks = {
       for (const fn of draws) fn()
       drawBar()
     }
-    const redrawCards = () => browse?.view.hits.dep?.trigger?.()
+    const redrawCards = () => {
+      spots = null
+      browse?.view.hits.dep?.trigger?.()
+    }
 
     const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
 
@@ -134,7 +137,7 @@ const content: StrategyHooks = {
       const open = new Map(basket)
       const mine: Run = { open, total: 0, now: null, stop: false, waits: false }
       const there = new Set<string>()
-      const failed: string[] = []
+      const failed = new Map<string, string>()
       const jobs: Job[] = []
       let fits = new Map<string, Version>()
       let refused = ''
@@ -143,6 +146,7 @@ const content: StrategyHooks = {
         for (const project of there) {
           open.delete(project)
           basket.delete(project)
+          failed.delete(project)
         }
       }
       const readInstalled = () => api.refreshQuery(['instances', 'summary', id, 'installed-project-ids', 'content'])
@@ -176,7 +180,7 @@ const content: StrategyHooks = {
           else {
             open.delete(project)
             basket.delete(project)
-            failed.push(strings.noVersion({ project: name, version: `${type === 'mod' ? `${loaderName(instance.loader)} ` : ''}${instance.game_version}` }))
+            failed.set(project, strings.noVersion({ project: name, version: `${type === 'mod' ? `${loaderName(instance.loader)} ` : ''}${instance.game_version}` }))
           }
         }
         mine.total = open.size
@@ -194,7 +198,7 @@ const content: StrategyHooks = {
               readInstalled()
             } else if (state === 'failed') {
               open.delete(project)
-              failed.push(one.name)
+              failed.set(project, one.name)
               report.lastError = message(e)
               redrawCards()
             } else {
@@ -215,8 +219,8 @@ const content: StrategyHooks = {
       if (count) api.refreshQuery(['instances', 'content', id])
       const stoppedBy = !open.size ? '' : isFree(instanceOf(id)) ? refused : strings.locked
       if (stoppedBy) notes.set(id, stoppedBy)
-      const missing = [failed.length ? strings.notInstalled({ projects: listed(failed) }) : '', stoppedBy]
-      if (failed.length) results.set(id, sentences(count ? strings.done({ count }) : '', ...missing))
+      const missing = [failed.size ? strings.notInstalled({ projects: listed([...failed.values()]) }) : '', stoppedBy]
+      if (failed.size) results.set(id, sentences(count ? strings.done({ count }) : '', ...missing))
       else if (!open.size) {
         const text = count ? strings.done({ count }) : strings.alreadyThere
         results.set(id, text)
@@ -226,7 +230,7 @@ const content: StrategyHooks = {
           draw()
         })
       }
-      if (target !== id && (open.size || failed.length)) {
+      if (target !== id && (open.size || failed.size)) {
         const rest = basket.size ? strings.leftRest({ projects: listed([...basket.values()].map(({ name }) => name)) }) : ''
         const notice = notices()?.addNotification({ title: strings.leftTitle({ instance: instance.name }), text: sentences(strings.leftDone({ done: count, all: wanted.length }), rest, ...missing), type: 'warning' })
         if (notice) left.set(id, notice.id)
@@ -326,6 +330,7 @@ const content: StrategyHooks = {
       const next = readTarget()
       if (next === target) return
       target = next
+      spots = null
       const notice = target ? left.get(target) : undefined
       if (target && notice !== undefined) {
         notices()?.removeNotification(notice)
