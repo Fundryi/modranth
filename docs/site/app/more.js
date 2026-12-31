@@ -35,7 +35,7 @@ createApp.more = (core) => {
   const day = (ago, how) => new Intl.DateTimeFormat('en-GB', how).format(Date.now() - ago * 864e5)
   const long = (ago) => `${day(ago, { weekday: 'long' })}, ${day(ago, { day: 'numeric', month: 'long' })}`
   const fresh = () => ({
-    scene: null, win: null, menu: null, zoom: 100, crash: null, kept: null, version: '2.3.0', update: 0, game: null, added: null, ticks: [1, 1, 1, 1, 1, 0, 0],
+    scene: null, win: null, menu: null, zoom: 100, crash: null, kept: null, version: '2.3.0', update: 0, game: null, added: null, ticks: [1, 1, 1, 1, 1, 0],
     worlds: [['deep', 'Hollow Creek', '3 hours ago', 'Survival mode', 3, 'last one today'], ['build', 'Lighthouse Bay', '2 days ago', 'Creative mode'], ['winter', 'Winter Island', '16 days ago', 'Survival mode', 1, '3 weeks ago'], ['sky', 'Skylands', '8 weeks ago', 'Survival mode']],
     backups: [['Today', 412], [long(4), 398, 4], [long(11), 371, 11]], said: '',
     copy: null, take: [1, 1, 0], server: false, memory: 4096, java: 8, order: [0, 1, 2, 3], shader: 0, sorted: false, picks: new Set(), putting: null, file: 'Acorn Lib', typed: '',
@@ -136,19 +136,21 @@ ${itemList(sky.slice(3).map((c) => ({ ...c, version: c.version.replace('26.3', '
   const windows = {
     size: () => {
       const nav = [['Display'], ['brush', 'Appearance', 1], ['bulb', 'Features'], ['toggles', 'Behavior'], ['globe', 'Language'], ['Account'], ['user', 'Profile'], ['chat', 'Social'], ['eye', 'Privacy'], ['Instance defaults'], ['shield', 'Sandboxing'], ['coffee', 'Java and memory']]
-      const look = ['Dark', 'Light', 'OLED', 'Sync with system']
+      const look = [['Dark', 'moon'], ['Light', 'sun'], ['OLED'], ['Sync with system']]
+      const row = (name, text, end, more = '') => `<div class="m-row ${more}"><div><h3>${name}</h3><p>${text}</p></div>${end}</div>`
       return ['1144', `${cap('Settings')}<div class="m-two"><div class="m-nav">${nav.map(([sign, name, now]) => (name ? `<span class="${now ? 'now' : ''}">${icon(sign, 18)}${name}</span>` : `<small>${sign}</small>`)).join('')}</div><div class="m-set">
-<h3>Color theme</h3><p>Select your preferred color theme.</p><div class="m-looks">${look.map((name, n) => `<div class="look-${n}"><span><i></i><u></u><u></u></span><b><s class="${n ? '' : 'now'}"></s>${name}</b></div>`).join('')}</div><hr>
-${on('app-size') ? `<div class="m-row m-zoom"><div><h3>Zoom</h3><p>Adjust the size of the app interface.</p></div><div class="m-steps"><span data-do="zoom:-10">${icon('minus')}</span><b>${st.zoom}%</b><span data-do="zoom:10">${icon('plus')}</span></div></div>` : ''}
-<div class="m-row"><div><h3>Advanced rendering</h3><p>Blur effects and more. Turn it off if the app is slow.</p></div><i class="flick on"></i></div>
-<div class="m-row"><div><h3>System window frame</h3><p>Use the title bar of your operating system.</p></div><i class="flick"></i></div></div></div>`]
+<h3>Color theme</h3><p>Select your preferred color theme across Modrinth.</p><div class="m-looks">${look.map(([name, sign], n) => `<div class="look-${n}"><span><i></i><u></u><u></u></span><b><s class="${n ? '' : 'now'}"></s>${name}${sign ? icon(sign, 16) : ''}</b></div>`).join('')}</div>
+${row('Sync theme across devices', "Use this theme everywhere you're signed in. Turn this off to keep a separate theme on this device.", '<i class="flick"></i>')}<hr>
+${on('app-size') ? row('Zoom', 'Adjust the size of the app interface. Changes are applied after 1s to avoid the UI jumping around.', `<div class="m-steps"><span data-do="zoom:-10">${icon('minus')}</span><b>${st.zoom}%</b><span data-do="zoom:10">${icon('plus')}</span></div>`, 'm-zoom') : ''}
+${row('Advanced rendering', 'Enables advanced rendering such as blur effects that may cause performance issues without hardware-accelerated rendering.', '<i class="flick on"></i>')}
+${row('System window frame', "Use your operating system's title bar and window controls. Requires an app restart.", '<i class="flick"></i>')}</div></div>`]
     },
     backups: () => ['704', `${cap('Backups of Hollow Creek')}<div class="m-intro">A backup comes back as a new world. Hollow Creek stays as it is.</div><div>${st.backups.map(([when, size, ago], n) => `<div class="m-line">${image('i-deep.webp')}<div><b>${when}</b><span>${size} MB</span></div>${button('Bring it back', `bring:${ago ?? 0}`)}<span class="m-bin" data-do="bin:${n}">${icon('trash', 18)}<em>Delete</em></span></div>`).join('')}</div>${foot(st.said, button('Back up now', 'backup', 'prime'))}`],
     faster: () => {
       const line = ([name, n, text], k) => `<div class="m-line m-tall" data-do="${st.added ? 'none' : `tick:${k}`}">${tick(st.ticks[k])}${typeof n === 'number' ? tile(n, 28) : `<span class="m-sign">${icon(n, 18)}</span>`}<div><b>${name}</b><span>${text}</span></div>${st.added > k && st.ticks[k] ? '<em class="m-good">Added</em>' : ''}</div>`
-      const chosen = st.ticks.slice(0, 6).filter(Boolean).length
+      const chosen = st.ticks.filter(Boolean).length
       const done = st.added >= 7
-      return ['704', `${cap('Make this instance faster')}<div class="m-part"><b>Safe</b> and made for Fabric 26.4.1</div>${spare.map(line).join('')}<div class="m-risky"><div class="m-part"><b>With a risk</b></div>${line(['Entity Culling', 21, 'Skips what you cannot see. Can hide beacon beams and big moving parts.'], 5)}<div class="m-part"><b>In the game</b></div>${line(['Fast video settings', 'monitor', 'Render distance from 16 to 10, no shadows under mobs.'], 6)}</div>${foot(done ? `${chosen} mod${chosen > 1 ? 's' : ''} added.` : st.added ? 'Adding ...' : 'One click undoes all of it.', done ? button('Undo', 'unadd') + button('Close', 'shut') : button('Cancel', 'shut') + button(st.ticks[6] ? `Add ${chosen} mods and change settings` : `Add ${chosen} mod${chosen === 1 ? '' : 's'}`, 'add-mods', `prime${chosen && !st.added ? '' : ' soft'}`))}`]
+      return ['704', `${cap('Make this instance faster')}<div class="m-part"><b>Safe</b> and made for Fabric 26.4.1</div>${spare.map(line).join('')}<div class="m-risky"><div class="m-part"><b>With a risk</b></div>${line(['Entity Culling', 21, 'Skips what you cannot see. Can hide beacon beams and big moving parts.'], 5)}<div class="m-part"><b>In the game</b></div><div class="m-line m-cannot">${tick()}<span class="m-sign">${icon('monitor', 18)}</span><div><b>Fast video settings</b><span>The Modrinth App cannot change the settings of Minecraft 26.4.1 yet.</span></div></div></div>${foot(done ? `${chosen} mod${chosen > 1 ? 's' : ''} added.` : st.added ? 'Adding ...' : 'One click undoes all of it.', done ? button('Undo', 'unadd') + button('Close', 'shut') : button('Cancel', 'shut') + button(chosen ? `Add ${chosen} mod${chosen === 1 ? '' : 's'}` : 'Add mods', 'add-mods', `prime${chosen && !st.added ? '' : ' soft'}`))}`]
     },
     ready: () => {
       const row = (c, off) => `<div class="m-line m-ready">${glyph(c, 18)}<b>${c.name}${off ? '<i>Off</i>' : ''}</b><span>${c.version}</span>${off ? '<b></b>' : c.next === c.version ? '<span>Same version</span>' : `<b>${c.next ?? ''}</b>`}${c.next ? '<em class="m-good">Ready</em>' : '<em class="m-wait">Newest is for 26.3</em>'}</div>`
@@ -166,7 +168,7 @@ ${on('app-size') ? `<div class="m-row m-zoom"><div><h3>Zoom</h3><p>Adjust the si
     switch: () => {
       const versions = [['2.4.0'], ['2.3.1'], ['2.3.0'], ['2.2.0'], ['2.1.4', 1], ['2.1.3'], ['2.1.0'], ['2.0.2'], ['2.0.0'], ['1.9.6'], ['1.9.5']]
       const chip = (sign, name) => `<span class="m-chip">${glyph({ sign }, 13)}${name}</span>`
-      return ['928 m-switching', `<div class="cap">${image('i-winter.webp')}<b>Switch modpack version</b><span class="key close" data-do="shut">${icon('x')}</span></div><div class="m-two"><div class="m-versions">${field('Search version...')}${versions.map(([name, beta], n) => `<span class="${n ? '' : 'now'}"><i class="${beta ? 'beta' : ''}">${beta ? 'B' : 'R'}</i>${name}${name === st.version ? '<em>Current</em>' : ''}</span>`).join('')}</div><div class="m-what"><div class="m-what-top"><b>2.4.0</b><em>Release</em><span class="space"></span>${day(2, { day: 'numeric', month: 'long', year: 'numeric' })}<p>${icon('file')}Changelog<i></i>Forge 1.20.1</p></div>
+      return ['928 m-switching', `<div class="cap">${image('i-winter.webp')}<b>Switch modpack version</b><span class="key close" data-do="shut">${icon('x')}</span></div><div class="m-two"><div class="m-versions">${field('Search version...')}${versions.map(([name, beta], n) => `<span class="${n ? '' : 'now'}"><i class="${beta ? 'beta' : ''}">${beta ? 'B' : 'R'}</i>${name}${name === st.version ? '<em>Current</em>' : ''}</span>`).join('')}</div><div class="m-what"><div class="m-what-top"><b>2.4.0</b><em>Release</em><span class="space"></span>${new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(Date.now() - 2 * 864e5)}<p>${icon('file')}Changelog<i></i>Forge 1.20.1</p></div>
 ${on('pack-content') ? `<div class="m-changes"><h4>What this update changes<span class="space"></span><em class="m-good">3 new</em><em class="m-bad">2 gone</em><em>14 updated</em></h4><section><small class="m-good">New</small><div>${chip('globe', 'Kite Mail')}${chip('moon', 'Snow Globes')}${chip('grid', 'Window Boxes')}</div></section><section><small class="m-bad">Gone</small><div>${chip('carrot', 'Carrot Stew')}${chip('box', 'Crate Stacks')}</div></section><section><small>Updated</small>${[['library', 'Acorn Lib', '2.1.2 to 2.1.4'], ['compass', 'Odd Compass', '2.9.0 to 2.9.2'], ['book', 'Page Turner', '1.1.3 to 1.2.0']].map(([sign, name, text]) => `<p>${glyph({ sign }, 13)}<b>${name}</b><span>${text}</span></p>`).join('')}</section></div>` : ''}
 <h3>Frostpine 2.4.0</h3><p class="m-note">Warmer houses, new mail by kite, and a lot of fixes.</p></div></div>${foot('', `<span class="ghost m-ghost" data-do="shut">${icon('x')}Cancel</span>` + button(`${icon('download')}Update to 2.4.0`, 'update-pack', 'prime'))}`]
     },
@@ -187,7 +189,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
 <h3>Java installation</h3><p>Java 17 is recommended for the Minecraft version of this instance.</p><div class="m-box"><span class="m-input">C:\\Program Files\\Java\\${bad || st.java === 8 ? 'jre1.8' : 'jdk-17'}\\bin\\javaw.exe${icon('clip', 18)}</span><div>${bad ? `<em class="m-wait">${icon('warn', 16)}Minecraft 1.20.1 does not start with Java 8</em>` : `<em class="m-good">${icon('done', 16)}Valid</em>`}<span class="space"></span>${bad ? button('Use Java 17', 'java', 'prime') : ''}<span class="m-button">${icon('search', 18)}Detect</span></div></div>
 <h3>Java arguments</h3><span class="m-input m-empty">Enter Java arguments...</span><h3>Environment variables</h3><span class="m-input m-empty">Enter environmental variables...</span></div></div>`]
     },
-    order: () => ['704', `${cap('Pack order')}<div class="m-intro">Drag to sort. Where two packs change the same thing, the upper one wins.</div><div class="m-sort">${st.order.map((n, at) => `<div class="m-line m-grab" data-pack="${n}">${icon('grab')}<u>${at + 1}</u>${glyph(packs[n], 16)}<b>${packs[n].name}</b></div>`).join('')}</div><div class="m-line m-last"><u>${packs.length + 1}</u><span class="m-sign">${icon('box', 18)}</span><b>Minecraft’s own look</b><small>Always last</small></div>${foot('Minecraft uses it from the next start.', button('Cancel', 'shut') + button('Save', 'save-order', 'prime'))}`],
+    order: () => ['704', `${cap('Pack order')}<div class="m-intro">Drag to sort. Where two packs change the same thing, the upper one wins.</div><div class="m-sort">${st.order.map((n, at) => `<div class="m-line m-grab" data-pack="${n}">${icon('grab')}<u>${at + 1}</u>${glyph(packs[n], 16)}<b>${packs[n].name}</b></div>`).join('')}</div><div class="m-line m-last"><u>${packs.length + 1}</u><span class="m-sign">${icon('box', 18)}</span><b>Minecraft's own look</b><small>Always last</small></div>${foot('Minecraft uses it from the next start.', button('Cancel', 'shut') + button('Save', 'save-order', 'prime'))}`],
   }
 
   const paint = () => {
@@ -399,7 +401,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     bring: (ago) => {
       const name = `${day(Number(ago), { day: 'numeric', month: 'short' })}, Hollow Creek`
       if (!st.worlds.some(([, n]) => n === name)) st.worlds.splice(1, 0, ['deep', name, 'Just now', 'Survival mode'])
-      st.said = `It is back as “${name}”.`
+      st.said = `It is back as "${name}".`
       paint()
       core.draw()
     },
@@ -426,7 +428,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
       paint()
     },
     'add-mods': () => {
-      if (!st.ticks.slice(0, 6).some(Boolean)) return
+      if (!st.ticks.some(Boolean)) return
       for (let n = 1; n <= 7; n++) later(() => {
         st.added = n
         paint()
@@ -461,12 +463,12 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
       }
       sheet.offsetHeight
       tell(0)
-      for (const n of [1, 2, 3]) later(() => tell(n), n * 250)
+      for (const n of [1, 2, 3]) later(() => tell(n), n * 190)
       later(() => {
         st.copy = 'done'
         if (st.win === 'ready') paint()
         core.tell()
-      }, 1050)
+      }, 800)
     },
     'open-copy': () => {
       if (!core.still.matches) core.fadeFrom(240)

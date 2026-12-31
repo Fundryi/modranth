@@ -45,7 +45,7 @@
     'keep-settings': ['An update replaced settings you had changed. Click Show.', 'The line above the list is gone.'],
     'find-by-mod': ['The search of your library finds mods too.', 'The search finds only names of instances again.'],
     'better-export': ['A modpack for players, or for a server. Click For a server.', 'The export window is as Modrinth made it.'],
-    'crash-reason': ['Why the game crashed, in plain words, with the button that fixes it.', 'The card is gone.'],
+    'crash-reason': ['Why the game crashed, in plain words, with the button for the next step.', 'The card is gone.'],
     'make-faster': ['Speed mods that fit your version. Click Make it faster.', 'The button is gone.'],
     'java-help': ['How much memory fits, and which Java works.', 'The hints in the settings are gone.'],
     'pack-order': ['Put your resource packs in order before the game starts. Click Pack order.', 'The button is gone.'],
@@ -900,7 +900,7 @@
       await wait(time + more)
       return true
     }
-    const takes = { 'pack-ready': 1050, 'make-faster': 780, 'several-at-once': 1290 }
+    const takes = { 'pack-ready': 800, 'make-faster': 780, 'several-at-once': 1290 }
     const steps = async (key, holds, first) => {
       if (!(await turn(key, first))) return
       for (const [n, hold] of holds.entries()) {
@@ -982,16 +982,16 @@
     await steps('mod-settings', [900], 650)
     app.ahead('sky')
     await steps('world-backups', [600, 850], 800)
-    await steps('pack-ready', [900, 1750], 300)
+    await steps('pack-ready', [850, 1450], 300)
     if (!over) {
       app.ahead('winter')
       await hit(app.part('.m-switch'), app.visit('keep-settings'))
       if (!over) app.part('.m-switch').click()
       if (!over) say('And what an update of it changes.')
-      await wait(1400 + more)
+      await wait(1250 + more)
       await hit(app.part('[data-do=update-pack]') ?? app.part('.m-switch'))
       if (!over) app.part('[data-do=update-pack]')?.click()
-      await wait(300)
+      await wait(120)
     }
     app.ahead('home')
     await steps('keep-settings', [800, 700], 700)
@@ -1008,7 +1008,7 @@
         await wait(500 + more)
         const row = app.part('.m-grab:nth-child(3)')
         if (row && !over) await pull(row, 0, -2 * row.getBoundingClientRect().height, 620, row.firstElementChild)
-        await wait(350)
+        await wait(220)
       }
       if (!over && app.next()) {
         await hit(app.next())
