@@ -126,19 +126,22 @@ const settings: StrategyHooks = {
       const settings = api.componentProvide<Panel['settings']>('modrinth:instanceSettings')
       const id = settings?.instance.value.id
       if (!settings || !id) return null
-      const open: Panel = { box, settings, id, mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, isRunning: false, askedFor: askedEarly, isSilent: false, stop: [] }
+      const open: Panel = { box, settings, id, mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, isRunning: false, askedFor: askedIn?.contains(box) ? askedEarly : null, isSilent: false, stop: [] }
       panel = open
       askedEarly = null
       open.stop.push(api.onQueryChange(['instances', 'summary', id], draw))
+      let isTold = false
       const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('process', ({ instance_id: one, event }) => {
         if (one !== id) return
+        isTold = true
         open.isRunning = event === 'launched'
+        if (!open.isRunning && open.failed?.isPlaying) open.failed = null
         draw()
       })
       if (stopEvents) open.stop.push(stopEvents)
       isRunning(id)
         .then((isThere) => {
-          open.isRunning ||= isThere
+          if (!isTold) open.isRunning = isThere
           draw()
         })
         .catch((e: unknown) => api.report(`running games not read (${message(e)})`))
@@ -295,7 +298,9 @@ const settings: StrategyHooks = {
       }
     }
     const learnEarly = () => {
-      const roots = cards === undefined ? [...document.querySelectorAll('[data-modal-root]')] : []
+      if (askedIn && !askedIn.isConnected) askedIn = askedEarly = null
+      if (cards !== undefined) return
+      const roots = [...document.querySelectorAll('[data-modal-root]')]
       const tab = roots.length ? api.t('instance.settings.tabs.java.label') : ''
       const settings = roots.find((root) => [...root.querySelectorAll('button')].some((node) => node.textContent?.trim() === tab)) ?? null
       if (settings === askedIn) return
