@@ -60,6 +60,8 @@
 .modranth-tool+.modranth-tool{margin-left:var(--modranth-short-gap,0)}
 @media (max-width:1239px){.modranth-tool{--modranth-short:2rem;--modranth-short-gap:-.25rem;--modranth-short-edge:.4375rem;--modranth-short-name:0}}
 @media (max-width:1679px){:has(>.modranth-tool~.modranth-tool~.modranth-tool~.modranth-tool,>.inline-block~.inline-block,>.inline-block~.modranth-tool~.modranth-tool~.modranth-tool)>.modranth-tool{--modranth-short:2rem;--modranth-short-gap:-.25rem;--modranth-short-edge:.4375rem;--modranth-short-name:0}}
+.modranth-tool{position:relative}
+.modranth-tool::after{content:'';position:absolute;top:0;bottom:0;left:100%;width:.25rem}
 .modranth-unfolded{position:relative;z-index:1}
 .modranth-unfolded>button{--modranth-short:var(--modranth-wide);--modranth-short-edge:var(--modranth-wide-edge);--modranth-short-name:1}
 .modranth-unfolded>.modranth-tool-button{background:var(--surface-3)}

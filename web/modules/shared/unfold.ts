@@ -34,7 +34,7 @@ export function unfolds(slot: HTMLElement, button: HTMLElement, { edge, label, m
     const shift = parseFloat(slot.style.translate) || 0
     const wide = Math.max(Math.ceil(inner + 2 * edge), slot.offsetWidth + Math.abs(shift))
     const more = wide - slot.offsetWidth
-    if (more <= GAP) return
+    if (more <= 2 * edge) return
     const line = mates().filter((mate) => besides(mate, slot))
     const at = line.indexOf(slot)
     const first = line[0] ?? slot
