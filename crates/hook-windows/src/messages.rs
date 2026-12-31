@@ -61,6 +61,8 @@ unsafe extern "system" fn message_received(
             door::heard(webview, from_page);
         } else if let Some(question) = hook_core::graphics_question(&json) {
             graphics::heard(webview, &question);
+        } else if let Some(job) = hook_core::job_from_page(&json) {
+            auto_update::begin_job(job);
         } else {
             auto_update::heard(webview, &json);
         }

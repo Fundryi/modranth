@@ -14,14 +14,15 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::{
-    AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, Keys, Outcome, PROGRAM_FILE, Place,
+    AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, JOB_COMMAND, Keys, Outcome, PROGRAM_FILE, Place,
     SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, is_for_hook,
-    log_start, log_step, new_secret, page_opened, page_restarted, safe_start_requested,
-    self_update_is_due, serve,
+    job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
+    safe_start_requested, self_update_is_due, serve,
 };
 
 const SOCKET_FILE: &str = "socket";
 const SHORT_FOLDER: &str = "modranth-";
+const JOB_VARIABLES: [&str; 4] = ["HOME", "PATH", "LANG", "TMPDIR"];
 const PAUSE_AFTER_FAILED_ACCEPT: Duration = Duration::from_secs(1);
 
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
@@ -159,17 +160,18 @@ pub fn begin_self_update(
     let Some(folder) = folder.filter(|folder| self_update_is_due(folder)) else {
         return;
     };
-    let environment: Vec<(&str, OsString)> = kept_variables
-        .iter()
-        .filter_map(|&name| Some((name, std::env::var_os(name)?)))
-        .collect();
+    let environment = environment(kept_variables);
     let _ = thread::Builder::new().spawn(move || {
         thread::sleep(SELF_UPDATE_DELAY);
         load_script();
         if !self_update_is_due(folder) {
             return;
         }
-        match start(&folder.join(PROGRAM_FILE), environment) {
+        match start(
+            &folder.join(PROGRAM_FILE),
+            &[SELF_UPDATE_COMMAND],
+            environment,
+        ) {
             Ok(mut program) => {
                 log_step(Some(folder), library, "self_update started");
                 let _ = program.wait();
@@ -185,9 +187,25 @@ pub fn begin_self_update(
     });
 }
 
-fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child> {
+fn environment(kept: &[&'static str]) -> Vec<(&'static str, OsString)> {
+    kept.iter()
+        .filter_map(|&name| Some((name, std::env::var_os(name)?)))
+        .collect()
+}
+
+fn begin_job(folder: &Path, library: &str, job: &str) {
+    let program = folder.join(PROGRAM_FILE);
+    match start(&program, &[JOB_COMMAND, job], environment(&JOB_VARIABLES)) {
+        Ok(mut program) => {
+            let _ = thread::Builder::new().spawn(move || program.wait());
+        }
+        Err(error) => log_step(Some(folder), library, &format!("job failed: {error}")),
+    }
+}
+
+fn start(program: &Path, words: &[&str], environment: Vec<(&str, OsString)>) -> io::Result<Child> {
     Command::new(program)
-        .arg(SELF_UPDATE_COMMAND)
+        .args(words)
         .env_clear()
         .envs(environment)
         .current_dir("/")
@@ -199,6 +217,9 @@ fn start(program: &Path, environment: Vec<(&str, OsString)>) -> io::Result<Child
 }
 
 pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&str)) {
+    if let Some(job) = job_from_page(message) {
+        return begin_job(folder, library, job);
+    }
     let Some(word) = from_page(message) else {
         return;
     };

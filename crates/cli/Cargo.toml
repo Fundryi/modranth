@@ -10,10 +10,12 @@ name = "modranth"
 path = "src/main.rs"
 
 [dependencies]
+flate2.workspace = true
 hook-core.workspace = true
 modranth-ai.workspace = true
 rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
 serde_json.workspace = true
+zip.workspace = true
 slint = { version = "1.19.1", default-features = false, features = [
     "accessibility",
     "backend-winit",
@@ -37,6 +39,9 @@ ureq = { version = "3.6.0", default-features = false, features = ["platform-veri
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 ureq = { version = "3.6.0", default-features = false, features = ["native-tls-no-default", "socks-proxy"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.192"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

@@ -4,6 +4,7 @@ mod commands;
 mod engine;
 mod failure;
 mod files;
+mod job;
 mod last_run;
 mod platform;
 mod record;
@@ -16,6 +17,7 @@ mod turn;
 mod unfinished;
 mod update;
 mod window;
+mod worlds;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
@@ -105,6 +107,9 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     platform::use_system_libraries_only();
     if let Some(code) = auto_update::run_hidden_command() {
+        return code;
+    }
+    if let Some(code) = job::run_command() {
         return code;
     }
     if let Some(code) = ai::run_command() {

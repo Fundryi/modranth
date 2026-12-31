@@ -2750,9 +2750,11 @@ dependencies = [
 name = "modranth-cli"
 version = "1.8.3"
 dependencies = [
+ "flate2",
  "fontique",
  "hook-core",
  "i-slint-backend-testing",
+ "libc",
  "modranth-ai",
  "rfd",
  "rustls",
@@ -2762,6 +2764,7 @@ dependencies = [
  "slint-build",
  "ureq",
  "windows-sys 0.101.0",
+ "zip",
 ]
 
 [[package]]
