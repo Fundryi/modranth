@@ -111,7 +111,7 @@ export function createMark(terminal: Terminal) {
     show(row: number, line: Line): boolean {
       const { active } = terminal.buffer
       const y = rowOf(terminal, row)
-      const start = y === null ? '' : inOneRow(active.getLine(y)?.translateToString(true).slice(0, 20) ?? '')
+      const start = y === null ? '' : inOneRow(active.getLine(y)?.translateToString(true) ?? '').slice(0, 20)
       if (y === null || !start || !inOneRow(plain(line.text)).startsWith(start)) return false
       clear()
       marker = terminal.registerMarker(y - active.baseY - active.cursorY)
