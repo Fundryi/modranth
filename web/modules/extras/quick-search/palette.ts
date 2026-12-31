@@ -75,7 +75,7 @@ function pictureOf(url: string | null | undefined): HTMLElement {
 
 const twoLines = (title: string, kind: string) => el('span', 'flex min-w-0 flex-1 flex-col', {}, [el('span', 'truncate font-semibold text-contrast', {}, [title]), el('span', 'truncate text-sm text-secondary', {}, [kind])])
 
-export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, loadTags, blur, close, onResults }: PaletteContext): HTMLInputElement {
+export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, loadTags, blur, close, onResults }: PaletteContext): { input: HTMLInputElement; stop(): void } {
   let type: TypeId | null = null
   let chips: Chip[] = []
   let tags: Tags | null = null
@@ -206,7 +206,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
   }
 
   function projectRow(hit: Hit): Row {
-    const kind = hitType(hit, type)
+    const kind = hit.project_type
     const downloads = hit.downloads && kind !== 'server' ? [el('span', 'flex shrink-0 items-center gap-2 text-primary', { 'aria-label': strings.downloads({ count: hit.downloads }) }, [icon('download', 'size-5 shrink-0'), el('span', 'font-medium', {}, [compact(hit.downloads)])])] : []
     return {
       key: `project:${hit.project_id}`,
@@ -338,7 +338,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     try {
       const answer = await app.publicApi.get<{ hits: Hit[] }>(searchPath(wanted, type, chips, MAX_PROJECTS))
       if (!Array.isArray(answer.hits)) throw new Error('search answer without hits')
-      next = answer.hits
+      next = answer.hits.map((hit) => ({ ...hit, project_type: hitType(hit, type) }))
     } catch (e) {
       error = message(e)
       app.loadFailed('search results', e)
@@ -396,8 +396,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
   function onKeydown(event: KeyboardEvent) {
     event.stopPropagation()
     if (event.isComposing) return
-    if (event.key === 'Escape') close()
-    else if (event.key === 'ArrowDown') move(1)
+    if (event.key === 'ArrowDown') move(1)
     else if (event.key === 'ArrowUp') move(-1)
     else if (event.key === 'Tab') {
       const stops = [...panel.querySelectorAll<HTMLElement>('input,button')].filter((e) => e.getClientRects().length)
@@ -421,10 +420,11 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     if (!panel.contains(event.target as Node)) close()
   })
   input.addEventListener('input', changed)
-  onUnmount(() => {
+  const stop = () => {
     alive = false
     window.clearTimeout(timer)
-  })
+  }
+  onUnmount(stop)
   changed()
   loadTags().then(
     (loaded) => {
@@ -436,5 +436,5 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       app.loadFailed('filters', e)
     },
   )
-  return input
+  return { input, stop }
 }

@@ -3,6 +3,7 @@ import type { Shape } from '../../../loader/src/ui/dom.ts'
 import { iconUrl, onCdn } from '../../shared/cdn.ts'
 import { loaderName } from '../../shared/content.ts'
 import { strings, typeName } from './strings.ts'
+import { hitType } from './tags.ts'
 
 interface Instance {
   id: string
@@ -33,7 +34,7 @@ type Project = { id: string; name: string; icon_url?: string | null; project_typ
 
 export type Link =
   | { kind: 'instance'; id: string }
-  | { kind: 'user'; name: string }
+  | { kind: 'user'; name: string; page: string }
   | { kind: 'version'; id: string }
   | { kind: 'project'; slug: string; type: string | null; page: string; version: string | null; query: Record<string, string[]> }
 
@@ -42,6 +43,7 @@ const PAGES = 2
 const FRAMES = 60
 const PROJECT_TYPES = ['project', 'mod', 'modpack', 'resourcepack', 'datapack', 'plugin', 'shader', 'server']
 const PROJECT_PAGES = ['versions', 'gallery']
+const USER_PAGES = /^(mod|modpack|resourcepack|datapack|shader|plugin|server|collection)s$/i
 
 const d = (...paths: string[]): Shape[] => paths.map((path) => ['path', { d: path }])
 
@@ -149,7 +151,7 @@ export function readLink(text: string): Link | null {
     const [first = '', slug, page = '', version] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
     const type = first.toLowerCase()
     if (!slug) return null
-    if (type === 'user') return { kind: 'user', name: slug }
+    if (type === 'user') return { kind: 'user', name: slug, page: USER_PAGES.test(page) ? `/${page.toLowerCase()}` : '' }
     if (!PROJECT_TYPES.includes(type)) return null
     const query: Record<string, string[]> = {}
     for (const [name, value] of url.searchParams) (query[name] ??= []).push(value)
@@ -159,10 +161,7 @@ export function readLink(text: string): Link | null {
   }
 }
 
-const kindOf = (type: string | null | undefined): string => {
-  const known = type === 'minecraft_java_server' ? 'server' : type
-  return known && known in typeName ? strings.fromLinkAs({ type: typeName[known as keyof typeof typeName] }) : strings.fromLink
-}
+const kindOf = (type: string | null): string => (type && type in typeName ? strings.fromLinkAs({ type: typeName[type as keyof typeof typeName] }) : strings.fromLink)
 
 export function placeSoon(link: Link): Place | null {
   const soon = (title: string, kind: string): Place => ({ key: 'link', title, kind, picture: null, open: () => {} })
@@ -177,7 +176,7 @@ export async function placeOf(app: ReadyApi, link: Link): Promise<Place | null> 
     const instance = instancesOf(app).find(({ id }) => id === link.id)
     return instance ? instancePlace(app, instance) : null
   }
-  if (link.kind === 'user') return place(link.name, strings.userFromLink, null, { path: `/user/${encodeURIComponent(link.name)}` })
+  if (link.kind === 'user') return place(link.name, strings.userFromLink, null, { path: `/user/${encodeURIComponent(link.name)}${link.page}` })
   const read = <T>(path: string) => app.publicApi.get<T>(path)
   const version =
     link.kind === 'version'
@@ -186,8 +185,9 @@ export async function placeOf(app: ReadyApi, link: Link): Promise<Place | null> 
         ? await read<Version>(`/v2/project/${encodeURIComponent(link.slug)}/version/${encodeURIComponent(link.version)}`)
         : null
   const project = await read<Project>(`/v3/project/${encodeURIComponent(version?.project_id ?? (link.kind === 'project' ? link.slug : ''))}`)
+  if (!project.id || !project.name) throw new TypeError('project without id or name')
   const path = `/project/${encodeURIComponent(project.id)}`
   if (version) return place(`${project.name} ${version.version_number}`, strings.versionFromLink, project.icon_url, { path: `${path}/version/${encodeURIComponent(version.id)}` })
   const { type, page, query } = link as Extract<Link, { kind: 'project' }>
-  return place(project.name, kindOf(type ?? project.project_types?.[0]), project.icon_url, { path: page ? `${path}/${page}` : path, query })
+  return place(project.name, kindOf(hitType({ project_type: type ?? '', all_project_types: project.project_types }, null)), project.icon_url, { path: page ? `${path}/${page}` : path, query })
 }

@@ -20,6 +20,7 @@ const palette: StrategyHooks = {
     let opener: Element | null = null
     let input: HTMLInputElement | null = null
     let shown: HTMLElement | null = null
+    let stop = () => {}
     let leaving = false
     let stopLeaving = () => {}
     let from = '0'
@@ -30,7 +31,7 @@ const palette: StrategyHooks = {
       render(element, onUnmount) {
         shown = element
         element.style.setProperty('--modranth-quick-search-from', from)
-        input = renderPalette(element, onUnmount, {
+        ;({ input, stop } = renderPalette(element, onUnmount, {
           app: api,
           loadTags: () =>
             (tags ??= loadTags(api.publicApi).catch((e: unknown) => {
@@ -43,7 +44,7 @@ const palette: StrategyHooks = {
             facts.results = count
             facts.lastError = error
           },
-        })
+        }))
       },
     })
 
@@ -51,6 +52,7 @@ const palette: StrategyHooks = {
       if (!open) return
       open = false
       input = null
+      stop()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
       opener = null
       if (!shown) return
@@ -70,10 +72,25 @@ const palette: StrategyHooks = {
       stopLeaving()
       leaving = false
       island.refresh()
-      if (input) facts.opened++
-      else open = false
-      input?.focus()
+      if (!input || !document.elementFromPoint(window.innerWidth / 2, 1)?.closest('.modranth-quick-search')) {
+        open = false
+        input = null
+        island.refresh()
+        return
+      }
+      facts.opened++
+      input.focus()
     }
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (!open || event.key !== 'Escape') return
+      event.stopImmediatePropagation()
+      if (event.isComposing) return
+      event.preventDefault()
+      close()
+    }
+    window.addEventListener('keydown', onEscape, true)
+    api.onDispose(() => window.removeEventListener('keydown', onEscape, true))
 
     api.shortcut({
       key: 'k',
