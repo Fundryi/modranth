@@ -169,6 +169,7 @@ import modSettingsAbout from '../../modules/own/mod-settings/about.json'
 import appSizeCode from '../../modules/own/app-size/index.ts'
 import appSizeManifest from '../../modules/own/app-size/manifest.json'
 import appSizeAbout from '../../modules/own/app-size/about.json'
+import appSizeCss from '../../modules/own/app-size/app-size.css'
 import gameReadyCode from '../../modules/own/game-ready/index.ts'
 import gameReadyManifest from '../../modules/own/game-ready/manifest.json'
 import gameReadyAbout from '../../modules/own/game-ready/about.json'
@@ -264,7 +265,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: { 'java-help.css': javaHelpCss } },
   { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: { 'pack-order.css': packOrderCss } },
   { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
-  { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: {} },
+  { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: { 'app-size.css': appSizeCss } },
   { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: { 'game-ready.css': gameReadyCss } },
   { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: { 'better-export.css': betterExportCss } },
   { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },

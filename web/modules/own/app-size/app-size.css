@@ -1,0 +1,8 @@
+.app-viewport .grid-when-huge.grid-when-huge{grid-template-columns:repeat(auto-fill,minmax(min(670px,max(100%,22rem)),1fr))}
+.app-viewport .px-6>.accordion-content>*{min-width:0}
+.app-viewport nav.w-fit.rounded-full{flex-wrap:wrap;max-width:100%;border-radius:1.5rem}
+.app-viewport .min-h-\[42px\]:has(>.tab-frame),.app-viewport .tab-frame{flex-wrap:wrap}
+@media (max-width:1199px){.app-viewport nav.w-fit.rounded-full>*>svg{display:none}}
+@media (max-width:1023px){.app-viewport nav.w-fit.rounded-full{gap:.25rem}.app-viewport nav.w-fit.rounded-full>:not([aria-hidden]){padding-right:.625rem;padding-left:.625rem}}
+@media (max-width:929px){.app-viewport nav.w-fit.rounded-full{gap:.125rem;font-size:.875rem}.app-viewport nav.w-fit.rounded-full>:not([aria-hidden]){padding-right:.4375rem;padding-left:.4375rem}}
+.mac-traffic-lights .app-title-bar.app-title-bar{padding-left:calc(5rem/min(1,var(--modranth-app-size,1)))}

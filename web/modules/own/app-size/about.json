@@ -1,8 +1,8 @@
 {
   "short": "App size",
-  "what": "Shows the zoom of the app, which Modrinth keeps hidden, and makes everything bigger or smaller with Ctrl and plus, minus or 0.",
-  "where": "In the settings of the app, under “Appearance”",
+  "what": "Makes the whole app bigger or smaller, from 50 to 200 percent: with Ctrl and plus, minus or 0 (Cmd on a Mac), with Ctrl and the mouse wheel, or with “Zoom” in the settings, which Modrinth keeps hidden. Tabs and lists that would run off the edge fit into the window. Switched off, the app is back at 100 percent.",
+  "where": "Everywhere with the keys, and in the settings of the app under “Appearance”",
   "network": null,
   "login": false,
-  "words": "zoom scale size bigger smaller text read eyes dpi"
+  "words": "zoom scale size bigger smaller text read eyes dpi percent wheel"
 }

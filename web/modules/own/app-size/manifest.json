@@ -1,23 +1,24 @@
 {
   "id": "app-size",
   "title": "App size",
-  "description": "Make the whole app bigger or smaller.",
+  "description": "Shows the zoom of the app, which Modrinth keeps hidden, and adds Ctrl with plus, minus, 0 and the mouse wheel.",
   "default": "on",
   "startsLive": true,
-  "verifiedOn": [
-    "0.25.1"
-  ],
+  "verifiedOn": ["0.25.1"],
   "strategies": [
     {
-      "id": "content",
+      "id": "flag",
       "usesIpc": false,
       "usesInternals": true,
       "anchors": [
-        {
-          "kind": "route",
-          "path": "/instance/:id"
-        }
-      ]
+        { "kind": "provide", "key": "modrinth:pageContext", "fields": ["featureFlags"] },
+        { "kind": "text", "value": "app_zoom" },
+        { "kind": "text", "value": "getFeatureFlag" },
+        { "kind": "ipc", "command": "plugin:webview|set_webview_zoom" },
+        { "kind": "ipc", "command": "plugin:settings|settings_get" },
+        { "kind": "ipc", "command": "plugin:settings|settings_set" }
+      ],
+      "stylesheet": "app-size.css"
     }
   ]
 }
