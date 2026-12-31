@@ -21,4 +21,3 @@
 .modranth-window .modranth-faster-entry input:checked{border-color:var(--color-brand);background:var(--color-brand)}
 .modranth-faster-entry input:checked::after{content:'';width:.3125rem;height:.625rem;margin-top:-.125rem;border:solid var(--color-accent-contrast);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .modranth-window .modranth-faster-entry input:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
-@media (min-width:1240px){.pt-4:not(:has(>.inline-block~.inline-block))>:is(#modranth,[data-modranth-island=make-faster-tool])>.modranth-tool-button{width:auto;padding:0 .75rem}.pt-4:not(:has(>.inline-block~.inline-block))>:is(#modranth,[data-modranth-island=make-faster-tool])>.modranth-tool-button>span{display:inline}}
