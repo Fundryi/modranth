@@ -171,6 +171,7 @@
 .mapp .m-locked .chip{gap:6px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--brand);background:var(--high);color:var(--brand)}
 .mapp .m-locked em{display:flex;align-items:center;gap:6px;font-style:normal}
 
+.mapp .warms .win{opacity:.004;visibility:visible;pointer-events:none}
 .mapp .win .sheet{left:50%;top:50%;display:flex;flex-direction:column;width:704px;max-height:calc(100% - 32px);border-radius:20px;translate:-50% -50%;scale:.97}
 .mapp .window[data-open="win"] .win .sheet{scale:1}
 .mapp .win .cap{flex:none;display:flex;align-items:center;gap:8px;height:85px;padding:0 24px}

@@ -705,6 +705,11 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
   sheet.addEventListener('pointercancel', release)
 
   return {
+    warm() {
+      st.win = 'size'
+      paint()
+      st.win = null
+    },
     draw,
     calm,
     ready,

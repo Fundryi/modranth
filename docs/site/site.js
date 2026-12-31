@@ -782,7 +782,7 @@
       const r = (e.querySelector('i') ?? e).getBoundingClientRect()
       return [r.left - from.left + r.width * 0.55, r.top - from.top + r.height * 0.55]
     }
-    const more = wide.matches ? 0 : 250
+    const more = wide.matches ? 0 : 180
     const press = async () => {
       if (over) return
       hand.classList.remove('press')
@@ -793,7 +793,7 @@
     const move = async (e) => {
       if (over) return
       const to = spot(e)
-      const time = Math.min(480, 220 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.45)
+      const time = Math.min(420, 190 + Math.hypot(to[0] - at[0], to[1] - at[1]) * 0.42)
       hand.animate([at, to].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: time, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' })
       at = to
       await wait(time)
@@ -900,17 +900,20 @@
       await wait(time + more)
       return true
     }
+    const takes = { 'pack-ready': 1050, 'make-faster': 780, 'several-at-once': 1290 }
     const steps = async (key, holds, first) => {
       if (!(await turn(key, first))) return
-      for (const hold of holds) {
+      for (const [n, hold] of holds.entries()) {
         const part = app.next()
         if (over || !part) return
         await hit(part)
         if (over) return
         app.step()
-        await wait(hold + more / 2)
+        const works = n === holds.length - 1 ? takes[key] ?? 0 : 0
+        if (works) await wait(works)
+        if (!over && n === holds.length - 1 && lastSays[key]) say(lastSays[key])
+        await wait(hold - works + more / 2)
       }
-      if (!over && lastSays[key]) say(lastSays[key])
     }
     const wear = async (id, time) => {
       if (over) return
@@ -930,7 +933,7 @@
     app.ahead('home')
     await wait(more ? 500 : 260)
     await turn('plus-upsell', 600)
-    await turn('ads', 1250)
+    await turn('ads', 1150)
     app.ahead('home')
     await turn('news', 850)
     await turn('hosting-promo', 750)
@@ -940,14 +943,14 @@
     await turn('gallery-background', 850)
     await steps('app-size', [250, 800], 650)
     await turn('app-size', 350, false)
-    if (await turn('dependencies', 900)) {
+    if (await turn('dependencies', 800)) {
       await hit(key('.show-graph'))
       if (!over) {
         app.graph()
         say(graphSays)
-        await wait(1000)
-        if (!over) await pull(app.node('Sodium'), 150, 105, 850)
-        await wait(700)
+        await wait(750)
+        if (!over) await pull(app.node('Sodium'), 150, 105, 800)
+        await wait(500)
       }
       await hit(key('.graph .close'))
       if (app.state().graph) app.close()
@@ -957,29 +960,31 @@
     app.ahead('instance')
     await turn('activity', 850)
     await steps('pack-content', [], 1200)
-    if (await turn('mod-problems', 1000)) {
+    if (await turn('mod-problems', 850)) {
       await hit(app.part('.turn-on'))
       if (!over) app.fix()
-      await wait(900 + more)
+      await wait(650 + more)
     }
-    if (await turn('version-check', 1000)) {
+    if (await turn('version-check', 900)) {
       await hit(key('.update-all'))
       if (!over) app.update()
       await wait(900 + more)
       if (app.state().updates === 'open') {
         await hit(app.part('.turn-all'))
         if (!over) app.part('.turn-all').click()
-        await wait(600 + more)
+        await wait(450 + more)
         await hit(key('.do-update'))
         if (!over && app.state().updates === 'open') app.update()
-        await wait(1100 + more)
+        await wait(850 + more)
       }
       if (over && app.state().updates === 'open') app.close()
     }
     await steps('mod-settings', [900], 650)
+    app.ahead('sky')
     await steps('world-backups', [600, 850], 800)
     await steps('pack-ready', [900, 1750], 300)
     if (!over) {
+      app.ahead('winter')
       await hit(app.part('.m-switch'), app.visit('keep-settings'))
       if (!over) app.part('.m-switch').click()
       if (!over) say('And what an update of it changes.')
@@ -988,7 +993,9 @@
       if (!over) app.part('[data-do=update-pack]')?.click()
       await wait(300)
     }
+    app.ahead('home')
     await steps('keep-settings', [800, 700], 700)
+    app.ahead('instance')
     await steps('find-by-mod', [], 2150)
     await steps('better-export', [950], 550)
     await steps('crash-reason', [800], 1350)
@@ -1010,6 +1017,7 @@
         await wait(500 + more)
       }
     }
+    app.ahead('add')
     await steps('game-ready', [], 3300)
     await steps('several-at-once', [1850], 750)
     const opened = await turn('quick-search', 2050)

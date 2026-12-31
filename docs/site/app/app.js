@@ -1010,6 +1010,9 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       arrange()
       more.draw()
       frame.classList.remove('on')
+      more.warm()
+      box.classList.add('warms')
+      setTimeout(() => box.classList.remove('warms'), 400)
     }
     const show = (next, spot, scroll, leaf) => {
       if (page === next || !order.includes(next)) return

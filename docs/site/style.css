@@ -463,6 +463,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .stick{grid-column:1;width:min(100%,max(380px,calc((100svh - 84px)*1.6)));margin:0 0 0 auto}
   .rail{grid-column:2;grid-row:1;margin:0;min-height:401px}
   .kinds{font-size:13.5px}
+  .kinds button{min-width:0}
   .themes button{height:46px}
 }
 @media (max-width:699px){
