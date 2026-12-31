@@ -44,6 +44,7 @@
       "id": "content",
       "usesIpc": true,
       "usesInternals": true,
+      "needsAppBeforeMount": true,
       "anchors": [
         {
           "kind": "route",

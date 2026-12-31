@@ -4,6 +4,8 @@ import { endWithLibrary, withoutFade } from './start-screen.ts'
 import { guardIncompatible, versionList } from './version-list.ts'
 
 interface Project {
+  id: string
+  slug?: string | null
   title: string
   versions?: string[]
   team?: string | null
@@ -41,7 +43,7 @@ const content: StrategyHooks = {
     let hurriedAt = -LEAST_BETWEEN_MS
     let stopWatching: (() => void) | null = null
     let coming: { id: string; at: number } | null = null
-    const titles = new Map<string, string>()
+    const projects = new Map<string, Pick<Project, 'id' | 'slug' | 'title'> | null>()
     const list = api.option('projects') ? versionList(api) : null
 
     const ask = async (id: string) => {
@@ -50,7 +52,7 @@ const content: StrategyHooks = {
       askedAt = performance.now()
       report.asked++
       const [project] = await Promise.all([api.askEarly<Project>(`${CACHE}project`, { id, cacheBehaviour: FRESH }, true), api.askEarly(`${CACHE}project_v3`, { id, cacheBehaviour: FRESH })])
-      titles.set(id, project?.title ?? titles.get(id) ?? '')
+      projects.set(id, project ? { id: project.id, slug: project.slug, title: project.title } : projects.get(id) ?? null)
       if (!project || !isLive || asked !== id) return
       const { versions } = project
       await Promise.all([
@@ -59,27 +61,31 @@ const content: StrategyHooks = {
         project.organization && api.askEarly(`${CACHE}organization`, { id: project.organization }),
       ])
     }
+    const isSame = (from: string | null, to: string) => {
+      const project = from === null ? null : projects.get(from)
+      return from === to || project?.id === to || project?.slug === to
+    }
     const askFor = (address: string) => {
       const id = projectIn(address)
-      if (!id || id === projectIn(api.route().path)) return
+      if (!id || isSame(projectIn(api.route().path), id)) return
       list?.expect(address)
-      ask(id).catch(() => titles.set(id, ''))
+      ask(id).catch(() => projects.set(id, projects.get(id) ?? null))
     }
     const firstPage = async (): Promise<void> => {
       const first = coming
       const left = first ? first.at + LONGEST_HOLD_MS - performance.now() : 0
       const stands = () => {
-        const title = titles.get(first?.id ?? '')
-        return title === '' || (!!title && !!projectTitle(title))
+        const project = projects.get(first?.id ?? '')
+        return project === null || (!!project && !!projectTitle(project.title))
       }
-      if (left <= 0 || stands()) return
-      await new Promise<void>((resolve) => {
+      if (left > 0 && !stands()) await new Promise<void>((resolve) => {
         const stops = [api.onDomChange(() => stands() && done()), api.after(left, () => done())]
         const done = () => {
           for (const stop of stops) stop()
           resolve()
         }
       })
+      if (coming === first) coming = null
     }
 
     const skipWait = () => {
@@ -116,7 +122,7 @@ const content: StrategyHooks = {
         const to = projectIn(fullPath)
         askFor(fullPath)
         if (!from || !to) coming = to ? { id: to, at: performance.now() } : null
-        return Promise.all([from && to && from !== to && firstPage(), list?.prepare(fullPath)]).then(() => {})
+        return Promise.all([from && to && !isSame(from, to) && firstPage(), list?.prepare(fullPath)]).then(() => {})
       })
       listen('pointerdown', (event) => {
         if (event.button !== 0 || event.pointerType !== 'mouse' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return

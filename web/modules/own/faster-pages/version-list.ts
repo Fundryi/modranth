@@ -16,6 +16,7 @@ interface Instance {
 
 interface Opening {
   id: string
+  query: string
   at: number
   list: Promise<Version[] | null>
   versions: Version[]
@@ -96,8 +97,11 @@ export function versionList(api: ReadyApi) {
   const current = () => (open && isOf(open, placeIn(api.route().path)?.id) ? open : null)
   const unread = ({ versions }: Opening) => versions.filter((version) => !isRead.has(version))
 
-  const showLoading = (version: Version) => {
-    const text = api.t(LOADING)
+  const write = (version: Version, text: string | null) => {
+    ;(seenByVue.get(version) ?? version).changelog = text
+  }
+  const showForNow = (version: Version, text: string) => {
+    write(version, text)
     Object.defineProperty(version, 'changelog', {
       configurable: true,
       enumerable: true,
@@ -111,12 +115,13 @@ export function versionList(api: ReadyApi) {
     })
   }
   const put = (version: Version, text: string | null | undefined) => {
-    if (text !== undefined) isRead.add(version)
-    ;(seenByVue.get(version) ?? version).changelog = text === undefined ? api.t(FAILED) : text
+    if (text === undefined) return showForNow(version, api.t(FAILED))
+    isRead.add(version)
+    write(version, text)
   }
   const atMostASecond = async (work: Promise<void>, waiting: Version[]) => {
     const isDone = await Promise.race([work.then(() => true, () => true), new Promise<false>((resolve) => api.after(LONGEST_WAIT_MS, () => resolve(false)))])
-    if (!isDone) for (const version of waiting) if (!isRead.has(version)) showLoading(version)
+    if (!isDone) for (const version of waiting) if (!isRead.has(version)) showForNow(version, api.t(LOADING))
   }
 
   const textOf = ({ texts }: Opening, id: string): Promise<string | null | undefined> => {
@@ -242,8 +247,9 @@ export function versionList(api: ReadyApi) {
       if (!place) return
       const at = performance.now()
       for (const [id, opening] of expected) if (at - opening.at > KEPT_MS) expected.delete(id)
-      if (expected.has(place.id)) return
-      const opening: Opening = { id: place.id, at, list: load(place.id, place.query).catch(() => null), versions: [], texts: new Map(), allTexts: null, isOld: false }
+      const query = place.query.toString()
+      if (expected.get(place.id)?.query === query) return
+      const opening: Opening = { id: place.id, query, at, list: load(place.id, place.query).catch(() => null), versions: [], texts: new Map(), allTexts: null, isOld: false }
       expected.set(place.id, opening)
       if (place.version) void textOf(opening, place.version)
     },
