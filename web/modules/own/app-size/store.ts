@@ -1,4 +1,4 @@
-export interface Store {
+interface Store {
   appZoom: number
   getFeatureFlag(name: string): boolean
 }
