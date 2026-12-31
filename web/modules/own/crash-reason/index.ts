@@ -162,7 +162,7 @@ const content: StrategyHooks = {
     const numbers = new Map<string, string>()
     let refocus = false
 
-    if (api.stored<number>(SINCE) === null) api.store(SINCE, Date.now())
+    if ((api.stored<number>(SINCE) ?? Infinity) > Date.now()) api.store(SINCE, Date.now())
     api.onDispose(() => api.store(SINCE, null))
 
     const times = (name: string) => api.stored<Record<string, number>>(name) ?? {}
@@ -171,7 +171,11 @@ const content: StrategyHooks = {
       const kept = Object.entries(times(name)).filter(([one]) => !there || there.some((instance) => instance.id === one))
       api.store(name, { ...Object.fromEntries(kept), [id]: at })
     }
-    const after = (id: string) => (waiting?.id === id ? 0 : Math.max(api.stored<number>(SINCE) ?? Date.now(), times(CLOSED)[id] ?? 0))
+    const closedAt = (id: string) => times(CLOSED)[id] ?? 0
+    const after = (id: string) => {
+      const closed = closedAt(id)
+      return waiting?.id === id ? 0 : Math.max(api.stored<number>(SINCE) ?? Date.now(), closed > Date.now() ? 0 : closed)
+    }
     const wasStopped = (id: string, { at, began }: Found) => {
       const stopped = times(STOPPED)[id] ?? 0
       const from = Date.parse(began?.replace(' ', 'T') ?? '') || at - HEADERLESS_RUN_MS
@@ -182,16 +186,15 @@ const content: StrategyHooks = {
       if (typeof id === 'string') note(STOPPED, id, Date.now())
       return undefined
     })
+    const instanceOf = new Map<unknown, string>()
+    const remember = (running: unknown) => {
+      if (Array.isArray(running)) for (const { uuid, instance_id: id } of running as Array<{ uuid: string; instance_id: string }>) instanceOf.set(uuid, id)
+    }
+    api.afterCommand(PROCESSES, () => remember)
+    api.appCommand(PROCESSES, {}).then(remember, () => {})
     api.answerIpc(KILL_PROCESS, ({ args }) => {
-      const at = Date.now()
-      const uuid = (args as { uuid?: unknown } | null)?.uuid
-      api.appCommand<Array<{ uuid: string; instance_id: string }>>(PROCESSES, {}).then(
-        (running) => {
-          const id = running.find((one) => one.uuid === uuid)?.instance_id
-          if (id) note(STOPPED, id, at)
-        },
-        () => {},
-      )
+      const id = instanceOf.get((args as { uuid?: unknown } | null)?.uuid)
+      if (id) note(STOPPED, id, Date.now())
       return undefined
     })
 
@@ -253,7 +256,7 @@ const content: StrategyHooks = {
       if (isSame) found = before.found
       mine.files = isSame ? before.files : related(found, items).map((item) => item.file_name)
       known.set(mine.id, { found, files: mine.files, isWhole: mine.isWhole || isSame })
-      const isNew = found.at > after(mine.id)
+      const isNew = found.at > after(mine.id) && (found.at !== closedAt(mine.id) || waiting?.id === mine.id)
       const isShown = isNew && isCrash(found) && !wasStopped(mine.id, found) && !concernedBy(found, items, mine.files).isOver
       if (isNew && !isShown && mine.isWhole) close(mine.id, found.at)
       mine.found = isShown ? found : null

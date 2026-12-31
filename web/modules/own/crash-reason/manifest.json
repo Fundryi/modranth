@@ -77,6 +77,10 @@
         },
         {
           "kind": "text",
+          "value": "process_kill"
+        },
+        {
+          "kind": "text",
           "value": "instance_get_full_path"
         }
       ]

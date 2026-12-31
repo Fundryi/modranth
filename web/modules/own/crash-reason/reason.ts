@@ -171,4 +171,4 @@ export function marked(line: string, { what, needs = [] }: Cause): Array<{ text:
 
 export const personIn = (folder: string): string | null => /[\\/](?:Users|home)[\\/]([^\\/]+)/i.exec(folder)?.[1] ?? null
 
-export const withoutPerson = (text: string, person: string | null): string => (person ? text.replaceAll(new RegExp(`(?<=[\\\\/])${person.replace(/[^\p{L}\d ]/gu, '\\$&')}(?=[\\\\/])`, 'gu'), '{COMPUTER_USERNAME}') : text)
+export const withoutPerson = (text: string, person: string | null): string => text.replace(/(?<=[\\/])[^\\/]+(?=[\\/])/g, (part) => (part === person ? '{COMPUTER_USERNAME}' : part))

@@ -1,6 +1,7 @@
 interface Version {
   numbers: number[]
   test: { stage: number; numbers: number[] } | null
+  build: string
 }
 
 interface Range {
@@ -39,7 +40,7 @@ function read(text: string, minecraft: string): Version | null {
   const [first, second, ...more] = parts.length ? parts : partsOf(build.join('-')).filter((part) => !isGame(part))
   const test = second === undefined ? null : TEST.exec(second)
   if (!first || !NUMBERS.test(first) || more.length || (second !== undefined && !test)) return null
-  return { numbers: numbersOf(first), test: test && { stage: STAGES.indexOf(test[1] ?? ''), numbers: numbersOf(test[2] ?? '0') } }
+  return { numbers: numbersOf(first), build: build.join('+'), test: test && { stage: STAGES.indexOf(test[1] ?? ''), numbers: numbersOf(test[2] ?? '0') } }
 }
 
 function readRange(text: string, minecraft: string): Range | null {
@@ -63,9 +64,10 @@ function readRange(text: string, minecraft: string): Range | null {
 
 function holds({ from, to }: Range, version: Version): boolean {
   const above = compare(version, from.version)
-  if (above < 0 || (above === 0 && !from.isIn)) return false
+  const isSame = ({ build }: Version) => build === version.build
+  if (above < 0 || (above === 0 && !(from.isIn && (!from.version.build || isSame(from.version))))) return false
   if (!to) return true
-  return compareNumbers(version.numbers, to.version.numbers) < 0 || (to.isIn && compare(version, to.version) === 0)
+  return compareNumbers(version.numbers, to.version.numbers) < 0 || (to.isIn && compare(version, to.version) === 0 && isSame(to.version))
 }
 
 export interface Asked {
