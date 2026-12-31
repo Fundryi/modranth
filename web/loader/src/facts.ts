@@ -26,6 +26,7 @@ export function readFacts(raw: unknown, win: Window): Facts {
     appVersion: text(input.appVersion, 'unknown'),
     os,
     preset: PRESETS.includes(input.preset) ? (input.preset as Preset) : 'no-ads',
+    badStarts: typeof input.badStarts === 'number' ? input.badStarts : 0,
   }
 }
 

@@ -53,6 +53,7 @@ export interface ModuleManifest {
   description: string
   default: 'on' | 'off'
   startsLive?: boolean
+  experimental?: boolean
   verifiedOn: string[]
   strategies: StrategyManifest[]
   options?: ModuleOption[]
@@ -142,6 +143,7 @@ export interface Facts {
   appVersion: string
   os: Os
   preset: Preset
+  badStarts: number
 }
 
 export interface IpcCall {

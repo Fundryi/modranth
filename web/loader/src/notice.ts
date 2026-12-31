@@ -12,8 +12,9 @@ const MAX_LINES = 3
 export interface NoticeContent {
   lines: string[]
   hint?: string
-  action?: { label: string; run(): void }
+  actions?: Array<{ label: string; style: 'normal' | 'quiet'; run(): void }>
   alwaysShow?: boolean
+  closed?(): void
 }
 
 interface Notice {
@@ -77,10 +78,11 @@ export function createNotice(win: Window, store: Store, appVersion: string, bund
           lines: visible.lines,
           ...(shown.hint ? { meta: shown.hint } : {}),
           link: { label: strings.open, run: openPanel, ...(visible.more > 0 ? { sentence: (open: HTMLElement) => strings.moreAndOpen.parts({ count: visible.more, open }) } : {}) },
-          actions: shown.action ? [{ ...shown.action, style: 'normal' }] : [],
+          actions: shown.actions ?? [],
           onClose() {
             card = null
             lines = []
+            content.closed?.()
             if (content.alwaysShow) return
             dismissed.notices = [...new Set([...dismissed.notices, ...content.lines])]
             store.set(KEY.noticeDismissed, JSON.stringify(dismissed))

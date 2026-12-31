@@ -40,7 +40,8 @@ export function createList(doc: Document, spec: ListSpec): List {
     const toggle = switchButton(doc, module.title, (on) => spec.toggle(module.id, on), true)
     const warn = glyph(doc, 'warn')
     warn.setAttribute('class', 'warn')
-    return { id: module.id, toggle, warn, element: row(module.id, spec.features[module.id]?.about.short ?? module.title, [toggle]) }
+    const label = module.experimental ? [el(doc, 'span', { class: 'quiet', attrs: { role: 'img', title: pageStrings.experimental, 'aria-label': pageStrings.experimental } }, [glyph(doc, 'flask')])] : []
+    return { id: module.id, toggle, warn, element: row(module.id, spec.features[module.id]?.about.short ?? module.title, [...label, toggle]) }
   })
   const groups = spec.groups.map((group) => {
     const own = group.features.flatMap((id) => features.find((f) => f.id === id) ?? [])

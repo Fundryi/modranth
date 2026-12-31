@@ -29,14 +29,15 @@ function read(told: unknown): Record<string, unknown> | null {
   }
 }
 
+export function tellHook(win: NativeWindow, text: unknown[]): void {
+  const webview = win.chrome?.webview
+  if (webview) webview.postMessage(text)
+  else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
+}
+
 export function openJobs(win: NativeWindow, facts: unknown): Jobs | null {
   if (typeof (facts as { program?: unknown } | null)?.program !== 'string') return null
-  const tell = (token: string, step: unknown) => {
-    const text = [JOB, token, step]
-    const webview = win.chrome?.webview
-    if (webview) webview.postMessage(text)
-    else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
-  }
+  const tell = (token: string, step: unknown) => tellHook(win, [JOB, token, step])
   return {
     start: tell,
     look: (token) =>

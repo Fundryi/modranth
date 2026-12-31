@@ -8,6 +8,7 @@ export interface PanelModule {
   id: string
   title: string
   on: boolean
+  experimental: boolean
   run: RunState
   options: PanelOption[]
   view: OptionsView | null

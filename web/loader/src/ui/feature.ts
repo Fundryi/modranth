@@ -7,7 +7,7 @@ import { el, icon } from './dom.ts'
 import { NEWEST_VERSION } from './general.ts'
 import { stoppedTrouble } from './overview.ts'
 import type { PanelActions, PanelModel, PanelModule, PanelOption } from './panel.ts'
-import { button, copier, lastWordsTogether, linkButton, pageStrings, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
+import { button, copier, glyph, lastWordsTogether, linkButton, pageStrings, pictureOf, setSwitch, setText, switchButton, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
 
 const strings = defineTexts('feature', {
   appChanged: 'This version of the Modrinth App changed something this feature needs',
@@ -30,6 +30,7 @@ const strings = defineTexts('feature', {
   loginNeeded: 'Needs your Modrinth account',
   loginNotNeeded: 'Not needed',
   options: 'Options',
+  experimentalText: 'This can still cause trouble. If the app does not start properly, Modranth turns it off again.',
 })
 
 const offTexts = {
@@ -128,6 +129,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
   return {
     element: el(doc, 'div', { class: 'inner', attrs: { 'data-feature': module.id } }, [
       el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, state]), toggle]),
+      ...(module.experimental ? [el(doc, 'section', {}, [el(doc, 'h3', { class: 'state' }, [glyph(doc, 'flask'), pageStrings.experimental]), el(doc, 'p', { class: 'quiet', text: lastWordsTogether(strings.experimentalText) })])] : []),
       card.element,
       unavailable,
       ...(drawn ? [show] : []),

@@ -3,8 +3,8 @@ import type { ModuleManifest, ModuleOption, Preset } from './api.ts'
 export const KEY = {
   mode: 'modranth:mode',
   approvedAppVersion: 'modranth:approvedAppVersion',
-  pendingStarts: 'modranth:pendingStarts',
   safeMode: 'modranth:safeMode',
+  turnedOff: 'modranth:turnedOff',
   runStockOnce: 'modranth:runStockOnce',
   anchors: 'modranth:anchors',
   noticeDismissed: 'modranth:noticeDismissed',
@@ -36,8 +36,8 @@ export interface AnchorCache {
 export interface Settings {
   mode: 'auto' | 'ask'
   approvedAppVersion: string | null
-  pendingStarts: number
   safeMode: boolean
+  turnedOff: string[]
   runStockOnce: boolean
   anchors: AnchorCache | null
   modules: Record<string, boolean>
@@ -150,10 +150,19 @@ function parseAnchorCache(raw: string | null): AnchorCache | null {
   }
 }
 
+export function turnOffExperimental(store: Store, settings: Settings, manifests: ModuleManifest[]): void {
+  const ids = manifests.filter((m) => m.experimental && settings.modules[m.id]).map((m) => m.id)
+  if (ids.length === 0) return
+  for (const id of ids) {
+    settings.modules[id] = false
+    store.set(moduleKey(id), 'off')
+  }
+  settings.turnedOff.push(...ids)
+  store.set(KEY.turnedOff, settings.turnedOff.join(' '))
+}
+
 export function readSettings(store: Store, manifests: ModuleManifest[], preset: Preset): Settings {
   const mode = store.get(KEY.mode)
-  const pending = store.get(KEY.pendingStarts)
-  const pendingNumber = pending !== null && /^\d{1,6}$/.test(pending) ? Number(pending) : 0
   const approved = store.get(KEY.approvedAppVersion)
   const modules: Record<string, boolean> = {}
   const options: Record<string, OptionValue> = {}
@@ -166,8 +175,8 @@ export function readSettings(store: Store, manifests: ModuleManifest[], preset: 
   return {
     mode: mode === 'ask' ? 'ask' : 'auto',
     approvedAppVersion: approved && approved.length > 0 ? approved : null,
-    pendingStarts: pendingNumber,
     safeMode: store.get(KEY.safeMode) === '1',
+    turnedOff: (store.get(KEY.turnedOff) ?? '').split(' ').filter((id) => modules[id] === false),
     runStockOnce: store.get(KEY.runStockOnce) === '1',
     anchors: parseAnchorCache(store.get(KEY.anchors)),
     modules,
