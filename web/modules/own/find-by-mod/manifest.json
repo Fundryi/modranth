@@ -9,7 +9,11 @@
   ],
   "appCommands": [
     "plugin:files|file_list",
+    "plugin:instance|instance_get_full_path",
     "plugin:instance|instance_get_install_candidates"
+  ],
+  "programJobs": [
+    "names"
   ],
   "strategies": [
     {
@@ -22,6 +26,7 @@
         { "kind": "provide", "key": "modrinth:appEvents", "fields": ["on"] },
         { "kind": "i18n", "id": "app.library.search.no-results.title" },
         { "kind": "ipc", "command": "plugin:files|file_list", "chunk": "files" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_full_path", "chunk": "queries" },
         { "kind": "ipc", "command": "plugin:instance|instance_get_install_candidates", "chunk": "queries" },
         { "kind": "text", "value": "libraryView", "chunk": "library-page" },
         { "kind": "text", "value": "visibleInstanceGroups", "chunk": "library-page" },

@@ -2,6 +2,7 @@ import type { KeyedPlace, ModuleCode, StrategyHooks } from '../../../loader/src/
 import { message } from '../../../loader/src/message.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { isComputed, renew, type Computed } from '../../shared/computed.ts'
+import { canListNames, listNames } from '../../shared/file-names.ts'
 import { BOX } from '../../shared/icons.ts'
 import { tallerCards } from './heights.ts'
 import { byKey, findMods, modOf, plain, projectOf, rank, type Found, type Hit, type Mod, type Project, type Shown } from './mods.ts'
@@ -9,6 +10,7 @@ import { strings } from './strings.ts'
 
 interface Instance {
   id: string
+  path: string
   name: string
   game_version: string
   last_played?: string | null
@@ -51,6 +53,8 @@ const HITS = 20
 const PAGE = 'section[data-library-page-background]'
 const CARD = '[data-library-instance-card]'
 const SHORTEST = 3
+const NOTE_MS = 400
+const SLICE_MS = 8
 const ASK_MS = 500
 const READ_MS = 1000
 const READ_NAMED_MS = 2500
@@ -101,7 +105,6 @@ const content: StrategyHooks = {
     let found = new Map<string, Found>()
     let progress: { done: number; all: number } | null = null
     let run = 0
-    let isEverywhere = false
     let stopTimer = () => {}
     let path = api.route().path
     let drag: { activeInstanceGroupDrag?: unknown } | undefined
@@ -154,7 +157,7 @@ const content: StrategyHooks = {
           await findInstalled(old)
           show()
         }
-        if (searched.has(text)) return void look(false)
+        if (searched.has(text)) return
         report.searches++
         const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
         const fitting = hits.map(projectOf).filter(({ words, slug }) => rank(words, slug, text) >= 0)
@@ -162,26 +165,56 @@ const content: StrategyHooks = {
         for (const project of fitting) projects.set(project.id, project)
         searched.add(text)
         show()
-        void look(false)
       } catch (e) {
         report.lastError = message(e)
         api.loadFailed('names of mods', e)
       }
     }
 
-    const read = async ({ id, game_version }: Instance) => {
+    const open = ({ id }: Instance): Content => {
       reading.add(id)
       report.reads++
       const old = contents.get(id)
       const next: Content = { mods: old?.mods ?? [], keyed: old?.keyed ?? new Map(), at: Date.now(), stale: false, failed: false }
       contents.set(id, next)
+      return next
+    }
+    const fill = (next: Content, files: string[], game: string) => {
+      next.mods = files.flatMap((name) => modOf(name, game) ?? [])
+      next.keyed = byKey(next.mods)
+    }
+    const pause = () => new Promise<void>((resolve) => void api.after(0, resolve))
+    const readAll = async (instances: Instance[]): Promise<boolean> => {
+      const opened = instances.map((instance) => ({ instance, next: open(instance) }))
+      try {
+        const names = await listNames(api, instances, FOLDERS)
+        let since = performance.now()
+        for (const { instance, next } of opened) {
+          const found = names.get(instance.id)
+          next.failed = !found || found.failed
+          fill(next, [...(found?.files ?? []), ...(found?.links ?? [])], instance.game_version)
+          if (performance.now() - since < SLICE_MS) continue
+          await pause()
+          since = performance.now()
+        }
+        return true
+      } catch (e) {
+        report.lastError = message(e)
+        for (const { instance, next } of opened) if (contents.get(instance.id) === next) contents.delete(instance.id)
+        return false
+      } finally {
+        for (const { instance } of opened) reading.delete(instance.id)
+      }
+    }
+    const read = async (instance: Instance) => {
+      const { id, game_version } = instance
+      const next = open(instance)
       try {
         const list = (path: string) => api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: id, path })
         const folders = (await list('')).filter(({ name, type }) => type !== 'file' && FOLDERS.includes(name))
         const lists = await Promise.allSettled(folders.map(({ name }) => list(name)))
         next.failed = lists.some(({ status }) => status === 'rejected')
-        next.mods = lists.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])).flatMap(({ name, type }) => (type === 'directory' ? [] : (modOf(name, game_version) ?? [])))
-        next.keyed = byKey(next.mods)
+        fill(next, lists.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])).flatMap(({ name, type }) => (type === 'directory' ? [] : [name])), game_version)
       } catch (e) {
         next.failed = true
         report.lastError = message(e)
@@ -189,33 +222,53 @@ const content: StrategyHooks = {
         reading.delete(id)
       }
     }
-    const unread = (): Instance[] => {
+    const unread = (rest = READ_AGAIN_MS): Instance[] => {
       const now = Date.now()
       return (view?.tabInstances.value ?? []).filter(({ id }) => {
         const known = contents.get(id)
-        return !reading.has(id) && (!known || ((known.stale || known.failed) && now - known.at > READ_AGAIN_MS))
+        return !reading.has(id) && (!known || (known.stale && now - known.at >= rest) || (known.failed && now - known.at > READ_AGAIN_MS))
       })
     }
-    const look = async (everywhere: boolean) => {
+    const look = async (rest?: number) => {
       const text = asked()
-      if (!view || !text || isOnlyName(text, view.tabInstances.value) || (!everywhere && isEverywhere)) return
-      const waiting = unread().filter(({ id }) => everywhere || found.has(id)).sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
+      if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
+      const waiting = unread(rest)
+      if (!waiting.length) return reading.size ? undefined : finish()
+      if (!canListNames(api)) return lookSlowly(waiting)
+      const at = performance.now()
+      const all = waiting.length
+      const stopNote = api.after(NOTE_MS, () => {
+        progress = { done: 0, all }
+        note.refresh()
+      })
+      const isRead = await readAll(waiting)
+      stopNote()
+      progress = null
+      if (!isRead) return plan()
+      const failed = waiting.filter(({ id }) => contents.get(id)?.failed)
+      if (failed.length) {
+        for (const { id } of failed) contents.delete(id)
+        return lookSlowly(failed)
+      }
+      report.lastRead = { instances: all, ms: Math.round(performance.now() - at) }
+      finish()
+    }
+    const lookSlowly = async (instances: Instance[]) => {
+      const waiting = instances.sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
       const take = () => waiting.splice(Math.max(0, waiting.findIndex(({ id }) => found.has(id))), 1)[0]
-      if (!waiting.length) return everywhere ? finish() : undefined
       const mine = ++run
       const at = performance.now()
       const all = waiting.length
       let shownAt = at
       let done = 0
-      isEverywhere = everywhere
-      if (everywhere) progress = { done, all }
+      progress = { done, all }
       note.refresh()
       const work = async () => {
         for (let next = take(); next && mine === run; next = take()) {
           await read(next)
           done++
           if (mine !== run) return query ? show() : undefined
-          if (everywhere) progress = { done, all }
+          progress = { done, all }
           if (performance.now() - shownAt < SHOW_EVERY_MS) continue
           shownAt = performance.now()
           show()
@@ -223,19 +276,18 @@ const content: StrategyHooks = {
       }
       await Promise.all(Array.from({ length: AT_ONCE }, work))
       if (mine !== run) return
-      if (!everywhere) return show()
       report.lastRead = { instances: all, ms: Math.round(performance.now() - at) }
       finish()
     }
     const finish = () => {
-      isEverywhere = false
       progress = null
       show()
       if (view?.tabInstances.value.some(({ id }) => contents.get(id)?.stale)) plan(READ_AGAIN_MS)
     }
-    const plan = (ms: number) => {
+    const plan = (atLeast = 0) => {
+      const slowly = startsName(query, view?.tabInstances.value ?? []) ? READ_NAMED_MS : READ_MS
       stopTimer()
-      stopTimer = api.after(ms, () => void look(true))
+      stopTimer = api.after(Math.max(atLeast, canListNames(api) ? 0 : slowly), () => void look())
     }
     const changedQuery = () => {
       const next = asked()
@@ -243,14 +295,16 @@ const content: StrategyHooks = {
       query = next
       run++
       progress = null
-      isEverywhere = false
       stopTimer()
       stopAsking()
       const instances = view?.tabInstances.value ?? []
       if (query && !isOnlyName(query, instances)) {
-        const all = unread().length
-        if (all && !instances.some(({ id, name }) => found.has(id) || name.toLowerCase().includes(query))) progress = { done: 0, all }
-        plan(startsName(query, instances) ? READ_NAMED_MS : READ_MS)
+        if (canListNames(api)) void look(0)
+        else {
+          const all = unread().length
+          if (all && !instances.some(({ id, name }) => found.has(id) || name.toLowerCase().includes(query))) progress = { done: 0, all }
+          plan()
+        }
         stopAsking = api.after(ASK_MS, () => void ask())
       }
       cards.refresh()
@@ -332,7 +386,7 @@ const content: StrategyHooks = {
       },
     })
     api.markHidden(() => {
-      if (!progress || !page) return []
+      if (!(progress || (query && reading.size)) || !page) return []
       const nothing = api.t('app.library.search.no-results.title')
       return [...page.querySelectorAll(':scope>div>div.text-base.text-primary')].filter((line) => line.textContent?.trim() === nothing)
     }, 'find-by-mod')
@@ -355,7 +409,7 @@ const content: StrategyHooks = {
       const known = contents.get(instance_id)
       if (known) known.stale = true
       if (!query || progress) return
-      const wait = Math.max(READ_MS, (known?.at ?? 0) + READ_AGAIN_MS + 1 - Date.now())
+      const wait = Math.max(0, (known?.at ?? 0) + READ_AGAIN_MS + 1 - Date.now())
       plan(wait)
       stopAsking()
       stopAsking = api.after(wait, () => void ask())
