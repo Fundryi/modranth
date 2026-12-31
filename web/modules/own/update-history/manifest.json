@@ -4,8 +4,12 @@
   "description": "Remembers the versions of before an update and brings them back.",
   "default": "on",
   "startsLive": true,
-  "verifiedOn": ["0.25.1"],
-  "appCommands": ["plugin:process|process_get_by_instance_id"],
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:process|process_get_by_instance_id"
+  ],
   "strategies": [
     {
       "id": "content",
@@ -40,6 +44,18 @@
           "kind": "text",
           "value": "installVersion",
           "chunk": "managed-content"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
         }
       ]
     }

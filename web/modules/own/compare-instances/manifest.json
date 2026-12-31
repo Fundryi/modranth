@@ -43,6 +43,18 @@
           "kind": "text",
           "value": "contentManagerContext",
           "chunk": "managed-content"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
         }
       ]
     }

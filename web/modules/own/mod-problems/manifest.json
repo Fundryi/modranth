@@ -4,9 +4,17 @@
   "description": "Finds missing, turned off, double and conflicting mods, mods for another loader and shaders without a shader mod before the game starts.",
   "default": "on",
   "startsLive": true,
-  "verifiedOn": ["0.25.1"],
-  "appCommands": ["plugin:instance|instance_install_project_with_dependencies", "plugin:instance|instance_get_full_path", "plugin:process|process_get_by_instance_id"],
-  "programJobs": ["mods"],
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_install_project_with_dependencies",
+    "plugin:instance|instance_get_full_path",
+    "plugin:process|process_get_by_instance_id"
+  ],
+  "programJobs": [
+    "mods"
+  ],
   "strategies": [
     {
       "id": "content",
@@ -62,6 +70,18 @@
           "kind": "provide",
           "key": "modrinth:appEvents",
           "fields": ["on"]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
         }
       ]
     }

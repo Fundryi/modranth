@@ -147,6 +147,13 @@
         {
           "kind": "ipc",
           "command": "plugin:metadata|metadata_get_loader_versions"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
         }
       ]
     }

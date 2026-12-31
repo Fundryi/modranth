@@ -20,7 +20,7 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": false,
+      "usesIpc": true,
       "usesInternals": true,
       "stylesheet": "pack-order.css",
       "anchors": [
@@ -102,6 +102,11 @@
         {
           "kind": "ipc",
           "command": "plugin:files|file_delete",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_rename",
           "chunk": "files"
         }
       ]
