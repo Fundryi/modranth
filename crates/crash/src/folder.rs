@@ -19,6 +19,7 @@ const PIECE: usize = 64 * 1024;
 const MOST: u64 = 1024 * 1024 * 1024;
 const LAUNCHER: &str = "launcher_log.txt";
 const LATEST: &str = "latest.log";
+const BEGAN: &str = "# Minecraft launcher log started at ";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -34,6 +35,8 @@ struct Question {
 #[derive(Debug, Serialize)]
 struct Answer {
     at: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    began: Option<String>,
     ended: bool,
     report: bool,
     #[serde(flatten)]
@@ -63,6 +66,7 @@ fn look(question: Question) -> Option<Answer> {
             if at <= question.since {
                 return Some(Answer {
                     at,
+                    began: None,
                     ended: true,
                     report: false,
                     found: Diagnosis::default(),
@@ -74,6 +78,10 @@ fn look(question: Question) -> Option<Answer> {
     let ended = files
         .iter()
         .all(|one| one.file.kind != Kind::Launcher || one.file.text.contains(EXIT));
+    let began = files.iter().find_map(|one| {
+        let first = one.file.text.lines().next()?;
+        Some(first.strip_prefix(BEGAN)?.trim().to_owned())
+    });
     let (files, omitted): (Vec<LogFile>, Vec<_>) =
         files.into_iter().map(|one| (one.file, one.omitted)).unzip();
     let evidence = Evidence {
@@ -83,8 +91,9 @@ fn look(question: Question) -> Option<Answer> {
         mod_files: mod_files::read(&folder),
     };
     let mut found = explain(&evidence);
+    let of_this_run = files_of_run(&evidence);
     for proof in found.causes.iter_mut().flat_map(|cause| &mut cause.proof) {
-        in_the_game_log(proof, &evidence.files);
+        in_the_game_log(proof, &of_this_run);
         let at = evidence
             .files
             .iter()
@@ -95,11 +104,12 @@ fn look(question: Question) -> Option<Answer> {
             proof.line += lines;
         }
     }
-    let report = files_of_run(&evidence)
+    let report = of_this_run
         .iter()
         .any(|file| matches!(file.kind, Kind::Crash | Kind::Java));
     Some(Answer {
         at,
+        began,
         ended,
         report,
         found,
@@ -196,7 +206,7 @@ fn ends_of(mut from: impl Read) -> Option<(String, Option<(usize, usize)>)> {
     Some((text, start.map(|start| (start, omitted))))
 }
 
-fn in_the_game_log(proof: &mut Proof, files: &[LogFile]) {
+fn in_the_game_log(proof: &mut Proof, files: &[&LogFile]) {
     if proof.file != LAUNCHER {
         return;
     }
