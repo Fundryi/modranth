@@ -8,8 +8,14 @@
     "0.25.1"
   ],
   "appCommands": [
+    "plugin:files|file_read",
     "plugin:instance|instance_get_content_items",
-    "plugin:instance|instance_install_project_with_dependencies"
+    "plugin:instance|instance_get_global_synced_options",
+    "plugin:instance|instance_get_linked_modpack_content",
+    "plugin:instance|instance_get_local_game_options_config",
+    "plugin:instance|instance_install_project_with_dependencies",
+    "plugin:instance|instance_remove_project",
+    "plugin:instance|instance_save_local_game_option_changes"
   ],
   "strategies": [
     {
@@ -20,8 +26,37 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_content_items"
+        },
+        {
+          "kind": "text",
+          "value": "instance_install_project_with_dependencies"
+        },
+        {
+          "kind": "text",
+          "value": "instance_remove_project"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
         }
-      ]
+      ],
+      "stylesheet": "make-faster.css"
     }
   ]
 }

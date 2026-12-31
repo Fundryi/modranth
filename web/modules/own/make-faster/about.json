@@ -2,7 +2,7 @@
   "short": "Make it faster",
   "what": "Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the heaviest video settings of Minecraft. One click takes all of it back.",
   "where": "Above the mod list of an instance, behind the button “Make it faster”",
-  "network": "The speed mods and their versions, from Modrinth, when you open the window.",
+  "network": "The speed mods, their versions and what your mods need, from Modrinth, when you open the window.",
   "login": false,
-  "words": "speed fps performance lag faster optimize sodium lithium boost"
+  "words": "speed fps performance lag faster optimize sodium lithium embeddium ferritecore modernfix render distance boost"
 }

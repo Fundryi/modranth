@@ -137,6 +137,7 @@ import worldBackupsAbout from '../../modules/own/world-backups/about.json'
 import makeFasterCode from '../../modules/own/make-faster/index.ts'
 import makeFasterManifest from '../../modules/own/make-faster/manifest.json'
 import makeFasterAbout from '../../modules/own/make-faster/about.json'
+import makeFasterCss from '../../modules/own/make-faster/make-faster.css'
 import packContentCode from '../../modules/own/pack-content/index.ts'
 import packContentManifest from '../../modules/own/pack-content/manifest.json'
 import packContentAbout from '../../modules/own/pack-content/about.json'
@@ -245,7 +246,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: {} },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: {} },
-  { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: {} },
+  { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
   { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: { 'pack-content.css': packContentCss } },
   { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: {} },
   { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: {} },
