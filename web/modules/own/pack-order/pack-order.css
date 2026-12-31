@@ -21,6 +21,7 @@
 .modranth-order-grip{display:inline-flex;flex:none;align-items:center;justify-content:center;width:1.25rem;height:2rem;margin:0 -.125rem;padding:0;border:0;border-radius:.375rem;background:transparent;color:var(--color-secondary);cursor:inherit;touch-action:none}
 .modranth-order-grip:focus-visible{color:var(--color-contrast)}
 .modranth-order-base>*{opacity:.6}
+.modranth-order-last:empty{display:none}
 .modranth-order-last{flex:none;font-size:.875rem;color:var(--color-secondary)}
 .modranth-order-problem{color:var(--color-orange)}
 [data-modranth-island=pack-order-notice]{position:relative}

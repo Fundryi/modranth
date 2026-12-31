@@ -4,8 +4,10 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { CROSS } from '../../shared/icons.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
+import { checker } from './check.ts'
 import { LeftCopy, type Files } from './files.ts'
-import { arrange, isPack, isUnclear, packName, readPackList, writePackList, type PackList } from './options.ts'
+import { knowsSecondList, type Fit } from './formats.ts'
+import { arrange, isPack, isUnclear, markForeign, packName, readForeign, readPackList, spellPack, writePackList, type PackList } from './options.ts'
 import { moveTo, sortable } from './sort.ts'
 import { strings } from './strings.ts'
 
@@ -14,6 +16,8 @@ export interface Pack {
   title: string
   icon?: string | null
   shared: boolean
+  size: number
+  version: string | null
 }
 
 interface Spec {
@@ -33,6 +37,9 @@ const GRIP: Shape[] = [5, 12, 19].flatMap((cy) => [9, 15].map((cx): Shape => ['c
 export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, saved, failed, closed }: Spec): { draw(): void; close(): void } {
   const known = new Map(packs.map((pack) => [pack.file, pack]))
   const added = new Set<string>()
+  const fits = new Map<string, Fit | null>()
+  let foreign = new Set<string>()
+  const check = checker(api, files, packs, gameVersion)
   let shown: PackList | null = null
   let saving = false
   let problem = ''
@@ -69,7 +76,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     save.hidden = !shown
     save.disabled = saving || !!reason
     cancel.textContent = shown ? words.cancel : words.close
-    say(shown ? reason || problem || (added.size ? strings.oldPacks : strings.nextStart) : '')
+    say(shown ? reason || problem || ([...added].some((file) => fits.get(file) === null) ? strings.secondStart : strings.nextStart) : '')
     note.classList.toggle('modranth-order-problem', !!problem && !reason)
     used.style.setProperty('--modranth-places', `${String(used.children.length).length}ch`)
     heading.textContent = strings.unused({ count: unused.children.length })
@@ -90,9 +97,31 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
   const picture = (file: string) => entryIcon(known.get(file)?.icon)
   const name = (file: string) => el(document, 'span', { class: 'grow modranth-strong modranth-cut', text: titleOf(file), attrs: { title: titleOf(file) } })
 
+  const mark = (file: string) => {
+    const fit = fits.get(file)
+    const text = fit === 'fits' ? '' : fit ? strings[fit] : fit === null && added.has(file) ? strings.unchecked : foreign.has(file) ? strings.other : ''
+    for (const note of scroller.querySelectorAll<HTMLElement>('[data-fit]')) if (note.dataset.fit === file) note.textContent = text
+  }
+  const judge = async (file: string) => {
+    const pack = known.get(file)
+    if (!pack || fits.has(file)) return
+    fits.set(file, await check(pack))
+    mark(file)
+    if (added.has(file)) draw()
+  }
+  const seen = new IntersectionObserver((rows) => {
+    for (const { isIntersecting, target } of rows) {
+      if (!isIntersecting || !(target instanceof HTMLElement)) continue
+      seen.unobserve(target)
+      void judge(target.dataset.pack ?? target.dataset.unused ?? '')
+    }
+  })
+  const fitNote = (file: string) => el(document, 'span', { class: 'modranth-order-last', attrs: { 'data-fit': file } })
+
   const usedRow = (file: string): HTMLElement => {
     const grip = el(document, 'button', { class: 'modranth-order-grip', attrs: { type: 'button', 'aria-label': strings.move({ pack: titleOf(file) }) } }, [icon(document, 20, GRIP)])
-    const row = el(document, 'li', { class: 'modranth-entry', attrs: { 'data-pack': file } }, [grip, el(document, 'span', { class: 'modranth-order-number' }), picture(file), name(file)])
+    const row = el(document, 'li', { class: 'modranth-entry', attrs: { 'data-pack': file } }, [grip, el(document, 'span', { class: 'modranth-order-number' }), picture(file), name(file), fitNote(file)])
+    seen.observe(row)
     grip.addEventListener('keydown', (event) => {
       const by = { ArrowUp: (at: number) => at - 1, ArrowDown: (at: number) => at + 1, Home: () => 0, End: (_: number, count: number) => count - 1 }[event.key]
       if (!by) return
@@ -105,6 +134,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
         row.remove()
         const back = unusedRow(file)
         unused.prepend(back)
+        mark(file)
         edited()
         back.querySelector('button')?.focus()
       }
@@ -119,12 +149,15 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
       row.remove()
       const mine = usedRow(file)
       used.prepend(mine)
+      mark(file)
+      void judge(file)
       edited()
       spoken.textContent = strings.moved({ pack: titleOf(file), place: 1, count: rows().length })
       ;(next?.querySelector('button') ?? mine.querySelector('button'))?.focus({ preventScroll: true })
     }, 'small')
     use.setAttribute('aria-label', strings.usePack({ pack: titleOf(file) }))
-    const row = el(document, 'li', { class: 'modranth-entry', attrs: { 'data-unused': file } }, [picture(file), name(file), use])
+    const row = el(document, 'li', { class: 'modranth-entry', attrs: { 'data-unused': file } }, [picture(file), name(file), fitNote(file), use])
+    seen.observe(row)
     return row
   }
   const tell = (text: string) => {
@@ -148,6 +181,8 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     used.replaceChildren(...on.map(usedRow), base)
     unused.replaceChildren(...[...known.keys()].filter((one) => !on.includes(one)).map(unusedRow))
     scroller.replaceChildren(used, rest)
+    foreign = new Set(readForeign(file).filter((one) => on.includes(one)))
+    for (const one of [...foreign, ...fits.keys()]) mark(one)
     draw()
   }
   const start = () =>
@@ -162,6 +197,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     problem = ''
     draw()
     try {
+      if (knowsSecondList(gameVersion)) await Promise.all([...added].map(judge))
       const now = await files.read(OPTIONS)
       const list = now === null ? null : readPackList(now)
       if (now === null || !list || list.entries.join('\n') !== shown.entries.join('\n')) {
@@ -169,7 +205,10 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
         if (shown) problem = strings.changed
       } else if (!whyNot()) {
         const next = arrange(list.entries, order(), gameVersion)
-        if (next.join('\n') !== list.entries.join('\n')) await files.replace(OPTIONS, now, writePackList(now, list, next))
+        const sorted = next.join('\n') === list.entries.join('\n') ? now : writePackList(now, list, next)
+        const wanted = new Map([...added].map((file) => [spellPack(file, gameVersion), fits.get(file) !== 'fits']))
+        const after = knowsSecondList(gameVersion) ? markForeign(sorted, wanted) : sorted
+        if (after !== now) await files.replace(OPTIONS, now, after)
         saved()
         return app.close()
       }
@@ -182,7 +221,13 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
     draw()
   }
 
-  const app = openWindow(api, { title: strings.tool, onClose: closed })
+  const app = openWindow(api, {
+    title: strings.tool,
+    onClose() {
+      seen.disconnect()
+      closed()
+    },
+  })
   app.body.classList.add('modranth-order-body')
   app.body.append(head, scroller)
   app.footer.append(note, cancel, save)

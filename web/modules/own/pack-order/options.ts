@@ -5,6 +5,8 @@ export interface PackList {
   guessed: boolean
 }
 
+const FIRST = 'resourcePacks'
+const SECOND = 'incompatibleResourcePacks'
 const BASE = 'vanilla'
 const FOLDER = 'file/'
 const WITHOUT_LIST = /^(?:[a-z]|1\.[0-6](?!\d)|1[0-3]w)/i
@@ -32,19 +34,41 @@ function decode(raw: string): { text: string; guessed: boolean } {
   }
 }
 
-export function readPackList(file: string): PackList | null {
+function readList(file: string, key: string): PackList | null {
   if (/^(?:\xff\xfe|\xfe\xff)/.test(file)) throw new Error('options.txt has an encoding that is not known')
-  const found = [...file.matchAll(/(^|\n)resourcePacks:([^\r\n]*)/g)].at(-1)
+  const found = [...file.matchAll(new RegExp(`(^|\\n)${key}:([^\\r\\n]*)`, 'g'))].at(-1)
   if (!found) return null
   const raw = found[2] ?? ''
   const end = found.index + found[0].length
   const { text, guessed } = decode(raw)
   const entries: unknown = JSON.parse(text)
-  if (!Array.isArray(entries) || !entries.every((entry) => typeof entry === 'string')) throw new Error('resourcePacks is not a list')
+  if (!Array.isArray(entries) || !entries.every((entry) => typeof entry === 'string')) throw new Error(`${key} is not a list`)
   return { entries, start: end - raw.length, end, guessed }
 }
 
-export const writePackList = (file: string, { start, end }: PackList, entries: string[]): string => file.slice(0, start) + escapeRest(JSON.stringify(entries)) + file.slice(end)
+export const readPackList = (file: string): PackList | null => readList(file, FIRST)
+
+export const readForeign = (file: string): string[] => (readList(file, SECOND)?.entries ?? []).map(packName)
+
+const written = (entries: string[]) => escapeRest(JSON.stringify(entries))
+
+export const writePackList = (file: string, { start, end }: PackList, entries: string[]): string => file.slice(0, start) + written(entries) + file.slice(end)
+
+export function markForeign(file: string, wanted: ReadonlyMap<string, boolean>): string {
+  const list = readList(file, SECOND)
+  const entries = list?.entries ?? []
+  const more = [...wanted].flatMap(([entry, isForeign]) => (isForeign && !entries.includes(entry) ? [entry] : []))
+  if (!list) {
+    const first = readPackList(file)
+    if (!more.length || !first) return file
+    return `${file.slice(0, first.end)}${/\r?\n/.exec(file)?.[0] ?? '\n'}${SECOND}:${written(more)}${file.slice(first.end)}`
+  }
+  const isWrong = (entry: string) => wanted.get(entry) === false
+  if (!list.guessed && entries.some(isWrong)) return writePackList(file, list, [...entries.filter((entry) => !isWrong(entry)), ...more])
+  if (!more.length) return file
+  const at = file.lastIndexOf(']', list.end - 1)
+  return `${file.slice(0, at)}${entries.length ? ',' : ''}${written(more).slice(1, -1)}${file.slice(at)}`
+}
 
 export const packName = (entry: string): string => (entry.startsWith(FOLDER) ? entry.slice(FOLDER.length) : entry)
 
@@ -52,13 +76,15 @@ export const isPack = (entry: string): boolean => entry.startsWith(FOLDER)
 
 export const isUnclear = ({ entries, guessed }: PackList, known: ReadonlySet<string>): boolean => guessed && entries.some((entry) => isForeign(entry) && !known.has(packName(entry)))
 
+export const spellPack = (name: string, gameVersion: string): string => (WITHOUT_FOLDER.test(gameVersion) ? name : FOLDER + name)
+
 export function arrange(entries: readonly string[], strongestFirst: readonly string[], gameVersion: string): string[] {
   const wanted = [...strongestFirst].reverse()
   const mine = new Set(wanted)
   const spelled = new Map<string, string>()
   for (const entry of entries) if (mine.has(packName(entry)) && !spelled.has(packName(entry))) spelled.set(packName(entry), entry)
   const before = wanted.filter((name) => spelled.has(name))
-  const spell = (name: string) => spelled.get(name) ?? (WITHOUT_FOLDER.test(gameVersion) ? name : FOLDER + name)
+  const spell = (name: string) => spelled.get(name) ?? spellPack(name, gameVersion)
 
   let next = 0
   const result = entries.flatMap((entry) => {

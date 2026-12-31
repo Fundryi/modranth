@@ -15,6 +15,7 @@ export class LeftCopy extends Error {
 }
 
 export interface Files {
+  bytes(path: string): Promise<Uint8Array>
   read(path: string): Promise<string | null>
   names(folder: string): Promise<Set<string>>
   replace(path: string, before: string | null, after: string): Promise<void>
@@ -23,8 +24,9 @@ export interface Files {
 export function filesOf(api: ReadyApi, instanceId: string): Files {
   const names = async (path: string) => new Set((await api.appCommand<Array<{ name: string }>>('plugin:files|file_list', { instanceId, path })).map((entry) => entry.name))
   const remove = (path: string) => api.appCommand<void>('plugin:files|file_delete', { instanceId, path, recursive: false })
+  const bytesOf = async (path: string) => Uint8Array.from(await api.appCommand<number[]>('plugin:files|file_read', { instanceId, path }))
   const load = async (path: string) => {
-    const bytes = Uint8Array.from(await api.appCommand<number[]>('plugin:files|file_read', { instanceId, path }))
+    const bytes = await bytesOf(path)
     if (bytes.length > LONGEST) throw new Error(`${path} is too large`)
     return toBinary(bytes)
   }
@@ -38,6 +40,7 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
     if ((await load(path)) !== text) throw new Error(`${path} reads back differently`)
   }
   return {
+    bytes: bytesOf,
     names,
     async read(path) {
       try {

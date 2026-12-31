@@ -22,7 +22,7 @@ interface InstancePage {
 }
 
 type Manager = ContentManager & { types?: { value: string[] } }
-type Named = Item & { embedded_metadata?: { name?: string | null; icon_url?: string | null; icon_path?: string | null } | null }
+type Named = Item & { size?: number; embedded_metadata?: { name?: string | null; icon_url?: string | null; icon_path?: string | null } | null }
 
 interface Shader {
   key: string
@@ -49,6 +49,8 @@ const toPack = (item: Named): Pack => ({
   title: item.project?.title ?? item.embedded_metadata?.name ?? diskName(item).replace(/\.zip$/i, ''),
   icon: iconUrl(item.project ? item.project.icon_url : (item.embedded_metadata?.icon_url ?? item.embedded_metadata?.icon_path)),
   shared: !!item.synced_pack,
+  size: item.size ?? Infinity,
+  version: item.version?.id ?? null,
 })
 
 const packsOf = (items: readonly Item[], folder: string): Pack[] => {

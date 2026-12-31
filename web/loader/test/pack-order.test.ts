@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrange, fromBinary, hasPackList, isUnclear, readPackList, toBinary, writePackList } from '../../modules/own/pack-order/options.ts'
+import { fitByVersions, fitOf, gameFormat, knowsSecondList, readMeta } from '../../modules/own/pack-order/formats.ts'
+import { arrange, fromBinary, hasPackList, isUnclear, markForeign, readPackList, toBinary, writePackList } from '../../modules/own/pack-order/options.ts'
 import { readShader, writeShader } from '../../modules/own/pack-order/shader.ts'
 
 const utf8 = (text: string) => toBinary(new TextEncoder().encode(text))
@@ -62,4 +63,68 @@ test('the shader of OptiFine', () => {
   assert.equal(readShader(file.replace('BSL.zip', 'OFF'), OPTIFINE), null)
   assert.throws(() => readShader(file.replace('BSL.zip', '(internal)'), OPTIFINE))
   assert.equal(writeShader(file, OPTIFINE, null), 'antialiasingLevel=0\nshaderPack=OFF\nshadowMap=1.0\n')
+})
+
+test('the list of packs for another Minecraft keeps every other byte', () => {
+  const file = `version:1\r\nresourcePacks:["vanilla","file/a.zip"]\r\nincompatibleResourcePacks:["file/${utf8('Größe')}.zip", "file/it\\u0027s.zip"]\r\nlastServer:\xa7`
+  const more = markForeign(file, new Map([['file/§n.zip', true], ['file/fits.zip', false], ['file/Größe.zip', true]]))
+  assert.equal(more, file.replace('0027s.zip"]', '0027s.zip","file/\\u00a7n.zip"]'))
+  assert.equal(markForeign(file, new Map([['file/fits.zip', false]])), file)
+  assert.equal(markForeign('incompatibleResourcePacks:["file/old.zip","file/fits.zip"]\nx:1', new Map([['file/fits.zip', false]])), 'incompatibleResourcePacks:["file/old.zip"]\nx:1')
+  assert.equal(markForeign('incompatibleResourcePacks:[]\n', new Map([['a.zip', true]])), 'incompatibleResourcePacks:["a.zip"]\n')
+  assert.throws(() => markForeign('incompatibleResourcePacks:[oops\n', new Map([['a.zip', true]])))
+})
+
+test('a missing second line is only added when there is something to say', () => {
+  const file = 'version:1\r\nresourcePacks:["file/a.zip"]\r\nlastServer:\r\n'
+  assert.equal(markForeign(file, new Map([['file/a.zip', false]])), file)
+  assert.equal(markForeign(file, new Map([['file/a.zip', true]])), 'version:1\r\nresourcePacks:["file/a.zip"]\r\nincompatibleResourcePacks:["file/a.zip"]\r\nlastServer:\r\n')
+  assert.deepEqual(['1.7.10', '1.8', '1.8.7', '1.8.8', '1.8.9', '1.12.2', '26.4.1', '15w40a'].map(knowsSecondList), [false, false, false, true, true, true, true, true])
+})
+
+test('what a pack is made for, judged as Minecraft does', () => {
+  const fit = (version: string, pack: Record<string, unknown>) => fitOf({ pack }, gameFormat(version)!)
+  assert.equal(fit('1.20.1', { pack_format: 15 }), 'fits')
+  assert.equal(fit('1.20.1', { pack_format: 9, supported_formats: [9, 34] }), 'older')
+  assert.equal(fit('1.21.1', { pack_format: 15, supported_formats: { min_inclusive: 15, max_inclusive: 46 } }), 'fits')
+  assert.equal(fit('1.21.1', { pack_format: 34, supported_formats: [18, 22] }), 'fits')
+  assert.equal(fit('1.21.1', { pack_format: 46 }), 'newer')
+  assert.equal(fit('26.4.1', { pack_format: 34 }), 'older')
+  assert.equal(fit('26.4.1', { min_format: 84, max_format: 999 }), 'fits')
+  assert.equal(fit('26.4.1', { min_format: [104, 1], max_format: 105 }), 'newer')
+  assert.equal(fit('26.3', { min_format: 84, max_format: [97, 0] }), 'older')
+  assert.equal(fit('26.3', { min_format: 84, max_format: 97 }), 'fits')
+  assert.equal(fit('26.4.1', { pack_format: 15, supported_formats: [15, 999], min_format: 15, max_format: 999 }), 'fits')
+  assert.equal(fit('26.4.1', { pack_format: 15, supported_formats: [15, 999] }), 'other')
+  assert.equal(fit('26.3', { min_format: 84, max_format: 97.1 }), 'fits')
+  assert.equal(fit('26.4.1', { pack_format: 15, supported_formats: [15, 18, 22] }), 'other')
+  assert.equal(fit('26.4.1', { min_format: 84 }), 'other')
+  assert.deepEqual([gameFormat('1.21.10'), gameFormat('26.3')?.minor, gameFormat('26.5'), gameFormat('26.5-snapshot-1')], [{ major: 69, minor: 0 }, 1, null, null])
+  const order = ['26.5', '26.4', '26.3', '1.21']
+  assert.deepEqual([['26.4', '26.5'], ['26.3', '1.21'], ['26.5'], ['26.5', '1.21'], []].map((listed) => fitByVersions(listed, '26.4', order)), ['fits', 'older', 'newer', null, null])
+})
+
+test('pack.mcmeta is read from a zip without the rest of it', async () => {
+  const text = new TextEncoder().encode('{"pack":{"pack_format":34,"description":"two\nlines"}}')
+  const name = new TextEncoder().encode('pack.mcmeta')
+  const header = (signature: number, length: number, fields: Array<[at: number, value: number, wide?: boolean]>) => {
+    const view = new DataView(new ArrayBuffer(length))
+    view.setUint32(0, signature, true)
+    for (const [at, value, wide] of fields) wide ? view.setUint32(at, value, true) : view.setUint16(at, value, true)
+    return new Uint8Array(view.buffer)
+  }
+  const filler = new Uint8Array(200_000)
+  const local = [header(0x04034b50, 30, [[26, name.length], [28, 4]]), name, new Uint8Array(4), text]
+  const at = filler.length
+  const list = [header(0x02014b50, 46, [[20, text.length, true], [28, name.length], [42, at, true]]), name]
+  const sum = (parts: Uint8Array[]) => parts.reduce((all, part) => all + part.length, 0)
+  const zip = Buffer.concat([filler, ...local, ...list, header(0x06054b50, 22, [[12, sum(list), true], [16, at + sum(local), true]])])
+  let read = 0
+  const meta = await readMeta(zip.length, async (from, to) => {
+    read += to - from
+    return Uint8Array.from(zip.subarray(from, to))
+  })
+  assert.deepEqual(meta, { pack: { pack_format: 34, description: 'two lines' } })
+  assert.ok(read < 70_000)
+  await assert.rejects(readMeta(filler.length, async (from, to) => filler.slice(from, to)))
 })
