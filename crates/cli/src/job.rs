@@ -145,11 +145,14 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
 }
 
 fn is_ours(place: &Path) -> bool {
-    let program = place
-        .parent()
-        .and_then(|home| home.join(PROGRAM_FILE).canonicalize().ok());
-    let this = std::env::current_exe().and_then(|this| this.canonicalize());
-    place.ends_with(JOBS_FOLDER) && program.is_some() && program == this.ok()
+    let depth = Path::new(PROGRAM_FILE).components().count();
+    let this = std::env::current_exe().unwrap_or_default();
+    let homes = place.parent().zip(this.ancestors().nth(depth));
+    place.ends_with(JOBS_FOLDER)
+        && homes.is_some_and(|(asked, own)| {
+            let own = own.canonicalize();
+            own.is_ok() && own.ok() == asked.canonicalize().ok()
+        })
 }
 
 fn beat(file: &Path, progress: &Progress, is_over: &AtomicBool) {
