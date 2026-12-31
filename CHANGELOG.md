@@ -11,33 +11,33 @@ Released: 2026-12-31
 - **World backups.** Back up a world with one click, on the page of the instance. A backup comes back as a new world beside the others, also when the world itself is gone. The world you have now is never overwritten.
 - **Why did it crash?** After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has a button for the next step. A button that would break another mod is not offered. When it is not sure, it says so. The log stays on your computer, and you need no AI for it.
 - **A copy on a newer Minecraft.** "Ready for a newer Minecraft?" now also makes the move: one click copies the instance and moves the mods that are ready. The others are turned off in the copy. Your instance stays as it is.
-- **Keep your settings when a modpack updates.** An update of a modpack puts its settings files over yours. Now you see which of yours were replaced, compare them, and take back the ones you want.
-- **Make an instance faster.** See which speed mods fit your version and add them together. Safe ones are ticked, risky ones say why they are not. It can also lower the render distance and turn off the shadows under mobs, but not on Minecraft 26.4 yet. One click takes it back, only settings files the new mods made stay.
+- **Keep your settings when a modpack updates.** An update or a repair of a modpack puts its settings files over yours. Now you see which of yours were replaced, compare them, and take back the ones you want.
+- **Make this instance faster.** See which speed mods fit your version and add them together. Safe ones are ticked, risky ones say why they are not. It can also lower the render distance and turn off the shadows under mobs, but not on Minecraft 26.4 yet. One click takes it back, only settings files the new mods made stay.
 - **Several at once.** Tick several projects in Discover and install all of them with one click.
 - **What is in this modpack.** A new tab shows every mod, resource pack and shader before you install a modpack. Before you switch its version, you see what is new, what is gone and what changes.
 - **Find instances by mod.** Type the name of a mod into the search of your library and see every instance that has it.
-- **Help with memory and Java.** The settings of an instance say when it has too little or too much memory, or a Java that Minecraft does not start with. One click changes it. On Windows and Linux, a PC with two graphics cards gets a switch for the strong one. We could not try that switch on such a PC yet, so tell us if it works.
+- **Java and memory help.** The settings of an instance say when it has too little or too much memory, or a Java that Minecraft does not start with. One click changes it. On Windows and Linux, a PC with two graphics cards gets a switch for the strong one. We could not try that switch on such a PC yet, so tell us if it works.
 - **Pack order and shader.** Sort your resource packs and pick the shader before the game starts.
 - **App size.** Make the whole app bigger or smaller with `Ctrl` and plus or minus, or with `Ctrl` and the mouse wheel. On a Mac it is `Cmd`.
 - **Tell me when the game is ready.** See how long the game still loads, and get a message when the main menu is there. The first two starts have no time yet. For Minecraft 1.16 and newer.
-- **Open a mod's settings.** The menu of a mod opens its settings file. If a mod has several, each one is listed by name.
+- **Open a mod's settings.** The menu of a mod opens its settings file. If a mod has several, up to four are listed by name. With more, their folder opens.
 - **Better export.** "Export modpack" remembers your last picks, can leave out what a server does not need, and warns you when a file can hold a login.
-- **Quiet in the background, an experiment.** Since September 2026, a new Modrinth App shares the command history between your instances. On Windows without Developer Mode, it then writes to your disk about once a second for as long as it is open, around 20 MB a minute with 10 instances. This stops it, and the history is still shared. It works deep inside the app, so it is marked as experimental and off until you switch it on.
+- **Quiet in the background, an experiment.** Since September 2026, a new Modrinth App shares the command history between your instances. On Windows, unless you turned on Developer Mode, it then writes to your disk about once a second for as long as it is open, around 20 MB a minute with 10 instances. This stops it, and the history is still shared. It works deep inside the app, so it is marked as experimental and off until you switch it on.
 - **All of this is on,** except the experiment, unless you started with "Everything off". Every feature has its own switch on the Modranth page.
 
 ### Better
 
-- **A bad start repairs itself.** If the app does not start properly, Modranth turns off what is marked as experimental and tells you. If it happens twice in a row, all features go off. If the page of the app never comes, Modranth steps aside, the app opens without it, and it only looks for an update of its own.
+- **A bad start repairs itself.** If the app does not start properly, Modranth turns off what is marked as experimental and tells you. If it happens twice in a row, all features go off. If the page of the app does not come twice in a row, or a third start goes wrong, Modranth steps aside: the app opens without it, and it only looks for an update of its own.
 - **Project pages open faster.** The more versions a project has, the more you gain. On our test computer, the page of Just Enough Items opened in 0.4 seconds instead of 1.2, and Sodium in 0.3 instead of 0.4. That is the first time you open them, in the real app on Linux. Small projects you have opened before are as fast as they were.
 - **Long lists scroll more smoothly.** Scrolling through 126 mods takes about half the work, and the library about 40 percent less. That is the new feature "Smoother scrolling". We measured it with the pages of the app in a browser, not in the app itself, so it can differ for you.
-- **Modranth itself needs less.** Its own part of the work is a quarter of what it was when you scroll a library with 60 instances, and two thirds in a list of 126 mods, measured the same way.
-- **Check before you play finds more.** Mods made for another loader, and shaders without a shader mod. If there is a file that fits, one click gets it. If the older file of a mod is still in the folder, you can now remove it there, not only turn it off.
-- **Quick search finds more.** It also finds your instances and the pages of the settings, and opens a Modrinth link you paste. While a window is open, the back button of the mouse no longer changes the page behind it. It is on from the start now, unless you switched it off yourself or started with "Everything off".
+- **Modranth itself needs less.** Its own part of the work is a quarter of what it was when you scroll a library with 60 instances, and a third less in a list of 126 mods, measured the same way.
+- **Check before you play finds more.** Mods made for another loader, and shaders without a shader mod. If there is a file that fits, one click gets it. If a mod is there twice, you can now remove the extra file, not only turn it off.
+- **Quick search finds more.** It also finds your instances and the pages of the settings, and opens a Modrinth link you paste. While a window is open, the back and forward buttons of the mouse no longer change the page behind it. It is on from the start now, unless you switched it off yourself or started with "Everything off".
 - **Small buttons show their name.** In a narrow window, the buttons above your mods are only icons. Point at one and it opens with its name.
 
 ### Fixed
 
-- **What you hide in Discover stays hidden.** Quick search, "Modpacks with this mod" and the search of the MCP server still showed projects you had hidden, for example those made with AI.
+- **What you hide in Discover stays hidden.** Quick search, "In modpacks" on project pages and the search of the MCP server still showed projects you had hidden, for example those made with AI.
 - **A modpack file or a link is opened once.** In rare cases the app could import it twice, or the page could reload again and again.
 - **Forge for Minecraft 1.16.5.** After a crash, the MCP server told the AI to choose Java 8 where only Forge 36.2.26 or newer helps.
 - **Going back to an old version.** If you closed the window of the update history right after the click, the old version could still be installed.
