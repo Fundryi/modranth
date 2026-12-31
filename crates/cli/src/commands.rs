@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use hook_core::{
     AI_DOOR_FILE, AI_FOLDER, AI_KEPT_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG,
     JOBS_FOLDER, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
-    SAFE_START_FILE, auto_update_is_on, read_preset,
+    SAFE_START_FILE, auto_update_is_on, guard, read_preset,
 };
 
 use crate::Options;
@@ -34,6 +34,8 @@ const RECORD_MISSING: &str =
     "Modranth is installed, but the installation record is missing or damaged.";
 pub const LEFT_OUT: &str =
     "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in.";
+const PAUSED: &str =
+    "Modranth is installed, but it paused itself, because the app did not start properly twice.";
 const AI_FILES: [&str; 3] = [AI_ON_FILE, AI_DOOR_FILE, "socket"];
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 
@@ -383,6 +385,7 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
     if let Some(done) = unchanged(options, &plan) {
         return Ok(done);
     }
+    let was_paused = guard::is_paused(&options.home);
     apply(options, &plan, reporter)?;
     let mut repaired: Vec<&str> = plan
         .parts()
@@ -392,6 +395,9 @@ pub fn repair(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Fa
         .collect();
     if remove_if_present(&options.home.join(SAFE_START_FILE))? {
         repaired.push("the start with Modranth (it was turned off)");
+    }
+    if was_paused {
+        repaired.push("the start with Modranth (it had paused itself)");
     }
     let mut done;
     if repaired.is_empty() {
@@ -468,7 +474,8 @@ fn running(app: Option<&Path>) -> Result<Vec<u32>, Failure> {
 fn apply(options: &Options, plan: &Plan, reporter: &mut dyn Reporter) -> Result<(), Failure> {
     reporter.step(Step::Placing);
     platform::sweep();
-    plan.apply(&options.home)
+    plan.apply(&options.home)?;
+    remove_if_present(&options.home.join(guard::GUARD_FILE)).map(|_| ())
 }
 
 fn dry_run_unread(options: &Options) -> Result<Option<Done>, Failure> {
@@ -608,7 +615,8 @@ pub fn state_of(
             }
             Ok(plan) => {
                 let (health, detail) = judge(home, &plan, turned_off, app_running);
-                cannot_load = health == Health::Broken && !plan.loads_in_app();
+                cannot_load =
+                    health == Health::Broken && (guard::is_paused(home) || !plan.loads_in_app());
                 (health, plan.installed.or(installed), detail)
             }
         }
@@ -667,6 +675,9 @@ fn judge(home: &Path, plan: &Plan, turned_off: bool, app_running: bool) -> (Heal
             Health::Good,
             "Modranth is installed, but turned off: the app starts without it.".to_owned(),
         );
+    }
+    if guard::is_paused(home) {
+        return (Health::Broken, PAUSED.to_owned());
     }
     let since = plan.old.as_ref().map_or("", |old| &old.installed_at);
     let log = fs::read(home.join(LOG_FILE)).unwrap_or_default();
@@ -732,6 +743,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         NO_AUTO_UPDATE_FILE,
         PRESET_FILE,
         LAST_CHECK_FILE,
+        guard::GUARD_FILE,
         unfinished::FILE,
     ]) {
         let path = home.join(name);
