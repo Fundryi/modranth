@@ -1,6 +1,7 @@
 import type { Island, Marks, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
 import type { ContentPage } from './content.ts'
+import { perTurn } from './turn.ts'
 import { unfolds } from './unfold.ts'
 import { useStyles } from './window.ts'
 
@@ -10,6 +11,16 @@ const ORDER: Record<Kind, string[]> = {
   notice: ['crash-finder', 'pack-ready', 'crash-reason', 'keep-settings', 'update-history', 'mod-problems', 'libraries', 'pack-order'],
   tool: ['make-faster', 'pack-ready', 'compare-instances', 'copy-logs', 'update-history', 'crash-finder'],
 }
+
+const toolRow = perTurn((table: Element) => {
+  const row = table.parentElement?.querySelector('.accordion-content .flex-wrap.pt-4')
+  if (!row) return null
+  const count = (name: string) => [...row.children].filter((child) => child.classList.contains(name)).length
+  const tools = count('modranth-tool')
+  const others = count('inline-block')
+  return { row, marks: { ...((tools > 3 || others > 1 || (others && tools > 2)) && { 'data-modranth-tools-short': row }) } }
+})
+const hasBadge = perTurn((line: Element) => [...line.children].some((child) => child.localName === 'span' && child.getAttribute('role') === 'img' && !child.hasAttribute('data-modranth-island')))
 
 function placer(kind: Kind, module: string): (parent: Element, end: Element | null) => Element | null {
   const later = new Set(ORDER[kind].slice(ORDER[kind].indexOf(module) + 1).map((id) => `${id}-${kind}`))
@@ -22,7 +33,7 @@ function placer(kind: Kind, module: string): (parent: Element, end: Element | nu
 export function markedLine(line: Element): Marks {
   const column = line.parentElement
   const row = column?.classList.contains('flex-col') ? column.parentElement : null
-  return { 'data-modranth-marked': line, ...(column && row && { 'data-modranth-marked-column': column, 'data-modranth-marked-row': row }) }
+  return { 'data-modranth-marked': line, ...(hasBadge(line) && { 'data-modranth-marked-badge': line }), ...(column && row && { 'data-modranth-marked-column': column, 'data-modranth-marked-row': row }) }
 }
 
 export function notice(api: ReadyApi, page: ContentPage, module: string, spec: { shown(): boolean; key(): string; render(element: HTMLElement, onUnmount: (fn: () => void) => void): void }): Island {
@@ -49,8 +60,8 @@ export function tool(api: ReadyApi, page: ContentPage, module: string, spec: { l
     id: `${module}-tool`,
     place() {
       const table = page.table()
-      const row = table && spec.shown() ? table.parentElement?.querySelector('.accordion-content .flex-wrap.pt-4') : null
-      return row ? { parent: row, before: next(row, null) } : null
+      const found = table && spec.shown() ? toolRow(table) : null
+      return found ? { parent: found.row, before: next(found.row, null), marks: found.marks } : null
     },
     render(element, onUnmount) {
       element.className = 'modranth-tool'

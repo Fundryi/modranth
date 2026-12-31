@@ -26,7 +26,7 @@ interface Terminal {
   onResize(fn: () => void): Disposable
 }
 
-export interface LogView {
+interface LogView {
   terminal: Terminal
   levels(): ReadonlySet<string>
   search(): string

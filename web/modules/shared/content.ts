@@ -24,7 +24,7 @@ export interface Target {
   loader: string
 }
 
-export interface Dependency {
+interface Dependency {
   project_id?: string | null
   version_id?: string | null
   file_name?: string | null
@@ -69,13 +69,13 @@ export interface ContentManager {
   applyUpdates?(selections: Selection[], ...rest: unknown[]): Promise<void>
 }
 
-export interface Card {
+interface Card {
   row: HTMLElement
   item: Item
   title: HTMLAnchorElement | null
 }
 
-export interface Row extends Card {
+interface Row extends Card {
   title: HTMLAnchorElement
 }
 
@@ -84,68 +84,72 @@ export interface ContentPage {
   table(): Element | null
   items(): Item[]
   item(id: string): Item | undefined
-  cards(): Card[]
-  rows(): Row[]
+  cards(): readonly Card[]
+  rows(): readonly Row[]
 }
 
 const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'
-const COLUMN = '.app-viewport .flex.flex-col.gap-4'
 const TABLE = '[role=table]'
 const EMPTY_LIST = '.mx-auto.max-w-\\[448px\\]'
+const CONTENT_TAB = /^\/instance\/[^/]+(\/projects\/[^/]+)?\/?$/
 const FRESH_MS = 5 * 60 * 1000
 
 const usable = (found: ContentManager | undefined): found is ContentManager => Array.isArray(found?.items?.value) && typeof found.target?.value?.gameVersion === 'string' && typeof found.setEnabled === 'function' && typeof found.remove === 'function'
 
-const inColumn = perTurn((css: string) => document.querySelector(`${COLUMN}>${css}`))
-const rowsOf = perTurn((table: Element) => [...table.querySelectorAll<HTMLElement>(ROWS)].map((row) => ({ row, title: row.querySelector<HTMLAnchorElement>('a[href*="/project/"]') })))
+const inColumn = (css: string) => document.querySelector('.app-viewport')?.querySelector(`.flex.flex-col.gap-4>${css}`)
+const listNow = perTurn((key: string, api: ReadyApi) => {
+  const place = inColumn(TABLE) ?? (CONTENT_TAB.test(api.route().path) ? inColumn(EMPTY_LIST) : null)
+  const manager = place ? api.componentProvide<ContentManager>(key) : undefined
+  return place && usable(manager) ? { place, manager } : null
+})
+
+const indexes = new WeakMap<Item[], Map<string, Item>>()
+const indexOf = (all: Item[]) => {
+  let index = indexes.get(all)
+  if (!index) indexes.set(all, (index = new Map(all.map((item) => [item.id, item]))))
+  return index
+}
+const cardsOf = perTurn((all: Item[], table: Element) => {
+  const index = indexOf(all)
+  return [...table.querySelectorAll<HTMLElement>(ROWS)].flatMap((row): Card[] => {
+    const item = index.get(row.dataset.contentCardItem ?? '')
+    return item ? [{ row, item, title: row.querySelector('a[href*="/project/"]') }] : []
+  })
+})
+const titledOf = perTurn((cards: readonly Card[]) => cards.filter((card): card is Row => card.title !== null))
 
 export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentManager): void; leave?(): void } = {}): ContentPage {
   let table: Element | null = null
   let manager: ContentManager | null = null
-  let indexed: Item[] | null = null
-  let known = new Map<string, Item>()
 
   const forget = () => {
     table = null
     if (!manager) return
     manager = null
-    indexed = null
-    known = new Map()
     hooks.leave?.()
   }
   const current = (): ContentManager | null => {
     if (manager && table?.isConnected) return manager
-    const place = inColumn(TABLE) ?? (api.route().path.startsWith('/instance/') ? inColumn(EMPTY_LIST) : null)
-    const found = place ? api.componentProvide<ContentManager>(MANAGER) : undefined
-    if (!usable(found)) {
+    const found = listNow(MANAGER, api)
+    if (!found) {
       forget()
       return null
     }
-    if (found !== manager) {
+    if (found.manager !== manager) {
       forget()
-      manager = found
-      table = place
-      hooks.arrive?.(found)
+      manager = found.manager
+      table = found.place
+      hooks.arrive?.(manager)
     }
-    table = place
-    return found
+    table = found.place
+    return found.manager
   }
   const items = () => current()?.items.value ?? NONE
-  const index = (all: Item[]) => {
-    if (all !== indexed) {
-      indexed = all
-      known = new Map(all.map((entry) => [entry.id, entry]))
-    }
-    return known
-  }
   const cards = () => {
-    const listed = index(items())
-    return (table ? rowsOf(table) : []).flatMap(({ row, title }): Card[] => {
-      const item = listed.get(row.dataset.contentCardItem ?? '')
-      return item ? [{ row, item, title }] : []
-    })
+    const all = items()
+    return table ? cardsOf(all, table) : []
   }
   let path = api.route().path
   api.onRoute((route) => {
@@ -158,9 +162,9 @@ export function contentPage(api: ReadyApi, hooks: { arrive?(manager: ContentMana
     manager: current,
     table: () => (current() ? table : null),
     items,
-    item: (id) => index(items()).get(id),
+    item: (id) => indexOf(items()).get(id),
     cards,
-    rows: () => cards().filter((card): card is Row => card.title !== null),
+    rows: () => titledOf(cards()),
   }
 }
 

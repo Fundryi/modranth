@@ -15,7 +15,7 @@ interface Category {
   options: Option[]
 }
 
-export interface ListFilter {
+interface ListFilter {
   key: 'author' | 'added' | 'tag' | 'frozen'
   label(): string
   of(item: Item): string[]
@@ -26,7 +26,7 @@ export interface ListFilter {
   quick?: boolean
 }
 
-export interface OwnFilters {
+interface OwnFilters {
   refresh(): void
   found(): boolean
 }
@@ -100,6 +100,7 @@ function openList(manager: ContentManager): List | null {
   const until = Date.now() + RESTORE_MS
   let wanted = kept.get(name)
   let saved = false
+  let isDue = false
   let spoken = language()
 
   const typeOf = () => shown.value[0]?.project_type ?? null
@@ -172,11 +173,20 @@ function openList(manager: ContentManager): List | null {
     else if (!wanted) kept.delete(name)
   }
 
+  const renewSoon = () => {
+    if (isDue) return
+    isDue = true
+    queueMicrotask(() => {
+      isDue = false
+      renew(definitions, quick)
+      restore()
+    })
+  }
+
   return {
     add(parts) {
       for (const part of parts) all.add(part)
-      renew(definitions, quick)
-      restore()
+      renewSoon()
     },
     remove(parts, gone) {
       if (gone && !saved) {
@@ -188,17 +198,16 @@ function openList(manager: ContentManager): List | null {
         for (const fn of undo) fn()
         lists.delete(manager)
       }
-      renew(definitions, quick)
+      renewSoon()
     },
     refresh(parts) {
       if (!shown.value.some((item) => parts.some(({ filter, seen }) => seen.get(item) !== filter.of(item).join('\n')))) return
-      renew(definitions, quick)
-      restore()
+      renewSoon()
     },
     update() {
       if (spoken !== language()) {
         spoken = language()
-        renew(definitions, quick)
+        renewSoon()
       }
       restore()
     },
