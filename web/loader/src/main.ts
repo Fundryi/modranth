@@ -884,13 +884,18 @@ function run(win: Window, rawFacts: unknown): void {
   const takeBack = (why: string) => {
     for (const state of live) if (!state.off) turnOff(state, why, 'app changed')
     unwrapIfUnused()
-    if (isDrawn()) showNotice(noticeContent)
+    showNotice(noticeContent)
     refreshUi()
   }
-  const tooLate = win.setTimeout(() => {
+  const giveUpOnceDrawn = () => {
+    if (!isDrawn()) {
+      tooLate = win.setTimeout(giveUpOnceDrawn, STILL_LOADING_MS)
+      return
+    }
     vue.letGo()
-    takeBack(`the page of the app did not appear within ${MOUNT_WAIT_MS / 1000} seconds`)
-  }, MOUNT_WAIT_MS)
+    takeBack('the page of the app appeared, but its start was not seen')
+  }
+  let tooLate = win.setTimeout(giveUpOnceDrawn, MOUNT_WAIT_MS)
   vue.onMounted(() => {
     win.clearTimeout(tooLate)
     settleLanguage()
