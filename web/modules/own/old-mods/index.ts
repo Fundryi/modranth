@@ -1,9 +1,10 @@
-import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import type { Marks, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { forIntl } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
+import { markedLine } from '../../shared/places.ts'
 import { useStyles } from '../../shared/window.ts'
 import { strings } from './strings.ts'
 
@@ -103,7 +104,8 @@ const content: StrategyHooks = {
           let before = below ? null : title.nextSibling
           while (before instanceof Element && before.hasAttribute('data-modranth-island')) before = before.nextSibling
           const parent = below ?? title.parentElement
-          return [{ parent, before, key: JSON.stringify([!!below, mark]), marks: { 'data-modranth-marked-old': parent }, mark, below: !!below }]
+          const around: Marks = below ? { 'data-modranth-marked-below': below } : { ...markedLine(parent), ...(mark.archived && { 'data-modranth-marked-archived': parent }) }
+          return [{ parent, before, key: JSON.stringify([!!below, mark]), marks: around, mark, below: !!below }]
         })
         report.marked = places.length
         return places

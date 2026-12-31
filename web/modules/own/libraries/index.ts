@@ -4,7 +4,7 @@ import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
-import { notice } from '../../shared/places.ts'
+import { markedLine, notice } from '../../shared/places.ts'
 import { sizeText } from '../../shared/size.ts'
 import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -228,7 +228,7 @@ const content: StrategyHooks = {
           if (!users || !title.parentElement) return []
           const after = title.nextElementSibling
           const before = after?.getAttribute('data-modranth-island') === 'version-check-mark' ? after.nextSibling : title.nextSibling
-          return [{ parent: title.parentElement, before, key: JSON.stringify(users), marks: { 'data-modranth-marked-library': title.parentElement }, users }]
+          return [{ parent: title.parentElement, before, key: JSON.stringify(users), marks: markedLine(title.parentElement), users }]
         })
       },
       render(element, { users }, onUnmount) {

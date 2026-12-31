@@ -21,6 +21,15 @@ function oncePerText(report: (message: string) => void): (text: string) => void 
   }
 }
 
+const holders = new WeakMap<Element, Map<string, number>>()
+
+function hold(element: Element, name: string, by: 1 | -1): void {
+  const held = holders.get(element) ?? new Map<string, number>()
+  const count = (held.get(name) ?? 0) + by
+  holders.set(element, held.set(name, count))
+  element.toggleAttribute(name, count > 0)
+}
+
 function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string, render: (element: HTMLElement, onUnmount: (fn: () => void) => void, ...args: A) => void, reportOnce: (text: string) => void): Slot<A> {
   let element: HTMLElement | null = null
   let key = ''
@@ -40,8 +49,8 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
     element = null
   }
   const mark = (next: Marks) => {
-    for (const [name, marked] of Object.entries(marks)) if (next[name] !== marked) marked.removeAttribute(name)
-    for (const [name, marked] of Object.entries(next)) if (!marked.hasAttribute(name)) marked.setAttribute(name, '')
+    for (const [name, marked] of Object.entries(marks)) if (next[name] !== marked) hold(marked, name, -1)
+    for (const [name, marked] of Object.entries(next)) if (marks[name] !== marked) hold(marked, name, 1)
     marks = next
   }
   const mount = (nextKey: string, args: A) => {

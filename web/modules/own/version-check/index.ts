@@ -3,6 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
+import { markedLine } from '../../shared/places.ts'
 import { useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
@@ -90,7 +91,7 @@ const content: StrategyHooks = {
         learn(page.items())
         const places = page.rows().flatMap(({ item, title }) => {
           const found = gap(item, target)
-          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), marks: { 'data-modranth-marked-version': title.parentElement }, found }] : []
+          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), marks: { ...markedLine(title.parentElement), 'data-modranth-marked-version': title.parentElement }, found }] : []
         })
         report.marked = places.length
         return places
@@ -140,7 +141,7 @@ const content: StrategyHooks = {
       id: 'version-check-state',
       places: () =>
         updateRows.flatMap(({ title, item }) =>
-          title.parentElement && canTurnOn(item) ? [{ parent: title.parentElement, before: title.nextSibling, key: `${item.id} ${turnsOn.has(item.id)}`, id: item.id }] : [],
+          title.parentElement && canTurnOn(item) ? [{ parent: title.parentElement, before: title.nextSibling, key: `${item.id} ${turnsOn.has(item.id)}`, marks: turnsOn.has(item.id) ? undefined : { 'data-modranth-stays-off': title.parentElement }, id: item.id }] : [],
         ),
       render(element, { id }, onUnmount) {
         const on = turnsOn.has(id)

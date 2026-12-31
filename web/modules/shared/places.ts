@@ -1,4 +1,4 @@
-import type { Island, ReadyApi } from '../../loader/src/api.ts'
+import type { Island, Marks, ReadyApi } from '../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../loader/src/ui/dom.ts'
 import type { ContentPage } from './content.ts'
 import { useStyles } from './window.ts'
@@ -16,6 +16,12 @@ function placer(kind: Kind, module: string): (parent: Element, end: Element | nu
     if (later.size) for (const child of parent.children) if (later.has(child.getAttribute('data-modranth-island') ?? '')) return child
     return end
   }
+}
+
+export function markedLine(line: Element): Marks {
+  const column = line.parentElement
+  const row = column?.classList.contains('flex-col') ? column.parentElement : null
+  return { 'data-modranth-marked': line, ...(column && row && { 'data-modranth-marked-column': column, 'data-modranth-marked-row': row }) }
 }
 
 export function notice(api: ReadyApi, page: ContentPage, module: string, spec: { shown(): boolean; key(): string; render(element: HTMLElement, onUnmount: (fn: () => void) => void): void }): Island {
