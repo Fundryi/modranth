@@ -5,10 +5,12 @@ import type { StyleService } from './styles.ts'
 
 const HIDDEN = 'data-modranth-hidden'
 
-export function markAttribute(watch: DomWatch, find: () => Element[], name: string, value: string): () => void {
+export function markAttribute(watch: DomWatch, find: () => Element[], name: string, value: string, pages?: RegExp): () => void {
   const marked = new Set<Element>()
   const apply = () => {
-    const found = new Set(find())
+    const list = find()
+    if (!list.length && !marked.size) return
+    const found = new Set(list)
     for (const element of marked) {
       if (found.has(element)) continue
       if (element.getAttribute(name) === value) element.removeAttribute(name)
@@ -20,7 +22,7 @@ export function markAttribute(watch: DomWatch, find: () => Element[], name: stri
     }
   }
   apply()
-  const stop = watch.onChange(apply)
+  const stop = watch.onChange(apply, pages && ((path) => marked.size > 0 || pages.test(path)))
   return () => {
     stop()
     for (const element of marked) if (element.getAttribute(name) === value) element.removeAttribute(name)
@@ -28,9 +30,9 @@ export function markAttribute(watch: DomWatch, find: () => Element[], name: stri
   }
 }
 
-export function markHidden(watch: DomWatch, styles: StyleService, find: () => Element[], tag: string): () => void {
+export function markHidden(watch: DomWatch, styles: StyleService, find: () => Element[], tag: string, pages?: RegExp): () => void {
   const show = styles.add(`[${HIDDEN}]{display:none!important}`)
-  const unmark = markAttribute(watch, find, HIDDEN, tag)
+  const unmark = markAttribute(watch, find, HIDDEN, tag, pages)
   return () => {
     unmark()
     show()

@@ -1,7 +1,9 @@
 import { message } from './message.ts'
 
+export type Concerns = (path: string) => boolean
+
 export interface DomWatch {
-  onChange(fn: () => void): () => void
+  onChange(fn: () => void, concerns?: Concerns): () => void
   onAppChange(fn: () => void): () => void
   onFrame(fn: () => void): () => void
   changed(): void
@@ -10,6 +12,7 @@ export interface DomWatch {
 interface Listener {
   fn: () => void
   isForApp: boolean
+  concerns?: Concerns | undefined
 }
 
 const OURS = '[data-modranth-island],[data-modranth-nav],[data-modranth-layer],[data-modranth],.modranth-window-root'
@@ -18,7 +21,7 @@ const isOurs = (node: Node) => 'matches' in node && (node as Element).matches(OU
 const isInsideOurs = ({ target }: MutationRecord) => !!('closest' in target ? (target as Element) : target.parentElement)?.closest(OURS)
 const placesOurs = ({ addedNodes, removedNodes }: MutationRecord) => addedNodes.length + removedNodes.length > 0 && [...addedNodes, ...removedNodes].every(isOurs)
 
-export function installObserver(win: Window, errors: string[]): DomWatch {
+export function installObserver(win: Window, errors: string[], path: () => string): DomWatch {
   const listeners: Listener[] = []
   const framed: Array<() => void> = []
   let frame = 0
@@ -41,7 +44,8 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
     })
   }
   const tell = (isFromApp: boolean) => {
-    run(listeners.filter(({ isForApp }) => isFromApp || !isForApp).map(({ fn }) => fn), 'observer')
+    const at = path()
+    run(listeners.filter(({ isForApp, concerns }) => (isFromApp || !isForApp) && (!concerns || concerns(at))).map(({ fn }) => fn), 'observer')
     schedule()
   }
   const heard = (records: MutationRecord[]) => {
@@ -75,7 +79,7 @@ export function installObserver(win: Window, errors: string[]): DomWatch {
   }
 
   return {
-    onChange: (fn) => add(listeners, { fn, isForApp: false }),
+    onChange: (fn, concerns) => add(listeners, { fn, isForApp: false, concerns }),
     onAppChange: (fn) => add(listeners, { fn, isForApp: true }),
     onFrame(fn) {
       const stop = add(framed, fn)

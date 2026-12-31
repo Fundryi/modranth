@@ -10,7 +10,10 @@ const SLEPT_MS = 2000
 interface Slot<A extends unknown[]> {
   fill(place: IslandPlace, key: string, force: boolean, ...args: A): void
   empty(): void
+  isEmpty(): boolean
 }
+
+const NONE: Marks = {}
 
 function oncePerText(report: (message: string) => void): (text: string) => void {
   const reported = new Set<string>()
@@ -23,7 +26,8 @@ function oncePerText(report: (message: string) => void): (text: string) => void 
 
 const holders = new WeakMap<Element, Map<string, number>>()
 
-function hold(element: Element, name: string, by: 1 | -1): void {
+function hold(element: Element | undefined, name: string, by: 1 | -1): void {
+  if (!element) return
   const held = holders.get(element) ?? new Map<string, number>()
   const count = (held.get(name) ?? 0) + by
   holders.set(element, held.set(name, count))
@@ -33,9 +37,10 @@ function hold(element: Element, name: string, by: 1 | -1): void {
 function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string, render: (element: HTMLElement, onUnmount: (fn: () => void) => void, ...args: A) => void, reportOnce: (text: string) => void): Slot<A> {
   let element: HTMLElement | null = null
   let key = ''
-  let failedKey: string | null = null
+  let drawnIn = ''
+  let isFailed = false
   let cleanups: Array<() => void> = []
-  let marks: Marks = {}
+  let marks = NONE
 
   const unmount = () => {
     for (const fn of cleanups.splice(0).reverse()) {
@@ -49,42 +54,45 @@ function createSlot<A extends unknown[]>(doc: Document, id: string, tag: string,
     element = null
   }
   const mark = (next: Marks) => {
-    for (const [name, marked] of Object.entries(marks)) if (next[name] !== marked) hold(marked, name, -1)
-    for (const [name, marked] of Object.entries(next)) if (marks[name] !== marked) hold(marked, name, 1)
+    if (next === marks) return
+    for (const name in marks) if (next[name] !== marks[name]) hold(marks[name], name, -1)
+    for (const name in next) if (marks[name] !== next[name]) hold(next[name], name, 1)
     marks = next
   }
   const mount = (nextKey: string, args: A) => {
     unmount()
     key = nextKey
+    drawnIn = language()
     const node = doc.createElement(tag)
     node.setAttribute('data-modranth-island', id)
     element = node
     cleanups = []
+    isFailed = false
     try {
       render(node, (fn) => cleanups.push(fn), ...args)
-      failedKey = null
     } catch (e) {
-      failedKey = nextKey
+      isFailed = true
       unmount()
       reportOnce(`island ${id} not drawn (${message(e)})`)
     }
   }
   return {
-    fill(place, ownKey, force, ...args) {
-      const nextKey = `${language()}\n${ownKey}`
-      if (failedKey === nextKey && !force) return
+    fill(place, nextKey, force, ...args) {
+      const isNew = force || nextKey !== key || drawnIn !== language()
+      if (isFailed && !isNew) return
       const before = element && place.before === element ? element.nextSibling : (place.before ?? null)
-      if (!element || force || nextKey !== key) mount(nextKey, args)
-      if (!element) return mark({})
-      const inPlace = element.parentNode === place.parent && (!before || (element.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+      if (!element || isNew) mount(nextKey, args)
+      if (!element) return mark(NONE)
+      const inPlace = element.parentNode === place.parent && (!before || element.nextSibling === before || (element.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
       if (!inPlace) place.parent.insertBefore(element, before)
-      mark(place.marks ?? {})
+      mark(place.marks ?? NONE)
     },
     empty() {
       if (element) unmount()
-      mark({})
-      failedKey = null
+      mark(NONE)
+      isFailed = false
     },
+    isEmpty: () => !element && !isFailed,
   }
 }
 
@@ -95,6 +103,7 @@ export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, p
   const slot = createSlot(win.document, spec.id, spec.tag ?? 'div', spec.render.bind(spec), reportOnce)
 
   const watchMissing = (text: string | null) => {
+    if (text === null && !missing) return
     const at = path()
     if (missing && missing.text === text && missing.path === at) return
     if (missing) win.clearTimeout(missing.timer)
@@ -125,7 +134,8 @@ export function createIsland(win: Window, watch: DomWatch, pageLoad: PageLoad, p
       reportOnce(`island ${spec.id} not placed (${message(e)})`)
     }
   }
-  const stop = watch.onChange(() => update(false))
+  const { pages } = spec
+  const stop = watch.onChange(() => update(false), pages && ((at) => !slot.isEmpty() || pages.test(at)))
   const stopPageLoad = pageLoad.onChange(startTimer)
   update(false)
   return {
@@ -155,7 +165,9 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
   const update = (force: boolean) => {
     if (removed) return
     try {
-      const places = new Map(spec.places().map((place) => [place.parent, place]))
+      const all = spec.places()
+      if (!all.length && !slots.size) return
+      const places = new Map(all.map((place) => [place.parent, place]))
       keepOnly(places)
       for (const [parent, place] of places) {
         let slot = slots.get(parent)
@@ -171,7 +183,8 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
     }
   }
   const refresh = () => update(false)
-  const stop = watch.onChange(refresh)
+  const { pages } = spec
+  const stop = watch.onChange(refresh, pages && ((at) => slots.size > 0 || pages.test(at)))
   refresh()
   return {
     refresh,

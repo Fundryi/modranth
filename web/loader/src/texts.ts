@@ -2,7 +2,7 @@ export type Value = string | number
 export type Values = Record<string, Value>
 type Make = (values: Record<string, unknown>, count?: number) => unknown[]
 
-export interface TextWith {
+interface TextWith {
   (values: Values): string
   parts<N>(values: Record<string, Value | N>): Array<string | N>
 }
@@ -167,4 +167,5 @@ export function defineTexts<const T extends Record<string, string>>(scope: strin
   return result as Texts<T>
 }
 
-export const listed = (names: readonly string[]): string => new Intl.ListFormat(forIntl(), { type: 'conjunction' }).format(names)
+const lists = perLocale((locale) => new Intl.ListFormat(locale, { type: 'conjunction' }))
+export const listed = (names: readonly string[]): string => lists().format(names)

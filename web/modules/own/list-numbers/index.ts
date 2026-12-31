@@ -1,17 +1,20 @@
-import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import type { KeyedPlace, Marks, ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { language } from '../../../loader/src/texts.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
 import { sizeText } from '../../shared/size.ts'
+import { perTurn } from '../../shared/turn.ts'
 import { addSizeSort, type SizedItem, type SizeSort } from './sort.ts'
 import { countText, strings } from './strings.ts'
 
 const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
+const PAGES = /^\/(instance|hosting\/manage)\//
 const TIGHT = 'modranth-list-numbers-tight'
 const GAP = 8
 const BORDER = 2
 
 const report = { kinds: [] as number[], updates: 0, sizes: 0, total: 0, sort: false }
 
+const within = (role: string) => (parent: Element | null) => [...(parent?.children ?? [])].filter((child) => child.getAttribute('role') === role)
 const waits = (item: Item) => !!(item.has_update && !item.locked && !item.installing && item.project?.id && item.version?.id && item.update_version_id)
 
 const content: StrategyHooks = {
@@ -53,14 +56,14 @@ const content: StrategyHooks = {
       for (const { project_type } of items) counts.set(project_type, (counts.get(project_type) ?? 0) + 1)
       updates = items.filter(waits).length
     }
-    const bar = () => page.table()?.parentElement?.querySelector('.min-h-\\[42px\\]') ?? null
+    const bar = perTurn((_: void) => page.table()?.parentElement?.querySelector('.min-h-\\[42px\\]') ?? null)
     const ownList = () => {
       const manager = page.manager() as (ReturnType<typeof page.manager> & { types?: { value?: string[] } }) | null
       return manager && !manager.managed?.value ? manager : null
     }
     const kinds = () => {
       const given = ownList()?.types?.value
-      const tabs = [...(bar()?.querySelectorAll(':scope>[role=tablist]>[role=tab]') ?? [])]
+      const tabs = [bar()].flatMap(within('tablist')).flatMap(within('tab'))
       if (!Array.isArray(given)) return []
       count()
       const types = [...given, ...TYPES.filter((type) => counts.has(type) && !given.includes(type))]
@@ -74,6 +77,7 @@ const content: StrategyHooks = {
 
     api.islands({
       id: 'list-numbers-kind',
+      pages: PAGES,
       places() {
         const all = kinds()
         report.kinds = all.map((kind) => kind.count)
@@ -87,6 +91,7 @@ const content: StrategyHooks = {
 
     api.island({
       id: 'list-numbers-updates',
+      pages: PAGES,
       tag: 'span',
       place() {
         const button = bar()?.querySelector(':scope>.ml-auto>.shrink-0>button:only-child')
@@ -102,16 +107,32 @@ const content: StrategyHooks = {
       },
     })
 
+    const versions = new WeakMap<Element, { parent: Element; marks: Marks }>()
+    const versionOf = (row: Element) => {
+      const known = versions.get(row)
+      if (known?.parent.parentNode === row) return known
+      const [, ...columns] = row.children
+      const parent = columns.find(({ classList }) => classList.contains('gap-0.5') && classList.contains('flex-col'))
+      if (!parent) return null
+      const version = { parent, marks: { 'data-modranth-sized': parent } }
+      versions.set(row, version)
+      return version
+    }
+
     api.islands({
       id: 'list-numbers-size',
+      pages: PAGES,
       places() {
-        const places = page.cards().flatMap(({ row, item }) => {
+        const places = page.cards().flatMap(({ row, item }): Array<KeyedPlace & { size: number }> => {
           const { size } = item as SizedItem
-          const [summary, version] = row.querySelectorAll('.flex-col.gap-0\\.5')
-          const parent = version ?? summary?.children[1]
-          if (!size || !parent) return []
-          const before = version ? version.querySelector(':scope>span:last-child') : parent.querySelector(':scope>.modranth-note')
-          return version && !before ? [] : [{ parent, before, key: String(size), marks: { 'data-modranth-sized': parent }, size }]
+          if (!size) return []
+          const version = versionOf(row)
+          if (version) {
+            const last = version.parent.lastElementChild
+            return last?.localName === 'span' ? [{ ...version, before: last, key: String(size), size }] : []
+          }
+          const parent = row.querySelector('.flex-col.gap-0\\.5')?.children[1]
+          return parent ? [{ parent, before: parent.querySelector(':scope>.modranth-note'), key: String(size), marks: { 'data-modranth-sized': parent }, size }] : []
         })
         report.sizes = places.length
         return places
@@ -122,12 +143,18 @@ const content: StrategyHooks = {
       },
     })
 
+    let summed: SizedItem[] | null = null
+    let sum = 0
     const total = api.island({
       id: 'list-numbers-total',
+      pages: PAGES,
       tag: 'span',
       place() {
         const head = ownList() && page.table()?.querySelector('[role=columnheader].min-w-0:not(.flex)')
-        report.total = head ? (sort?.shown()?.reduce((sum, item) => sum + (item.size ?? 0), 0) ?? 0) : 0
+        const shown = sort?.shown() ?? null
+        if (shown !== summed) sum = shown?.reduce((all, item) => all + (item.size ?? 0), 0) ?? 0
+        summed = shown
+        report.total = head ? sum : 0
         return head && report.total ? { parent: head } : null
       },
       key: () => String(report.total),

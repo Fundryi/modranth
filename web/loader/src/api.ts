@@ -77,6 +77,7 @@ export interface IslandMissing {
 
 export interface IslandSpec {
   id: string
+  pages?: RegExp
   tag?: keyof HTMLElementTagNameMap
   place(): IslandPlace | IslandMissing | null
   key?(): string
@@ -92,6 +93,7 @@ export interface KeyedPlace {
 
 export interface IslandsSpec<P extends KeyedPlace> {
   id: string
+  pages?: RegExp
   places(): P[]
   render(element: HTMLElement, place: P, onUnmount: (fn: () => void) => void): void
 }
@@ -197,7 +199,7 @@ export interface ReadyApi extends StartApi {
   onDomChange(fn: () => void): () => void
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void
-  markHidden(find: () => Element[], tag: string): void
+  markHidden(find: () => Element[], tag: string, pages?: RegExp): void
   markAttribute(find: () => Element[], name: string, value: string): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void

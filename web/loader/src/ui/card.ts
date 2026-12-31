@@ -17,7 +17,7 @@ p.meta{font-size:12px;color:var(--m-quiet);margin-top:8px}
 const FALLBACK_TOP = 56
 const GAP = 12
 
-export interface CardAction {
+interface CardAction {
   label: string
   style: 'primary' | 'quiet' | 'normal'
   run(): void

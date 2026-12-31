@@ -9,6 +9,7 @@ const DECIDED = 'modranth-hosting-decided'
 const HAD_SERVERS = 'hadServers'
 const LIST_WAIT_MS = 10000
 const LIST_PATH = '/hosting/manage'
+const LIST_PAGE = /^\/hosting\/manage\/?$/
 const NAV_BUTTON = `.app-grid-navbar a.nav-button[href="${LIST_PATH}"]`
 const SERVERS_KEY = ['servers']
 const SHARE_POPUP_TITLE = 'app.server-sharing-update.title'
@@ -26,6 +27,8 @@ const state = {
   redirects: 0,
 }
 
+let popupPanel: Element | null = null
+
 function promotionOnly(): boolean {
   return state.account === 'signed out' || (state.serverCount === 0 && !state.serverPageOpened && !state.doubt)
 }
@@ -39,17 +42,17 @@ function revealReason(): string | null {
   return state.serverCount === null && state.remembered ? 'remembered' : null
 }
 
-function isListPath(path: string): boolean {
-  return path === LIST_PATH || path === LIST_PATH + '/'
-}
+const isListPath = (path: string): boolean => LIST_PAGE.test(path)
 
 function buttonsWithText(root: ParentNode, text: string): Element[] {
   return Array.from(root.querySelectorAll('button')).filter((b) => b.textContent?.trim() === text)
 }
 
 function sharePopups(api: ReadyApi, textId: string): Element[] {
-  const text = api.t(textId)
-  return Array.from(document.querySelectorAll('.popup-notification-wrapper')).filter((popup) => Array.from(popup.querySelectorAll('*')).some((e) => e.childElementCount === 0 && e.textContent?.trim() === text))
+  if (!popupPanel?.isConnected) popupPanel = document.querySelector('.popup-notification-group')
+  const popups = Array.from((popupPanel ?? document).querySelectorAll('.popup-notification-wrapper'))
+  const text = popups.length ? api.t(textId) : ''
+  return popups.filter((popup) => Array.from(popup.querySelectorAll('*')).some((e) => e.childElementCount === 0 && e.textContent?.trim() === text))
 }
 
 function removeEmptyAdSpace(api: StartApi): void {
@@ -182,8 +185,8 @@ const ownedServers: StrategyHooks = {
   },
   ready(api) {
     followServers(api)
-    api.markHidden(() => salesPages(api), 'hosting-sales')
-    api.markHidden(() => newServerButtons(api), 'hosting-new-server')
+    api.markHidden(() => salesPages(api), 'hosting-sales', LIST_PAGE)
+    api.markHidden(() => newServerButtons(api), 'hosting-new-server', LIST_PAGE)
     api.markHidden(() => sharePopups(api, SHARE_POPUP_OFFER), 'hosting-share-popup')
   },
   snapshot(api, stats) {

@@ -58,6 +58,10 @@ function allowsRequest(allowed: readonly string[], request: string): boolean {
   return allowed.some((entry) => new RegExp(`^${entry.split('{id}').map((part) => part.replace(/[^\w /-]/g, '\\$&')).join(ID_PATTERN)}$`).test(request))
 }
 
+export function invokeOf<T>(win: Window): ((command: string, args: unknown) => Promise<T>) | undefined {
+  return (win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<T> } }).__TAURI_INTERNALS__?.invoke
+}
+
 export function dispose(owner: Owner): void {
   for (const fn of owner.disposers.splice(0).reverse()) {
     try {
@@ -263,6 +267,8 @@ interface Auth {
   user?: { value?: { id?: unknown; username?: unknown; avatar_url?: unknown } | null }
 }
 
+export const readPath = (vue: VueCapture): string => globalProperties(vue).$router?.currentRoute?.value?.path ?? ''
+
 export function readRoute(vue: VueCapture): AppRoute {
   const raw = globalProperties(vue).$router?.currentRoute?.value ?? {}
   const params: Record<string, string> = {}
@@ -326,7 +332,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return services.vue.componentProvide<T>(withoutCredentials(key))
     },
     island(spec: IslandSpec): Island {
-      const island = createIsland(services.win, services.watch, services.pageLoad, () => readRoute(services.vue).path, report, spec)
+      const island = createIsland(services.win, services.watch, services.pageLoad, () => readPath(services.vue), report, spec)
       add(island.remove)
       return island
     },
@@ -389,9 +395,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     async appCommand<T>(command: string, args: Record<string, unknown>): Promise<T> {
       const name = command === PURGE ? `${command}:${args.cacheTypes}` : command
       if (!owner.manifest.appCommands?.includes(name)) throw new Error(`${name} is not listed in the manifest`)
-      const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
+      const invoke = invokeOf<T>(services.win)
       if (typeof invoke !== 'function') throw new Error('commands of the app not reachable')
-      return (await invoke(command, args)) as T
+      return invoke(command, args)
     },
     beforeCommand(command, wait): void {
       if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not held by modules`)
@@ -412,7 +418,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     },
     async askEarly<T>(command: string, args: Record<string, unknown>, isRead = false): Promise<T | null> {
       if (!owner.manifest.earlyReads?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
-      const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<T> } }).__TAURI_INTERNALS__?.invoke
+      const invoke = invokeOf<T>(services.win)
       return (invoke && (await services.filter?.askEarly(command, args, isRead, invoke))) ?? null
     },
     loadFailed(what: string, e: unknown): void {
@@ -546,8 +552,8 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (!name.startsWith('data-')) throw new Error(`${name} is not a data attribute`)
       add(markAttribute(services.watch, find, name, value))
     },
-    markHidden(find: () => Element[], tag: string): void {
-      add(markHidden(services.watch, services.styles, find, tag))
+    markHidden(find: () => Element[], tag: string, pages?: RegExp): void {
+      add(markHidden(services.watch, services.styles, find, tag, pages))
     },
     setRootClass(name: string, on: boolean): void {
       const root = services.win.document.documentElement

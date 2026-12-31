@@ -1,7 +1,7 @@
 import { aiManifest, needsAi, startAi } from '../../ai/index.ts'
 import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
 import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
-import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
+import { createReadyApi, createStartApi, dispose, globalProperties, invokeOf, localeMessages, readPath, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
 import { openJobs } from './job.ts'
@@ -91,10 +91,6 @@ function newerThanChecked(appVersion: string, checked: string[]): string | null 
   if (checked.length === 0 || appVersion === 'unknown') return null
   const newest = checked.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b))
   return compareVersions(appVersion, newest) > 0 ? newest : null
-}
-
-function invokeOf(win: Window): ((command: string, args: unknown) => Promise<unknown>) | undefined {
-  return (win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
 }
 
 function firstPaintAt(win: Window): number | null {
@@ -436,7 +432,7 @@ function run(win: Window, rawFacts: unknown): void {
     stats.errors.push('report object not defined')
   }
 
-  const watch = installObserver(win, stats.errors)
+  const watch = installObserver(win, stats.errors, () => readPath(vue))
   let toldLanguage = false
   const followLanguage = (waited = false) => {
     const wanted = globalProperties(vue).$i18n?.locale
@@ -568,7 +564,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (life.readyAt !== null) refreshUi()
   }
   const rateLimit = createRateLimit()
-  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter: null, media: null, watch, pageLoad: watchPageLoad(win.document, () => readRoute(vue).path), styles, vue, steps: stats.steps, errors: stats.errors, jobs: openJobs(win, rawFacts), report, unavailable }
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter: null, media: null, watch, pageLoad: watchPageLoad(win.document, () => readPath(vue)), styles, vue, steps: stats.steps, errors: stats.errors, jobs: openJobs(win, rawFacts), report, unavailable }
   services = svc
   life.firstCheck = cache === null
 

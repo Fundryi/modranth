@@ -1,7 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { language } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { daysAgo } from '../../shared/days.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { playtime, strings } from './strings.ts'
 
 interface Instance {
@@ -12,15 +14,18 @@ interface Instance {
   recent_time_played: number
 }
 
-interface Spot {
-  parent: Element
-  before: null
+interface Shown {
   key: string
   instance: Instance
   favorite: boolean
   selecting: boolean
   time: string | null
   when: string | null
+}
+
+interface Spot extends Shown {
+  parent: Element
+  before: null
 }
 
 const LIST = ['instances', 'list']
@@ -35,27 +40,37 @@ const content: StrategyHooks = {
   ready(api) {
     let list: Instance[] | undefined
     let instances = new Map<string, Instance>()
+    let known = new Map<Instance, Shown>()
+    let knownFor = ''
     const working = new Set<string>()
 
+    const look = (instance: Instance, selecting: boolean, hours: boolean): Shown => {
+      const favorite = instance.group_ids.includes(FAVORITES)
+      const when = instance.last_played && daysAgo(instance.last_played, true)
+      const time = when && hours ? playtime(instance.submitted_time_played + instance.recent_time_played) : null
+      const shown = { key: JSON.stringify([instance.id, favorite, selecting, time, when]), instance, favorite, selecting, time, when }
+      known.set(instance, shown)
+      return shown
+    }
     const places = (): Spot[] => {
       const cards = document.querySelectorAll<HTMLElement>(CARD)
       report.shown = 0
       if (!cards.length) return []
       const now = api.contentQuery<Instance[]>(LIST)
-      if (now !== list) {
-        list = now
-        instances = new Map(now?.map((instance) => [instance.id, instance]))
-      }
-      const selecting = !!document.querySelector('.floating-action-bar')
+      const selecting = inLayers('.floating-action-bar').length > 0
       const hours = api.appSetting('show_play_time') === true
+      const at = `${language()} ${selecting} ${hours} ${new Date().toDateString()}`
+      if (now !== list || at !== knownFor) {
+        list = now
+        knownFor = at
+        instances = new Map(now?.map((instance) => [instance.id, instance]))
+        known = new Map()
+      }
       const spots = [...cards].flatMap((card): Spot[] => {
         const instance = instances.get(card.dataset.instanceId ?? '')
         const parent = card.firstElementChild
         if (!instance || !parent?.classList.contains('aspect-square')) return []
-        const favorite = instance.group_ids.includes(FAVORITES)
-        const when = instance.last_played && daysAgo(instance.last_played, true)
-        const time = when && hours ? playtime(instance.submitted_time_played + instance.recent_time_played) : null
-        return [{ parent, before: null, key: JSON.stringify([instance.id, favorite, selecting, time, when]), instance, favorite, selecting, time, when }]
+        return [{ parent, before: null, ...(known.get(instance) ?? look(instance, selecting, hours)) }]
       })
       report.shown = spots.length
       return spots
@@ -77,6 +92,7 @@ const content: StrategyHooks = {
 
     const cards = api.islands<Spot>({
       id: 'library-cards',
+      pages: /^\/$/,
       places,
       render(element, { instance, favorite, selecting, time, when }, onUnmount) {
         element.className = 'modranth-library-cards'

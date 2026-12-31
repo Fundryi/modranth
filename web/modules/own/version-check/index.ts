@@ -4,6 +4,7 @@ import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { markedLine } from '../../shared/places.ts'
 import { useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -17,6 +18,12 @@ interface UpdateRow {
   target: Target
 }
 
+interface Gap {
+  found: Misfit
+  key: string
+}
+
+const PAGES = /^\/(instance|hosting\/manage)\//
 const UPDATES = '.update-all-modal'
 const BREAKS_BETWEEN_VERSIONS = ['mod', 'datapack']
 const TAG = 'modranth-tag modranth-version-check-tag'
@@ -27,6 +34,8 @@ const content: StrategyHooks = {
   ready(api) {
     useStyles(api)
     const supported = new Map<string, Support | null>()
+    let gaps = new Map<Support, { type: string; gap: Gap | null }>()
+    let gapsFor: Target | null = null
     const turnsOn = new Set<string>()
     const waiting = new Map<string, Map<string, string>>()
     let windowOpen = false
@@ -78,22 +87,32 @@ const content: StrategyHooks = {
       const unknown = items.flatMap((item) => (item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && !supported.has(item.version.id) ? [item.version.id] : []))
       if (unknown.length) void load(unknown)
     }
-    const gap = (item: Item, target: Target): Misfit | null => {
+    const gap = (item: Item, target: Target): Gap | null => {
       const support = item.version && BREAKS_BETWEEN_VERSIONS.includes(item.project_type) && supported.get(item.version.id)
-      return support ? misfit(support, target, item.project_type) : null
+      if (!support) return null
+      if (target !== gapsFor) gaps = new Map()
+      gapsFor = target
+      const known = gaps.get(support)
+      if (known?.type === item.project_type) return known.gap
+      const found = misfit(support, target, item.project_type)
+      const gap = found && { found, key: JSON.stringify(found) }
+      gaps.set(support, { type: item.project_type, gap })
+      return gap
     }
 
     const filter = listFilters(api, page, tagFilter({ misfit: () => strings.misfit }, (item) => (current && gap(item, current.target.value) ? ['misfit'] : [])))
 
     const marks = api.islands({
       id: 'version-check-mark',
+      pages: PAGES,
       places() {
         const target = page.manager()?.target.value
         if (!target) return []
         learn(page.items())
         const places = page.rows().flatMap(({ item, title }) => {
-          const found = gap(item, target)
-          return found && title.parentElement ? [{ parent: title.parentElement, before: title.nextSibling, key: JSON.stringify(found), marks: { ...markedLine(title.parentElement), 'data-modranth-marked-version': title.parentElement }, found }] : []
+          const line = title.parentElement
+          const misfits = line && gap(item, target)
+          return misfits ? [{ parent: line, before: title.nextSibling, marks: { ...markedLine(line), 'data-modranth-marked-version': line }, ...misfits }] : []
         })
         report.marked = places.length
         return places
@@ -107,8 +126,8 @@ const content: StrategyHooks = {
 
     const readUpdateRows = (): UpdateRow[] => {
       const target = page.manager()?.target.value
-      const updates = target && document.querySelector(UPDATES)
-      if (!updates) return []
+      const [updates] = target ? inLayers(UPDATES) : []
+      if (!target || !updates) return []
       return [...updates.querySelectorAll<HTMLElement>('tr [data-changelog-id]')].flatMap((title) => {
         const row = title.closest('tr')
         const item = page.item(title.dataset.changelogId ?? '')
@@ -142,6 +161,7 @@ const content: StrategyHooks = {
     }
     const states = api.islands({
       id: 'version-check-state',
+      pages: PAGES,
       places: () =>
         updateRows.flatMap(({ title, item }) =>
           title.parentElement && canTurnOn(item) ? [{ parent: title.parentElement, before: title.nextSibling, key: `${item.id} ${turnsOn.has(item.id)}`, marks: turnsOn.has(item.id) ? undefined : { 'data-modranth-stays-off': title.parentElement }, id: item.id }] : [],
@@ -162,11 +182,12 @@ const content: StrategyHooks = {
     })
     const updateMarks = api.islands({
       id: 'version-check-update',
+      pages: PAGES,
       places: () =>
         updateRows.flatMap(({ row, item, target }) => {
-          const found = gap(item, target)
-          const versions = found && row.querySelector('td>div')
-          return found && versions ? [{ parent: versions, before: null, key: JSON.stringify(found), found, runs: target.gameVersion }] : []
+          const misfits = gap(item, target)
+          const versions = misfits && row.querySelector('td>div')
+          return versions ? [{ parent: versions, before: null, ...misfits, runs: target.gameVersion }] : []
         }),
       render(element, { found, runs }, onUnmount) {
         element.className = `${TAG} good`
@@ -177,6 +198,7 @@ const content: StrategyHooks = {
 
     const all = api.island({
       id: 'version-check-all',
+      pages: PAGES,
       key: () => disabled.map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
       place() {
         const footer = disabled.length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
