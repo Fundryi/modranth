@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::ffi::c_void;
+use std::fs;
 use std::mem::{offset_of, size_of, transmute, zeroed};
+use std::os::windows::fs::symlink_file;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -66,6 +68,7 @@ impl Content {
 }
 
 static READ_CHANGES: AtomicUsize = AtomicUsize::new(0);
+static FINISHED: AtomicUsize = AtomicUsize::new(0);
 static IS_ON: AtomicBool = AtomicBool::new(false);
 static READS: Mutex<BTreeMap<usize, Read>> = Mutex::new(BTreeMap::new());
 static TOLD: Mutex<BTreeMap<PathBuf, Content>> = Mutex::new(BTreeMap::new());
@@ -78,21 +81,27 @@ pub unsafe fn heard(webview: *mut c_void, json: &str) -> bool {
     let Some((_, on)) = WORDS.iter().find(|(word, _)| *word == json) else {
         return false;
     };
-    let is_on = turn(*on);
+    let answer = turn(*on);
     unsafe {
         run_script(
             webview,
             &format!(
-                "window.dispatchEvent(new CustomEvent('modranth:calm-history',{{detail:'{}'}}))",
-                if is_on { "on" } else { "off" }
+                "window.dispatchEvent(new CustomEvent('modranth:calm-history',{{detail:'{answer}'}}))"
             ),
         );
     }
     true
 }
 
-fn turn(on: bool) -> bool {
-    if on && READ_CHANGES.load(Ordering::Acquire) == 0 {
+fn turn(on: bool) -> &'static str {
+    if !on {
+        IS_ON.store(false, Ordering::Release);
+        return "off";
+    }
+    if app_can_link() {
+        return "links";
+    }
+    if READ_CHANGES.load(Ordering::Acquire) == 0 {
         let patch = unsafe {
             iat::hook_exe_import(
                 b"ReadDirectoryChangesW",
@@ -105,14 +114,24 @@ fn turn(on: bool) -> bool {
             Err(reason) => format!("calm_history failed reason={reason}"),
         });
         if patch.is_err() {
-            return false;
+            return "missing";
         }
     }
-    if on {
-        lock(&TOLD).clear();
+    lock(&TOLD).clear();
+    IS_ON.store(true, Ordering::Release);
+    "on"
+}
+
+fn app_can_link() -> bool {
+    let Some(folder) = log::folder() else {
+        return false;
+    };
+    let link = folder.join(format!("link-test-{}", std::process::id()));
+    let is_made = symlink_file(HISTORY_FILE, &link).is_ok();
+    if is_made {
+        let _ = fs::remove_file(&link);
     }
-    IS_ON.store(on, Ordering::Release);
-    on
+    is_made
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -155,6 +174,7 @@ unsafe extern "system" fn read_changes(
             filter,
             finished: own,
         };
+        FINISHED.store(own as usize, Ordering::Release);
         lock(&READS).insert(overlapped as usize, read);
         let is_started = pass_on(Some(changes_arrived));
         if is_started == 0 {
@@ -165,10 +185,12 @@ unsafe extern "system" fn read_changes(
 }
 
 unsafe extern "system" fn changes_arrived(error: u32, bytes: u32, overlapped: *mut OVERLAPPED) {
-    let Some(read) = lock(&READS).remove(&(overlapped as usize)) else {
-        return;
-    };
+    let read = lock(&READS).remove(&(overlapped as usize));
     unsafe {
+        let Some(read) = read else {
+            let finished: CompletionFn = transmute(FINISHED.load(Ordering::Acquire));
+            return finished(error, bytes, overlapped);
+        };
         if error == 0
             && bytes != 0
             && bytes <= read.length
@@ -376,5 +398,99 @@ mod tests {
         let mut long = packet(&[HISTORY_FILE]);
         long[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(!names_only_history(&long));
+    }
+
+    struct Dice(u64);
+
+    impl Dice {
+        fn roll(&mut self, sides: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % sides as u64) as usize
+        }
+
+        fn name(&mut self) -> String {
+            const NAMES: [&str; 14] = [
+                HISTORY_FILE,
+                "COMMAND_HISTORY.TXT",
+                "command_history.tx",
+                "command_history.txt2",
+                "command_historY.txt.tmp",
+                "command_h\u{131}story.txt",
+                "options.txt",
+                "servers.dat",
+                "mods",
+                "saves",
+                "New mod 1.2.jar",
+                "screenshots",
+                "",
+                "Welt \u{1f30d}",
+            ];
+            match self.roll(4) {
+                0 => (0..self.roll(24))
+                    .map(|_| char::from(b' ' + self.roll(95) as u8))
+                    .collect(),
+                1 => NAMES[self.roll(NAMES.len())].to_owned(),
+                _ => HISTORY_FILE.to_owned(),
+            }
+        }
+    }
+
+    fn names_the_app_would_read(packet: &[u8]) -> Vec<String> {
+        let number =
+            |at: usize| u32::from_le_bytes(packet[at..at + 4].try_into().unwrap()) as usize;
+        let (mut names, mut at) = (Vec::new(), 0);
+        loop {
+            let units: Vec<u16> = packet[at + 12..at + 12 + number(at + 8)]
+                .chunks(2)
+                .map(|unit| u16::from_le_bytes([unit[0], unit[1]]))
+                .collect();
+            names.push(String::from_utf16_lossy(&units));
+            match number(at) {
+                0 => return names,
+                next => at += next,
+            }
+        }
+    }
+
+    #[test]
+    fn no_packet_with_another_name_is_ever_kept() {
+        let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+        let mut kept = 0;
+        for _ in 0..200_000 {
+            let names: Vec<String> = (0..=dice.roll(6)).map(|_| dice.name()).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let is_only_history = names
+                .iter()
+                .all(|name| name.eq_ignore_ascii_case(HISTORY_FILE));
+            assert_eq!(
+                names_only_history(&packet(&names)),
+                is_only_history,
+                "{names:?}"
+            );
+            kept += usize::from(is_only_history);
+        }
+        assert!(kept > 1000);
+    }
+
+    #[test]
+    fn a_packet_with_random_damage_is_kept_only_if_the_app_would_read_the_history_alone() {
+        let mut dice = Dice(0xd1b5_4a32_d192_ed03);
+        for _ in 0..200_000 {
+            let names: Vec<String> = (0..=dice.roll(3)).map(|_| dice.name()).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let mut bytes = packet(&names);
+            for _ in 0..dice.roll(4) {
+                let at = dice.roll(bytes.len());
+                bytes[at] = dice.roll(256) as u8;
+            }
+            bytes.truncate(bytes.len() - dice.roll(bytes.len()));
+            if names_only_history(&bytes) {
+                for name in names_the_app_would_read(&bytes) {
+                    assert!(name.eq_ignore_ascii_case(HISTORY_FILE), "{name:?}");
+                }
+            }
+        }
     }
 }
