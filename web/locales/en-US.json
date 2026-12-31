@@ -1481,7 +1481,7 @@
   "size.megabytes": "{size} MB",
   "smoother-pages.about.short": "Smoother scrolling",
   "smoother-pages.about.title": "Smoother scrolling",
-  "smoother-pages.about.what": "Long lists, such as the mods of an instance, scroll more smoothly, and pages change with less work for your computer. Nothing else changes, only the letters on and beside links look a little different on Windows.",
+  "smoother-pages.about.what": "Long lists, such as the mods of an instance, scroll more smoothly, and pages change with less work for your computer. Nothing else changes, only the letters on and beside links can look a little different.",
   "smoother-pages.about.where": "Everywhere, most of all in long lists",
   "smoother-pages.about.words": "speed fast slow smooth lag stutter fps performance list scroll",
   "snow.about.short": "Snowfall",

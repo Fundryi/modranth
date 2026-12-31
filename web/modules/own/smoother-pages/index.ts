@@ -1,6 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 
-const NO_LINK_LAYERS = 'html a{will-change:auto}'
+const NO_LINK_LAYERS = 'html a{will-change:auto;isolation:isolate}'
 const OLD_CARDS = /^:(?:is|-webkit-any)\(\.universal-modal, ?\.universal-card\)( ?> ?.+)$/
 
 const report = { linkRule: false, cardRules: 0 }
@@ -33,7 +33,7 @@ const content: StrategyHooks = {
       const rest = selector.match(OLD_CARDS)?.[1]
       if (!rest) continue
       rule.selectorText = `.universal-modal${rest}, .universal-card${rest}`
-      changed.push({ rule, selector })
+      if (rule.selectorText !== selector) changed.push({ rule, selector })
     }
     report.cardRules = changed.length
     if (changed.length === 0) api.report('the rules for old cards were not found in the styles of the app')

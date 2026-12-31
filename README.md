@@ -167,7 +167,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | Feature | What it does |
 |---|---|
 | **Faster pages** | A project loads as soon as you press on it, and its page no longer waits for the changelogs of all its versions. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes as soon as your library is there. Each part has its own switch |
-| **Smoother scrolling** | Long lists, such as the mods of an instance, scroll more smoothly, because your computer has less to do. On Windows the letters on links look a little different |
+| **Smoother scrolling** | Long lists, such as the mods of an instance, scroll more smoothly, because your computer has less to do. The letters on and beside links can look a little different |
 
 ### Project pages
 

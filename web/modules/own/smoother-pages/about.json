@@ -1,6 +1,6 @@
 {
   "short": "Smoother scrolling",
-  "what": "Long lists, such as the mods of an instance, scroll more smoothly, and pages change with less work for your computer. Nothing else changes, only the letters on and beside links look a little different on Windows.",
+  "what": "Long lists, such as the mods of an instance, scroll more smoothly, and pages change with less work for your computer. Nothing else changes, only the letters on and beside links can look a little different.",
   "where": "Everywhere, most of all in long lists",
   "network": null,
   "login": false,
