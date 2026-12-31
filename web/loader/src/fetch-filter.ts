@@ -2,12 +2,14 @@ import type { IpcAnswer, IpcCall, LoaderStats } from './api.ts'
 import { message } from './message.ts'
 
 type IpcHandler = { answer: (call: IpcCall) => IpcAnswer; owner: string }
+type LaterHandler = { answer: (call: IpcCall) => Promise<unknown> | undefined; owner: string }
 type HttpHandler = { body: string }
 type Wait = (args: unknown) => Promise<unknown> | null
 
 export interface FetchFilter {
   realFetch: typeof fetch
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
+  answerLater(command: string, answer: (call: IpcCall) => Promise<unknown> | undefined, owner: string): () => void
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
   holdIpc(command: string, wait: Wait): () => void
@@ -56,6 +58,12 @@ function syntheticResponse(json: string, tauri: boolean): Response {
   return new Response(json, { status: 200, headers })
 }
 
+function sharedResponse(value: unknown): Response {
+  const response = syntheticResponse('null', true)
+  Object.defineProperty(response, 'json', { value: async () => value })
+  return response
+}
+
 function bump(counts: Record<string, number>, key: string): void {
   counts[key] = (counts[key] ?? 0) + 1
 }
@@ -64,6 +72,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const realFetch = win.fetch
   if (typeof realFetch !== 'function') return null
   const ipc = new Map<string, IpcHandler[]>()
+  const later = new Map<string, LaterHandler[]>()
   const http = new Map<string, HttpHandler[]>()
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
   const holds = new Map<string, Wait[]>()
@@ -139,6 +148,18 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     return null
   }
 
+  const answerLater = (command: string | null, init: unknown, ask: () => Promise<Response>): Promise<Response> => {
+    for (const { answer, owner } of later.get(command ?? '') ?? []) {
+      try {
+        const value = answer({ command: command ?? '', args: callArgs(init) })
+        if (value) return value.catch(() => null).then((v) => (v === null ? ask() : sharedResponse(v)))
+      } catch (e) {
+        report(`${owner}: later answer for ${command} threw (${message(e)})`)
+      }
+    }
+    return ask()
+  }
+
   const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     let command: string | null = null
     let synthetic: Response | null = null
@@ -160,7 +181,8 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       stats.errors.push('fetch: ' + message(e))
     }
     if (synthetic) return Promise.resolve(synthetic)
-    const response = held ? held.then(ask) : key === null ? ask() : askForApp(key, ask)
+    const next = () => answerLater(command, init, () => (key === null ? ask() : askForApp(key, ask)))
+    const response = held ? held.then(next) : next()
     try {
       if (command !== null) for (const fn of callListeners) fn(command, response)
     } catch (e) {
@@ -185,6 +207,11 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       list.push(handler)
       ipc.set(command, list)
       return remove(ipc, command, handler)
+    },
+    answerLater(command, answer, owner) {
+      const handler = { answer, owner }
+      later.set(command, [...(later.get(command) ?? []), handler])
+      return remove(later, command, handler)
     },
     answerHttp(url, body) {
       const json = JSON.stringify(body === undefined ? null : body) ?? 'null'

@@ -67,6 +67,7 @@ export function dispose(owner: Owner): void {
 }
 
 const SESSION_COMMAND = /^plugin:(http\|fetch|mr-auth\|)/
+const PURGE = 'plugin:cache|purge_cache_types'
 const CLIENT_ERRORS = ['ModrinthApiError', 'ModrinthServerError']
 const CODE_ERRORS = ['TypeError', 'SyntaxError', 'ReferenceError', 'RangeError']
 
@@ -152,6 +153,11 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
       if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not answered by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.answerIpc(command, answer, label))
+    },
+    answerLater(command, answer): void {
+      if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not answered by modules`)
+      if (!services.filter) throw new Error('fetch filter not installed')
+      add(services.filter.answerLater(command, answer, label))
     },
     answerHttp(url: string, body: unknown): void {
       if (!services.filter) throw new Error('fetch filter not installed')
@@ -371,7 +377,8 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       return send(name, () => target.request?.(path, { api: 'labrinth', version: 2, method }))
     },
     async appCommand<T>(command: string, args: Record<string, unknown>): Promise<T> {
-      if (!owner.manifest.appCommands?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
+      const name = command === PURGE ? `${command}:${args.cacheTypes}` : command
+      if (!owner.manifest.appCommands?.includes(name)) throw new Error(`${name} is not listed in the manifest`)
       const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
       if (typeof invoke !== 'function') throw new Error('commands of the app not reachable')
       return (await invoke(command, args)) as T
@@ -428,6 +435,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
           if (!live) return undefined
           try {
             const target = guard({ path: to.path, fullPath: to.fullPath })
+            if (target instanceof Promise) return target.catch(() => {})
             return typeof target === 'string' ? target : undefined
           } catch {
             return undefined

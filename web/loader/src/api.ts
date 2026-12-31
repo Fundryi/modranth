@@ -159,6 +159,7 @@ export interface StartApi {
   value(option: string): string
   remembered(name: string): boolean
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
+  answerLater(command: string, answer: (call: IpcCall) => Promise<unknown> | undefined): void
   answerHttp(url: string, body: unknown): void
   replaceMediaQuery(query: string, replacement: string): void
   onProvide(key: string, fn: (value: Record<string, unknown>) => void): void
@@ -178,7 +179,7 @@ export interface ReadyApi extends StartApi {
   rootProvide<T>(key: string): T | undefined
   t(id: string): string
   router: {
-    beforeEach(guard: (to: { path: string; fullPath: string }) => string | void): () => void
+    beforeEach(guard: (to: { path: string; fullPath: string }) => string | void | Promise<void>): () => void
     replace(path: string): void
   }
   queryListLength(key: readonly unknown[], field: string): number | null

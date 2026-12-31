@@ -40,6 +40,10 @@ interface RawStrategy { id: string; when?: { option?: unknown; is?: unknown }; a
 interface RawManifest { id: string; strategies: RawStrategy[]; [field: string]: unknown }
 
 const MODULE_COMMANDS = new Set([
+  'plugin:cache|get_version',
+  'plugin:cache|get_version_many',
+  'plugin:cache|get_project_versions',
+  'plugin:cache|purge_cache_types:project_versions',
   'plugin:files|file_list',
   'plugin:files|file_read',
   'plugin:files|file_write',
