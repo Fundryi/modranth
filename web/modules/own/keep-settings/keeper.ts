@@ -326,11 +326,16 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void, shelf
 
   const tidy = async (gone?: string) => {
     const there = new Set((await api.appCommand<Instance[]>('plugin:instance|instance_list', {})).map(({ id }) => id))
-    const isGone = (id: string) => !there.has(id) && (there.size > 0 || id === gone)
-    const keys = (await shelf.keys()).filter((key) => isGone(key.split('\n')[0] ?? ''))
-    if (keys.length) await shelf.put(Object.fromEntries(keys.map((key) => [key, undefined])))
-    for (const { key, id } of [...runs.values()]) if (id && isGone(id)) runs.delete(key)
-    for (const id of new Set(keys.map((key) => key.split('\n')[0] ?? ''))) records.set(id, null)
+    const idOf = (key: string) => key.split('\n')[0] ?? ''
+    for (const id of new Set([...(await shelf.keys()).map(idOf), ...[...runs.values()].map((run) => run.id)])) {
+      if (!id || there.has(id) || (!there.size && id !== gone)) continue
+      for (const run of runsOf(id)) runs.delete(run.key)
+      await records.alone(id, async () => {
+        const keys = (await shelf.keys()).filter((key) => idOf(key) === id)
+        await shelf.put(Object.fromEntries(keys.map((key) => [key, undefined])))
+        records.set(id, null)
+      })
+    }
   }
   const takePrints = async (id: string) => {
     if ((await instanceOf(id))?.link?.type !== IMPORTED) return
@@ -420,7 +425,9 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void, shelf
   })
 
   void records.ready.then(async () => {
-    for (const key of await shelf.keys()) {
+    const keys = await shelf.keys()
+    if (keys.length) await tidy()
+    for (const key of keys) {
       const [id = '', kind, own = ''] = key.split('\n')
       const stored = kind === 'run' && !runs.has(own) ? await shelf.get<Attempt>(key) : undefined
       if (!stored) continue
