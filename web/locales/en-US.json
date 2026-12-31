@@ -311,7 +311,7 @@
   "ai.words": "ai helper crash crashes log claude codex cursor copilot chatgpt opencode mcp agent assistant permission permissions allow ask never",
   "app-size.about.short": "App size",
   "app-size.about.title": "App size",
-  "app-size.about.what": "Makes the whole app bigger or smaller, from 50 to 200 percent: with Ctrl and plus, minus or 0 (Cmd on a Mac), with Ctrl and the mouse wheel, or with “Zoom” in the settings, which Modrinth keeps hidden. Tabs and lists that would run off the edge fit into the window. Switched off, the app is back at 100 percent, unless you had made “Zoom” visible yourself.",
+  "app-size.about.what": "Makes the whole app bigger or smaller, from 50 to 200 percent: with Ctrl and plus, minus or 0 (Cmd on a Mac), with Ctrl and the mouse wheel, or with “Zoom” in the settings, which Modrinth keeps hidden. Tabs and lists that would run off the edge fit into the window. Switched off, the app is back at its normal size.",
   "app-size.about.where": "Everywhere with the keys, and in the settings of the app under “Appearance”",
   "app-size.about.words": "zoom scale size bigger smaller text read eyes dpi percent wheel",
   "app.appIsNewer": "The Modrinth App is newer than this Modranth version. Run “modranth update” or download the newest version.",

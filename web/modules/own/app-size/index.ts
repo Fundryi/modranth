@@ -17,15 +17,15 @@ const flag: StrategyHooks = {
     const store = storeBehind(api.rootProvide<{ featureFlags?: Record<string, unknown> }>('modrinth:pageContext')?.featureFlags?.serverRamAsBytesAlwaysOn)
     if (!store) throw new Error('settings of the app in the page not reachable')
     const real = store.getFeatureFlag
-    store.getFeatureFlag = (name) => name === FLAG || real(name)
-    api.onDispose(() => (store.getFeatureFlag = real))
-
+    const isMac = api.facts.os === 'macos'
     const root = document.documentElement.style
-    const tell = () => root.setProperty('--modranth-app-size', String(store.appZoom / NORMAL))
-    window.addEventListener('resize', tell)
-    tell()
+    store.getFeatureFlag = (name) => {
+      if (name !== FLAG) return real(name)
+      if (isMac) root.setProperty('--modranth-app-size', String(store.appZoom / NORMAL))
+      return true
+    }
     api.onDispose(() => {
-      window.removeEventListener('resize', tell)
+      store.getFeatureFlag = real
       root.removeProperty('--modranth-app-size')
     })
 
@@ -50,7 +50,6 @@ const flag: StrategyHooks = {
     }
     const step = (by: 1 | -1) => change((by > 0 ? Math.floor(store.appZoom / STEP) + 1 : Math.ceil(store.appZoom / STEP) - 1) * STEP)
 
-    const isMac = api.facts.os === 'macos'
     const isHeld = (event: MouseEvent | KeyboardEvent) => (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey
     let turned = 0
     const onWheel = (event: WheelEvent) => {
