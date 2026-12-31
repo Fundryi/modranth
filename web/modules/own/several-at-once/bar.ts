@@ -18,6 +18,7 @@ export type Shown =
 
 const PLUS: Shape[] = [['path', { d: 'M5 12h14M12 5v14' }]]
 const RAISES_NOTICES = 'floating-action-bar-shown'
+const OF_THE_APP = '.floating-action-bar:not(.floating-action-bar--inline,.floating-action-bar-leave-active)'
 const STACKED = 3
 const LEAVE_MS = 200
 
@@ -57,7 +58,7 @@ export function selectionBar(api: ReadyApi, state: () => Shown | null, act: { cl
       document.body.classList.add(RAISES_NOTICES)
       onUnmount(() => {
         box = null
-        document.body.classList.remove(RAISES_NOTICES)
+        if (!document.querySelector(OF_THE_APP)) document.body.classList.remove(RAISES_NOTICES)
         redraw = () => {}
       })
       redraw = () => {

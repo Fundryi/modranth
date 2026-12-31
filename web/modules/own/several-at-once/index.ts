@@ -4,6 +4,7 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { addProjects, fittingVersions, type Job } from '../../shared/add.ts'
 import { loaderName, type Version } from '../../shared/content.ts'
+import { hasModsOff } from '../../shared/crash-search.ts'
 import { CHECK } from '../../shared/icons.ts'
 import { selectionBar, type Picked, type Shown } from './bar.ts'
 import { strings } from './strings.ts'
@@ -50,8 +51,8 @@ interface Run {
 }
 
 interface Notices {
-  addNotification?(notice: { title: string; text: string; type: string }): { id: string | number }
-  removeNotification?(id: string | number): unknown
+  addNotification(notice: { title: string; text: string; type: string }): { id: string | number }
+  removeNotification(id: string | number): unknown
 }
 
 interface AppEvents {
@@ -83,10 +84,12 @@ const content: StrategyHooks = {
     let read: Hit[] | null = null
     let known = new Map<string, Hit>()
     let ended = false
+    let browsing = false
     let left: { instance: string; id: string | number } | null = null
 
     const readTarget = (): string | null => {
       const { path, query } = api.route()
+      browsing = path.startsWith('/browse/')
       return /^\/(browse|project|user)\//.test(path) && typeof query.i === 'string' && query.i && !query.sid && query.from !== 'worlds' ? query.i : null
     }
     let target = readTarget()
@@ -102,7 +105,8 @@ const content: StrategyHooks = {
       return basket
     }
     const picked = () => (target ? [...(baskets.get(target)?.values() ?? [])] : [])
-    const isStarting = (id: string) => api.rootProvide<{ isStarting?(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting?.(id) === true
+    const isStarting = (id: string) => api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id) === true
+    const hindrance = (id: string, playing = false): string => (hasModsOff(id) ? strings.searching : playing || isStarting(id) ? strings.running : '')
 
     const shown = (): Shown | null => {
       if (!target) return null
@@ -136,7 +140,7 @@ const content: StrategyHooks = {
     const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
     const tellLeft = (instance: Instance, done: number, all: number, rest: Picked[]) => {
       const text = [strings.leftDone({ done, all }), ...(rest.length ? [strings.leftRest({ projects: listed(rest.map(({ name }) => name)) })] : []), ...(results.has(instance.id) ? [results.get(instance.id)] : [])].join(' ')
-      const notice = notices()?.addNotification?.({ title: strings.leftTitle({ instance: instance.name }), text, type: 'warning' })
+      const notice = notices()?.addNotification({ title: strings.leftTitle({ instance: instance.name }), text, type: 'warning' })
       if (notice) left = { instance: instance.id, id: notice.id }
     }
 
@@ -148,8 +152,9 @@ const content: StrategyHooks = {
       const all = [...basket.values()]
       if (!all.length) return
       notes.delete(id)
-      if (!isFree(instance)) {
-        notes.set(id, strings.locked)
+      const why = isFree(instance) ? hindrance(id) : strings.locked
+      if (why) {
+        notes.set(id, why)
         return draw()
       }
       const mine: Run = { instance: id, all, now: null, stop: false, playing: false }
@@ -159,7 +164,7 @@ const content: StrategyHooks = {
       const fits = new Map<string, Version>()
       const added = new Set<string>()
       const failed: string[] = []
-      const stopped = () => ended || mine.stop || mine.playing || isStarting(id) || target !== id
+      const stopped = () => ended || mine.stop || target !== id || !!hindrance(id, mine.playing)
       const drop = (project: string) => {
         basket.delete(project)
       }
@@ -215,8 +220,9 @@ const content: StrategyHooks = {
       const count = mine.all.filter(({ id: project }) => added.has(project)).length
       const rest = [...basket.values()].filter((one) => all.includes(one))
       report.installed += count
-      if (mine.playing || isStarting(id)) notes.set(id, strings.running)
-      if (failed.length) finish(id, [...(count ? [strings.done({ count })] : []), strings.notInstalled({ projects: listed(failed) })].join(' '), false)
+      const stoppedBy = rest.length ? hindrance(id, mine.playing) : ''
+      if (stoppedBy) notes.set(id, stoppedBy)
+      if (failed.length) finish(id, [count ? strings.done({ count }) : '', strings.notInstalled({ projects: listed(failed) }), stoppedBy].filter(Boolean).join(' '), false)
       else if (!rest.length) finish(id, count ? strings.done({ count }) : strings.alreadyThere, true)
       if (all.some(({ id: project }) => before.has(project))) api.refreshQuery(['instances', 'summary', id, 'installed-project-ids', 'content'])
       const total = all.filter(({ id: project }) => !before.has(project)).length
@@ -324,8 +330,9 @@ const content: StrategyHooks = {
       }
     }
     const look = () => {
-      if (page?.isConnected || (!page && !target)) return
-      const found = target ? document.querySelector(RESULTS) : null
+      const wanted = target && browsing
+      if (page?.isConnected || (!page && !wanted)) return
+      const found = wanted ? document.querySelector(RESULTS) : null
       if (!found && !page) return
       restore()
       page = found
@@ -335,20 +342,15 @@ const content: StrategyHooks = {
       else api.report('the projects in Discover cannot be selected')
     }
 
-    const events = api.rootProvide<AppEvents>('modrinth:appEvents')
-    if (typeof events?.on === 'function') {
-      api.onDispose(
-        events.on('process', ({ instance_id, event }) => {
-          if (event === 'launched' && run?.instance === instance_id) run.playing = true
-        }),
-      )
-    }
+    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('process', ({ instance_id, event }) => {
+      if (event === 'launched' && run?.instance === instance_id) run.playing = true
+    })
     api.onRoute(() => {
       const next = readTarget()
       if (next === target) return
       target = next
       if (left && left.instance === target) {
-        notices()?.removeNotification?.(left.id)
+        notices()?.removeNotification(left.id)
         left = null
       }
       look()
@@ -357,6 +359,7 @@ const content: StrategyHooks = {
     api.onDomChange(look)
     api.onDispose(() => {
       ended = true
+      stopEvents?.()
       restore()
     })
     look()

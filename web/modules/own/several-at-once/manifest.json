@@ -24,6 +24,9 @@
         { "kind": "ipc", "command": "plugin:instance|instance_get_installed_project_ids", "chunk": "queries" },
         { "kind": "ipc", "command": "plugin:process|process_get_by_instance_id", "chunk": "queries" },
         { "kind": "text", "value": "content_install_finished" },
+        { "kind": "provide", "key": "modrinth:appEvents", "fields": ["on"] },
+        { "kind": "provide", "key": "modrinth:instanceLaunchState", "fields": ["isStarting"] },
+        { "kind": "provide", "key": "modrinth:notificationManager", "fields": ["addNotification", "removeNotification"] },
         { "kind": "text", "value": "search mt-2 [overflow-anchor:none]", "chunk": "BrowsePage" },
         { "kind": "text", "value": "project-card__icon", "chunk": "ProjectCardList" },
         { "kind": "text", "value": "project-card-container", "chunk": "ProjectCardList" }

@@ -1399,6 +1399,7 @@
   "several-at-once.notInstalled": "Not installed: {projects}.",
   "several-at-once.progress": "Installing {project}, {now} of {all} ...",
   "several-at-once.running": "The game is running. Close it first, then install.",
+  "several-at-once.searching": "The crash finder has turned off mods of this instance. End its search first, then install.",
   "several-at-once.select": "Select {project}",
   "several-at-once.selected": "{count, plural, one {# project selected} other {# projects selected}}",
   "several-at-once.stop": "Stop",

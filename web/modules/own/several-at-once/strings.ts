@@ -15,6 +15,7 @@ export const strings = defineTexts('several-at-once', {
   notInstalled: 'Not installed: {projects}.',
   noVersion: '{project} (nothing for {version})',
   running: 'The game is running. Close it first, then install.',
+  searching: 'The crash finder has turned off mods of this instance. End its search first, then install.',
   locked: 'Nothing can be installed into this instance right now.',
   noAnswer: 'Modrinth does not answer right now. Try again in a minute.',
   leftTitle: 'Not everything is installed in {instance}',
