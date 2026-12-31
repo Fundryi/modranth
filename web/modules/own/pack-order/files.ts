@@ -5,6 +5,8 @@ import { fromBinary, toBinary } from './options.ts'
 const LONGEST = 2 * 1024 * 1024
 const COPY = '.modranth-old'
 
+const turns = new Map<string, Promise<unknown>>()
+
 export class LeftCopy extends Error {
   copy: string
 
@@ -19,6 +21,7 @@ export interface Files {
   read(path: string): Promise<string | null>
   names(folder: string): Promise<Set<string>>
   replace(path: string, before: string | null, after: string): Promise<void>
+  alone<T>(path: string, work: () => Promise<T>): Promise<T>
 }
 
 export function filesOf(api: ReadyApi, instanceId: string): Files {
@@ -35,10 +38,8 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
     if (folder && !(await names('')).has(folder)) return false
     return (await names(folder)).has(path.slice(path.lastIndexOf('/') + 1))
   }
-  const write = async (path: string, text: string, createOnly = false) => {
-    await api.appCommand<void>('plugin:files|file_write', { instanceId, path, bytes: [...fromBinary(text)], createOnly })
-    if ((await load(path)) !== text) throw new Error(`${path} reads back differently`)
-  }
+  const put = (path: string, text: string, createOnly = false) => api.appCommand<void>('plugin:files|file_write', { instanceId, path, bytes: [...fromBinary(text)], createOnly })
+  const now = (path: string) => load(path).catch(() => null)
   return {
     bytes: bytesOf,
     names,
@@ -51,21 +52,31 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
       }
     },
     async replace(path, before, after) {
-      if (before === null) return write(path, after, true)
       const copy = path + COPY
-      await write(copy, before)
-      try {
-        await write(path, after)
-      } catch (e) {
-        try {
-          if ((await load(path).catch(() => null)) !== before) await write(path, before)
-        } catch {
-          throw new LeftCopy(copy, e)
-        }
-        await remove(copy).catch(() => {})
-        throw e
+      const different = new Error(`${path} is not what was saved`)
+      if (before === after) return remove(copy).catch(() => {})
+      if (before === null) {
+        await put(path, after, true)
+        if ((await now(path)) !== after) throw different
+        return
       }
+      await put(copy, before)
+      if ((await load(copy)) !== before) throw new Error(`${copy} reads back differently`)
+      const isSame = (await now(path)) === before
+      const problem: unknown = isSame && (await put(path, after).then(() => null, (e: unknown) => e))
+      const found = isSame ? await now(path) : null
+      if (isSame && found !== after && found !== before) throw new LeftCopy(copy, problem || different)
       await remove(copy).catch((e: unknown) => api.report(`${copy} not removed (${message(e)})`))
+      if (found !== after) throw problem || different
+    },
+    alone(path, work) {
+      const key = `${instanceId}/${path}`
+      const mine = (turns.get(key) ?? Promise.resolve()).then(work)
+      const over = mine.then(() => {}, () => {}).then(() => {
+        if (turns.get(key) === over) turns.delete(key)
+      })
+      turns.set(key, over)
+      return mine
     },
   }
 }

@@ -160,7 +160,7 @@ const content: StrategyHooks = {
     const look = async (id: string, mod: ShaderMod, now: Shader) => {
       const files = filesOf(api, id)
       try {
-        const text = await files.read(mod.file)
+        const text = await files.alone(mod.file, () => files.read(mod.file))
         const name = text === null ? null : readShader(text, mod)
         const there = name === null || shaders().some(({ file }) => file === name) || (await files.names('shaderpacks')).has(name)
         now.name = there ? name : null
@@ -179,15 +179,18 @@ const content: StrategyHooks = {
       const files = filesOf(api, id)
       now.problem = ''
       try {
-        const text = await files.read(mod.file)
-        const next = writeShader(text ?? '', mod, name)
-        if (whyNot() || shader !== now) return
-        if (next !== (text ?? '')) await files.replace(mod.file, text, next)
-        now.name = name
-        report.saved++
+        await files.alone(mod.file, async () => {
+          const text = await files.read(mod.file)
+          const next = writeShader(text ?? '', mod, name)
+          if (whyNot() || shader !== now) return
+          await files.replace(mod.file, text, next)
+          now.name = name
+          report.saved++
+        })
       } catch (e) {
         now.problem = e instanceof LeftCopy ? strings.leftCopy({ file: e.copy }) : strings.notSaved
         failed('shader not changed')(e)
+        await look(id, mod, now)
       }
       if (shader !== now) return
       box.refresh()

@@ -28,7 +28,7 @@ export const strings = defineTexts('pack-order', {
   installing: 'This instance is still being installed.',
   changed: 'Minecraft has changed its list. This is the new one.',
   notSaved: 'It could not be saved. Nothing was changed.',
-  leftCopy: 'It could not be saved. Your old settings are in the file {file}.',
+  leftCopy: 'The file looks different after saving. Your old settings are in the file {file}.',
   startsWith: 'Minecraft starts with {shader}',
   startsWithout: 'Minecraft starts without a shader',
   shaderUnread: 'The shader setting could not be read. Choose the shader in Minecraft.',

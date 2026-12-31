@@ -191,16 +191,12 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
       tell(strings.unread)
     })
 
-  const keep = async () => {
-    if (!shown || saving || whyNot()) return
-    saving = true
-    problem = ''
-    draw()
+  const write = async () => {
     try {
       if (knowsSecondList(gameVersion)) await Promise.all([...added].map(judge))
       const now = await files.read(OPTIONS)
       const list = now === null ? null : readPackList(now)
-      if (now === null || !list || list.entries.join('\n') !== shown.entries.join('\n')) {
+      if (now === null || !list || list.entries.join('\n') !== shown?.entries.join('\n')) {
         await start()
         if (shown) problem = strings.changed
       } else if (!whyNot()) {
@@ -208,16 +204,23 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
         const sorted = next.join('\n') === list.entries.join('\n') ? now : writePackList(now, list, next)
         const wanted = new Map([...added].map((file) => [spellPack(file, gameVersion), fits.get(file) !== 'fits']))
         const after = knowsSecondList(gameVersion) ? markForeign(sorted, wanted) : sorted
-        if (after !== now) await files.replace(OPTIONS, now, after)
+        await files.replace(OPTIONS, now, after)
         saved()
-        return app.close()
+        app.close()
       }
     } catch (e) {
       failed(e)
-      problem = e instanceof LeftCopy ? strings.leftCopy({ file: e.copy }) : strings.notSaved
-    } finally {
-      saving = false
+      if (e instanceof LeftCopy) tell(strings.leftCopy({ file: e.copy }))
+      else problem = strings.notSaved
     }
+  }
+  const keep = async () => {
+    if (!shown || saving || whyNot()) return
+    saving = true
+    problem = ''
+    draw()
+    await files.alone(OPTIONS, write)
+    saving = false
     draw()
   }
 
@@ -234,6 +237,6 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, sa
   sortable(scroller, used, rows, edited)
   scroller.append(el(document, 'p', { text: strings.reading }))
   draw()
-  void start()
+  void files.alone(OPTIONS, start)
   return { draw, close: app.close }
 }
