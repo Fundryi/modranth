@@ -150,7 +150,7 @@ pub fn restore(
     made.map(|world| json!({"world": world}))
 }
 
-fn is_plain(name: &str) -> bool {
+pub fn is_plain(name: &str) -> bool {
     !name.is_empty() && !name.contains('/') && stays_inside(name)
 }
 

@@ -7,6 +7,7 @@ mod files;
 mod graphics;
 mod job;
 mod last_run;
+mod names;
 mod platform;
 mod record;
 mod release;

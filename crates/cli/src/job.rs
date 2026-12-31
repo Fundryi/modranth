@@ -9,6 +9,7 @@ use hook_core::{ANSWER_ENDING, JOB_COMMAND, JOBS_FOLDER, QUESTION_ENDING, is_job
 use modranth_crash::{mod_names, why_it_crashed};
 use serde_json::{Value, json};
 
+use crate::names::names;
 use crate::{graphics, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
@@ -109,6 +110,7 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
             let known = serde_json::from_value(question["known"].take()).unwrap_or_default();
             Some(json!({"files": mod_names(instance, known)}))
         }
+        ("names", ..) => names(instance, &question),
         _ => None,
     }
 }
