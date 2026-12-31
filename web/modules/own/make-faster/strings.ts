@@ -6,6 +6,7 @@ export const strings = defineTexts('make-faster', {
   title: 'Make this instance faster',
   safe: '{safe} and made for {version}',
   safeWord: 'Safe',
+  lead: 'Known speed mods, picked by us. You only see those that have a file for {version} and no known trouble with your mods.',
   risk: 'With a risk',
   inGame: 'In the game',
   video: 'Fast video settings',

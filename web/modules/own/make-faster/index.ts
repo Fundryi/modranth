@@ -417,6 +417,7 @@ const content: StrategyHooks = {
         const remarks = [...(found && !offered.length ? [(installed?.already.length ? strings.nothingMore : strings.nothing)({ version: runs })] : []), ...leftOut, ...(inAlready.length ? [strings.already({ mods: listed(inAlready) })] : []), ...(unclear.length && !said ? [notSure(unclear)] : [])]
         list.replaceChildren(
           ...((isPack || isMember) && offered.length ? [el(document, 'div', { class: 'modranth-line modranth-faster-pack' }, [el(document, 'span', { class: 'modranth-dot' }), el(document, 'span', { class: 'grow', text: isPack ? strings.pack : strings.shared })])] : []),
+          ...(offered.length ? [remark(strings.lead({ version: runs }))] : []),
           ...section(heading(strings.safe.parts({ safe: el(document, 'b', { text: strings.safeWord }), version: runs })), offered.filter((row) => row.offer?.safe)),
           ...section(heading([el(document, 'b', { text: strings.risk })]), offered.filter((row) => !row.offer?.safe)),
           ...section(heading([el(document, 'b', { text: strings.inGame })]), settings),
