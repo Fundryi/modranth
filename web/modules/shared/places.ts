@@ -6,7 +6,7 @@ import { useStyles } from './window.ts'
 type Kind = 'notice' | 'tool'
 
 const ORDER: Record<Kind, string[]> = {
-  notice: ['crash-finder', 'pack-ready', 'crash-reason', 'keep-settings', 'update-history', 'mod-problems', 'libraries'],
+  notice: ['crash-finder', 'pack-ready', 'crash-reason', 'keep-settings', 'update-history', 'mod-problems', 'libraries', 'pack-order'],
   tool: ['make-faster', 'pack-ready', 'compare-instances', 'copy-logs', 'update-history', 'crash-finder'],
 }
 
