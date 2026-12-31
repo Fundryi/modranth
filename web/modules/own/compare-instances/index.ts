@@ -89,7 +89,7 @@ const content: StrategyHooks = {
       const picture = el(document, 'span', { class: 'modranth-compare-picture' })
       const pick = el(document, 'span', { class: 'modranth-compare-pick' }, [select, picture, icon(document, 16, CHEVRON_DOWN)])
       const same = el(document, 'span', { class: 'modranth-compare-same', attrs: { role: 'status' } })
-      const list = el(document, 'div', { class: 'modranth-compare-list', attrs: { tabindex: '0', role: 'group', 'aria-label': strings.title } })
+      const list = el(document, 'div', { class: 'modranth-compare-list modranth-sections', attrs: { tabindex: '0', role: 'group', 'aria-label': strings.title } })
       const note = el(document, 'span', { class: 'grow', attrs: { role: 'status' } })
       const again = button(strings.again, () => void loadFits())
       const addAll = button('', () => add(addable()), 'main')

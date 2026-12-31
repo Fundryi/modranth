@@ -58,7 +58,7 @@ export function openOrder(api: ReadyApi, { files, packs, gameVersion, whyNot, wh
   const heading = el(document, 'h3', { attrs: { id: 'modranth-order-unused' } })
   const unused = el(document, 'ul', { attrs: { 'aria-labelledby': heading.id } })
   const rest = el(document, 'section', { class: 'modranth-order-rest' }, [heading, unused])
-  const scroller = el(document, 'div', { class: 'modranth-order-list' })
+  const scroller = el(document, 'div', { class: 'modranth-order-list modranth-sections' })
   const spoken = el(document, 'span', { class: 'sr-only', attrs: { role: 'status' } })
   const head = el(document, 'div', { class: 'modranth-order-head' }, [el(document, 'div', { text: strings.howTo }), ...(packs.some((pack) => pack.shared) ? [el(document, 'div', { text: strings.shared })] : []), spoken])
   const note = el(document, 'span', { class: 'grow', attrs: { role: 'status' } })

@@ -189,7 +189,7 @@ const content: StrategyHooks = {
     const showThem = (one: Session) => {
       const picks = one.form.picks()
       const app = openWindow(api, { title: strings.title })
-      app.body.classList.add('modranth-export-list')
+      app.body.classList.add('modranth-export-list', 'modranth-sections')
       const row = (path: string, name: string, picture: HTMLElement, isOff = false) => {
         const state = el(document, 'span', { class: 'modranth-status', attrs: { role: 'status' } })
         const act = button('', () => {

@@ -301,7 +301,7 @@ const content: StrategyHooks = {
       }
 
       const createRow = (spec: { name: string; text: string; picture: HTMLElement; tag?: string; offer: Offer | null; usable: boolean; checked: boolean }): Row => {
-        const box = el(document, 'input', { attrs: { type: 'checkbox' } })
+        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox' } })
         box.checked = spec.checked
         box.addEventListener('change', () => {
           said = ''

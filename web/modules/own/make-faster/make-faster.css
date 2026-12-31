@@ -17,7 +17,3 @@
 .modranth-faster-entry>.grow>.modranth-faster-why{color:var(--color-contrast)}
 .modranth-faster-name{display:flex;align-items:center;gap:.625rem;min-width:0}
 .modranth-faster-entry>.modranth-status{flex:none}
-.modranth-window .modranth-faster-entry input{display:flex;flex:none;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;min-height:0;margin:0;padding:0;border:1px solid var(--surface-5);border-radius:.375rem;background:var(--surface-4);box-shadow:none;appearance:none;cursor:inherit}
-.modranth-window .modranth-faster-entry input:checked{border-color:var(--color-brand);background:var(--color-brand)}
-.modranth-faster-entry input:checked::after{content:'';width:.3125rem;height:.625rem;margin-top:-.125rem;border:solid var(--color-accent-contrast);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.modranth-window .modranth-faster-entry input:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}

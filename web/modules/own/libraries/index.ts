@@ -194,7 +194,7 @@ const content: StrategyHooks = {
         view.footer.replaceChildren(el(document, 'span', { class: 'grow modranth-libraries-hint', text, attrs: { role: 'status' } }), ...buttons)
       }
       const entryOf = (item: LibraryItem) => {
-        const box = el(document, 'input', { attrs: { type: 'checkbox' } })
+        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox' } })
         box.checked = !kept.has(fileOf(item))
         box.addEventListener('change', () => {
           if (box.checked) kept.delete(fileOf(item))
