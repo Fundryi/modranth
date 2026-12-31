@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { listed as listOf } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loaderName, type ContentManager } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, openWindow } from '../../shared/window.ts'
@@ -175,13 +175,13 @@ const content: StrategyHooks = {
         problem.textContent = trouble.hidden ? '' : count.looking ? strings.failed({ count: count.looking }) : strings.whyOffline
 
         const isLocked = !!(source.quarantined || source.content_locked)
-        const isOpen = isSearching(source.id)
+        const held = whyHeld(source.id)
         const isKnown = isRead && !looking && !failed && !count.looking
         const hasLoader = loader === 'vanilla' || !!loaderOf?.(target)
-        willBeOff.textContent = isLocked ? strings.locked : isOpen ? strings.whySearching({ name: shortName(source.name) }) : looking ? strings.wait : !isKnown ? '' : !hasLoader ? strings.noLoader({ loader: loaderName(loader), version: target }) : lines.length ? offText(count.notYet, count.unknown) : ''
+        willBeOff.textContent = isLocked ? strings.locked : held || (looking ? strings.wait : !isKnown ? '' : !hasLoader ? strings.noLoader({ loader: loaderName(loader), version: target }) : lines.length ? offText(count.notYet, count.unknown) : '')
         willBeOff.hidden = !willBeOff.textContent
         make.textContent = unfinished() ? strings.goOnCopy : strings.copy({ version: target })
-        make.disabled = isLocked || isOpen || !isKnown || !hasLoader
+        make.disabled = isLocked || !!held || !isKnown || !hasLoader
       }
 
       const lookForLinks = async () => {

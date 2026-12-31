@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
 import { loaderName, loadVersions } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { isSearching, isSwitching } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
 import { runs } from './ready.ts'
@@ -240,7 +240,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const all = await api.appCommand<Instance[]>(LIST, {})
         const source = all.find(({ id }) => id === saved.source)
         if (!source) throw new Stop(strings.whyGone({ name: saved.sourceName }), false)
-        if (source.install_stage !== 'installed') throw new Stop(strings.whyInstalling({ name: source.name }))
+        if (source.install_stage !== 'installed' || isSwitching(saved.source)) throw new Stop(strings.whyInstalling({ name: source.name }))
         if (isSearching(saved.source)) throw new Stop(strings.whySearching({ name: source.name }))
         const names = all.map(({ name }) => name)
         saved.name = freeName(copyName(source.name, saved.from, saved.target), names)
