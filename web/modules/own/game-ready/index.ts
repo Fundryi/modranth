@@ -21,15 +21,16 @@ interface Popups {
 }
 
 interface Start {
-  instance: Instance
+  id: string
+  name: string
   log: LogReader
   at: number
-  lastLine: number
   whole: number | null
-  isNearly: boolean
-  isHidden: boolean
+  isToMenu: boolean
 }
 
+const RUN = 'plugin:instance|instance_run'
+const GAME_STARTS = [RUN, 'plugin:worlds|start_join_singleplayer_world', 'plugin:worlds|start_join_server']
 const STARTS = 'starts'
 const HEADER = '.page-header-metadata'
 const ITEM = '[data-page-header-metadata-item]'
@@ -37,10 +38,6 @@ const LAST_PLAYED = 'path[d="M12 6v6l4 2"]'
 const TICK_MS = 500
 const POPUP_MS = 15_000
 const CHIME_MS = 2000
-const SILENT_MS = 90_000
-const FIRST_START_MS = 10 * 60_000
-const GIVE_UP_MS = 30 * 60_000
-const TOO_LATE_MS = 60_000
 const RING = 50.3
 
 const report = { starts: 0, ready: 0, gaveUp: 0 }
@@ -77,10 +74,14 @@ const content: StrategyHooks = {
     const events = api.rootProvide<AppEvents>('modrinth:appEvents')
     if (typeof events?.on !== 'function') throw new Error('events of the app not reachable')
     const starts = new Map<string, Start>()
+    const toMenu = new Set<string>()
     let stopLog: (() => void) | null = null
     let stopTick: (() => void) | null = null
     let show: (() => void) | null = null
 
+    const redraw = (id: string) => {
+      if (api.route().params.id === id) loading.refresh()
+    }
     const forget = (id: string) => {
       if (!starts.delete(id)) return
       if (!starts.size) {
@@ -88,7 +89,7 @@ const content: StrategyHooks = {
         stopTick?.()
         stopLog = stopTick = null
       }
-      loading.refresh()
+      redraw(id)
     }
 
     const play = () => {
@@ -98,43 +99,30 @@ const content: StrategyHooks = {
         api.report(`sound not played (${message(e)})`)
       }
     }
-    const finish = (start: Start, readyAt: number) => {
-      const { id, name } = start.instance
-      const seconds = (readyAt - start.at) / 1000
-      forget(id)
-      report.ready++
-      keepStart(api, id, seconds)
+    const tell = (name: string, seconds: number) => {
       if (api.option('sound')) play()
       if (document.hidden) return
       api.rootProvide<Popups>('modrinth:popupNotificationManager')?.addPopupNotification({ contentType: 'standard', type: 'success', title: strings.ready({ instance: name }), text: strings.menu({ time: duration(seconds) }), autoCloseMs: POPUP_MS })
     }
 
     const hear = ({ instance_id: id, message: line }: { instance_id: string; message?: string | null }) => {
-      const start = starts.get(id)
-      if (!start || !line) return
-      const now = Date.now()
-      const heard = start.log.hear(line, now)
-      start.lastLine = now
-      if (heard === 'playing' || heard === 'broke') {
-        forget(id)
-        if (heard === 'playing' && start.isNearly) keepStart(api, id, (now - start.at) / 1000)
-      } else start.isNearly = heard === 'nearly'
+      if (line) starts.get(id)?.log.hear(line, performance.now())
     }
 
-    const isOver = ({ at, lastLine, whole }: Start, now: number) => now - lastLine > SILENT_MS || now - at > (whole === null ? FIRST_START_MS : Math.max(whole * 2000, whole * 1000 + TOO_LATE_MS))
-
     const tick = () => {
-      const now = Date.now()
-      for (const [id, start] of [...starts]) {
-        const readyAt = start.isNearly ? start.log.readyAt(now) : null
-        if (readyAt !== null) finish(start, readyAt)
-        else if (now - start.at > GIVE_UP_MS) {
+      const now = performance.now()
+      for (const { id, name, log, at, isToMenu } of starts.values()) {
+        const state = log.state(now)
+        if (state === 'loading') continue
+        forget(id)
+        if (state === 'over') {
           report.gaveUp++
-          forget(id)
-        } else if (!start.isHidden && isOver(start, now)) {
-          start.isHidden = true
-          loading.refresh()
+          continue
         }
+        report.ready++
+        const seconds = (state.readyAt - at) / 1000
+        keepStart(api, id, seconds)
+        if (isToMenu) tell(name, seconds)
       }
       show?.()
       stopTick = starts.size ? api.after(TICK_MS, tick) : null
@@ -143,28 +131,28 @@ const content: StrategyHooks = {
     const begin = (id: string) => {
       const instance = api.contentQuery<Instance>(['instances', 'summary', id]) ?? api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)
       if (!instance || !canTell(instance.game_version)) return
-      const now = Date.now()
-      starts.set(id, { instance, log: readLog(), at: now, lastLine: now, whole: expected(api.stored<Record<string, number[]>>(STARTS)?.[id] ?? []), isNearly: false, isHidden: false })
+      const at = performance.now()
+      starts.set(id, { id, name: instance.name, log: readLog(at), at, whole: expected(api.stored<Record<string, number[]>>(STARTS)?.[id] ?? []), isToMenu: toMenu.has(id) })
       report.starts++
       stopLog ??= events.on('log', hear)
       stopTick ??= api.after(TICK_MS, tick)
-      loading.refresh()
+      redraw(id)
     }
 
     const here = () => {
-      if (!starts.size) return null
-      const start = starts.get(api.route().params.id ?? '')
-      return start && !start.isHidden && api.route().path.startsWith('/instance/') ? start : null
+      if (!starts.size) return undefined
+      const { path, params } = api.route()
+      return path.startsWith('/instance/') ? starts.get(params.id ?? '') : undefined
     }
     const loading = api.island({
       id: 'game-ready',
       place() {
-        const header = here() && document.querySelector(HEADER)
+        const header = here() && [...document.querySelectorAll(HEADER)].find((one) => one.getClientRects().length)
         if (!header) return null
         const lastPlayed = header.querySelector(LAST_PLAYED)?.closest(ITEM)
         return lastPlayed ? { parent: header, before: lastPlayed, marks: { 'data-modranth-game-ready': lastPlayed } } : { parent: header }
       },
-      key: () => here()?.instance.id ?? '',
+      key: () => here()?.id ?? '',
       render(element, onUnmount) {
         const start = here()
         if (!start) return
@@ -177,7 +165,7 @@ const content: StrategyHooks = {
         element.setAttribute('data-page-header-metadata-item', '')
         element.append(el(document, 'span', { class: 'page-header-metadata-item-divider modranth-game-ready-divider' }), ring, words)
         const update = () => {
-          const elapsed = (Date.now() - start.at) / 1000
+          const elapsed = (performance.now() - start.at) / 1000
           const left = timeLeft(elapsed, start.whole)
           const text = left ?? strings.loading
           if (words.textContent !== text) words.textContent = text
@@ -193,6 +181,13 @@ const content: StrategyHooks = {
       },
     })
 
+    for (const command of GAME_STARTS) {
+      api.afterCommand(command, (args) => {
+        const { instanceId, serverAddress } = args as { instanceId: string; serverAddress?: string | null }
+        if (command === RUN && !serverAddress) toMenu.add(instanceId)
+        else toMenu.delete(instanceId)
+      })
+    }
     const stopProcess = events.on('process', ({ instance_id: id, event }) => {
       if (event === 'launched') begin(id)
       else if (event === 'finished') forget(id)

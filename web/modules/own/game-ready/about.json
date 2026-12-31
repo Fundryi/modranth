@@ -1,6 +1,6 @@
 {
   "short": "Game ready",
-  "what": "Shows how long the game still loads, from the last starts of this instance, and tells you when the main menu is there. The first start has no time yet. For Minecraft 1.16 and newer.",
+  "what": "Shows how long the game still loads, from the last starts of this instance, and tells you when the main menu is there. The first two starts have no time yet. For Minecraft 1.16 and newer.",
   "where": "On the page of an instance while its game starts",
   "network": null,
   "login": false,

@@ -1,26 +1,21 @@
 import { strings } from './strings.ts'
 
-export const KEPT_STARTS = 5
-const CLOSE = 0.35
-const ENOUGH_CLOSE = 0.6
+export const KEPT_STARTS = 2
+const ALIKE = 1.3
 const MINUTES_FROM = 90
 const FEW_SECONDS = 10
-const LATE_SHARE = 0.25
 
-export function expected(starts: readonly number[]): number | null {
-  const sorted = [...starts].sort((a, b) => a - b)
-  const middle = sorted.length / 2
-  const median = ((sorted[Math.ceil(middle) - 1] ?? 0) + (sorted[Math.floor(middle)] ?? 0)) / 2
-  const close = sorted.filter((seconds) => Math.abs(seconds - median) <= median * CLOSE)
-  return median > 0 && close.length >= sorted.length * ENOUGH_CLOSE ? median : null
+export function expected([one = 0, other = 0]: readonly number[]): number | null {
+  const shorter = Math.min(one, other)
+  return shorter > 0 && Math.max(one, other) <= shorter * ALIKE ? (one + other) / 2 : null
 }
 
 export function timeLeft(elapsed: number, whole: number | null): string | null {
   if (whole === null) return null
   const left = whole - elapsed
   if (left >= MINUTES_FROM) return strings.minutesLeft({ count: Math.round(left / 60) })
-  if (left > FEW_SECONDS) return strings.secondsLeft({ count: Math.ceil(left / 10) * 10 })
-  return -left <= Math.max(FEW_SECONDS, whole * LATE_SHARE) ? strings.fewSecondsLeft : null
+  if (left > FEW_SECONDS) return strings.secondsLeft({ count: Math.round(left / 10) * 10 })
+  return left > -FEW_SECONDS ? strings.fewSecondsLeft : null
 }
 
 export function duration(seconds: number): string {

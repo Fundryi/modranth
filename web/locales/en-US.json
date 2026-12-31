@@ -673,7 +673,7 @@
   "gallery-background.about.words": "picture banner background",
   "game-ready.about.short": "Game ready",
   "game-ready.about.title": "Tell me when the game is ready",
-  "game-ready.about.what": "Shows how long the game still loads, from the last starts of this instance, and tells you when the main menu is there. The first start has no time yet. For Minecraft 1.16 and newer.",
+  "game-ready.about.what": "Shows how long the game still loads, from the last starts of this instance, and tells you when the main menu is there. The first two starts have no time yet. For Minecraft 1.16 and newer.",
   "game-ready.about.where": "On the page of an instance while its game starts",
   "game-ready.about.words": "loading start ready wait time sound message long",
   "game-ready.fewSecondsLeft": "Loading, a few seconds left",

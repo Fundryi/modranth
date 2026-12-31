@@ -1,20 +1,18 @@
-const QUIET_MS = 2000
-const LONGEST_REST_MS = 8000
-const LONGEST_WAIT_MS = 60_000
+const QUIET_MS = 3000
+const LONGEST_QUIET_MS = 12_000
+const LAST_STEPS_MS = 30_000
+const SILENT_MS = 90_000
+const LONGEST_MS = 10 * 60_000
 const PICTURE = /^Created: \S+ \S+:textures\/atlas\/(\w+)/
-const ENTERS_WORLD = /^(?:Connecting to \S+, \d+|Starting integrated minecraft server)/
-const BROKE = /^(?:Cowardly refusing to |Unreported exception thrown!|Preparing crash report|(?:\[[^\]]*\]: )?---- Minecraft Crash Report ----)/
-const MODERNFIX = /^Loaded configuration file for ModernFix/
-const MODERNFIX_SILENT = /^Option 'mixin\.feature\.measure_time' .*'false'/
-const MODERNFIX_DONE = /^Game took [\d.,]+ seconds to start/
-const FANCYMENU = /^\[FANCYMENU\] (?:Minecraft resource reload: STARTING|Reloading AudioResourceHandler after)/
-const FANCYMENU_DONE = /^\[FANCYMENU\] Minecraft resource reload: FINISHED/
-
-export type Heard = 'loading' | 'nearly' | 'playing' | 'broke'
+const NO_MENU = /^(?:Connecting to \S+, \d+|Starting integrated minecraft server|Cowardly refusing to |(?:Unr|R)eported exception thrown!|Preparing crash report|(?:\[[^\]]*\]: )?---- Minecraft Crash Report ----)/
+const SIGNS = [
+  [/^Loaded configuration file for ModernFix/, /^Game took [\d.,]+ seconds to start/],
+  [/^\[FANCYMENU\] (?:Minecraft resource reload: STARTING|Reloading AudioResourceHandler after)/, /^\[FANCYMENU\] Minecraft resource reload: FINISHED/],
+] as const
 
 export interface LogReader {
-  hear(line: string, at: number): Heard
-  readyAt(now: number): number | null
+  hear(line: string, at: number): void
+  state(now: number): 'loading' | 'over' | { readyAt: number }
 }
 
 export function canTell(game: string): boolean {
@@ -24,14 +22,14 @@ export function canTell(game: string): boolean {
   return !!year && Number(year[1]) >= 21
 }
 
-export function readLog(): LogReader {
+export function readLog(from: number): LogReader {
   let hasBlocks = false
   let hasParticles = false
-  let lastPicture = 0
-  let lastLine = 0
-  let menuAt: number | null = null
-  let awaitsModernFix = false
-  let awaitsFancyMenu = false
+  let lastPicture = from
+  let lastLine = from
+  let awaited: RegExp | null = null
+  let signAt: number | null = null
+  let isOver = false
   return {
     hear(line, at) {
       lastLine = at
@@ -40,25 +38,19 @@ export function readLog(): LogReader {
         lastPicture = at
         hasBlocks ||= picture === 'blocks'
         hasParticles ||= picture === 'particles'
-      } else if (line.startsWith('Reloading ResourceManager')) {
-        hasBlocks = false
-        hasParticles = false
-        menuAt = null
-      } else if (ENTERS_WORLD.test(line)) return 'playing'
-      else if (BROKE.test(line)) return 'broke'
-      else if (MODERNFIX.test(line)) awaitsModernFix = true
-      else if (MODERNFIX_SILENT.test(line)) awaitsModernFix = false
-      else if (MODERNFIX_DONE.test(line)) menuAt = at
-      else if (FANCYMENU.test(line)) awaitsFancyMenu = true
-      else if (FANCYMENU_DONE.test(line)) awaitsFancyMenu = false
-      return hasBlocks && hasParticles ? 'nearly' : 'loading'
+      } else if (line.startsWith('Reloading ResourceManager')) hasBlocks = hasParticles = false
+      else if (NO_MENU.test(line)) isOver = true
+      else if (awaited?.test(line)) {
+        awaited = null
+        signAt = at
+      } else awaited ??= SIGNS.find(([begins]) => begins.test(line))?.[1] ?? null
     },
-    readyAt(now) {
-      if (!hasBlocks || !hasParticles) return null
-      if (menuAt !== null) return menuAt
-      if ((awaitsModernFix || awaitsFancyMenu) && now - lastPicture < LONGEST_WAIT_MS) return null
-      if (now - lastLine >= QUIET_MS) return lastLine
-      return now - lastPicture >= LONGEST_REST_MS ? now : null
+    state(now) {
+      const isDrawn = hasBlocks && hasParticles
+      if (isOver || now - from > LONGEST_MS || (isDrawn ? now - lastPicture > LAST_STEPS_MS : now - lastLine > SILENT_MS)) return 'over'
+      const readyAt = signAt ?? lastLine
+      const quiet = signAt === null ? Math.min(LONGEST_QUIET_MS, Math.max(QUIET_MS, (lastLine - from) / 8)) : QUIET_MS
+      return isDrawn && !awaited && now - readyAt >= quiet ? { readyAt } : 'loading'
     },
   }
 }
