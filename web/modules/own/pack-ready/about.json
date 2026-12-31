@@ -1,8 +1,8 @@
 {
   "short": "Newer Minecraft",
-  "what": "Shows for a Minecraft version you pick which of your mods and data packs are ready for it. It only looks, your instance stays as it is.",
+  "what": "Shows for a Minecraft version you pick which of your mods and data packs are ready for it. One click makes a copy of the instance on that version: mods that are ready are moved, the others are turned off. Your instance stays as it is.",
   "where": "Above the mod list of an instance, the button “Newer Minecraft”",
-  "network": "The versions of your mods, from Modrinth, when you open the window.",
+  "network": "The versions of your mods, from Modrinth, when you open the window. For a copy the app downloads the new Minecraft, its loader and the mods.",
   "login": false,
-  "words": "update upgrade ready compatible future"
+  "words": "update upgrade ready compatible future copy duplicate clone move migrate version"
 }

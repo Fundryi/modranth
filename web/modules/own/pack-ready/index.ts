@@ -1,55 +1,38 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadersFor, loadVersions, type ContentManager, type Item, type Version } from '../../shared/content.ts'
+import { contentPage, loaderName, type ContentManager } from '../../shared/content.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
-import { tool } from '../../shared/places.ts'
-import { button, entryIcon, openWindow } from '../../shared/window.ts'
+import { notice, tool } from '../../shared/places.ts'
+import { button, cross, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { compareEntries, newerVersions, newestBefore, stateOf, type Entry, type GameVersion, type State, type Support } from './ready.ts'
+import { candidates, createCheck, type Candidate, type Named } from './check.ts'
+import { lineOf, shortName, showMove } from './copy.ts'
+import { createMoves, loaderFor, type Instance, type Saved } from './move.ts'
+import { compareEntries, newerVersions, type GameVersion, type State } from './ready.ts'
 import { strings } from './strings.ts'
 
-interface Project extends Support {
-  id: string
-}
-
-interface Line extends Entry {
+interface Line {
+  candidate: Candidate
   name: string
-  installed: string
   row: HTMLElement
   next: HTMLElement
   status: HTMLElement
   state: State
 }
 
-type Named = Item & { embedded_metadata?: { name?: string | null; version?: string | null } | null }
+interface PageContext {
+  openSettings?(tab: number): void
+  instance?: { value?: Instance }
+}
 
-const CHECKED = ['mod', 'datapack']
-const MAX_PROJECTS = 100
-const OLDER_VERSIONS = 3
+const PACK = 'plugin:instance|instance_get_linked_modpack_content'
+const PACKS = ['modrinth_modpack', 'server_project_modpack', 'imported_modpack']
 const UP: Shape[] = [['path', { d: 'M12 19V5M5 12l7-7 7 7' }]]
 
-const report = { lastError: null as string | null }
+const report = { lastError: null as string | null, copies: 0 }
 
-const hasLists = (entry: Support): boolean => Array.isArray(entry.game_versions) && Array.isArray(entry.loaders)
-
-function createLine(item: Named, loader: string): Line {
-  const name = item.project?.title ?? item.embedded_metadata?.name ?? item.file_name.replace(/\.disabled$/, '')
-  const now = item.version?.version_number ?? item.embedded_metadata?.version ?? ''
-  const next = el(document, 'span', { class: 'modranth-cut' })
-  const status = el(document, 'span', { class: 'modranth-status' })
-  const row = el(document, 'li', { class: 'modranth-entry' }, [
-    entryIcon(item.project?.icon_url),
-    el(document, 'span', { class: 'modranth-ready-name' }, [
-      el(document, 'span', { class: 'modranth-strong modranth-cut', text: name, attrs: { title: name } }),
-      ...(item.enabled ? [] : [el(document, 'span', { class: 'modranth-tag', text: words.disabled })]),
-    ]),
-    el(document, 'span', { class: 'modranth-cut', text: now, attrs: { title: now } }),
-    next,
-    status,
-  ])
-  return { type: item.project_type, project: item.project?.id ?? null, loaders: loadersFor(loader, item.project_type), name, installed: item.version?.id ?? '', row, next, status, state: { kind: 'looking' } }
-}
+const createLine = (candidate: Candidate): Line => ({ candidate, name: candidate.name, state: { kind: 'looking' }, ...lineOf(candidate, candidate.item.enabled ? null : words.disabled) })
 
 function drawLine({ state, next, status }: Line, looking: boolean): void {
   const label = state.kind === 'ready' ? strings.ready : state.kind === 'looking' ? (looking ? strings.wait : strings.notChecked) : state.label
@@ -65,6 +48,18 @@ function drawLine({ state, next, status }: Line, looking: boolean): void {
   }
 }
 
+function leaves({ link, shared_instance: shared }: Instance): string | null {
+  if (shared || link?.type === 'shared_instance' || link?.type === 'modrinth_hosting') return strings.leavesOwner
+  if (!link) return null
+  return PACKS.includes(link.type) ? strings.leavesPack : strings.leavesServer
+}
+
+function offText(notYet: number, unknown: number): string {
+  if (notYet && unknown) return strings.offBoth({ count: notYet + unknown })
+  if (notYet) return strings.offNotReady({ count: notYet })
+  return unknown ? strings.offUnknown({ count: unknown }) : strings.allCome
+}
+
 const content: StrategyHooks = {
   ready(api) {
     const page = contentPage(api)
@@ -72,9 +67,13 @@ const content: StrategyHooks = {
     let from = ''
     let choices: string[] = []
 
-    const newer = (manager: ContentManager): string[] => {
+    const gameVersions = (): GameVersion[] => {
       const all = api.rootProvide<{ gameVersions?: { value?: GameVersion[] } }>('modrinth:tags')?.gameVersions?.value
-      if (!Array.isArray(all)) return []
+      return Array.isArray(all) ? all : []
+    }
+    const allVersions = () => gameVersions().map((entry) => entry.version)
+    const newer = (manager: ContentManager): string[] => {
+      const all = gameVersions()
       const { gameVersion } = manager.target.value
       if (all !== listed || gameVersion !== from) {
         listed = all
@@ -84,26 +83,26 @@ const content: StrategyHooks = {
       return choices
     }
 
+    const moves = createMoves(api, allVersions, () => box?.refresh())
+
     const show = () => {
       const manager = page.manager()
       const versions = manager ? newer(manager) : []
       const newest = versions[0]
-      if (!manager || !newest) return
+      const context = api.componentProvide<PageContext>('modrinth:InstancePageContext')
+      const source = context?.instance?.value
+      if (!manager || !newest || !source) return
       const { gameVersion, loader } = manager.target.value
-      const order = (listed ?? []).map((entry) => entry.version)
-      const lines = page.items().filter((item) => CHECKED.includes(item.project_type) && !item.installing).map((item) => createLine(item, loader))
-      const managed = manager.managed?.value as { card?: { kind?: string } } | null | undefined
-      const instance = api.componentProvide<{ openSettings?(tab: number): void }>('modrinth:InstancePageContext')
+      const order = allVersions()
 
+      let lines: Line[] = []
+      let check = createCheck(api, [], order)
       let target = newest
       let open = true
       let looking = false
       let failed = false
-      let installed: Map<string, Version> | null = null
-      let projects: Map<string, Project> | null = null
-      const found = new Map<string, Version[]>()
-      const asked = new Set<string>()
-      const askedKey = (line: Line) => `${target} ${line.project} ${line.loaders}`
+      let isRead = !source.link
+      let loaderOf: ((minecraft: string) => string | null) | null = null
 
       const select = el(document, 'select', { class: 'modranth-ready-select', attrs: { id: 'modranth-ready-version' } }, versions.map((version) => el(document, 'option', { text: version, attrs: { value: version } })))
       const counts = el(document, 'span', { class: 'modranth-ready-counts', attrs: { role: 'status' } })
@@ -111,17 +110,29 @@ const content: StrategyHooks = {
       const problem = el(document, 'span', { class: 'grow', attrs: { role: 'alert' } })
       const trouble = el(document, 'div', { class: 'modranth-line' }, [el(document, 'span', { class: 'modranth-dot bad' }), problem, button(strings.again, () => void look(), 'small')])
       const list = el(document, 'ul', { class: 'modranth-ready-list', attrs: { tabindex: '0', 'aria-label': strings.list } })
+      const empty = el(document, 'div', { class: 'modranth-ready-empty', text: strings.empty })
+      const willBeOff = el(document, 'div')
 
-      const judge = (line: Line): State =>
-        line.project && (!installed || !projects)
-          ? { kind: 'looking' }
-          : stateOf(line, target, { order, installed: installed?.get(line.installed), project: projects?.get(line.project ?? ''), found: found.get(line.project ?? '') ?? [], asked: asked.has(askedKey(line)) })
+      const unfinished = (): Saved | undefined => moves.unfinished(source.id).find((saved) => saved.target === target)
+      const make = button(strings.copy({ version: target }), () => {
+        const saved = unfinished()
+        closed()
+        showMove(api, moves, saved ? moves.goOn(saved) : moves.begin(source, target), { app, onClose: (fn) => { closed = fn } })
+      }, 'main')
+
+      const use = (items: Named[]) => {
+        lines = candidates(items, loader).map(createLine)
+        check = createCheck(api, lines.map((line) => line.candidate), order)
+        list.replaceChildren(...lines.sort(compareEntries).map((line) => line.row))
+        list.hidden = !lines.length
+        empty.hidden = !!lines.length || !isRead
+      }
 
       const draw = (sort = false) => {
         if (!open) return
         const count: Record<State['kind'], number> = { ready: 0, notYet: 0, unknown: 0, looking: 0 }
         for (const line of lines) {
-          line.state = judge(line)
+          line.state = check.judge(line.candidate, target)
           count[line.state.kind]++
           drawLine(line, looking)
         }
@@ -140,54 +151,42 @@ const content: StrategyHooks = {
           return element
         }
         bar.replaceChildren(part('good', count.ready), part('warn', count.notYet), part('rest', count.unknown + count.looking))
-        trouble.hidden = looking || !failed || !count.looking
-        problem.textContent = trouble.hidden ? '' : strings.failed({ count: count.looking })
+        trouble.hidden = looking || !failed
+        problem.textContent = trouble.hidden ? '' : count.looking ? strings.failed({ count: count.looking }) : strings.whyOffline
+
+        const isLocked = !!(source.quarantined || source.content_locked)
+        const isKnown = isRead && !looking && !failed && !count.looking
+        const hasLoader = loader === 'vanilla' || !!loaderOf?.(target)
+        willBeOff.textContent = isLocked ? strings.locked : looking ? strings.wait : !isKnown ? '' : !hasLoader ? strings.noLoader({ loader: loaderName(loader), version: target }) : lines.length ? offText(count.notYet, count.unknown) : ''
+        willBeOff.hidden = !willBeOff.textContent
+        make.textContent = unfinished() ? strings.goOnCopy : strings.copy({ version: target })
+        make.disabled = isLocked || !isKnown || !hasLoader
       }
 
-      const ask = async (part: Line[], wanted: string[]) => {
-        const keys = part.map(askedKey)
-        const lists = { project_ids: [...new Set(part.map((line) => line.project))].sort(), loaders: part[0]?.loaders, game_versions: wanted }
-        const query = Object.entries(lists).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
-        const answer = await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)
-        for (const version of answer.filter(hasLists)) {
-          const known = found.get(version.project_id)
-          if (known) known.push(version)
-          else found.set(version.project_id, [version])
-        }
-        for (const key of keys) asked.add(key)
-        draw()
-      }
-      const askAll = async (): Promise<boolean> => {
-        const groups = new Map<string, { lines: Line[]; wanted: Set<string> }>()
-        for (const line of lines) {
-          const project = line.state.kind === 'looking' && projects?.get(line.project ?? '')
-          const version = project && (project.game_versions.includes(target) ? target : newestBefore(target, order, project))
-          if (!version) continue
-          const key = `${line.loaders} ${version === target}`
-          const group = groups.get(key) ?? { lines: [], wanted: new Set() }
-          groups.set(key, group)
-          group.lines.push(line)
-          group.wanted.add(version)
-        }
-        const parts = [...groups.values()].flatMap((group) => Array.from({ length: Math.ceil(group.lines.length / MAX_PROJECTS) }, (_, i) => ask(group.lines.slice(i * MAX_PROJECTS, (i + 1) * MAX_PROJECTS), order.filter((version) => group.wanted.has(version)).slice(0, OLDER_VERSIONS))))
-        await Promise.all(parts)
-        return parts.length > 0
-      }
-      const loadInstalled = async () => {
-        installed ??= await loadVersions(api, lines.flatMap((line) => line.installed || []))
-      }
-      const loadProjects = async () => {
-        projects ??= new Map((await api.publicApi.getMany<Project>('/v2/projects', lines.flatMap((line) => line.project ?? []).sort())).filter(hasLists).map((project) => [project.id, project]))
-      }
       const look = async () => {
         if (looking) return
         looking = true
         failed = false
         draw()
         try {
-          await Promise.all([loadInstalled(), loadProjects()])
-          do draw(true)
-          while (open && (await askAll()))
+          const loadLoaders = async () => {
+            loaderOf ??= await loaderFor(api, loader)
+          }
+          const loadLines = async () => {
+            if (!isRead) {
+              const pack = await api.appCommand<Named[]>(PACK, { instanceId: source.id })
+              const own = page.items() as Named[]
+              const known = new Set(own.map((item) => item.file_path))
+              isRead = true
+              use([...own, ...pack.filter((item) => !known.has(item.file_path))])
+            }
+            let before = ''
+            do {
+              before = target
+              await check.load(target, () => draw(true), () => open)
+            } while (open && before !== target)
+          }
+          await Promise.all([loadLoaders(), loadLines(), moves.look(source.id)])
         } catch (e) {
           failed = true
           report.lastError = message(e)
@@ -209,36 +208,36 @@ const content: StrategyHooks = {
         return text ? [el(document, 'label', { text, attrs: { for: select.id } })] : []
       }
 
-      const app = openWindow(api, {
-        title: strings.title,
-        wide: true,
-        onClose() {
-          open = false
-        },
-      })
+      let closed = () => {
+        open = false
+      }
+      const app = openWindow(api, { title: strings.title, wide: true, onClose: () => closed() })
+      const leaving = leaves(source)
       app.body.classList.add('modranth-ready-body')
       app.body.append(
         el(document, 'div', { class: 'modranth-ready-head' }, [
           el(document, 'div', { class: 'modranth-line' }, [...label(around.slice(0, around.indexOf(pick))), pick, ...label(around.slice(around.indexOf(pick) + 1)), counts]),
           bar,
           trouble,
-          ...(managed ? [el(document, 'div', { text: managed.card?.kind === 'modpack' ? strings.packDecides : strings.ownerDecides })] : []),
+          ...(leaving ? [el(document, 'div', { text: leaving })] : []),
         ]),
-        lines.length ? list : el(document, 'div', { class: 'modranth-ready-empty', text: strings.empty }),
+        list,
+        empty,
       )
-      app.footer.append(
-        el(document, 'div', { class: 'grow modranth-ready-note' }, [el(document, 'div', { text: strings.onlyLooks }), el(document, 'div', { text: strings.packs })]),
-        button(words.close, app.close),
-      )
-      if (typeof instance?.openSettings === 'function') {
+      app.footer.append(el(document, 'div', { class: 'grow modranth-ready-note' }, [willBeOff, el(document, 'div', { text: strings.stays({ name: shortName(source.name), version: gameVersion }) })]))
+      if (typeof context.openSettings === 'function') {
         const openVersionSetting = () => {
           app.close()
-          instance.openSettings?.(1)
+          context.openSettings?.(1)
         }
-        app.footer.append(button(strings.setting, openVersionSetting, 'main'))
+        app.footer.append(button(strings.setting, openVersionSetting))
       }
+      app.footer.append(make)
+      use(page.items() as Named[])
       void look()
     }
+
+    const here = () => page.manager()?.persistKey ?? ''
 
     tool(api, page, 'pack-ready', {
       label: () => strings.tool,
@@ -248,8 +247,41 @@ const content: StrategyHooks = {
         const manager = page.manager()
         return manager?.target.value.kind === 'instance' && newer(manager).length > 0
       },
-      onClick: show,
+      onClick() {
+        const move = moves.ofInstance(here())
+        if (move && move.now.kind !== 'stopped') showMove(api, moves, move)
+        else show()
+      },
     })
+
+    const box = notice(api, page, 'pack-ready', {
+      shown: () => !!moves.ofCopy(here()),
+      key: () => {
+        const found = moves.ofCopy(here())
+        return found ? `${found.saved.id} ${found.move?.now.kind}` : ''
+      },
+      render(element, onUnmount) {
+        const found = moves.ofCopy(here())
+        if (!found) return
+        const { saved, move } = found
+        const kind = move?.now.kind ?? 'stopped'
+        const isGood = kind === 'done'
+        const text = isGood ? strings.noticeDone({ version: saved.target }) : kind === 'running' ? strings.noticeRunning : saved.isTorn ? strings.noticeTorn : strings.noticeStopped
+        const open = () => showMove(api, moves, move && kind !== 'stopped' ? move : moves.goOn(saved))
+        const line = el(document, 'div', { class: 'modranth-line' }, [
+          el(document, 'span', { class: `modranth-dot${isGood ? ' good' : ''}` }),
+          el(document, 'span', { class: 'grow', text }),
+          ...(saved.isTorn ? [] : [button(kind === 'stopped' ? strings.goOn : strings.show, open, 'small')]),
+        ])
+        if (isGood && move) {
+          const hide = cross(words.close, () => moves.leave(move))
+          line.append(hide)
+          api.tooltip(hide, words.close, onUnmount)
+        }
+        element.append(line)
+      },
+    })
+    report.copies = moves.count()
   },
   snapshot: () => ({ ...report }),
 }

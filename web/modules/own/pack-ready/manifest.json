@@ -1,11 +1,26 @@
 {
   "id": "pack-ready",
   "title": "Ready for a newer Minecraft?",
-  "description": "Checks which mods of an instance have a version for a newer Minecraft.",
+  "description": "Checks which mods of an instance have a version for a newer Minecraft and makes a copy on it.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_edit",
+    "plugin:instance|instance_get",
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_get_linked_modpack_content",
+    "plugin:instance|instance_list",
+    "plugin:instance|instance_set_project_locked",
+    "plugin:instance|instance_toggle_disable_project",
+    "plugin:install|install_bulk_update_content",
+    "plugin:install|install_duplicate_instance",
+    "plugin:install|install_existing_instance",
+    "plugin:install|install_job_get",
+    "plugin:install|install_job_list",
+    "plugin:metadata|metadata_get_loader_versions"
   ],
   "strategies": [
     {
@@ -38,6 +53,92 @@
           "kind": "text",
           "value": "contentManagerContext",
           "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "text",
+          "value": "content_locked",
+          "chunk": "ContentPage"
+        },
+        {
+          "kind": "text",
+          "value": "shared_instance",
+          "chunk": "ContentPage"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_edit",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_content_items",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_linked_modpack_content",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_list",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_set_project_locked",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_toggle_disable_project",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_bulk_update_content",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_duplicate_instance",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_existing_instance",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_job_get",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_job_list",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:metadata|metadata_get_loader_versions"
         }
       ]
     }

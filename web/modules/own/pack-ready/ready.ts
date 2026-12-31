@@ -41,15 +41,19 @@ export function newerVersions(all: GameVersion[], current: string): string[] {
 
 export const newestBefore = (target: string, order: string[], project: Support): string | undefined => order.slice(order.indexOf(target) + 1).find((version) => project.game_versions.includes(version))
 
-const runs = (file: Support | undefined, version: string, loaders: string[]): boolean => !!file && file.game_versions.includes(version) && loaders.some((loader) => file.loaders.includes(loader))
+export const runs = (file: Support | undefined, version: string, loaders: string[]): boolean => !!file && file.game_versions.includes(version) && loaders.some((loader) => file.loaders.includes(loader))
+
+export function bestFile<F extends Release>(found: F[], target: string, loaders: string[]): F | undefined {
+  const matches = found.filter((file) => runs(file, target, loaders))
+  return matches.find((file) => file.version_type === 'release') ?? matches[0]
+}
 
 export function stateOf({ type, project, loaders }: Entry, target: string, known: Known): State {
   if (!project) return { kind: 'unknown', label: strings.foreign }
   if (runs(known.installed, target, loaders)) return { kind: 'ready', version: null }
   if (!known.project) return { kind: 'unknown', label: strings.gone }
   if (known.project.game_versions.includes(target)) {
-    const matches = known.found.filter((file) => runs(file, target, loaders))
-    const best = matches.find((file) => file.version_type === 'release') ?? matches[0]
+    const best = bestFile(known.found, target, loaders)
     if (best) return { kind: 'ready', version: best.version_number }
     return known.asked ? { kind: 'notYet', label: type === 'mod' ? strings.otherLoader : strings.notYet } : { kind: 'looking' }
   }
