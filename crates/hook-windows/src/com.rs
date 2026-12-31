@@ -21,6 +21,7 @@ pub const SLOT_HANDLER_INVOKE: usize = 3;
 pub const SLOT_ENV_CREATE_CONTROLLER: usize = 3;
 pub const SLOT_ENV10_CREATE_CONTROLLER_WITH_OPTIONS: usize = 21;
 pub const SLOT_CONTROLLER_CORE_WEBVIEW2: usize = 25;
+pub const SLOT_WEBVIEW_SOURCE: usize = 4;
 pub const SLOT_WEBVIEW_ADD_SCRIPT: usize = 27;
 pub const SLOT_WEBVIEW_EXECUTE_SCRIPT: usize = 29;
 pub const SLOT_WEBVIEW_ADD_MESSAGE_RECEIVED: usize = 34;

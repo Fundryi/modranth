@@ -17,7 +17,7 @@ use crate::{
     AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, JOB_COMMAND, Keys, Outcome, PROGRAM_FILE, Place,
     SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, heard_job,
     is_for_hook, job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
-    safe_start_requested, self_update_is_due, serve,
+    safe_start_requested, self_update_is_due, serve, start_in_spite_of_an_update,
 };
 
 const SOCKET_FILE: &str = "socket";
@@ -195,12 +195,10 @@ fn environment(kept: &[&'static str]) -> Vec<(&'static str, OsString)> {
 
 fn begin_job(folder: &Path, library: &str, question: &Path) -> io::Result<()> {
     let words = [OsStr::new(JOB_COMMAND), question.as_os_str()];
-    let mut program = start(
-        &folder.join(PROGRAM_FILE),
-        &words,
-        environment(&JOB_VARIABLES),
-    )
-    .inspect_err(|error| log_step(Some(folder), library, &format!("job failed: {error}")))?;
+    let program = folder.join(PROGRAM_FILE);
+    let begin = || start(&program, &words, environment(&JOB_VARIABLES));
+    let mut program = start_in_spite_of_an_update(begin)
+        .inspect_err(|error| log_step(Some(folder), library, &format!("job failed: {error}")))?;
     let _ = thread::Builder::new().spawn(move || program.wait());
     Ok(())
 }

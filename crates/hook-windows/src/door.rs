@@ -22,6 +22,8 @@ const PAUSE_AFTER_FAILURE: Duration = Duration::from_secs(1);
 
 static DOOR: Mutex<Option<Door>> = Mutex::new(None);
 
+type MessageFn = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
+
 struct Door {
     page: Arc<Page>,
     window: Window,
@@ -32,14 +34,21 @@ struct Door {
 impl Door {
     fn send(&mut self, script: &str) -> bool {
         self.scripts.push(script.to_owned());
-        unsafe { PostMessageW(self.window.0, WM_APP, 0, 0) != 0 }
+        self.window.wake()
     }
 }
 
-struct Page(*mut c_void);
+pub struct Page(pub *mut c_void);
 
 unsafe impl Send for Page {}
 unsafe impl Sync for Page {}
+
+impl Page {
+    pub unsafe fn new(webview: *mut c_void) -> Self {
+        unsafe { com::add_ref(webview) };
+        Self(webview)
+    }
+}
 
 impl Drop for Page {
     fn drop(&mut self) {
@@ -47,17 +56,17 @@ impl Drop for Page {
     }
 }
 
-struct Window(HWND);
+pub struct Window(HWND);
 
 unsafe impl Send for Window {}
 
 impl Window {
-    fn create() -> io::Result<Self> {
-        let name = wide(WINDOW_CLASS);
+    pub fn create(class: &str, heard: MessageFn) -> io::Result<Self> {
+        let name = wide(class);
         unsafe {
             let program = GetModuleHandleW(null());
             let mut class: WNDCLASSW = mem::zeroed();
-            class.lpfnWndProc = Some(window_message);
+            class.lpfnWndProc = Some(heard);
             class.hInstance = program;
             class.lpszClassName = name.as_ptr();
             RegisterClassW(&class);
@@ -80,6 +89,10 @@ impl Window {
             }
             Ok(Self(window))
         }
+    }
+
+    pub fn wake(&self) -> bool {
+        unsafe { PostMessageW(self.0, WM_APP, 0, 0) != 0 }
     }
 }
 
@@ -107,8 +120,7 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
 }
 
 unsafe fn open(folder: &Path, webview: *mut c_void) -> Result<(), String> {
-    unsafe { com::add_ref(webview) };
-    let page = Arc::new(Page(webview));
+    let page = Arc::new(unsafe { Page::new(webview) });
     let mut door = door();
     if let Some(door) = door.as_mut() {
         door.page = page;
@@ -133,7 +145,7 @@ unsafe fn open(folder: &Path, webview: *mut c_void) -> Result<(), String> {
 
 fn listen(folder: &Path, page: Arc<Page>) -> io::Result<Door> {
     let closed = Arc::new(Signal::new()?);
-    let window = Window::create()?;
+    let window = Window::create(WINDOW_CLASS, window_message)?;
     let name = format!(r"\\.\pipe\modranth-{}", hook_core::new_secret());
     let keys = Arc::new(Keys::new());
     let first = Pipe::create(&name, true, &closed)?;

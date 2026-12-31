@@ -7,7 +7,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::core::HRESULT;
 
 use crate::com::{self, Handler, HandlerVtbl};
-use crate::{auto_update, calm_history, door, hook};
+use crate::{auto_update, calm_history, door, hook, jobs};
 
 const APP_PAGE: &str = "http://tauri.localhost/";
 const OUR_WORDS: &str = r#"["modranth:"#;
@@ -60,7 +60,7 @@ unsafe extern "system" fn message_received(
         if let Some(from_page) = hook_core::from_page(&json) {
             door::heard(webview, from_page);
         } else if let Some(job) = hook_core::job_from_page(&json) {
-            auto_update::heard_job(webview, job);
+            jobs::heard(webview, job);
         } else if !calm_history::heard(webview, &json) {
             auto_update::heard(webview, &json);
         }
@@ -68,11 +68,11 @@ unsafe extern "system" fn message_received(
     S_OK
 }
 
-unsafe fn text(message: *mut c_void, slot: usize) -> String {
+unsafe fn text(object: *mut c_void, slot: usize) -> String {
     unsafe {
-        let get: GetTextFn = std::mem::transmute(com::slot(message, slot));
+        let get: GetTextFn = std::mem::transmute(com::slot(object, slot));
         let mut value = null_mut();
-        if get(message, &mut value) < 0 || value.is_null() {
+        if get(object, &mut value) < 0 || value.is_null() {
             return String::new();
         }
         let text = hook::wide_to_string(value);
@@ -83,6 +83,10 @@ unsafe fn text(message: *mut c_void, slot: usize) -> String {
         }
         text
     }
+}
+
+pub unsafe fn shows_app(webview: *mut c_void) -> bool {
+    unsafe { text(webview, com::SLOT_WEBVIEW_SOURCE).starts_with(APP_PAGE) }
 }
 
 pub unsafe fn run_script(webview: *mut c_void, script: &str) {
