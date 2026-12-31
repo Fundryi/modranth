@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Foundation::{GetLastError, HANDLE, SetLastError};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ACTION_ADDED, FILE_ACTION_REMOVED, FILE_FLAG_BACKUP_SEMANTICS,
     FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_NOTIFY_INFORMATION, FileIdInfo,
@@ -133,20 +133,17 @@ fn app_can_link() -> bool {
 
 unsafe extern "system" fn delete_file(path: *const u16) -> i32 {
     unsafe {
-        if let Some((folder, path)) = history_at(path) {
-            let mut links = lock(&LINKS);
-            links.retain(|_, link| link.since.elapsed() < LINKING_TAKES_AT_MOST);
-            let since = Instant::now();
-            links.insert(
-                folder,
-                Link {
-                    path,
-                    since,
-                    is_made: false,
-                },
-            );
+        let history = history_at(path);
+        if let Some((folder, path)) = &history {
+            remember(*folder, path.clone(), false);
         }
-        transmute::<usize, DeleteFn>(DELETE_FILE.load(Ordering::Acquire))(path)
+        let is_deleted = transmute::<usize, DeleteFn>(DELETE_FILE.load(Ordering::Acquire))(path);
+        if is_deleted == 0
+            && let Some((folder, _)) = history
+        {
+            forget(&folder);
+        }
+        is_deleted
     }
 }
 
@@ -157,14 +154,38 @@ unsafe extern "system" fn create_link(
 ) -> i32 {
     unsafe {
         let original: LinkFn = transmute(CREATE_LINK.load(Ordering::Acquire));
+        let history = history_at(path);
         let is_made = original(path, existing, security);
-        if is_made != 0
-            && let Some((folder, _)) = history_at(path)
-            && let Some(link) = lock(&LINKS).get_mut(&folder)
-        {
-            link.is_made = true;
+        if let Some((folder, path)) = history {
+            if is_made == 0 {
+                forget(&folder);
+            } else {
+                remember(folder, path, true);
+            }
         }
         is_made
+    }
+}
+
+fn remember(folder: FileId, path: PathBuf, is_made: bool) {
+    let mut links = lock(&LINKS);
+    links.retain(|_, link| link.since.elapsed() < LINKING_TAKES_AT_MOST);
+    let since = Instant::now();
+    links.insert(
+        folder,
+        Link {
+            path,
+            since,
+            is_made,
+        },
+    );
+}
+
+unsafe fn forget(folder: &FileId) {
+    unsafe {
+        let error = GetLastError();
+        lock(&LINKS).remove(folder);
+        SetLastError(error);
     }
 }
 
@@ -176,8 +197,9 @@ unsafe fn history_at(path: *const u16) -> Option<(FileId, PathBuf)> {
         let length = (0..).take_while(|&i| *path.add(i) != 0).count();
         std::slice::from_raw_parts(path, length)
     };
-    let name = units.get(units.len().checked_sub(HISTORY_FILE.len())?..)?;
-    if !name.iter().copied().eq(HISTORY_FILE.encode_utf16()) {
+    let (folder, name) = units.split_at_checked(units.len().checked_sub(HISTORY_FILE.len())?)?;
+    let is_whole = folder.ends_with(&[u16::from(b'\\')]) || folder.ends_with(&[u16::from(b'/')]);
+    if !is_whole || !name.iter().copied().eq(HISTORY_FILE.encode_utf16()) {
         return None;
     }
     let path = PathBuf::from(OsString::from_wide(units));

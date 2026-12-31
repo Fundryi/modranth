@@ -16,6 +16,7 @@ const SHARE = 'plugin:instance|instance_set_global_synced_option'
 const ROUND = 'plugin:instance|instance_list_synced_packs'
 const BUSY = { rounds: 15, withinMs: 25_000, pauseMs: 2500 }
 const QUIET_AFTER_MS = 5000
+const FIRST_ROUNDS_MS = 10_000
 
 const report = { answer: null as string | null, isShared: null as boolean | null, isBusy: false }
 
@@ -41,6 +42,7 @@ const content: StrategyHooks = {
     }
 
     let isLive = true
+    let countsFrom = 0
     window.addEventListener(ANSWER, heard)
     let stopWaiting = () => {}
     const learn = (answer: unknown) => {
@@ -50,6 +52,7 @@ const content: StrategyHooks = {
       report.isShared = isShared
       stopWaiting()
       if (isShared) stopWaiting = api.after(ANSWER_LIMIT_MS, () => api.report('the app gave no answer, so nothing is changed'))
+      countsFrom = performance.now() + FIRST_ROUNDS_MS
       send(isShared ? 'on' : 'off')
       tell()
     }
@@ -60,6 +63,7 @@ const content: StrategyHooks = {
     let forgetLater = () => {}
     api.afterCommand(ROUND, () => {
       const now = performance.now()
+      if (now < countsFrom) return
       if (now - (rounds.at(-1) ?? now) > BUSY.pauseMs) rounds = []
       rounds = [...rounds.filter((at) => now - at < BUSY.withinMs), now]
       if (rounds.length >= BUSY.rounds && !report.isBusy) {
