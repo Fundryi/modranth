@@ -694,6 +694,7 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     });
     drop_empty(&mut with);
     let mut answer = call.ask("search", with)?;
+    let hidden = list(&mut answer, "hidden_by_the_user");
     let mut projects = list(&mut answer, "projects");
     for project in &mut projects {
         project["about"] = json!(short(text(project, "about"), ABOUT_LIMIT));
@@ -706,6 +707,13 @@ pub fn search_modrinth(call: &Call) -> Result<Answer, Trouble> {
     if others > 0 {
         say.push_str(&format!(
             " Also shown, but without a version for it (fits: false): {others}."
+        ));
+    }
+    if !hidden.is_empty() {
+        let hidden: Vec<&str> = hidden.iter().filter_map(Value::as_str).collect();
+        say.push_str(&format!(
+            " Left out, because the user hides it in Discover: {}.",
+            hidden.join(", ")
         ));
     }
     let next = if projects.is_empty() && query.is_some() {

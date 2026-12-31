@@ -1,4 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
+import { hiddenIn } from '../../shared/hidden.ts'
 import type { TypeId } from './tags.ts'
 
 interface Ref<T> {
@@ -24,20 +25,20 @@ interface BrowseManager {
 
 const MANAGER = 'modrinth:browseManagerContext'
 const CONTEXT_PARAMS = ['i', 'ai', 'shi', 'env', 'sid', 'wid', 'from']
-const APP_FILTERS = ['server_status', 'advanced']
+const STATUS = 'server_status'
 const FRAMES = 60
 
 const optionValue = (option: FilterType['options'][number]) => option.query_value || (option.method === 'or' || option.method === 'and' ? option.value : option.id)
 
-function applyTo({ view }: BrowseManager, query: Record<string, string[]>): void {
-  const filters: Filter[] = []
+function applyTo({ projectType, view }: BrowseManager, query: Record<string, string[]>): void {
+  const filters: Filter[] = hiddenIn(projectType.value).map((option) => ({ type: 'advanced', option, negative: true }))
   for (const [param, values] of Object.entries(query)) {
-    for (const type of view.filterTypes.value.filter((t) => t.query_param === param)) {
+    for (const type of view.filterTypes.value.filter((t) => t.query_param === param && t.id !== 'advanced')) {
       for (const option of type.options) if (values.includes(String(optionValue(option)))) filters.push({ type: type.id, option: option.id, negative: false })
     }
   }
   view.query.value = query.q?.[0] ?? ''
-  view.filters.value = [...view.filters.value.filter((f) => APP_FILTERS.includes(f.type)), ...filters]
+  view.filters.value = [...view.filters.value.filter((f) => f.type === STATUS), ...filters]
 }
 
 function usable(manager: BrowseManager | undefined): manager is BrowseManager {
