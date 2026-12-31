@@ -265,6 +265,7 @@ const content: StrategyHooks = {
         },
       })
       const note = el(document, 'div', { class: 'grow modranth-backups-note', attrs: { role: 'status' } })
+      const intro = el(document, 'p', { class: 'modranth-backups-intro', text: isGone ? strings.comesBack : strings.staysAsItIs({ world: nameOf(world) }) })
       const main = button(strings.now, () => {
         result = ''
         void backUp(instance, world)
@@ -274,8 +275,8 @@ const content: StrategyHooks = {
       const drawNote = () => {
         const reason = hindrance()
         const trouble = troubles.get(key)
-        const hint = () => (isGone ? strings.comesBack : backupsOf(world).length ? strings.staysAsItIs({ world: nameOf(world) }) : strings.fullCopy)
-        const text = isAt(world) ? (running?.text ?? '') : (trouble ?? (reason || result || hint()))
+        const hint = isGone || backupsOf(world).length ? '' : strings.fullCopy
+        const text = isAt(world) ? (running?.text ?? '') : (trouble ?? (reason || result || hint))
         if (note.textContent !== text) note.textContent = text
         note.setAttribute('aria-busy', String(isAt(world)))
         note.classList.toggle('bad', !isAt(world) && trouble !== undefined)
@@ -339,6 +340,7 @@ const content: StrategyHooks = {
           : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(dayKeys[i] ?? '') === 1)))
           : blank(isGone ? strings.noneLeft : strings.none),
         )
+        intro.hidden = !all.length
         app.body.scrollTop = top
         main.disabled = lastHindrance !== null
         drawNote()
@@ -348,6 +350,7 @@ const content: StrategyHooks = {
       const stopWatching = api.onDomChange(() => {
         if (hindrance() !== lastHindrance) draw()
       })
+      app.body.before(intro)
       app.footer.append(note, ...(isGone ? [] : [main]))
       shown = {
         world,
