@@ -99,6 +99,9 @@ fn change(place: &Path, question: &Value) -> io::Result<()> {
     let state = place.join(STATE);
     match question["state"].as_array().map(Vec::is_empty) {
         Some(true) if state.exists() => fs::remove_file(state)?,
+        Some(false) if size(&question["state"]) > MOST_TOLD => {
+            return Err(ErrorKind::FileTooLarge.into());
+        }
         Some(false) => write(&state, &question["state"])?,
         _ => {}
     }
