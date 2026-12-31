@@ -1,3 +1,4 @@
+import { optionKey } from '../../loader/src/settings.ts'
 import type { Item } from './content.ts'
 
 export interface Mod {
@@ -67,6 +68,16 @@ const started = (search: Search) => search.mods.flatMap((mod, i) => (mod.on ? [i
 const turnedOff = (search: Search): Set<number> => new Set([...(search.out ?? started(search)), ...without(started(search), search.on)])
 
 export const switched = (search: Search): Search => ({ ...search, out: [] })
+
+export function hasModsOff(instance: string): boolean {
+  if (isSwitching(instance)) return true
+  try {
+    const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
+    return !!search && !search.isDone && turnedOff(search).size > 0
+  } catch {
+    return false
+  }
+}
 
 function withoutUsersOff(search: Search, there: Map<number, Listed>): Search {
   const off = turnedOff(search)
