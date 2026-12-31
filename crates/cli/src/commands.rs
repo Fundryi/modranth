@@ -790,7 +790,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     if !options.dry_run {
         let _ = fs::remove_dir(&ai_copies);
         let _ = fs::remove_dir(&ai_folder);
-        let _ = fs::remove_dir(&jobs_folder);
+        files::remove_busy(&jobs_folder);
         unlinked = platform::unlink(home, links, false)?;
     }
     unlinked.lines.into_iter().for_each(&mut say);

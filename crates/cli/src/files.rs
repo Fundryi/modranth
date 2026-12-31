@@ -1,12 +1,16 @@
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use crate::failure::{Failure, IoContext};
 use crate::platform;
 
 const TEMP_SUFFIX: &str = ".modranth-new";
 const ASIDE_SUFFIX: &str = ".modranth-old";
+const REMOVE_TRIES: usize = 60;
+const REMOVE_AGAIN: Duration = Duration::from_millis(17);
 
 pub fn temp_path(path: &Path) -> PathBuf {
     with_suffix(path, TEMP_SUFFIX)
@@ -132,6 +136,18 @@ pub fn asides(path: &Path) -> Vec<PathBuf> {
 pub fn all_in(folder: &Path) -> Vec<PathBuf> {
     let items = fs::read_dir(folder).into_iter().flatten().flatten();
     items.map(|item| item.path()).collect()
+}
+
+pub fn remove_busy(folder: &Path) {
+    for _ in 0..REMOVE_TRIES {
+        for file in all_in(folder) {
+            let _ = fs::remove_file(file);
+        }
+        if fs::remove_dir(folder).is_ok() || !folder.exists() {
+            return;
+        }
+        thread::sleep(REMOVE_AGAIN);
+    }
 }
 
 pub fn settle(path: &Path) {
