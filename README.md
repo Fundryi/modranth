@@ -158,6 +158,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 |---|---|
 | **Themes and accent color** | 39 color themes for the whole app, an accent color, or both |
 | **Gallery image behind the project header** | A project's featured gallery image, faded, behind the top of its page |
+| **App size** | Makes the whole app bigger or smaller, from 50 to 200 percent: `Ctrl` with plus or minus, or `Ctrl` with the mouse wheel. `Ctrl+0` goes back to 100. On macOS it is `Cmd` |
 
 ![The same page in four themes](docs/images/themes.webp)
 
@@ -165,7 +166,8 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Faster pages** | A project loads as soon as you press on it, and more of it at the same time. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes as soon as your library is there. Each part has its own switch |
+| **Faster pages** | A project loads as soon as you press on it, and its page no longer waits for the changelogs of all its versions. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes as soon as your library is there. Each part has its own switch |
+| **Smoother scrolling** | Long lists, such as the mods of an instance, scroll more smoothly, because your computer has less to do. On Windows the letters on links look a little different |
 
 ### Project pages
 
@@ -176,6 +178,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Release activity** | A small chart of the versions from the last 90 days |
 | **Changelog on project pages** | A tab with the changes of the newest versions, one below the other. When you come from an instance, it shows only the versions that fit it |
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
+| **What is in this modpack** | A tab with every mod, resource pack and shader of a modpack, before you install it. When you switch its version, you see what is new, what is gone and what changes |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
 ![The page of the modpack Fabulously Optimized with gallery image, release activity, dependencies and the tab with all changes](docs/images/project.webp)
@@ -187,7 +190,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | Feature | What it does |
 |---|---|
 | **Version check for mods** | Marks mods and data packs that don't support the Minecraft version of your instance. When you update everything at once, you see which ones are disabled and can turn them on in the same step |
-| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice or don't work together, each with a button that fixes it or shows the missing mod |
+| **Check before you play** | Finds mods that are missing, turned off but needed, installed twice, made for another loader or don't work together, and shaders without a shader mod. If there is a fix, a button does it or shows the missing mod |
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
 | **What changed since your version** | The update windows show the changes of up to 20 versions you skipped, not only of the newest one |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
@@ -195,6 +198,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author and by when you added a mod. The other features here add their tags to the same menu: not for this instance, something to fix, needed by other mods, may be left over, archived, old, with a note |
 | **Your own notes on mods** | A short note on a mod, for example why it is off. It survives updates of the mod |
+| **Open a mod's settings** | A new entry in the menu of a mod opens its settings file in the editor of the app. It is only there when Modranth finds the file |
 | **Old and archived mods** | Marks what is archived on Modrinth or had no new version for two years or more. Many of them still work fine |
 | **Unfreeze with one click** | The lock of a frozen project is a button that unfreezes it. A filter shows only the frozen ones, and the window for all updates says how many it leaves out |
 
@@ -204,13 +208,27 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. It only looks, your instance stays as it is |
+| **World backups** | Backs up a world with one click, shows its backups and brings one back as a new world, also when the world itself is gone. It never overwrites a world. Every backup is a full copy, so big worlds take space |
+| **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. One click makes a copy of the instance on that version. Mods that are not ready or not from Modrinth are turned off in the copy. Your instance stays as it is |
+| **Keep your settings at a modpack update** | An update or a repair of a modpack puts its settings files over yours. This keeps yours, shows what was replaced, and brings back the ones you pick |
+| **Find instances by mod** | Type the name of a mod into the search of your library and see every instance that has it. Resource packs and shaders count too |
 | **Compare two instances** | Shows what another instance has and this one does not, and adds it together with what it needs. Files that are not from Modrinth are only shown |
 | **Add a whole collection** | Adds the projects of a Modrinth collection to an instance, as far as they fit. Paste the link of a public one, or pick one of yours if you are signed in |
 | **Copy logs and mod lists** | Copies a log or your mod list and uploads nothing. In a log, two arrows jump from error to error |
 | **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
+| **Better export** | "Export modpack" remembers what you picked last time. "For a server" leaves out the mods only a player needs. It warns you when a file can hold a login |
 
 ![The library: every card shows how long and when the instance was last played, and two of them have a star](docs/images/library.webp)
+
+### Minecraft itself
+
+| Feature | What it does |
+|---|---|
+| **Why did it crash?** | After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has a button for the next step. When it is not sure, it says so |
+| **Make this instance faster** | Shows the speed mods that fit your version. Safe ones are ticked, risky ones are not and say why. It can also lower the render distance and turn off the shadows under mobs, but not yet on Minecraft 26.4. One click takes all of it back |
+| **Java and memory help** | Says when an instance has too little or too much memory, or a Java that Minecraft does not start with, and changes it with one click. If your PC has two graphics cards, a switch lets the game use the strong one, on Windows and Linux |
+| **Pack order and shader** | Put your resource packs in order and pick the shader before the game starts. The shader needs Iris, Oculus or OptiFine |
+| **Tell me when the game is ready** | Shows how long the game still loads and tells you when the main menu is there. The time comes from earlier starts, so the first one has none. For Minecraft 1.16 and newer |
 
 ### Discover
 
@@ -219,6 +237,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. If a project has more pictures, arrows or a swipe show the next one. Good for shaders and resource packs |
 | **Discover remembers where you were** | Filters, sorting and "Hide already installed" stay when you change the tab or come back. "Back" returns to the same place in the list |
 | **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
+| **Several at once** | Tick several projects and add all of them to your instance with one click, together with what they need |
 
 ![Shaders in Discover with large pictures, and a button that clears all filters](docs/images/discover.webp)
 
@@ -235,7 +254,7 @@ These two need a Modrinth login.
 
 | Feature | What it does |
 |---|---|
-| **Quick search** | Press `Ctrl+K` (`Cmd+K` on macOS) on any page to search for projects |
+| **Quick search** | Press `Ctrl+K` (`Cmd+K` on macOS) on any page to find projects, your instances and the pages of the settings, or paste a Modrinth link to open it. While a window is open, the back and forward buttons of the mouse no longer change the page behind it |
 | **Snowfall** | It snows. |
 
 ![Quick search with results](docs/images/search.webp)
@@ -281,7 +300,9 @@ An AI can be wrong, and so can the crash reader. Before you play a world you car
 
 Modranth loads its own code into an app that knows your login, so you should ask.
 
-**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, usually `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself. If you connect an AI program, that program starts `modranth mcp`, which ends together with it.
+**What it changes on your computer.** Modranth keeps its files in `%LOCALAPPDATA%\modranth` on Windows, usually `~/.local/share/modranth` on Linux and `~/Library/Application Support/modranth` on macOS. On Windows it also puts one file, `pdh.dll`, into the app's folder and adds itself to the Start menu, to Installed apps and to your `PATH`. On Linux it adds menu entries, an icon and the command `~/.local/bin/modranth`, and it opens `modrinth://` links and `.mrpack` files if no other program does. On Windows and Linux the app's own files are not changed, and Modranth needs no administrator rights. There is no service and nothing in autostart. The update check runs beside the app for a moment and ends by itself. Some features start Modranth's own program for a moment in the same way: to read the logs after a crash, to look into your mod files, to list the names of files, to see which graphics cards your PC has, to check the free space for a world, and to bring a world back. If you connect an AI program, that program starts `modranth mcp`, which ends together with it.
+
+**One Windows setting.** If you switch on "Use the strong graphics card", Modranth writes that choice for this Java into your own part of the Windows registry, the place where Windows keeps it too. It counts for every program that uses this Java. It stays when you turn the feature off or uninstall Modranth, so switch it off there first.
 
 **On macOS it does change the app.** It adds an entry to the app's program that loads Modranth. That breaks Modrinth's signature, so Modranth signs the app again, locally on your Mac. macOS may then ask once more for permissions you gave the app before. The original is kept, about 112 MB, and comes back when you uninstall. If Modranth can't find the app then, or the app has another version, it keeps the original instead of deleting it. Other users of the same Mac start the changed app too, but without Modranth.
 
@@ -289,23 +310,38 @@ Modranth loads its own code into an app that knows your login, so you should ask
 
 - **Version check for mods** turns disabled mods and data packs on after an update, but only the ones marked "Turns on" in the update window. If you use the switch there for all of them, the window remembers that for the next update.
 - **Go back after an update** brings the old versions back.
-- **Check before you play** fixes a problem it found, for example by turning a mod on or off.
+- **Check before you play** fixes a problem it found: it turns a mod on or off, gets the file for your loader or adds a shader mod.
+- **Why did it crash?** updates a mod or turns it on or off.
 - **Libraries nobody needs** turns off or deletes the libraries you pick.
 - **Find the mod that crashes** turns mods off and on again while you search, and at the end you put everything back.
 - **Turn off and remove in Discover** turns off or removes that one project.
-- **Compare two instances** and **Add a whole collection** add the projects you choose and what they need.
+- **Compare two instances**, **Add a whole collection** and **Several at once** add the projects you choose and what they need.
+- **Make this instance faster** adds the speed mods you tick and what they need, and changes the render distance and the shadows under mobs in the settings of the game. "Take it back" removes only what it added. Settings files these mods made stay.
+- **Java and memory help** changes the memory or the Java of that one instance, and lets the app install a Java it does not have. On Linux the choice of the graphics card is an environment variable of the instance.
+- **Pack order and shader** changes the list of resource packs in `options.txt` and the shader in the settings of Iris, Oculus or OptiFine, nothing else in these files. If instances share their packs, the app gives the new order to all of them.
+- **Keep your settings at a modpack update** writes the settings files back that you pick. You can undo that.
+- **World backups** puts a backup into the folder `backups` of the instance, brings one back as a new world, or deletes the backup you pick. It never overwrites or deletes a world.
+- **Ready for a newer Minecraft?** makes a copy of the instance with its worlds and changes only the copy.
 - **Unfreeze with one click** unfreezes that one project.
 - **Playtime and favorites in the library** puts the instance into your favorites or takes it out.
 
+**App size** changes no instance, but one setting of the app: its zoom.
+
 If you switch on the [MCP server](#mcp-server-let-an-ai-help), an AI program can do more after you said yes in the app or chose to always allow it: start and close your game, make, import, export and delete instances, and change mods, settings, scripts, worlds, servers and Java. For the risky things the app asks every time, unless you always allow them. It can also change the settings of the app and of Modranth, with a permission for each.
 
-Modranth uses the app's own functions for all of it. Only a zip that you let an AI unpack is copied into the instance by Modranth itself. The history of updates stays on your computer, and so do your notes on mods, unless an AI reads them through the MCP server.
+Modranth uses the app's own functions for all of it, with two exceptions: a world you bring back is unpacked by Modranth itself, and a zip that you let an AI unpack is copied into the instance by Modranth.
+
+**What it remembers.** The history of updates stays on your computer, and so do your notes on mods, unless an AI reads them through the MCP server. When an update or a repair of a modpack starts, "Keep your settings" copies the settings files you may have changed into the storage of the app's page. They stay on your computer too, and go when you have decided or when you delete the instance.
 
 **What is in a copied log.** The app takes your login data out of a live log before Modranth gets it. Modranth also replaces login data, the name of your computer user, your Minecraft name and IP addresses where it recognizes them. Nothing is uploaded. Still, look over a log before you post it.
 
-**What it never touches.** The app's database. Your worlds neither, unless you use the MCP server: if you allow it, an AI can start the game in a world, change its data packs, change the settings mods keep in it, back it up, bring a backup back beside it, rename it, and delete it after a backup. Only two features can change something in your Modrinth account, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login. With the MCP server, an AI can also switch or sign out an account, and change your collections, your follows and your skin, if you allow it.
+**What it never touches.** The app's database.
 
-**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Some features load project data and pictures from Modrinth. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search, and so is what an AI searches for through the MCP server and which mods it checks. There is no telemetry.
+**Your worlds.** No feature changes, overwrites or deletes a world you have. "World backups" copies one or adds one from a backup, and "Ready for a newer Minecraft?" copies them with the instance, each after your click. Mods you add, remove or update can still change a world when you play it, so make a backup first. With the MCP server more is possible: if you allow it, an AI can start the game in a world, change its data packs, change the settings mods keep in it, back it up, bring a backup back beside it, rename it, and delete it after a backup.
+
+**Your Modrinth account.** Only two features can change something there, and only when you click: "Follow and save from the Discover page", and "Mark as read" in the notification bell. Both work through the app's own login. With the MCP server, an AI can also switch or sign out an account, and change your collections, your follows and your skin, if you allow it.
+
+**What it loads from the internet.** At most once a day it asks GitHub whether there is a new Modranth, and downloads it if there is. You can switch that off, on the Modranth page or in the Modranth window. The window also asks when you open it. Many features load project data, lists of versions and pictures from Modrinth, and the Modranth page says for each one what it loads. For that, Modrinth sees which mods they ask about. Two features also load a small part of a file: "Keep your settings" the list of files in a modpack when you update or repair it, and "Pack order" the description of a resource pack while its window is open. If you are logged in, the notification bell loads your notifications from there too, "Follow and save" loads what you follow and your collections, and "Add a whole collection" loads your collections when you open it. What you type into Quick search is sent there to search. With "Find instances by mod" the same is true for the search of your library. So is what an AI searches for through the MCP server and which mods it checks. Mods, Minecraft and Java are downloaded by the app, after your click, and Java comes from Azul. There is no telemetry.
 
 **What you have to trust.** The script runs inside the app's page, so it could reach what that page can reach, your login included. Modranth's code keeps its features away from the login, but you only have our word and the source for that. So download it only from [the releases of this repository](https://github.com/Fundryi/modranth/releases/latest). GitHub shows a SHA-256 checksum next to every file there. Or [build it yourself](CONTRIBUTING.md#build-the-program).
 
@@ -321,7 +357,7 @@ Modranth updates itself. When it finds a new version, it uses it from the next s
 
 For everything else, open **Modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps. On macOS, move Modranth from Applications to the Trash after you uninstalled it.
 
-Uninstalling leaves your Modranth settings in the app. To remove them too, use "Reset all settings" on the Modranth page before you uninstall. Only your notes on mods, the history of updates, ignored problems, an unfinished crash search and what "Put back" needs stay.
+Uninstalling leaves your Modranth settings in the app. To remove them too, use "Reset all settings" on the Modranth page before you uninstall. Only your notes on mods, the history of updates, ignored problems, an unfinished crash search and what is needed to undo a change stay: for "Put back", for the settings files of a modpack update, for the speed mods and for the graphics card.
 
 When the **Modrinth App** updates itself, you don't have to do anything. Modranth checks the new version at the next start and carries on, or asks you first if you chose that. If an update changed something a feature needs, only that feature switches off, and Modranth tells you. Only if you replace the app by hand on a Mac, open Modranth and click **Repair**.
 
@@ -387,7 +423,7 @@ The app draws the ad in a window of its own, above the page. Modranth can't put 
 
 Earlier ARM versions for Windows and Linux were tested on GitHub's machines. Modrinth's own AppImage for ARM needs glibc 2.43, which Ubuntu 26.04 has. On an older system, use their deb or rpm.
 
-Tested with the Modrinth App 0.25.1, the features against ads and offers also with 0.25.0, and always signed out of Modrinth. The parts that need a Modrinth login (Notification bell, Follow and save, your own collections, Hosting for your own servers) still need testers.
+Tested with the Modrinth App 0.25.1, the features against ads and offers also with 0.25.0, and always signed out of Modrinth. The parts that need a Modrinth login (Notification bell, Follow and save, your own collections, Hosting for your own servers) still need testers. So does the switch for the strong graphics card, which needs a PC with two.
 
 ## Contributing
 

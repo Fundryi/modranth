@@ -30,11 +30,15 @@ body:
         - Remove news
         - Themes and accent color
         - Gallery image behind the project header
+        - App size
+        - Faster pages
+        - Smoother scrolling
         - Dependencies
         - More project details
         - Release activity
         - Changelog on project pages
         - Read and compare the code of versions
+        - What is in this modpack
         - Arrange sidebar cards
         - Version check for mods
         - Check before you play
@@ -45,16 +49,27 @@ body:
         - Numbers in the mod list
         - More filters in the mod list
         - Your own notes on mods
+        - Open a mod's settings
         - Old and archived mods
         - Unfreeze with one click
+        - World backups
         - Ready for a newer Minecraft?
+        - Keep your settings at a modpack update
+        - Find instances by mod
         - Compare two instances
         - Add a whole collection
         - Copy logs and mod lists
         - Playtime and favorites in the library
+        - Better export
+        - Why did it crash?
+        - Make this instance faster
+        - Java and memory help
+        - Pack order and shader
+        - Tell me when the game is ready
         - Picture view in Discover
         - Discover remembers where you were
         - Turn off and remove in Discover
+        - Several at once
         - Notification bell
         - Follow and save from the Discover page
         - Quick search
