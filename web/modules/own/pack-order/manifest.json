@@ -8,18 +8,70 @@
     "0.25.1"
   ],
   "appCommands": [
+    "plugin:files|file_list",
     "plugin:files|file_read",
-    "plugin:files|file_write"
+    "plugin:files|file_write",
+    "plugin:files|file_delete"
   ],
   "strategies": [
     {
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "pack-order.css",
       "anchors": [
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "aria-selected",
+          "chunk": "ToolbarTabs"
+        },
+        {
+          "kind": "text",
+          "value": "ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2",
+          "chunk": "ListToolbar"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_list",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_read",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_write",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_delete",
+          "chunk": "files"
         }
       ]
     }

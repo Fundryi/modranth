@@ -160,6 +160,7 @@ import javaHelpAbout from '../../modules/own/java-help/about.json'
 import packOrderCode from '../../modules/own/pack-order/index.ts'
 import packOrderManifest from '../../modules/own/pack-order/manifest.json'
 import packOrderAbout from '../../modules/own/pack-order/about.json'
+import packOrderCss from '../../modules/own/pack-order/pack-order.css'
 import modSettingsCode from '../../modules/own/mod-settings/index.ts'
 import modSettingsManifest from '../../modules/own/mod-settings/manifest.json'
 import modSettingsAbout from '../../modules/own/mod-settings/about.json'
@@ -255,7 +256,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: { 'find-by-mod.css': findByModCss } },
   { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: { 'several-at-once.css': severalAtOnceCss } },
   { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: {} },
-  { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: {} },
+  { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: { 'pack-order.css': packOrderCss } },
   { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
   { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: {} },
   { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: {} },
