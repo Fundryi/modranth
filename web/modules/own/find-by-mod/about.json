@@ -2,7 +2,7 @@
   "short": "Find by mod",
   "what": "Type the name of a mod into the search of your library and see every instance that has it, with its version. Mods that came with a modpack count too, and so do resource packs and shaders.",
   "where": "In the search of your library",
-  "network": null,
+  "network": "Names and pictures of the mods that match your search",
   "login": false,
   "words": "search find library instance which mod installed where version shader resource pack"
 }

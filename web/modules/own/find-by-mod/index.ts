@@ -2,17 +2,16 @@ import type { KeyedPlace, ModuleCode, StrategyHooks } from '../../../loader/src/
 import { message } from '../../../loader/src/message.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { isComputed, renew, type Computed } from '../../shared/computed.ts'
-import type { Item } from '../../shared/content.ts'
 import { BOX } from '../../shared/icons.ts'
 import { tallerCards } from './heights.ts'
-import { findMods, modOf, plain, type Found, type Mod } from './mods.ts'
+import { byKey, findMods, modOf, plain, projectOf, rank, type Found, type Hit, type Mod, type Project, type Shown } from './mods.ts'
 import { strings } from './strings.ts'
 
 interface Instance {
   id: string
   name: string
   game_version: string
-  link?: unknown
+  last_played?: string | null
 }
 
 interface Group {
@@ -30,6 +29,7 @@ interface View {
 
 interface Content {
   mods: Mod[]
+  keyed: Map<string, Mod>
   at: number
   stale: boolean
   failed: boolean
@@ -43,27 +43,34 @@ interface AppEvents {
   on(type: 'instance', handler: (event: { instance_id: string }) => void): () => void
 }
 
-const OWN = 'plugin:instance|instance_get_content_items'
-const PACK = 'plugin:instance|instance_get_linked_modpack_content'
+const FILES = 'plugin:files|file_list'
+const INSTALLED = 'plugin:instance|instance_get_install_candidates'
+const FOLDERS = ['mods', 'resourcepacks', 'shaderpacks', 'datapacks']
+const KINDS = FOLDERS.map((folder) => `project_type:${folder.slice(0, -1).replace('shaderpack', 'shader')}`)
+const HITS = 20
 const PAGE = 'section[data-library-page-background]'
 const CARD = '[data-library-instance-card]'
 const SHORTEST = 3
 const TYPING_MS = 250
+const SETTLED_MS = 500
 const AT_ONCE = 2
 const SHOW_EVERY_MS = 600
 const READ_AGAIN_MS = 15000
 const NAMED = 8
 
-const report = { attached: false, reads: 0, lastError: null as string | null, lastRead: null as null | { instances: number; ms: number } }
+const report = { attached: false, reads: 0, searches: 0, lastError: null as string | null, lastRead: null as null | { instances: number; ms: number } }
 
 const usable = (view: View | undefined): view is View =>
   isComputed(view?.instanceGroups) && typeof view.search?.value === 'string' && typeof view.activeTab?.value === 'string' && typeof view.displayState?.value?.group === 'string' && Array.isArray(view.tabInstances?.value)
 
 const isOnlyName = (query: string, instances: Instance[]): boolean => query.includes(' ') && instances.some(({ name }) => plain(name).startsWith(query))
 
-const withState = (mod: string, enabled: boolean): string => (enabled ? mod : strings.off({ mod }))
+const label = ({ name, version, enabled }: Shown): string => {
+  const mod = `${name} ${version}`.trim()
+  return enabled ? mod : strings.off({ mod })
+}
 
-const label = ({ name, version, enabled }: Mod): string => withState(`${name} ${version}`.trim(), enabled)
+const detail = (kind: string, text: string) => el(document, 'span', { class: `modranth-find-by-mod-detail ${kind}` }, [el(document, 'span', { text })])
 
 function withoutSearch<T>(search: View['search'], read: () => T): T {
   Object.defineProperty(search, 'value', { configurable: true, get: () => '' })
@@ -78,6 +85,12 @@ const content: StrategyHooks = {
   ready(api) {
     const contents = new Map<string, Content>()
     const reading = new Set<string>()
+    const projects = new Map<string, Project>()
+    const installed = new Map<string, Set<string>>()
+    const searched = new Set<string>()
+    const none: Pick<Content, 'mods' | 'keyed'> = { mods: [], keyed: new Map() }
+    let changed = false
+    let stopAsking = () => {}
     let page: Element | null = null
     let view: View | null = null
     let restore = () => {}
@@ -95,13 +108,15 @@ const content: StrategyHooks = {
       const text = plain(view.search.value)
       return text.length < SHORTEST ? '' : text
     }
+    const relevant = (text: string) => [...projects.values()].filter(({ words, slug }) => rank(words, slug, text) >= 0)
     const match = (text: string): Map<string, Found> => {
       const hits = new Map<string, Found>()
-      if (text) {
-        for (const [id, { mods }] of contents) {
-          const hit = findMods(mods, text)
-          if (hit) hits.set(id, hit)
-        }
+      if (!text) return hits
+      const named = relevant(text)
+      for (const id of new Set([...contents.keys(), ...named.flatMap((project) => [...(installed.get(project.id) ?? [])])])) {
+        const { mods, keyed } = contents.get(id) ?? none
+        const hit = findMods(mods, keyed, named, (project) => !!installed.get(project)?.has(id), text)
+        if (hit) hits.set(id, hit)
       }
       return hits
     }
@@ -112,16 +127,43 @@ const content: StrategyHooks = {
       note.refresh()
     }
 
-    const read = async ({ id, game_version, link }: Instance) => {
+    const findInstalled = async (wanted: Project[]) => {
+      await Promise.all(
+        wanted.map(async ({ id }) => {
+          const all = await api.appCommand<Array<{ id: string; installed: boolean }>>(INSTALLED, { projectId: id, projectType: 'mod', targets: [] })
+          installed.set(id, new Set(all.flatMap((instance) => (instance.installed ? [instance.id] : []))))
+        }),
+      )
+    }
+    const ask = async () => {
+      const text = asked()
+      if (!view || !text || searched.has(text) || isOnlyName(text, view.tabInstances.value)) return
+      try {
+        report.searches++
+        const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
+        const fitting = hits.map(projectOf).filter(({ words, slug }) => rank(words, slug, text) >= 0)
+        await findInstalled(fitting)
+        for (const project of fitting) projects.set(project.id, project)
+        searched.add(text)
+        show()
+      } catch (e) {
+        report.lastError = message(e)
+        api.loadFailed('names of mods', e)
+      }
+    }
+
+    const read = async ({ id, game_version }: Instance) => {
       reading.add(id)
       report.reads++
       const old = contents.get(id)
-      const next: Content = { mods: old?.mods ?? [], at: Date.now(), stale: false, failed: false }
+      const next: Content = { mods: old?.mods ?? [], keyed: old?.keyed ?? new Map(), at: Date.now(), stale: false, failed: false }
       contents.set(id, next)
       try {
-        const args = { instanceId: id }
-        const lists = await Promise.all([api.appCommand<Item[]>(OWN, args), link ? api.appCommand<Item[]>(PACK, args) : []])
-        next.mods = lists.flat().map((item) => modOf(item, game_version))
+        const list = (path: string) => api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: id, path })
+        const lists = await Promise.allSettled(FOLDERS.map(list))
+        if (lists.every(({ status }) => status === 'rejected')) await list('')
+        next.mods = lists.flatMap((one) => (one.status === 'fulfilled' ? one.value : [])).flatMap(({ name, type }) => (type === 'directory' ? [] : (modOf(name, game_version) ?? [])))
+        next.keyed = byKey(next.mods)
       } catch (e) {
         next.failed = true
         report.lastError = message(e)
@@ -139,7 +181,12 @@ const content: StrategyHooks = {
     const look = async () => {
       const text = asked()
       if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
-      const waiting = unread()
+      if (changed) {
+        changed = false
+        findInstalled(relevant(text)).then(show, (e: unknown) => api.loadFailed('instances with a mod', e))
+      }
+      const waiting = unread().sort((a, b) => (b.last_played ?? '').localeCompare(a.last_played ?? ''))
+      const take = () => waiting.splice(Math.max(0, waiting.findIndex(({ id }) => found.has(id))), 1)[0]
       if (!waiting.length) return again()
       const mine = ++run
       const at = performance.now()
@@ -149,7 +196,7 @@ const content: StrategyHooks = {
       progress = { done, all }
       note.refresh()
       const work = async () => {
-        for (let next = waiting.shift(); next && mine === run; next = waiting.shift()) {
+        for (let next = take(); next && mine === run; next = take()) {
           await read(next)
           done++
           if (mine !== run) return
@@ -180,7 +227,11 @@ const content: StrategyHooks = {
       run++
       progress = null
       stopTimer()
-      if (query) plan(TYPING_MS)
+      stopAsking()
+      if (query) {
+        plan(TYPING_MS)
+        stopAsking = api.after(SETTLED_MS, () => void ask())
+      }
       cards.refresh()
       note.refresh()
     }
@@ -212,6 +263,7 @@ const content: StrategyHooks = {
         query = ''
         found = new Map()
         stopTimer()
+        stopAsking()
         report.attached = false
       }
       renew(instanceGroups)
@@ -233,10 +285,11 @@ const content: StrategyHooks = {
         element.className = 'modranth-find-by-mod'
         element.append(
           best.icon ? el(document, 'img', { attrs: { src: best.icon, alt: '' } }) : el(document, 'span', { class: 'modranth-find-by-mod-box' }, [icon(document, 16, BOX)]),
-          el(document, 'span', { class: 'modranth-find-by-mod-name', text: best.version ? best.name : label(best) }),
+          el(document, 'span', { class: 'modranth-find-by-mod-name', text: best.name }),
         )
-        if (best.version) element.append(' ', el(document, 'span', { class: 'modranth-find-by-mod-version', text: withState(best.version, best.enabled) }))
-        if (all.length > 1) element.append(el(document, 'span', { class: 'modranth-find-by-mod-more', text: strings.more({ count: all.length - 1 }) }))
+        if (best.version) element.append(' ', detail('version', best.version))
+        if (!best.enabled) element.append(' ', detail('off', strings.state))
+        if (all.length > 1) element.append(' ', detail('more', strings.more({ count: all.length - 1 })))
         const names = all.slice(0, NAMED).map(label)
         if (all.length > NAMED) names.push(strings.more({ count: all.length - NAMED }))
         api.tooltip(element, names.join(', '), onUnmount)
@@ -281,6 +334,7 @@ const content: StrategyHooks = {
     else {
       api.onDispose(
         events.on('instance', ({ instance_id }) => {
+          changed = true
           const known = contents.get(instance_id)
           if (!known) return
           known.stale = true

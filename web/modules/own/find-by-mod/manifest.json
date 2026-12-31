@@ -8,8 +8,8 @@
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:instance|instance_get_content_items",
-    "plugin:instance|instance_get_linked_modpack_content"
+    "plugin:files|file_list",
+    "plugin:instance|instance_get_install_candidates"
   ],
   "strategies": [
     {
@@ -20,8 +20,8 @@
       "anchors": [
         { "kind": "route", "path": "/" },
         { "kind": "i18n", "id": "app.library.search.no-results.title" },
-        { "kind": "ipc", "command": "plugin:instance|instance_get_content_items", "chunk": "queries" },
-        { "kind": "ipc", "command": "plugin:instance|instance_get_linked_modpack_content", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:files|file_list", "chunk": "files" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_install_candidates", "chunk": "queries" },
         { "kind": "text", "value": "libraryView", "chunk": "library-page" },
         { "kind": "text", "value": "visibleInstanceGroups", "chunk": "library-page" },
         { "kind": "text", "value": "data-library-page-background", "chunk": "library-page" },
