@@ -31,6 +31,8 @@ interface Session {
   logins: string[]
   copies: string[]
   compared: Promise<void>
+  looked: Promise<void>
+  lookedThrough(): void
   target: unknown
   state: 'idle' | 'reading' | 'failed'
 }
@@ -57,14 +59,18 @@ const content: StrategyHooks = {
         return { ...item, file_path: (folderNamed(folder, top) ?? folder) + path.slice(folder.length) }
       })
     }
-    const withoutCopies = (one: Session, picks: Picks) => one.copies.reduce((left, path) => withPick(left, path, false), picks)
-    const apply = async (one: Session, wanted: Picks) => {
-      const picks = withoutCopies(one, wanted)
+    const apply = async (one: Session, picks: Picks): Promise<boolean> => {
+      const before = one.form.picks()
       one.form.pick(picks)
       await Promise.resolve()
-      if (!isLive(one)) return
-      if (!samePicks(one.form.picks(), picks)) api.report('the export window did not take the picks')
+      if (!isLive(one)) return false
+      const isTaken = samePicks(one.form.picks(), picks)
+      if (!isTaken) {
+        api.report('the export window did not take the picks')
+        one.form.pick(before)
+      }
       draw()
+      return isTaken
     }
     const movesFor = async (one: Session, side: Side): Promise<Move[]> => {
       const nested = [...side.included, ...side.excluded].filter((path) => path.includes('/') && one.top.some((entry) => entry.path === topOf(path)))
@@ -85,13 +91,18 @@ const content: StrategyHooks = {
       const list: List = (folder) => {
         const known = lists.get(folder) ?? api.appCommand<Entry[]>(FILES, { instanceId: instance, parent: folder })
         lists.set(folder, known)
+        known.catch(() => lists.delete(folder))
         return known
       }
       const kept = keptFor(api, instance)
       if (kept) form.fill(kept.version, kept.description)
-      void list('config').catch(() => {})
+      void list('config')
       report.opened++
-      return { instance, form, kept, list, top: [], audience: 'players', sides: {}, restored: null, mods: [], filled: new Set(), logins: [], copies: [], compared: Promise.resolve(), target: null, state: 'idle' }
+      let lookedThrough = () => {}
+      const looked = new Promise<void>((resolve) => {
+        lookedThrough = resolve
+      })
+      return { instance, form, kept, list, top: [], audience: 'players', sides: {}, restored: null, mods: [], filled: new Set(), logins: [], copies: [], compared: Promise.resolve(), looked, lookedThrough, target: null, state: 'idle' }
     }
     const compare = async (one: Session, side: Side) => {
       one.restored = picksAgain(side, one.top)
@@ -116,50 +127,52 @@ const content: StrategyHooks = {
       const logins = await findLogins(files, one.top, one.list)
       if (!isLive(one)) return
       one.logins = logins
-      leaveCopies(one)
       report.logins = logins.length
       draw()
+      await one.compared
     }
 
     const leaveCopies = (one: Session) => {
       const picks = one.form.picks()
-      if (one.copies.some((path) => isPicked(picks, path))) void apply(one, picks)
+      const picked = one.copies.filter((path) => isPicked(picks, path))
+      if (picked.length) void apply(one, picked.reduce((left, path) => withPick(left, path, false), picks))
     }
 
-    const toPlayers = (one: Session) => {
-      if (one.audience === 'players' || !one.sides.players) return
-      one.sides.server = one.form.picks()
-      one.audience = 'players'
-      void apply(one, one.sides.players)
+    const switchTo = async (one: Session, audience: Audience, picks: Picks): Promise<boolean> => {
+      const left = one.form.picks()
+      if (!(await apply(one, picks))) return false
+      one.sides[one.audience] = left
+      one.audience = audience
+      return true
+    }
+    const toPlayers = async (one: Session) => {
+      if (one.audience === 'server' && one.sides.players && (await switchTo(one, 'players', one.sides.players))) draw()
+    }
+    const serverPicks = async (one: Session): Promise<Picks> => {
+      const side = one.kept?.sides.server
+      const filesIn = async (name: string) => {
+        const folder = folderNamed(name, one.top)
+        return folder ? one.list(folder) : []
+      }
+      const [items, mods, packs, shaders, moves] = await Promise.all([readItems(one), filesIn('mods'), filesIn(PACKS), filesIn(SHADERS), side ? movesFor(one, side) : [], one.compared])
+      one.mods = modsOf(items, mods)
+      one.filled = new Set([...(packs.length ? [PACKS] : []), ...(shaders.length ? [SHADERS] : [])])
+      report.players = one.mods.filter(({ need }) => need === 'player').length
+      report.unknown = one.mods.filter(({ need }) => need === 'unknown').length
+      const known = new Set([...(side?.seen ?? []), ...(side?.mods ?? [])])
+      const out = [...one.top.map(({ path }) => path).filter((path) => isForPlayers(path) && !known.has(path)), ...one.mods.filter(({ key, need }) => need === 'player' && !known.has(key)).map(({ path }) => path)]
+      return out.reduce((picks, path) => withPick(picks, path, false), side ? withMoves(picksAgain(side, one.top), moves) : one.form.picks())
     }
     const toServer = async (one: Session) => {
       if (one.audience === 'server' || one.state === 'reading' || !one.top.length) return
       one.state = 'reading'
       draw()
       try {
-        const side = one.kept?.sides.server
-        const filesIn = async (name: string) => {
-          const folder = folderNamed(name, one.top)
-          return folder ? one.list(folder) : []
-        }
-        const [items, mods, packs, shaders, moves] = await Promise.all([readItems(one), filesIn('mods'), filesIn(PACKS), filesIn(SHADERS), side && !one.sides.server ? movesFor(one, side) : [], one.compared])
+        const next = one.sides.server ?? (await serverPicks(one))
         if (!isLive(one)) return
-        one.mods = modsOf(items, mods)
-        one.filled = new Set([...(packs.length ? [PACKS] : []), ...(shaders.length ? [SHADERS] : [])])
-        const players = one.form.picks()
-        let next = one.sides.server
-        if (!next) {
-          next = side ? withMoves(picksAgain(side, one.top), moves) : players
-          const known = new Set([...(side?.seen ?? []), ...(side?.mods ?? [])])
-          const out = [...one.top.map(({ path }) => path).filter((path) => isForPlayers(path) && !known.has(path)), ...one.mods.filter(({ key, need }) => need === 'player' && !known.has(key)).map(({ path }) => path)]
-          for (const path of out) next = withPick(next, path, false)
-        }
-        one.sides.players = players
-        one.audience = 'server'
+        if (!(await switchTo(one, 'server', next))) throw new Error('picks not taken')
         one.state = 'idle'
-        report.players = one.mods.filter(({ need }) => need === 'player').length
-        report.unknown = one.mods.filter(({ need }) => need === 'unknown').length
-        await apply(one, next)
+        draw()
       } catch (e) {
         failed('mods not read', e)
         one.state = 'failed'
@@ -212,7 +225,7 @@ const content: StrategyHooks = {
       return strings.leftOut.parts({ things: said }).map((part) => (part instanceof Node ? part : String(part)))
     }
 
-    api.island({
+    const panel = api.island({
       id: 'better-export',
       place: () => (session?.top.length && session.form.isOpen() && session.form.tree.parentElement ? { parent: session.form.tree.parentElement, before: session.form.tree } : null),
       render(element, onUnmount) {
@@ -220,7 +233,7 @@ const content: StrategyHooks = {
         if (!one) return
         element.className = 'modranth-export'
         const side = (label: string, onClick: () => void) => el(document, 'button', { class: 'modranth-export-side', text: label, attrs: { type: 'button' }, onClick })
-        const players = side(strings.players, () => toPlayers(one))
+        const players = side(strings.players, () => void toPlayers(one))
         const server = side(strings.server, () => void toServer(one))
         const said = el(document, 'span', { class: 'modranth-export-said', attrs: { role: 'status' } })
         const text = el(document, 'div', { attrs: { role: 'status' } })
@@ -243,7 +256,7 @@ const content: StrategyHooks = {
           players.setAttribute('aria-pressed', String(!isServer))
           server.setAttribute('aria-pressed', String(isServer))
           const version = one.kept?.sides.players?.version
-          const isSame = !isServer && one.restored && samePicks(picks, withoutCopies(one, one.restored))
+          const isSame = !isServer && one.restored && samePicks(picks, one.restored)
           said.textContent = isServer ? strings.onlyPack : isSame ? (version ? strings.same({ version }) : strings.sameNoVersion) : ''
           note.hidden = !isServer && one.state === 'idle'
           show.hidden = !isServer
@@ -283,9 +296,9 @@ const content: StrategyHooks = {
       const one = session
       if (!one.top.length && one.form.entries().length) {
         one.top = [...one.form.entries()]
-        void start(one)
+        void start(one).finally(one.lookedThrough)
+        panel.refresh()
       }
-      leaveCopies(one)
       draw()
     }
     api.onDomChange(look)
@@ -299,11 +312,15 @@ const content: StrategyHooks = {
     }
     document.addEventListener('click', nameForServer, true)
 
+    api.beforeCommand(SAVE, () => {
+      const one = session
+      return one?.form.isOpen() ? one.looked.then(() => leaveCopies(one)) : null
+    })
     api.afterCommand(SAVE, () => {
       const one = session
       if (!one?.form.isOpen()) return
       return (path) => {
-        one.target = path
+        if (path) one.target = path
       }
     })
     api.afterCommand(EXPORT, (args) => {
@@ -319,19 +336,22 @@ const content: StrategyHooks = {
       }
     })
     const remember = async (one: Session, audience: Audience, picks: Picks, version: string, description: string) => {
-      const { instance } = one
-      const nested = [...picks.included, ...picks.excluded].filter((path) => path.includes('/'))
-      const side: Side = { ...picks, version, seen: one.top.map(({ path }) => path), projects: {}, mods: audience === 'server' ? one.mods.map(({ key }) => key) : [] }
-      keep(api, instance, audience, description, side)
-      report.exports++
-      if (!nested.length) return
-      try {
-        const projects = new Map((await readItems(one)).map((item) => [pathOf(item), item.project?.id]))
-        side.projects = Object.fromEntries(nested.flatMap((path) => (projects.get(path) ? [[path, projects.get(path) ?? '']] : [])))
-        keep(api, instance, audience, description, side)
-      } catch (e) {
-        failed('projects of the picks not read', e)
+      const excluded = picks.excluded.filter((path) => !one.copies.includes(path))
+      const known = new Map<string, string | undefined>(one.mods.map(({ path, key }) => [path, key === path ? undefined : key]))
+      const nested = [...picks.included, ...excluded].filter((path) => /^(?:mods|resourcepacks|shaderpacks|datapacks)\//i.test(path))
+      if (nested.some((path) => !known.has(path))) {
+        try {
+          for (const item of await readItems(one)) known.set(pathOf(item), item.project?.id)
+        } catch (e) {
+          failed('projects of the picks not read', e)
+        }
       }
+      const projects = Object.fromEntries(nested.flatMap((path) => {
+        const project = known.get(path)
+        return project ? [[path, project]] : []
+      }))
+      keep(api, one.instance, audience, description, { included: picks.included, excluded, version, seen: one.top.map(({ path }) => path), projects, mods: audience === 'server' ? one.mods.map(({ key }) => key) : [] })
+      report.exports++
     }
     api.onDispose(() => {
       document.removeEventListener('click', nameForServer, true)
