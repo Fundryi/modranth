@@ -88,7 +88,7 @@ export function drawList(api: ReadyApi, spec: { contents: Contents; names: Names
     visit.kind = kind
     update()
   }
-  const update = () => {
+  const update = (top = 0) => {
     const wanted = visit.query.trim().toLowerCase()
     const found = wanted ? all.filter(({ title, description }) => title.toLowerCase().includes(wanted) || description.toLowerCase().includes(wanted)) : all
     const kind = buttons.has(visit.kind ?? 'mod') ? (visit.kind ?? 'mod') : present[0]?.[0]
@@ -105,7 +105,7 @@ export function drawList(api: ReadyApi, spec: { contents: Contents; names: Names
     nothing.textContent = shown.length || !all.length ? '' : strings.noMatch({ query: visit.query.trim() })
     nothing.hidden = !nothing.textContent
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-    draw(Math.max(STEP, Math.ceil((visit.top + (viewport?.clientHeight ?? 0)) / (4 * rem))))
+    draw(Math.max(STEP, Math.ceil((top + (viewport?.clientHeight ?? 0)) / (4 * rem))))
     if (drawn < shown.length) watch.observe(end)
   }
   head.replaceChildren(
@@ -115,6 +115,6 @@ export function drawList(api: ReadyApi, spec: { contents: Contents; names: Names
     }),
     ...(present.length > 1 ? [el(document, 'div', { class: 'modranth-content-kinds', attrs: { role: 'group', 'aria-label': strings.kinds } }, [...buttons.values()])] : []),
   )
-  update()
+  update(visit.top)
   return el(document, 'div', {}, [nothing, rows])
 }

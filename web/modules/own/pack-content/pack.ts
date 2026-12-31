@@ -33,7 +33,6 @@ interface PageData {
 }
 
 const CHANNELS = ['release', 'beta', 'alpha']
-const MOST_SEARCHES = 200
 
 const published = (version: Version) => Date.parse(version.date_published)
 
@@ -62,30 +61,22 @@ const isOf = ({ attrs }: AppComponent, { project }: Page): boolean => {
 
 export function createPack() {
   let source: { nav: Element; component: AppComponent } | null = null
-  let searches = 0
   let missing = false
   let last: { inputs: unknown[]; picked: Picked | null } | null = null
   const earlier = new Map<string, Picked | null>()
   return {
     forget() {
       source = last = null
-      searches = 0
       missing = false
     },
     missing: () => missing,
     picked(page: Page, nav: Element): Picked | null {
-      if (source?.nav !== nav || source.component.isUnmounted || !isOf(source.component, page)) {
-        source = null
-        if (searches++ > MOST_SEARCHES) return null
-        missing = true
-        const component = findComponent((one) => {
-          if (!Array.isArray((one.attrs as PageData).project?.versions) || !('installed-version' in one.attrs)) return false
-          missing = false
-          return isOf(one, page)
-        })
-        if (!component) return null
-        source = { nav, component }
+      if (source?.nav !== nav || source.component.isUnmounted) {
+        const component = findComponent(({ attrs }) => Array.isArray((attrs as PageData).project?.versions) && 'installed-version' in attrs)
+        missing = !component
+        source = component && { nav, component }
       }
+      if (!source || !isOf(source.component, page)) return null
       const { project, versions, instance } = source.component.attrs as PageData
       if (project?.project_type !== 'modpack') return null
       const list = Array.isArray(versions) ? versions : []

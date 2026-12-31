@@ -1,4 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
+import { RequestError } from '../../../loader/src/public-api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { findComponent, type AppComponent } from '../../shared/components.ts'
 import { loadVersions, type Version } from '../../shared/content.ts'
@@ -34,15 +35,16 @@ function optionOf(list: Element, number: string, versions: Version[]): Version |
 }
 
 export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) => void): void {
-  let updater: { list: Element; component: AppComponent | null } | null = null
+  let updater: { list: Element; component: AppComponent } | null = null
   let body: Element | null = null
   let change: Change | null = null
   const changes = new Map<string, Change>()
 
   const forget = () => {
-    updater = body = change = null
+    body = change = null
   }
   const look = (): { from: string; to: Version; versions: Version[]; body: Element } | null => {
+    if (updater && !updater.list.isConnected) updater = null
     const list = document.querySelector('[data-modal-root] [role=listbox]')
     const modal = list?.closest('[data-modal-root]')
     const pane = modal?.querySelector('[aria-live=polite]')
@@ -50,8 +52,11 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
     const place = pane?.querySelector('.overflow-y-auto')
     const title = api.t(TITLE)
     if (!list || !modal || !number || !place || ![...modal.querySelectorAll('.text-lg')].some((one) => one.textContent?.trim() === title)) return null
-    if (updater?.list !== list) updater = { list, component: findComponent(({ props }) => props.projectType === 'modpack' && typeof props.currentVersionId === 'string' && Array.isArray(props.versions) && props.versions.some((version: Version) => version.version_number === number)) }
-    const { versions, currentVersionId } = (updater.component?.props ?? {}) as { versions?: Version[]; currentVersionId?: string }
+    if (updater?.list !== list) {
+      const component = findComponent(({ props }) => props.projectType === 'modpack' && typeof props.currentVersionId === 'string' && Array.isArray(props.versions) && props.versions.some((version: Version) => version.version_number === number))
+      updater = component && { list, component }
+    }
+    const { versions, currentVersionId } = (updater?.component.props ?? {}) as { versions?: Version[]; currentVersionId?: string }
     const to = versions && optionOf(list, number, versions)
     return versions && to && currentVersionId && currentVersionId !== to.id ? { from: currentVersionId, to, versions, body: place } : null
   }
@@ -84,7 +89,7 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
       if (!of.versions) {
         const answer = await loadVersions(api, [of.from, of.to])
         const [before, after] = [answer.get(of.from), answer.get(of.to)]
-        if (!before || !after) throw new Error('version not found')
+        if (!before || !after) throw new RequestError(404, 'version not found')
         settle(of, [before, after])
         redraw(of)
       }
@@ -98,7 +103,7 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
       failed(e)
     }
     redraw(of)
-    if (of.state === 'ready' && of.difference?.updated.length) await loadNumbers(of)
+    if (change === of && of.state === 'ready') await loadNumbers(of)
   }
 
   api.onDomChange(() => {
@@ -109,13 +114,17 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
     const key = `${now.from} ${now.to.id}`
     const known = changes.get(key)
     change = known ?? { from: now.from, to: now.to.id, versions: null, difference: null, lacking: null, state: 'loading', open: new Set() }
+    if (known?.state === 'ready') void loadNumbers(known)
     if (known && known.state !== 'failed') return
     changes.set(key, change)
     const before = now.versions.find(({ id }) => id === now.from)
     if (!change.versions && before?.dependencies && now.to.dependencies) settle(change, [before, now.to])
     void load(change)
   })
-  api.onDispose(forget)
+  api.onDispose(() => {
+    updater = null
+    forget()
+  })
 
   const chip = (id: string) => {
     const project = names.project(id)

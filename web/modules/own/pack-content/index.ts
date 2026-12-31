@@ -1,5 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { RequestError } from '../../../loader/src/public-api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { loadVersions, type Version } from '../../shared/content.ts'
 import { button, useStyles } from '../../shared/window.ts'
@@ -16,6 +17,7 @@ interface Feed {
   known: Version | undefined
   contents: Contents | undefined
   state: 'loading' | 'ready' | 'failed'
+  lacking: boolean
 }
 
 const LIST = 'pack-content'
@@ -47,30 +49,38 @@ const content: StrategyHooks = {
       return page && nav ? pack.picked(page, nav) : null
     }
     const contentsNow = (from: Picked) => from.contents ?? feeds.get(from.version)?.contents
+    const listed = ({ projects }: Contents) => [...projects.keys()].filter((id) => !names.isGone(id)).length
     const count = (): number | null => {
       const now = picked()
       if (!now) return null
-      const inside = contentsNow(now)?.projects
-      return inside ? [...inside.keys()].filter((id) => names.project(id) || !names.hasProjects([id])).length : 0
+      const contents = contentsNow(now)
+      return contents ? listed(contents) : 0
     }
 
     const load = async (feed: Feed) => {
+      const from = page?.project
       feed.state = 'loading'
+      feed.lacking = false
+      const lack = (e: unknown) => {
+        feed.lacking = true
+        failed(e)
+      }
       try {
         feed.known ??= (await loadVersions(api, [feed.version])).get(feed.version)
-        if (!feed.known) throw new Error(`version ${feed.version} not found`)
+        if (!feed.known) throw new RequestError(404, `version ${feed.version} not found`)
+        if (!page?.open || page.project !== from) return void feeds.delete(feed.version)
         feed.contents = contentsOf(feed.known)
         const { projects } = feed.contents
-        await Promise.all([names.loadProjects([...projects.keys()]), names.loadNumbers([...projects.values()].flatMap(({ versions }) => versions)).catch(failed)])
+        await Promise.all([names.loadProjects([...projects.keys()]), names.loadNumbers([...projects.values()].flatMap(({ versions }) => versions)).catch(lack)])
         feed.state = 'ready'
       } catch (e) {
         feed.state = 'failed'
-        failed(e)
+        lack(e)
       }
       if (page?.open && picked()?.version === feed.version) redraw()
     }
     const feedOf = ({ version, known, contents }: Picked): Feed => {
-      const feed: Feed = feeds.get(version) ?? { version, known, contents, state: 'loading' }
+      const feed: Feed = feeds.get(version) ?? { version, known, contents, state: 'loading', lacking: false }
       if (!feeds.has(version)) {
         feeds.set(version, feed)
         void load(feed)
@@ -79,6 +89,7 @@ const content: StrategyHooks = {
     }
 
     const arrive = (): Visit => {
+      for (const [version, { lacking }] of feeds) if (lacking) feeds.delete(version)
       const { position, current } = (history.state ?? {}) as { position?: number; current?: string }
       const place = `${position} ${current}`
       const here = (position === undefined ? undefined : visits.get(place)) ?? { kind: null, query: '', top: 0 }
@@ -110,16 +121,16 @@ const content: StrategyHooks = {
     }
     api.onDispose(() => stopRestore())
 
-    const about = ({ fits }: Picked, { known, contents, state }: Feed): HTMLElement | null => {
+    const about = ({ fits }: Picked, { known, contents }: Feed): HTMLElement | null => {
       if (!known || !contents) return null
       const version = el(document, 'b', { text: known.version_number })
-      const lost = state === 'ready' ? [...contents.projects.keys()].filter((id) => !names.project(id)).length : 0
-      const unnamed = contents.files.length + lost
+      const inside = listed(contents)
+      const unnamed = contents.files.length + contents.projects.size - inside
       const empty = !contents.projects.size && !contents.files.length
       return el(document, 'p', { class: 'modranth-content-about' }, [
         ...((fits ? strings.fitting.parts({ version, instance: el(document, 'b', { text: fits.name }) }) : strings.newest.parts({ version })) as Array<Node | string>),
         ...(empty ? [' ', strings.noList] : contents.complete ? [] : [' ', strings.byAuthor]),
-        ...(unnamed ? [' ', (contents.projects.size ? strings.alsoFiles : strings.onlyFiles)({ count: unnamed })] : []),
+        ...(unnamed ? [' ', (inside ? strings.alsoFiles : strings.onlyFiles)({ count: unnamed })] : []),
       ])
     }
 
@@ -144,7 +155,7 @@ const content: StrategyHooks = {
         element.className = 'modranth-content'
         element.setAttribute('role', 'region')
         element.setAttribute('aria-label', strings.tab)
-        const inside = contents?.projects.size
+        const inside = contents && listed(contents)
         const head = el(document, 'div', { class: 'modranth-content-head' })
         const top = el(document, 'div', { class: 'modranth-content-top' }, [...(inside === 0 ? [] : [head]), about(now, feed) ?? ''])
         element.append(top)
