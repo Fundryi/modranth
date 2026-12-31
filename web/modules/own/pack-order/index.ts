@@ -1,6 +1,7 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { iconUrl } from '../../shared/cdn.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { CHECK, CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
@@ -38,11 +39,6 @@ const ORDER: Shape[] = [['path', { d: 'm3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v1
 const report = { lastError: null as string | null, shader: null as string | null, saved: 0 }
 
 const diskName = (item: Item) => (item.file_path ?? item.file_name).split('/').at(-1) ?? ''
-
-function iconUrl(url?: string | null): string | null {
-  if (!url || /^(?:https?|data|blob|asset):/.test(url)) return url || null
-  return (window as Window & { __TAURI_INTERNALS__?: { convertFileSrc?(path: string, protocol: string): string } }).__TAURI_INTERNALS__?.convertFileSrc?.(url, 'asset') ?? null
-}
 
 const toPack = (item: Named): Pack => ({
   file: diskName(item),

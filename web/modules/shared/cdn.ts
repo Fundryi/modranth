@@ -8,6 +8,6 @@ export function onCdn(url: string | null | undefined): url is string {
 }
 
 export function iconUrl(path?: string | null): string | null {
-  if (!path || /^(https?|data):/.test(path)) return path || null
+  if (!path || /^(https?|data|blob|asset):/.test(path)) return path || null
   return (window as Window & { __TAURI_INTERNALS__?: { convertFileSrc?(path: string, protocol: string): string } }).__TAURI_INTERNALS__?.convertFileSrc?.(path, 'asset') ?? null
 }
