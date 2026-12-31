@@ -85,9 +85,7 @@ pub fn describe(log: &str) -> Option<String> {
     } else if last.start.contains(" skipped: safe start ") {
         format!("Modranth last ran on {when} with safe start on, so the modules were not loaded.")
     } else if last.start.contains(" skipped: paused") {
-        format!(
-            "Modranth last ran on {when} and had paused itself, so the modules were not loaded."
-        )
+        format!("Modranth last ran on {when} while paused, so the modules were not loaded.")
     } else if last.stopped() {
         format!(
             "Modranth last ran on {when} for app version {}, but the modules were not loaded.",

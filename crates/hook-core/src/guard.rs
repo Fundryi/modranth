@@ -1,16 +1,18 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read};
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::SkipReason;
+use Stage::{Begun, Good, Loading, Paused, Ready};
 
 pub const GUARD_FILE: &str = "guard";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LINE_LENGTH: usize = 48;
 const PAGE_IS_SILENT_FOR: Duration = Duration::from_secs(10);
+const STAGES: [Stage; 5] = [Begun, Loading, Ready, Good, Paused];
 
 static START: OnceLock<Start> = OnceLock::new();
 
@@ -21,61 +23,33 @@ enum Stage {
     Ready,
     Good,
     Paused,
-    Searching,
 }
 
-const STAGES: [(Stage, &str); 6] = [
-    (Stage::Begun, "begun"),
-    (Stage::Loading, "loading"),
-    (Stage::Ready, "ready"),
-    (Stage::Good, "good"),
-    (Stage::Paused, "paused"),
-    (Stage::Searching, "searching"),
-];
-
 struct Start {
+    process: u32,
     file: File,
     began: Instant,
     reached: Mutex<(Stage, u32)>,
     may_end_until: AtomicU64,
+    has_ended: AtomicBool,
     good_line: String,
 }
 
-impl Start {
-    fn reached(&self) -> MutexGuard<'_, (Stage, u32)> {
-        self.reached.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn reach(&self, stage: Stage) {
-        let mut reached = self.reached();
-        let bad_starts = if stage == Stage::Loading {
-            reached.1
-        } else {
-            0
-        };
-        let _ = write(&self.file, &line(stage, bad_starts));
-        *reached = (stage, bad_starts);
-        let until = match stage {
-            Stage::Loading => (self.began.elapsed() + PAGE_IS_SILENT_FOR).as_millis() as u64,
-            Stage::Good => 0,
-            _ => u64::MAX,
-        };
-        self.may_end_until.store(until, Ordering::Release);
-    }
-}
-
 fn line(stage: Stage, bad_starts: u32) -> String {
-    let name = STAGES.iter().find(|(one, _)| *one == stage).unwrap().1;
-    let text = format!("{name} {bad_starts} {VERSION}");
+    let text = format!("{stage:?} {bad_starts} {VERSION}");
     format!("{text:<width$}\n", width = LINE_LENGTH - 1)
 }
 
-fn read(text: &str) -> Option<(Stage, u32)> {
+fn read(file: impl Read) -> Option<(Stage, u32)> {
+    let mut text = String::new();
+    file.take(LINE_LENGTH as u64)
+        .read_to_string(&mut text)
+        .ok()?;
     let words: Vec<&str> = text.split_whitespace().collect();
     let [name, bad_starts, VERSION] = words[..] else {
         return None;
     };
-    let (stage, _) = STAGES.iter().find(|(_, one)| *one == name)?;
+    let stage = STAGES.iter().find(|stage| format!("{stage:?}") == name)?;
     Some((*stage, bad_starts.parse().ok()?))
 }
 
@@ -93,9 +67,11 @@ fn open(folder: &Path) -> io::Result<File> {
     Ok(file)
 }
 
-fn write(mut file: &File, line: &str) -> io::Result<()> {
-    file.seek(SeekFrom::Start(0))?;
-    file.write_all(line.as_bytes())
+fn write(file: &File, line: &str) -> io::Result<()> {
+    #[cfg(windows)]
+    return std::os::windows::fs::FileExt::seek_write(file, line.as_bytes(), 0).map(|_| ());
+    #[cfg(unix)]
+    std::os::unix::fs::FileExt::write_all_at(file, line.as_bytes(), 0)
 }
 
 pub fn begin(folder: Option<&Path>) -> Option<SkipReason> {
@@ -103,77 +79,82 @@ pub fn begin(folder: Option<&Path>) -> Option<SkipReason> {
         return None;
     }
     let file = open(folder?).ok()?;
-    let mut text = String::new();
-    let _ = (&file).take(LINE_LENGTH as u64).read_to_string(&mut text);
-    let (last, before) = read(&text).unwrap_or((Stage::Good, 0));
-    let bad_starts = match last {
-        Stage::Good => 0,
-        _ => before.saturating_add(1),
-    };
-    if matches!(last, Stage::Paused | Stage::Searching)
-        || bad_starts > 2
-        || (bad_starts == 2 && last == Stage::Begun)
-    {
-        let _ = write(&file, &line(Stage::Paused, 0));
-        return Some(match last {
-            Stage::Searching => SkipReason::PausedAndStill,
-            _ => SkipReason::Paused,
-        });
+    let (last, before) = read(&file).unwrap_or((Good, 0));
+    let bad_starts = if last == Good { 0 } else { before + 1 };
+    if last == Paused || bad_starts > 2 || (bad_starts == 2 && last == Begun) {
+        let _ = write(&file, &line(Paused, 0));
+        return Some(SkipReason::Paused);
     }
-    write(&file, &line(Stage::Begun, bad_starts)).ok()?;
+    write(&file, &line(Begun, bad_starts)).ok()?;
     let _ = START.set(Start {
+        process: std::process::id(),
         file,
         began: Instant::now(),
-        reached: Mutex::new((Stage::Begun, bad_starts)),
+        reached: Mutex::new((Begun, bad_starts)),
         may_end_until: AtomicU64::new(u64::MAX),
-        good_line: line(Stage::Good, 0),
+        has_ended: AtomicBool::new(false),
+        good_line: line(Good, 0),
     });
     None
 }
 
-pub fn bad_starts() -> u32 {
-    START.get().map_or(0, |start| start.reached().1)
+fn reach(stage: Stage, may_follow: fn(Stage) -> bool) {
+    let Some(start) = START.get() else {
+        return;
+    };
+    let mut reached = start.reached.lock().unwrap_or_else(PoisonError::into_inner);
+    if start.has_ended.load(Ordering::Acquire) || !may_follow(reached.0) {
+        return;
+    }
+    let bad_starts = if stage == Loading { reached.1 } else { 0 };
+    if *reached != (stage, bad_starts) && write(&start.file, &line(stage, bad_starts)).is_ok() {
+        *reached = (stage, bad_starts);
+    }
+    let until = match stage {
+        Loading => (start.began.elapsed() + PAGE_IS_SILENT_FOR).as_millis() as u64,
+        _ => u64::MAX,
+    };
+    start.may_end_until.store(until, Ordering::Release);
 }
 
 pub fn heard(json: &str) {
-    let stage = match json {
-        r#"["modranth:new-page"]"# => Stage::Loading,
-        r#"["modranth:ready"]"# => Stage::Ready,
-        r#"["modranth:good-start"]"# => Stage::Good,
-        _ => return,
-    };
-    if let Some(start) = START.get() {
-        start.reach(stage);
+    match json {
+        r#"["modranth:new-page"]"# => reach(Loading, |last| last != Good),
+        r#"["modranth:ready"]"# => reach(Ready, |_| true),
+        r#"["modranth:good-start"]"# => reach(Good, |_| true),
+        _ => {}
     }
 }
 
-pub fn no_page() {
-    if let Some(start) = START.get()
-        && start.reached().0 == Stage::Begun
-    {
-        start.reach(Stage::Good);
+pub fn page_can_come(can_come: bool) {
+    if !can_come {
+        reach(Good, |last| last == Begun);
     }
 }
 
-pub fn at_end() {
-    if let Some(start) = START.get()
-        && start.began.elapsed().as_millis() < start.may_end_until.load(Ordering::Acquire).into()
+pub fn bad_starts() -> u32 {
+    let reached = START.get().map(|start| start.reached.lock());
+    reached.map_or(0, |reached| {
+        reached.unwrap_or_else(PoisonError::into_inner).1
+    })
+}
+
+pub extern "C" fn at_end() {
+    if let Some(start) = START
+        .get()
+        .filter(|start| start.process == std::process::id())
     {
-        let _ = write(&start.file, &start.good_line);
+        start.has_ended.store(true, Ordering::Release);
+        let until = start.may_end_until.load(Ordering::Acquire);
+        if start.began.elapsed().as_millis() < until.into() {
+            let _ = write(&start.file, &start.good_line);
+        }
     }
 }
 
 pub fn is_paused(folder: &Path) -> bool {
-    let text = fs::read_to_string(folder.join(GUARD_FILE)).unwrap_or_default();
-    matches!(read(&text), Some((Stage::Paused | Stage::Searching, _)))
-}
-
-pub fn search<T>(folder: &Path, start: impl FnOnce() -> T) -> T {
-    let mark = |stage| open(folder).and_then(|file| write(&file, &line(stage, 0)));
-    let _ = mark(Stage::Searching);
-    let started = start();
-    let _ = mark(Stage::Paused);
-    started
+    let last = File::open(folder.join(GUARD_FILE)).ok().and_then(read);
+    last.is_some_and(|(stage, _)| stage == Paused)
 }
 
 #[cfg(test)]
@@ -182,22 +163,21 @@ mod tests {
 
     #[test]
     fn only_a_whole_line_of_this_version_counts() {
-        for (stage, name) in STAGES {
+        for stage in STAGES {
             let line = line(stage, 2);
-            assert_eq!(line.len(), LINE_LENGTH, "{name}");
-            assert_eq!(read(&line), Some((stage, 2)), "{name}");
+            assert_eq!(line.len(), LINE_LENGTH);
+            assert_eq!(read(line.repeat(2).as_bytes()), Some((stage, 2)));
         }
         for text in [
-            String::new(),
-            "\0".repeat(LINE_LENGTH),
-            "begun 1".to_owned(),
-            "begun 1 0.0.1".to_owned(),
-            format!("begun x {VERSION}"),
-            format!("begun -1 {VERSION}"),
-            format!("gone 1 {VERSION}"),
-            format!("begun 1 {VERSION} more"),
+            "",
+            "Begun 1",
+            "Begun 1 0",
+            "Begun x V",
+            "Begun -1 V",
+            "Gone 1 V",
         ] {
-            assert_eq!(read(&text), None, "{text:?}");
+            let text = text.replace('V', VERSION);
+            assert_eq!(read(text.as_bytes()), None, "{text}");
         }
     }
 }

@@ -101,12 +101,6 @@ pub fn is_active() -> bool {
     ACTIVE_PID.load(Ordering::Acquire) == std::process::id()
 }
 
-extern "C" fn at_end() {
-    if is_active() {
-        guard::at_end();
-    }
-}
-
 #[allow(clippy::missing_safety_doc)]
 pub unsafe fn start_in_app(
     folder: fn() -> Option<&'static Path>,
@@ -127,7 +121,7 @@ pub unsafe fn start_in_app(
     let outcome = decide(false, folder);
     if outcome == Outcome::Loaded {
         ACTIVE_PID.store(std::process::id(), Ordering::Release);
-        unsafe { atexit(at_end) };
+        unsafe { atexit(guard::at_end) };
     }
     log_start(
         folder,
@@ -141,7 +135,9 @@ pub unsafe fn start_in_app(
 }
 
 pub fn read_script(folder: Option<&Path>, library: &str, version: &str) -> Option<String> {
-    guard::begin(folder);
+    if guard::begin(folder).is_some() {
+        return None;
+    }
     let source = std::fs::read(folder?.join(BUNDLE_FILE)).ok()?;
     let source = String::from_utf8(source).ok()?;
     if !is_for_hook(&source, version) {

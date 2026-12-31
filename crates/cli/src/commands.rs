@@ -35,7 +35,7 @@ const RECORD_MISSING: &str =
 pub const LEFT_OUT: &str =
     "Modranth is installed, but the Modrinth App was updated and Modranth could not get back in.";
 const PAUSED: &str =
-    "Modranth is installed, but it paused itself, because the app did not start properly twice.";
+    "Modranth is installed, but it paused itself, because the app did not start properly.";
 const AI_FILES: [&str; 3] = [AI_ON_FILE, AI_DOOR_FILE, "socket"];
 const APP_UPDATE_LIMIT: Duration = Duration::from_secs(60);
 

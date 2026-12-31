@@ -25,11 +25,11 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
-pub unsafe fn listen(webview: *mut c_void) {
+pub unsafe fn listen(webview: *mut c_void) -> bool {
     unsafe {
         let add = com::slot(webview, com::SLOT_WEBVIEW_ADD_MESSAGE_RECEIVED);
         if add == 0 {
-            return;
+            return false;
         }
         let add: AddMessageReceivedFn = std::mem::transmute(add);
         let handler = Handler::create(
@@ -37,8 +37,9 @@ pub unsafe fn listen(webview: *mut c_void) {
             &com::IID_MESSAGE_RECEIVED,
             null_mut(),
         );
-        add(webview, handler, &mut 0);
+        let hr = add(webview, handler, &mut 0);
         com::release(handler);
+        hr >= 0
     }
 }
 

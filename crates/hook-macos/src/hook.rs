@@ -30,12 +30,11 @@ unsafe extern "C" fn load_request(
     request: *mut c_void,
 ) -> *mut c_void {
     if hook_core::is_active() {
-        log::step(&match unsafe { register(view, request) } {
-            Ok(()) => "load_request target=app script_registered webkit=\"system\"".to_owned(),
-            Err(reason) => {
-                guard::no_page();
-                format!("load_request skipped: {reason}")
-            }
+        let result = unsafe { register(view, request) };
+        guard::page_can_come(result.is_ok());
+        log::step(&match result {
+            Ok(detail) => format!("load_request {detail}"),
+            Err(reason) => format!("load_request skipped: {reason}"),
         });
     }
     let Some(original) = NonNull::new(ORIGINAL.load(Ordering::Acquire)) else {
@@ -46,17 +45,17 @@ unsafe extern "C" fn load_request(
     }
 }
 
-unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'static str> {
+unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<&'static str, &'static str> {
     unsafe {
         let address = NonNull::new(request)
             .and_then(|request| objc::get(request, c"URL"))
             .and_then(|url| objc::get(url, c"absoluteString"))
             .and_then(|address| objc::text(address));
         if !address.is_some_and(|address| APP_ADDRESSES.contains(&address.as_str())) {
-            return Err("not the app page");
+            return Ok("skipped: not the app page");
         }
         if objc::pthread_main_np() == 0 {
-            return Err("not the main thread");
+            return Ok("skipped: not the main thread");
         }
         let manager = NonNull::new(view)
             .and_then(|view| objc::get(view, c"configuration"))
@@ -64,18 +63,15 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<(), &'stat
             .ok_or("no content manager")?;
         let source = source().ok_or("bundle missing")?;
         if !objc::mark_once(manager, &MARKER) {
-            return Err("already registered");
+            return Ok("skipped: already registered");
         }
-        let (auto_update, ai) = (auto_update::listen(manager), ai::listen(manager));
-        if ai.is_none() {
-            guard::no_page();
-        }
-        let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
+        let source = with_facts(source, auto_update::listen(manager), ai::listen(manager))
+            .ok_or("bundle unusable")?;
         let script = objc::user_script(source).ok_or("no user script")?;
         objc::run(manager, c"addUserScript:", script);
         objc::release(script);
         objc::release(source);
-        Ok(())
+        Ok("target=app script_registered webkit=\"system\"")
     }
 }
 

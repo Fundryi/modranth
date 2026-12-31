@@ -68,7 +68,6 @@ pub enum SkipReason {
     Helper,
     SafeStart,
     Paused,
-    PausedAndStill,
 }
 
 impl fmt::Display for SkipReason {
@@ -77,7 +76,6 @@ impl fmt::Display for SkipReason {
             SkipReason::Helper => "helper",
             SkipReason::SafeStart => "safe start",
             SkipReason::Paused => "paused",
-            SkipReason::PausedAndStill => "paused, without a look for an update",
         })
     }
 }
@@ -170,20 +168,13 @@ pub fn self_update_later<W: FnOnce()>(
     let _ = thread::Builder::new().spawn(move || {
         let folder = folder.as_ref();
         thread::sleep(SELF_UPDATE_DELAY);
-        let is_paused = guard::is_paused(folder);
-        if !is_paused {
+        if !guard::is_paused(folder) {
             load_script();
         }
         if !self_update_is_due(folder) {
             return;
         }
-        let begin = || start(&folder.join(PROGRAM_FILE));
-        let started = if is_paused {
-            guard::search(folder, begin)
-        } else {
-            begin()
-        };
-        match started {
+        match start(&folder.join(PROGRAM_FILE)) {
             Ok(wait) => {
                 log_step(Some(folder), library, "self_update started");
                 wait();
@@ -261,6 +252,8 @@ pub fn facts_json(
         json_string(hook_version),
         json_string(os)
     );
+    facts.push_str(&format!(",\"badStarts\":{}", guard::bad_starts()));
+    guard::page_can_come(ai.is_some());
     if let Some(on) = auto_update {
         facts.push_str(&format!(",\"autoUpdate\":\"{}\"", on_or_off(on)));
     }
@@ -273,10 +266,6 @@ pub fn facts_json(
             on_or_off(on),
             json_string(&program.to_string_lossy())
         ));
-    }
-    let bad_starts = guard::bad_starts();
-    if bad_starts > 0 {
-        facts.push_str(&format!(",\"badStarts\":{bad_starts}"));
     }
     facts.push('}');
     facts

@@ -30,7 +30,7 @@ pub unsafe fn on_load(argc: c_int, argv: *const *const c_char) {
     if outcome == Outcome::Loaded
         && let Err(reason) = hook::install()
     {
-        guard::no_page();
+        guard::page_can_come(false);
         log::step(&format!("hook failed: {reason}"));
     }
     if outcome.looks_for_updates() {

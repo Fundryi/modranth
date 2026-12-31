@@ -30,10 +30,6 @@ extern "C" fn on_process_attach() {
 #[unsafe(link_section = ".CRT$XCU")]
 static PROCESS_ATTACH: extern "C" fn() = on_process_attach;
 
-extern "C" fn at_process_end() {
-    hook_core::guard::at_end();
-}
-
 #[used]
 #[unsafe(link_section = ".CRT$XTU")]
-static PROCESS_END: extern "C" fn() = at_process_end;
+static PROCESS_END: extern "C" fn() = hook_core::guard::at_end;

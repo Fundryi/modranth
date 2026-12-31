@@ -28,12 +28,10 @@ pub unsafe fn before_load(
         None => Err("original function missing"),
         Some(original) => unsafe { register(original, view, uri()) },
     };
+    guard::page_can_come(result.is_ok());
     log::step(&match result {
-        Ok(detail) => format!("{entry} target=app {detail}"),
-        Err(reason) => {
-            guard::no_page();
-            format!("{entry} skipped: {reason}")
-        }
+        Ok(detail) => format!("{entry} {detail}"),
+        Err(reason) => format!("{entry} skipped: {reason}"),
     });
     unsafe { *libc::__errno_location() = errno };
 }
@@ -45,10 +43,10 @@ unsafe fn register(
 ) -> Result<String, &'static str> {
     unsafe {
         if view.is_null() || uri.is_null() || !APP_URIS.contains(&CStr::from_ptr(uri)) {
-            return Err("not the app page");
+            return Ok("skipped: not the app page".to_owned());
         }
         if libc::syscall(libc::SYS_gettid) != i64::from(libc::getpid()) {
-            return Err("not the main thread");
+            return Ok("skipped: not the main thread".to_owned());
         }
         let (api, webkit) = Api::resolve(original)?;
         let manager = (api.get_manager)(view);
@@ -56,14 +54,11 @@ unsafe fn register(
             return Err("no content manager");
         }
         if !(api.get_data)(manager, MARKER_KEY.as_ptr()).is_null() {
-            return Err("already registered");
+            return Ok("skipped: already registered".to_owned());
         }
         let source = source().ok_or("bundle missing")?;
         let auto_update = auto_update::listen(&api, &webkit, view, manager);
         let ai = ai::listen(&api, &webkit, view, manager);
-        if ai.is_none() {
-            guard::no_page();
-        }
         let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
         let script = (api.script_new)(
             source.as_ptr(),
@@ -82,7 +77,10 @@ unsafe fn register(
         );
         (api.add_script)(manager, script);
         (api.script_unref)(script);
-        Ok(format!("script_registered webkit=\"{}\"", webkit.display()))
+        Ok(format!(
+            "target=app script_registered webkit=\"{}\"",
+            webkit.display()
+        ))
     }
 }
 

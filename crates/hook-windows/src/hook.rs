@@ -9,7 +9,7 @@ use windows_sys::Win32::System::LibraryLoader::{
 };
 use windows_sys::core::HRESULT;
 
-use crate::com::{self, Handler, HandlerVtbl};
+use crate::com::{self, Handler, HandlerVtbl, SlotPatch};
 use crate::{log, messages};
 
 pub static ORIG_GET_PROC_ADDRESS: AtomicUsize = AtomicUsize::new(0);
@@ -113,18 +113,15 @@ unsafe extern "system" fn hook_create_env_internal(
             "create_env_call runtime_type={}",
             runtime_type as u32
         ));
-        if handler.is_null() {
-            log::step("create_env skipped: no handler");
-            return orig(check_edge, runtime_type, user_data_folder, options, handler);
-        }
-        if script().is_none() {
-            guard::no_page();
-            log::step("skipped: bundle missing");
+        if handler.is_null() || script().is_none() {
+            guard::page_can_come(false);
+            log::step("create_env skipped: no handler or no script");
             return orig(check_edge, runtime_type, user_data_folder, options, handler);
         }
         let wrapper = Handler::create(&ENV_HANDLER_VTBL, &com::IID_ENV_COMPLETED, handler);
         let hr = orig(check_edge, runtime_type, user_data_folder, options, wrapper);
         com::release(wrapper);
+        guard::page_can_come(hr >= 0);
         if hr < 0 {
             log::step(&format!("create_env_call failed hr={:#010x}", hr as u32));
         }
@@ -141,9 +138,6 @@ unsafe extern "system" fn env_completed_invoke(
         let env10 = (hr >= 0 && !env.is_null())
             .then(|| com::query_interface(env, &com::IID_ENVIRONMENT10))
             .flatten();
-        if env10.is_none() {
-            guard::no_page();
-        }
         if let Some(env10) = env10 {
             let slot3 = com::patch_slot(
                 env,
@@ -158,18 +152,16 @@ unsafe extern "system" fn env_completed_invoke(
                 &ORIG_CREATE_CONTROLLER_WITH_OPTIONS,
             );
             com::release(env10);
+            let is_in_place = |slot| matches!(slot, &SlotPatch::Patched(_) | &SlotPatch::Already);
+            guard::page_can_come(is_in_place(&slot3) || is_in_place(&slot21));
             log::step(&format!(
                 "env_ready hr={:#010x} env={env:p} patch_slot3={slot3} env10={env10:p} patch_slot21={slot21}",
                 hr as u32
             ));
-        } else if hr >= 0 && !env.is_null() {
+        } else {
+            guard::page_can_come(false);
             log::step(&format!(
                 "env_ready hr={:#010x} env={env:p} skipped: no Environment10",
-                hr as u32
-            ));
-        } else {
-            log::step(&format!(
-                "env_ready hr={:#010x} env={env:p} skipped: no environment",
                 hr as u32
             ));
         }
@@ -269,7 +261,7 @@ unsafe fn add_script(controller: *mut c_void) -> String {
         if hr < 0 || webview.is_null() {
             return format!("skipped: CoreWebView2 hr={:#010x}", hr as u32);
         }
-        messages::listen(webview);
+        guard::page_can_come(messages::listen(webview));
         let add = com::slot(webview, com::SLOT_WEBVIEW_ADD_SCRIPT);
         let result = if add == 0 {
             format!("webview={webview:p} skipped: no AddScript slot")
@@ -282,6 +274,7 @@ unsafe fn add_script(controller: *mut c_void) -> String {
             );
             let hr = add(webview, script.as_ptr(), done);
             com::release(done);
+            guard::page_can_come(hr >= 0);
             format!(
                 "webview={webview:p} add_script_call_hr={:#010x} script_u16_len={}",
                 hr as u32,
@@ -304,9 +297,7 @@ unsafe extern "system" fn controller_completed_invoke(
         } else {
             "skipped: no controller".to_owned()
         };
-        if detail.contains("skipped") {
-            guard::no_page();
-        }
+        guard::page_can_come(!detail.contains("skipped"));
         log::step(&format!(
             "ctrl_ready hr={:#010x} ctrl={controller:p} {detail}",
             hr as u32
@@ -325,6 +316,7 @@ unsafe extern "system" fn add_script_completed_invoke(
     hr: HRESULT,
     id: *mut c_void,
 ) -> HRESULT {
+    guard::page_can_come(hr >= 0);
     log::step(&format!(
         "add_script_done hr={:#010x} script_id=\"{}\"",
         hr as u32,
@@ -353,7 +345,9 @@ fn load_source() -> Option<String> {
 
 fn load_script() -> Option<Vec<u16>> {
     let folder = log::folder()?;
-    guard::begin(Some(&folder));
+    if guard::begin(Some(&folder)).is_some() {
+        return None;
+    }
     let source = source()?;
     let app_version = app_version();
     let facts = hook_core::facts_json(

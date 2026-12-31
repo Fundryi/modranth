@@ -53,6 +53,7 @@ pub fn on_process_attach() {
         }
     ));
 
+    guard::page_can_come(!matches!(iat_result, Some(Err(_))));
     match iat_result {
         None => {}
         Some(Ok(patch)) => {
@@ -61,10 +62,7 @@ pub fn on_process_attach() {
                 patch.slots, patch.original
             ));
         }
-        Some(Err(reason)) => {
-            guard::no_page();
-            log::step(&format!("iat_hook failed reason={reason}"));
-        }
+        Some(Err(reason)) => log::step(&format!("iat_hook failed reason={reason}")),
     }
     if outcome.looks_for_updates() {
         auto_update::begin();
