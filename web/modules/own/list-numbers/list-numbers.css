@@ -6,5 +6,5 @@
 .flex-col[data-modranth-sized]{display:grid;grid-template-columns:minmax(0,max-content) max-content minmax(0,1fr);column-gap:.5rem}
 .flex-col[data-modranth-sized]>:last-child{grid-column:1/-1}
 .flex-col[data-modranth-sized]>:first-child>:last-child{max-width:none}
-[role=columnheader]:has(>.modranth-list-size){display:flex;align-items:baseline;gap:.5rem;overflow:hidden}
+[role=columnheader][data-modranth-total]{display:flex;align-items:baseline;gap:.5rem;overflow:hidden}
 [role=columnheader]>.modranth-list-size{margin:0;line-height:1}

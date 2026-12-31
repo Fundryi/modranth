@@ -201,13 +201,13 @@ const content: StrategyHooks = {
       key: () => disabled.map((id) => `${id} ${turnsOn.has(id)}`).join('|'),
       place() {
         const footer = disabled.length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
-        return footer?.parentElement ? { parent: footer.parentElement, before: footer } : null
+        return footer?.parentElement ? { parent: footer.parentElement, before: footer, marks: { 'data-modranth-turn-on': footer.parentElement } } : null
       },
       render(element) {
         const ids = disabled
         const on = ids.every((id) => turnsOn.has(id))
         const knob = el(document, 'span')
-        const button = el(document, 'button', { class: 'modranth-version-check-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': 'modranth-version-check-label' } }, [knob])
+        const button = el(document, 'button', { class: 'modranth-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': 'modranth-version-check-label' } }, [knob])
         const label = el(document, 'span', { text: strings.turnOnAll({ count: ids.length }), attrs: { id: 'modranth-version-check-label' } })
         element.className = 'modranth-version-check-all'
         element.append(button, label)

@@ -521,7 +521,7 @@ const settings: StrategyHooks = {
         const card = isWindows ? strong : strings.vendorCard({ vendor: strong })
         const other = isWindows ? weak : strings.vendorGraphics({ vendor: weak })
         const runs = row.isOn ? strings.runsOn({ card, other }) : isWindows && row.state?.choice !== '1' ? strings.windowsChooses({ strong, weak }) : strings.runsOn({ card: other, other: card })
-        const toggle = el(document, 'button', { class: 'modranth-java-help-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(row.isOn), 'aria-labelledby': 'modranth-java-help-graphics', 'aria-describedby': 'modranth-java-help-graphics-text' }, onClick: () => void switchGraphics(open) }, [el(document, 'span')])
+        const toggle = el(document, 'button', { class: 'modranth-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(row.isOn), 'aria-labelledby': 'modranth-java-help-graphics', 'aria-describedby': 'modranth-java-help-graphics-text' }, onClick: () => void switchGraphics(open) }, [el(document, 'span')])
         element.className = `modranth-java-help-graphics${row.isKnown ? '' : ' waiting'}`
         element.append(
           el(document, 'div', {}, [

@@ -10,4 +10,4 @@
 .modranth-unfreeze-left-out>span{display:inline-flex;align-items:center;gap:.5rem;border-radius:.375rem;cursor:help}
 .modranth-unfreeze-left-out svg{flex:none}
 [data-modranth-left-out]>.overflow-clip{min-height:min(550px,calc(100dvh - 19.8125rem));max-height:min(840px,calc(100dvh - 19.8125rem))}
-[data-modranth-left-out]:has(>.modranth-version-check-all)>.overflow-clip{min-height:min(550px,calc(100dvh - 23.125rem));max-height:min(840px,calc(100dvh - 23.125rem))}
+[data-modranth-left-out][data-modranth-turn-on]>.overflow-clip{min-height:min(550px,calc(100dvh - 23.125rem));max-height:min(840px,calc(100dvh - 23.125rem))}

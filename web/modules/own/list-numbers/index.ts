@@ -154,7 +154,7 @@ const content: StrategyHooks = {
         if (shown !== summed) sum = shown?.reduce((all, item) => all + (item.size ?? 0), 0) ?? 0
         summed = shown
         report.total = head ? sum : 0
-        return head && report.total ? { parent: head } : null
+        return head && report.total ? { parent: head, marks: { 'data-modranth-total': head } } : null
       },
       key: () => String(report.total),
       render(element) {
