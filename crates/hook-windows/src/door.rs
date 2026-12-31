@@ -115,18 +115,22 @@ pub unsafe fn heard(webview: *mut c_void, word: FromPage<'_>) {
         word,
         || unsafe { open(&folder, webview) },
         || close(&folder),
-        |script| unsafe { run_script(webview, script) },
+        |script| {
+            unsafe { run_script(webview, script) };
+        },
     );
 }
 
 unsafe fn open(folder: &Path, webview: *mut c_void) -> Result<(), String> {
     let page = Arc::new(unsafe { Page::new(webview) });
     let mut door = door();
-    if let Some(door) = door.as_mut() {
-        door.page = page;
+    if let Some(open) = door.as_mut() {
+        let old = mem::replace(&mut open.page, page);
         hook_core::page_opened(|script| {
-            door.send(script);
+            open.send(script);
         });
+        drop(door);
+        drop(old);
         return Ok(());
     }
     match listen(folder, page) {
@@ -220,8 +224,9 @@ unsafe extern "system" fn window_message(
         .as_mut()
         .map(|door| (Arc::clone(&door.page), mem::take(&mut door.scripts)));
     if let Some((page, scripts)) = waiting {
-        for script in scripts {
-            unsafe { run_script(page.0, &script) };
+        let is_app = |script: &String| unsafe { run_script(page.0, script) };
+        if !scripts.iter().all(is_app) {
+            hook_core::page_restarted();
         }
     }
     0

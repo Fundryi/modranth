@@ -70,7 +70,11 @@ unsafe extern "system" fn message_received(
 
 unsafe fn text(object: *mut c_void, slot: usize) -> String {
     unsafe {
-        let get: GetTextFn = std::mem::transmute(com::slot(object, slot));
+        let get = com::slot(object, slot);
+        if get == 0 {
+            return String::new();
+        }
+        let get: GetTextFn = std::mem::transmute(get);
         let mut value = null_mut();
         if get(object, &mut value) < 0 || value.is_null() {
             return String::new();
@@ -85,13 +89,12 @@ unsafe fn text(object: *mut c_void, slot: usize) -> String {
     }
 }
 
-pub unsafe fn shows_app(webview: *mut c_void) -> bool {
-    unsafe { text(webview, com::SLOT_WEBVIEW_SOURCE).starts_with(APP_PAGE) }
-}
-
-pub unsafe fn run_script(webview: *mut c_void, script: &str) {
+pub unsafe fn run_script(webview: *mut c_void, script: &str) -> bool {
     let script = wide(script);
     unsafe {
+        if !text(webview, com::SLOT_WEBVIEW_SOURCE).starts_with(APP_PAGE) {
+            return false;
+        }
         let execute = com::slot(webview, com::SLOT_WEBVIEW_EXECUTE_SCRIPT);
         if execute != 0 {
             std::mem::transmute::<usize, ExecuteScriptFn>(execute)(
@@ -101,4 +104,5 @@ pub unsafe fn run_script(webview: *mut c_void, script: &str) {
             );
         }
     }
+    true
 }

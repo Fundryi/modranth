@@ -1,8 +1,8 @@
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use std::sync::mpsc::{Sender, channel};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -43,12 +43,16 @@ pub fn job_from_page(json: &str) -> Option<(&str, JobStep<'_>)> {
 
 fn in_turn(task: impl FnOnce() + Send + 'static) {
     type Task = Box<dyn FnOnce() + Send>;
-    static WORKER: LazyLock<Sender<Task>> = LazyLock::new(|| {
-        let (worker, tasks) = channel::<Task>();
-        let _ = thread::Builder::new().spawn(move || tasks.into_iter().for_each(|task| task()));
-        worker
-    });
-    let _ = WORKER.send(Box::new(task));
+    static WORKER: Mutex<Option<Sender<Task>>> = Mutex::new(None);
+    let mut worker = WORKER.lock().unwrap_or_else(PoisonError::into_inner);
+    if worker.is_none() {
+        let (sender, tasks) = channel::<Task>();
+        let run = move || tasks.into_iter().for_each(|task| task());
+        *worker = thread::Builder::new().spawn(run).ok().map(|_| sender);
+    }
+    if let Some(worker) = worker.as_ref() {
+        let _ = worker.send(Box::new(task));
+    }
 }
 
 pub fn heard_job(
@@ -64,13 +68,17 @@ pub fn heard_job(
         JobStep::Start(text) => {
             let text = text.to_owned();
             in_turn(move || {
-                let asked = private_folder(&place).and_then(|()| fs::write(&question, text));
-                let started = asked.and_then(|()| start(&question));
+                let started = private_folder(&place).and_then(|()| {
+                    fs::write(&question, text)?;
+                    let (question, answer) = (question.clone(), answer.clone());
+                    thread::Builder::new().spawn(move || {
+                        if let Err(error) = start(&question) {
+                            not_started(&question, &answer, &error);
+                        }
+                    })
+                });
                 if let Err(error) = started {
-                    let _ = fs::remove_file(&question);
-                    let why = json_string(&error.to_string());
-                    let told = format!(r#"{{"over":true,"trouble":"not-started","about":{why}}}"#);
-                    let _ = fs::write(&answer, told);
+                    not_started(&question, &answer, &error);
                 }
             });
         }
@@ -91,6 +99,14 @@ pub fn heard_job(
     }
 }
 
+fn not_started(question: &Path, answer: &Path, error: &io::Error) {
+    if fs::remove_file(question).is_ok() {
+        let why = json_string(&error.to_string());
+        let told = format!(r#"{{"over":true,"trouble":"not-started","about":{why}}}"#);
+        let _ = fs::write(answer, told);
+    }
+}
+
 pub fn start_in_spite_of_an_update<T>(start: impl Fn() -> io::Result<T>) -> io::Result<T> {
     for _ in 0..FAILED_STARTS {
         if let Ok(started) = start() {
@@ -102,11 +118,11 @@ pub fn start_in_spite_of_an_update<T>(start: impl Fn() -> io::Result<T>) -> io::
 }
 
 fn read_answer(answer: &Path) -> Option<String> {
-    let mut told = String::new();
     let file = File::open(answer).ok()?;
-    file.take(ANSWER_LIMIT + 1).read_to_string(&mut told).ok()?;
-    if told.len() as u64 > ANSWER_LIMIT {
+    if file.metadata().ok()?.len() > ANSWER_LIMIT {
         return Some(r#"{"over":true,"trouble":"too-long"}"#.to_owned());
     }
+    let mut told = String::new();
+    file.take(ANSWER_LIMIT).read_to_string(&mut told).ok()?;
     Some(told)
 }

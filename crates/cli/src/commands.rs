@@ -781,8 +781,12 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         }
     };
     taken_out.lines.into_iter().for_each(&mut say);
+    #[cfg(unix)]
+    if !options.dry_run {
+        hook_core::remove_door(home);
+    }
     for path in &files {
-        if !options.dry_run {
+        if !options.dry_run && !path.starts_with(&jobs_folder) {
             remove_if_present(path)?;
         }
         say(path.display().to_string());

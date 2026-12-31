@@ -8,7 +8,7 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_APP};
 
 use crate::door::{Page, Window};
-use crate::messages::{run_script, shows_app};
+use crate::messages::run_script;
 use crate::{auto_update, log};
 
 const WINDOW_CLASS: &str = "modranth-jobs";
@@ -82,9 +82,7 @@ unsafe extern "system" fn window_message(
             mem::take(&mut mail.scripts),
         )
     });
-    if let Some((page, scripts)) = waiting
-        && unsafe { shows_app(page.0) }
-    {
+    if let Some((page, scripts)) = waiting {
         for script in scripts {
             unsafe { run_script(page.0, &script) };
         }

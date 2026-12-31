@@ -70,6 +70,7 @@ pub unsafe fn hook_exe_import(
         }
 
         let mut slots = 0usize;
+        let mut reason = "not imported by name from kernel32.dll";
         let mut descriptor = base.add(import_rva);
         loop {
             let ilt = read_u32(descriptor, 0) as usize;
@@ -87,9 +88,12 @@ pub unsafe fn hook_exe_import(
                     }
                     if entry & ORDINAL_FLAG == 0 && ascii_eq(base.add(entry + 2), name, false) {
                         let slot = base.add(iat).cast::<usize>().add(i) as *mut usize;
-                        let patch = patch_pointer(slot, replacement, original);
-                        if matches!(patch, SlotPatch::Patched(_)) {
-                            slots += 1;
+                        match patch_pointer(slot, replacement, original) {
+                            SlotPatch::Patched(_) => slots += 1,
+                            SlotPatch::Already => reason = "already hooked",
+                            SlotPatch::Mismatch(_) => reason = "another function than before",
+                            SlotPatch::Null => reason = "empty import",
+                            SlotPatch::ProtectFailed => reason = "VirtualProtect failed",
                         }
                     }
                     i += 1;
@@ -98,17 +102,12 @@ pub unsafe fn hook_exe_import(
             descriptor = descriptor.add(20);
         }
 
-        match original.load(Ordering::Acquire) {
-            0 => Err("not imported by name from kernel32.dll"),
-            orig if slots == 0 => Err(if orig == replacement {
-                "already hooked"
-            } else {
-                "VirtualProtect failed"
-            }),
-            orig => Ok(Patch {
-                original: orig,
-                slots,
-            }),
+        if slots == 0 {
+            return Err(reason);
         }
+        Ok(Patch {
+            original: original.load(Ordering::Acquire),
+            slots,
+        })
     }
 }

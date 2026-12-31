@@ -199,7 +199,7 @@ fn begin_job(folder: &Path, library: &str, question: &Path) -> io::Result<()> {
     let begin = || start(&program, &words, environment(&JOB_VARIABLES));
     let mut program = start_in_spite_of_an_update(begin)
         .inspect_err(|error| log_step(Some(folder), library, &format!("job failed: {error}")))?;
-    let _ = thread::Builder::new().spawn(move || program.wait());
+    let _ = program.wait();
     Ok(())
 }
 
@@ -286,7 +286,7 @@ fn remove_socket(socket: &Path) {
     }
 }
 
-fn remove_door(folder: &Path) {
+pub fn remove_door(folder: &Path) {
     let file = door_file(folder);
     if let Ok(text) = fs::read_to_string(&file)
         && let Some((socket, _)) = text.split_once('\n')
