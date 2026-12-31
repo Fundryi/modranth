@@ -1,7 +1,7 @@
 import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { likeButton } from '../../shared/add.ts'
-import { nameInBackups, readBackupName } from '../../shared/backups.ts'
+import { ownersOf, readBackupName } from '../../shared/backups.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { agoOf, dayOf, percent, sizeOf, strings, timeOf } from './strings.ts'
@@ -104,8 +104,8 @@ const content: StrategyHooks = {
     const work = createWork(api)
     const troubles = new Map<string, string>()
     let id: string | null = null
+    let files: Backup[] | null = null
     let backups: Map<string, Backup[]> | null = null
-    let gone: Backup[] = []
     let unread = false
     let readAt = 0
     let isReadDue = false
@@ -117,7 +117,7 @@ const content: StrategyHooks = {
 
     const keyOf = (instance: string, world: string) => `${instance}\n${world}`
     const rows = perTurn((instance: string) => findRows(api, instance))
-    const backupsOf = (world: World): Backup[] => (world === GONE ? gone : (backups?.get(nameInBackups(world.path)) ?? []))
+    const backupsOf = ({ path }: World): Backup[] => backups?.get(path) ?? []
     const isPlaying = () => {
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
       return !!(game?.playing?.value || game?.loading?.value)
@@ -129,39 +129,41 @@ const content: StrategyHooks = {
       lines.refresh()
       goneLine.refresh()
     }
-    const findGone = async (instance: string) => {
-      const all = backups
+    const sortOut = async (instance: string) => {
+      const all = files
       const known = api.contentQuery<AppWorld[]>(['worlds', instance])
       if (!all || !known) return
-      const without = (worlds: AppWorld[]) => {
-        const here = new Set(worlds.map(({ path }) => nameInBackups(path ?? '')))
-        return [...all].flatMap(([name, found]) => (here.has(name) ? [] : found))
+      const share = (worlds: AppWorld[]) => {
+        const owners = ownersOf(all.map(({ file }) => file), worlds.flatMap(({ path }) => path ?? []))
+        const shares = new Map<string, Backup[]>()
+        for (const backup of all) {
+          const owner = owners.get(backup.file) ?? GONE.path
+          const share = shares.get(owner)
+          if (share) share.push(backup)
+          else shares.set(owner, [backup])
+        }
+        return shares
       }
-      let found = without(known)
+      let shares = share(known)
       try {
-        if (found.length) found = without(await work.readWorlds(instance))
+        if (shares.has(GONE.path)) shares = share(await work.readWorlds(instance))
       } catch {
-        found = []
+        shares.delete(GONE.path)
       }
-      if (instance === id && all === backups) gone = found.sort((a, b) => b.at - a.at)
+      if (instance === id && all === files) backups = shares
     }
     const read = async () => {
       const instance = id
       if (!instance) return
       readAt = Date.now()
       try {
-        const files = await work.files(instance)
+        const found = await work.files(instance)
         if (instance !== id) return
-        backups = new Map()
-        for (const { name: file, size } of files) {
-          const name = readBackupName(file)
-          if (!name) continue
-          const key = name.world.toLowerCase()
-          backups.set(key, [...(backups.get(key) ?? []), { file, world: name.world, at: name.at, bytes: size ?? 0 }])
-        }
-        for (const all of backups.values()) all.sort((a, b) => b.at - a.at)
+        files = found
+          .map(({ name: file, size, modified }) => ({ file, bytes: size ?? 0, ...(readBackupName(file) ?? { world: file, at: modified * 1000 }) }))
+          .sort((a, b) => b.at - a.at || b.file.localeCompare(a.file))
         unread = false
-        await findGone(instance)
+        await sortOut(instance)
       } catch (e) {
         report.lastError = reasonOf(e)
         unread = true
@@ -214,7 +216,7 @@ const content: StrategyHooks = {
     const backUp = (instance: string, world: World) =>
       run({ id: instance, world: world.path, isBackup: true, text: strings.checkingSpace }, async () => {
         await work.ensureSpace(instance, world.path)
-        if (id === instance && isPlaying()) throw new Trouble(strings.playing)
+        if (await work.isRunning(instance)) throw new Trouble(strings.playing)
         say(strings.copying({ world: nameOf(world) }))
         await work.backUp(instance, world.path)
         return strings.made
@@ -223,13 +225,16 @@ const content: StrategyHooks = {
       const part = all ? (done / all) * 2 : 0
       say(part < 1 ? strings.checking({ percent: percent(part) }) : strings.unpacking({ percent: percent(Math.min(part - 1, 1)) }))
     }
-    const follow = async (restoring: Restoring): Promise<string> => {
+    const follow = async (restoring: Restoring, isResumed = false): Promise<string> => {
       const told = await work.restored(restoring, showProgress)
+      const isUnknown = !told && isResumed && !(await work.hasRest(restoring))
       if (!told?.over) await work.sweep(restoring)
       api.store(RESTORING, null)
+      if (isUnknown) return ''
       if (!told) throw new Trouble(strings.stopped)
-      if (!told.world) throw troubleIn(told)
-      const world = await work.giveName(restoring.id, told.world, restoring.at)
+      const folder = told.world
+      if (!folder) throw troubleIn(told)
+      const world = await work.giveName(restoring.id, folder, restoring.at).catch(() => folder)
       for (const key of [['worlds', restoring.id], ['worlds', 'recent']]) api.refreshQuery(key)
       return strings.back({ world })
     }
@@ -460,8 +465,8 @@ const content: StrategyHooks = {
       stopQuery()
       stopQuery = () => {}
       id = next
+      files = null
       backups = null
-      gone = []
       unread = false
       pointedAt = null
       if (!next) return
@@ -470,10 +475,12 @@ const content: StrategyHooks = {
       stopQuery = api.onQueryChange(query, () => {
         const worlds = api.contentQuery<AppWorld[]>(query)
         if (worlds === lastWorlds) return
-        const isFirst = !lastWorlds
+        if (lastWorlds) readSoon()
         lastWorlds = worlds
-        if (isFirst) void findGone(next).then(refresh)
-        else readSoon()
+        void sortOut(next).then(() => {
+          refresh()
+          shown?.draw()
+        })
       })
       void read()
     }
@@ -486,7 +493,7 @@ const content: StrategyHooks = {
     })
 
     const left = api.stored<Restoring>(RESTORING)
-    if (left) void run({ id: left.id, world: left.world, isBackup: false, text: strings.checking({ percent: percent(0) }) }, () => follow(left))
+    if (left) void run({ id: left.id, world: left.world, isBackup: false, text: strings.checking({ percent: percent(0) }) }, () => follow(left, true))
   },
   snapshot: () => ({ ...report }),
 }

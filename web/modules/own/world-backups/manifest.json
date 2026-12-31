@@ -14,7 +14,8 @@
     "plugin:files|file_list",
     "plugin:files|file_read",
     "plugin:files|file_delete",
-    "plugin:instance|instance_get_full_path"
+    "plugin:instance|instance_get_full_path",
+    "plugin:process|process_get_by_instance_id"
   ],
   "programJobs": [
     "space",
@@ -75,6 +76,11 @@
         {
           "kind": "ipc",
           "command": "plugin:instance|instance_get_full_path",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
           "chunk": "queries"
         },
         {

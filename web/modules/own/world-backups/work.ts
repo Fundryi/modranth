@@ -6,6 +6,7 @@ interface AppFile {
   name: string
   type: string
   size: number | null
+  modified: number
 }
 
 export interface AppWorld {
@@ -38,6 +39,7 @@ const LOOK_MS = 400
 const SILENT_LOOKS = 60
 const LOOKS_BEFORE_CHECK = 10
 const LOOKS_FOR_SPACE = 12
+const ZIP = /\.zip$/i
 const NOT_THERE = /os error [23]\b/
 const LOCKED = /already locked/
 
@@ -90,10 +92,14 @@ export function createWork(api: ReadyApi) {
     }
   }
 
+  const isRunning = async (instanceId: string) => (await api.appCommand<unknown[]>('plugin:process|process_get_by_instance_id', { instanceId })).length > 0
+
   return {
+    isRunning,
+    hasRest: ({ id, token }: Restoring) => readList(id, UNFINISHED + token).then(() => true, () => false),
     async files(instanceId: string): Promise<AppFile[]> {
       try {
-        return (await readList(instanceId, BACKUPS)).filter(({ type }) => type === 'file')
+        return (await readList(instanceId, BACKUPS)).filter(({ type, name }) => type === 'file' && ZIP.test(name))
       } catch (e) {
         if (NOT_THERE.test(reasonOf(e))) return []
         throw e
@@ -105,9 +111,7 @@ export function createWork(api: ReadyApi) {
     async restored(restoring: Restoring, onChange: (told: Told) => void): Promise<Told | null> {
       for (const looks of [LOOKS_BEFORE_CHECK, SILENT_LOOKS]) {
         const told = (await followJob(restoring.token, looks, onChange)) ?? (await findMade(restoring))
-        if (!told) continue
-        api.jobs?.end(restoring.token)
-        return told
+        if (told) return told
       }
       return null
     },
@@ -134,9 +138,9 @@ export function createWork(api: ReadyApi) {
     async giveName(instanceId: string, folder: string, at: number): Promise<string> {
       const worlds = await readWorlds(instanceId)
       const made = worlds.find(({ path }) => path === folder)
-      if (!made) throw new Error('the app cannot read the new world')
+      if (!made) return folder
       const taken = new Set(worlds.flatMap((world) => (world === made ? [] : [world.name.toLowerCase()])))
-      if (!taken.has(made.name.toLowerCase())) return made.name || folder
+      if (!taken.has(made.name.toLowerCase()) || (await isRunning(instanceId))) return made.name || folder
       const wanted = strings.dated({ world: made.name, date: shortDateOf(at) })
       let newName = wanted
       for (let i = 2; taken.has(newName.toLowerCase()); i++) newName = `${wanted} ${i}`
