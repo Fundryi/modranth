@@ -34,6 +34,7 @@ interface Shader {
 
 const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
 const SAVED_MS = 2500
+const WRITES = ['plugin:files|file_write', 'plugin:files|file_delete']
 const ORDER: Shape[] = [['path', { d: 'm3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16' }]]
 
 const report = { lastError: null as string | null, shader: null as string | null, saved: 0 }
@@ -70,6 +71,7 @@ const content: StrategyHooks = {
     let order: ReturnType<typeof openOrder> | null = null
     let shader: Shader | null = null
     let drawn = ''
+    let isSaving = false
 
     const page = contentPage(api, {
       arrive() {
@@ -90,7 +92,7 @@ const content: StrategyHooks = {
       return shownType(manager, table) === type ? manager : null
     }
     const plays = () => !!(own?.playing?.value || own?.loading?.value || own?.stopping?.value)
-    const whyNot = (): string => (!own ? strings.unread : plays() ? strings.playing : own.instance?.value?.install_stage !== 'installed' ? strings.installing : '')
+    const whyNot = (): string => (!own?.playing || !own.loading || !own.stopping ? strings.unknown : plays() ? strings.playing : own.instance?.value?.install_stage !== 'installed' ? strings.installing : '')
     const failed = (what: string) => (e: unknown) => {
       report.lastError = message(e)
       api.report(`${what} (${report.lastError})`)
@@ -145,8 +147,12 @@ const content: StrategyHooks = {
     const line = (): { id: string; mod: ShaderMod; now: Shader } | null => {
       const id = usable('shader')?.persistKey
       const mod = id ? findShaderMod(allItems(api, page) ?? []) : null
-      if (!id || !mod || !shaders().length) return null
-      const key = `${id} ${mod.file} ${plays()}`
+      const files = shaders().map(({ file }) => file)
+      if (!id || !mod || !files.length) {
+        if (shader) shader.key = ''
+        return null
+      }
+      const key = [id, mod.file, plays(), ...files].join('/')
       if (shader?.key !== key) {
         shader = { key, state: shader?.state ?? 'reading', name: shader?.name ?? null, problem: '' }
         void look(id, mod, shader)
@@ -174,6 +180,7 @@ const content: StrategyHooks = {
       const { id, mod, now } = at
       const files = filesOf(api, id)
       now.problem = ''
+      isSaving = true
       try {
         await files.alone(mod.file, async () => {
           const text = await files.read(mod.file)
@@ -187,6 +194,8 @@ const content: StrategyHooks = {
         now.problem = e instanceof LeftCopy ? strings.leftCopy({ file: e.copy }) : strings.notSaved
         failed('shader not changed')(e)
         await look(id, mod, now)
+      } finally {
+        isSaving = false
       }
       if (shader !== now) return
       box.refresh()
@@ -226,6 +235,13 @@ const content: StrategyHooks = {
       },
     })
 
+    for (const command of WRITES) {
+      api.afterCommand(command, () => () => {
+        if (!shader || isSaving) return
+        shader.key = ''
+        box.refresh()
+      })
+    }
     api.onDomChange(() => {
       const reason = whyNot()
       if (order && reason !== drawn) order.draw()

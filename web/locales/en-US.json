@@ -1186,6 +1186,7 @@
   "pack-order.tool": "Pack order",
   "pack-order.toolTip": "Pack order: choose which resource pack wins",
   "pack-order.unchecked": "Could not be checked",
+  "pack-order.unknown": "Modranth cannot see if the game is running, so it changes nothing.",
   "pack-order.unread": "The list of packs could not be read. Sort them in Minecraft.",
   "pack-order.unused": "Not switched on in Minecraft, {count}",
   "pack-order.use": "Use",

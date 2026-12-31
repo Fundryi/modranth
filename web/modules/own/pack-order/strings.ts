@@ -25,6 +25,7 @@ export const strings = defineTexts('pack-order', {
   startFirst: 'Start the game once first. Minecraft makes its list of packs at the first start.',
   unread: 'The list of packs could not be read. Sort them in Minecraft.',
   playing: 'The game is running. Close it first.',
+  unknown: 'Modranth cannot see if the game is running, so it changes nothing.',
   installing: 'This instance is still being installed.',
   changed: 'Minecraft has changed its list. This is the new one.',
   notSaved: 'It could not be saved. Nothing was changed.',

@@ -18,7 +18,7 @@ const NOTHING: Shape[] = [
 
 export function openChoices(api: ReadyApi, opener: HTMLElement, label: string, choices: Choice[]): () => void {
   const buttons = choices.map(({ label: text, icon: url, chosen, choose }, i) =>
-    el(document, 'button', { class: 'custom-focus-indicator', attrs: { type: 'button', role: 'menuitemradio', 'aria-checked': String(chosen), tabindex: '-1' }, onClick: () => (close(), chosen || choose()) }, [
+    el(document, 'button', { class: 'custom-focus-indicator', attrs: { type: 'button', role: 'menuitemradio', 'aria-checked': String(chosen), tabindex: '-1' }, onClick: () => (close(), choose()) }, [
       i ? entryIcon(url) : el(document, 'span', { class: 'modranth-entry-icon' }, [icon(document, 20, NOTHING)]),
       el(document, 'span', { class: 'grow modranth-cut', text, attrs: { title: text } }),
       ...(chosen ? [icon(document, 18, CHECK)] : []),
