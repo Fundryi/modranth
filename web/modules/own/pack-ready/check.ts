@@ -100,16 +100,17 @@ export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]):
     for (let pass = 0, before = ''; pass < MOST_PASSES; pass++) {
       const wanted = lines.flatMap((line) => {
         const version = line.item.enabled ? fit(line, target) : undefined
-        return (version ? needsOf(version) : []).flatMap((need) => {
-          const needed = own.get(need.project_id ?? '')
-          return need.version_id && needed && (moves(line) || moves(needed)) ? [need.version_id] : []
-        })
+        return (version ? needsOf(version) : []).flatMap((need) => (need.version_id && (!need.project_id || own.has(need.project_id)) ? [{ id: need.version_id, by: line }] : []))
       })
-      const now = [...new Set(wanted)].sort().join()
+      const now = wanted.map(({ id }) => id).sort().join()
       if (now === before) return
       before = now
+      const versions = await loadVersions(api, wanted.map(({ id }) => id))
       const next = new Map<string, Version>()
-      for (const version of (await loadVersions(api, wanted)).values()) {
+      for (const { id, by } of wanted) {
+        const version = versions.get(id)
+        const needed = version && own.get(version.project_id)
+        if (!needed || !runs(version, target, needed.loaders) || !(moves(by) || moves(needed))) continue
         const other = next.get(version.project_id)
         if (!other || other.date_published < version.date_published) next.set(version.project_id, version)
       }

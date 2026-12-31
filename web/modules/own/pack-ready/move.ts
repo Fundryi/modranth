@@ -55,6 +55,7 @@ export interface Saved {
   isCopied: boolean
   isTorn: boolean
   frozen: string[]
+  added: string[]
 }
 
 export interface Off {
@@ -66,7 +67,7 @@ export interface Off {
 
 export type Now =
   | { kind: 'running'; text: string; part: number }
-  | { kind: 'done'; moved: number; off: Off[] }
+  | { kind: 'done'; moved: number; off: Off[]; added: string[] }
   | { kind: 'stopped'; why: string; isThere: boolean; goesOn: boolean }
 
 export interface Move {
@@ -92,14 +93,19 @@ const JOBS = 'plugin:install|install_job_list'
 const JOB = 'plugin:install|install_job_get'
 const LOADERS = 'plugin:metadata|metadata_get_loader_versions'
 const PROCESSES = 'plugin:process|process_get_by_instance_id'
+const FILES = 'plugin:files|file_list'
+const DELETE = 'plugin:files|file_delete'
 
 const KEY = 'kept.copies'
 const BREAK_MS = 30 * 1000
 const MOST_BREAKS = 5
+const MOST_PASSES = 4
 const REQUEST_MS = 500
 const COPIED = 0.55
 const INSTALLED = 0.75
 const MOVED = 0.98
+const FOLDERS_WITH_OURS = ['backups', 'config', 'saves']
+const OURS = /^\.modranth-|\.modranth-old$/
 
 class Stop extends Error {
   readonly goesOn: boolean
@@ -119,8 +125,9 @@ class JobFailed extends Error {
 
 const isActive = ({ status }: Job): boolean => status === 'queued' || status === 'running'
 const instanceOf = (job: Job): string | null => job.instance_id ?? job.target?.instance_id ?? null
-const textOf = (e: unknown): string => (e && typeof e === 'object' && 'message' in e ? String(e.message) : message(e))
+export const textOf = (e: unknown): string => (e && typeof e === 'object' && 'message' in e ? String(e.message) : message(e))
 const fileOf = (path: string): string => path.replace(/\.disabled$/, '')
+const firstName = (name: string): string => `${name} ...`
 
 export async function loaderFor(api: ReadyApi, loader: string): Promise<(minecraft: string) => string | null> {
   if (loader === 'vanilla') return () => null
@@ -212,6 +219,13 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     }
 
     const copying = during((done, all) => (all ? strings.copying({ done, all }) : strings.copyingFiles), 0, COPIED)
+    const removeOurs = async () => {
+      const list = (path: string) => api.appCommand<Array<{ name: string; path: string; type: string }>>(FILES, { instanceId: saved.id, path })
+      const top = await list('')
+      const folders = top.filter(({ name, type }) => type === 'directory' && FOLDERS_WITH_OURS.includes(name))
+      const all = [top, ...(await Promise.all(folders.map(({ path }) => list(path))))].flat()
+      for (const { name, path } of all) if (OURS.test(name)) await change(DELETE, { path, recursive: true })
+    }
     const copyFiles = async () => {
       let job: Job | undefined
       if (saved.id) {
@@ -226,7 +240,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         saved.name = freeName(copyName(source.name, saved.from, saved.target), names)
         saved.working = freeName(strings.unfinishedName({ name: saved.name }), names)
         saved.sourcePlayed = source.last_played ?? null
-        job = await api.appCommand<Job>(COPY, { request: { sourceInstanceId: saved.source, name: saved.name } })
+        job = await api.appCommand<Job>(COPY, { request: { sourceInstanceId: saved.source, name: firstName(saved.name) } })
         const id = instanceOf(job)
         if (!id) throw new Error('the app did not say which copy it makes')
         saved.id = id
@@ -236,7 +250,8 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       if (job) await follow(job, (now) => (now.phase === 'preparing_instance' ? copying(now) : say(strings.copyingFiles, COPIED)))
       const [copy, source] = await Promise.all([get(saved.id), get(saved.source)])
       if (copy?.install_stage !== 'installed') throw new Stop(strings.whyHalf, false)
-      if (copy.name === saved.name) await change(EDIT, { editInstance: { name: saved.working } })
+      if (copy.name === firstName(saved.name)) await change(EDIT, { editInstance: { name: saved.working } })
+      await removeOurs().catch(() => {})
       saved.isTorn = !!source && (source.last_played ?? null) !== saved.sourcePlayed
       saved.isCopied = true
       keep(saved)
@@ -284,6 +299,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       }
     }
 
+    const failed = new Set<string>()
     const moveMods = async (loader: string) => {
       const { target } = saved
       const read = (cacheBehaviour?: string) => api.appCommand<Named[]>(ITEMS, { instanceId: saved.id, cacheBehaviour })
@@ -297,26 +313,25 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const states = new Map(lines.flatMap((line) => (line.item.synced_pack ? [] : [[line, check.judge(line, target)] as const])))
       if ([...states.values()].some(({ kind }) => kind === 'looking')) throw new Stop(strings.whyOffline)
 
-      const updates = [...fits].flatMap(([line, version]) => (version.id === line.installed ? [] : [{ path: line.item.file_path, version }]))
+      const updates = [...fits].flatMap(([line, version]) => (version.id === line.installed || failed.has(fileOf(line.item.file_path)) ? [] : [{ path: line.item.file_path, version }]))
       const frozen = lines.filter(({ item }) => item.locked && updates.some(({ path }) => path === item.file_path))
       if (frozen.length) {
         saved.frozen = [...new Set([...saved.frozen, ...frozen.map((line) => line.project ?? '')])]
         keep(saved)
         for (const { item } of frozen) await change(FREEZE, { projectPath: item.file_path, locked: false })
       }
-      const failed = new Set<string>()
       const state = { done: 0, total: updates.length, breaks: 0 }
       if (updates.length) say(strings.moving({ done: 0, all: updates.length }), INSTALLED)
       const packets = toPackets(updates)
       for (const [i, packet] of packets.entries()) {
         const next = Date.now() + packet.requests * REQUEST_MS
-        for (const { path } of await update(packet.moves, state)) failed.add(path)
+        for (const { path } of await update(packet.moves, state)) failed.add(fileOf(path))
         if (i < packets.length - 1) await pause(Math.max(0, next - Date.now()))
       }
 
       const off = lines.flatMap((line): Off[] => {
         const found = states.get(line)
-        if (failed.has(line.item.file_path)) return [{ line, kind: 'failed', label: strings.failedMove, neededBy: [] }]
+        if (failed.has(fileOf(line.item.file_path))) return [{ line, kind: 'failed', label: strings.failedMove, neededBy: [] }]
         return found?.kind === 'notYet' || found?.kind === 'unknown' ? [{ line, ...found, neededBy: [] }] : []
       })
       say(strings.turningOff, MOVED)
@@ -325,7 +340,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const after = await read()
       const isOff = new Set(off.map(({ line }) => line))
       const stillOn = off.filter(({ line }) => after.some((item) => item.enabled && fileOf(item.file_path) === fileOf(line.item.file_path)))
-      const notMoved = updates.filter(({ path, version }) => !failed.has(path) && !after.some((item) => item.version?.id === version.id))
+      const notMoved = updates.filter(({ path, version }) => !failed.has(fileOf(path)) && !after.some((item) => item.version?.id === version.id))
       if (stillOn.length || notMoved.length) throw new Stop(strings.whyMissing({ count: stillOn.length + notMoved.length }))
       if (saved.frozen.length) {
         for (const item of after) if (item.project && saved.frozen.includes(item.project.id) && !item.locked) await change(FREEZE, { projectPath: item.file_path, locked: true })
@@ -337,7 +352,14 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const needs = needsOf(version).map((need) => need.project_id)
         for (const one of off) if (one.line.project && needs.includes(one.line.project)) one.neededBy.push(line.name)
       }
-      return { moved: lines.length - off.length, off: off.sort((a, b) => a.line.name.localeCompare(b.line.name)) }
+      const known = new Set(lines.map((line) => line.project))
+      const more = candidates(after, loader).flatMap(({ project }) => (project && !known.has(project) ? [project] : []))
+      if (more.length) {
+        saved.added.push(...more)
+        keep(saved)
+      }
+      const [added, moved] = [true, false].map((isAdded) => lines.filter((line) => !isOff.has(line) && saved.added.includes(line.project ?? '') === isAdded).map((line) => line.name)) as [string[], string[]]
+      return { isMore: more.length > 0, moved: moved.length, added, off: off.sort((a, b) => a.line.name.localeCompare(b.line.name)) }
     }
 
     const finish = async () => {
@@ -362,7 +384,10 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
           await addingNow(saved.id)?.done
         }
         if (isSearching(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
-        const result = await moveMods(await setVersion())
+        failed.clear()
+        const loader = await setVersion()
+        let { isMore, ...result } = await moveMods(loader)
+        for (let pass = 1; isMore && pass < MOST_PASSES; pass++) ({ isMore, ...result } = await moveMods(loader))
         await finish()
         forget(saved)
         show({ kind: 'done', ...result })
@@ -397,7 +422,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       for (const saved of kept) if (saved.source === source && moves.every((move) => move.saved !== saved || move.now.kind !== 'running') && !(await get(saved.id))) forget(saved)
     },
     begin: (source: Instance, target: string): Move =>
-      start({ source: source.id, sourceName: source.name, sourcePlayed: null, icon: source.icon_path ?? null, from: source.game_version, target, id: '', name: copyName(source.name, source.game_version, target), working: '', isCopied: false, isTorn: false, frozen: [] }),
+      start({ source: source.id, sourceName: source.name, sourcePlayed: null, icon: source.icon_path ?? null, from: source.game_version, target, id: '', name: copyName(source.name, source.game_version, target), working: '', isCopied: false, isTorn: false, frozen: [], added: [] }),
     goOn: (saved: Saved): Move => start(saved),
     count: () => kept.length,
     leave(move: Move): void {

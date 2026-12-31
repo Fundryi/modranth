@@ -22,7 +22,8 @@
     "plugin:install|install_job_list",
     "plugin:metadata|metadata_get_loader_versions",
     "plugin:process|process_get_by_instance_id",
-    "plugin:files|file_list"
+    "plugin:files|file_list",
+    "plugin:files|file_delete"
   ],
   "strategies": [
     {

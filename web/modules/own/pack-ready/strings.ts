@@ -57,6 +57,8 @@ export const strings = defineTexts('pack-ready', {
   unchanged: 'Nothing in {name} is changed.',
   done: 'Your copy on {version} is ready',
   moved: '{count, plural, one {# mod} other {# mods}} moved to {version}.',
+  cameAlong: '{count, plural, one {# more came along, because another mod needs it} other {# more came along, because other mods need them}}: {names}.',
+  more: '{count} more',
   noneMoved: 'No mod had to be moved.',
   areOff: '{count, plural, one {# is off, because it has no version for it yet.} other {# are off, because they have no version for it yet.}}',
   areUnknown: '{count, plural, one {# is off, because Modrinth does not know it.} other {# are off, because Modrinth does not know them.}}',

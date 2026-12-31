@@ -1,4 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
+import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { iconUrl } from '../../shared/cdn.ts'
 import { button, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
@@ -8,6 +9,9 @@ import type { Move, Moves, Now, Off } from './move.ts'
 import { strings } from './strings.ts'
 
 const LONGEST_NAME = 40
+const MOST_NAMES = 4
+
+const few = (names: string[]): string => listed(names.length > MOST_NAMES ? [...names.slice(0, MOST_NAMES - 1), strings.more({ count: names.length - MOST_NAMES + 1 })] : names)
 
 export const shortName = (name: string): string => (name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME - 1).trimEnd()}…` : name)
 
@@ -35,7 +39,7 @@ function offLine({ line, kind, label, neededBy }: Off): HTMLElement {
   return row
 }
 
-function summary({ moved, off }: Extract<Now, { kind: 'done' }>, version: string): string {
+function summary({ moved, off, added }: Extract<Now, { kind: 'done' }>, version: string): string {
   const amount = (kind: Off['kind']) => off.filter((one) => one.kind === kind).length
   const notYet = amount('notYet')
   const unknown = amount('unknown')
@@ -43,6 +47,7 @@ function summary({ moved, off }: Extract<Now, { kind: 'done' }>, version: string
   const needed = off.filter(({ neededBy }) => neededBy.length).length
   const parts: Array<[number, string]> = [
     [1, moved ? strings.moved({ count: moved, version }) : strings.noneMoved],
+    [added.length, strings.cameAlong({ count: added.length, names: few(added) })],
     [notYet, strings.areOff({ count: notYet })],
     [unknown, strings.areUnknown({ count: unknown })],
     [failed, strings.areFailed({ count: failed })],

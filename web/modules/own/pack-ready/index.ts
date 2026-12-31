@@ -10,7 +10,7 @@ import { button, cross, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { lineOf, shortName, showMove } from './copy.ts'
-import { createMoves, loaderFor, type Instance, type Saved } from './move.ts'
+import { createMoves, loaderFor, textOf, type Instance, type Saved } from './move.ts'
 import { compareEntries, newerVersions, type GameVersion, type State } from './ready.ts'
 import { strings } from './strings.ts'
 
@@ -184,9 +184,10 @@ const content: StrategyHooks = {
       }
 
       const lookForLinks = async () => {
-        const linksIn = async (path: string) => (await api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: source.id, path })).filter(({ type }) => type === 'symlink')
-        const isAll = (await linksIn('')).some(({ name }) => name === WORLDS)
-        const count = isAll ? 0 : (await linksIn(WORLDS)).length
+        const filesIn = (path: string) => api.appCommand<Array<{ name: string; type: string }>>(FILES, { instanceId: source.id, path })
+        const folder = (await filesIn('')).find(({ name }) => name === WORLDS)
+        const isAll = folder?.type === 'symlink'
+        const count = folder?.type === 'directory' ? (await filesIn(WORLDS)).filter(({ type }) => type === 'symlink').length : 0
         worlds.textContent = isAll ? strings.allWorldsStay : count ? strings.worldsStay({ count }) : ''
         worlds.hidden = !worlds.textContent
       }
@@ -262,7 +263,7 @@ const content: StrategyHooks = {
       }
       app.footer.append(make)
       use(page.items() as Named[])
-      lookForLinks().catch(() => {})
+      lookForLinks().catch((e: unknown) => api.report(`worlds folder not read (${textOf(e)})`))
       void look()
     }
 
