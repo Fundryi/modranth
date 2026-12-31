@@ -1,5 +1,6 @@
 export interface Inside {
   id: string
+  ids: string[]
   version: string
   loader: Range[]
   needs: string[]
@@ -11,6 +12,7 @@ export type Range = string
 interface FabricMod {
   id?: string
   version?: string
+  provides?: string[]
   depends?: Record<string, string | string[]>
   breaks?: Record<string, string | string[]>
 }
@@ -52,6 +54,7 @@ export function readFabric(text: string): Inside {
   const mod = JSON.parse(text.replace(/[\r\n\t]/g, ' ')) as FabricMod
   return {
     id: mod.id ?? '',
+    ids: [mod.id ?? '', ...(mod.provides ?? [])],
     version: mod.version ?? '',
     loader: rangesOf(mod.depends?.fabricloader),
     needs: Object.keys(mod.depends ?? {}).filter((id) => !GAME.includes(id)),
@@ -63,14 +66,17 @@ export function readToml(text: string, jarVersion = ''): Inside {
   const tables = text.split(/^[ \t]*(?=\[)/m).filter((part) => part.startsWith('[[')).map((part) => {
     const name = part.slice(2, part.indexOf(']]')).trim()
     const values = [...part.matchAll(/^[ \t]*(\w+)[ \t]*=[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|(\w+))/gm)].map(([, key, double, single, bare]) => [key ?? '', double ?? single ?? bare ?? ''])
-    return { name, values: Object.fromEntries(values) as Record<string, string | undefined> }
+    const provided = [...(/^[ \t]*provides[ \t]*=[ \t]*\[([^\]]*)\]/m.exec(part)?.[1] ?? '').matchAll(/["']([^"']+)["']/g)].map(([, id]) => id ?? '')
+    return { name, values: Object.fromEntries(values) as Record<string, string | undefined>, provided }
   })
-  const own = tables.find(({ name }) => name === 'mods')?.values
+  const mods = tables.filter(({ name }) => name === 'mods')
+  const own = mods[0]?.values
   const needs = tables.filter(({ name }) => name.startsWith('dependencies')).map(({ values }) => values)
   const stated = own?.version ?? ''
   const isRequired = ({ mandatory, type }: Record<string, string | undefined>) => mandatory !== 'false' && (type ?? 'required') === 'required'
   return {
     id: own?.modId ?? '',
+    ids: mods.flatMap(({ values, provided }) => [values.modId ?? '', ...provided]),
     version: stated.includes('${') ? jarVersion : stated,
     loader: needs.filter(isRequired).flatMap(({ modId, versionRange }) => (LOADERS.includes(modId ?? '') && versionRange ? [versionRange] : [])),
     needs: needs.filter(isRequired).flatMap(({ modId }) => (modId && !GAME.includes(modId) ? [modId] : [])),

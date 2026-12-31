@@ -57,6 +57,11 @@
           "chunk": "queries"
         },
         {
+          "kind": "ipc",
+          "command": "plugin:files|file_read",
+          "chunk": "files"
+        },
+        {
           "kind": "text",
           "value": "instance_get_content_items"
         },

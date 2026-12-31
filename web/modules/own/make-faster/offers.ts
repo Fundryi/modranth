@@ -23,13 +23,15 @@ const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft',
 
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-function namesOf(item: Listed): string[] {
-  const words = item.file_name.toLowerCase().split(/[^a-z0-9]+/)
+export function stemOf(path: string): string {
+  const words = (path.split('/').at(-1) ?? '').toLowerCase().split(/[^a-z0-9]+/)
   const end = words.findIndex((word) => /^(v|mc)?\d/.test(word) || word === 'jar')
   const name = words.slice(0, end < 0 ? words.length : end)
   while (LOADER_WORDS.includes(name.at(-1) ?? '')) name.pop()
-  return [item.project?.slug ?? '', item.embedded_metadata?.name ?? '', name.join('').replace(/^preview/, '')].map(plain)
+  return name.join('').replace(/^preview/, '')
 }
+
+const namesOf = (item: Listed): string[] => [item.project?.slug ?? '', item.embedded_metadata?.name ?? '', stemOf(item.file_name)].map(plain)
 
 export const isNamed = (item: Listed, names: readonly string[]): boolean => namesOf(item).some((name) => name !== '' && names.includes(name))
 

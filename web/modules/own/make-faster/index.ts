@@ -1,6 +1,6 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { isOutage, RequestError } from '../../../loader/src/public-api.ts'
+import { isOutage } from '../../../loader/src/public-api.ts'
 import { forIntl, listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, emptyButton, fittingVersions, install, InstallFailed, kindsOf, takePlace, type Job } from '../../shared/add.ts'
@@ -12,7 +12,7 @@ import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { isIn, isVersion, readMod, type Inside } from './inside.ts'
 import { mods as texts } from './mods.ts'
-import { isBefore, isNamed, lookAt, neededStill, offersFor, pinsOf, titleOf, type Installed, type Listed, type Offer } from './offers.ts'
+import { isBefore, isNamed, lookAt, neededStill, offersFor, pinsOf, stemOf, titleOf, type Installed, type Listed, type Offer } from './offers.ts'
 import { strings } from './strings.ts'
 import { planVideo, putBack, setLow, type Change, type PlayedInstance } from './video.ts'
 
@@ -93,7 +93,7 @@ const report = { lastError: null as string | null, offered: 0, added: 0, takenBa
 const pathOf = (item: Listed) => item.file_path ?? item.id
 const fileOf = (item: Listed) => pathOf(item).replace(/\.disabled$/, '')
 const versionOf = (item: Listed) => item.version?.id ?? ''
-const isLike = (item: Listed, { id, file }: Added) => (item.project ? item.project.id === id : fileOf(item) === file)
+const isLike = (item: Listed, { id, file }: Added) => (item.project ? item.project.id === id : stemOf(fileOf(item)) === stemOf(file))
 const isOurs = (item: Listed, of: Added[]) => of.some(({ id, versions }) => item.project?.id === id && versions.includes(versionOf(item)))
 const addedOf = (items: Listed[]): Added[] => items.flatMap((item) => (item.project ? [{ id: item.project.id, file: fileOf(item), versions: [versionOf(item)] }] : []))
 const strangersOf = (items: Listed[]) => items.filter((item) => item.project_type === 'mod' && !item.project).map(fileOf)
@@ -146,9 +146,9 @@ async function usersByFile(look: Look, strangers: Listed[], ours: Listed[]): Pro
   }
   const unclear: Listed[] = []
   for (const item of wanted.some(([, needs]) => needs.length) ? ours : []) {
-    const id = (await look(item))?.id
+    const ids = (await look(item))?.ids
     const isApi = LOADER_APIS.includes(item.project?.id ?? '')
-    if (id) users.set(item, wanted.flatMap(([stranger, needs]) => (needs.some((need) => need === id || (isApi && /^fabric(-|$)/.test(need))) ? [stranger] : [])))
+    if (ids) users.set(item, wanted.flatMap(([stranger, needs]) => (needs.some((need) => ids.includes(need) || (isApi && /^fabric(-|$)/.test(need))) ? [stranger] : [])))
     else unclear.push(item)
   }
   return { users, unclear }
@@ -196,15 +196,16 @@ const content: StrategyHooks = {
       const isWhole = [kept?.mods, kept?.extras, kept?.strangers].every(Array.isArray) && [...(kept as Kept).mods, ...(kept as Kept).extras].every((entry) => Array.isArray(entry?.versions))
       return isWhole ? (kept as Kept) : null
     }
-    const change = (id: string, to: (entry: Added) => Added[]) => {
-      const kept = keptOf(id)
-      const [mods, extras] = [kept?.mods.flatMap(to) ?? [], kept?.extras.flatMap(to) ?? []]
-      if (kept && JSON.stringify([mods, extras]) !== JSON.stringify([kept.mods, kept.extras])) keep(id, { ...kept, mods, extras })
+    const change = (id: string, to: (kept: Kept) => Partial<Kept>, all: Listed[] = []) => {
+      const kept = keptOf(id) ?? { at: Date.now(), mods: [], extras: [], strangers: strangersOf(all) }
+      const next = { ...kept, ...to(kept) }
+      if (JSON.stringify(next) !== JSON.stringify(kept)) keep(id, next)
     }
+    const eachMod = (to: (entry: Added) => Added[]) => ({ mods, extras }: Kept) => ({ mods: mods.flatMap(to), extras: extras.flatMap(to) })
     const follow = (id: string, items: Listed[], selections: Array<{ id: string; version: { id: string } }>) => {
       for (const { id: item, version } of selections) {
         const old = items.find((entry) => entry.id === item)
-        if (old) change(id, (entry) => [isOurs(old, [entry]) && !entry.versions.includes(version.id) ? { ...entry, versions: [...entry.versions, version.id] } : entry])
+        if (old) change(id, eachMod((entry) => [isOurs(old, [entry]) && !entry.versions.includes(version.id) ? { ...entry, versions: [...entry.versions, version.id] } : entry]))
       }
     }
     const forgetGone = () => {
@@ -212,16 +213,16 @@ const content: StrategyHooks = {
       const items = id && api.contentQuery<{ contentItems?: Listed[] | null }>(['instances', 'content', id])?.contentItems
       if (!id || !Array.isArray(items) || items === seen) return
       seen = items
-      change(id, (entry) => {
+      change(id, eachMod((entry) => {
         const isThere = items.some((item) => isLike(item, entry))
         if (isThere) awaited.delete(entry.id)
         return isThere || awaited.has(entry.id) ? [entry] : []
-      })
+      }))
     }
-    const keep = (id: string, kept: Kept | null) => {
+    const keep = (id: string, kept: Kept) => {
       const instances = api.contentQuery<Array<{ id: string }>>(['instances', 'list'])
       const known = Array.isArray(instances) && instances.length ? new Set(instances.map((instance) => instance.id)) : null
-      const isEmpty = !kept || !(kept.mods.length || kept.extras.length || kept.unsure?.length || kept.video?.length)
+      const isEmpty = !(kept.mods.length || kept.extras.length || kept.unsure?.length || kept.video?.length)
       const rest = Object.entries(everything()).filter(([other]) => other !== id && (!known || known.has(other)))
       const next = [...rest, ...(isEmpty ? [] : [[id, kept] as const])]
       api.store(KEPT, next.length ? Object.fromEntries(next) : null)
@@ -381,7 +382,7 @@ const content: StrategyHooks = {
         if (view !== mine || at !== turn) return
         const [mods, video] = await Promise.allSettled([
           read().then(({ added, all }) => {
-            doubtful = settle(added)
+            doubtful = settle(added).map(titleOf)
             const isMod = (item: Listed) => item.project_type === 'mod' && !item.installing
             const installed = lookAt(all.filter(isMod), target)
             return findOffers(installed, all.filter(isMod)).then(
@@ -441,17 +442,12 @@ const content: StrategyHooks = {
         mine.draw()
       }
 
-      const settle = (added: Listed[]): string[] => {
+      const isDoubtful = (item: Listed, { mods, extras, unsure }: Kept) => !isOurs(item, [...mods, ...extras]) && (unsure?.includes(item.project?.id ?? '') || [...mods, ...extras].some((entry) => isLike(item, entry)))
+      const settle = (added: Listed[]): Listed[] => {
+        change(id, eachMod((entry) => (added.some((item) => isLike(item, entry)) ? [entry] : [])))
         const kept = keptOf(id)
-        if (!kept) return []
-        const isThere = (entry: Added) => added.some((item) => isLike(item, entry))
-        const unsure = (kept.unsure ?? []).filter((project) => added.some((item) => item.project?.id === project))
-        const next = { ...kept, mods: kept.mods.filter(isThere), extras: kept.extras.filter(isThere), unsure }
-        keep(id, next)
-        return added.filter((item) => isDoubtful(item, next)).map(titleOf)
+        return kept ? added.filter((item) => isDoubtful(item, kept)) : []
       }
-      const isDoubtful = (item: Listed, { mods, extras, unsure }: Kept) => !!item.project && !isOurs(item, [...mods, ...extras]) && (unsure?.includes(item.project.id) || [...mods, ...extras].some((entry) => isLike(item, entry)))
-      const start = (all: Listed[]): Kept => keptOf(id) ?? { at: Date.now(), mods: [], extras: [], strangers: strangersOf(all) }
 
       const inPlace = async <T>(project: string, job: (tell: (added: string[]) => void) => Promise<T>): Promise<T> => {
         let place = takePlace(id, project)
@@ -491,9 +487,8 @@ const content: StrategyHooks = {
           if (!isNew(job.project)) return { added: [] }
           const reason = await inTheWay()
           if (reason) return { added: [], why: reason }
-          const kept = start(before.all)
           const planned = [job.project, ...(job.version.dependencies ?? []).flatMap((need) => (need.dependency_type === 'required' && need.project_id && isNew(need.project_id) ? [need.project_id] : []))]
-          keep(id, { ...kept, at: Date.now(), unsure: [...(kept.unsure ?? []), ...planned] })
+          change(id, ({ unsure = [] }) => ({ unsure: [...new Set([...unsure, ...planned])] }), before.all)
           let mineNow = planned
           let hasFailed = false
           try {
@@ -513,7 +508,12 @@ const content: StrategyHooks = {
           const isMain = (item: Listed) => !broken && !isHelper && item.project?.id === job.project
           for (const item of left) if (item.project) awaited.add(item.project.id)
           seen = null
-          keep(id, { ...kept, at: Date.now(), mods: [...kept.mods, ...addedOf(left.filter(isMain))], extras: [...kept.extras, ...addedOf(left.filter((item) => !isMain(item)))] })
+          change(id, ({ at, mods, extras, unsure = [] }) => ({
+            at: left.length ? Date.now() : at,
+            mods: [...mods, ...addedOf(left.filter(isMain))],
+            extras: [...extras, ...addedOf(left.filter((item) => !isMain(item)))],
+            unsure: unsure.filter((project) => !planned.includes(project)),
+          }))
           tell(left.flatMap((item) => item.project?.id ?? []))
           if (!broken) return { added: left }
           return { added: [], why: left.length ? strings.stayed({ mods: listed(left.map(titleOf)) }) : broken }
@@ -542,8 +542,7 @@ const content: StrategyHooks = {
           const earlier = keptOf(id)
           try {
             hasVideo = (await setLow(api, now(), (video) => {
-              const kept = start(all)
-              keep(id, { ...kept, at: Date.now(), video: [...(kept.video ?? []).filter((change) => !video.some((one) => one.id === change.id)), ...video] })
+              change(id, ({ video: older = [] }) => ({ at: Date.now(), video: [...older.filter((one) => !video.some((newer) => newer.id === one.id)), ...video] }), all)
             })) > 0
             row.state = 'done'
             row.draw()
@@ -552,7 +551,7 @@ const content: StrategyHooks = {
             const plan = await planVideo(api, now()).catch(() => null)
             const isAsBefore = plan !== null && 'changes' in plan && row.video === videoText(plan.changes)
             row.draw(isAsBefore ? strings.videoFailed : strings.videoUnsure)
-            if (isAsBefore) keep(id, earlier)
+            if (isAsBefore) change(id, ({ at }) => ({ at: earlier?.at ?? at, video: earlier?.video }))
             report.lastError = message(e)
             api.report(`video settings not changed (${message(e)})`)
           }
@@ -614,9 +613,11 @@ const content: StrategyHooks = {
         try {
           const { added, all } = await read()
           const doubts = settle(added)
-          const kept = start(all)
+          const kept = keptOf(id)
+          if (!kept) return void (said = strings.gone)
           const entries = [...kept.mods, ...kept.extras]
-          if (added.some((item) => !item.project && entries.some((entry) => isLike(item, entry)))) throw new RequestError(0, 'mods not recognized without Modrinth')
+          const nameless = entries.filter((entry) => doubts.some((item) => !item.project && isLike(item, entry)))
+          if (nameless.length) await api.publicApi.getMany('/v2/projects', nameless.map((entry) => entry.id))
           const ours = added.filter((item) => isOurs(item, entries))
           const needs = ours.length ? await loadNeeds(api, all) : null
           const strangers = all.filter((item) => item.enabled && strangersOf([item]).some((file) => !kept.strangers.includes(file)))
@@ -632,16 +633,17 @@ const content: StrategyHooks = {
           if (taken.length) told.push(strings.taken({ count: taken.length }))
           for (const [item, by] of stays) told.push(strings.stays({ mod: titleOf(item), count: by.length, users: listed(by.map(titleOf)) }))
           if (unsure.length) told.push(strings.staysUnsure({ count: unsure.length, mods: listed(unsure.map(titleOf)) }))
-          if (doubts.length) told.push(strings.notSure({ count: doubts.length, mods: listed(doubts) }))
-          const left = (from: Added[]) => from.filter((entry) => [...stuck, ...unsure].some((item) => isLike(item, entry)))
-          const rest = { ...kept, mods: left(kept.mods), extras: left(kept.extras), unsure: [] }
-          keep(id, rest)
+          if (doubts.length) told.push(strings.notSure({ count: doubts.length, mods: listed(doubts.map(titleOf)) }))
+          change(id, (now) => ({
+            ...eachMod((entry) => ([...taken, ...doubts].some((item) => isLike(item, entry)) ? [] : [entry]))(now),
+            unsure: now.unsure?.filter((project) => !doubts.some((item) => item.project?.id === project)),
+          }))
           if (kept.video) {
             const later = await inTheWay()
             if (later) throw new Error(later)
             const result = await putBack(api, now(), kept.video)
             told.push({ all: strings.videoBack, some: strings.videoPartly, none: strings.videoStays, shared: strings.videoShared }[result])
-            if (result !== 'shared') keep(id, { ...rest, video: undefined })
+            if (result !== 'shared') change(id, () => ({ video: undefined }))
           }
           if (stuck.length) told.push(strings.takeBackFailed)
           if (!told.length) told.push(strings.gone)

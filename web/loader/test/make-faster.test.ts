@@ -31,8 +31,8 @@ function jar(files: Record<string, string>): Uint8Array<ArrayBuffer> {
 }
 
 test('a Fabric mod says which loader it needs and what it breaks', async () => {
-  const mod = await readMod(jar({ 'a.class': 'x', 'fabric.mod.json': '{"id":"sodium","version":"0.9.4+mc26.4","description":"two\nlines","depends":{"fabricloader":">=0.16.0","minecraft":"26.4","fabric-api":"*"},"breaks":{"optifabric":"*","iris":["<=1.12.0"]}}' }), 'fabric')
-  assert.deepEqual(mod, { id: 'sodium', version: '0.9.4+mc26.4', loader: ['>=0.16.0'], needs: ['fabric-api'], breaks: { optifabric: ['*'], iris: ['<=1.12.0'] } })
+  const mod = await readMod(jar({ 'a.class': 'x', 'fabric.mod.json': '{"id":"sodium","version":"0.9.4+mc26.4","provides":["indium"],"description":"two\nlines","depends":{"fabricloader":">=0.16.0","minecraft":"26.4","fabric-api":"*"},"breaks":{"optifabric":"*","iris":["<=1.12.0"]}}' }), 'fabric')
+  assert.deepEqual(mod, { id: 'sodium', ids: ['sodium', 'indium'], version: '0.9.4+mc26.4', loader: ['>=0.16.0'], needs: ['fabric-api'], breaks: { optifabric: ['*'], iris: ['<=1.12.0'] } })
   assert.equal(await readMod(jar({ 'a.class': 'x' }), 'fabric'), null)
   await assert.rejects(readMod(new Uint8Array(), 'fabric'))
 })
@@ -40,9 +40,9 @@ test('a Fabric mod says which loader it needs and what it breaks', async () => {
 test('a NeoForge or Forge mod says the same in its own list', async () => {
   const toml = `[[mods]]\nmodId = "sodium"\nversion="\${file.jarVersion}"\n[[dependencies.sodium]]\nmodId="neoforge"\ntype="required"\nversionRange="[21.1.262,)"\n[[dependencies.sodium]]\n  modId='iris'\n  type="incompatible" # old\n  versionRange="(,1.8.13)"\n[[dependencies.sodium]]\nmodId="jei"\ntype="optional"\nversionRange="[19,)"\n[[dependencies.sodium]]\nmodId="indium"\n[modproperties.sodium]\nmodId="other"\n`
   const mod = await readMod(jar({ 'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\r\nImplementation-Version: 0.8.15\r\n', 'META-INF/neoforge.mods.toml': toml }), 'neoforge')
-  assert.deepEqual(mod, { id: 'sodium', version: '0.8.15', loader: ['[21.1.262,)'], needs: ['indium'], breaks: { iris: ['(,1.8.13)'] } })
-  const old = await readMod(jar({ 'META-INF/mods.toml': '[[mods]]\nmodId="a"\nversion="1"\n[mods.a]\nmodId="b"\n[[dependencies.a]]\nmodId="forge"\nmandatory=true\nversionRange="[47,)"\n[[dependencies.a]]\nmodId="b"\nmandatory=false\nversionRange="[1,)"\n' }), 'forge')
-  assert.deepEqual(old, { id: 'a', version: '1', loader: ['[47,)'], needs: [], breaks: {} })
+  assert.deepEqual(mod, { id: 'sodium', ids: ['sodium'], version: '0.8.15', loader: ['[21.1.262,)'], needs: ['indium'], breaks: { iris: ['(,1.8.13)'] } })
+  const old = await readMod(jar({ 'META-INF/mods.toml': '[[mods]]\nmodId="a"\nversion="1"\nprovides=["c", \'d\']\n[[mods]]\nmodId="e"\nversion="2"\n[mods.a]\nmodId="b"\n[[dependencies.a]]\nmodId="forge"\nmandatory=true\nversionRange="[47,)"\n[[dependencies.a]]\nmodId="b"\nmandatory=false\nversionRange="[1,)"\n' }), 'forge')
+  assert.deepEqual(old, { id: 'a', ids: ['a', 'c', 'd', 'e'], version: '1', loader: ['[47,)'], needs: [], breaks: {} })
 })
 
 test('versions are compared as the loaders do it', () => {
