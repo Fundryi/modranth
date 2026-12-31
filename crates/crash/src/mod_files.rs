@@ -221,7 +221,7 @@ fn open(path: &Path, name: &str, enabled: bool, budget: &mut Budget) -> Option<O
     let print = print(&jar.metadata().ok()?);
     let (raw, list) = entries(&mut jar, budget)?;
     let own = content(&mut jar, &list, !enabled, budget);
-    let is_same = entries_if(&mut jar, budget, |_| false)?.0 == raw && is_unchanged(path, &print);
+    let is_same = whole_list(&mut jar, budget)?.1 == raw && is_unchanged(path, &print);
     is_same.then(|| Opened {
         file: ModFile {
             file: name.trim_end_matches(".disabled").to_owned(),
@@ -620,16 +620,18 @@ fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>
     entries_if(jar, budget, |_| true)
 }
 
+fn whole_list(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(usize, Vec<u8>)> {
+    let (count, length, at) = list_in(&end_of(jar, budget)?)?;
+    let list = (length <= LARGEST_LIST).then(|| bytes(jar, at, length, budget))?;
+    Some((count, list?))
+}
+
 pub(crate) fn entries_if(
     jar: &mut (impl Read + Seek),
     budget: &mut Budget,
     is_wanted: impl Fn(&[u8]) -> bool,
 ) -> Option<(Vec<u8>, Vec<Entry>)> {
-    let (count, length, at) = list_in(&end_of(jar, budget)?)?;
-    if length > LARGEST_LIST {
-        return None;
-    }
-    let list = bytes(jar, at, length, budget)?;
+    let (count, list) = whole_list(jar, budget)?;
     let mut entries = Vec::new();
     let (mut at, mut seen) = (0, 0);
     while list.get(at..at + 4) == Some(b"PK\x01\x02") {
@@ -656,7 +658,7 @@ pub(crate) fn entries_if(
         });
         at += 46 + name + more;
     }
-    (at == length && seen >= count).then_some((list, entries))
+    (at == list.len() && seen >= count).then_some((list, entries))
 }
 
 pub(crate) fn unpack(

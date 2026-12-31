@@ -175,8 +175,7 @@ impl Who {
         for (id, name, file) in rows {
             let by_id = key(id);
             let same = same(&known, (id, name, file));
-            let is_like = || ends_with(&known[..listed], &by_id).is_some_and(|at| known[at].on);
-            if same.is_none() && (only_inside(&known[..listed], id, true).is_some() || is_like()) {
+            if same.is_none() && only_inside(&known[..listed], id, true).is_some() {
                 continue;
             }
             if let Some(entry) = same.map(|at| &mut known[at]) {

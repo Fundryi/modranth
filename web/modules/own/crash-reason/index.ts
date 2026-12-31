@@ -27,7 +27,6 @@ interface Game {
 
 interface Instance {
   id: string
-  name: string
   game_version: string
   loader: string
   loader_version?: string
@@ -132,8 +131,8 @@ function createReader(api: ReadyApi) {
       report.asked++
       const found = asFound(
         await askProgram(api, 'crash', folder, {
-          about: { name: instance?.name ?? '', minecraft: instance?.game_version, loader: instance?.loader, loaderVersion: instance?.loader_version, memory: instance?.memory?.maximum },
-          mods: items.filter((item) => item.project_type === 'mod').map((item) => ({ name: nameOf(item), file: item.file_path ?? item.file_name, project: item.project?.id, slug: item.project?.slug, version: item.version?.version_number, enabled: item.enabled })),
+          about: { minecraft: instance?.game_version, loader: instance?.loader, loaderVersion: instance?.loader_version, memory: instance?.memory?.maximum },
+          mods: items.filter((item) => item.project_type === 'mod').map((item) => ({ name: nameOf(item), file: item.file_path ?? item.file_name, slug: item.project?.slug, enabled: item.enabled })),
           ...more,
         }),
       )

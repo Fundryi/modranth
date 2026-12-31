@@ -4,7 +4,7 @@
     "kind": "refused",
     "sure": "medium",
     "find": [
-      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?:Minecraft|minecraft), (?:which is missing|but only (?:a )?(?:different|wrong) versions? )"
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?:Minecraft|minecraft), (?:which is missing|but only (?:(?:a )?different versions? |wrong versions are present:))"
     ],
     "what": "{mod} does not fit this Minecraft; it needs {version}.",
     "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
@@ -14,9 +14,9 @@
     "kind": "refused",
     "sure": "medium",
     "find": [
-      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?:Java|java), but only "
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of java, but only wrong versions are present:\\s+- version (?P<found>[^\\s]+)"
     ],
-    "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
+    "what": "{mod} needs Java {version}; the game was started with Java {found}.",
     "fix": "In the settings of the instance, under Java and memory, choose that Java."
   },
   {
@@ -24,9 +24,9 @@
     "kind": "refused",
     "sure": "medium",
     "find": [
-      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?:Quilt Loader|quilt_loader), but only "
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of quilt_loader, but only wrong versions are present:\\s+- version (?P<found>[^\\s]+)"
     ],
-    "what": "{mod} needs Quilt Loader {version}.",
+    "what": "{mod} needs Quilt Loader {version}, this is {found}.",
     "fix": "In the settings of the instance, under Installation, choose a fitting Quilt Loader, or install another version of {mod}."
   },
   {
@@ -44,7 +44,7 @@
     "kind": "refused",
     "sure": "medium",
     "find": [
-      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?P<need>[^\\n,]+), but only (?:a )?(?:different|wrong) versions? (?:is|are) present(?:!|:\\s*(?:- version )?(?P<found>[^\\s!]+))"
+      "^[ \\t]*(?:- )?(?P<mod>[^\\n,]{1,80}?) (?:transitively )?requires (?P<version>[^\\n]+?) of (?P<need>[^\\n,]+), but only (?:different versions are present!|(?:a different version is present: |wrong versions are present:\\s+- version )(?P<found>[^\\s!]+))"
     ],
     "what": "{mod} needs {need} ({version})[, but {found} is installed].",
     "fix": "Install {need}[ ({version})], or another version of {mod} that fits."

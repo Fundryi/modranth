@@ -20,25 +20,26 @@
     "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
   },
   {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Mod File (?P<file>[^\\n]+?) needs language provider (?:javafml|lowcodefml):(?P<version>[2-9][0-9] or above(?:, and below [0-9]+)?) to load\\s+We have found (?P<found>[0-9][^\\s]*)"
+    ],
+    "what": "{mod} is made for another Minecraft or mod loader: it asks for loader version {version}, this is {found}.",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
     "id": "wrong-loader-version",
     "kind": "refused",
     "sure": "high",
     "find": [
       "Mod (?P<id>[^\\s]+) requires (?P<loader_name>(?:neo)?forge) (?P<version>[^\\n]+)\\n[ \\t]*Currently, [^\\s]+ is (?P<found>[^\\s,]+)",
-      "Mod (?P<id>[^\\s]+) \\((?P<mod>[^\\n]+)\\) requires \\[(?P<loader_name>[Ff]orge)@(?P<version>[\\[(][^\\])\\n]*[\\])])\\]"
+      "Mod (?P<id>[^\\s]+) \\((?P<mod>[^\\n]+)\\) requires \\[(?P<loader_name>[Ff]orge)@(?P<version>[\\[(][^\\])\\n]*[\\])])\\]",
+      "Mod File (?P<file>[^\\n]+?) needs language provider (?:javafml|lowcodefml|minecraft):(?P<version>[^\\n]*?) to load\\s+We have found (?P<found>[0-9][^\\s]*)"
     ],
     "what": "{mod} needs another version of the mod loader: {version}[, this is {found}].",
     "fix": "In the settings of the instance, under Installation, choose a fitting loader version, or install another version of {mod}."
-  },
-  {
-    "id": "wrong-minecraft",
-    "kind": "refused",
-    "sure": "high",
-    "find": [
-      "Mod File (?P<file>[^\\n]+?) needs language provider (?:javafml|lowcodefml|minecraft):(?P<version>[^\\n]*?) to load\\s+We have found (?P<found>[0-9][^\\s]*)"
-    ],
-    "what": "{mod} needs another version of the mod loader: {version}, this is {found}.",
-    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
   },
   {
     "id": "missing-mod",
@@ -134,6 +135,7 @@
     "sure": "high",
     "find": [
       "Zip Error when loading jar file (?P<file>[^\\n]+)",
+      "Unable to read the jar file (?P<file>[^\\n]+?) - ignoring",
       "Failed to read as a zip: (?P<file>[^\\n]+)"
     ],
     "what": "The file of {mod} is damaged or not complete.",
@@ -152,17 +154,7 @@
   },
   {
     "id": "broken-mod-file",
-    "kind": "hint",
-    "sure": "low",
-    "find": [
-      "Unable to read the jar file (?P<file>[^\\n]+?) - ignoring"
-    ],
-    "what": "The file of {mod} is damaged or not complete and was left out.",
-    "fix": "Remove {mod} and install it again."
-  },
-  {
-    "id": "broken-mod-file",
-    "kind": "refused",
+    "kind": "failed",
     "sure": "high",
     "find": [
       "ParsingException: (?:[^\\n]*\\n){1,5}?(?:[^\\n]*[ \\t]at [^\\n]*\\n){0,40}?[^\\n]*[ \\t]at [^\\n]*\\.moddiscovery\\.ModFileParser\\."

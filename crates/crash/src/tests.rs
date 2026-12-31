@@ -496,11 +496,11 @@ net.neoforged.fml.ModLoadingException: Mod \u{a7}elantern-tweaks\u{a7}r requires
 
 #[test]
 fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_understood() {
-    let german = "[20:00:02] [main] [FabricLoader/Resolution/INFO]: Immediate reason: [HARD_DEP_NO_CANDIDATE tweaks 2.0 {depends glowlib @ [>=3.1]}, ROOT_FORCELOAD_SINGLE tweaks 2.0]
-[20:00:02] [main] [FabricLoader/ERROR]: Inkompatible Mods gefunden!
-\t - Mod 'Moss Library' (moss_lib) 1.4 ben\u{f6}tigt Version 1.20 von 'Minecraft' (minecraft), aber nur die falsche Version ist vorhanden: 1.21.1!
+    let spanish = "[20:00:02] [main] [FabricLoader/Resolution/INFO]: Immediate reason: [HARD_DEP_NO_CANDIDATE tweaks 2.0 {depends glowlib @ [>=3.1]}, ROOT_FORCELOAD_SINGLE tweaks 2.0]
+[20:00:02] [main] [FabricLoader/ERROR]: Incompatible mods found!
+\t - \u{a1}El mod 'Moss Library' (moss_lib) 1.4 necesita la versi\u{f3}n 1.20 de 'Minecraft' (minecraft), pero s\u{f3}lo tienes una versi\u{f3}n incorrecta: 1.21.1!
 ";
-    let found = explained(vec![launcher(german, "exit code: 1")]);
+    let found = explained(vec![launcher(spanish, "exit code: 1")]);
     assert_eq!(
         blamed(&found),
         [

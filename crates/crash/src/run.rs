@@ -33,6 +33,7 @@ const REPORTS: [&str; 2] = [
 ];
 
 pub struct Text<'a> {
+    pub file: usize,
     pub kind: Kind,
     pub name: &'a str,
     pub body: String,
@@ -52,8 +53,9 @@ pub enum End {
 }
 
 impl<'a> Text<'a> {
-    fn new(file: &'a LogFile) -> Self {
+    fn new((at, file): (usize, &'a LogFile)) -> Self {
         Self {
+            file: at,
             kind: file.kind,
             name: &file.name,
             body: first_report(with_known_exit(without_chat(plain(&file.text))), file.kind),
@@ -61,20 +63,16 @@ impl<'a> Text<'a> {
     }
 
     pub fn is_warning(&self, at: usize) -> bool {
-        self.own_entry(at)
-            .or_else(|| self.entry_before(at))
-            .is_some_and(is_mild)
+        let head = self.body[..self.line_start(at)]
+            .rsplit('\n')
+            .take(MOST_LINES)
+            .find(|line| is_entry(line));
+        self.own_entry(at).or(head).is_some_and(is_mild)
     }
 
-    pub fn is_advice(&self, at: usize) -> bool {
-        let line = self.body[self.line_start(at)..].trim_start();
-        let is_warned = |entry: &str| entry.contains("/WARN]");
-        line.starts_with("- ") && self.entry_before(at).is_some_and(is_warned)
-    }
-
-    pub fn is_remark(&self, at: usize) -> bool {
+    pub fn is_outlived_remark(&self, at: usize) -> bool {
         let is_remark = |entry: &str| is_mild(entry) && !entry.contains("[STDERR");
-        self.own_entry(at).is_some_and(is_remark)
+        self.own_entry(at).is_some_and(is_remark) && self.went_on_after(at)
     }
 
     pub fn went_on_after(&self, at: usize) -> bool {
@@ -83,13 +81,6 @@ impl<'a> Text<'a> {
             .filter(|line| is_entry(line))
             .nth(LAST_ENTRIES)
             .is_some()
-    }
-
-    fn entry_before(&self, at: usize) -> Option<&str> {
-        let mut before = self.body[..self.line_start(at)]
-            .rsplit('\n')
-            .take(MOST_LINES);
-        before.find(|line| is_entry(line))
     }
 
     fn own_entry(&self, at: usize) -> Option<&str> {
@@ -115,11 +106,8 @@ impl<'a> Text<'a> {
 impl<'a> Run<'a> {
     pub fn read(evidence: &'a Evidence) -> Self {
         let first = |kind| {
-            evidence
-                .files
-                .iter()
-                .find(|file| file.kind == kind)
-                .map(Text::new)
+            let mut files = evidence.files.iter().enumerate();
+            files.find(|(_, file)| file.kind == kind).map(Text::new)
         };
         let launcher = first(Kind::Launcher);
         let game = first(Kind::Game).filter(|game| {
@@ -172,17 +160,6 @@ impl<'a> Run<'a> {
         });
         Self { texts, exit, end }
     }
-
-    pub fn files(&self, evidence: &Evidence) -> Vec<usize> {
-        let is_part = |file: &LogFile| {
-            let mut texts = self.texts.iter();
-            texts.any(|text| text.kind == file.kind && text.name == file.name)
-        };
-        let all = evidence.files.iter().enumerate();
-        all.filter(|(_, file)| is_part(file))
-            .map(|(at, _)| at)
-            .collect()
-    }
 }
 
 fn with_known_exit(mut text: String) -> String {
@@ -209,9 +186,12 @@ fn was_saved_now(log: &str, report: &str) -> bool {
 }
 
 fn breaks_off(log: &Text) -> bool {
-    let signs = || ENDS_THE_GAME.iter().chain(&SAVED);
+    let ends_it = |line: &str| ENDS_THE_GAME.iter().any(|sign| line.contains(sign));
     let mut last = log.body.lines().rev().take(MOST_LINES);
-    last.any(|line| signs().any(|sign| line.contains(sign)))
+    match log.kind {
+        Kind::Game => last.any(ends_it),
+        _ => last.find(|line| is_entry(line)).is_some_and(ends_it),
+    }
 }
 
 fn first_report(mut text: String, kind: Kind) -> String {

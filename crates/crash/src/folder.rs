@@ -82,12 +82,21 @@ fn look(question: Question) -> Option<Answer> {
     });
     let (files, omitted): (Vec<LogFile>, Vec<_>) =
         files.into_iter().map(|one| (one.file, one.omitted)).unzip();
-    let evidence = Evidence {
-        instance: question.about,
+    let is_old = question
+        .log
+        .as_ref()
+        .is_some_and(|name| name.ends_with(".gz"));
+    let mut evidence = Evidence {
         files,
         mods: question.mods,
-        mod_files: mod_files::read(&folder),
+        ..Evidence::default()
     };
+    if is_old {
+        evidence.mods.iter_mut().for_each(|one| one.enabled = true);
+    } else {
+        evidence.instance = question.about;
+        evidence.mod_files = mod_files::read(&folder);
+    }
     let mut found = explain(&evidence);
     let of_this_run = found.files_of_run(&evidence);
     for proof in found.causes.iter_mut().flat_map(|cause| &mut cause.proof) {

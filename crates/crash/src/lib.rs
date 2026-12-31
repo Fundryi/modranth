@@ -22,12 +22,6 @@ pub use trace::SIGNS_OF_A_CRASH;
 
 const TICKING: &str = "ticking-";
 const LOADING_FAILED: &str = "mod-crashed";
-const NEVER_GETS_BETTER: [&str; 4] = [
-    "out-of-memory",
-    "out-of-code-memory",
-    "computer-out-of-memory",
-    "disk-full",
-];
 const MOST_CAUSES: usize = 3;
 const IN_A_WORLD: [&str; 3] = [" logged in with entity id ", " joined the game", CHAT];
 const MOST_NAMES: usize = 24;
@@ -191,7 +185,7 @@ type Place = (Weight, bool, Reverse<Sure>, usize);
 pub fn explain(evidence: &Evidence) -> Diagnosis {
     let run = Run::read(evidence);
     Diagnosis {
-        files: run.files(evidence),
+        files: run.texts.iter().map(|text| text.file).collect(),
         ..diagnose(evidence, run)
     }
 }
@@ -239,7 +233,7 @@ fn diagnose(evidence: &Evidence, run: Run) -> Diagnosis {
         let place = causes.len() + 1;
         let is_final = |hit: &Hit| hit.in_report || hit.in_last;
         let ended_it = same.iter().any(|(_, hits)| hits.iter().any(is_final));
-        let is_other = (has_report || end.is_some() || last.is_some()) && !ended_it;
+        let is_other = (has_report || last.is_some()) && !ended_it;
         let mut found = cause(same, &given, is_other, place);
         if let (Weight::Refused, "broken-mod-file", []) =
             (weight, found.1.id.as_str(), found.1.mods.as_slice())
@@ -360,7 +354,6 @@ fn weigh(
     let named = named.filter(|cause| cause.id != "broke-here");
     for (pattern, hits) in found {
         let is_loading = pattern.entry.id == LOADING_FAILED;
-        let stays = NEVER_GETS_BETTER.contains(&pattern.entry.id.as_str());
         for hit in hits.iter_mut() {
             hit.in_last = last.is_some_and(|last| last.holds(&hit.proof));
             if hit.in_report || hit.in_last {
@@ -380,8 +373,7 @@ fn weigh(
                             .any(|one| hit.mods.contains(one))
                     };
                     died_in_java
-                        || text.is_advice(at)
-                        || (hit.went_on && text.is_remark(at))
+                        || text.is_outlived_remark(at)
                         || played.contains(&hit.proof.file.as_str())
                         || (is_loading && is_earlier && named.is_some_and(is_another))
                 }
@@ -392,7 +384,8 @@ fn weigh(
                 }
                 _ => {
                     (hit.is_warning && is_earlier)
-                        || (hit.went_on && last.is_none() && (!stays || text.is_remark(at)))
+                        || (last.is_none() && text.is_outlived_remark(at))
+                        || (is_loading && is_earlier && named.is_none() && text.went_on_after(at))
                 }
             };
         }

@@ -5,7 +5,7 @@
     "sure": "high",
     "find": [
       "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), (?:[^\\n]*?present: (?P<found>[^\\n]+?)!)?",
-      "^[ \\t]*- [^'\\n]*'(?P<mod>[^\\n]+?)' \\((?P<id>[A-Za-z0-9_.-]+)\\)[^\\n]*?'Minecraft' \\(minecraft\\)[^\\n]*?(?P<found>[0-9]+\\.[0-9][0-9A-Za-z.+-]*)[^0-9\\n]*$",
+      "^[ \\t]*- [^'\\n]*'(?P<mod>[^\\n]+?)' \\((?P<id>[A-Za-z0-9_.-]+)\\)[^\\n]*?(?:(?:necesita|yêu cầu|需要) [^\\n]*?'Minecraft' \\(minecraft\\)|'Minecraft' \\(minecraft\\)[^\\n]*?(?:必要|필요))[^\\n]*(?:: |：|版本 |버전\\()(?P<found>[^\\s!！)]+)(?:!| 不对！|！|\\)이 있습니다!)",
       "Could not find required mod: (?P<id>[^ \\n]+) requires \\{minecraft @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
     ],
     "what": "{mod} does not fit [Minecraft {found}|this Minecraft][; it needs {version}].",
