@@ -165,7 +165,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Faster pages** | A project loads as soon as you press on it, and more of it at the same time. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes at once instead of fading out. Each part has its own switch |
+| **Faster pages** | A project loads as soon as you press on it, and more of it at the same time. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes as soon as your library is there. Each part has its own switch |
 
 ### Project pages
 

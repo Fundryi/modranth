@@ -1,5 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { projectTitle } from '../../shared/project-title.ts'
+import { endWithLibrary, withoutFade } from './start-screen.ts'
 import { guardIncompatible, versionList } from './version-list.ts'
 
 interface Project {
@@ -15,7 +16,6 @@ const AGAIN_MS = 5000
 const FIXED_WAIT_MS = 200
 const LEAST_BETWEEN_MS = 400
 const LONGEST_HOLD_MS = 3000
-const NO_FADE = '.splash-fade-leave-active{transition-duration:0s!important}'
 
 const report = { asked: 0, hurried: 0 }
 
@@ -31,7 +31,7 @@ const setsRequest = (target: Element): boolean => !!target.closest('.app-sidebar
 
 const content: StrategyHooks = {
   documentStart(api) {
-    if (api.option('start')) api.addStyle(NO_FADE)
+    if (api.option('start')) withoutFade(api)
     if (api.option('projects')) guardIncompatible(api)
   },
   ready(api) {
@@ -109,6 +109,7 @@ const content: StrategyHooks = {
       document.addEventListener(type, fn, { capture: true, passive: true })
       api.onDispose(() => document.removeEventListener(type, fn, { capture: true }))
     }
+    if (api.option('start')) endWithLibrary(api)
     if (api.option('projects')) {
       api.router.beforeEach(({ fullPath }) => {
         const from = projectIn(api.route().path)

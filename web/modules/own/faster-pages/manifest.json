@@ -20,7 +20,7 @@
     },
     {
       "id": "start",
-      "title": "No fading out of the start screen",
+      "title": "Start screen goes as soon as the library is there",
       "default": true
     }
   ],
