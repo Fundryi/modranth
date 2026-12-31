@@ -158,14 +158,27 @@ const content: StrategyHooks = {
         }),
       )
     }
-    const learnFileNames = async (some: Project[]) => {
-      const unlike = some.filter(({ id, newest, keys }) => newest && [...(installed.get(id) ?? [])].some((instance) => !keys.some((key) => contents.get(instance)?.keyed.has(key))))
-      const versions = await api.publicApi.getMany<Version>('/v2/versions?include_changelog=false', unlike.map(({ newest }) => newest))
-      for (const project of unlike) {
-        const file = versions.find(({ id }) => id === project.newest)?.files.find(({ primary }) => primary)
-        const key = file && modOf(file.filename, '')?.key
-        if (key) project.keys.push(key)
-        project.newest = ''
+    const learnFileNames = async () => {
+      if (!isWanted() || reading.size) return
+      const isUnlike = ({ id, newest, keys }: Project) =>
+        !!newest &&
+        [...(installed.get(id) ?? [])].some((instance) => {
+          const known = contents.get(instance)
+          return known && !known.stale && !known.failed && !keys.some((key) => known.keyed.has(key))
+        })
+      const wanted = new Map(relevant(ranking(asked())).filter(isUnlike).map((project) => [project.newest, project]))
+      if (!wanted.size) return
+      for (const project of wanted.values()) project.newest = ''
+      try {
+        for (const { id, files } of await api.publicApi.getMany<Version>('/v2/versions?include_changelog=false', [...wanted.keys()])) {
+          const file = files.find(({ primary }) => primary)
+          const key = file && modOf(file.filename, '')?.key
+          if (key) wanted.get(id)?.keys.push(key)
+        }
+        show()
+      } catch (e) {
+        report.lastError = message(e)
+        for (const [newest, project] of wanted) project.newest = newest
       }
     }
     const ask = async () => {
@@ -178,16 +191,14 @@ const content: StrategyHooks = {
           await findInstalled(old)
           show()
         }
-        if (searched.has(text)) return
+        if (searched.has(text)) return learnFileNames()
         report.searches++
         const { hits } = await api.publicApi.get<{ hits: Hit[] }>(`/v2/search?query=${encodeURIComponent(text)}&limit=${HITS}&facets=${encodeURIComponent(JSON.stringify([KINDS]))}`)
         const fitting = hits.map((hit) => projects.get(hit.project_id) ?? projectOf(hit)).filter((project) => rank(project) >= 0)
-        await findInstalled(fitting)
-        await learnFileNames(fitting).catch((e) => {
-          report.lastError = message(e)
-        })
         for (const project of fitting) projects.set(project.id, project)
+        await findInstalled(fitting)
         searched.add(text)
+        await learnFileNames()
         show()
       } catch (e) {
         report.lastError = message(e)
@@ -307,8 +318,10 @@ const content: StrategyHooks = {
     }
     const finish = (isNew = true) => {
       progress = null
-      if (isNew) show()
-      else note.refresh()
+      if (isNew) {
+        show()
+        void learnFileNames()
+      } else note.refresh()
       if (view?.tabInstances.value.some(({ id }) => contents.get(id)?.stale)) plan(READ_AGAIN_MS)
     }
     const plan = (atLeast = 0) => {
