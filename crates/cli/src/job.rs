@@ -9,11 +9,12 @@ use hook_core::{ANSWER_ENDING, JOB_COMMAND, JOBS_FOLDER, QUESTION_ENDING, is_job
 use modranth_crash::{mod_names, why_it_crashed};
 use serde_json::{Value, json};
 
-use crate::worlds;
+use crate::{graphics, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
 const ABOUT_WORLDS: [&str; 3] = ["space", "restore", "sweep"];
+const ABOUT_THE_PC: &str = "graphics";
 const FORGOTTEN_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Default)]
@@ -64,9 +65,13 @@ fn run(file: &Path) -> Option<()> {
     let is_over = AtomicBool::new(false);
     let answer = thread::scope(|scope| {
         let beating = scope.spawn(|| beat(&answer_file, &progress, &is_over));
-        let answer = is_there
-            .then(|| work(question, &instance, token, &progress))
-            .flatten();
+        let answer = if question["do"] == ABOUT_THE_PC {
+            Some(graphics::answer(&question))
+        } else {
+            is_there
+                .then(|| work(question, &instance, token, &progress))
+                .flatten()
+        };
         is_over.store(true, Ordering::Release);
         beating.thread().unpark();
         answer.unwrap_or_else(|| json!({"trouble": "not-understood"}))

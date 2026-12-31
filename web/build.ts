@@ -66,7 +66,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:jre|jre_auto_install_java',
   'plugin:process|process_get_by_instance_id',
 ])
-const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'crash', 'mods']
+const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'crash', 'mods', 'graphics']
 
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {

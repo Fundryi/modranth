@@ -4,6 +4,7 @@ mod commands;
 mod engine;
 mod failure;
 mod files;
+mod graphics;
 mod job;
 mod last_run;
 mod platform;

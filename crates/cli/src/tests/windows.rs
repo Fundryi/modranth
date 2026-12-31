@@ -6,6 +6,7 @@ use std::process::Command;
 use std::ptr::null_mut;
 
 use hook_core::PROGRAM_FILE;
+use serde_json::{Value, json};
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_ALL_ACCESS, RegOpenKeyExW,
     RegOverridePredefKey,
@@ -20,6 +21,7 @@ use crate::commands;
 use crate::engine::Done;
 use crate::failure::Code;
 use crate::files::aside_path;
+use crate::graphics::windows as graphics;
 use crate::platform::{hidden_command, wide};
 use crate::release::VERSION;
 use crate::update;
@@ -326,6 +328,62 @@ cases! {
         set(&place.root, policy, "VerifiedAndReputablePolicyState", "REG_DWORD", "1");
         redirect_machine(place);
         place.refuses(&place.options(), commands::install, Code::SmartAppControl);
+    }
+
+    the_graphics_choice_keeps_the_value_and_gives_it_back(place) {
+        let folder = place.root.join("Jäva 21").join("bin");
+        fs::create_dir_all(folder.join("server")).unwrap();
+        for file in [folder.join("javaw.exe"), folder.join("other.exe"), folder.join(r"server\jvm.dll")] {
+            fs::write(file, "").unwrap();
+        }
+        let java = folder.join("javaw.exe").display().to_string();
+        let program = graphics::real_java(&java).unwrap();
+        assert_eq!(graphics::real_java(&java.to_uppercase().replace("JÄVA", "Jäva")), Some(program.clone()));
+        assert_eq!(
+            graphics::real_java(&folder.display().to_string()),
+            Some(program.clone())
+        );
+        fs::write(place.root.join("javaw.exe"), "").unwrap();
+        let bare = place.root.join("javaw.exe").display().to_string();
+        let around = folder.join(r"..\bin\javaw.exe").display().to_string();
+        let other = folder.join("other.exe").display().to_string();
+        for wrong in [&bare, &around, &other, "javaw.exe", r"\\localhost\C$\javaw.exe", r"C:javaw.exe"] {
+            assert_eq!(graphics::real_java(wrong), None, "{wrong}");
+        }
+        let ask = |mut question: Value| {
+            question["program"] = java.as_str().into();
+            graphics::answer(&question, Value::Null)
+        };
+        let set_value = |value: &str| {
+            set(&place.root, r"Software\Microsoft\DirectX\UserGpuPreferences", &program, "REG_SZ", value);
+        };
+        let strong = || ask(json!({"choose": "strong"}));
+        let back = |on: &Value| ask(json!({"choose": "back", "before": on["before"], "after": on["value"]}));
+        for (before, after) in [
+            (None, "GpuPreference=2;"),
+            (Some("GpuPreference=1;"), "GpuPreference=2;"),
+            (Some("AutoHDREnable=0"), "AutoHDREnable=0;GpuPreference=2;"),
+            (Some("SwapEffectUpgradeEnable=1;GpuPreference=0;AutoHDREnable=0;"), "SwapEffectUpgradeEnable=1;GpuPreference=2;AutoHDREnable=0;"),
+        ] {
+            if let Some(before) = before {
+                set_value(before);
+            }
+            let on = strong();
+            assert_eq!((&on["choice"], &on["value"], &on["before"]), (&json!("2"), &json!(after), &json!(before)));
+            assert_eq!(back(&on)["value"], json!(before));
+            set_value("GpuPreference=1;");
+            assert_eq!(back(&on)["value"], "GpuPreference=1;");
+            back(&strong());
+        }
+        let on = strong();
+        set_value("GpuPreference=2;AutoHDREnable=1;");
+        assert_eq!(back(&on)["value"], "GpuPreference=1;AutoHDREnable=1;");
+        for own in ["SpecificAdapter=4318&9861&1&2;GpuPreference=1073741824;", "GpuPreference=1073741824;", "SpecificAdapter=4318;GpuPreference=2;"] {
+            set_value(own);
+            for told in [strong(), back(&on)] {
+                assert_eq!((&told["choice"], &told["value"]), (&json!("own"), &json!(own)));
+            }
+        }
     }
 }
 
