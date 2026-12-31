@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type Item } from '../../shared/content.ts'
+import { canListNames, listNames, type Place } from '../../shared/file-names.ts'
 import { allItems } from '../../shared/needs.ts'
 import { settingsOf, type ConfigEntry, type Found } from './match.ts'
 import { strings } from './strings.ts'
@@ -37,10 +38,22 @@ const content: StrategyHooks = {
       },
     })
 
+    const read = async (instance: string): Promise<ConfigEntry[]> => {
+      const place = api.contentQuery<Place[]>(['instances', 'list'])?.find(({ id }) => id === instance)
+      if (place && canListNames(api)) {
+        try {
+          const names = (await listNames(api, [place], ['config'])).get(instance)
+          if (names && !names.failed) return [...names.files.map((name) => ({ name, type: 'file' })), ...names.folders.map((name) => ({ name, type: 'directory' }))]
+        } catch (e) {
+          report.lastError = message(e)
+        }
+      }
+      return api.appCommand<ConfigEntry[]>('plugin:files|file_list', { instanceId: instance, path: 'config' })
+    }
     const load = (instance: string) => {
       if (config?.instance === instance && Date.now() - config.at < FRESH_MS) return config
       const next: NonNullable<typeof config> = { instance, at: Date.now(), entries: null, done: Promise.resolve() }
-      next.done = api.appCommand<ConfigEntry[]>('plugin:files|file_list', { instanceId: instance, path: 'config' }).then(
+      next.done = read(instance).then(
         (entries) => {
           next.entries = entries
           report.read++
