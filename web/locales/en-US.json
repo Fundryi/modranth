@@ -1675,7 +1675,6 @@
   "world-backups.others": "{count, plural, one {# other backup} other {# other backups}}",
   "world-backups.othersTitle": "Other backups",
   "world-backups.perhapsHere": "Perhaps of a world that is still here.",
-  "world-backups.playing": "The game is running. Close it first.",
   "world-backups.remove": "Delete",
   "world-backups.removeOf": "Delete the backup: {when}",
   "world-backups.removed": "The backup is deleted.",

@@ -2,9 +2,11 @@ import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../l
 import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { likeButton } from '../../shared/add.ts'
-import { folderNamed, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
+import { folderNamed, groups, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
+import { whyNotNow } from '../../shared/gate.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { agoOf, dayOf, percent, sizeOf, strings, timeOf } from './strings.ts'
 import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Inside, type Restoring, type Told } from './work.ts'
 
@@ -17,7 +19,8 @@ interface Backup {
   world: string
   at: number
   bytes: number
-  doubt?(): string
+  inside: Inside | undefined
+  doubt?: (() => string) | undefined
 }
 
 interface Row {
@@ -59,17 +62,12 @@ const TABS = '[role=tablist]'
 const COLUMN = '.flex.flex-col.gap-4'
 const GONE: World = { type: 'singleplayer', name: '', path: '' }
 const RESTORING = 'restoring'
-const FRESH_MS = 2000
 
 const report = { lastError: null as string | null }
 
-const nameOf = ({ name, path }: World): string => name.replace(FORMATTING, '').trim() || path
+const pathsOf = (worlds: AppWorld[] | undefined): string[] => (worlds ?? []).flatMap(({ path }) => path ?? [])
 
-function countOf(names: string[]): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
-  return counts
-}
+const nameOf = ({ name, path }: World): string => name.replace(FORMATTING, '').trim() || path
 
 function findRows(api: ReadyApi, id: string): Row[] {
   const worlds = (api.contentQuery<AppWorld[]>(['worlds', id]) ?? []).filter((world): world is World => world.type === 'singleplayer' && typeof world.path === 'string')
@@ -80,13 +78,10 @@ function findRows(api: ReadyApi, id: string): Row[] {
     const line = heading?.nextElementSibling
     return line && heading?.lastElementChild?.textContent?.trim() === singleplayer ? [{ card, line, name: name?.textContent?.trim() ?? '' }] : []
   })
-  const shown = countOf(cards.map(({ name }) => name))
-  const known = countOf(worlds.map(nameOf))
-  const left = [...worlds]
-  return cards.flatMap(({ card, line, name }) => {
-    if (shown.get(name) !== known.get(name)) return []
-    const [world] = left.splice(left.findIndex((one) => nameOf(one) === name), 1)
-    return world ? [{ card, line, world }] : []
+  const known = groups(worlds, nameOf)
+  return [...groups(cards, ({ name }) => name)].flatMap(([name, same]) => {
+    const found = known.get(name) ?? []
+    return found.length === same.length ? found.flatMap((world, i) => (same[i] ? [{ card: same[i].card, line: same[i].line, world }] : [])) : []
   })
 }
 
@@ -108,16 +103,16 @@ const content: StrategyHooks = {
     let id: string | null = null
     let files: Backup[] | null = null
     let backups: Map<string, Backup[]> | null = null
-    let looking = 0
+    let folders: string[] = []
     let unread = false
-    let readAt = 0
-    let isReadDue = false
     let lastWorlds: AppWorld[] | undefined
     let pointedAt: Element | null = null
     let running: Running | null = null
     let shown: Shown | null = null
     let stopQuery = () => {}
-    const insides = new Map<string, Inside | null>()
+    const insides = new Map<string, Map<string, Inside>>()
+    const begun = new Map<string, Promise<unknown>>()
+    const waiting = new Map<string, Promise<Backup[] | null>>()
 
     const keyOf = (instance: string, world: string) => `${instance}\n${world}`
     const rows = perTurn((instance: string) => findRows(api, instance))
@@ -127,97 +122,78 @@ const content: StrategyHooks = {
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
       return !!(game?.playing?.value || game?.loading?.value)
     }
-    const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? strings.playing : null)
+    const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? words.playing : null)
     const isAt = ({ path }: World) => running?.id === id && running?.world === path
 
     const refresh = () => {
       lines.refresh()
       goneLine.refresh()
     }
-    const lookInside = async (instance: string, unsure: Backup[]): Promise<(backup: Backup) => Inside | null> => {
-      const keyOf = ({ file, bytes }: Backup) => `${instance}\n${file}\n${bytes}`
-      const unknown = unsure.filter((backup) => !insides.has(keyOf(backup)))
-      looking++
-      try {
-        const found = unknown.length ? await work.inside(instance, unknown.map(({ file }) => file)) : {}
-        for (const backup of unknown) insides.set(keyOf(backup), found[backup.file] ?? null)
-      } catch (e) {
-        report.lastError = reasonOf(e)
-      } finally {
-        looking--
-      }
-      return (backup) => insides.get(keyOf(backup)) ?? null
-    }
-    const sortOut = async (instance: string) => {
-      const all = files
-      const known = api.contentQuery<AppWorld[]>(['worlds', instance])
-      if (!all || !known) return
-      const isCurrent = () => instance === id && all === files
-      const names = all.map(({ file }) => file)
-      const share = (place: (backup: Backup) => [owners: string[], doubt?: () => string]) => {
-        const shares = new Map<string, Backup[]>()
-        for (const backup of all) {
-          const [owners, doubt] = place(backup)
-          for (const owner of owners) shares.set(owner, [...(shares.get(owner) ?? []), { ...backup, doubt }])
-        }
-        backups = shares
-      }
-      const foldersOf = (worlds: AppWorld[]) => worlds.flatMap(({ path }) => path ?? [])
-      const clear = ownersOf(names, foldersOf(known))
-      const isClear = ({ file }: Backup) => clear.get(file)?.length === 1
-      const shareClear = () => share((backup) => [isClear(backup) ? (clear.get(backup.file) ?? []) : []])
-      if (!backups || all.every(isClear)) shareClear()
-      if (all.every(isClear)) return
-      const [worlds, there] = await Promise.all([work.readWorlds(instance), work.folders(instance).catch(() => [])]).catch(() => [])
-      if (!isCurrent()) return
-      if (!worlds || !there) return shareClear()
-      const folders = foldersOf(worlds)
-      const owners = ownersOf(names, folders)
-      const lost = there.filter((folder) => !folders.includes(folder))
-      const ownersLost = ownersOf(names, lost)
-      const inside = await lookInside(instance, all.filter(({ file }) => owners.get(file)?.length !== 1))
-      if (!isCurrent()) return
-      share((backup) => {
-        const { file } = backup
-        const fitting = owners.get(file) ?? []
-        if (fitting.length === 1) return [fitting]
-        const content = inside(backup)
-        const own = content && folderNamed(content.folder, folders)
-        if (own) return [[own]]
-        if (fitting.length) return [fitting, () => strings.fits({ worlds: listed(fitting) })]
-        if (content ? folderNamed(content.folder, lost) : ownersLost.get(file)?.length) return [[GONE.path], () => strings.unreadableWorld]
-        const isPerhapsHere = content ? worlds.some(({ name }) => name === content.name) : isCut(file) || !readBackupName(file)
-        return [[GONE.path], isPerhapsHere ? () => strings.perhapsHere : undefined]
-      })
-    }
-    const read = async () => {
-      const instance = id
-      if (!instance) return
-      readAt = Date.now()
-      try {
-        const found = await work.files(instance)
-        if (instance !== id) return
-        files = found
-          .map(({ name: file, size, modified }) => ({ file, bytes: size ?? 0, ...(readBackupName(file) ?? { world: file, at: modified * 1000 }) }))
-          .sort((a, b) => b.at - a.at || b.file.localeCompare(a.file))
-        unread = false
-        await sortOut(instance)
-      } catch (e) {
-        report.lastError = reasonOf(e)
-        unread = true
-        api.loadFailed('backups', new Error(reasonOf(e)))
-      }
-      if (instance !== id) return
+    const redraw = () => {
       refresh()
       shown?.draw()
     }
-    const readSoon = () => {
-      if (isReadDue) return
-      isReadDue = true
-      api.after(Math.max(0, readAt + FRESH_MS - Date.now()), () => {
-        isReadDue = false
-        void read()
+    const sortOut = () => {
+      const worlds = id && work.worlds(id)
+      if (!files || !worlds) return
+      const here = pathsOf(worlds)
+      const lost = folders.filter((folder) => !here.includes(folder))
+      const names = files.map(({ file }) => file)
+      const owners = ownersOf(names, here)
+      const ownersLost = ownersOf(names, lost)
+      const place = ({ file, world, inside }: Backup): [paths: string[], doubt?: () => string] => {
+        const fits = (all: string[], byName: Map<string, string[]>) => (inside?.folder ? [folderNamed(inside.folder, all) ?? []].flat() : (byName.get(file) ?? []))
+        const fitting = fits(here, owners)
+        const isSure = fitting.length === 1 && fitting[0] === (inside?.folder || world)
+        if (fitting.length) return [fitting, isSure ? undefined : () => strings.fits({ worlds: listed(fitting) })]
+        if (fits(lost, ownersLost).length) return [[GONE.path], () => strings.unreadableWorld]
+        const isPerhapsHere = inside?.name ? worlds.some(({ name }) => name === inside.name) : isCut(file) || world === file
+        return [[GONE.path], isPerhapsHere ? () => strings.perhapsHere : undefined]
+      }
+      const placed = files.flatMap((backup) => {
+        const [paths, doubt] = place(backup)
+        return paths.map((path) => ({ path, backup: { ...backup, doubt } }))
       })
+      backups = new Map([...groups(placed, ({ path }) => path)].map(([path, all]) => [path, all.map(({ backup }) => backup)]))
+    }
+    const readNow = async (instance: string): Promise<Backup[] | null> => {
+      try {
+        const known = insides.get(instance)
+        const told = await work.list(instance, [...(known?.keys() ?? [])])
+        const kept = new Map<string, Inside>()
+        const found = told.files
+          .map(({ file, size, at, inside: read }) => {
+            const key = `${file}\n${size}\n${at}`
+            const inside = read ?? known?.get(key)
+            if (inside) kept.set(key, inside)
+            return { file, bytes: size, inside, ...(readBackupName(file) ?? { world: file, at }) }
+          })
+          .sort((a, b) => b.at - a.at || b.file.localeCompare(a.file))
+        insides.set(instance, kept)
+        if (instance !== id) return found
+        files = found
+        folders = told.folders
+        unread = false
+        sortOut()
+        return found
+      } catch (e) {
+        report.lastError = reasonOf(e)
+        if (instance === id) {
+          unread = true
+          api.loadFailed('backups', new Error(reasonOf(e)))
+        }
+        return null
+      }
+    }
+    const read = (instance: string): Promise<Backup[] | null> => {
+      const next = waiting.get(instance) ?? Promise.resolve(begun.get(instance)).then(() => {
+        waiting.delete(instance)
+        const reading = readNow(instance)
+        begun.set(instance, reading)
+        return reading
+      })
+      waiting.set(instance, next)
+      return next
     }
 
     const say = (text: string) => {
@@ -225,7 +201,8 @@ const content: StrategyHooks = {
       shown?.say()
     }
     const ensureClosed = async (instance: string) => {
-      if (await work.isRunning(instance)) throw new Trouble(strings.playing)
+      const reason = await whyNotNow(api, instance)
+      if (reason) throw new Trouble(reason)
     }
     const run = async (task: Running, act: () => Promise<string>): Promise<void> => {
       if (running) return
@@ -233,20 +210,18 @@ const content: StrategyHooks = {
       const isShown = () => shown?.world.path === task.world && id === task.id
       troubles.delete(key)
       running = task
-      refresh()
-      shown?.draw()
+      redraw()
       let done = ''
       try {
         done = await act()
       } catch (e) {
         report.lastError = reasonOf(e)
         troubles.set(key, inWords(e))
+        if (id === task.id) await read(task.id)
       }
       running = null
-      await read()
-      refresh()
+      redraw()
       if (isShown()) {
-        shown?.draw()
         if (done) shown?.done(done)
       } else if (troubles.has(key) && id === task.id && !document.querySelector('[data-modal-root]')) {
         const world = task.world ? rows(task.id).find((row) => row.world.path === task.world)?.world : GONE
@@ -256,10 +231,14 @@ const content: StrategyHooks = {
 
     const backUp = (instance: string, world: World) =>
       run({ id: instance, world: world.path, does: 'backup', text: strings.checkingSpace }, async () => {
+        const before = files ?? (await read(instance))
+        if (!before) throw new Trouble(strings.unread)
         await work.ensureSpace(instance, world.path)
         await ensureClosed(instance)
         say(strings.copying({ world: nameOf(world) }))
-        await work.backUp(instance, world.path)
+        const size = await work.backUp(instance, world.path)
+        const after = await read(instance)
+        if (!after?.some(({ file, bytes }) => bytes === size && !before.some((one) => one.file === file))) throw new Error('the backup is not in the folder "backups"')
         return strings.made
       })
     const showProgress = ({ done = 0, all = 0 }: Told) => {
@@ -268,14 +247,12 @@ const content: StrategyHooks = {
     }
     const follow = async (restoring: Restoring, isResumed = false): Promise<string> => {
       const told = await work.restored(restoring, showProgress)
-      const isUnknown = !told && isResumed && !(await work.hasRest(restoring))
-      if (!told?.over) await work.sweep(restoring)
       api.store(RESTORING, null)
-      if (isUnknown) return ''
-      if (!told) throw new Trouble(strings.stopped)
-      const folder = told.world
-      if (!folder) throw troubleIn(told)
-      const world = await work.giveName(restoring.id, folder, restoring.at).catch(() => folder)
+      if (isResumed && told?.rest === false) return ''
+      if (told?.trouble) throw troubleIn(told)
+      if (!told?.world) throw new Trouble(strings.stopped)
+      const { world: folder, name } = told
+      const world = name ? await work.giveName(restoring.id, folder, name, restoring.at).catch(() => name) : folder
       for (const key of [['worlds', restoring.id], ['worlds', 'recent']]) api.refreshQuery(key)
       return strings.back({ world })
     }
@@ -329,6 +306,7 @@ const content: StrategyHooks = {
         void run({ id: instance, world: world.path, does: 'delete', text: '' }, async () => {
           await ensureClosed(instance)
           await work.remove(instance, file)
+          await read(instance)
           return strings.removed
         })
       }
@@ -371,12 +349,12 @@ const content: StrategyHooks = {
         const all = backupsOf(world)
         const days = all.map(({ at }) => dayOf(at))
         const dayKeys = all.map(({ world: name }, i) => `${name}\n${days[i]}`)
-        const perDay = countOf(dayKeys)
+        const perDay = groups(dayKeys, (key) => key)
         const blank = (text: string, more: HTMLElement[] = []) => el(document, 'div', { class: 'modranth-backups-blank' }, [el(document, 'div', { text }), ...more])
         app.body.replaceChildren(
-          unread ? blank(strings.unread, [button(strings.again, () => void read(), 'small')])
-          : !backups || (looking && !all.length) ? blank(strings.looking)
-          : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(dayKeys[i] ?? '') === 1)))
+          unread ? blank(strings.unread, [button(strings.again, () => void read(instance).then(redraw), 'small')])
+          : !backups ? blank(strings.looking)
+          : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(dayKeys[i] ?? '')?.length === 1)))
           : blank(isGone ? strings.noneLeft : strings.none),
         )
         intro.hidden = !all.length
@@ -515,16 +493,17 @@ const content: StrategyHooks = {
       const query = ['worlds', next]
       lastWorlds = api.contentQuery<AppWorld[]>(query)
       stopQuery = api.onQueryChange(query, () => {
+        const before = pathsOf(lastWorlds)
         const worlds = api.contentQuery<AppWorld[]>(query)
         if (worlds === lastWorlds) return
-        if (lastWorlds) readSoon()
         lastWorlds = worlds
-        void sortOut(next).then(() => {
-          refresh()
-          shown?.draw()
-        })
+        const now = pathsOf(worlds)
+        const isOld = now.some((path) => !folders.includes(path)) || before.some((path) => !now.includes(path) && folders.includes(path))
+        if (files && isOld) return void read(next).then(redraw)
+        sortOut()
+        redraw()
       })
-      void read()
+      void read(next).then(redraw)
     }
     api.onRoute(arrive)
     arrive()

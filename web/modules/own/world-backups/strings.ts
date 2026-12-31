@@ -35,7 +35,6 @@ export const strings = defineTexts('world-backups', {
   comesBack: 'A backup comes back as a new world.',
   staysAsItIs: 'A backup comes back as a new world. {world} stays as it is.',
   fullCopy: 'A backup is a full copy of the world, in the folder "backups" of this instance.',
-  playing: 'The game is running. Close it first.',
   otherWork: 'Another world is being copied. Wait until that is done.',
   checkingSpace: 'Checking the free space...',
   copying: 'Backing up {world}. This can take minutes for a big world.',
@@ -61,7 +60,6 @@ export const strings = defineTexts('world-backups', {
   failed: 'That did not work: {why}. No world was changed.',
 })
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const size = (unit: string, digits: number) => perLocale((locale) => new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: digits }))
 const megabytes = size('megabyte', 0)
 const smallMegabytes = size('megabyte', 1)
@@ -89,8 +87,9 @@ export const shortDateOf = (at: number): string => (isThisYear(at) ? shortThisYe
 export const agoOf = (at: number): string => daysAgo(new Date(at).toISOString())
 
 export function dayOf(at: number): string {
-  const midnight = new Date().setHours(0, 0, 0, 0)
-  if (at < midnight - DAY_MS || at >= midnight + DAY_MS) return strings.onDay({ weekday: weekdays().format(at), date: dateOf(at) })
+  const now = new Date()
+  const midnight = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days).getTime()
+  if (at < midnight(-1) || at >= midnight(1)) return strings.onDay({ weekday: weekdays().format(at), date: dateOf(at) })
   const day = agoOf(at)
   return day.charAt(0).toLocaleUpperCase(forIntl()) + day.slice(1)
 }

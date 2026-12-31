@@ -67,7 +67,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:process|process_get_by_instance_id',
   'plugin:process|process_get_all',
 ])
-const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'whose', 'crash', 'mods', 'graphics', 'names']
+const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names']
 
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {

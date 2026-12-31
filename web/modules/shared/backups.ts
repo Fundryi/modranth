@@ -26,10 +26,14 @@ function split(name: string): [base: string, count: number] {
   return [base, count > HIGHEST_COUNT ? 0 : count]
 }
 
-function groups(folders: readonly string[], keyOf: (folder: string) => string): Map<string, string[]> {
-  const all = new Map<string, string[]>()
-  for (const folder of folders) all.set(keyOf(folder), [...(all.get(keyOf(folder)) ?? []), folder])
-  return all
+export function groups<T>(all: readonly T[], keyOf: (one: T) => string): Map<string, T[]> {
+  const found = new Map<string, T[]>()
+  for (const one of all) {
+    const group = found.get(keyOf(one))
+    if (group) group.push(one)
+    else found.set(keyOf(one), [one])
+  }
+  return found
 }
 
 export const isCut = (file: string): boolean => new TextEncoder().encode(file).length >= LONGEST_NAME - 3

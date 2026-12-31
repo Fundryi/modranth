@@ -11,8 +11,6 @@
     "plugin:worlds|get_instance_worlds",
     "plugin:worlds|backup_world",
     "plugin:worlds|rename_world",
-    "plugin:files|file_list",
-    "plugin:files|file_read",
     "plugin:files|file_delete",
     "plugin:instance|instance_get_full_path",
     "plugin:process|process_get_by_instance_id"
@@ -21,7 +19,7 @@
     "space",
     "restore",
     "sweep",
-    "whose"
+    "backups"
   ],
   "strategies": [
     {
@@ -60,14 +58,16 @@
           "chunk": "commands"
         },
         {
-          "kind": "ipc",
-          "command": "plugin:worlds|rename_world",
-          "chunk": "commands"
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
         },
         {
           "kind": "ipc",
-          "command": "plugin:files|file_list",
-          "chunk": "files"
+          "command": "plugin:worlds|rename_world",
+          "chunk": "commands"
         },
         {
           "kind": "ipc",

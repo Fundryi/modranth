@@ -17,7 +17,6 @@ use crate::{graphics, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
-const ABOUT_WORLDS: [&str; 3] = ["space", RESTORE, "sweep"];
 const ABOUT_THE_PC: &str = "graphics";
 const RESTORE: &str = "restore";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -79,7 +78,7 @@ fn run(file: &Path) -> Option<()> {
     let question: Value = serde_json::from_slice(&question).unwrap_or_default();
     let instance = PathBuf::from(question["instance"].as_str().unwrap_or_default());
     let job = question["do"].as_str().unwrap_or_default().to_owned();
-    let is_about_worlds = ABOUT_WORLDS.contains(&job.as_str());
+    let stopped = question["stopped"].as_str().map(str::to_owned);
     let is_there = instance.is_absolute() && instance.is_dir();
     forget_old(place);
     let answer_file = file.with_extension(ANSWER_ENDING);
@@ -108,8 +107,12 @@ fn run(file: &Path) -> Option<()> {
             false
         }
     });
-    if is_there && is_about_worlds && (is_told || !place.exists()) {
-        worlds::sweep(&instance, Some(token));
+    let ended = stopped
+        .as_deref()
+        .or((job == RESTORE).then_some(token))
+        .filter(|_| is_there && (is_told || !place.exists()));
+    if ended.is_some() {
+        worlds::sweep(&instance, ended);
     }
     is_told.then_some(())
 }
@@ -123,16 +126,13 @@ fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) 
         ("space", Some(world), _) => told(worlds::space(instance, world, progress)),
         (RESTORE, _, Some(file)) => told(worlds::restore(instance, file, token, progress)),
         ("sweep", ..) => {
-            progress.wait_longer(true);
-            worlds::sweep(instance, word("stopped"));
-            Some(json!({}))
+            let stopped = word("stopped").filter(|word| is_job_token(word))?;
+            Some(worlds::ended(instance, stopped))
         }
-        ("whose", ..) => {
-            let files = question["files"]
-                .as_array()?
-                .iter()
-                .filter_map(Value::as_str);
-            Some(json!({"inside": worlds::whose(instance, files, progress)}))
+        ("backups", ..) => {
+            let known = question["known"].as_array()?;
+            let known: Vec<&str> = known.iter().filter_map(Value::as_str).collect();
+            told(worlds::list(instance, &known, progress))
         }
         ("crash", ..) => why_it_crashed(question),
         ("mods", ..) => {
