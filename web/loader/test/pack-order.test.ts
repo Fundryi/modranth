@@ -61,6 +61,7 @@ test('the shader of OptiFine', () => {
   const file = 'antialiasingLevel=0\nshaderPack=BSL.zip\nshadowMap=1.0\n'
   assert.equal(readShader(file, OPTIFINE), 'BSL.zip')
   assert.equal(readShader(file.replace('BSL.zip', 'OFF'), OPTIFINE), null)
+  assert.deepEqual([utf8('Café.zip'), 'Caf\xe9.zip'].map((name) => readShader(file.replace('BSL.zip', name), OPTIFINE)), ['Café.zip', 'Café.zip'])
   assert.throws(() => readShader(file.replace('BSL.zip', '(internal)'), OPTIFINE))
   assert.equal(writeShader(file, OPTIFINE, null), 'antialiasingLevel=0\nshaderPack=OFF\nshadowMap=1.0\n')
 })
@@ -72,6 +73,7 @@ test('the list of packs for another Minecraft keeps every other byte', () => {
   assert.equal(markForeign(file, new Map([['file/fits.zip', false]])), file)
   assert.equal(markForeign('incompatibleResourcePacks:["file/old.zip","file/fits.zip"]\nx:1', new Map([['file/fits.zip', false]])), 'incompatibleResourcePacks:["file/old.zip"]\nx:1')
   assert.equal(markForeign('incompatibleResourcePacks:[]\n', new Map([['a.zip', true]])), 'incompatibleResourcePacks:["a.zip"]\n')
+  assert.equal(markForeign('incompatibleResourcePacks:["file/caf\xe9.zip","file/fits.zip", "file/it\\u0027s.zip"]', new Map([['file/fits.zip', false]])), 'incompatibleResourcePacks:["file/caf\xe9.zip","file/it\\u0027s.zip"]')
   assert.throws(() => markForeign('incompatibleResourcePacks:[oops\n', new Map([['a.zip', true]])))
 })
 

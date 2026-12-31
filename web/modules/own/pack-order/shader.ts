@@ -1,5 +1,5 @@
 import type { Item } from '../../shared/content.ts'
-import { escapeRest } from './options.ts'
+import { decode, escapeRest } from './options.ts'
 
 export interface ShaderMod {
   file: string
@@ -46,7 +46,8 @@ function set(text: string, key: string, value: string): string {
   return `${text}${text && !/[\r\n]$/.test(text) ? newLine : ''}${key}=${written}${newLine}`
 }
 
-export function readShader(text: string, { switched }: ShaderMod): string | null {
+export function readShader(file: string, { switched }: ShaderMod): string | null {
+  const text = switched ? file : decode(file).text
   const name = find(text, PACK)?.value ?? ''
   if (!switched && name.trim() === INTERNAL) throw new Error('the shader is the one inside OptiFine')
   if (switched ? !name || name === INTERNAL || find(text, ON)?.value === 'false' : !name.trim() || name.trim() === NONE) return null

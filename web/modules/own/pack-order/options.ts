@@ -25,7 +25,7 @@ export const escapeRest = (text: string): string => text.replace(/[^\x20-\x7e]/g
 
 const isForeign = (text: string) => /[^\x20-\x7e]/.test(text)
 
-function decode(raw: string): { text: string; guessed: boolean } {
+export function decode(raw: string): { text: string; guessed: boolean } {
   const bytes = fromBinary(raw)
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), guessed: false }
@@ -50,6 +50,8 @@ export const readPackList = (file: string): PackList | null => readList(file, FI
 
 export const readForeign = (file: string): string[] => (readList(file, SECOND)?.entries ?? []).map(packName)
 
+const TEXTS = /"(?:[^"\\]|\\.)*"/g
+
 const written = (entries: string[]) => escapeRest(JSON.stringify(entries))
 
 export const writePackList = (file: string, { start, end }: PackList, entries: string[]): string => file.slice(0, start) + written(entries) + file.slice(end)
@@ -63,8 +65,10 @@ export function markForeign(file: string, wanted: ReadonlyMap<string, boolean>):
     if (!more.length || !first) return file
     return `${file.slice(0, first.end)}${/\r?\n/.exec(file)?.[0] ?? '\n'}${SECOND}:${written(more)}${file.slice(first.end)}`
   }
-  const isWrong = (entry: string) => wanted.get(entry) === false
-  if (!list.guessed && entries.some(isWrong)) return writePackList(file, list, [...entries.filter((entry) => !isWrong(entry)), ...more])
+  if (entries.some((entry) => wanted.get(entry) === false)) {
+    const others = (file.slice(list.start, list.end).match(TEXTS) ?? []).filter((_, i) => wanted.get(entries[i] ?? '') !== false)
+    return `${file.slice(0, list.start)}[${[...others, ...more.map((entry) => escapeRest(JSON.stringify(entry)))].join(',')}]${file.slice(list.end)}`
+  }
   if (!more.length) return file
   const at = file.lastIndexOf(']', list.end - 1)
   return `${file.slice(0, at)}${entries.length ? ',' : ''}${written(more).slice(1, -1)}${file.slice(at)}`
