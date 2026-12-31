@@ -17,7 +17,7 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once', 'quick-search']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startSays = {

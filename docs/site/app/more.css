@@ -199,6 +199,7 @@
 .mapp .m-part{padding:10px 24px;border-top:1px solid var(--s5);border-bottom:1px solid var(--s5);font-size:14px;line-height:20px;color:var(--t3)}
 .mapp .cap+.m-part{border-top:0}
 .mapp .m-intro{padding:16px 24px;border-bottom:1px solid var(--s5);line-height:24px}
+.mapp .m-lead{padding-block:10px;white-space:normal;line-height:21px}
 .mapp .m-bin{display:flex;align-items:center;height:32px;padding-inline:7px;border-radius:10px;color:var(--t3)}
 .mapp .m-bin em{max-width:0;overflow:hidden;opacity:0;transition:max-width .2s ease,padding .2s ease,opacity .2s ease}
 
