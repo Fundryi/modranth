@@ -10,6 +10,8 @@ export interface ModFile {
   loaders: string[]
   ids: string[]
   provides?: string[]
+  needs?: Record<string, string[]>
+  holds?: string[]
   complete: boolean
 }
 

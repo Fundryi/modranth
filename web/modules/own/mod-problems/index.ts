@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { addingNow, addProjects, changeMods, InstallFailed, NotNow } from '../../shared/add.ts'
-import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
+import { contentPage, loaderName, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
 import { hasModsOff, isSwitching } from '../../shared/crash-search.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { NoProgram } from '../../shared/jobs.ts'
@@ -12,7 +12,7 @@ import { allItems, atOdds, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { bestFirst, filesToAsk, findProblems, needsInside, shaderModFor, shortVersion, unmetNeeds, type InstalledItem, type Inside, type Problem, type Project } from './problems.ts'
+import { bestFirst, filesToAsk, findProblems, fitsRenderer, needsInside, ownLoaders, shaderModFor, shortVersion, unmetNeeds, type InstalledItem, type Inside, type Problem, type Project } from './problems.ts'
 import { strings } from './strings.ts'
 
 type Managed = { card?: { kind?: string } } | null | undefined
@@ -206,7 +206,7 @@ const content: StrategyHooks = {
           goOn()
         })
     }
-    const loadFitting = async (missing: string[], others: string[], { loader, gameVersion }: Target) => {
+    const loadFitting = async (missing: string[], others: string[], target: Target) => {
       const runsOn = seenTarget
       const ids = [...new Set([...missing, ...others])].sort()
       const versions = new Map<string, Version[] | null>(ids.map((id) => [id, null]))
@@ -214,7 +214,7 @@ const content: StrategyHooks = {
       try {
         const answers: Version[] = []
         for (let i = 0; i < ids.length; i += MAX_PROJECTS) {
-          const query = Object.entries({ project_ids: ids.slice(i, i + MAX_PROJECTS), loaders: loadersFor(loader), game_versions: [gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
+          const query = Object.entries({ project_ids: ids.slice(i, i + MAX_PROJECTS), loaders: ownLoaders(target), game_versions: [target.gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
           answers.push(...(await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)))
         }
         const fits = missing.filter((id) => answers.some((version) => version.project_id === id))
@@ -278,11 +278,12 @@ const content: StrategyHooks = {
       const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
       if (fresh.length) return void load(() => loadVersionNeeds(fresh))
       const needs = { ...known, items }
-      if (needsInside(needs, target)) lookInside(id, items)
-      if (isWaiting && !problems.length) return redraw()
+      const unmet = unmetNeeds(needs, target)
+      if (needsInside(needs, target, unmet)) lookInside(id, items)
+      if (isWaiting) return redraw()
       const ignored = new Set(readIgnored()[id])
-      const found = findProblems(needs, target, projects, (key) => ignored.has(key), inside)
-      const missing = [...unmetNeeds(needs, target)].flatMap(([project, { off }]) => (off || projects.has(project) ? [] : [project]))
+      const found = findProblems(needs, target, projects, (key) => ignored.has(key), inside, unmet)
+      const missing = [...unmet].flatMap(([project, { off }]) => (off || projects.has(project) ? [] : [project]))
       const others = found.flatMap(filesToAsk).filter((project) => !fitting.has(project))
       if (missing.length || others.length) return void load(() => loadFitting(missing, others, target))
       known = needs
@@ -293,7 +294,7 @@ const content: StrategyHooks = {
       repair = null
       show(
         found,
-        ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key), inside) : [],
+        ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key), inside, unmet) : [],
       )
     }
 
@@ -326,9 +327,7 @@ const content: StrategyHooks = {
       if (!current || isBusy()) return
       failed = ''
       focusNext = !all
-      changeMods(api, instance, () => current.setEnabled(items, on))
-        .catch((e: unknown) => refuse(idOf(problem), e))
-        .finally(() => box.refresh())
+      void load(() => changeMods(api, instance, () => current.setEnabled(items, on)).catch((e: unknown) => refuse(idOf(problem), e)))
     }
     const begin = (problem: Problem, width: number, work: (mine: Repair) => Promise<void>) => {
       if (isBusy()) return
@@ -427,13 +426,14 @@ const content: StrategyHooks = {
         if (twice) return [change(strings.turnItOff, () => turn(problem, [item], false))]
         const version = bestFirst(filesFor(item) ?? []).find((one) => !atOdds(known, one))
         const current = manager()
-        const loader = version && loadersFor(here().loader).find((name) => version.loaders.includes(name))
+        const loader = version && ownLoaders(here()).find((name) => version.loaders.includes(name))
         if (!loader || !current?.installVersion || item.locked || current.permissions?.(item).changeVersion === false) return []
         return [install(problem, strings.getFile({ loader: loaderName(loader) }), strings.getting, replace(item, version))]
       }
       if (problem.kind === 'shader') {
         const { off } = problem
-        if (off) return [change(strings.turnItOn, () => turn(problem, [off], true))]
+        const version = known.versions.get(off?.version?.id ?? '')
+        if (off) return version && fitsRenderer(known, version) ? [change(strings.turnItOn, () => turn(problem, [off], true))] : []
         const mod = shaderModFor(known, fitting)
         if (!mod) return []
         return [mod.version ? install(problem, strings.addMod({ mod: mod.name }), strings.adding, add(mod.version)) : button(strings.showMod({ mod: mod.name }), () => open(mod.id), 'small')]

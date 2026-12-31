@@ -33,6 +33,9 @@ interface AppEvents {
 export const TOOLBAR = '.min-h-\\[42px\\]'
 const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
+const MOST_PAUSES = 5
+const PAUSE_S = 10
+const LOOK_MS = 250
 const PACK_LOADERS: Record<string, string[]> = { resourcepack: ['minecraft'], shader: ['iris', 'optifine', 'canvas', 'vanilla'] }
 
 export const loadersOf = (type: string, loader: string): string[] => PACK_LOADERS[type] ?? loadersFor(loader, type)
@@ -109,12 +112,26 @@ export async function changeMods<T>(api: ReadyApi, instance: string, change: () 
   }
 }
 
-export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void }): Promise<string> {
+const errorOf = (e: unknown): Error => (e instanceof Error ? e : new Error((e as { message?: string } | null)?.message ?? String(e)))
+
+function pauseFor({ message: text }: Error): number {
+  if (!/too many requests/i.test(text)) return 0
+  const [minutes, seconds] = [/(\d+) minute/, /(\d+) second/].map((unit) => Number(unit.exec(text)?.[1] ?? 0))
+  return ((minutes ?? 0) * 60 + (seconds ?? 0) || PAUSE_S) * 1000 + 1000
+}
+
+export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void; waiting?(project: string): void }): Promise<string> {
   let reason = ''
+  let pauses = 0
   for (let job = jobs[0]; job; job = jobs[0]) {
-    for (let other = running.get(instance); other; other = running.get(instance)) for (const id of await other.done) added.add(id)
+    for (let other = running.get(instance); other; other = running.get(instance)) {
+      const installed = await other.done
+      if (hooks.stopped()) break
+      for (const id of installed) added.add(id)
+    }
     if (hooks.stopped()) break
     const { project } = job
+    let pause = 0
     const leave = added.has(project) ? null : takePlace(instance, project)
     if (leave) {
       let installed: string[] = []
@@ -124,11 +141,23 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
         hooks.changed(project, 'adding')
         installed = await install(api, instance, job)
         for (const id of installed) added.add(id)
+        pauses = 0
       } catch (e) {
-        hooks.changed(project, 'failed', e)
+        const error = errorOf(e)
+        pause = pauseFor(error)
+        if (pause && ++pauses > MOST_PAUSES) {
+          reason = words.tooMany
+          break
+        }
+        if (!pause) hooks.changed(project, 'failed', error)
       } finally {
         leave(installed)
       }
+    }
+    if (pause) {
+      hooks.waiting?.(project)
+      for (const until = Date.now() + pause; Date.now() < until && !hooks.stopped(); ) await new Promise<void>((resolve) => void api.after(LOOK_MS, resolve))
+      continue
     }
     jobs.shift()
     if (added.has(project)) hooks.changed(project, 'added')

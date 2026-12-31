@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findProblems, type InstalledItem, type Project } from '../../modules/own/mod-problems/problems.ts'
 import type { Version } from '../../modules/shared/content.ts'
+import type { ModFile } from '../../modules/shared/mod-files.ts'
 import type { Need } from '../../modules/shared/needs.ts'
 
 interface Mod {
@@ -16,9 +17,20 @@ interface Mod {
   games?: string[]
   date?: string
   needs?: Array<[type: string, project: string, version?: string]>
+  asks?: string[]
+  holds?: string[]
 }
 
 const library: Project = { id: 'lib', slug: 'cloud-library', title: 'Cloud Library (CL)' }
+
+const LIBRARY_ID = 'cloud_library'
+
+function contents(mod: Mod, i: number): [string, ModFile] {
+  const file = (mod.file ?? `file${i}.jar`).replace('.disabled', '')
+  const isLibrary = mod.project === 'lib' || /cloud.library/i.test(`${mod.file} ${mod.name}`)
+  const asks = mod.asks ?? (mod.needs ?? []).flatMap(([type, project]) => (type === 'required' ? [project === 'lib' ? LIBRARY_ID : project] : []))
+  return [file, { file, enabled: !mod.off, size: 1, changed: 1, loaders: [], ids: [isLibrary ? LIBRARY_ID : (mod.project ?? `id${i}`)], needs: { Fabric: asks }, holds: mod.holds ?? [], complete: true }]
+}
 
 function find(mods: Mod[], { ignored = [] as string[], loader = 'fabric', project = library as Project | null } = {}) {
   const versions = new Map<string, Version>()
@@ -32,7 +44,7 @@ function find(mods: Mod[], { ignored = [] as string[], loader = 'fabric', projec
     needs.set(id, (mod.needs ?? []).map(([kind, target, version]) => ({ type: kind, project: target, version: version ?? null })))
     return { ...item, project: { id: mod.project, title: mod.project }, version: { id, version_number: id } }
   })
-  const found = findProblems({ items, versions, needs, has: (item, wanted) => item.project?.id === wanted || (item.project?.id === 'fork' && wanted === 'lib') }, { loader, gameVersion: '26.4' }, new Map([['lib', project]]), (key) => ignored.includes(key))
+  const found = findProblems({ items, versions, needs, has: (item, wanted) => item.project?.id === wanted || (item.project?.id === 'fork' && wanted === 'lib') }, { loader, gameVersion: '26.4' }, new Map([['lib', project]]), (key) => ignored.includes(key), new Map(mods.map(contents)))
   return found.map((problem) => {
     if (problem.kind === 'missing') return `${problem.by.map((item) => item.project?.id).join('+')} misses ${problem.project.id}`
     if (problem.kind === 'off') return `${problem.by.map((item) => item.project?.id).join('+')} needs ${problem.item.id}`
@@ -65,6 +77,8 @@ test('nothing is missing when it is there in another form, or when it is not cer
   assert.deepEqual(find([{ ...needsLibrary, needs: [['optional', 'lib']] }]), [])
   assert.deepEqual(find([{ ...needsLibrary, loaders: ['neoforge'] }]), [])
   assert.deepEqual(find([needsLibrary], { project: null }), [])
+  assert.deepEqual(find([{ ...needsLibrary, asks: [] }]), [])
+  assert.deepEqual(find([{ ...needsLibrary, holds: ['cloud-library-1.2.jar'] }]), [])
 })
 
 test('another mod from outside does not hide a missing one', () => {

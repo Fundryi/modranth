@@ -5,7 +5,7 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, InstallFailed, kindsOf, type Job } from '../../shared/add.ts'
 import { iconUrl } from '../../shared/cdn.ts'
 import { contentPage, loaderName, type Target, type Version } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { tool } from '../../shared/places.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
@@ -99,7 +99,7 @@ const content: StrategyHooks = {
         if (now?.content_locked || now?.quarantined) return strings.locked
         if (now?.install_stage !== 'installed' || manager.busy?.value) return strings.installing
         if (own?.playing?.value || own?.loading?.value) return strings.playing
-        return isSearching(here.id) ? words.searching : ''
+        return whyHeld(here.id)
       }
       const stateOf = ({ key, project }: Entry) => (present.has(key) || (project && added.has(project)) ? 'added' : (states.get(project ?? '') ?? (project && addingNow(here.id)?.project === project ? 'adding' : undefined)))
       const needsLoader = ({ type }: Entry) => !kindsOf(manager).includes(type)
@@ -232,6 +232,7 @@ const content: StrategyHooks = {
         if (!from) return
         fits = null
         offline = false
+        refused = ''
         missing = []
         rows = []
         for (const [project, state] of states) if (state === 'failed') states.delete(project)

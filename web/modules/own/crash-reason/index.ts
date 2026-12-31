@@ -408,7 +408,11 @@ const content: StrategyHooks = {
         const version = (await loadVersions(api, [next])).get(next)
         if (!version || run !== mine || page.manager() !== manager || isBusy()) return null
         const { applyUpdates } = manager
-        await changeMods(api, mine.id, () => applyUpdates([{ id: item.id, projectId: project.id, version }]), project.id)
+        const update = () => {
+          if (!navigator.onLine) throw new NotNow(words.offline)
+          return applyUpdates([{ id: item.id, projectId: project.id, version }])
+        }
+        await changeMods(api, mine.id, update, project.id)
         const isThere = await comesTrue(mine, manager, (items) => items.some((one) => one.project?.id === project.id && one.version?.id === next), UPDATE_LIMIT_MS)
         return isThere ? strings.updated({ mod, version: version.version_number }) : null
       }

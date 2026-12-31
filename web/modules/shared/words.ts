@@ -10,5 +10,8 @@ export const words = defineTexts('common', {
   searching: '“Find a crash” is still searching in this instance. End it first.',
   playing: 'The game is running. Close it first.',
   changing: 'This instance is being changed right now. Try again when that is done.',
+  offline: 'There is no internet connection right now. Try again when it is back.',
+  tooMany: 'Modrinth asks for a pause. Try again in a few minutes.',
+  unfinished: 'The app has not finished installing or updating this instance. Its downloads show how it stands.',
   unclear: 'It is not clear if the game is running, so nothing was changed.',
 })

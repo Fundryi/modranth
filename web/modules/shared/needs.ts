@@ -24,7 +24,7 @@ const STANDS_FOR: Record<string, string[]> = {
   [QUILT_FABRIC_API]: [FABRIC_API],
   Aqlf1Shp: [FABRIC_API],
   [QUILT_KOTLIN]: [FABRIC_KOTLIN],
-  sk9rgfiA: ['AANobbMI'],
+  sk9rgfiA: ['AANobbMI', '4ZqxOvjD'],
 }
 
 export const standsFor = (one: string, project: string): boolean => one === project || !!STANDS_FOR[one]?.includes(project)

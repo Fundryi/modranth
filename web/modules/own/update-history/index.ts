@@ -174,6 +174,7 @@ const content: StrategyHooks = {
       open.say([strings.running])
       open.draw()
       changeMods(api, mine.id, () => {
+        if (!navigator.onLine) throw new NotNow(words.offline)
         goingBack = true
         const sent = manager.applyUpdates(selections)
         goingBack = false

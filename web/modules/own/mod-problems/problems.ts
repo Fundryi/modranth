@@ -1,13 +1,13 @@
 import { compareVersions } from '../../../loader/src/facts.ts'
-import { loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
+import { loaderName, loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
 import type { ModFile } from '../../shared/mod-files.ts'
-import { atOdds, type Needs } from '../../shared/needs.ts'
+import { atOdds, LOADER_APIS, standsFor, type Needs } from '../../shared/needs.ts'
 
 export type InstalledItem = Item & { hash?: string; embedded_metadata?: { name?: string | null; version?: string | null } | null }
 
 export interface Project {
   id: string
-  slug: string
+  slug?: string
   title: string
 }
 
@@ -35,7 +35,10 @@ export interface ShaderMod {
 const NEEDS_MODS = ['mod', 'datapack', 'resourcepack']
 const CAN_BE_NEEDED = ['mod', 'datapack']
 const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft', 'mod']
+const LIBRARY_WORDS = ['api', 'lib', 'libs', 'library']
+const LOADER_API_IDS = /^(?:(?:quilted_|forgified_)?fabric[-_]api|fabric|fabric-[a-z-]+-v\d+)$/
 const SHORTEST_NAME = 4
+const ALIKE = 2 / 3
 const MOD_LOADERS = ['fabric', 'forge', 'neoforge', 'quilt']
 const TWINS_AT = '1.20.1'
 const TWINS: Record<string, string> = { forge: 'neoforge', neoforge: 'forge' }
@@ -44,6 +47,7 @@ const FOR_ALL = ['universal', 'multiloader', 'multi', 'merged', 'all']
 const NO_REAL_ID = /\$|example_?mod|modid|template/i
 const BRIDGES = ['u58R1TMW', 'FYpiwiBR', 't87XZEqv', 'JpHZ1Cyv', 'qk003sEW', '7tzK2wwM']
 const BRIDGE_NAMES = /connector|sinytra|kilt/
+const OPTIFINE = /opti-?fine|optifabric/
 const SHADER_LOADERS = ['iris', 'optifine', 'canvas']
 const SHADER_MOD_NAMES = /iris|oculus|opti-?fine|optifabric|canvas|vulkan|vulcade|sulkan|angelica|shader/
 const SHADER_MODS = [
@@ -51,7 +55,6 @@ const SHADER_MODS = [
   { id: 'GchcoXML', name: 'Oculus' },
   { id: 'XN5jnYB4', name: 'Angelica' },
 ]
-const CHANNELS = ['release', 'beta', 'alpha']
 const RENDERERS = ['AANobbMI', 'sk9rgfiA', '4ZqxOvjD']
 const RENDERER_NAMES = /sodium|embeddium|rubidium/
 
@@ -65,30 +68,37 @@ function namesOf(item: InstalledItem): string[] {
   return [plain(item.embedded_metadata?.name ?? ''), name.join('')].filter((entry) => entry.length >= SHORTEST_NAME)
 }
 
-function mayBe(outside: InstalledItem[], project: { title: string; slug?: string }): boolean {
-  const wanted = [plain(project.title), plain(project.slug ?? '')].filter(Boolean)
-  return outside.some((item) => namesOf(item).some((name) => wanted.some((want) => name.includes(want) || want.includes(name))))
+const coreOf = (name: string) =>
+  name.replace(/\([^)]*\)/g, '').toLowerCase().replace(/['’]s\b/g, '').split(/[^\p{L}\p{N}]+/u).filter((part) => ![...LOADER_WORDS, ...LIBRARY_WORDS].includes(part) && !/^v\d+$/.test(part)).join('')
+
+function isAlike(a: string, b: string): boolean {
+  const [short, long] = a.length < b.length ? [a, b] : [b, a]
+  return a !== '' && (a === b || (short.length >= SHORTEST_NAME && short.length >= long.length * ALIKE && long.includes(short)))
 }
+
+const isCalled = (id: string, project: Project): boolean =>
+  (LOADER_APIS.includes(project.id) && LOADER_API_IDS.test(id)) || [project.title, project.slug ?? ''].some((name) => isAlike(plain(id), plain(name)) || isAlike(coreOf(id), coreOf(name)))
 
 const versionOf = (needs: Needs, item: Item): Version | undefined => needs.versions.get(item.version?.id ?? '')
 const needsOf = (needs: Needs, item: Item) => needs.needs.get(item.version?.id ?? '') ?? []
 
-const runs = (needs: Needs, item: Item, target: Target) => loadersFor(target.loader, item.project_type).some((loader) => versionOf(needs, item)?.loaders.includes(loader))
+export const ownLoaders = ({ loader, gameVersion }: Target, type = 'mod'): string[] => [...loadersFor(loader, type), ...(type !== 'datapack' && gameVersion === TWINS_AT && TWINS[loader] ? [TWINS[loader]] : [])]
+const runs = (needs: Needs, item: Item, target: Target) => ownLoaders(target, item.project_type).some((loader) => versionOf(needs, item)?.loaders.includes(loader))
 const activeMods = (needs: Needs, target: Target) => needs.items.filter((item) => item.enabled && item.project && item.project_type === 'mod' && runs(needs, item, target))
 
-export function unmetNeeds(needs: Needs, target: Target, ignored: (key: string) => boolean = () => false): Map<string, Unmet> {
+export function unmetNeeds(needs: Needs, target: Target): Map<string, Unmet> {
   const mods = activeMods(needs, target)
   const enabled = needs.items.filter((item) => item.enabled)
-  const embedded = new Set(mods.flatMap((item) => needsOf(needs, item).flatMap((need) => (need.type === 'embedded' ? [need.project] : []))))
   const present = new Set<string>()
+  const embedded = mods.flatMap((item) => needsOf(needs, item).flatMap((need) => (need.type === 'embedded' ? [need.project] : [])))
   const found = new Map<string, Unmet>()
   for (const item of [...mods, ...enabled.filter((entry) => entry.project && entry.project_type !== 'mod' && NEEDS_MODS.includes(entry.project_type))]) {
     for (const { project, type } of needsOf(needs, item)) {
-      if (type !== 'required' || embedded.has(project) || present.has(project) || ignored(needKey(item, project))) continue
+      if (type !== 'required' || present.has(project)) continue
       const known = found.get(project)
       if (known) {
         if (!known.by.some((entry) => entry.project?.id === item.project?.id)) known.by.push(item)
-      } else if (enabled.some((entry) => needs.has(entry, project))) {
+      } else if (enabled.some((entry) => needs.has(entry, project)) || embedded.some((one) => standsFor(one, project))) {
         present.add(project)
       } else {
         const off = needs.items.filter((entry) => CAN_BE_NEEDED.includes(entry.project_type) && needs.has(entry, project) && runs(needs, entry, target))
@@ -104,17 +114,18 @@ const spelled = (item: InstalledItem) => [item.project?.title, item.project?.slu
 export type Inside = ReadonlyMap<string, ModFile>
 
 const NOTHING: Inside = new Map()
+const readIn = (inside: Inside, item: Item): ModFile | undefined => inside.get(item.file_name.replace(/\.disabled$/i, ''))
 const insideOf = (inside: Inside, item: Item): ModFile | undefined => {
-  const file = inside.get(item.file_name.replace(/\.disabled$/i, ''))
+  const file = readIn(inside, item)
   return file?.complete ? file : undefined
 }
 
-const ownLoaders = ({ loader, gameVersion }: Target): string[] => [...loadersFor(loader), ...(gameVersion === TWINS_AT ? [TWINS[loader] ?? loader] : [])]
 const wordsOf = (item: Item) => `${item.file_name} ${item.version?.version_number ?? ''}`.toLowerCase().split(/[^a-z]+/)
 
+const isReadAsForge = ({ loader, gameVersion }: Target): boolean => loader === 'neoforge' && gameVersion !== NEOFORGE_NAMES_ITSELF && compareVersions(gameVersion, NEOFORGE_NAMES_ITSELF) <= 0
+
 function runsInside({ loaders }: ModFile, target: Target): boolean {
-  const isOlder = target.loader === 'neoforge' && target.gameVersion !== NEOFORGE_NAMES_ITSELF && compareVersions(target.gameVersion, NEOFORGE_NAMES_ITSELF) <= 0
-  const own = [...ownLoaders(target), ...(isOlder ? ['forge'] : [])]
+  const own = [...ownLoaders(target), ...(isReadAsForge(target) ? ['forge'] : [])]
   return !loaders.length || loaders.some((name) => own.includes(name.toLowerCase()))
 }
 
@@ -139,9 +150,30 @@ function madeFor(needs: Needs, item: Item, target: Target, inside: Inside): stri
 const runningMods = (needs: Needs): InstalledItem[] => needs.items.filter((item) => item.enabled && item.project_type === 'mod')
 const isBridged = (mods: InstalledItem[]) => mods.some((item) => BRIDGES.includes(item.project?.id ?? '') || (!item.project && BRIDGE_NAMES.test(spelled(item))))
 
-export function needsInside(needs: Needs, target: Target): boolean {
+export function needsInside(needs: Needs, target: Target, unmet: ReadonlyMap<string, Unmet>): boolean {
   const mods = runningMods(needs)
-  return MOD_LOADERS.includes(target.loader) && !isBridged(mods) && mods.some((item) => !item.project || isForOthers(versionOf(needs, item)?.loaders ?? [], target))
+  return MOD_LOADERS.includes(target.loader) && (unmet.size > 0 || (!isBridged(mods) && mods.some((item) => !item.project || isForOthers(versionOf(needs, item)?.loaders ?? [], target))))
+}
+
+function needsIn({ needs }: ModFile, target: Target): string[] {
+  if (target.loader === 'quilt') return needs?.Quilt ?? needs?.Fabric ?? []
+  return needs?.[isReadAsForge(target) ? 'Forge' : loaderName(target.loader)] ?? []
+}
+
+function surelyLacks(needs: Needs, target: Target, inside: Inside): (item: Item, project: Project, off: Item | null) => boolean {
+  const mods = runningMods(needs)
+  const files = mods.map((item) => readIn(inside, item))
+  if (mods.some(({ project }, i) => !files[i] || (!project && !files[i]?.complete))) return () => false
+  const idsOf = (file?: ModFile) => [...(file?.ids ?? []), ...(file?.provides ?? [])]
+  const ids = new Set(files.flatMap(idsOf))
+  const jars = files.flatMap((file) => file?.holds?.map(plain) ?? [])
+  const hasOptiFine = mods.some((item) => OPTIFINE.test(spelled(item)))
+  return (item, project, off) => {
+    if (item.project_type !== 'mod') return !hasOptiFine && !jars.some((jar) => jar.includes(coreOf(project.title))) && ![...ids].some((id) => isCalled(id, project))
+    const file = readIn(inside, item)
+    const offered = off ? idsOf(readIn(inside, off)) : []
+    return !!file && needsIn(file, target).some((id) => !ids.has(id) && !jars.some((jar) => jar.includes(plain(id))) && (offered.includes(id) || isCalled(id, project)))
+  }
 }
 
 function foreignMods(needs: Needs, target: Target, inside: Inside): Problem[] {
@@ -167,7 +199,8 @@ const isNamedLike = (one: InstalledItem, other: InstalledItem) => allNames(one).
 function clearVersions(needs: Needs, items: InstalledItem[], { gameVersion }: Target): string[] | null {
   const all = items.map((item) => {
     const version = versionOf(needs, item)
-    if (item.project && !version?.game_versions.includes(gameVersion)) return ''
+    const isForGame = version ? version.game_versions.includes(gameVersion) : !item.project && new Set(`${item.file_name} ${item.embedded_metadata?.version}`.match(/\d+(?:\.\d+)+/g)).has(gameVersion)
+    if (!isForGame) return ''
     return shortVersion(version?.version_number ?? item.embedded_metadata?.version ?? '', MOD_LOADERS, version?.game_versions ?? [gameVersion])
   })
   const isClear = all.every((one) => /^\d+(\.\d+)+$/.test(one)) && new Set(all.map((one) => one.split('.').length)).size === 1 && new Set(all).size === all.length
@@ -212,23 +245,22 @@ export const bestFirst = (versions: Version[]): Version[] => {
   return [...versions].sort((a, b) => (rank(a) < rank(b) ? 1 : rank(a) > rank(b) ? -1 : 0))
 }
 
-const comesWith = (versions: Version[], pin: string | null | undefined): Version[] =>
-  pin ? versions.filter(({ id }) => id === pin) : CHANNELS.flatMap((_, i) => versions.filter(({ version_type }) => CHANNELS.slice(0, i + 1).includes(version_type)).sort((a, b) => b.date_published.localeCompare(a.date_published))[0] ?? [])
+type Files = ReadonlyMap<string, Version[] | null>
 
-export function shaderModFor(needs: Needs, files: ReadonlyMap<string, Version[] | null>): ShaderMod | null | undefined {
-  const renderers = needs.items.filter((item) => item.project_type === 'mod' && (RENDERERS.includes(item.project?.id ?? '') || (!item.project && RENDERER_NAMES.test(spelled(item)))))
-  const joins = (version: Version) =>
-    !atOdds(needs, version) &&
-    (version.dependencies ?? []).every(({ project_id, version_id, dependency_type }) => {
-      if (dependency_type !== 'required') return true
-      if (!RENDERERS.includes(project_id ?? '')) return false
-      if (renderers.length) return renderers.every((item) => item.enabled && item.project?.id === project_id && (!version_id || version_id === item.version?.id))
-      const coming = comesWith(files.get(project_id ?? '') ?? [], version_id)
-      return coming.length > 0 && !coming.some((one) => atOdds(needs, one))
-    })
+const renderersIn = (needs: Needs) => needs.items.filter((item) => item.project_type === 'mod' && (RENDERERS.includes(item.project?.id ?? '') || (!item.project && RENDERER_NAMES.test(spelled(item)))))
+
+export function fitsRenderer(needs: Needs, version: Version, files: Files = new Map()): boolean {
+  const renderers = renderersIn(needs)
+  const required = (version.dependencies ?? []).filter(({ dependency_type }) => dependency_type === 'required')
+  const isThere = (pin: string) => renderers.every((item) => item.enabled && item.version?.id === pin)
+  const canCome = (pin: string) => RENDERERS.some((id) => files.get(id)?.some((one) => one.id === pin && !atOdds(needs, one)))
+  return required.length > 0 && !atOdds(needs, version) && required.every(({ version_id: pin }) => !!pin && (renderers.length ? isThere(pin) : canCome(pin)))
+}
+
+export function shaderModFor(needs: Needs, files: Files): ShaderMod | null | undefined {
   const there = SHADER_MODS.flatMap((mod) => {
     const [best, ...older] = bestFirst(files.get(mod.id) ?? [])
-    return best ? [{ ...mod, version: (atOdds(needs, best) ? [] : [best, ...(renderers.length ? older : [])]).find(joins) ?? null }] : []
+    return best ? [{ ...mod, version: [best, ...(renderersIn(needs).length ? older : [])].find((version) => fitsRenderer(needs, version, files)) ?? null }] : []
   })
   return there.find(({ version }) => version) ?? there[0] ?? (SHADER_MODS.every(({ id }) => files.get(id)) ? null : undefined)
 }
@@ -240,19 +272,16 @@ function newestFirst(needs: Needs, target: Target, items: Item[]): Item[] {
   return [...items].sort((a, b) => (rank(a) < rank(b) ? 1 : rank(a) > rank(b) ? -1 : 0))
 }
 
-export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap<string, Project | null>, ignored: (key: string) => boolean, inside: Inside = NOTHING): Problem[] {
+export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap<string, Project | null>, ignored: (key: string) => boolean, inside: Inside = NOTHING, unmet = unmetNeeds(needs, target)): Problem[] {
   const mods = activeMods(needs, target)
-  const outside = needs.items.filter((item) => item.enabled && !item.project && item.project_type === 'mod')
+  const lacks = surelyLacks(needs, target, inside)
   const problems: Problem[] = []
 
-  for (const [id, { by, off }] of unmetNeeds(needs, target, ignored)) {
+  for (const [id, { by: all, off }] of unmet) {
+    const project = off?.project ?? projects.get(id)
+    const by = project ? all.filter((item) => !ignored(needKey(item, id)) && lacks(item, project, off)) : []
     const keys = by.map((item) => needKey(item, id))
-    const project = projects.get(id)
-    if (off?.project) {
-      if (!mayBe(outside, off.project)) problems.push({ kind: 'off', keys, by, item: off })
-    } else if (project && !mayBe(outside, project)) {
-      problems.push({ kind: 'missing', keys, by, project })
-    }
+    if (project && by.length) problems.push(off ? { kind: 'off', keys, by, item: off } : { kind: 'missing', keys, by, project })
   }
 
   const copies = new Map<string, InstalledItem[]>()

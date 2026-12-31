@@ -62,7 +62,7 @@ const storedSearch = (instance: string): Search | null => {
   }
 }
 
-export const isSearching = (instance: string): boolean => isSwitching(instance) || storedSearch(instance) !== null
+export const isSearching = (instance: string): boolean => storedSearch(instance) !== null
 
 export function hasModsOff(instance: string, items: Listed[]): boolean {
   const search = storedSearch(instance)
