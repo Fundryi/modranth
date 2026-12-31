@@ -200,9 +200,12 @@ pub fn real_java(asked: &str) -> Option<String> {
                 .any(|java| name.eq_ignore_ascii_case(java))
         })
         && real.parent().is_some_and(|folder| {
-            JAVA_LIBRARIES
-                .iter()
-                .any(|library| folder.join(library).join("jvm.dll").is_file())
+            let of_the_kit = folder.with_file_name("jre").join("bin");
+            JAVA_LIBRARIES.iter().any(|library| {
+                [folder, &of_the_kit]
+                    .iter()
+                    .any(|place| place.join(library).join("jvm.dll").is_file())
+            })
         });
     let name = real.to_str()?;
     is_java.then(|| name.strip_prefix(r"\\?\").unwrap_or(name).to_owned())

@@ -343,6 +343,12 @@ cases! {
             graphics::real_java(&folder.display().to_string()),
             Some(program.clone())
         );
+        let kit = place.root.join("jdk1.8.0_442");
+        fs::create_dir_all(kit.join("bin")).unwrap();
+        fs::create_dir_all(kit.join(r"jre\bin\server")).unwrap();
+        fs::write(kit.join(r"jre\bin\server\jvm.dll"), "").unwrap();
+        fs::write(kit.join(r"bin\javaw.exe"), "").unwrap();
+        assert!(graphics::real_java(&kit.join(r"bin\javaw.exe").display().to_string()).is_some());
         fs::write(place.root.join("javaw.exe"), "").unwrap();
         let bare = place.root.join("javaw.exe").display().to_string();
         let around = folder.join(r"..\bin\javaw.exe").display().to_string();
