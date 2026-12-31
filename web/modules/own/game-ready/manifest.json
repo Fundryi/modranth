@@ -26,14 +26,6 @@
           "command": "plugin:instance|instance_run"
         },
         {
-          "kind": "ipc",
-          "command": "plugin:worlds|start_join_singleplayer_world"
-        },
-        {
-          "kind": "ipc",
-          "command": "plugin:worlds|start_join_server"
-        },
-        {
           "kind": "route",
           "path": "/instance/:id"
         },

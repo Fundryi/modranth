@@ -27,8 +27,8 @@ test('a second loading starts over, a world, a crash or a log that never rests e
   for (const line of ['Connecting to the update server', '[ModCrash] [14:26:51] [Render thread/INFO]: Connecting to play.example.org, 25565']) assert.deepEqual(start(...drawn, line).state(9000), { readyAt: 1000 }, line)
   for (const line of ['Connecting to play.example.org, 25565', 'Starting integrated minecraft server version 26.4.1', 'Cowardly refusing to send event net.example.Event to a broken mod state', 'Unreported exception thrown!', 'Reported exception thrown!', '---- Minecraft Crash Report ----']) assert.equal(start(...drawn, line).state(1000), 'over', line)
   const chatty = start(...drawn)
-  for (let at = 2000; at <= 32_000; at += 1000) chatty.hear('chatty mod', at)
-  assert.equal(chatty.state(32_000), 'over')
+  for (let at = 2000; at <= 36_000; at += 1000) chatty.hear('chatty mod', at)
+  assert.equal(chatty.state(36_000), 'over')
 })
 
 test('ModernFix and FancyMenu say themselves when the menu is there', () => {
@@ -41,7 +41,12 @@ test('ModernFix and FancyMenu say themselves when the menu is there', () => {
     log.hear(done, 21_000)
     log.hear('chatty mod', 23_500)
     assert.deepEqual(log.state(24_000), { readyAt: 21_000 })
-    assert.equal(start(begins, ...drawn).state(32_000), 'over')
+    const late = start(begins, ...drawn)
+    late.hear(done, 30_000)
+    assert.deepEqual(late.state(33_000), { readyAt: 30_000 })
+    for (const line of ['Reloading ResourceManager: vanilla', ...drawn]) late.hear(line, 32_000)
+    assert.equal(late.state(33_000), 'loading')
+    assert.equal(start(begins, ...drawn).state(35_000), 'over')
   }
 })
 

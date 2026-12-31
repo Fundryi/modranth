@@ -38,8 +38,10 @@ export function readLog(from: number): LogReader {
         lastPicture = at
         hasBlocks ||= picture === 'blocks'
         hasParticles ||= picture === 'particles'
-      } else if (line.startsWith('Reloading ResourceManager')) hasBlocks = hasParticles = false
-      else if (NO_MENU.test(line)) isOver = true
+      } else if (line.startsWith('Reloading ResourceManager')) {
+        hasBlocks = hasParticles = false
+        signAt = null
+      } else if (NO_MENU.test(line)) isOver = true
       else if (awaited?.test(line)) {
         awaited = null
         signAt = at
@@ -47,9 +49,9 @@ export function readLog(from: number): LogReader {
     },
     state(now) {
       const isDrawn = hasBlocks && hasParticles
-      if (isOver || now - from > LONGEST_MS || (isDrawn ? now - lastPicture > LAST_STEPS_MS : now - lastLine > SILENT_MS)) return 'over'
       const readyAt = signAt ?? lastLine
       const quiet = signAt === null ? Math.min(LONGEST_QUIET_MS, Math.max(QUIET_MS, (lastLine - from) / 8)) : QUIET_MS
+      if (isOver || now - from > LONGEST_MS || (isDrawn ? now - lastPicture > LAST_STEPS_MS + quiet : now - lastLine > SILENT_MS)) return 'over'
       return isDrawn && !awaited && now - readyAt >= quiet ? { readyAt } : 'loading'
     },
   }

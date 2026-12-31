@@ -12,7 +12,7 @@ interface Instance {
 }
 
 interface AppEvents {
-  on(type: 'process', handler: (event: { instance_id: string; event: string }) => void): () => void
+  on(type: 'process', handler: (event: { instance_id: string; uuid: string; event: string }) => void): () => void
   on(type: 'log', handler: (event: { instance_id: string; message?: string | null }) => void): () => void
 }
 
@@ -22,15 +22,14 @@ interface Popups {
 
 interface Start {
   id: string
+  uuid: string
   name: string
   log: LogReader
   at: number
   whole: number | null
-  isToMenu: boolean
 }
 
 const RUN = 'plugin:instance|instance_run'
-const GAME_STARTS = [RUN, 'plugin:worlds|start_join_singleplayer_world', 'plugin:worlds|start_join_server']
 const STARTS = 'starts'
 const HEADER = '.page-header-metadata'
 const ITEM = '[data-page-header-metadata-item]'
@@ -111,7 +110,7 @@ const content: StrategyHooks = {
 
     const tick = () => {
       const now = performance.now()
-      for (const { id, name, log, at, isToMenu } of starts.values()) {
+      for (const { id, uuid, name, log, at } of starts.values()) {
         const state = log.state(now)
         if (state === 'loading') continue
         forget(id)
@@ -122,17 +121,17 @@ const content: StrategyHooks = {
         report.ready++
         const seconds = (state.readyAt - at) / 1000
         keepStart(api, id, seconds)
-        if (isToMenu) tell(name, seconds)
+        if (toMenu.has(uuid)) tell(name, seconds)
       }
       show?.()
       stopTick = starts.size ? api.after(TICK_MS, tick) : null
     }
 
-    const begin = (id: string) => {
+    const begin = (id: string, uuid: string) => {
       const instance = api.contentQuery<Instance>(['instances', 'summary', id]) ?? api.contentQuery<Instance[]>(['instances', 'list'])?.find((one) => one.id === id)
       if (!instance || !canTell(instance.game_version)) return
       const at = performance.now()
-      starts.set(id, { id, name: instance.name, log: readLog(at), at, whole: expected(api.stored<Record<string, number[]>>(STARTS)?.[id] ?? []), isToMenu: toMenu.has(id) })
+      starts.set(id, { id, uuid, name: instance.name, log: readLog(at), at, whole: expected(api.stored<Record<string, number[]>>(STARTS)?.[id] ?? []) })
       report.starts++
       stopLog ??= events.on('log', hear)
       stopTick ??= api.after(TICK_MS, tick)
@@ -181,16 +180,15 @@ const content: StrategyHooks = {
       },
     })
 
-    for (const command of GAME_STARTS) {
-      api.afterCommand(command, (args) => {
-        const { instanceId, serverAddress } = args as { instanceId: string; serverAddress?: string | null }
-        if (command === RUN && !serverAddress) toMenu.add(instanceId)
-        else toMenu.delete(instanceId)
-      })
-    }
-    const stopProcess = events.on('process', ({ instance_id: id, event }) => {
-      if (event === 'launched') begin(id)
-      else if (event === 'finished') forget(id)
+    api.afterCommand(RUN, (args) => {
+      if (!(args as { serverAddress?: string | null }).serverAddress) return (answer) => toMenu.add((answer as { uuid: string }).uuid)
+    })
+    const stopProcess = events.on('process', ({ instance_id: id, uuid, event }) => {
+      if (event === 'finished') {
+        toMenu.delete(uuid)
+        if (starts.get(id)?.uuid === uuid) forget(id)
+      } else if (starts.has(id)) forget(id)
+      else begin(id, uuid)
     })
     api.onDispose(() => {
       stopProcess()
