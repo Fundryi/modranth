@@ -191,6 +191,7 @@ export interface ReadyApi extends StartApi {
   contentQuery<T>(key: readonly unknown[]): T | undefined
   refreshQuery(key: readonly unknown[]): void
   appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined
+  saveAppSetting(name: 'app_zoom', value: number): Promise<void>
   onDomChange(fn: () => void): () => void
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void

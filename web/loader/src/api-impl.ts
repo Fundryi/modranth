@@ -218,6 +218,7 @@ interface QueryClient {
   getQueryData<T>(key: readonly unknown[]): T | undefined
   getQueryState(key: readonly unknown[]): { status?: string } | undefined
   invalidateQueries?(filter: { queryKey: readonly unknown[] }): Promise<void>
+  getMutationCache?(): { build(client: QueryClient, options: Record<string, unknown>): { execute(variables?: unknown): Promise<unknown> } }
   getQueryCache(): { subscribe(fn: (event: { query?: { queryKey?: unknown } }) => void): () => void }
 }
 
@@ -492,6 +493,18 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     },
     appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined {
       return queryClient(services.vue)?.getQueryData<Partial<AppSettings>>(['app-settings'])?.[name]
+    },
+    async saveAppSetting(name: 'app_zoom', value: number): Promise<void> {
+      const client = queryClient(services.vue)
+      const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__?.invoke
+      if (!client?.getMutationCache || !invoke) throw new Error('settings of the app not reachable')
+      const mutationFn = async () => {
+        const settings = await invoke('plugin:settings|settings_get')
+        if (typeof settings !== 'object' || settings === null || !(name in settings)) throw new Error(`the app has no setting ${name}`)
+        await invoke('plugin:settings|settings_set', { settings: { ...settings, [name]: value } })
+      }
+      await client.getMutationCache().build(client, { mutationKey: ['app-settings', 'update'], scope: { id: 'app-settings' }, networkMode: 'always', mutationFn }).execute()
+      await client.invalidateQueries?.({ queryKey: ['app-settings'] })
     },
     onDomChange(fn: () => void): () => void {
       const stop = services.watch.onChange(fn)

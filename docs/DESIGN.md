@@ -194,6 +194,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
 | Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
+| Settings of the app | `appSetting` reads. `saveAppSetting` saves only the zoom, for `app-size`, in line behind the app's own changes, so that none gets lost. Never change the answer of `settings_get`: the app writes it back as a whole |
 | Links | `openExternal`, `https` only, in the system browser |
 | Storage | Own keys, through the API. `keep-settings` has a database of its own in the page, `modranth-settings`, for the files it keeps, because they can be too large for the keys; it removes them with the instance and as soon as the user has decided. `discover-memory` also reads the app's list of excluded filters, and never writes it |
 
