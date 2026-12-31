@@ -1,6 +1,8 @@
 const NAME = /^(_?)(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)_(.+)\.zip$/i
 const RESERVED = /^(.+)_(?: \(\d+\))?$/
 const COUNTED = /^(.*) \((\d*)\)$/
+const HIGHEST_COUNT = 2 ** 31 - 1
+const LONGEST_NAME = 255
 const REPLACED = /[/\n\r\t\0\f`?*\\<>|":.]/g
 
 export interface BackupName {
@@ -19,31 +21,38 @@ export function readBackupName(file: string): BackupName | null {
 }
 
 function split(name: string): [base: string, count: number] {
-  const [, base = name, count] = COUNTED.exec(name) ?? []
-  return [base, Number(count ?? 0)]
+  const [, base = name, digits] = COUNTED.exec(name) ?? []
+  const count = Number(digits ?? 0)
+  return [base, count > HIGHEST_COUNT ? 0 : count]
 }
 
-export function ownersOf(files: readonly string[], folders: readonly string[]): Map<string, string> {
-  const exact = new Map<string, string | null>()
-  const loose = new Map<string, string | null>()
-  for (const folder of folders) {
-    const key = split(folder.replace(REPLACED, '_')).join('\n')
-    exact.set(key, exact.has(key) ? null : folder)
-    loose.set(key.toLowerCase(), loose.has(key.toLowerCase()) ? null : folder)
-  }
+function groups(folders: readonly string[], keyOf: (folder: string) => string): Map<string, string[]> {
+  const all = new Map<string, string[]>()
+  for (const folder of folders) all.set(keyOf(folder), [...(all.get(keyOf(folder)) ?? []), folder])
+  return all
+}
+
+export const isCut = (file: string): boolean => new TextEncoder().encode(file).length >= LONGEST_NAME - 3
+
+export function ownersOf(files: readonly string[], folders: readonly string[]): Map<string, string[]> {
+  const keyOf = (folder: string) => split(folder.replace(REPLACED, '_')).join('\n')
+  const exact = groups(folders, keyOf)
+  const loose = groups(folders, (folder) => keyOf(folder).toLowerCase())
   const there = new Set(files)
-  const find = (file: string): string | null | undefined => {
+  const find = (file: string): string[] => {
     const world = readBackupName(file)?.world
-    if (!world) return null
+    if (!world) return []
     const [base, count] = file.startsWith('_') ? [world, 0] : split(world)
     const key = `${base}\n${count}`
-    const owner = exact.get(key) ?? loose.get(key.toLowerCase())
-    if (owner !== undefined || !count) return owner
+    const named = exact.get(key) ?? loose.get(key.toLowerCase()) ?? []
     const before = file.replace(/ \(\d+\)(?=\.\w+$)/, count > 1 ? ` (${count - 1})` : '')
-    return there.has(before) ? find(before) : undefined
+    return count && there.has(before) ? [...new Set([...named, ...find(before)])] : named
   }
-  return new Map(files.flatMap((file) => {
-    const owner = find(file)
-    return owner ? [[file, owner]] : []
-  }))
+  return new Map(files.map((file) => [file, find(file)]))
+}
+
+export function folderNamed(name: string, folders: readonly string[]): string | null {
+  if (folders.includes(name)) return name
+  const alike = folders.filter((folder) => folder.toLowerCase() === name.toLowerCase())
+  return alike.length === 1 ? (alike[0] ?? null) : null
 }

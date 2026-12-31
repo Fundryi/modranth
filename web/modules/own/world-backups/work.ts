@@ -1,5 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { follow, newToken, type Told as AnyTold } from '../../shared/jobs.ts'
+import { askProgram, follow, newToken, type Told as AnyTold } from '../../shared/jobs.ts'
 import { shortDateOf, sizeOf, strings } from './strings.ts'
 
 interface AppFile {
@@ -24,6 +24,11 @@ export interface Told extends AnyTold {
   free?: number
 }
 
+export interface Inside {
+  folder: string
+  name: string | null
+}
+
 export interface Restoring {
   id: string
   instance: string
@@ -33,12 +38,12 @@ export interface Restoring {
 }
 
 const BACKUPS = 'backups'
-const UNFINISHED = 'saves/.modranth-back-'
+const SAVES = 'saves'
+const UNFINISHED = `${SAVES}/.modranth-back-`
 const IN_USE = 'in-use'
 const LOOK_MS = 400
 const SILENT_LOOKS = 60
 const LOOKS_BEFORE_CHECK = 10
-const LOOKS_FOR_SPACE = 12
 const ZIP = /\.zip$/i
 const NOT_THERE = /os error [23]\b/
 const LOCKED = /already locked/
@@ -105,6 +110,13 @@ export function createWork(api: ReadyApi) {
         throw e
       }
     },
+    async folders(instanceId: string): Promise<string[]> {
+      return (await readList(instanceId, SAVES)).flatMap(({ type, name }) => (type === 'directory' ? [name] : []))
+    },
+    async inside(instanceId: string, files: string[]): Promise<Record<string, Inside>> {
+      const { inside } = await askProgram<AnyTold & { inside?: Record<string, Inside> }>(api, 'whose', await fullPath(instanceId), { files })
+      return inside ?? {}
+    },
     fullPath,
     newToken,
     readWorlds,
@@ -118,9 +130,10 @@ export function createWork(api: ReadyApi) {
     async ensureSpace(instanceId: string, world: string): Promise<void> {
       const token = newToken()
       start('space', await fullPath(instanceId), token, { world })
-      const told = await followJob(token, LOOKS_FOR_SPACE)
+      const told = await followJob(token, SILENT_LOOKS)
       if (!told) api.jobs?.end(token)
       if (told?.trouble === 'no-space') throw troubleIn(told)
+      if (typeof told?.free !== 'number') throw new Trouble(strings.spaceUnknown)
     },
     async backUp(instanceId: string, world: string): Promise<void> {
       const before = new Set((await this.files(instanceId)).map(({ name }) => name))
@@ -132,7 +145,7 @@ export function createWork(api: ReadyApi) {
     sweep: ({ instance, token: stopped }: Restoring) => {
       const token = newToken()
       api.jobs?.end(stopped)
-      start('sweep', instance, token)
+      start('sweep', instance, token, { stopped })
       return followJob(token, SILENT_LOOKS)
     },
     async giveName(instanceId: string, folder: string, at: number): Promise<string> {

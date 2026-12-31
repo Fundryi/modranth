@@ -1,11 +1,12 @@
 import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { likeButton } from '../../shared/add.ts'
-import { ownersOf, readBackupName } from '../../shared/backups.ts'
+import { folderNamed, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { agoOf, dayOf, percent, sizeOf, strings, timeOf } from './strings.ts'
-import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Restoring, type Told } from './work.ts'
+import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Inside, type Restoring, type Told } from './work.ts'
 
 interface World extends AppWorld {
   path: string
@@ -16,6 +17,7 @@ interface Backup {
   world: string
   at: number
   bytes: number
+  doubt?(): string
 }
 
 interface Row {
@@ -35,7 +37,7 @@ interface Menu extends KeyedPlace {
 interface Running {
   id: string
   world: string
-  isBackup: boolean
+  does: 'backup' | 'restore' | 'delete'
   text: string
 }
 
@@ -114,10 +116,12 @@ const content: StrategyHooks = {
     let running: Running | null = null
     let shown: Shown | null = null
     let stopQuery = () => {}
+    const insides = new Map<string, Inside | null>()
 
     const keyOf = (instance: string, world: string) => `${instance}\n${world}`
     const rows = perTurn((instance: string) => findRows(api, instance))
     const backupsOf = ({ path }: World): Backup[] => backups?.get(path) ?? []
+    const isUnclear = () => backupsOf(GONE).some(({ doubt }) => doubt)
     const isPlaying = () => {
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
       return !!(game?.playing?.value || game?.loading?.value)
@@ -129,28 +133,58 @@ const content: StrategyHooks = {
       lines.refresh()
       goneLine.refresh()
     }
+    const lookInside = async (instance: string, unsure: Backup[]): Promise<(backup: Backup) => Inside | null> => {
+      const keyOf = ({ file, bytes }: Backup) => `${instance}\n${file}\n${bytes}`
+      const unknown = unsure.filter((backup) => !insides.has(keyOf(backup)))
+      try {
+        const found = unknown.length ? await work.inside(instance, unknown.map(({ file }) => file)) : {}
+        for (const backup of unknown) insides.set(keyOf(backup), found[backup.file] ?? null)
+      } catch (e) {
+        report.lastError = reasonOf(e)
+      }
+      return (backup) => insides.get(keyOf(backup)) ?? null
+    }
     const sortOut = async (instance: string) => {
       const all = files
       const known = api.contentQuery<AppWorld[]>(['worlds', instance])
       if (!all || !known) return
-      const share = (worlds: AppWorld[]) => {
-        const owners = ownersOf(all.map(({ file }) => file), worlds.flatMap(({ path }) => path ?? []))
+      const isCurrent = () => instance === id && all === files
+      const names = all.map(({ file }) => file)
+      const share = (place: (backup: Backup) => [owners: string[], doubt?: () => string]) => {
         const shares = new Map<string, Backup[]>()
         for (const backup of all) {
-          const owner = owners.get(backup.file) ?? GONE.path
-          const share = shares.get(owner)
-          if (share) share.push(backup)
-          else shares.set(owner, [backup])
+          const [owners, doubt] = place(backup)
+          for (const owner of owners) shares.set(owner, [...(shares.get(owner) ?? []), { ...backup, doubt }])
         }
-        return shares
+        backups = shares
       }
-      let shares = share(known)
-      try {
-        if (shares.has(GONE.path)) shares = share(await work.readWorlds(instance))
-      } catch {
-        shares.delete(GONE.path)
-      }
-      if (instance === id && all === files) backups = shares
+      const foldersOf = (worlds: AppWorld[]) => worlds.flatMap(({ path }) => path ?? [])
+      const clear = ownersOf(names, foldersOf(known))
+      const isClear = ({ file }: Backup) => clear.get(file)?.length === 1
+      const shareClear = () => share((backup) => [isClear(backup) ? (clear.get(backup.file) ?? []) : []])
+      if (!backups || all.every(isClear)) shareClear()
+      if (all.every(isClear)) return
+      const [worlds, there] = await Promise.all([work.readWorlds(instance), work.folders(instance).catch(() => [])]).catch(() => [])
+      if (!isCurrent()) return
+      if (!worlds || !there) return shareClear()
+      const folders = foldersOf(worlds)
+      const owners = ownersOf(names, folders)
+      const lost = there.filter((folder) => !folders.includes(folder))
+      const ownersLost = ownersOf(names, lost)
+      const inside = await lookInside(instance, all.filter(({ file }) => owners.get(file)?.length !== 1))
+      if (!isCurrent()) return
+      share((backup) => {
+        const { file } = backup
+        const fitting = owners.get(file) ?? []
+        if (fitting.length === 1) return [fitting]
+        const content = inside(backup)
+        const own = content && folderNamed(content.folder, folders)
+        if (own) return [[own]]
+        if (fitting.length) return [fitting, () => strings.fits({ worlds: listed(fitting) })]
+        if (content ? folderNamed(content.folder, lost) : ownersLost.get(file)?.length) return [[GONE.path], () => strings.unreadableWorld]
+        const isPerhapsHere = content ? worlds.some(({ name }) => name === content.name) : isCut(file) || !readBackupName(file)
+        return [[GONE.path], isPerhapsHere ? () => strings.perhapsHere : undefined]
+      })
     }
     const read = async () => {
       const instance = id
@@ -186,6 +220,9 @@ const content: StrategyHooks = {
       if (running) running.text = text
       shown?.say()
     }
+    const ensureClosed = async (instance: string) => {
+      if (await work.isRunning(instance)) throw new Trouble(strings.playing)
+    }
     const run = async (task: Running, act: () => Promise<string>): Promise<void> => {
       if (running) return
       const key = keyOf(task.id, task.world)
@@ -214,9 +251,9 @@ const content: StrategyHooks = {
     }
 
     const backUp = (instance: string, world: World) =>
-      run({ id: instance, world: world.path, isBackup: true, text: strings.checkingSpace }, async () => {
+      run({ id: instance, world: world.path, does: 'backup', text: strings.checkingSpace }, async () => {
         await work.ensureSpace(instance, world.path)
-        if (await work.isRunning(instance)) throw new Trouble(strings.playing)
+        await ensureClosed(instance)
         say(strings.copying({ world: nameOf(world) }))
         await work.backUp(instance, world.path)
         return strings.made
@@ -239,7 +276,8 @@ const content: StrategyHooks = {
       return strings.back({ world })
     }
     const bringBack = (instance: string, world: World, { file, at }: Backup) =>
-      run({ id: instance, world: world.path, isBackup: false, text: strings.checking({ percent: percent(0) }) }, async () => {
+      run({ id: instance, world: world.path, does: 'restore', text: strings.checking({ percent: percent(0) }) }, async () => {
+        await ensureClosed(instance)
         const restoring = { id: instance, instance: await work.fullPath(instance), token: work.newToken(), world: world.path, at }
         api.store(RESTORING, restoring)
         work.startRestore(restoring, file)
@@ -256,7 +294,7 @@ const content: StrategyHooks = {
       const isGone = world === GONE
       const picture = rows(instance).find((row) => row.world.path === world.path)?.card.querySelector('img')?.src
       const app = openWindow(api, {
-        title: isGone ? strings.goneTitle : strings.title({ world: nameOf(world) }),
+        title: isGone ? (isUnclear() ? strings.othersTitle : strings.goneTitle) : strings.title({ world: nameOf(world) }),
         onClose() {
           shown = null
           stopWatching()
@@ -281,18 +319,14 @@ const content: StrategyHooks = {
         note.setAttribute('aria-busy', String(isAt(world)))
         note.classList.toggle('bad', !isAt(world) && trouble !== undefined)
       }
-      const remove = async ({ file }: Backup) => {
+      const remove = ({ file }: Backup) => {
         asking = null
-        troubles.delete(key)
-        try {
-          if (hindrance()) return draw()
+        result = ''
+        void run({ id: instance, world: world.path, does: 'delete', text: '' }, async () => {
+          await ensureClosed(instance)
           await work.remove(instance, file)
-          result = strings.removed
-        } catch (e) {
-          report.lastError = reasonOf(e)
-          troubles.set(key, inWords(e))
-        }
-        await read()
+          return strings.removed
+        })
       }
       const act = (found: HTMLButtonElement, name: string): HTMLButtonElement => {
         found.dataset.for = name
@@ -303,12 +337,13 @@ const content: StrategyHooks = {
         const date = isOnlyOne ? day : strings.withTime({ day, time: timeOf(backup.at) })
         const when = isGone ? strings.ofWorld({ world: backup.world, when: date }) : date
         const size = sizeOf(backup.bytes)
+        const doubt = backup.doubt ? [el(document, 'div', { class: 'modranth-backups-size', text: backup.doubt() })] : []
         const entry = (texts: HTMLElement[], buttons: HTMLElement[]) => el(document, 'li', { class: 'modranth-entry' }, [entryIcon(picture), el(document, 'div', { class: 'grow' }, texts), ...buttons])
-        const about = [el(document, 'div', { class: 'modranth-strong modranth-cut', text: isGone ? backup.world : date }), el(document, 'div', { class: 'modranth-backups-size', text: isGone ? strings.sized({ when: date, size }) : size })]
+        const about = [el(document, 'div', { class: 'modranth-strong modranth-cut', text: isGone ? backup.world : date }), el(document, 'div', { class: 'modranth-backups-size', text: isGone ? strings.sized({ when: date, size }) : size }), ...doubt]
         if (asking === backup.file) {
-          const sure = act(button(strings.remove, () => void remove(backup), 'danger'), `sure ${backup.file}`)
+          const sure = act(button(strings.remove, () => remove(backup), 'danger'), `sure ${backup.file}`)
           sure.classList.add('small')
-          return entry([el(document, 'div', { class: 'modranth-strong', text: strings.ask }), el(document, 'div', { class: 'modranth-backups-size', text: strings.sized({ when, size }) })], [act(button(strings.keep, () => ask(null, `bin ${backup.file}`), 'small'), `keep ${backup.file}`), sure])
+          return entry([el(document, 'div', { class: 'modranth-strong', text: strings.ask }), el(document, 'div', { class: 'modranth-backups-size', text: strings.sized({ when, size }) }), ...doubt], [act(button(strings.keep, () => ask(null, `bin ${backup.file}`), 'small'), `keep ${backup.file}`), sure])
         }
         const back = act(button(strings.bringBack, () => {
           result = ''
@@ -365,11 +400,11 @@ const content: StrategyHooks = {
     }
 
     const lineOf = (world: World): { key: string; text(): string; short?(): string; isBad: boolean } | null => {
-      if (isAt(world)) return { key: `at ${running?.isBackup}`, text: () => (running?.isBackup ? strings.backingUp : strings.bringingBack), isBad: false }
+      if (isAt(world) && running?.does !== 'delete') return { key: `at ${running?.does}`, text: () => (running?.does === 'backup' ? strings.backingUp : strings.bringingBack), isBad: false }
       if (id && troubles.has(keyOf(id, world.path))) return { key: 'bad', text: () => strings.failedLine, isBad: true }
       const all = backupsOf(world)
       const [newest] = all
-      if (world === GONE) return newest ? { key: String(all.length), text: () => strings.gone({ count: all.length }), isBad: false } : null
+      if (world === GONE) return newest ? { key: `${all.length} ${isUnclear()}`, text: () => (isUnclear() ? strings.others : strings.gone)({ count: all.length }), isBad: false } : null
       return newest ? { key: `${all.length} ${newest.at} ${new Date().getDate()}`, text: () => strings.line({ count: all.length, when: agoOf(newest.at) }), short: () => strings.count({ count: all.length }), isBad: false } : null
     }
     const lines = api.islands<KeyedPlace & { world: World }>({
@@ -400,7 +435,7 @@ const content: StrategyHooks = {
         const found = lineOf(GONE)
         if (!found) return
         const open = button(strings.showGone, () => show(GONE), 'quiet')
-        open.setAttribute('aria-label', strings.showGoneOf)
+        open.setAttribute('aria-label', isUnclear() ? strings.showOthersOf : strings.showGoneOf)
         element.className = `modranth-backups-gone${found.isBad ? ' bad' : ''}${hasWorlds() ? '' : ' alone'}`
         element.append(icon(document, 20, HISTORY), el(document, 'span', { text: found.text() }), open)
       },
@@ -496,7 +531,7 @@ const content: StrategyHooks = {
     })
 
     const left = api.stored<Restoring>(RESTORING)
-    if (left) void run({ id: left.id, world: left.world, isBackup: false, text: strings.checking({ percent: percent(0) }) }, () => follow(left, true))
+    if (left) void run({ id: left.id, world: left.world, does: 'restore', text: strings.checking({ percent: percent(0) }) }, () => follow(left, true))
   },
   snapshot: () => ({ ...report }),
 }
