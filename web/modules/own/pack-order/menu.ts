@@ -3,7 +3,7 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { CHECK } from '../../shared/icons.ts'
 import { entryIcon } from '../../shared/window.ts'
 
-export interface Choice {
+interface Choice {
   label: string
   icon?: string | null
   chosen: boolean

@@ -9,7 +9,7 @@
 .modranth-order-list>p{margin:0;padding:1.5rem}
 .modranth-order-list ul{margin:0;padding:0;list-style:none}
 .modranth-order-list h3{position:sticky;top:0;z-index:2;margin:0;padding:.5rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3);font-size:.875rem;font-weight:600;line-height:1.25rem;color:var(--color-contrast)}
-.modranth-order-list .modranth-entry{height:3.25rem;min-height:3.25rem}
+.modranth-order-list .modranth-entry{height:3.25rem}
 .modranth-order-rest{border-top:1px solid var(--surface-5)}
 .modranth-order-used{counter-reset:place}
 .modranth-order-used>li{counter-increment:place;user-select:none}
@@ -24,10 +24,8 @@
 .modranth-order-last:empty{display:none}
 .modranth-order-last{flex:none;font-size:.875rem;color:var(--color-secondary)}
 .modranth-order-problem{color:var(--color-orange)}
-[data-modranth-island=pack-order-notice]{position:relative}
 .modranth-order-shader{height:2rem}
 .modranth-order-shader>.modranth-button{gap:.375rem}
-.modranth-order-shader .modranth-entry-icon{width:1.75rem;height:1.75rem}
 .modranth-order-menu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:.125rem;min-width:20rem;max-width:min(32rem,100vw - 1rem);max-height:min(24rem,100dvh - 1rem);padding:.5rem;overflow:auto;border:1px solid var(--surface-5);border-radius:1rem;background:var(--surface-3);box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
 .modranth-order-menu>button{display:flex;flex:none;align-items:center;gap:.625rem;height:2.5rem;margin:0;padding:0 .75rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-base);font:inherit;font-size:.9375rem;font-weight:600;text-align:left;cursor:pointer}
 .modranth-order-menu>button>.grow{flex:1;min-width:0;padding-right:1.25rem}
