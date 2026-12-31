@@ -12,6 +12,8 @@
 .modranth-export-note b{font-weight:600;color:var(--color-contrast)}
 .modranth-export-login p:first-child{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .modranth-export [hidden]{display:none}
+.modranth-export-told{display:flex;flex-direction:column;gap:.75rem;padding:1.5rem;line-height:1.5;overflow-wrap:anywhere}
+.modranth-export-told p{margin:0}
 .modranth-export-list h3{position:sticky;top:0;z-index:1;margin:0;padding:.5rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3);font-size:.875rem;font-weight:600;line-height:1.25rem;color:var(--color-contrast)}
 .modranth-export-list ul{margin:0;padding:0;list-style:none}
 .modranth-export-list section+section{border-top:1px solid var(--surface-5)}
