@@ -417,7 +417,7 @@
   "common.playing": "The game is running. Close it first.",
   "common.save": "Save",
   "common.searching": "“Find a crash” is still searching in this instance. End it first.",
-  "common.tooMany": "Modrinth asks for a pause. Try again in a few minutes.",
+  "common.tooMany": "Modrinth asks for a pause. Try again in {count, plural, one {# minute} other {# minutes}}.",
   "common.turnOff": "Turn off",
   "common.turnOn": "Turn on",
   "common.unclear": "It is not clear if the game is running, so nothing was changed.",

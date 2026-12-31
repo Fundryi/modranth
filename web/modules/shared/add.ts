@@ -35,6 +35,8 @@ const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
 const MOST_PAUSES = 5
 const PAUSE_S = 10
+const LONGEST_PAUSE_MS = 2 * 60 * 1000
+const PAUSE_MARGIN_MS = 1000
 const LOOK_MS = 250
 const PACK_LOADERS: Record<string, string[]> = { resourcepack: ['minecraft'], shader: ['iris', 'optifine', 'canvas', 'vanilla'] }
 
@@ -117,52 +119,62 @@ const errorOf = (e: unknown): Error => (e instanceof Error ? e : new Error((e as
 function pauseFor({ message: text }: Error): number {
   if (!/too many requests/i.test(text)) return 0
   const [minutes, seconds] = [/(\d+) minute/, /(\d+) second/].map((unit) => Number(unit.exec(text)?.[1] ?? 0))
-  return ((minutes ?? 0) * 60 + (seconds ?? 0) || PAUSE_S) * 1000 + 1000
+  return ((minutes ?? 0) * 60 + (seconds ?? 0) || PAUSE_S) * 1000
 }
+
+const rest = (api: ReadyApi, ms: number) =>
+  new Promise<void>((resolve) => {
+    const end = api.onDispose(resolve)
+    api.after(ms, end)
+  })
 
 export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void; waiting?(project: string): void }): Promise<string> {
   let reason = ''
   let pauses = 0
+  let isOff = false
+  const forget = api.onDispose(() => {
+    isOff = true
+  })
+  const stopped = () => isOff || hooks.stopped()
   for (let job = jobs[0]; job; job = jobs[0]) {
     for (let other = running.get(instance); other; other = running.get(instance)) {
       const installed = await other.done
-      if (hooks.stopped()) break
+      if (stopped()) break
       for (const id of installed) added.add(id)
     }
-    if (hooks.stopped()) break
+    if (stopped()) break
     const { project } = job
-    let pause = 0
     const leave = added.has(project) ? null : takePlace(instance, project)
     if (leave) {
       let installed: string[] = []
       try {
         reason = await whyNotNow(api, instance)
-        if (reason) break
+        if (reason || stopped()) break
         hooks.changed(project, 'adding')
         installed = await install(api, instance, job)
         for (const id of installed) added.add(id)
         pauses = 0
       } catch (e) {
         const error = errorOf(e)
-        pause = pauseFor(error)
-        if (pause && ++pauses > MOST_PAUSES) {
-          reason = words.tooMany
-          break
-        }
+        const pause = pauseFor(error)
         if (!pause) hooks.changed(project, 'failed', error)
+        else if (pause > LONGEST_PAUSE_MS || ++pauses > MOST_PAUSES) {
+          reason = words.tooMany({ count: Math.ceil(pause / 60000) })
+          break
+        } else {
+          if (!stopped()) hooks.waiting?.(project)
+          for (const until = Date.now() + pause + PAUSE_MARGIN_MS; Date.now() < until && !stopped(); ) await rest(api, LOOK_MS)
+          continue
+        }
       } finally {
         leave(installed)
       }
-    }
-    if (pause) {
-      hooks.waiting?.(project)
-      for (const until = Date.now() + pause; Date.now() < until && !hooks.stopped(); ) await new Promise<void>((resolve) => void api.after(LOOK_MS, resolve))
-      continue
     }
     jobs.shift()
     if (added.has(project)) hooks.changed(project, 'added')
   }
   jobs.length = 0
+  forget()
   return reason
 }
 
