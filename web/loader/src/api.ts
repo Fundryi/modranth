@@ -1,4 +1,4 @@
-import type { Job } from './job.ts'
+import type { Jobs } from './job.ts'
 
 export type Os = 'windows' | 'macos' | 'linux'
 
@@ -202,7 +202,7 @@ export interface ReadyApi extends StartApi {
   setRootClass(name: string, on: boolean): void
   report(message: string): void
   loadFailed(what: string, e: unknown): void
-  unavailable(reason: string): void
+  unavailable(reason: string | null): void
   island(spec: IslandSpec): Island
   islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island
   route(): AppRoute
@@ -217,7 +217,7 @@ export interface ReadyApi extends StartApi {
   appCommand<T>(command: string, args: Record<string, unknown>): Promise<T>
   beforeCommand(command: string, wait: (args: unknown) => Promise<unknown> | null): void
   afterCommand(command: string, sent: (args: unknown) => ((answer: unknown) => void) | void): void
-  startJob: ((job: Job) => void) | null
+  jobs: Jobs | null
   askEarly<T>(command: string, args: Record<string, unknown>, isRead?: boolean): Promise<T | null>
   componentProvide<T>(key: string): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void

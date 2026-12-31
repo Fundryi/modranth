@@ -1,9 +1,11 @@
 mod door;
 mod graphics;
+mod jobs;
 #[cfg(unix)]
 mod unix;
 pub use door::*;
 pub use graphics::*;
+pub use jobs::*;
 #[cfg(unix)]
 pub use unix::*;
 
@@ -19,9 +21,6 @@ pub const SAFE_START_FILE: &str = "safe-start";
 pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
 pub const LAST_CHECK_FILE: &str = "last-update-check";
 pub const SELF_UPDATE_COMMAND: &str = "self-update";
-pub const JOB_COMMAND: &str = "job";
-const JOB_START: &str = r#"["modranth:job",""#;
-const JOB_LIMIT: usize = 16 * 1024;
 pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(10);
 pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
@@ -239,12 +238,6 @@ pub fn read_preset(folder: &Path) -> Option<Preset> {
 
 fn on_or_off(on: bool) -> &'static str {
     if on { "on" } else { "off" }
-}
-
-pub fn job_from_page(json: &str) -> Option<&str> {
-    let job = json.strip_prefix(JOB_START)?.strip_suffix(r#""]"#)?;
-    let is_hex = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
-    ((1..=JOB_LIMIT).contains(&job.len()) && job.bytes().all(is_hex)).then_some(job)
 }
 
 pub fn auto_update_answer(on: bool) -> String {

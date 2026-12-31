@@ -99,7 +99,7 @@ function findColumn(api: ReadyApi, hasWorlds: boolean): Element | null {
 
 const content: StrategyHooks = {
   ready(api) {
-    if (!api.startJob) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
+    if (!api.jobs) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
     useStyles(api)
     const work = createWork(api)
     const troubles = new Map<string, string>()

@@ -127,6 +127,9 @@ cases! {
         for damaged in [false, true] {
             place.install();
             assert!(hook_core::turn_ai(&place.home, true));
+            let jobs = place.home.join(hook_core::JOBS_FOLDER);
+            fs::create_dir(&jobs).unwrap();
+            fs::write(jobs.join("left.answer"), "{}").unwrap();
             let file = place.home.join(record::FILE);
             if damaged {
                 fs::write(file, "{").unwrap();

@@ -13,7 +13,7 @@ use zip::result::ZipError;
 
 use crate::job::Progress;
 
-pub const BACKUPS: &str = "backups";
+const BACKUPS: &str = "backups";
 const SAVES: &str = "saves";
 const LEVEL: &str = "level.dat";
 const SESSION_LOCK: &str = "session.lock";
@@ -90,7 +90,9 @@ pub fn space(instance: &Path, world: &str) -> Result<Value, Trouble> {
             }
         }
     }
-    let free = free_space(&instance.join(BACKUPS))?;
+    let backups = instance.join(BACKUPS);
+    let place = if backups.exists() { &backups } else { instance };
+    let free = free_space(place)?;
     ensure_space(bytes, free)?;
     Ok(json!({"free": free}))
 }

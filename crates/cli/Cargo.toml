@@ -13,6 +13,7 @@ path = "src/main.rs"
 flate2.workspace = true
 hook-core.workspace = true
 modranth-ai.workspace = true
+modranth-crash.workspace = true
 rfd = { version = "0.18.0", default-features = false, features = ["wayland", "xdg-portal"] }
 serde_json.workspace = true
 zip.workspace = true

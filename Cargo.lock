@@ -2756,6 +2756,7 @@ dependencies = [
  "i-slint-backend-testing",
  "libc",
  "modranth-ai",
+ "modranth-crash",
  "rfd",
  "rustls",
  "serde_json",

@@ -1,4 +1,6 @@
+mod folder;
 pub mod mod_files;
+mod mod_names;
 mod mods;
 mod patterns;
 mod run;
@@ -9,7 +11,9 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+pub use folder::why_it_crashed;
 use mod_files::{ModFiles, Newer};
+pub use mod_names::{NamedFile, mod_names};
 use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;

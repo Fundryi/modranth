@@ -129,6 +129,11 @@ pub fn asides(path: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+pub fn all_in(folder: &Path) -> Vec<PathBuf> {
+    let items = fs::read_dir(folder).into_iter().flatten().flatten();
+    items.map(|item| item.path()).collect()
+}
+
 pub fn settle(path: &Path) {
     if !path.exists() {
         let _ = fs::rename(aside_path(path), path);

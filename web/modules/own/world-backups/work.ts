@@ -1,5 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { isRecord } from '../../../loader/src/settings.ts'
+import { follow, newToken, type Told as AnyTold } from '../../shared/jobs.ts'
 import { shortDateOf, sizeOf, strings } from './strings.ts'
 
 interface AppFile {
@@ -15,14 +15,10 @@ export interface AppWorld {
   icon?: string | null
 }
 
-export interface Told {
-  over?: boolean
-  beat?: number
+export interface Told extends AnyTold {
   done?: number
   all?: number
   world?: string
-  trouble?: string
-  about?: string
   needs?: number
   free?: number
 }
@@ -36,7 +32,6 @@ export interface Restoring {
 }
 
 const BACKUPS = 'backups'
-const REPORT = `${BACKUPS}/.modranth-job.json`
 const UNFINISHED = 'saves/.modranth-back-'
 const IN_USE = 'in-use'
 const LOOK_MS = 400
@@ -74,49 +69,14 @@ export function inWords(e: unknown): string {
 }
 
 export function createWork(api: ReadyApi) {
-  let stopped = false
-  api.onDispose(() => {
-    stopped = true
-  })
-  const sleep = (ms: number) => new Promise<void>((resolve) => {
-    if (!stopped) api.after(ms, resolve)
-  })
   const readList = (instanceId: string, path: string) => api.appCommand<AppFile[]>('plugin:files|file_list', { instanceId, path })
   const readWorlds = async (instanceId: string) => (await api.appCommand<AppWorld[]>('plugin:worlds|get_instance_worlds', { instanceId })).filter(({ type }) => type === 'singleplayer')
 
   const readText = async (instanceId: string, path: string) => new TextDecoder().decode(new Uint8Array(await api.appCommand<number[]>('plugin:files|file_read', { instanceId, path })))
 
-  const readReport = async (instanceId: string, token: string): Promise<Told | null> => {
-    try {
-      const told: unknown = JSON.parse(await readText(instanceId, REPORT))
-      return isRecord(told) && told.token === token ? (told as Told) : null
-    } catch {
-      return null
-    }
-  }
-  const forgetReport = (instanceId: string) => api.appCommand('plugin:files|file_delete', { instanceId, path: REPORT, recursive: false }).catch(() => {})
-  const newToken = () => crypto.randomUUID().replaceAll('-', '')
   const fullPath = (instanceId: string) => api.appCommand<string>('plugin:instance|instance_get_full_path', { instanceId })
-  const start = (job: string, instance: string, token: string, detail: Record<string, string> = {}) => api.startJob?.({ do: job, instance, token, ...detail })
-
-  const follow = async (instanceId: string, token: string, onChange: (told: Told) => void = () => {}, looks = SILENT_LOOKS): Promise<Told | null> => {
-    let last = ''
-    for (let silent = 0; silent < looks; silent++) {
-      const told = await readReport(instanceId, token)
-      if (told?.over) {
-        void forgetReport(instanceId)
-        return told
-      }
-      const now = JSON.stringify(told)
-      if (now !== last) {
-        last = now
-        silent = 0
-        if (told) onChange(told)
-      }
-      await sleep(LOOK_MS)
-    }
-    return null
-  }
+  const start = (job: string, instance: string, token: string, detail: Record<string, string> = {}) => api.jobs?.start(token, { do: job, instance, ...detail })
+  const followJob = (token: string, looks: number, onChange?: (told: Told) => void) => follow(api, token, LOOK_MS, looks, onChange)
 
   const findMade = async ({ id, token }: Restoring): Promise<Told | null> => {
     try {
@@ -144,15 +104,18 @@ export function createWork(api: ReadyApi) {
     readWorlds,
     async restored(restoring: Restoring, onChange: (told: Told) => void): Promise<Told | null> {
       for (const looks of [LOOKS_BEFORE_CHECK, SILENT_LOOKS]) {
-        const told = (await follow(restoring.id, restoring.token, onChange, looks)) ?? (await findMade(restoring))
-        if (told) return told
+        const told = (await followJob(restoring.token, looks, onChange)) ?? (await findMade(restoring))
+        if (!told) continue
+        api.jobs?.end(restoring.token)
+        return told
       }
       return null
     },
     async ensureSpace(instanceId: string, world: string): Promise<void> {
       const token = newToken()
       start('space', await fullPath(instanceId), token, { world })
-      const told = await follow(instanceId, token, undefined, LOOKS_FOR_SPACE)
+      const told = await followJob(token, LOOKS_FOR_SPACE)
+      if (!told) api.jobs?.end(token)
       if (told?.trouble === 'no-space') throw troubleIn(told)
     },
     async backUp(instanceId: string, world: string): Promise<void> {
@@ -162,10 +125,11 @@ export function createWork(api: ReadyApi) {
     },
     remove: (instanceId: string, file: string) => api.appCommand('plugin:files|file_delete', { instanceId, path: `${BACKUPS}/${file}`, recursive: false }),
     startRestore: ({ instance, token }: Restoring, file: string) => start('restore', instance, token, { file }),
-    sweep: ({ id, instance }: Restoring) => {
+    sweep: ({ instance, token: stopped }: Restoring) => {
       const token = newToken()
+      api.jobs?.end(stopped)
       start('sweep', instance, token)
-      return follow(id, token)
+      return followJob(token, SILENT_LOOKS)
     },
     async giveName(instanceId: string, folder: string, at: number): Promise<string> {
       const worlds = await readWorlds(instanceId)

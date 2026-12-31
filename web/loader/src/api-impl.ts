@@ -3,7 +3,7 @@ import type { FetchFilter } from './fetch-filter.ts'
 import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
 import type { MediaShim } from './media.ts'
-import type { Job } from './job.ts'
+import type { Jobs } from './job.ts'
 import { message } from './message.ts'
 import type { DomWatch } from './observer.ts'
 import type { PageLoad } from './page-load.ts'
@@ -41,9 +41,9 @@ export interface Services {
   vue: VueCapture
   steps: Record<string, Step>
   errors: string[]
-  startJob: ((job: Job) => void) | null
+  jobs: Jobs | null
   report(line: string): void
-  unavailable(module: string, reason: string): void
+  unavailable(module: string, reason: string | null): void
 }
 
 interface AppClient {
@@ -396,10 +396,13 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.followIpc(command, sent))
     },
-    startJob: services.startJob && ((job) => {
-      if (!owner.manifest.programJobs?.includes(job.do)) throw new Error(`${job.do} is not listed in the manifest`)
-      services.startJob?.(job)
-    }),
+    jobs: services.jobs && {
+      ...services.jobs,
+      start(token, job) {
+        if (!owner.manifest.programJobs?.includes(job.do)) throw new Error(`${job.do} is not listed in the manifest`)
+        services.jobs?.start(token, job)
+      },
+    },
     async askEarly<T>(command: string, args: Record<string, unknown>, isRead = false): Promise<T | null> {
       if (!owner.manifest.earlyReads?.includes(command)) throw new Error(`${command} is not listed in the manifest`)
       const invoke = (services.win as Window & { __TAURI_INTERNALS__?: { invoke?(command: string, args: unknown): Promise<T> } }).__TAURI_INTERNALS__?.invoke
@@ -410,7 +413,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       failedLoads.add(what)
       report(`${what} not loaded (${e instanceof TypeError ? 'the answer has an unexpected form' : message(e)})`)
     },
-    unavailable: (reason: string) => services.unavailable(owner.module, reason),
+    unavailable: (reason: string | null) => services.unavailable(owner.module, reason),
     islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island {
       const islands = createIslands(services.win, services.watch, report, spec)
       add(islands.remove)

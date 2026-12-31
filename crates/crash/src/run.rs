@@ -4,7 +4,7 @@ use super::patterns::proof_line;
 use super::{Evidence, Kind, LogFile, Proof};
 
 pub const STOPPED: &str = "stopped from outside, by the stop button or the system";
-const EXIT: &str = "# Process exited with status: ";
+pub const EXIT: &str = "# Process exited with status: ";
 const MOST_LINES: usize = 400;
 const NEW_EXIT: [(&str, &str); 3] = [
     ("exitcode=0x0x", "exit code: 0x"),

@@ -5,7 +5,7 @@ use std::path::Path;
 use std::ptr::null;
 use std::thread;
 
-use hook_core::{JOB_COMMAND, PROGRAM_FILE, SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
+use hook_core::{JOB_COMMAND, JobStep, PROGRAM_FILE, SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY};
 use windows_sys::Win32::Foundation::CloseHandle;
 use windows_sys::Win32::System::Threading::{
     BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, CreateProcessW, PROCESS_INFORMATION,
@@ -39,12 +39,18 @@ pub fn begin() {
     });
 }
 
-pub fn begin_job(job: &str) {
-    if let Some(folder) = log::folder()
-        && let Err(error) = start(&folder.join(PROGRAM_FILE), &format!("{JOB_COMMAND} {job}"))
-    {
-        log::step(&format!("job failed: {error}"));
-    }
+pub unsafe fn heard_job(webview: *mut c_void, job: (&str, JobStep<'_>)) {
+    let Some(folder) = log::folder() else {
+        return;
+    };
+    let program = folder.join(PROGRAM_FILE);
+    let begin = move |question: &Path| {
+        let words = format!("{JOB_COMMAND} \"{}\"", question.display());
+        start(&program, &words).inspect_err(|error| log::step(&format!("job failed: {error}")))
+    };
+    hook_core::heard_job(&folder, job, begin, |script| unsafe {
+        run_script(webview, script)
+    });
 }
 
 fn start(program: &Path, words: &str) -> io::Result<()> {

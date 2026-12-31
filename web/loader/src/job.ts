@@ -1,3 +1,5 @@
+import { isRecord } from './settings.ts'
+
 interface NativeWindow extends Window {
   chrome?: { webview?: { postMessage(message: unknown): void } }
 }
@@ -5,20 +7,53 @@ interface NativeWindow extends Window {
 export interface Job {
   do: string
   instance: string
-  token: string
-  [detail: string]: string
+  [detail: string]: unknown
+}
+
+export interface Jobs {
+  start(token: string, job: Job): void
+  look(token: string): Promise<Record<string, unknown> | null>
+  end(token: string): void
 }
 
 const JOB = 'modranth:job'
 const TO_HOOK = 'modranth:ai:to-hook'
+const LOOK_LIMIT_MS = 500
 
-export function jobStarter(win: NativeWindow, facts: unknown): ((job: Job) => void) | null {
+function read(told: unknown): Record<string, unknown> | null {
+  try {
+    const answer: unknown = typeof told === 'string' ? JSON.parse(told) : null
+    return isRecord(answer) ? answer : null
+  } catch {
+    return null
+  }
+}
+
+export function openJobs(win: NativeWindow, facts: unknown): Jobs | null {
   if (typeof (facts as { program?: unknown } | null)?.program !== 'string') return null
-  return (job) => {
-    const hex = Array.from(new TextEncoder().encode(JSON.stringify(job)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-    const text = [JOB, hex]
+  const tell = (token: string, step: unknown) => {
+    const text = [JOB, token, step]
     const webview = win.chrome?.webview
     if (webview) webview.postMessage(text)
     else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
+  }
+  return {
+    start: tell,
+    look: (token) =>
+      new Promise((resolve) => {
+        const finish = (told: unknown) => {
+          win.clearTimeout(timer)
+          win.removeEventListener(JOB, heard)
+          resolve(read(told))
+        }
+        const heard = (event: Event) => {
+          const { detail } = event as CustomEvent<{ token?: unknown; told?: unknown } | null>
+          if (detail?.token === token) finish(detail.told)
+        }
+        const timer = win.setTimeout(() => finish(null), LOOK_LIMIT_MS)
+        win.addEventListener(JOB, heard)
+        tell(token, 'look')
+      }),
+    end: (token) => tell(token, 'end'),
   }
 }

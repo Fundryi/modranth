@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use hook_core::{
     AI_DOOR_FILE, AI_FOLDER, AI_KEPT_FOLDER, AI_ON_FILE, BUNDLE_FILE, BUNDLE_VERSION_TAG,
-    LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
+    JOBS_FOLDER, LAST_CHECK_FILE, LOG_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
     SAFE_START_FILE, auto_update_is_on, read_preset,
 };
 
@@ -738,6 +738,8 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     }
     let ai_folder = home.join(AI_FOLDER);
     files.extend(AI_FILES.map(|name| ai_folder.join(name)));
+    let jobs_folder = home.join(JOBS_FOLDER);
+    files.extend(files::all_in(&jobs_folder));
     let ai_copies = ai_folder.join(AI_KEPT_FOLDER);
     files.extend([temp_path(&program_path), temp_path(&record_path)]);
     let mut last_files = vec![record_path.clone()];
@@ -788,6 +790,7 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     if !options.dry_run {
         let _ = fs::remove_dir(&ai_copies);
         let _ = fs::remove_dir(&ai_folder);
+        let _ = fs::remove_dir(&jobs_folder);
         unlinked = platform::unlink(home, links, false)?;
     }
     unlinked.lines.into_iter().for_each(&mut say);

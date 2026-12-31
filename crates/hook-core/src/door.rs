@@ -310,7 +310,7 @@ fn next_line(guest: &mut impl BufRead) -> io::Result<Option<String>> {
     Ok(line.strip_suffix('\n').map(str::to_owned))
 }
 
-fn private_folder(place: &Path) -> io::Result<()> {
+pub(crate) fn private_folder(place: &Path) -> io::Result<()> {
     let mut folder = fs::DirBuilder::new();
     folder.recursive(true);
     #[cfg(unix)]

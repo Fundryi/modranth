@@ -28,7 +28,7 @@ const LONGEST_NAME: usize = 512;
 const DEEPEST: usize = 3;
 const PIECE: usize = 64 * 1024;
 const LARGEST_LIST: usize = 16 * 1024 * 1024;
-const LARGEST_TEXT: usize = 1024 * 1024;
+pub(crate) const LARGEST_TEXT: usize = 1024 * 1024;
 const LARGEST_NESTED: usize = 16 * 1024 * 1024;
 const LONGEST_END: u64 = 65_557;
 const SHORTEST_END: usize = 22;
@@ -38,7 +38,7 @@ const PACKAGE_PARTS: usize = 5;
 const MOST_RUNS: usize = 5;
 const MOST_CHANGED: usize = 5;
 const STARTING: Duration = Duration::from_secs(60);
-const LOADERS: [(&str, &str); 4] = [
+pub(crate) const LOADERS: [(&str, &str); 4] = [
     ("fabric.mod.json", "Fabric"),
     ("quilt.mod.json", "Quilt"),
     ("META-INF/mods.toml", "Forge"),
@@ -79,8 +79,8 @@ pub struct Content {
     pub depends: BTreeSet<String>,
 }
 
-struct Entry {
-    name: String,
+pub(crate) struct Entry {
+    pub(crate) name: String,
     packed: usize,
     method: usize,
     sum: usize,
@@ -116,7 +116,7 @@ pub struct Newer {
     pub is_clear: bool,
 }
 
-struct Budget {
+pub(crate) struct Budget {
     end: Instant,
     bytes: usize,
     entries: usize,
@@ -151,13 +151,7 @@ pub fn read(instance: &Path) -> ModFiles {
 }
 
 pub fn look(instance: &Path, end: Instant) -> ModFiles {
-    let mut budget = Budget {
-        end,
-        bytes: MOST_BYTES,
-        entries: MOST_ENTRIES,
-        names: MOST_NAMES,
-        complete: true,
-    };
+    let mut budget = Budget::until(end);
     let folder = instance.join("mods");
     if !fs::symlink_metadata(&folder).is_ok_and(|folder| folder.is_dir()) {
         return ModFiles::default();
@@ -274,7 +268,7 @@ fn is_damaged(path: &Path, budget: &mut Budget) -> bool {
         .is_some_and(|end| list_in(&end).is_none())
 }
 
-fn loaders_of(list: &[Entry]) -> Vec<&'static str> {
+pub(crate) fn loaders_of(list: &[Entry]) -> Vec<&'static str> {
     LOADERS
         .iter()
         .filter(|(about, _)| list.iter().any(|entry| entry.name == *about))
@@ -327,6 +321,16 @@ fn inside(
 }
 
 impl Budget {
+    pub(crate) fn until(end: Instant) -> Self {
+        Self {
+            end,
+            bytes: MOST_BYTES,
+            entries: MOST_ENTRIES,
+            names: MOST_NAMES,
+            complete: true,
+        }
+    }
+
     fn spend(&mut self, bytes: usize, entries: usize) -> Option<()> {
         let left = self
             .bytes
@@ -516,23 +520,35 @@ fn content(
     content
 }
 
-fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
-    let about: Value = serde_json::from_str(about.trim_start_matches('\u{feff}')).ok()?;
-    let quilt = &about["quilt_loader"];
-    let id = about["id"].as_str().or_else(|| quilt["id"].as_str());
-    budget.keep(&mut content.ids, id?)?;
+pub(crate) fn parsed(about: &str) -> Option<Value> {
+    serde_json::from_str(about.trim_start_matches('\u{feff}')).ok()
+}
+
+pub(crate) fn own_id(about: &Value) -> Option<&str> {
+    let quilt = &about["quilt_loader"]["id"];
+    about["id"].as_str().or_else(|| quilt.as_str())
+}
+
+fn ids_in(all: &Value) -> Vec<String> {
     let named = |one: &Value| {
         let id = one.as_str().or_else(|| one["id"].as_str());
         id.map(str::to_owned)
     };
-    let list = |all: &Value| -> Vec<String> {
-        let all = all.as_array().into_iter().flatten();
-        all.filter_map(named).collect()
-    };
-    for id in list(&about["provides"])
-        .iter()
-        .chain(&list(&quilt["provides"]))
-    {
+    let all = all.as_array().into_iter().flatten();
+    all.filter_map(named).collect()
+}
+
+pub(crate) fn provided(about: &Value) -> Vec<String> {
+    let mut ids = ids_in(&about["provides"]);
+    ids.extend(ids_in(&about["quilt_loader"]["provides"]));
+    ids
+}
+
+fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
+    let about = parsed(about)?;
+    let quilt = &about["quilt_loader"];
+    budget.keep(&mut content.ids, own_id(&about)?)?;
+    for id in &provided(&about) {
         budget.keep(&mut content.ids, id)?;
     }
     for one in [&about["mixins"], &about["mixin"], &quilt["mixin"]] {
@@ -549,13 +565,13 @@ fn read_json(about: &str, content: &mut Content, budget: &mut Budget) -> Option<
     for id in about["depends"].as_object().into_iter().flat_map(Map::keys) {
         budget.keep(&mut content.depends, id)?;
     }
-    for id in &list(&quilt["depends"]) {
+    for id in &ids_in(&quilt["depends"]) {
         budget.keep(&mut content.depends, id.rsplit(':').next().unwrap_or(id))?;
     }
     Some(())
 }
 
-fn read_toml(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
+pub(crate) fn read_toml(about: &str, content: &mut Content, budget: &mut Budget) -> Option<()> {
     static ID: LazyLock<Option<Regex>> =
         LazyLock::new(|| Regex::new(r#"^\s*modId\s*=\s*["']([^"']+)["']"#).ok());
     let mut dependency = false;
@@ -600,12 +616,20 @@ fn list_in(end: &[u8]) -> Option<(usize, usize, u64)> {
 }
 
 fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>, Vec<Entry>)> {
+    entries_if(jar, budget, |_| true)
+}
+
+pub(crate) fn entries_if(
+    jar: &mut (impl Read + Seek),
+    budget: &mut Budget,
+    is_wanted: impl Fn(&[u8]) -> bool,
+) -> Option<(Vec<u8>, Vec<Entry>)> {
     let (count, length, at) = list_in(&end_of(jar, budget)?)?;
     if length > LARGEST_LIST {
         return None;
     }
     let list = bytes(jar, at, length, budget)?;
-    let mut entries = Vec::with_capacity(count);
+    let mut entries = Vec::new();
     let (mut at, mut seen) = (0, 0);
     while list.get(at..at + 4) == Some(b"PK\x01\x02") {
         budget.spend(0, 1)?;
@@ -617,8 +641,13 @@ fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>
             at += 46 + name + more;
             continue;
         }
+        let bytes = list.get(at + 46..at + 46 + name)?;
+        if !is_wanted(bytes) {
+            at += 46 + name + more;
+            continue;
+        }
         entries.push(Entry {
-            name: String::from_utf8_lossy(list.get(at + 46..at + 46 + name)?).into_owned(),
+            name: String::from_utf8_lossy(bytes).into_owned(),
             packed: number(&list, at + 20, 4)?,
             method: number(&list, at + 10, 2)?,
             sum: number(&list, at + 16, 4)?,
@@ -629,7 +658,7 @@ fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>
     (at == length && seen >= count).then_some((list, entries))
 }
 
-fn unpack(
+pub(crate) fn unpack(
     jar: &mut (impl Read + Seek),
     entry: &Entry,
     largest: usize,

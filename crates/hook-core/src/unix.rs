@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use crate::{
     AI_FOLDER, BUNDLE_FILE, Guest, HELPER_ARG, JOB_COMMAND, Keys, Outcome, PROGRAM_FILE, Place,
-    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, is_for_hook,
-    job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
+    SELF_UPDATE_COMMAND, SELF_UPDATE_DELAY, SkipReason, door_file, from_page, heard, heard_job,
+    is_for_hook, job_from_page, log_start, log_step, new_secret, page_opened, page_restarted,
     safe_start_requested, self_update_is_due, serve,
 };
 
@@ -169,7 +169,7 @@ pub fn begin_self_update(
         }
         match start(
             &folder.join(PROGRAM_FILE),
-            &[SELF_UPDATE_COMMAND],
+            &[OsStr::new(SELF_UPDATE_COMMAND)],
             environment,
         ) {
             Ok(mut program) => {
@@ -193,17 +193,23 @@ fn environment(kept: &[&'static str]) -> Vec<(&'static str, OsString)> {
         .collect()
 }
 
-fn begin_job(folder: &Path, library: &str, job: &str) {
-    let program = folder.join(PROGRAM_FILE);
-    match start(&program, &[JOB_COMMAND, job], environment(&JOB_VARIABLES)) {
-        Ok(mut program) => {
-            let _ = thread::Builder::new().spawn(move || program.wait());
-        }
-        Err(error) => log_step(Some(folder), library, &format!("job failed: {error}")),
-    }
+fn begin_job(folder: &Path, library: &str, question: &Path) -> io::Result<()> {
+    let words = [OsStr::new(JOB_COMMAND), question.as_os_str()];
+    let mut program = start(
+        &folder.join(PROGRAM_FILE),
+        &words,
+        environment(&JOB_VARIABLES),
+    )
+    .inspect_err(|error| log_step(Some(folder), library, &format!("job failed: {error}")))?;
+    let _ = thread::Builder::new().spawn(move || program.wait());
+    Ok(())
 }
 
-fn start(program: &Path, words: &[&str], environment: Vec<(&str, OsString)>) -> io::Result<Child> {
+fn start(
+    program: &Path,
+    words: &[&OsStr],
+    environment: Vec<(&str, OsString)>,
+) -> io::Result<Child> {
     Command::new(program)
         .args(words)
         .env_clear()
@@ -218,7 +224,9 @@ fn start(program: &Path, words: &[&str], environment: Vec<(&str, OsString)>) -> 
 
 pub fn ai_message(folder: &Path, library: &str, message: &str, run_in_page: fn(&str)) {
     if let Some(job) = job_from_page(message) {
-        return begin_job(folder, library, job);
+        let (home, library) = (folder.to_owned(), library.to_owned());
+        let start = move |question: &Path| begin_job(&home, &library, question);
+        return heard_job(folder, job, start, run_in_page);
     }
     let Some(word) = from_page(message) else {
         return;

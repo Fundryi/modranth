@@ -15,7 +15,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
 | `web/ai/` | The MCP server in the app: answers an AI program and asks the user first |
 | `crates/ai/` | The MCP server outside the app: the tools an AI program sees |
-| `crates/crash/` | The crash reader |
+| `crates/crash/` | The crash reader, used by the MCP server and by the feature `crash-reason` |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
