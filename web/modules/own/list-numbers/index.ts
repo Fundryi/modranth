@@ -26,10 +26,10 @@ const content: StrategyHooks = {
     let fitted = ''
 
     const resized = new ResizeObserver(() => fit())
-    const watchRow = (next: Element | null) => {
-      if (next === row) return
+    const watchRow = (next: Element | null, now = '') => {
+      if (next === row && now === fitted) return
       row = next
-      fitted = ''
+      fitted = now
       resized.disconnect()
       if (!row?.lastElementChild) return
       resized.observe(row)
@@ -105,8 +105,8 @@ const content: StrategyHooks = {
     api.islands({
       id: 'list-numbers-size',
       places() {
-        const places = [...(page.table()?.querySelectorAll<HTMLElement>('[data-content-card-item]') ?? [])].flatMap((row) => {
-          const size = (page.item(row.dataset.contentCardItem ?? '') as SizedItem | undefined)?.size
+        const places = page.cards().flatMap(({ row, item }) => {
+          const { size } = item as SizedItem
           const [summary, version] = row.querySelectorAll('.flex-col.gap-0\\.5')
           const parent = version ?? summary?.children[1]
           if (!size || !parent) return []
@@ -140,8 +140,7 @@ const content: StrategyHooks = {
     const arrange = () => {
       const manager = page.manager()
       const next = manager && bar()
-      watchRow(next)
-      if (!manager || !next) return
+      if (!manager || !next) return watchRow(null)
       if (!sortTried) {
         sortTried = true
         sort = addSizeSort(manager.items, () => strings.size)
@@ -153,10 +152,7 @@ const content: StrategyHooks = {
         spoken = language()
         sort?.relabel()
       }
-      const now = `${report.kinds}\n${report.updates}\n${next.textContent}`
-      if (now === fitted) return
-      fitted = now
-      fit()
+      watchRow(next, `${report.kinds}\n${report.updates}\n${next.textContent}`)
     }
     arrange()
     api.onDomChange(arrange)
