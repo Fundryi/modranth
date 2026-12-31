@@ -18,7 +18,6 @@ interface Tabs {
 }
 
 export interface Tab {
-  refresh(): void
   sync(): void
   leave(route: AppRoute): void
 }
@@ -59,7 +58,7 @@ export function link(api: ReadyApi, element: HTMLElement, target: RouteTarget & 
 export function createTab(api: ReadyApi, page: () => Page | null, count: () => number | null): Tab {
   let lit: Tabs | null = null
 
-  const island = api.island({
+  api.island({
     id: TAB,
     tag: 'a',
     key: () => JSON.stringify([page()?.path, page()?.query, count()]),
@@ -117,7 +116,6 @@ export function createTab(api: ReadyApi, page: () => Page | null, count: () => n
   api.onDomChange(sync)
   api.onDispose(() => dim())
   return {
-    refresh: island.refresh,
     sync,
     leave({ path, hash }) {
       dim(START_PAGE.test(path) && !hash, !hash)

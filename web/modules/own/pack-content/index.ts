@@ -67,7 +67,7 @@ const content: StrategyHooks = {
         feed.state = 'failed'
         failed(e)
       }
-      if (page?.open) redraw()
+      if (page?.open && picked()?.version === feed.version) redraw()
     }
     const feedOf = ({ version, known, contents }: Picked): Feed => {
       const feed: Feed = feeds.get(version) ?? { version, known, contents, state: 'loading' }
@@ -169,10 +169,15 @@ const content: StrategyHooks = {
       },
     })
     const redraw = () => {
-      const typing = document.activeElement?.matches(`[data-modranth-island=${LIST}] input`)
+      const own = `[data-modranth-island=${LIST}]`
+      const active = document.activeElement
+      const before = active?.matches(`${own} input,${own} [role=alert] button`) ? active : null
+      const caret = before instanceof HTMLInputElement ? before.selectionStart : null
       list.refresh()
-      tab.refresh()
-      if (typing) document.querySelector<HTMLInputElement>(`[data-modranth-island=${LIST}] input`)?.focus({ preventScroll: true })
+      if (!before) return
+      const next = document.querySelector<HTMLElement>(`${own} input,${own} [role=alert] button`)
+      next?.focus({ preventScroll: true })
+      if (next instanceof HTMLInputElement && caret !== null) next.setSelectionRange(caret, caret)
     }
     api.markHidden(() => {
       const row = page?.open && document.querySelector(`[data-modranth-island=${LIST}]`) ? findTabs()?.row : null

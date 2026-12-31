@@ -44,6 +44,15 @@ export function contentsOf({ dependencies }: Version): Contents {
 
 const without = <T>(all: Iterable<T>, others: { has(one: T): boolean }): T[] => [...all].filter((one) => !others.has(one))
 
+function countWithout(files: string[], others: string[]): number {
+  const left = [...others]
+  return files.filter((file) => {
+    const at = left.indexOf(file)
+    if (at >= 0) left.splice(at, 1)
+    return at < 0
+  }).length
+}
+
 export function compare(before: Contents, after: Contents): Difference {
   const updated = [...after.projects].flatMap(([project, { versions }]): Update[] => {
     const old = before.projects.get(project)?.versions ?? []
@@ -55,7 +64,7 @@ export function compare(before: Contents, after: Contents): Difference {
     added: without(after.projects.keys(), before.projects),
     gone: without(before.projects.keys(), after.projects),
     updated,
-    filesAdded: without(after.files, new Set(before.files)).length,
-    filesGone: without(before.files, new Set(after.files)).length,
+    filesAdded: countWithout(after.files, before.files),
+    filesGone: countWithout(before.files, after.files),
   }
 }
