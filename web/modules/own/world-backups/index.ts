@@ -1,7 +1,423 @@
-import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { likeButton } from '../../shared/add.ts'
+import { nameInBackups, readBackupName } from '../../shared/backups.ts'
+import { perTurn } from '../../shared/turn.ts'
+import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
+import { agoOf, dayOf, percent, sizeOf, strings, timeOf } from './strings.ts'
+import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Restoring, type Told } from './work.ts'
+
+interface World extends AppWorld {
+  path: string
+}
+
+interface Backup {
+  file: string
+  at: number
+  bytes: number
+}
+
+interface Row {
+  card: Element
+  line: Element
+  world: World
+}
+
+interface Menu extends KeyedPlace {
+  before: Element
+  panel: Element
+  model: HTMLElement
+  world: World
+  hindrance: string | null
+}
+
+interface Running {
+  id: string
+  world: string
+  isBackup: boolean
+  text: string
+}
+
+interface Shown {
+  world: World
+  draw(): void
+  say(): void
+  done(text: string): void
+}
+
+const ARCHIVE: Shape[] = [['rect', { width: '20', height: '5', x: '2', y: '3', rx: '1' }], ['path', { d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4' }]]
+const HISTORY: Shape[] = [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }], ['path', { d: 'M3 3v5h5M12 7v5l4 2' }]]
+const BIN: Shape[] = [['path', { d: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6' }]]
+const PAGE = /^\/instance\/[^/]+\/worlds\/?$/
+const CARD = '.card-surface.clickable-card'
+const NAME = '.text-lg.text-contrast.truncate'
+const FORMATTING = /\u00a7[0-9a-fk-orx]?/gi
+const RESTORING = 'restoring'
+const FRESH_MS = 2000
+
+const report = { lastError: null as string | null }
+
+const nameOf = ({ name, path }: World): string => name.replace(FORMATTING, '').trim() || path
+
+function countOf(names: string[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return counts
+}
+
+function findRows(api: ReadyApi, id: string): Row[] {
+  const worlds = (api.contentQuery<AppWorld[]>(['worlds', id]) ?? []).filter((world): world is World => world.type === 'singleplayer' && typeof world.path === 'string')
+  const singleplayer = api.t('label.singleplayer')
+  const cards = [...document.querySelectorAll(CARD)].flatMap((card) => {
+    const name = card.querySelector(NAME)
+    const heading = name?.parentElement
+    const line = heading?.nextElementSibling
+    return line && heading?.lastElementChild?.textContent?.trim() === singleplayer ? [{ card, line, name: name?.textContent?.trim() ?? '' }] : []
+  })
+  const shown = countOf(cards.map(({ name }) => name))
+  const known = countOf(worlds.map(nameOf))
+  const left = [...worlds]
+  return cards.flatMap(({ card, line, name }) => {
+    if (shown.get(name) !== known.get(name)) return []
+    const [world] = left.splice(left.findIndex((one) => nameOf(one) === name), 1)
+    return world ? [{ card, line, world }] : []
+  })
+}
 
 const content: StrategyHooks = {
-  ready() {},
+  ready(api) {
+    if (!api.startJob) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
+    useStyles(api)
+    const work = createWork(api)
+    const troubles = new Map<string, string>()
+    let id: string | null = null
+    let backups: Map<string, Backup[]> | null = null
+    let unread = false
+    let readAt = 0
+    let lastWorlds: unknown = null
+    let pointedAt: Element | null = null
+    let running: Running | null = null
+    let shown: Shown | null = null
+    let stopQuery = () => {}
+
+    const keyOf = (instance: string, world: string) => `${instance}\n${world}`
+    const rows = perTurn((instance: string) => findRows(api, instance))
+    const backupsOf = ({ path }: World): Backup[] => backups?.get(nameInBackups(path)) ?? []
+    const isPlaying = () => {
+      const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
+      return !!(game?.playing?.value || game?.loading?.value)
+    }
+    const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? strings.playing : null)
+    const isAt = ({ path }: World) => running?.id === id && running?.world === path
+
+    const read = async () => {
+      const instance = id
+      if (!instance) return
+      readAt = Date.now()
+      try {
+        const files = await work.files(instance)
+        if (instance !== id) return
+        backups = new Map()
+        for (const { name: file, size } of files) {
+          const name = readBackupName(file)
+          if (!name) continue
+          const key = name.world.toLowerCase()
+          backups.set(key, [...(backups.get(key) ?? []), { file, at: name.at, bytes: size ?? 0 }])
+        }
+        for (const all of backups.values()) all.sort((a, b) => b.at - a.at)
+        unread = false
+      } catch (e) {
+        if (instance !== id) return
+        report.lastError = reasonOf(e)
+        unread = true
+        api.loadFailed('backups', new Error(reasonOf(e)))
+      }
+      lines.refresh()
+      shown?.draw()
+    }
+
+    const say = (text: string) => {
+      if (running) running.text = text
+      shown?.say()
+    }
+    const run = async (task: Running, act: () => Promise<string>): Promise<void> => {
+      if (running) return
+      const key = keyOf(task.id, task.world)
+      const isShown = () => shown?.world.path === task.world && id === task.id
+      troubles.delete(key)
+      running = task
+      lines.refresh()
+      shown?.draw()
+      let done = ''
+      try {
+        done = await act()
+      } catch (e) {
+        report.lastError = reasonOf(e)
+        troubles.set(key, inWords(e))
+      }
+      running = null
+      await read()
+      lines.refresh()
+      if (isShown()) {
+        shown?.draw()
+        if (done) shown?.done(done)
+      } else if (troubles.has(key) && id === task.id && !document.querySelector('[data-modal-root]')) {
+        const world = rows(task.id).find((row) => row.world.path === task.world)?.world
+        if (world) show(world)
+      }
+    }
+
+    const backUp = (instance: string, world: World) =>
+      run({ id: instance, world: world.path, isBackup: true, text: strings.checkingSpace }, async () => {
+        await work.ensureSpace(instance, world.path)
+        if (id === instance && isPlaying()) throw new Trouble(strings.playing)
+        say(strings.copying({ world: nameOf(world) }))
+        await work.backUp(instance, world.path)
+        return strings.made
+      })
+    const showProgress = ({ done = 0, all = 0 }: Told) => {
+      const part = all ? (done / all) * 2 : 0
+      say(part < 1 ? strings.checking({ percent: percent(part) }) : strings.unpacking({ percent: percent(Math.min(part - 1, 1)) }))
+    }
+    const follow = async (restoring: Restoring): Promise<string> => {
+      const told = await work.follow(restoring.id, restoring.token, showProgress)
+      if (!told) await work.sweep(restoring)
+      if (!told) throw new Trouble(strings.stopped)
+      api.store(RESTORING, null)
+      if (!told.world) throw troubleIn(told)
+      const world = await work.giveName(restoring.id, told.world, restoring.at)
+      for (const key of [['worlds', restoring.id], ['worlds', 'recent']]) api.refreshQuery(key)
+      return strings.back({ world })
+    }
+    const bringBack = (instance: string, world: World, { file, at }: Backup) =>
+      run({ id: instance, world: world.path, isBackup: false, text: strings.checking({ percent: percent(0) }) }, async () => {
+        const restoring = { id: instance, instance: await work.fullPath(instance), token: work.newToken(), world: world.path, at }
+        api.store(RESTORING, restoring)
+        work.startRestore(restoring, file)
+        return follow(restoring)
+      })
+
+    const show = (world: World) => {
+      const instance = id
+      if (!instance) return
+      const key = keyOf(instance, world.path)
+      let asking: string | null = null
+      let result = ''
+      let lastHindrance = hindrance()
+      const picture = rows(instance).find((row) => row.world.path === world.path)?.card.querySelector('img')?.src
+      const app = openWindow(api, {
+        title: strings.title({ world: nameOf(world) }),
+        onClose() {
+          shown = null
+          stopWatching()
+          troubles.delete(key)
+          lines.refresh()
+        },
+      })
+      const note = el(document, 'div', { class: 'grow modranth-backups-note', attrs: { role: 'status' } })
+      const main = button(strings.now, () => {
+        result = ''
+        void backUp(instance, world)
+      }, 'main')
+      const focusWindow = () => app.element.querySelector<HTMLElement>('[role=dialog]')?.focus({ preventScroll: true })
+
+      const drawNote = () => {
+        const reason = hindrance()
+        const trouble = troubles.get(key)
+        const text = isAt(world) ? (running?.text ?? '') : (trouble ?? (reason || result || (backupsOf(world).length ? strings.staysAsItIs({ world: nameOf(world) }) : strings.fullCopy)))
+        if (note.textContent !== text) note.textContent = text
+        note.setAttribute('aria-busy', String(isAt(world)))
+        note.classList.toggle('bad', !isAt(world) && trouble !== undefined)
+      }
+      const remove = async ({ file }: Backup) => {
+        asking = null
+        troubles.delete(key)
+        try {
+          if (hindrance()) return draw()
+          await work.remove(instance, file)
+          result = strings.removed
+        } catch (e) {
+          report.lastError = reasonOf(e)
+          troubles.set(key, inWords(e))
+        }
+        await read()
+      }
+      const act = (found: HTMLButtonElement, name: string): HTMLButtonElement => {
+        found.dataset.for = name
+        found.disabled = lastHindrance !== null
+        return found
+      }
+      const drawRow = (backup: Backup, day: string, isOnlyOne: boolean) => {
+        const when = isOnlyOne ? day : strings.withTime({ day, time: timeOf(backup.at) })
+        const entry = (texts: HTMLElement[], buttons: HTMLElement[]) => el(document, 'li', { class: 'modranth-entry' }, [entryIcon(picture), el(document, 'div', { class: 'grow' }, texts), ...buttons])
+        const about = [el(document, 'div', { class: 'modranth-strong modranth-cut', text: when }), el(document, 'div', { class: 'modranth-backups-size', text: sizeOf(backup.bytes) })]
+        if (asking === backup.file) {
+          const sure = act(button(strings.remove, () => void remove(backup), 'danger'), `sure ${backup.file}`)
+          sure.classList.add('small')
+          return entry([el(document, 'div', { class: 'modranth-strong', text: strings.ask }), el(document, 'div', { class: 'modranth-backups-size', text: `${when}, ${sizeOf(backup.bytes)}` })], [act(button(strings.keep, () => ask(null, `bin ${backup.file}`), 'small'), `keep ${backup.file}`), sure])
+        }
+        const back = act(button(strings.bringBack, () => {
+          result = ''
+          void bringBack(instance, world, backup)
+        }, 'small'), `back ${backup.file}`)
+        back.setAttribute('aria-label', strings.bringBackOf({ when }))
+        const bin = act(el(document, 'button', { class: 'modranth-backups-bin', attrs: { type: 'button', 'aria-label': strings.removeOf({ when }) }, onClick: () => ask(backup.file, `keep ${backup.file}`) }, [icon(document, 18, BIN), el(document, 'span', { text: strings.remove })]), `bin ${backup.file}`)
+        return entry(about, [back, bin])
+      }
+      const focusOn = (name: string | undefined) => ([...app.body.querySelectorAll<HTMLButtonElement>('[data-for]')].find((one) => one.dataset.for === name && !one.disabled) ?? null)?.focus({ preventScroll: true })
+      const ask = (file: string | null, next: string) => {
+        asking = file
+        draw()
+        focusOn(next)
+      }
+      const draw = () => {
+        lastHindrance = hindrance()
+        const focused = document.activeElement
+        const name = focused instanceof HTMLElement && app.body.contains(focused) ? focused.dataset.for : undefined
+        const top = app.body.scrollTop
+        const all = backupsOf(world)
+        const days = all.map(({ at }) => dayOf(at))
+        const perDay = countOf(days)
+        const blank = (text: string, more: HTMLElement[] = []) => el(document, 'div', { class: 'modranth-backups-blank' }, [el(document, 'div', { text }), ...more])
+        app.body.replaceChildren(
+          unread ? blank(strings.unread, [button(strings.again, () => void read(), 'small')])
+          : !backups ? blank(strings.looking)
+          : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(days[i] ?? '') === 1)))
+          : blank(strings.none),
+        )
+        app.body.scrollTop = top
+        main.disabled = lastHindrance !== null
+        drawNote()
+        if (name) focusOn(name)
+        if (!app.element.contains(document.activeElement) || (document.activeElement as HTMLButtonElement).disabled) focusWindow()
+      }
+      const stopWatching = api.onDomChange(() => {
+        if (hindrance() !== lastHindrance) draw()
+      })
+      app.footer.append(note, main)
+      shown = {
+        world,
+        draw,
+        say: drawNote,
+        done(text) {
+          result = text
+          drawNote()
+        },
+      }
+      draw()
+    }
+
+    const lineOf = (world: World): { key: string; text(): string; short?(): string; isBad: boolean } | null => {
+      if (isAt(world)) return { key: `at ${running?.isBackup}`, text: () => (running?.isBackup ? strings.backingUp : strings.bringingBack), isBad: false }
+      if (id && troubles.has(keyOf(id, world.path))) return { key: 'bad', text: () => strings.failedLine, isBad: true }
+      const all = backupsOf(world)
+      const [newest] = all
+      return newest ? { key: `${all.length} ${newest.at} ${new Date().getDate()}`, text: () => strings.line({ count: all.length, when: agoOf(newest.at) }), short: () => strings.count({ count: all.length }), isBad: false } : null
+    }
+    const lines = api.islands<KeyedPlace & { world: World }>({
+      id: 'world-backups-line',
+      places: () => (id && (backups || running) ? rows(id).flatMap(({ line, world }) => {
+        const found = lineOf(world)
+        return found ? [{ parent: line, before: null, key: `${world.path} ${found.key}`, marks: { 'data-modranth-backups-row': line }, world }] : []
+      }) : []),
+      render(element, { world }) {
+        const found = lineOf(world)
+        if (!found) return
+        const text = found.text()
+        element.className = `modranth-backups-line${found.isBad ? ' bad' : ''}`
+        const piece = (kind: string, words: string) => el(document, 'span', { class: `modranth-cut ${kind}`, text: words, attrs: { title: text } })
+        element.append(el(document, 'span', { class: 'modranth-backups-dot', attrs: { 'aria-hidden': 'true' } }), ...(found.short ? [piece('long', text), piece('short', found.short())] : [piece('', text)]))
+      },
+    })
+
+    const menuIn = (panel: Element | null, card: Element | null): Menu[] => {
+      const world = id && card && rows(id).find((row) => row.card === card)?.world
+      const parent = panel?.querySelector('[data-anchored-scroll-region]')
+      const before = [...(parent?.children ?? [])].filter((one) => one.getAttribute('role') === 'separator').at(-1)
+      const model = parent?.querySelector<HTMLElement>('[role=menuitem]:not([data-tone],[aria-disabled=true])')
+      if (!world || !panel || !parent || !before?.nextElementSibling?.querySelector('[data-tone=red]') || !model) return []
+      const reason = hindrance()
+      return [{ parent, before, key: `${world.path} ${reason ?? ''}`, panel, model, world, hindrance: reason }]
+    }
+    const openMenus = (): Menu[] => {
+      if (!id) return []
+      const trigger = document.querySelector(`${CARD} button[aria-haspopup=menu][aria-expanded=true]`)
+      return [
+        ...(trigger ? menuIn(document.getElementById(trigger.getAttribute('aria-controls') ?? ''), trigger.closest(CARD)) : []),
+        ...(pointedAt ? menuIn(document.querySelector('[role=menu][id^=context-menu-]'), pointedAt) : []),
+      ]
+    }
+    api.islands<Menu>({
+      id: 'world-backups-menu',
+      places: openMenus,
+      render(element, { before, panel, model, world, hindrance: reason }, onUnmount) {
+        const instance = id
+        if (!instance) return
+        element.className = 'modranth-backups-menu'
+        const entry = (shapes: Shape[], label: string, blocked: string | null, act: () => void) => {
+          const item = likeButton(model, shapes, label, () => {
+            if (blocked) return
+            panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+            api.after(0, act)
+          })
+          if (blocked) {
+            item.setAttribute('aria-disabled', 'true')
+            api.tooltip(item, blocked, onUnmount)
+          }
+          return el(document, 'div', { class: model.parentElement?.className ?? '' }, [item])
+        }
+        element.append(before.cloneNode(), entry(ARCHIVE, strings.now, reason, () => void backUp(instance, world)), entry(HISTORY, strings.show, null, () => show(world)))
+        const onKey = (event: Event) => {
+          const { key, ctrlKey, metaKey, altKey } = event as KeyboardEvent
+          if (key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey) return
+          event.stopImmediatePropagation()
+          const items = [...panel.querySelectorAll<HTMLElement>('[role=menuitem]')]
+          const next = items.findIndex((item) => item === document.activeElement) + 1
+          const wanted = key.toLocaleLowerCase()
+          ;[...items.slice(next), ...items.slice(0, next)].find((item) => item.textContent?.trim().toLocaleLowerCase().startsWith(wanted))?.focus()
+        }
+        panel.addEventListener('keydown', onKey, true)
+        onUnmount(() => panel.removeEventListener('keydown', onKey, true))
+      },
+    })
+    const onPoint = ({ target }: Event) => {
+      pointedAt = id && target instanceof Element ? target.closest(CARD) : null
+    }
+    document.addEventListener('contextmenu', onPoint, true)
+
+    const arrive = () => {
+      const { path, params } = api.route()
+      const next = PAGE.test(path) ? (params.id ?? null) : null
+      if (next === id) return
+      stopQuery()
+      stopQuery = () => {}
+      id = next
+      backups = null
+      unread = false
+      pointedAt = null
+      if (!next) return
+      const query = ['worlds', next]
+      lastWorlds = api.contentQuery(query)
+      stopQuery = api.onQueryChange(query, () => {
+        const worlds = api.contentQuery(query)
+        if (worlds === lastWorlds) return
+        lastWorlds = worlds
+        if (Date.now() - readAt > FRESH_MS) void read()
+      })
+      void read()
+    }
+    api.onRoute(arrive)
+    arrive()
+    api.onDispose(() => {
+      document.removeEventListener('contextmenu', onPoint, true)
+      id = null
+      pointedAt = null
+    })
+
+    const left = api.stored<Restoring>(RESTORING)
+    if (left) void run({ id: left.id, world: left.world, isBackup: false, text: strings.checking({ percent: percent(0) }) }, () => follow(left))
+  },
+  snapshot: () => ({ ...report }),
 }
 
 export default { content } satisfies ModuleCode

@@ -10,17 +10,80 @@
   "appCommands": [
     "plugin:worlds|get_instance_worlds",
     "plugin:worlds|backup_world",
-    "plugin:files|file_list"
+    "plugin:worlds|rename_world",
+    "plugin:files|file_list",
+    "plugin:files|file_read",
+    "plugin:files|file_delete",
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "space",
+    "restore",
+    "sweep"
   ],
   "strategies": [
     {
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "world-backups.css",
       "anchors": [
         {
           "kind": "route",
-          "path": "/instance/:id"
+          "path": "InstanceWorlds"
+        },
+        {
+          "kind": "i18n",
+          "id": "label.singleplayer"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:worlds|get_instance_worlds",
+          "chunk": "commands"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:worlds|rename_world",
+          "chunk": "commands"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_list",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:files|file_delete",
+          "chunk": "files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_full_path",
+          "chunk": "queries"
+        },
+        {
+          "kind": "text",
+          "value": "card-surface clickable-card grid",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "text-lg text-contrast font-semibold truncate",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "flex items-center gap-1.5 text-base text-secondary",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region",
+          "chunk": "TeleportOverflowMenu"
         }
       ]
     }
