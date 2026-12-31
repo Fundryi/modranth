@@ -182,7 +182,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **What is in this modpack** | A tab with every mod, resource pack and shader of a modpack, before you install it. When you switch its version, you see what is new, what is gone and what changes |
 | **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
 
-![The page of the modpack Fabulously Optimized with gallery image, release activity, dependencies and the tab with all changes](docs/images/project.webp)
+![The page of the modpack Fabulously Optimized with gallery image, release activity, dependencies and the tab with everything inside it](docs/images/project.webp)
 
 ![The dependency graph of a project](docs/images/dependencies.webp)
 
@@ -219,7 +219,9 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
 | **Better export** | "Export modpack" remembers what you picked last time. "For a server" leaves out what only a player needs. It warns you when a file can hold a login |
 
-![The library: every card shows how long and when the instance was last played, and two of them have a star](docs/images/library.webp)
+![The backups of a world with date and size, each with a button that brings it back as a new world](docs/images/worlds.webp)
+
+![The library, searched for the mod Sodium: every card shows which version of it is inside, how long and when it was last played, and two have a star](docs/images/library.webp)
 
 ### Minecraft itself
 
@@ -230,6 +232,10 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Java and memory help** | Says when an instance has too little or too much memory, or a Java that Minecraft does not start with, and changes it with one click. If your PC has two graphics cards, a switch lets the game use the strong one, on Windows and Linux |
 | **Pack order and shader** | Put your resource packs in order and pick the shader before the game starts. The shader needs Iris, Oculus or OptiFine |
 | **Tell me when the game is ready** | Shows how long the game still loads and tells you when the main menu is there. The time comes from earlier starts, so the first two have none. For Minecraft 1.16 and newer |
+
+![After a crash, a card says that Traveler's Backpack needs a newer Fabric API, shows the line of the log and has a button that updates it](docs/images/crash.webp)
+
+![The window Make this instance faster: safe speed mods are ticked, a risky one is not and says why](docs/images/faster.webp)
 
 ### Discover
 
@@ -258,7 +264,7 @@ These two need a Modrinth login.
 | **Quick search** | Press `Ctrl+K` (`Cmd+K` on macOS) on any page to find projects, your instances and the pages of the settings, or paste a Modrinth link to open it. While a window is open, the back and forward buttons of the mouse no longer change the page behind it |
 | **Snowfall** | It snows. |
 
-![Quick search with results](docs/images/search.webp)
+![Quick search for "memory": one of your instances, a page of the settings, and projects from Modrinth](docs/images/search.webp)
 
 ## MCP server: let an AI help
 
@@ -289,7 +295,7 @@ The MCP server is off until you switch it on:
 
 **You choose what it may do.** Under **What an AI may do**, in the same place, are 25 things. Set each to always allow, ask or never, for all your instances. At first they ask, and only unpacking zip files and making folders is off.
 
-**For the risky things it asks every time,** until you always allow them: deleting an instance, opening the sign-in window, switching or signing out an account, closing a game you started, changing the Java path or start arguments, setting a start command or environment variables, lowering the protection around the game, adding a file from your computer, exporting files with passwords in them, unpacking zip files and making folders once you have allowed that, and changing your Modrinth collections or your skin. A start command then runs at every start, and **Put back** removes it but does not undo what it did. Mods, scripts and commands are code, so allow only what you trust.
+**For the risky things it asks every time,** until you always allow them: deleting an instance, opening the sign-in window, switching or signing out an account, closing a game you started, changing the Java path or start arguments, setting a start command or environment variables, lowering the protection around the game, adding a file from your computer, exporting files with passwords in them, unpacking zip files and making folders once you have allowed that, and changing your Modrinth collections, what you follow, your skin or your cape. A start command then runs at every start, and **Put back** removes it but does not undo what it did. Mods, scripts and commands are code, so allow only what you trust.
 
 **Think twice before you stop the questions.** With **Always allow** for a risky thing, or with **Skip the permission question** for everything at once, an AI can delete an instance with all its worlds and backups, and nothing brings them back. It can switch your accounts or sign them out. It can set a start command, a program that can do anything on your computer that you can. Only what is set to never stays off.
 
@@ -318,7 +324,7 @@ Modranth loads its own code into an app that knows your login, so you should ask
 - **Turn off and remove in Discover** turns off or removes that one project.
 - **Compare two instances**, **Add a whole collection** and **Several at once** add the projects you choose and what they need.
 - **Make this instance faster** adds the speed mods you tick and what they need, and changes the render distance and the shadows under mobs in the settings of the game. "Undo" removes only what it added. Settings files these mods made stay.
-- **Java and memory help** changes the memory or the Java of that one instance, and lets the app install a Java it does not have. On Linux the choice of the graphics card is an environment variable of the instance.
+- **Java and memory help** changes the memory or the Java of that one instance, and lets the app install a Java it does not have. On Linux the choice of the graphics card is kept in environment variables of the instance.
 - **Pack order and shader** changes the list of resource packs in `options.txt` and the shader in the settings of Iris, Oculus or OptiFine, nothing else in these files. If instances share their packs, the app gives the new order to all of them.
 - **Keep your settings at a modpack update** writes the settings files back that you pick. You can undo that.
 - **World backups** puts a backup into the folder `backups` of the instance, brings one back as a new world, or deletes the backup you pick. It never overwrites or deletes a world.
@@ -385,7 +391,7 @@ When the **Modrinth App** updates itself, you don't have to do anything. Modrant
 <details>
 <summary><b>The app does not start properly any more</b></summary>
 
-After one bad start, Modranth turns off what is marked as experimental and tells you. After two in a row, it turns off all features. If the page of the app never comes, it steps aside, and the app opens without it. **Repair** or the next version brings it back.
+After one bad start, Modranth turns off what is marked as experimental and tells you. After two in a row, it turns off all features. If the page of the app does not come twice in a row, or a third start goes wrong, it steps aside, and the app opens without it. **Repair** or the next version brings it back.
 
 If that does not help, open Modranth from the Start menu, the app menu or Applications and click **Turn off**. If the app is fine then, it was us: click **Copy report** and paste it into [a new issue](https://github.com/Fundryi/modranth/issues/new/choose). Please tell us, not Modrinth. Their support can't fix Modranth.
 </details>
@@ -436,6 +442,6 @@ Bug reports, fixes, new features and translations are welcome. You can [translat
 
 The extras and the color themes are based on [modrinth-extras](https://github.com/creeperkatze/modrinth-extras) by creeperkatze, a browser extension for the Modrinth website. [NOTICE](NOTICE) lists every file.
 
-The pictures show projects from Modrinth (Fabulously Optimized, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth. The large pictures of shaders are from [MakeUp - Ultra Fast](https://modrinth.com/shader/makeup-ultra-fast-shaders) by KDXavier (LGPL-3.0-or-later), [Noble Shaders](https://modrinth.com/shader/noble) by BelmuTM (GPL-3.0-only), [RenderPearl](https://modrinth.com/shader/renderpearl) by Luracasmus, [Arc](https://modrinth.com/shader/arc-shader) by Null, [Mellow](https://modrinth.com/shader/mellow) by TheCMK, [Miniature Shader](https://modrinth.com/shader/miniature-shader) by ukrech (all MIT) and [VanillAA](https://modrinth.com/shader/vanillaa) by vriska (MPL-2.0).
+The pictures show projects from Modrinth (Fabulously Optimized, Sodium, Entity Culling, BetterEnd, Spectrum, Create and others). They belong to their authors, who have nothing to do with Modranth. The large pictures of shaders are from [MakeUp - Ultra Fast](https://modrinth.com/shader/makeup-ultra-fast-shaders) by KDXavier (LGPL-3.0-or-later), [Noble Shaders](https://modrinth.com/shader/noble) by BelmuTM (GPL-3.0-only), [RenderPearl](https://modrinth.com/shader/renderpearl) by Luracasmus, [Arc](https://modrinth.com/shader/arc-shader) by Null, [Mellow](https://modrinth.com/shader/mellow) by TheCMK, [Miniature Shader](https://modrinth.com/shader/miniature-shader) by ukrech (all MIT) and [VanillAA](https://modrinth.com/shader/vanillaa) by vriska (MPL-2.0).
 
 Modranth is licensed under [AGPL-3.0-or-later](LICENSE). It is not affiliated with or endorsed by Modrinth.
