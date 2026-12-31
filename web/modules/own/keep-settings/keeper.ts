@@ -2,7 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { loadVersions } from '../../shared/content.ts'
 import { dropKept, keptKeys, readKept, readPrints, writeKept, writePrints, type Entry, type KeptFile, type Running } from './kept.ts'
 import { isSame, isSettings, linesOf, onlyAdds } from './lines.ts'
-import { diskOf, entryAfter, findPlace, isOpen, reasonOf } from './moves.ts'
+import { diskOf, entryAfter, findPlace, openFiles, reasonOf } from './moves.ts'
 import { crcOf, openPack, type Pack, type PackFile, type PackVersion } from './pack.ts'
 
 interface Job {
@@ -303,9 +303,8 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     const found = await judge(id, packs, files)
     const version = now.to ? (await loadVersions(api, [now.to]).catch(() => null))?.get(now.to)?.version_number : null
     const before = entries[id]
-    const own = new Set(files.map(({ path }) => keyOf(path)))
     const isLeft = !!before && before.state !== 'leaving' && (before.state === 'ready' || before.failed.length + before.unsure.length > 0)
-    const older = isLeft ? (await replacedOf(id, (await readKept(id)).filter((file) => isOpen(file) && !own.has(keyOf(file.path))))).map(({ file: { place: _place, was: _was, ...file } }) => file) : []
+    const older = isLeft ? (await replacedOf(id, openFiles(await readKept(id)))).map(({ file: { place: _place, was: _was, ...file } }) => file) : []
     report.isPartial = isPartial
     await store(id, { state: 'ready', at: Date.now(), how: older.length ? 'several' : now.to && now.to === now.from ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial, back: 0, failed: [], unsure: [], writing: null }, [...found, ...older])
     forgetRunning(id)

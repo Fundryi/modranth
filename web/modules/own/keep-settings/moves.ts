@@ -20,7 +20,10 @@ const isAlike = (a: Content, b: Content) => (a && b ? isSame(a, b) : a === b)
 
 const before = (file: KeptFile): Content => file.was?.at(-1) ?? null
 
-export const isOpen = (file: KeptFile): boolean => !file.isOlder && file.place !== 'back'
+export function openFiles(files: KeptFile[]): KeptFile[] {
+  const isBack = new Set(files.filter(({ place }) => place === 'back').map(({ path }) => path))
+  return files.filter(({ path }) => !isBack.has(path))
+}
 
 export function diskOf(api: ReadyApi, instanceId: string): Disk {
   return {
@@ -65,7 +68,6 @@ export async function move(api: ReadyApi, disk: Disk, files: KeptFile[], chosen:
       } else {
         if (!isBack && found && !isAlike(found, file.mine)) {
           moved = { ...file, mine: found }
-          if (file.place === 'back') file.isOlder = true
           delete file.place
           files.push(moved)
         }
@@ -100,9 +102,9 @@ export async function move(api: ReadyApi, disk: Disk, files: KeptFile[], chosen:
 
 export function entryAfter(entry: Entry, files: KeptFile[], tried: KeptFile[], isBack: boolean): Entry {
   const paths = (some: KeptFile[]) => [...new Set(some.map(({ path }) => path))]
-  const open = files.filter((file) => isOpen(file) && !file.waits)
-  const yours = open.filter(({ isYours }) => isYours).length
+  const open = openFiles(files).filter(({ waits }) => !waits)
+  const yours = paths(open.filter(({ isYours }) => isYours)).length
   const back = files.filter(({ place }) => place === 'back').length
   const unsure = paths(files.filter(({ place }) => place === 'writing'))
-  return { ...entry, state: back || unsure.length ? 'back' : 'ready', at: Date.now(), writing: null, back, yours, maybe: open.length - yours, failed: paths(tried.filter(({ place }) => (isBack ? !place : place === 'back'))), unsure }
+  return { ...entry, state: back || unsure.length ? 'back' : 'ready', at: Date.now(), writing: null, back, yours, maybe: paths(open).length - yours, failed: paths(tried.filter(({ place }) => (isBack ? !place : place === 'back'))), unsure }
 }

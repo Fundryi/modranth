@@ -17,6 +17,8 @@ export const strings = defineTexts('keep-settings', {
   more: '{count, plural, one {Show # more file that you may not have changed} other {Show # more files that you may not have changed}}',
   gameOptions: 'Minecraft options',
   alsoInPack: 'The pack changed it too',
+  newer: 'Your newer version',
+  older: 'Your older version',
   differ: '{count, plural, one {# line differs} other {# lines differ}}',
   removed: 'Removed by the pack',
   compare: 'Compare',

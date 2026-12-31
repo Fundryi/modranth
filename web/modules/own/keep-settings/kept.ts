@@ -6,7 +6,6 @@ export interface KeptFile {
   alsoInPack: boolean
   place?: 'writing' | 'back'
   was?: Array<Uint8Array | null>
-  isOlder?: boolean
 }
 
 export interface Entry {

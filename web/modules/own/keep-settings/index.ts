@@ -8,7 +8,7 @@ import { words } from '../../shared/words.ts'
 import { createKeeper, report } from './keeper.ts'
 import { readKept, writeKept, type Entry, type KeptFile } from './kept.ts'
 import { compare, countOf, linesOf, type Difference } from './lines.ts'
-import { diskOf, entryAfter, isOpen, move, reasonOf } from './moves.ts'
+import { diskOf, entryAfter, move, openFiles, reasonOf } from './moves.ts'
 import { ownerOf, type Named } from './owner.ts'
 import { strings } from './strings.ts'
 
@@ -18,6 +18,8 @@ interface Shown {
   differences: Difference[]
   isGone: boolean
   isUnread: boolean
+  key: string
+  version: string | null
 }
 
 interface InstancePage {
@@ -104,16 +106,27 @@ const content: StrategyHooks = {
       const disk = diskOf(api, id)
       const all = await Promise.all(
         files.map(async (file): Promise<Shown[]> => {
-          if (file.waits || !isOpen(file)) return []
+          if (file.waits) return []
           const now = await disk.read(file.path).catch(() => undefined)
-          const differences = compare(linesOf(file.path, file.mine), now ? linesOf(file.path, now) : [])
+          const mine = linesOf(file.path, file.mine)
+          const differences = compare(mine, now ? linesOf(file.path, now) : [])
           if (now && !differences.length) return []
           const owner = file.path === OPTIONS ? { title: strings.gameOptions, icon: null } : ownerOf(file.path, items)
-          return [{ file, owner, differences, isGone: now === null, isUnread: now === undefined }]
+          return [{ file, owner, differences, isGone: now === null, isUnread: now === undefined, key: [file.path, ...mine].join('\n'), version: null }]
         }),
       )
+      const versions = new Map<string, Shown>()
+      for (const one of all.flat()) {
+        versions.delete(one.key)
+        versions.set(one.key, one)
+      }
+      const shown = [...versions.values()].reverse()
+      for (const one of shown) {
+        const same = shown.filter(({ file }) => file.path === one.file.path)
+        if (same.length > 1) one.version = same[0] === one ? strings.newer : strings.older
+      }
       const place = ({ file, isGone, isUnread }: Shown) => (isGone || isUnread ? 2 : file.alsoInPack ? 1 : 0)
-      return all.flat().sort((a, b) => place(a) - place(b) || a.owner.title.localeCompare(b.owner.title) || (a.file.path < b.file.path ? -1 : 1))
+      return shown.sort((a, b) => place(a) - place(b) || a.owner.title.localeCompare(b.owner.title) || a.file.path.localeCompare(b.file.path))
     }
 
     const work = async (id: string, isBack: boolean, choose: () => Promise<{ files: KeptFile[]; chosen: KeptFile[] }>) => {
@@ -149,7 +162,7 @@ const content: StrategyHooks = {
       })
     const closeBack = async (id: string, entry: Entry) => {
       if (entry.state !== 'back' || !(entry.failed.length + entry.unsure.length)) return keeper.forget(id)
-      const files = (await readKept(id)).filter(isOpen).map(({ place: _place, ...file }) => file)
+      const files = openFiles(await readKept(id)).map(({ place: _place, ...file }) => file)
       if (keeper.entry(id) !== entry) return
       if (!files.length) return keeper.forget(id)
       await writeKept(id, files)
@@ -176,7 +189,7 @@ const content: StrategyHooks = {
     const open = (id: string, entry: Entry, files: KeptFile[], all: Shown[]) => {
       const yours = all.filter(({ file }) => file.isYours)
       const others = all.filter(({ file }) => !file.isYours)
-      const chosen = new Set(new Map(yours.filter(({ file, isGone, isUnread }) => !file.alsoInPack && !isGone && !isUnread).map(({ file }) => [file.path, file])).values())
+      const chosen = new Set(yours.filter(({ file, isGone, isUnread, version }) => !file.alsoInPack && !isGone && !isUnread && version !== strings.older).map(({ file }) => file))
       const boxes = new Map<KeptFile, HTMLInputElement>()
       const view = openWindow(api, {
         title: strings.title,
@@ -208,7 +221,8 @@ const content: StrategyHooks = {
         view.close()
         if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-modranth-island=keep-settings-notice] button')?.focus({ preventScroll: true })
       }
-      const rowOf = ({ file, owner, differences, isGone, isUnread }: Shown): HTMLElement[] => {
+      const rowOf = ({ file, owner, differences, isGone, isUnread, version }: Shown): HTMLElement[] => {
+        const also = version ?? (file.alsoInPack && !isGone && !isUnread ? strings.alsoInPack : null)
         const { path } = file
         const box = el(document, 'input', { attrs: { type: 'checkbox' } })
         box.checked = chosen.has(file)
@@ -239,7 +253,7 @@ const content: StrategyHooks = {
               entryIcon(owner.icon),
               el(document, 'span', { class: 'modranth-keep-names' }, [el(document, 'span', { class: 'modranth-strong modranth-cut', text: owner.title }), el(document, 'span', { class: 'modranth-keep-path', text: path })]),
             ]),
-            el(document, 'span', { class: 'modranth-status' }, [isUnread ? strings.unread : isGone ? strings.removed : strings.differ({ count: countOf(differences) }), ...(file.alsoInPack && !isGone && !isUnread ? [el(document, 'span', { class: 'modranth-keep-also', text: strings.alsoInPack })] : [])]),
+            el(document, 'span', { class: 'modranth-status' }, [isUnread ? strings.unread : isGone ? strings.removed : strings.differ({ count: countOf(differences) }), ...(also ? [el(document, 'span', { class: 'modranth-keep-also', text: also })] : [])]),
             toggle,
           ]),
           under,
