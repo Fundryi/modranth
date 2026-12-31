@@ -2,7 +2,14 @@
 .app-viewport .px-6>.accordion-content>*{min-width:0}
 .app-viewport nav.w-fit.rounded-full{flex-wrap:wrap;max-width:100%;border-radius:1.5rem}
 .app-viewport .min-h-\[42px\]:has(>.tab-frame),.app-viewport .tab-frame{flex-wrap:wrap}
+.app-viewport .tab-frame.h-9{height:auto;min-height:2.25rem}
 @media (max-width:1199px){.app-viewport nav.w-fit.rounded-full>*>svg{display:none}}
 @media (max-width:1023px){.app-viewport nav.w-fit.rounded-full{gap:.25rem}.app-viewport nav.w-fit.rounded-full>:not([aria-hidden]){padding-right:.625rem;padding-left:.625rem}}
 @media (max-width:929px){.app-viewport nav.w-fit.rounded-full{gap:.125rem;font-size:.875rem}.app-viewport nav.w-fit.rounded-full>:not([aria-hidden]){padding-right:.4375rem;padding-left:.4375rem}}
+@media (max-height:544px){
+.app-grid-navbar{--modranth-button:calc((100vh - 113px)/9)}
+.app-grid-navbar.app-grid-navbar :is(a,button){width:var(--modranth-button);height:var(--modranth-button);margin-inline:auto}
+.app-grid-navbar :is(a,button) svg:not(.avatar){width:min(1.5rem,.6*var(--modranth-button));height:min(1.5rem,.6*var(--modranth-button));overflow:visible}
+.app-grid-navbar :is(a,button) .avatar.avatar{--_override-size:min(var(--_size),.8*var(--modranth-button));width:var(--_override-size)!important;height:var(--_override-size)!important}
+}
 .mac-traffic-lights .app-title-bar.app-title-bar{padding-left:calc(5rem/min(1,var(--modranth-app-size,1)))}

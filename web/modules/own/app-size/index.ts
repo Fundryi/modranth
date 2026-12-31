@@ -8,7 +8,10 @@ const STEP = 10
 const LEAST = 50
 const MOST = 200
 const NOTCH = 60
-const SAVE_MS = 400
+const SAVE_MS = 1100
+
+const bigger = (now: number) => (Math.floor(now / STEP) + 1) * STEP
+const smaller = (now: number) => (Math.ceil(now / STEP) - 1) * STEP
 
 const report = { zoom: null as number | null, changed: 0, lastError: null as string | null }
 
@@ -19,18 +22,18 @@ const flag: StrategyHooks = {
     const real = store.getFeatureFlag
     const isMac = api.facts.os === 'macos'
     const root = document.documentElement.style
+    let unsaved: number | null = null
     store.getFeatureFlag = (name) => {
       if (name !== FLAG) return real(name)
+      if (unsaved !== null) store.appZoom = unsaved
       if (isMac) root.setProperty('--modranth-app-size', String(store.appZoom / NORMAL))
       return true
     }
-    api.onDispose(() => {
-      store.getFeatureFlag = real
-      root.removeProperty('--modranth-app-size')
-    })
 
-    let stopSaving = () => {}
-    const save = async (zoom: number) => {
+    const save = async () => {
+      if (unsaved === null) return
+      const zoom = unsaved
+      unsaved = null
       try {
         await api.saveAppSetting('app_zoom', zoom)
       } catch (e) {
@@ -38,19 +41,16 @@ const flag: StrategyHooks = {
         api.report(`size not saved (${report.lastError})`)
       }
     }
-    const control = () => api.componentProvide<{ zoom?: { value?: { value?: number }; update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
-    const wanted = () => control()?.value?.value ?? store.appZoom
-    const change = (zoom: number) => {
-      const next = Math.min(MOST, Math.max(LEAST, zoom))
-      if (next === wanted()) return
-      store.appZoom = next
+    let stopWaiting = () => {}
+    const change = (to: (now: number) => number) => {
+      const open = api.componentProvide<{ zoom?: { value?: { value?: number }; update?(zoom: number): void } }>('modrinth:appearanceSettings')?.zoom
+      unsaved = Math.min(MOST, Math.max(LEAST, to(open?.value?.value ?? store.appZoom)))
+      store.appZoom = unsaved
+      open?.update?.(unsaved)
       report.changed++
-      stopSaving()
-      const open = control()
-      if (open?.update) open.update(next)
-      else stopSaving = api.after(SAVE_MS, () => void save(next))
+      stopWaiting()
+      stopWaiting = api.after(SAVE_MS, () => void save())
     }
-    const step = (by: 1 | -1) => change((by > 0 ? Math.floor(wanted() / STEP) + 1 : Math.ceil(wanted() / STEP) - 1) * STEP)
 
     const isHeld = (event: MouseEvent | KeyboardEvent) => (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey
     let turned = 0
@@ -60,19 +60,22 @@ const flag: StrategyHooks = {
       turned = Math.sign(turned) === Math.sign(event.deltaY) ? turned : 0
       turned += event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : Math.sign(event.deltaY) * NOTCH
       if (Math.abs(turned) < NOTCH) return
-      step(turned < 0 ? 1 : -1)
+      change(turned < 0 ? bigger : smaller)
       turned = 0
     }
-    const letGo = () => window.removeEventListener('wheel', onWheel)
+    const letGo = () => {
+      window.removeEventListener('wheel', onWheel)
+      turned = 0
+    }
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === (isMac ? 'Meta' : 'Control')) letGo()
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === (isMac ? 'Meta' : 'Control')) window.addEventListener('wheel', onWheel, { passive: false })
       if (event.defaultPrevented || !isHeld(event)) return
-      if (event.key === '+' || event.key === '=') step(1)
-      else if (event.key === '-') step(-1)
-      else if (event.key === '0') change(NORMAL)
+      if (event.key === '+' || (event.key === '=' && !event.shiftKey)) change(bigger)
+      else if (event.key === '-') change(smaller)
+      else if (event.key === '0' || (event.code === 'Digit0' && !event.shiftKey)) change(() => NORMAL)
       else return
       event.preventDefault()
     }
@@ -80,6 +83,9 @@ const flag: StrategyHooks = {
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', letGo)
     api.onDispose(() => {
+      void save()
+      store.getFeatureFlag = real
+      root.removeProperty('--modranth-app-size')
       letGo()
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
