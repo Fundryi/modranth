@@ -175,7 +175,7 @@ export interface StartApi {
   pinComputed(target: unknown, value: unknown, label?: string): boolean
   wrapGlobal(name: string, wrap: (real: unknown) => unknown): void
   markData(name: string, compute: () => DataMark | null): void
-  addStyle(css: string): () => void
+  addStyle(css: string, isFirst?: boolean): () => void
 }
 
 export interface AppSettings {

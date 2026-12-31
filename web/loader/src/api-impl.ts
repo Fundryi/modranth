@@ -198,8 +198,8 @@ export function createStartApi(services: Services, owner: Owner): StartApi {
     markData(name: string, compute: () => DataMark | null): void {
       add(markData(services.win, services.watch, name, compute, services.errors))
     },
-    addStyle(css: string): () => void {
-      return removable(owner, services.styles.add(css))
+    addStyle(css: string, isFirst?: boolean): () => void {
+      return removable(owner, services.styles.add(css, isFirst))
     },
   }
 }

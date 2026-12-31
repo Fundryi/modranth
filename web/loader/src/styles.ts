@@ -1,7 +1,7 @@
 import type { DomWatch } from './observer.ts'
 
 export interface StyleService {
-  add(css: string): () => void
+  add(css: string, isFirst?: boolean): () => void
 }
 
 export function installStyles(win: Window, watch: DomWatch): StyleService {
@@ -32,8 +32,9 @@ export function installStyles(win: Window, watch: DomWatch): StyleService {
   }
 
   return {
-    add(css) {
-      sheets.push(css)
+    add(css, isFirst = false) {
+      if (isFirst) sheets.unshift(css)
+      else sheets.push(css)
       update()
       let live = true
       return () => {

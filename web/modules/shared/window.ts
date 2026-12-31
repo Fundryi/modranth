@@ -24,7 +24,7 @@ interface ModalBehavior {
 export function useStyles(api: ReadyApi): void {
   if (styled.has(api)) return
   styled.add(api)
-  api.addStyle(css)
+  api.addStyle(css, true)
 }
 
 export function button(label: string, onClick: () => void, kind: 'plain' | 'main' | 'danger' | 'small' | 'quiet' = 'plain'): HTMLButtonElement {
