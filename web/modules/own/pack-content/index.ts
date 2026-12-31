@@ -3,13 +3,13 @@ import { message } from '../../../loader/src/message.ts'
 import { RequestError } from '../../../loader/src/public-api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { loadVersions, type Version } from '../../shared/content.ts'
+import { findTabs, projectTab, readPage } from '../../shared/project-tab.ts'
 import { button, useStyles } from '../../shared/window.ts'
 import { contentsOf, type Contents } from './contents.ts'
 import { drawList, searchField, type Visit } from './list.ts'
 import { createNames } from './names.ts'
 import { createPack, type Picked } from './pack.ts'
 import { strings } from './strings.ts'
-import { createTab, findTabs, readPage } from './tab.ts'
 import { showUpdates } from './update.ts'
 
 interface Feed {
@@ -20,6 +20,7 @@ interface Feed {
   lacking: boolean
 }
 
+const HASH = '#modranth-content'
 const LIST = 'pack-content'
 const SKELETONS = 8
 const RESTORE_MS = 2000
@@ -35,7 +36,7 @@ const content: StrategyHooks = {
     const pack = createPack()
     const feeds = new Map<string, Feed>()
     const visits = new Map<string, Visit>()
-    let page = readPage(api.route())
+    let page = readPage(api.route(), HASH)
     let visit: Visit | null = null
     let stopRestore = () => {}
     const viewport = () => document.querySelector<HTMLElement>('.app-viewport')
@@ -134,7 +135,6 @@ const content: StrategyHooks = {
       ])
     }
 
-    const tab = createTab(api, () => page, count)
     const list = api.island({
       id: LIST,
       key: () => `${picked()?.version} ${visit ? [...visits.values()].indexOf(visit) : ''}`,
@@ -179,6 +179,17 @@ const content: StrategyHooks = {
         if (!top.childElementCount) top.remove()
       },
     })
+    const tab = projectTab(api, {
+      name: 'content',
+      id: 'pack-content-tab',
+      list: LIST,
+      hash: HASH,
+      afterVersions: false,
+      page: () => page,
+      key: count,
+      label: () => [strings.tab, ...(count() ? [' ', el(document, 'span', { class: 'modranth-content-count', text: String(count()) })] : [])],
+      isLeft: (path) => /^\/project\/[^/]+\/?$/.test(path),
+    })
     const redraw = () => {
       const own = `[data-modranth-island=${LIST}]`
       const active = document.activeElement
@@ -190,18 +201,12 @@ const content: StrategyHooks = {
       next?.focus({ preventScroll: true })
       if (next instanceof HTMLInputElement && caret !== null) next.setSelectionRange(caret, caret)
     }
-    api.markHidden(() => {
-      const row = page?.open && document.querySelector(`[data-modranth-island=${LIST}]`) ? findTabs()?.row : null
-      const all = [...(row?.parentElement?.children ?? [])]
-      return row ? all.slice(all.indexOf(row) + 1).filter((element) => element.getAttribute('data-modranth-island') !== LIST) : []
-    }, LIST)
-
     api.router.beforeEach(() => {
       if (visit) visit.top = viewport()?.scrollTop ?? 0
     })
     api.onRoute((route) => {
       const before = page
-      page = readPage(route)
+      page = readPage(route, HASH)
       report.open = !!page?.open
       stopRestore()
       visit = null

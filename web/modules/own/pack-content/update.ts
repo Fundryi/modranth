@@ -45,8 +45,8 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
   }
   const look = (): { from: string; to: Version; versions: Version[]; body: Element } | null => {
     if (updater && !updater.list.isConnected) updater = null
-    const list = document.querySelector('[data-modal-root] [role=listbox]')
-    const modal = list?.closest('[data-modal-root]')
+    const modal = [...document.body.children].find((root) => root.hasAttribute('data-modal-root') && root.querySelector('[role=listbox]'))
+    const list = modal?.querySelector('[role=listbox]')
     const pane = modal?.querySelector('[aria-live=polite]')
     const number = pane?.querySelector('.text-xl')?.textContent?.trim()
     const place = pane?.querySelector('.overflow-y-auto')
@@ -62,25 +62,23 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
   }
 
   const settle = (of: Change, versions: [Version, Version]) => {
-    const [before, after] = versions.map(contentsOf)
+    const [before, after] = [contentsOf(versions[0]), contentsOf(versions[1])]
     of.versions = versions
-    if (!before || !after) return
-    of.lacking = [before, after].flatMap(({ complete }, i) => (complete ? [] : [versions[i]?.version_number ?? '']))[0] ?? null
-    if (of.lacking === null) of.difference = compare(before, after)
+    of.lacking = before.complete ? (after.complete ? null : versions[1].version_number) : versions[0].version_number
+    if (before.complete && after.complete) of.difference = compare(before, after)
   }
   const first = (updates: Update[], open: boolean): Update[] => {
-    const order = new Map(names.sorted(updates.map(({ project }) => project)).map((id, i) => [id, i]))
-    const all = [...updates].sort((a, b) => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0))
+    const byProject = new Map(updates.map((update) => [update.project, update]))
+    const all = names.sorted(byProject.keys()).flatMap((project) => byProject.get(project) ?? [])
     return open ? all : all.slice(0, FEW.updated)
   }
-  const numbersOf = (updates: Update[]) => updates.flatMap(({ from, to }) => [from, to])
   const redraw = (of: Change) => {
     if (change === of) card.refresh()
   }
   let fillNumbers: Array<() => void> = []
   const loadNumbers = async (of: Change) => {
     const { updated } = of.difference ?? { updated: [] }
-    await names.loadNumbers(numbersOf(first(updated, of.open.has('updated')))).catch(failed)
+    await names.loadNumbers(first(updated, of.open.has('updated')).flatMap(({ from, to }) => [from, to])).catch(failed)
     if (change === of) for (const fill of fillNumbers) fill()
   }
   const load = async (of: Change) => {

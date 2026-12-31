@@ -1,10 +1,10 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { drawing, el, icon } from '../../../loader/src/ui/dom.ts'
+import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { BOX } from '../../shared/icons.ts'
+import { link } from '../../shared/project-tab.ts'
 import type { Contents } from './contents.ts'
 import type { Kind, Names, Project } from './names.ts'
 import { strings } from './strings.ts'
-import { link } from './tab.ts'
 
 export interface Visit {
   kind: Kind | null
@@ -14,6 +14,10 @@ export interface Visit {
 
 const STEP = 40
 const AHEAD = '1000000px 0px 1000px 0px'
+const MAGNIFIER: Shape[] = [
+  ['circle', { cx: '11', cy: '11', r: '8' }],
+  ['path', { d: 'm21 21-4.3-4.3' }],
+]
 const KINDS: Array<[Kind, () => string]> = [
   ['mod', () => strings.mods],
   ['resourcepack', () => strings.resourcePacks],
@@ -23,17 +27,11 @@ const KINDS: Array<[Kind, () => string]> = [
 export const picture = (url: string | null, size: string): HTMLElement =>
   url ? el(document, 'img', { class: `modranth-content-icon ${size}`, attrs: { src: url, alt: '', loading: 'lazy', decoding: 'async' } }) : el(document, 'span', { class: `modranth-content-icon ${size}` }, [icon(document, size === 'big' ? 22 : 12, BOX)])
 
-const magnifier = () =>
-  drawing(document, { width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'aria-hidden': 'true' }, [
-    ['circle', { cx: '11', cy: '11', r: '8' }],
-    ['path', { d: 'm21 21-4.3-4.3' }],
-  ])
-
 export function searchField(count: number, value: string, onInput: (value: string) => void): HTMLElement {
   const input = el(document, 'input', { attrs: { type: 'text', placeholder: strings.search({ count }), 'aria-label': strings.search({ count }), autocomplete: 'off', spellcheck: 'false' } })
   input.value = value
   input.addEventListener('input', () => onInput(input.value))
-  return el(document, 'label', { class: 'modranth-content-search' }, [magnifier(), input])
+  return el(document, 'label', { class: 'modranth-content-search' }, [icon(document, 20, MAGNIFIER), input])
 }
 
 export function drawList(api: ReadyApi, spec: { contents: Contents; names: Names; visit: Visit; query: Record<string, string>; head: HTMLElement; onUnmount(fn: () => void): void }): HTMLElement {

@@ -1,7 +1,7 @@
 import { findComponent, type AppComponent } from '../../shared/components.ts'
 import type { Version } from '../../shared/content.ts'
+import type { Page } from '../../shared/project-tab.ts'
 import { contentsOf, type Contents } from './contents.ts'
-import type { Page } from './tab.ts'
 
 interface Pack {
   id: string
