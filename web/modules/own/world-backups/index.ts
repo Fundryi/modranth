@@ -108,6 +108,7 @@ const content: StrategyHooks = {
     let id: string | null = null
     let files: Backup[] | null = null
     let backups: Map<string, Backup[]> | null = null
+    let looking = 0
     let unread = false
     let readAt = 0
     let isReadDue = false
@@ -136,11 +137,14 @@ const content: StrategyHooks = {
     const lookInside = async (instance: string, unsure: Backup[]): Promise<(backup: Backup) => Inside | null> => {
       const keyOf = ({ file, bytes }: Backup) => `${instance}\n${file}\n${bytes}`
       const unknown = unsure.filter((backup) => !insides.has(keyOf(backup)))
+      looking++
       try {
         const found = unknown.length ? await work.inside(instance, unknown.map(({ file }) => file)) : {}
         for (const backup of unknown) insides.set(keyOf(backup), found[backup.file] ?? null)
       } catch (e) {
         report.lastError = reasonOf(e)
+      } finally {
+        looking--
       }
       return (backup) => insides.get(keyOf(backup)) ?? null
     }
@@ -371,7 +375,7 @@ const content: StrategyHooks = {
         const blank = (text: string, more: HTMLElement[] = []) => el(document, 'div', { class: 'modranth-backups-blank' }, [el(document, 'div', { text }), ...more])
         app.body.replaceChildren(
           unread ? blank(strings.unread, [button(strings.again, () => void read(), 'small')])
-          : !backups ? blank(strings.looking)
+          : !backups || (looking && !all.length) ? blank(strings.looking)
           : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(dayKeys[i] ?? '') === 1)))
           : blank(isGone ? strings.noneLeft : strings.none),
         )

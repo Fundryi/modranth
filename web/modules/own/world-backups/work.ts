@@ -44,6 +44,7 @@ const IN_USE = 'in-use'
 const LOOK_MS = 400
 const SILENT_LOOKS = 60
 const LOOKS_BEFORE_CHECK = 10
+const LOOKS_FOR_SPACE = 30
 const ZIP = /\.zip$/i
 const NOT_THERE = /os error [23]\b/
 const LOCKED = /already locked/
@@ -130,7 +131,7 @@ export function createWork(api: ReadyApi) {
     async ensureSpace(instanceId: string, world: string): Promise<void> {
       const token = newToken()
       start('space', await fullPath(instanceId), token, { world })
-      const told = await followJob(token, SILENT_LOOKS)
+      const told = await followJob(token, LOOKS_FOR_SPACE)
       if (!told) api.jobs?.end(token)
       if (told?.trouble === 'no-space') throw troubleIn(told)
       if (typeof told?.free !== 'number') throw new Trouble(strings.spaceUnknown)

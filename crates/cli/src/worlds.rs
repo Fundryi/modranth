@@ -291,7 +291,7 @@ pub fn whose<'a>(
         let name = zip
             .by_name(&format!("{place}{LEVEL}"))
             .ok()
-            .and_then(|level| read_level(level))
+            .and_then(read_level)
             .and_then(|level| name_of_level(&level));
         Some(json!({"folder": folder, "name": name}))
     };
