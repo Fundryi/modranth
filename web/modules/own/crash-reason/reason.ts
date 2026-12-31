@@ -44,7 +44,7 @@ export type Change = { item: Item; mod: string } & ({ do: 'turnOff' | 'turnOn' }
 
 export type Act = Change | { do: 'versions'; item: Item; mod: string } | { do: 'find'; mod: string } | { do: 'java' } | { do: 'installation' }
 
-export interface Known {
+interface Known {
   minecraft: string
   needs: Needs | null
   add: boolean
@@ -157,7 +157,7 @@ export function isSettled({ at, causes: [cause] }: Found, items: Item[], concern
   return isOnAgain || / By now .+ is turned off\./.test(what) || concerned.some((item) => Date.parse(item.date_added ?? '') > at)
 }
 
-export const partsOf = (text: string): Part[] => text.split(/"([^"]+)"/).map((part, i) => (i % 2 ? { name: part } : part)).filter((part) => part !== '')
+const partsOf = (text: string): Part[] => text.split(/"([^"]+)"/).map((part, i) => (i % 2 ? { name: part } : part)).filter((part) => part !== '')
 
 const sentences = (text: string) => text.split(/(?<=\.) (?=[A-Z])/)
 

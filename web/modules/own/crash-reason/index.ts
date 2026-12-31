@@ -33,7 +33,6 @@ interface Instance {
   loader: string
   loader_version?: string
   memory?: { maximum?: number }
-  link?: unknown
 }
 
 interface AppEvents {
@@ -446,13 +445,14 @@ const content: StrategyHooks = {
       const at = mine?.found?.at
       if (!mine || !manager || !cause || at === undefined || mine.id !== id || manager.persistKey !== id || mine.doing || isBusy() || manager.busy?.value) return
       const act = offered(id, cause, wish)
-      mine.doing = true
-      mine.trouble = ''
+      mine.doing = !!act
+      mine.trouble = act ? '' : strings.failed
       refocus = true
       refresh()
+      if (!act) return
       try {
-        const done = act ? await carryOut(mine, manager, cause, act) : null
-        if (act && done) {
+        const done = await carryOut(mine, manager, cause, act)
+        if (done) {
           mine.done = done
           mine.isWithout = losesBlocks(cause, [act])
           close(mine.id, at)
@@ -618,10 +618,11 @@ const content: StrategyHooks = {
       },
     })
 
+    let inLog: ReturnType<typeof inLogs> = null
     const logCard = api.island({
       id: 'crash-reason-log',
       place() {
-        const now = inLogs()
+        const now = (inLog = inLogs())
         if (wanted && here()?.isLogs && openConsole()) {
           const { id, proof } = wanted
           wanted = null
@@ -629,25 +630,18 @@ const content: StrategyHooks = {
         }
         return now ? { parent: now.column, before: now.box } : null
       },
-      key() {
-        const now = inLogs()
-        return now ? JSON.stringify([now.id, now.source.name, now.found.at, now.isLast && listKey(now.id, now.found, now.source.live ? run?.files : undefined)]) : ''
-      },
+      key: () => (inLog ? JSON.stringify([inLog.id, inLog.source.name, inLog.found.at, inLog.isLast && listKey(inLog.id, inLog.found, inLog.source.live ? run?.files : undefined)]) : ''),
       render(element) {
-        const now = inLogs()
-        if (!now) return
+        if (!inLog) return
         element.className = 'modranth-notice'
-        const { id, found, source, isLast } = now
+        const { id, found, source, isLast } = inLog
         const proof = proofIn(found)
         const isHere = proof && (proof.file === source.name || (source.live && proof.file === LAUNCHER))
         const head = proof ? [button(isHere ? strings.showLine({ line: String(proof.line) }) : strings.openLog, () => openLog(id, proof), 'small')] : []
         render(element, id, found, [strings.whyHere, strings.crashedHere], head, false, isLast ? buttonsFor(id, found) : { ...NO_BUTTONS, saysAll: true })
       },
     })
-    api.markHidden(() => {
-      const theirs = here()?.isLogs ? inLogs()?.theirs : null
-      return theirs ? [theirs] : []
-    }, 'crash-reason')
+    api.markHidden(() => (inLog?.theirs ? [inLog.theirs] : []), 'crash-reason')
 
     api.onRoute(() => {
       const at = here()
