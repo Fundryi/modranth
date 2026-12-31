@@ -2,89 +2,130 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { contentPage, loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
+import { addProjects, InstallFailed } from '../../shared/add.ts'
+import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
-import { findProblems, unmetNeeds, type Problem, type Project } from './problems.ts'
+import { bestFirst, filesToAsk, findProblems, shaderModFor, unmetNeeds, type InstalledItem, type Problem, type Project } from './problems.ts'
 import { strings } from './strings.ts'
 
 type Managed = { card?: { kind?: string } } | null | undefined
+type Manager = ContentManager & { permissions?(item: Item): { changeVersion?: boolean } }
+type Running = Partial<Record<'playing' | 'loading' | 'stopping', { value: unknown }>>
 
-interface InstancePage {
+interface InstancePage extends Running {
   instance?: { value?: { link?: unknown; shared_instance?: { role?: string } | null; content_locked?: boolean; quarantined?: boolean } }
 }
+
+interface Repair {
+  problem: string
+  width: number
+  done(items: Item[]): boolean
+}
+
+type Name<N> = (title: string) => N
 
 const INSTANCE = 'modrinth:InstancePageContext'
 const IGNORED = 'kept.ignored'
 const IN_LIST = 3
+const MAX_PROJECTS = 100
+const SHOWS_UP_MS = 30000
 
 const report = { lastError: null as string | null, manager: false, problems: 0, ignored: 0 }
 
-const nameOf = (item: Item) => item.project?.title ?? item.file_name
+const nameOf = (item: InstalledItem) => item.project?.title ?? item.embedded_metadata?.name ?? item.file_name
 const sameVersion = (items: Item[]) => new Set(items.map((item) => item.version?.id)).size === 1
 
-function versionNames(items: Item[]): string[] {
+function shortVersion({ version_number, loaders, game_versions }: Pick<Version, 'version_number' | 'loaders' | 'game_versions'>): string {
+  const about = new Set([...loaders, ...game_versions.flatMap((game) => [game, `mc${game}`])])
+  const [short = '', ...rest] = version_number.split(/[-+_ ]/).filter((part) => part && !about.has(part.toLowerCase()))
+  return rest.length ? '' : short
+}
+
+function versionNames(items: Item[], versions: ReadonlyMap<string, Version>): string[] {
   const numbers = items.map((item) => item.version?.version_number ?? item.file_name)
-  return new Set(numbers).size < numbers.length && !sameVersion(items) ? items.map((item) => item.file_name) : numbers
+  if (sameVersion(items)) return numbers
+  const short = items.flatMap((item) => shortVersion(versions.get(item.version?.id ?? '') ?? { version_number: '', loaders: [], game_versions: [] }) || [])
+  if (new Set(short).size === items.length) return short
+  return new Set(numbers).size < numbers.length ? items.map((item) => item.file_name) : numbers
 }
 
-function sentence<N>(problem: Problem, name: (title: string) => N): Array<string | N> {
-  if (problem.kind === 'double') {
-    const versions = versionNames([problem.keep, ...problem.drop].reverse())
-    const mod = name(problem.title)
-    const count = versions.length
-    return new Set(versions).size === 1 ? strings.doubleSameVersion.parts({ mod, count, version: versions[0] ?? '' }) : strings.double.parts({ mod, count, versions: listed(versions) })
-  }
-  if (problem.kind === 'conflict') return strings.conflict.parts({ mod: name(nameOf(problem.by)), other: name(nameOf(problem.other)) })
-  const needed = name(problem.kind === 'missing' ? problem.project.title : nameOf(problem.item))
-  const [first, ...others] = problem.by
-  if (first && !others.length) return strings[problem.kind].parts({ mod: name(nameOf(first)), needed })
-  const who = problem.by.some((item) => item.project_type !== 'mod') ? 'ModsAndPacks' : 'Mods'
-  return strings[`${problem.kind}For${who}` as const].parts({ needed, count: problem.by.length })
+const files = (problem: Problem): string[] => {
+  if (problem.kind === 'off' || problem.kind === 'loader') return [problem.item.id]
+  if (problem.kind === 'double') return problem.drop.map((item) => item.id)
+  if (problem.kind === 'conflict') return [problem.by.id, problem.other.id]
+  return problem.kind === 'shader' && problem.off ? [problem.off.id] : []
 }
-const plain = (problem: Problem) => sentence(problem, (title) => title).join('')
 
-const files = (problem: Problem): string[] => (problem.kind === 'off' ? [problem.item.id] : problem.kind === 'double' ? problem.drop.map((item) => item.id) : problem.kind === 'conflict' ? [problem.by.id, problem.other.id] : [])
+const involved = (problem: Problem): Item[] => {
+  if (problem.kind === 'missing') return problem.by
+  if (problem.kind === 'off') return [problem.item, ...problem.by]
+  if (problem.kind === 'double') return [problem.keep, ...problem.drop]
+  if (problem.kind === 'loader') return [problem.item]
+  if (problem.kind === 'shader') return [...problem.by, ...(problem.off ? [problem.off] : [])]
+  return [problem.by, problem.other]
+}
 
-const involved = (problem: Problem): Item[] => (problem.kind === 'missing' ? problem.by : problem.kind === 'off' ? [problem.item, ...problem.by] : problem.kind === 'double' ? [problem.keep, ...problem.drop] : [problem.by, problem.other])
+const idOf = (problem: Problem) => [problem.keys[0], ...files(problem)].join(' ')
 
 const content: StrategyHooks = {
   ready(api) {
-    let instance: InstancePage['instance']
+    let game: InstancePage | undefined
     let known: Needs = { items: [], versions: new Map(), needs: new Map(), has: () => false }
     const asked = new Set<string>()
     const projects = new Map<string, Project | null>()
+    const fitting = new Map<string, Version[] | null>()
     let loading = 0
+    let installing = false
+    let repair: Repair | null = null
+    let failed = ''
     let seen: Item[] | null = null
     let seenTarget = ''
     let problems: Problem[] = []
     let hidden: Problem[] = []
     let toFix = new Set<string>()
+    let shown = ''
+    let turns = 0
     let drawn = ''
     let ignoredHere = false
     let focusNext = false
     let all: AppWindow | null = null
 
+    const gameRuns = () => !!(game?.playing?.value || game?.loading?.value || game?.stopping?.value)
+    const isBusy = () => loading > 0 || installing || !!repair
+    const redraw = () => {
+      const next = `${turns} ${isBusy()} ${gameRuns()} ${repair?.problem} ${failed}`
+      if (next === drawn) return
+      drawn = next
+      fillWindow()
+    }
     const show = (found: Problem[], ignored: Problem[]) => {
       problems = found
       hidden = ignored
       report.problems = found.length
       report.ignored = ignored.length
       const next = JSON.stringify([found.map((problem) => [plain(problem), files(problem)]), ignored.length])
-      if (next === drawn) return
-      drawn = next
-      fillWindow()
+      if (next !== shown) turns++
+      shown = next
+      redraw()
     }
     const page = contentPage(api, {
       arrive() {
-        instance = api.componentProvide<InstancePage>(INSTANCE)?.instance
+        game = api.componentProvide<InstancePage>(INSTANCE)
         report.manager = true
       },
       leave() {
-        instance = undefined
+        game = undefined
         seen = null
+        if ([...fitting.values()].includes(null)) {
+          projects.clear()
+          fitting.clear()
+        }
+        installing = false
+        repair = null
+        failed = ''
         toFix = new Set()
         ignoredHere = false
         focusNext = false
@@ -92,73 +133,104 @@ const content: StrategyHooks = {
         show([], [])
       },
     })
+    const manager = (): Manager | null => page.manager()
 
     const filter = listFilters(api, page, tagFilter({ toFix: () => strings.toFix }, (item) => (toFix.has(fileOf(item)) ? ['toFix'] : [])))
 
-    const load = async (what: string, work: () => Promise<void>) => {
+    const fail = (what: string, e: unknown) => {
+      report.lastError = message(e)
+      api.loadFailed(what, e)
+    }
+    const load = async (work: () => Promise<void>) => {
       loading++
-      try {
-        await work()
-        seen = null
-      } catch (e) {
-        report.lastError = message(e)
-        api.loadFailed(what, e)
-      }
+      redraw()
+      await work()
       loading--
       box.refresh()
     }
     const loadVersionNeeds = async (items: Item[]) => {
-      const more = await loadNeeds(api, items)
-      known = { ...more, versions: new Map([...known.versions, ...more.versions]), needs: new Map([...known.needs, ...more.needs]) }
-      for (const item of items) if (item.version) asked.add(item.version.id)
+      const runsOn = seenTarget
+      try {
+        const more = await loadNeeds(api, items)
+        known = { ...more, versions: new Map([...known.versions, ...more.versions]), needs: new Map([...known.needs, ...more.needs]) }
+        for (const item of items) if (item.version) asked.add(item.version.id)
+        seen = null
+      } catch (e) {
+        fail('needs of the mods', e)
+        repair = null
+        if (runsOn === seenTarget) show([], [])
+      }
     }
-    const loadProjects = async (ids: string[], { loader, gameVersion }: Target) => {
-      const query = Object.entries({ project_ids: ids.sort(), loaders: loadersFor(loader), game_versions: [gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
-      const versions = await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)
-      const fitting = ids.filter((id) => versions.some((version) => version.project_id === id))
-      const found = await api.publicApi.getMany<Project>('/v2/projects', fitting)
-      for (const id of ids) projects.set(id, found.find((project) => project.id === id) ?? null)
+    const loadFitting = async (missing: string[], others: string[], { loader, gameVersion }: Target) => {
+      const runsOn = seenTarget
+      const ids = [...new Set([...missing, ...others])].sort()
+      const versions = new Map<string, Version[] | null>(ids.map((id) => [id, null]))
+      let found: Project[] = []
+      try {
+        const answers: Version[] = []
+        for (let i = 0; i < ids.length; i += MAX_PROJECTS) {
+          const query = Object.entries({ project_ids: ids.slice(i, i + MAX_PROJECTS), loaders: loadersFor(loader), game_versions: [gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
+          answers.push(...(await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)))
+        }
+        const fits = missing.filter((id) => answers.some((version) => version.project_id === id))
+        if (fits.length) found = await api.publicApi.getMany<Project>('/v2/projects', fits)
+        for (const id of ids) versions.set(id, answers.filter((version) => version.project_id === id))
+      } catch (e) {
+        fail('files that fit', e)
+      }
+      if (runsOn !== seenTarget) return
+      for (const id of missing) projects.set(id, found.find((project) => project.id === id) ?? null)
+      for (const [id, list] of versions) fitting.set(id, list)
+      seen = null
     }
 
     const readable = (): { id: string; target: Target } | null => {
-      const manager = page.manager()
-      const id = manager?.persistKey
-      const own = instance?.value
-      if (!manager || !id || !own || manager.target.value.kind !== 'instance') return null
-      if (own.shared_instance?.role === 'member' || own.content_locked || own.quarantined || manager.busy?.value) return null
-      const managed = manager.managed?.value as Managed
+      const current = manager()
+      const id = current?.persistKey
+      const own = game?.instance?.value
+      if (!current || !id || !own || current.target.value.kind !== 'instance') return null
+      if (own.shared_instance?.role === 'member' || own.content_locked || own.quarantined || current.busy?.value) return null
+      const managed = current.managed?.value as Managed
       if (managed ? managed.card?.kind !== 'modpack' : own.link) return null
-      return { id, target: manager.target.value }
+      return { id, target: current.target.value }
     }
     const readIgnored = () => api.stored<Record<string, string[]>>(IGNORED) ?? {}
 
     const check = () => {
       const now = readable()
       const items = now && allItems(api, page)
-      if (!now || !items) seen = null
-      if (!now || !items || loading) return show([], [])
+      if (!now || !items) {
+        seen = null
+        return show([], [])
+      }
       const { id, target } = now
       const runsOn = `${id} ${target.loader} ${target.gameVersion}`
-      if (items === seen && runsOn === seenTarget) return
-      if (runsOn !== seenTarget) projects.clear()
+      if (runsOn !== seenTarget) {
+        projects.clear()
+        fitting.clear()
+        repair = null
+        failed = ''
+        seen = null
+        seenTarget = runsOn
+        show([], [])
+      }
+      if (loading || (items === seen && !repair?.done(items))) return redraw()
+      if (items !== seen) installing = items.some((item) => item.installing)
       seen = items
-      seenTarget = runsOn
-      if (items.some((item) => item.installing)) return show([], [])
+      if (installing || (repair && !repair.done(items))) return redraw()
       const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
-      if (fresh.length) {
-        show([], [])
-        return void load('needs of the mods', () => loadVersionNeeds(fresh))
-      }
+      if (fresh.length) return void load(() => loadVersionNeeds(fresh))
       const needs = { ...known, items }
-      const unknown = [...unmetNeeds(needs, target)].flatMap(([project, { off }]) => (off || projects.has(project) ? [] : [project]))
-      if (unknown.length) {
-        show([], [])
-        return void load('missing mods', () => loadProjects(unknown, target))
-      }
       const ignored = new Set(readIgnored()[id])
       const found = findProblems(needs, target, projects, (key) => ignored.has(key))
+      const missing = [...unmetNeeds(needs, target)].flatMap(([project, { off }]) => (off || projects.has(project) ? [] : [project]))
+      const others = found.flatMap(filesToAsk).filter((project) => !fitting.has(project))
+      if (missing.length || others.length) return void load(() => loadFitting(missing, others, target))
+      known = needs
       toFix = new Set(found.flatMap(involved).map(fileOf))
       filter.refresh()
+      failed = repair && found.some((problem) => idOf(problem) === repair?.problem) ? repair.problem : ''
+      repair = null
       show(
         found,
         ignored.size ? findProblems(needs, target, projects, (key) => !ignored.has(key)) : [],
@@ -177,28 +249,134 @@ const content: StrategyHooks = {
       box.refresh()
     }
     const turn = (items: Item[], on: boolean) => {
+      if (gameRuns()) return
       focusNext = !all
       page
         .manager()
         ?.setEnabled(items, on)
         .catch((e: unknown) => api.report(`mods not turned ${on ? 'on' : 'off'} (${message(e)})`))
     }
+    const begin = (problem: Problem, width: number, work: (mine: Repair) => Promise<void>) => {
+      if (isBusy() || gameRuns()) return
+      const mine: Repair = { problem: idOf(problem), width, done: () => false }
+      repair = mine
+      failed = ''
+      focusNext = !all
+      box.refresh()
+      work(mine)
+        .catch((e: unknown) => {
+          report.lastError = message(e)
+          if (!(e instanceof InstallFailed)) api.report(`nothing installed (${message(e)})`)
+          mine.done = () => true
+        })
+        .finally(() => box.refresh())
+    }
+    const replace = (item: Item, version: Version) => async (mine: Repair) => {
+      await manager()?.installVersion?.(item, version)
+      mine.done = () => true
+    }
+    const add = (version: Version) => async (mine: Repair) => {
+      const instance = manager()?.persistKey
+      const project = version.project_id
+      if (!instance) return
+      let problem: unknown
+      await addProjects(api, instance, [{ project, type: 'mod', version }], new Set(), {
+        stopped: () => repair !== mine || gameRuns(),
+        changed(_, state, e) {
+          if (state === 'failed') problem = e
+        },
+      })
+      if (problem) throw problem
+      const until = Date.now() + SHOWS_UP_MS
+      mine.done = (items) => Date.now() > until || items.some((item) => item.project?.id === project)
+      api.after(SHOWS_UP_MS + 1, () => box.refresh())
+    }
 
+    const fileFor = (item: Item): Version | null | undefined => {
+      const found = fitting.get(item.project?.id ?? '')
+      return found ? (bestFirst(found)[0] ?? null) : undefined
+    }
+    const here = (): Target => manager()?.target.value ?? { loader: '', gameVersion: '' }
+    const sentence = <N>(problem: Problem, name: Name<N>): Array<string | N> => {
+      if (problem.kind === 'double') {
+        const versions = versionNames([problem.keep, ...problem.drop].reverse(), known.versions)
+        const mod = name(problem.title)
+        const count = versions.length
+        return new Set(versions).size === 1 ? strings.doubleSameVersion.parts({ mod, count, version: versions[0] ?? '' }) : strings.double.parts({ mod, count, versions: listed(versions) })
+      }
+      if (problem.kind === 'conflict') return strings.conflict.parts({ mod: name(nameOf(problem.by)), other: name(nameOf(problem.other)) })
+      if (problem.kind === 'loader') {
+        const about = { mod: name(nameOf(problem.item)), loaders: listed(problem.loaders.map(loaderName)), runs: loaderName(here().loader), version: here().gameVersion }
+        return strings[problem.twice ? 'loaderTwice' : fileFor(problem.item) === null ? 'loaderOnly' : 'loader'].parts(about)
+      }
+      if (problem.kind === 'shader') {
+        const count = problem.by.length
+        const [first] = problem.by
+        const about = { count, shader: name(first ? nameOf(first) : '') }
+        if (problem.off) return strings.shaderOff.parts({ ...about, mod: name(nameOf(problem.off)) })
+        return shaderModFor(known, fitting) === null ? strings.shaderNone.parts({ ...about, runs: loaderName(here().loader), version: here().gameVersion }) : strings.shader.parts(about)
+      }
+      const needed = name(problem.kind === 'missing' ? problem.project.title : nameOf(problem.item))
+      const [first, ...others] = problem.by
+      if (first && !others.length) return strings[problem.kind].parts({ mod: name(nameOf(first)), needed })
+      const who = problem.by.some((item) => item.project_type !== 'mod') ? 'ModsAndPacks' : 'Mods'
+      return strings[`${problem.kind}For${who}` as const].parts({ needed, count: problem.by.length })
+    }
+    const plain = (problem: Problem) => sentence(problem, (title) => title).join('')
+
+    const open = (project: string) => api.push({ path: `/project/${project}`, query: { i: manager()?.persistKey ?? '' } })
+    const change = (label: string, onClick: (press: HTMLButtonElement) => void) => {
+      const press = button(label, () => onClick(press), 'small')
+      press.disabled = isBusy() || gameRuns()
+      if (gameRuns()) press.title = strings.playing
+      return press
+    }
+    const install = (problem: Problem, label: string, busy: string, work: (mine: Repair) => Promise<void>) => {
+      const runs = repair?.problem === idOf(problem)
+      const press = change(runs ? busy : label, (it) => begin(problem, it.offsetWidth, work))
+      if (runs && repair) press.style.minWidth = `${repair.width}px`
+      return press
+    }
     const fixes = (problem: Problem): HTMLElement[] => {
-      if (problem.kind === 'missing') return [button(strings.show, () => api.push({ path: `/project/${problem.project.id}`, query: { i: page.manager()?.persistKey ?? '' } }), 'small')]
-      if (problem.kind === 'off') return [button(strings.turnItOn, () => turn([problem.item], true), 'small')]
-      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => button(strings.turnOffMod({ mod: nameOf(item) }), () => turn([item], false), 'small'))
+      if (problem.kind === 'missing') return [button(strings.show, () => open(problem.project.id), 'small')]
+      if (problem.kind === 'off') return [change(strings.turnItOn, () => turn([problem.item], true))]
+      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => change(strings.turnOffMod({ mod: nameOf(item) }), () => turn([item], false)))
+      if (problem.kind === 'loader') {
+        const { item, twice } = problem
+        if (twice) return [change(strings.turnItOff, () => turn([item], false))]
+        const version = fileFor(item)
+        const current = manager()
+        const loader = version && loadersFor(here().loader).find((name) => version.loaders.includes(name))
+        if (!loader || !current?.installVersion || item.locked || current.permissions?.(item).changeVersion === false) return []
+        return [install(problem, strings.getFile({ loader: loaderName(loader) }), strings.getting, replace(item, version))]
+      }
+      if (problem.kind === 'shader') {
+        const { off } = problem
+        if (off) return [change(strings.turnItOn, () => turn([off], true))]
+        const mod = shaderModFor(known, fitting)
+        if (!mod) return []
+        return [mod.version ? install(problem, strings.addMod({ mod: mod.name }), strings.adding, add(mod.version)) : button(strings.showMod({ mod: mod.name }), () => open(mod.id), 'small')]
+      }
       const { keep, drop, older } = problem
-      const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder({ count: drop.length }) : strings.keepVersion({ version: keep.version?.version_number ?? '' })
-      return [button(label, () => turn(drop, false), 'small')]
+      const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder({ count: drop.length }) : strings.keepVersion({ version: versionNames([keep, ...drop], known.versions)[0] ?? '' })
+      return [change(label, () => turn(drop, false))]
+    }
+    const ignorer = (problem: Problem) => {
+      const press = el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreProblem({ problem: plain(problem) }) }, onClick: () => ignore(problem.keys) })
+      press.disabled = isBusy()
+      return press
     }
     const line = (problem: Problem, className: string, more: HTMLElement[] = []) =>
       el(document, 'div', { class: `${className} modranth-mod-problems` }, [
-        el(document, 'span', { class: 'grow' }, sentence(problem, (title) => el(document, 'b', { class: 'modranth-strong', text: title }))),
+        el(document, 'span', { class: 'grow' }, [...sentence(problem, (title) => el(document, 'b', { class: 'modranth-strong', text: title })), ...(failed === idOf(problem) ? [` ${strings.failed}`] : [])]),
         el(document, 'div', { class: 'modranth-mod-problems-buttons' }, [
-          ...fixes(problem),
+          ...fixes(problem).map((fix) => {
+            fix.setAttribute('aria-description', plain(problem))
+            fix.toggleAttribute('data-modranth-again', failed === idOf(problem))
+            return fix
+          }),
           ...more,
-          el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreProblem({ problem: plain(problem) }) }, onClick: () => ignore(problem.keys) }),
+          ignorer(problem),
         ]),
       ])
     const showAgain = () => button(strings.showAgain, () => ignore([]), 'small')
@@ -241,9 +419,12 @@ const content: StrategyHooks = {
             ...problems.slice(0, IN_LIST).map((problem) => line(problem, 'modranth-line')),
           )
         }
-        if (!focusNext) return
+        const next = focusNext && (element.querySelector<HTMLButtonElement>('[data-modranth-again]:not(:disabled)') ?? element.querySelector<HTMLButtonElement>('button:not(:disabled)'))
+        if (!next) return
         focusNext = false
-        api.after(0, () => element.querySelector('button')?.focus({ preventScroll: true }))
+        api.after(0, () => {
+          if (document.activeElement === document.body) next.focus({ preventScroll: true })
+        })
       },
     })
   },

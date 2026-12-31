@@ -1,5 +1,5 @@
 import { loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
-import type { Needs } from '../../shared/needs.ts'
+import { clashes, type Needs } from '../../shared/needs.ts'
 
 export type InstalledItem = Item & { hash?: string; embedded_metadata?: { name?: string | null } | null }
 
@@ -19,12 +19,34 @@ export type Problem = { keys: string[] } & (
   | { kind: 'off'; by: Item[]; item: Item }
   | { kind: 'double'; title: string; keep: Item; drop: Item[]; older: boolean }
   | { kind: 'conflict'; by: Item; other: Item }
+  | { kind: 'loader'; item: Item; loaders: string[]; twice: boolean }
+  | { kind: 'shader'; by: Item[]; off: Item | null }
 )
+
+export interface ShaderMod {
+  name: string
+  id: string
+  version: Version | null
+}
 
 const NEEDS_MODS = ['mod', 'datapack', 'resourcepack']
 const CAN_BE_NEEDED = ['mod', 'datapack']
 const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft', 'mod']
 const SHORTEST_NAME = 4
+const MOD_LOADERS = ['fabric', 'forge', 'neoforge', 'quilt']
+const TWINS_AT = '1.20.1'
+const TWINS: Record<string, string> = { forge: 'neoforge', neoforge: 'forge' }
+const BRIDGES = ['u58R1TMW', 'FYpiwiBR', 't87XZEqv', 'JpHZ1Cyv', 'qk003sEW', '7tzK2wwM']
+const BRIDGE_NAMES = /connector|sinytra|kilt/
+const SHADER_LOADERS = ['iris', 'optifine', 'canvas']
+const SHADER_MOD_NAMES = /iris|oculus|opti-?fine|optifabric|canvas|vulkan|vulcade|sulkan|angelica|shader/
+const SHADER_MODS = [
+  { id: 'YL57xq9U', name: 'Iris' },
+  { id: 'GchcoXML', name: 'Oculus' },
+  { id: 'XN5jnYB4', name: 'Angelica' },
+]
+const RENDERERS = ['AANobbMI', 'sk9rgfiA', '4ZqxOvjD']
+const RENDERER_NAMES = /sodium|embeddium|rubidium/
 
 const plain = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}]/gu, '')
 
@@ -68,6 +90,65 @@ export function unmetNeeds(needs: Needs, target: Target, ignored: (key: string) 
     }
   }
   return found
+}
+
+const spelled = (item: InstalledItem) => [item.project?.title, item.project?.slug, item.embedded_metadata?.name, item.file_name].join(' ').toLowerCase()
+
+function madeForOthers(item: Item, { loaders, version_number }: Version, { loader, gameVersion }: Target): boolean {
+  const own = [...loadersFor(loader), ...(gameVersion === TWINS_AT ? [TWINS[loader]] : [])]
+  const words = `${item.file_name} ${version_number}`.toLowerCase().split(/[^a-z]+/)
+  return MOD_LOADERS.includes(loader) && loaders.every((name) => MOD_LOADERS.includes(name) && !own.includes(name)) && loaders.some((name) => words.includes(name)) && !own.some((name) => name && words.includes(name))
+}
+
+function foreignMods(needs: Needs, target: Target): Problem[] {
+  const mods = needs.items.filter((item) => item.enabled && item.project_type === 'mod')
+  if (mods.some((item) => BRIDGES.includes(item.project?.id ?? '') || (!item.project && BRIDGE_NAMES.test(spelled(item))))) return []
+  return mods.flatMap((item): Problem[] => {
+    const version = versionOf(needs, item)
+    if (!item.project || !version || !madeForOthers(item, version, target)) return []
+    const twice = needs.items.some((other) => other.project_type === 'mod' && other.project?.id === item.project?.id && runs(needs, other, target))
+    return [{ kind: 'loader', keys: [`loader:${item.project.id}`], item, loaders: version.loaders, twice }]
+  })
+}
+
+function idleShaders(needs: Needs, target: Target, ignored: (key: string) => boolean): Problem[] {
+  if (!MOD_LOADERS.includes(target.loader)) return []
+  const found = needs.items.filter((item) => item.project_type === 'mod' && SHADER_MOD_NAMES.test(spelled(item)))
+  const off = found.find((item) => SHADER_MODS.some(({ id }) => id === item.project?.id) && runs(needs, item, target) && versionOf(needs, item)?.game_versions.includes(target.gameVersion)) ?? null
+  if (found.some((item) => item.enabled || !off)) return []
+  const keyOf = (item: Item) => `shader:${item.project?.id ?? item.file_name}`
+  const by = needs.items.filter((item) => item.enabled && item.project_type === 'shader' && (!item.project || versionOf(needs, item)?.loaders.every((name) => SHADER_LOADERS.includes(name))) && !ignored(keyOf(item)))
+  return by.length ? [{ kind: 'shader', keys: by.map(keyOf), by, off }] : []
+}
+
+export const filesToAsk = (problem: Problem): string[] => (problem.kind === 'loader' && !problem.twice && problem.item.project ? [problem.item.project.id] : problem.kind === 'shader' && !problem.off ? SHADER_MODS.map(({ id }) => id) : [])
+
+export const bestFirst = (versions: Version[]): Version[] => {
+  const rank = ({ version_type, date_published }: Version) => `${version_type === 'release' ? 1 : 0} ${date_published}`
+  return [...versions].sort((a, b) => (rank(a) < rank(b) ? 1 : rank(a) > rank(b) ? -1 : 0))
+}
+
+function joins(needs: Needs, version: Version): boolean {
+  const mods = needs.items.filter((item) => item.project_type === 'mod')
+  const renderers = mods.filter((item) => RENDERERS.includes(item.project?.id ?? '') || (!item.project && RENDERER_NAMES.test(spelled(item))))
+  const wanted = (version.dependencies ?? []).filter((need) => need.dependency_type === 'required')
+  const coming = [version.project_id, ...wanted.map((need) => need.project_id ?? '')]
+  return (
+    !mods.some((item) => item.enabled && coming.some((project) => clashes(needsOf(needs, item), project, project === version.project_id ? version.id : undefined))) &&
+    !(version.dependencies ?? []).some((need) => need.dependency_type === 'incompatible' && mods.some((item) => item.enabled && item.project?.id === need.project_id && (!need.version_id || need.version_id === item.version?.id))) &&
+    wanted.every((need) => RENDERERS.includes(need.project_id ?? '') && renderers.every((item) => item.enabled && item.project?.id === need.project_id && (!need.version_id || need.version_id === item.version?.id)))
+  )
+}
+
+export function shaderModFor(needs: Needs, files: ReadonlyMap<string, Version[] | null>): ShaderMod | null | undefined {
+  const there = SHADER_MODS.filter(({ id }) => files.get(id)?.length)
+  for (const mod of there) {
+    const version = bestFirst(files.get(mod.id) ?? []).find((one) => joins(needs, one))
+    if (version) return { ...mod, version }
+  }
+  const [first] = there
+  if (first) return { ...first, version: null }
+  return SHADER_MODS.every(({ id }) => files.get(id)) ? null : undefined
 }
 
 const needKey = (item: Item, project: string) => `need:${item.project?.id}:${project}`
@@ -118,5 +199,5 @@ export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap
       problems.push({ kind: 'conflict', keys: [key], by, other })
     }
   }
-  return problems
+  return [...problems, ...foreignMods(needs, target).filter(({ keys }) => !keys.some(ignored)), ...idleShaders(needs, target, ignored)]
 }

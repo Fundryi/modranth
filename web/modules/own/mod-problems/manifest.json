@@ -1,10 +1,11 @@
 {
   "id": "mod-problems",
   "title": "Check before you play",
-  "description": "Finds missing, turned off, double and conflicting mods before the game starts.",
+  "description": "Finds missing, turned off, double and conflicting mods, mods for another loader and shaders without a shader mod before the game starts.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": ["0.25.1"],
+  "appCommands": ["plugin:instance|instance_install_project_with_dependencies"],
   "strategies": [
     {
       "id": "content",
@@ -45,6 +46,21 @@
           "kind": "text",
           "value": "content_locked",
           "chunk": "ContentPage"
+        },
+        {
+          "kind": "text",
+          "value": "installVersion",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_install_project_with_dependencies",
+          "chunk": "queries"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": ["on"]
         }
       ]
     }
