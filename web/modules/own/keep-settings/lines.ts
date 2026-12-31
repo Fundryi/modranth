@@ -12,7 +12,7 @@ const MOST_COMPARED = 4_000_000
 
 export const isSettings = (path: string): boolean => TEXT.test(path) && !NO_SETTINGS.test(path)
 
-const isGameOptions = (path: string) => path === 'options.txt'
+export const isOptions = (path: string): boolean => path.toLowerCase() === 'options.txt'
 
 function decode(bytes: Uint8Array): string {
   try {
@@ -40,7 +40,7 @@ function tidyJson(text: string): string | null {
 export function linesOf(path: string, bytes: Uint8Array): string[] {
   const text = decode(bytes)
   const lines = ((/\.json[5c]?$/i.test(path) ? tidyJson(text) : null) ?? text).split(/\r\n|\r|\n/).map((line) => line.trimEnd())
-  const isNote = /\.properties$/i.test(path) ? (line: string) => /^\s*[#!]/.test(line) : isGameOptions(path) ? (line: string) => STATE_OF_THE_GAME.test(line) : () => false
+  const isNote = /\.properties$/i.test(path) ? (line: string) => /^\s*[#!]/.test(line) : isOptions(path) ? (line: string) => STATE_OF_THE_GAME.test(line) : () => false
   return lines.filter((line) => line && !isNote(line))
 }
 
@@ -49,6 +49,8 @@ export const isSame = (a: ArrayLike<unknown>, b: ArrayLike<unknown>): boolean =>
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
+
+export const isLike = (path: string, a: Uint8Array | null, b: Uint8Array | null): boolean => (a && b ? isSame(a, b) || isSame(linesOf(path, a), linesOf(path, b)) : a === b)
 
 export function onlyAdds(before: string[], after: string[]): boolean {
   let at = 0
@@ -93,7 +95,7 @@ export function compare(mine: string[], now: string[]): Difference[] {
       if (j >= columns || (i < rows && at(i + 1, j) >= at(i, j + 1))) i++
       else j++
     }
-    if (i > fromMine || j > fromNow) found.push(make(start + fromMine, start + i, start + fromNow, start + j))
+    found.push(make(start + fromMine, start + i, start + fromNow, start + j))
     while (i < rows && j < columns && mine[start + i] === now[start + j]) {
       i++
       j++

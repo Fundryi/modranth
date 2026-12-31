@@ -5,7 +5,8 @@ export interface KeptFile {
   waits: boolean
   alsoInPack: boolean
   turn: number
-  place?: 'writing' | 'back'
+  isShared?: boolean
+  place?: 'writing' | 'back' | 'done'
   was?: Array<Uint8Array | null>
 }
 
@@ -21,15 +22,21 @@ export interface Entry {
   back: number
   failed: string[]
   unsure: string[]
-  writing: 'back' | 'undo' | null
 }
 
-export interface Running {
-  job: string
+export interface Attempt {
+  job: string | null
+  at: number
   from: string | null
   to: string | null
   isPartial: boolean
-  isRaced: boolean
+  isMixed: boolean
+}
+
+export interface Shelf {
+  keys(): Promise<string[]>
+  get<T>(key: string): Promise<T | undefined>
+  put(changes: Record<string, unknown>): Promise<void>
 }
 
 const NAME = 'modranth-settings'
@@ -45,13 +52,13 @@ function open(): Promise<IDBDatabase> {
   })
 }
 
-async function use<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function use<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) => () => T): Promise<T> {
   const storage = await open()
   try {
     return await new Promise((resolve, reject) => {
       const transaction = storage.transaction(FILES, mode, { durability: 'strict' })
-      const request = work(transaction.objectStore(FILES))
-      transaction.oncomplete = () => resolve(request.result)
+      const answer = work(transaction.objectStore(FILES))
+      transaction.oncomplete = () => resolve(answer())
       transaction.onerror = transaction.onabort = () => reject(transaction.error ?? new Error('storage refused'))
     })
   } finally {
@@ -59,14 +66,45 @@ async function use<T>(mode: IDBTransactionMode, work: (files: IDBObjectStore) =>
   }
 }
 
-export const readKept = async (key: string): Promise<KeptFile[]> => ((await use('readonly', (files) => files.get(key))) as KeptFile[] | undefined) ?? []
+export function isEqual(a: unknown, b: unknown): boolean {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a === b
+  if (a instanceof Uint8Array && b instanceof Uint8Array) return a.length === b.length && a.every((byte, i) => byte === b[i])
+  const [one, other] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  const keys = Object.keys(one)
+  return keys.length === Object.keys(other).length && keys.every((key) => isEqual(one[key], other[key]))
+}
 
-export const writeKept = (key: string, kept: KeptFile[]): Promise<unknown> => use('readwrite', (files) => files.put(kept, key))
-
-export const readPrints = async (key: string): Promise<Array<[string, number]> | null> => ((await use('readonly', (files) => files.get(key))) as Array<[string, number]> | undefined) ?? null
-
-export const writePrints = (key: string, prints: Array<[string, number]>): Promise<unknown> => use('readwrite', (files) => files.put(prints, key))
-
-export const dropKept = (key: string): Promise<unknown> => use('readwrite', (files) => files.delete(key))
-
-export const keptKeys = async (): Promise<string[]> => (await use('readonly', (files) => files.getAllKeys())).map(String)
+export function openShelf(): Shelf {
+  let last: Promise<unknown> = Promise.resolve()
+  const write = (changes: Record<string, unknown>) =>
+    use('readwrite', (files) => {
+      for (const [key, value] of Object.entries(changes)) {
+        if (value === undefined) files.delete(key)
+        else {
+          files.put(value, key)
+          const stored = files.get(key)
+          stored.onsuccess = () => {
+            if (!isEqual(stored.result, value)) files.transaction.abort()
+          }
+        }
+      }
+      return () => {}
+    })
+  return {
+    keys: () =>
+      use('readonly', (files) => {
+        const found = files.getAllKeys()
+        return () => found.result.map(String)
+      }),
+    get: <T>(key: string) =>
+      use('readonly', (files) => {
+        const found = files.get(key)
+        return () => found.result as T | undefined
+      }),
+    put(changes) {
+      const mine = last.then(() => write(changes))
+      last = mine.catch(() => {})
+      return mine
+    },
+  }
+}

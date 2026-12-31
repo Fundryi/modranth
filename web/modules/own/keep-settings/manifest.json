@@ -12,6 +12,8 @@
     "plugin:instance|instance_list",
     "plugin:instance|instance_get_global_synced_options",
     "plugin:install|install_job_get",
+    "plugin:install|install_job_list",
+    "plugin:process|process_get_by_instance_id",
     "plugin:files|file_list",
     "plugin:files|file_read",
     "plugin:files|file_write",
@@ -100,9 +102,20 @@
           "value": "imported_modpack"
         },
         {
-          "kind": "text",
-          "value": "InstancePage",
-          "chunk": "instance-context"
+          "kind": "ipc",
+          "command": "plugin:install|install_job_list"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
         },
         {
           "kind": "text",

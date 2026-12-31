@@ -25,6 +25,7 @@ const NEAR = 32 * 1024
 const END = 0x06054b50
 const ENTRY = 0x02014b50
 const LOCAL_SPARE = 1024
+const LONGEST_WAIT_MS = 15000
 const UTF8_NAME = 0x800
 const OVERRIDES = /^(?:client-)?overrides\/(.+)$/
 
@@ -43,7 +44,7 @@ export function crcOf(bytes: Uint8Array): number {
 const isPlain = (path: string) => !/[\\:]/.test(path) && path.split('/').every((part) => part && !/[. ]$/.test(part))
 
 async function part(url: string, from: number, to: number): Promise<Uint8Array> {
-  const response = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1}` }, credentials: 'omit' })
+  const response = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1}` }, credentials: 'omit', signal: AbortSignal.timeout(LONGEST_WAIT_MS) })
   if (response.status !== 206) {
     void response.body?.cancel()
     throw new Error(`the pack file answered ${response.status}`)
