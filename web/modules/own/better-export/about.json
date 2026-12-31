@@ -1,0 +1,8 @@
+{
+  "short": "Better export",
+  "what": "The window “Export modpack” remembers your last picks. “For a server” leaves out the mods only a player needs, and shows you which.",
+  "where": "In the window “Export modpack” of an instance",
+  "network": null,
+  "login": false,
+  "words": "export mrpack server share modpack publish client"
+}

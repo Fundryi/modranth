@@ -128,6 +128,45 @@ import activityCode from '../../modules/extras/activity/index.ts'
 import activityManifest from '../../modules/extras/activity/manifest.json'
 import activityAbout from '../../modules/extras/activity/about.json'
 import activityCss from '../../modules/extras/activity/activity.css'
+import crashReasonCode from '../../modules/own/crash-reason/index.ts'
+import crashReasonManifest from '../../modules/own/crash-reason/manifest.json'
+import crashReasonAbout from '../../modules/own/crash-reason/about.json'
+import worldBackupsCode from '../../modules/own/world-backups/index.ts'
+import worldBackupsManifest from '../../modules/own/world-backups/manifest.json'
+import worldBackupsAbout from '../../modules/own/world-backups/about.json'
+import makeFasterCode from '../../modules/own/make-faster/index.ts'
+import makeFasterManifest from '../../modules/own/make-faster/manifest.json'
+import makeFasterAbout from '../../modules/own/make-faster/about.json'
+import packContentCode from '../../modules/own/pack-content/index.ts'
+import packContentManifest from '../../modules/own/pack-content/manifest.json'
+import packContentAbout from '../../modules/own/pack-content/about.json'
+import keepSettingsCode from '../../modules/own/keep-settings/index.ts'
+import keepSettingsManifest from '../../modules/own/keep-settings/manifest.json'
+import keepSettingsAbout from '../../modules/own/keep-settings/about.json'
+import findByModCode from '../../modules/own/find-by-mod/index.ts'
+import findByModManifest from '../../modules/own/find-by-mod/manifest.json'
+import findByModAbout from '../../modules/own/find-by-mod/about.json'
+import severalAtOnceCode from '../../modules/own/several-at-once/index.ts'
+import severalAtOnceManifest from '../../modules/own/several-at-once/manifest.json'
+import severalAtOnceAbout from '../../modules/own/several-at-once/about.json'
+import javaHelpCode from '../../modules/own/java-help/index.ts'
+import javaHelpManifest from '../../modules/own/java-help/manifest.json'
+import javaHelpAbout from '../../modules/own/java-help/about.json'
+import packOrderCode from '../../modules/own/pack-order/index.ts'
+import packOrderManifest from '../../modules/own/pack-order/manifest.json'
+import packOrderAbout from '../../modules/own/pack-order/about.json'
+import modSettingsCode from '../../modules/own/mod-settings/index.ts'
+import modSettingsManifest from '../../modules/own/mod-settings/manifest.json'
+import modSettingsAbout from '../../modules/own/mod-settings/about.json'
+import appSizeCode from '../../modules/own/app-size/index.ts'
+import appSizeManifest from '../../modules/own/app-size/manifest.json'
+import appSizeAbout from '../../modules/own/app-size/about.json'
+import gameReadyCode from '../../modules/own/game-ready/index.ts'
+import gameReadyManifest from '../../modules/own/game-ready/manifest.json'
+import gameReadyAbout from '../../modules/own/game-ready/about.json'
+import betterExportCode from '../../modules/own/better-export/index.ts'
+import betterExportManifest from '../../modules/own/better-export/manifest.json'
+import betterExportAbout from '../../modules/own/better-export/about.json'
 import fasterPagesCode from '../../modules/own/faster-pages/index.ts'
 import fasterPagesManifest from '../../modules/own/faster-pages/manifest.json'
 import fasterPagesAbout from '../../modules/own/faster-pages/about.json'
@@ -202,6 +241,19 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
   { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
+  { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: {} },
+  { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: {} },
+  { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: {} },
+  { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: {} },
+  { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: {} },
+  { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: {} },
+  { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: {} },
+  { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: {} },
+  { about: packOrderAbout, manifest: packOrderManifest as ModuleManifest, code: packOrderCode, stylesheets: {} },
+  { about: modSettingsAbout, manifest: modSettingsManifest as ModuleManifest, code: modSettingsCode, stylesheets: {} },
+  { about: appSizeAbout, manifest: appSizeManifest as ModuleManifest, code: appSizeCode, stylesheets: {} },
+  { about: gameReadyAbout, manifest: gameReadyManifest as ModuleManifest, code: gameReadyCode, stylesheets: {} },
+  { about: betterExportAbout, manifest: betterExportManifest as ModuleManifest, code: betterExportCode, stylesheets: {} },
   { about: fasterPagesAbout, manifest: fasterPagesManifest as ModuleManifest, code: fasterPagesCode, stylesheets: {} },
   { about: linksAbout, manifest: linksManifest as ModuleManifest, code: linksCode, stylesheets: { 'links.css': linksCss } },
   { about: actionsAbout, manifest: actionsManifest as ModuleManifest, code: actionsCode, stylesheets: { 'quick-actions.css': actionsCss } },
@@ -211,12 +263,13 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
 
 const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'ads', title: 'Ads and offers', major: true, features: ['ads', 'plus-upsell', 'hosting-promo', 'nags', 'news'] },
-  { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background'] },
+  { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background', 'app-size'] },
   { id: 'speed', title: 'Speed', major: false, features: ['faster-pages'] },
-  { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'sidebar-layout'] },
-  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'old-mods', 'unfreeze'] },
-  { id: 'instances', title: 'Your instances', major: false, features: ['pack-ready', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards'] },
-  { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'discover-memory', 'discover-installed'] },
+  { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'pack-content', 'sidebar-layout'] },
+  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'mod-settings', 'old-mods', 'unfreeze'] },
+  { id: 'instances', title: 'Your instances', major: false, features: ['world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards', 'better-export'] },
+  { id: 'game', title: 'Minecraft itself', major: false, features: ['crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready'] },
+  { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'discover-memory', 'discover-installed', 'several-at-once'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]

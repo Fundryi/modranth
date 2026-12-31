@@ -1,0 +1,28 @@
+{
+  "id": "crash-reason",
+  "title": "Why did it crash?",
+  "description": "Says in plain words why Minecraft crashed, with the button that fixes it.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:logs|logs_get_logs",
+    "plugin:logs|logs_get_output_by_filename",
+    "plugin:logs|logs_get_live_log_buffer"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

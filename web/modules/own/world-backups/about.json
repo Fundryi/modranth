@@ -1,0 +1,8 @@
+{
+  "short": "World backups",
+  "what": "Backs up a world with one click, shows its backups and gets one back as a new world. The world you have now is never overwritten. Every backup is a full copy, so big worlds take space.",
+  "where": "In the menu of a world of an instance",
+  "network": null,
+  "login": false,
+  "words": "world save backup restore copy lost undo safe"
+}

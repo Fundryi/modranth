@@ -1,0 +1,23 @@
+{
+  "id": "app-size",
+  "title": "App size",
+  "description": "Make the whole app bigger or smaller.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "short": "Game ready",
+  "what": "Shows how long the game still loads, from your last starts, and tells you when the main menu is there. The first start has no time yet.",
+  "where": "On the page of an instance while its game starts",
+  "network": null,
+  "login": false,
+  "words": "loading start ready wait time sound message long"
+}

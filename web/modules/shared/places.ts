@@ -6,8 +6,8 @@ import { useStyles } from './window.ts'
 type Kind = 'notice' | 'tool'
 
 const ORDER: Record<Kind, string[]> = {
-  notice: ['crash-finder', 'update-history', 'mod-problems', 'libraries'],
-  tool: ['pack-ready', 'compare-instances', 'copy-logs', 'update-history', 'crash-finder'],
+  notice: ['crash-finder', 'crash-reason', 'keep-settings', 'update-history', 'mod-problems', 'libraries'],
+  tool: ['make-faster', 'pack-ready', 'compare-instances', 'copy-logs', 'update-history', 'crash-finder'],
 }
 
 function placer(kind: Kind, module: string): (parent: Element, end: Element | null) => Element | null {

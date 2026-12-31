@@ -1,0 +1,8 @@
+{
+  "short": "Keep your settings",
+  "what": "An update of a modpack puts its own settings files over yours. This keeps yours, shows you afterwards which ones were replaced, and you take back the ones you want.",
+  "where": "On the page of an instance after its modpack was updated",
+  "network": null,
+  "login": false,
+  "words": "config settings update modpack lost overwrite keep restore"
+}

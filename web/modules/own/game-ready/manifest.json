@@ -1,0 +1,23 @@
+{
+  "id": "game-ready",
+  "title": "Tell me when the game is ready",
+  "description": "Shows how long a big modpack still loads and tells you when it is ready.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

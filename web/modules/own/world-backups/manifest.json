@@ -1,0 +1,28 @@
+{
+  "id": "world-backups",
+  "title": "World backups",
+  "description": "Backs up a world with one click and gets it back as a new world.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:worlds|get_instance_worlds",
+    "plugin:worlds|backup_world",
+    "plugin:files|file_list"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

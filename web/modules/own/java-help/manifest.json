@@ -1,0 +1,27 @@
+{
+  "id": "java-help",
+  "title": "Java and memory help",
+  "description": "Says how much memory fits and warns about a wrong Java.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_edit",
+    "plugin:jre|jre_get_max_memory"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

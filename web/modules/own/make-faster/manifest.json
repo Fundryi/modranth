@@ -1,0 +1,27 @@
+{
+  "id": "make-faster",
+  "title": "Make this instance faster",
+  "description": "Adds the speed mods that fit, and takes them back with one click.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_install_project_with_dependencies"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

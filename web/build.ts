@@ -39,6 +39,27 @@ interface RawAnchor { kind: string; [field: string]: unknown }
 interface RawStrategy { id: string; when?: { option?: unknown; is?: unknown }; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean; needsAppBeforeMount?: unknown }
 interface RawManifest { id: string; strategies: RawStrategy[]; [field: string]: unknown }
 
+const MODULE_COMMANDS = new Set([
+  'plugin:files|file_list',
+  'plugin:files|file_read',
+  'plugin:files|file_write',
+  'plugin:files|file_rename',
+  'plugin:files|file_delete',
+  'plugin:files|file_create_directory',
+  'plugin:files|file_extract_zip',
+  'plugin:worlds|get_instance_worlds',
+  'plugin:worlds|backup_world',
+  'plugin:logs|logs_get_logs',
+  'plugin:logs|logs_get_output_by_filename',
+  'plugin:logs|logs_get_live_log_buffer',
+  'plugin:install|install_duplicate_instance',
+  'plugin:install|install_job_list',
+  'plugin:install|install_job_get',
+  'plugin:jre|jre_get_max_memory',
+  'plugin:jre|jre_get_jre',
+  'plugin:jre|jre_auto_install_java',
+])
+
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {
     throw new Error(`${file}: ${why}`)
@@ -53,7 +74,7 @@ function validate(manifest: RawManifest, file: string): void {
   const requests = manifest.clientRequests ?? []
   if (!Array.isArray(requests) || !requests.every((r) => typeof r === 'string' && /^(GET|POST|PUT|PATCH|DELETE) (\/([\w-]+|\{id\}))+$/.test(r))) fail('clientRequests must be a list of METHOD /path, with {id} for an id')
   const commands = manifest.appCommands ?? []
-  if (!Array.isArray(commands) || !commands.every((c) => typeof c === 'string' && /^plugin:(?:instance\|instance_\w+|logs\|logs_get_live_log_buffer)$/.test(c))) fail('appCommands must be a list of plugin:instance|instance_name or plugin:logs|logs_get_live_log_buffer')
+  if (!Array.isArray(commands) || !commands.every((c) => typeof c === 'string' && (/^plugin:instance\|instance_\w+$/.test(c) || MODULE_COMMANDS.has(c)))) fail('appCommands must be a list of plugin:instance|instance_name or of commands in MODULE_COMMANDS')
   const early = manifest.earlyReads ?? []
   if (!Array.isArray(early) || !early.every((c) => typeof c === 'string' && /^plugin:cache\|get_\w+$/.test(c))) fail('earlyReads must be a list of plugin:cache|get_name')
   for (const option of (manifest.options ?? []) as Array<Record<string, unknown>>) {

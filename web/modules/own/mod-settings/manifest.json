@@ -1,0 +1,26 @@
+{
+  "id": "mod-settings",
+  "title": "Open a mod's settings",
+  "description": "Opens the settings file of a mod in the editor of the app.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:files|file_list"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

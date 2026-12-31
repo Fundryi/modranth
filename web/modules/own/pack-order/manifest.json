@@ -1,0 +1,27 @@
+{
+  "id": "pack-order",
+  "title": "Pack order and shader",
+  "description": "Sort your resource packs and pick the shader before the game starts.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:files|file_read",
+    "plugin:files|file_write"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "pack-content",
+  "title": "What is in this modpack",
+  "description": "Shows the mods of a modpack before you install or update it.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

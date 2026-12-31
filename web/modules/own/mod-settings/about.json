@@ -1,0 +1,8 @@
+{
+  "short": "Mod settings",
+  "what": "A new entry in the menu of a mod opens its settings file in the editor of the app. It is only there when the file can be found.",
+  "where": "In the menu of a mod in the mod list of an instance",
+  "network": null,
+  "login": false,
+  "words": "config settings file edit mod options toml json"
+}

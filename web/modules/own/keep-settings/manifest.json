@@ -1,0 +1,28 @@
+{
+  "id": "keep-settings",
+  "title": "Keep your settings at a modpack update",
+  "description": "Keeps the settings files a modpack update replaces.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:files|file_list",
+    "plugin:files|file_read",
+    "plugin:files|file_write"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}
