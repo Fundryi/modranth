@@ -1,6 +1,6 @@
 {
   "short": "Quiet in the background",
-  "what": "The Modrinth App on Windows writes one small file in each of your instances again about once a second, for as long as it is open. This stops it, so your processor and your disk get a rest, most of all when you have many instances. Your command history is still shared between your instances.",
+  "what": "While the Modrinth App on Windows shares the command history between your instances, it makes one small file in each of them new about once a second, for as long as it is open. This stops it, so your processor gets a rest, most of all when you have many instances. The history is still shared. An app installed new since September 2026 shares it from the start, an older one only if you switched it on.",
   "where": "In the background, for as long as the app is open",
   "network": null,
   "login": false,

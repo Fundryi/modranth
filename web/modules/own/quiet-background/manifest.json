@@ -1,11 +1,14 @@
 {
   "id": "quiet-background",
   "title": "Quiet in the background",
-  "description": "The app no longer writes a small file in every instance again each second. Only needed on Windows.",
+  "description": "The app no longer writes a small file in every instance again each second while it shares the command history. Only needed on Windows.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:instance|instance_get_global_synced_options"
   ],
   "strategies": [
     {
@@ -14,6 +17,7 @@
       "usesInternals": false,
       "anchors": [
         {
+          "os": "windows",
           "kind": "ipc",
           "command": "plugin:instance|instance_list_synced_packs"
         }
