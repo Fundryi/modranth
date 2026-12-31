@@ -4,6 +4,7 @@ import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, localeMessages, readRoute, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
 import { compareVersions, isAppDocument, readFacts } from './facts.ts'
+import { jobStarter } from './job.ts'
 import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
@@ -530,7 +531,7 @@ function run(win: Window, rawFacts: unknown): void {
     if (life.readyAt !== null) refreshUi()
   }
   const rateLimit = createRateLimit()
-  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, pageLoad: watchPageLoad(win.document, filter, () => readRoute(vue).path), styles, vue, steps: stats.steps, errors: stats.errors, report, unavailable }
+  const svc: Services = { win, facts, options: settings.options, shortcuts: createShortcuts(win, facts.os), publicApi: createPublicApi(rateLimit), rateLimit, store, filter, media, watch, pageLoad: watchPageLoad(win.document, filter, () => readRoute(vue).path), styles, vue, steps: stats.steps, errors: stats.errors, startJob: jobStarter(win, rawFacts), report, unavailable }
   services = svc
   life.firstCheck = cache === null
 

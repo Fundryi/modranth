@@ -1,3 +1,5 @@
+import type { Job } from './job.ts'
+
 export type Os = 'windows' | 'macos' | 'linux'
 
 export type Anchor = { os?: Os; bundleOnly?: boolean; chunk?: string } & (
@@ -57,6 +59,7 @@ export interface ModuleManifest {
   clientCalls?: string[]
   clientRequests?: string[]
   appCommands?: string[]
+  programJobs?: string[]
   earlyReads?: string[]
 }
 
@@ -210,6 +213,7 @@ export interface ReadyApi extends StartApi {
   requestClient(method: string, path: string): Promise<unknown>
   appCommand<T>(command: string, args: Record<string, unknown>): Promise<T>
   beforeCommand(command: string, wait: (args: unknown) => Promise<unknown> | null): void
+  startJob: ((job: Job) => void) | null
   askEarly<T>(command: string, args: Record<string, unknown>, isRead?: boolean): Promise<T | null>
   componentProvide<T>(key: string): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void

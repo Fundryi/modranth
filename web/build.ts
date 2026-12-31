@@ -53,6 +53,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:files|file_extract_zip',
   'plugin:worlds|get_instance_worlds',
   'plugin:worlds|backup_world',
+  'plugin:worlds|rename_world',
   'plugin:logs|logs_get_logs',
   'plugin:logs|logs_get_output_by_filename',
   'plugin:logs|logs_get_live_log_buffer',
@@ -67,6 +68,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:jre|jre_auto_install_java',
   'plugin:process|process_get_by_instance_id',
 ])
+const PROGRAM_JOBS = ['space', 'restore', 'sweep']
 
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {
@@ -83,6 +85,8 @@ function validate(manifest: RawManifest, file: string): void {
   if (!Array.isArray(requests) || !requests.every((r) => typeof r === 'string' && /^(GET|POST|PUT|PATCH|DELETE) (\/([\w-]+|\{id\}))+$/.test(r))) fail('clientRequests must be a list of METHOD /path, with {id} for an id')
   const commands = manifest.appCommands ?? []
   if (!Array.isArray(commands) || !commands.every((c) => typeof c === 'string' && (/^plugin:instance\|instance_\w+$/.test(c) || MODULE_COMMANDS.has(c)))) fail('appCommands must be a list of plugin:instance|instance_name or of commands in MODULE_COMMANDS')
+  const jobs = manifest.programJobs ?? []
+  if (!Array.isArray(jobs) || !jobs.every((job) => PROGRAM_JOBS.includes(job))) fail(`programJobs must be a list of ${PROGRAM_JOBS.join(', ')}`)
   const early = manifest.earlyReads ?? []
   if (!Array.isArray(early) || !early.every((c) => typeof c === 'string' && /^plugin:cache\|get_\w+$/.test(c))) fail('earlyReads must be a list of plugin:cache|get_name')
   for (const option of (manifest.options ?? []) as Array<Record<string, unknown>>) {

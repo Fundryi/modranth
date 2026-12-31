@@ -1,4 +1,5 @@
 import { compareVersions } from '../loader/src/facts.ts'
+import { readBackupName } from '../modules/shared/backups.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { isoOf, keep, MODULE, readStored, sleep, textOf, type App } from './app.ts'
 import { refusalOf, type ChangingCommand } from './commands.ts'
@@ -68,7 +69,6 @@ const LEVEL_BEFORE = 'level.dat_old'
 const LOCK = 'session.lock'
 const UNPACKING = 'kept.unpacking'
 const OWN_FOLDER = `${BACKUPS}/.modranth-`
-const BACKUP_NAME = /^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d_(.+)\.zip$/i
 const ZIP = /\.zip$/i
 const MEGABYTE = 1024 * 1024
 const MOVES = 6
@@ -120,7 +120,7 @@ const megabytes = (bytes: number) => Math.round((bytes / MEGABYTE) * 10) / 10
 const readBackups = async (app: App, id: string): Promise<AppFile[]> =>
   (await list(app, id, '')).some(({ name, type }) => name === BACKUPS && type === 'directory') ? (await list(app, id, BACKUPS)).filter(({ name, type }) => type === 'file' && ZIP.test(name)) : []
 
-const worldIn = (backup: string) => BACKUP_NAME.exec(backup)?.[1] ?? backup.replace(ZIP, '')
+const worldIn = (backup: string) => readBackupName(backup)?.world ?? backup.replace(ZIP, '')
 
 const freeName = (wanted: string, taken: string[]): string => {
   const names = new Set(taken.map((name) => name.toLowerCase()))
