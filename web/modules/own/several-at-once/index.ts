@@ -4,9 +4,8 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { addProjects, fittingVersions, type Job } from '../../shared/add.ts'
 import { loaderName, type Version } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { whyNotNow } from '../../shared/gate.ts'
 import { CHECK } from '../../shared/icons.ts'
-import { words } from '../../shared/words.ts'
 import { selectionBar, type Picked, type Shown } from './bar.ts'
 import { strings } from './strings.ts'
 
@@ -44,11 +43,11 @@ interface Spot extends KeyedPlace {
 }
 
 interface Run {
-  instance: string
-  all: Picked[]
+  open: Map<string, Picked>
+  total: number
   now: Picked | null
   stop: boolean
-  playing: boolean
+  waits: boolean
 }
 
 interface Notices {
@@ -56,17 +55,15 @@ interface Notices {
   removeNotification(id: string | number): unknown
 }
 
-interface AppEvents {
-  on(type: 'process', handler: (event: { instance_id: string; event: string }) => void): () => void
-}
-
 const HERE = 'plugin:instance|instance_get_installed_project_ids'
-const PROCESSES = 'plugin:process|process_get_by_instance_id'
 const RESULTS = '.search.mt-2'
 const KINDS = ['mod', 'resourcepack', 'datapack', 'shader']
 const DONE_MS = 6000
+const READ_MS = 1000
 
 const report = { attached: false, selected: 0, installed: 0, lastError: null as string | null }
+
+const sentences = (...all: string[]) => all.filter(Boolean).join(' ')
 
 const usable = (browse: Browse | undefined): browse is Browse =>
   typeof browse?.install?.state === 'function' && typeof browse.projectType?.value === 'string' && Array.isArray(browse.view?.hits?.value) && typeof browse.view.hits.dep?.trigger === 'function'
@@ -77,16 +74,16 @@ const content: StrategyHooks = {
     const results = new Map<string, string>()
     const notes = new Map<string, string>()
     const draws = new Set<() => void>()
+    const runs = new Map<string, Run>()
+    const left = new Map<string, string | number>()
     let browse: Browse | null = null
     let stateOf: StateOf = () => null
     let page: Element | null = null
     let restore = () => {}
-    let run: Run | null = null
     let read: Hit[] | null = null
     let known = new Map<string, Hit>()
     let ended = false
     let browsing = false
-    let left: { instance: string; id: string | number } | null = null
 
     const readTarget = (): string | null => {
       const { path, query } = api.route()
@@ -100,20 +97,17 @@ const content: StrategyHooks = {
       return Array.isArray(all) ? all.find((instance) => instance.id === id) : undefined
     }
     const isFree = (instance: Instance | undefined): instance is Instance => instance?.install_stage === 'installed' && !instance.content_locked && !instance.quarantined
-    const basketOf = (id: string) => {
-      const basket = baskets.get(id) ?? new Map<string, Picked>()
-      baskets.set(id, basket)
-      return basket
-    }
     const picked = () => (target ? [...(baskets.get(target)?.values() ?? [])] : [])
-    const isStarting = (id: string) => api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id) === true
-    const hindrance = (id: string, playing = false): string => (!isFree(instanceOf(id)) ? strings.locked : isSearching(id) ? words.searching : playing || isStarting(id) ? strings.running : '')
+    const runHere = () => (target ? runs.get(target) : undefined)
 
     const shown = (): Shown | null => {
       if (!target) return null
-      if (run?.instance === target) {
-        const text = !run.now ? strings.looking : run.stop ? strings.stopping({ project: run.now.name }) : strings.progress({ project: run.now.name, now: run.all.indexOf(run.now) + 1, all: run.all.length })
-        return { kind: 'busy', picked: picked(), text, canStop: !run.stop }
+      const run = runs.get(target)
+      if (run) {
+        const { open, total, now, stop, waits } = run
+        const project = now?.name ?? ''
+        const text = !now ? strings.looking : stop ? strings.stopping({ project }) : waits ? strings.waiting({ project }) : strings.progress({ project, now: total - open.size + 1, all: total })
+        return { kind: 'busy', picked: [...open.values()], text, canStop: !stop }
       }
       const result = results.get(target)
       if (result) return { kind: 'result', text: result }
@@ -128,109 +122,115 @@ const content: StrategyHooks = {
     }
     const redrawCards = () => browse?.view.hits.dep?.trigger?.()
 
-    const finish = (id: string, text: string, sure: boolean) => {
-      results.set(id, text)
-      if (sure) {
+    const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
+
+    const install = async () => {
+      const id = target
+      const instance = instanceOf(id)
+      const basket = id ? baskets.get(id) : undefined
+      if (!id || !instance || !basket?.size || runs.has(id)) return
+      const open = new Map(basket)
+      const mine: Run = { open, total: 0, now: null, stop: false, waits: false }
+      const there = new Set<string>()
+      const failed: string[] = []
+      const jobs: Job[] = []
+      let fits = new Map<string, Version>()
+      let refused = ''
+      const stopped = () => ended || mine.stop || target !== id || !isFree(instanceOf(id))
+      const settle = () => {
+        for (const project of there) {
+          open.delete(project)
+          basket.delete(project)
+        }
+      }
+      const readInstalled = () => api.refreshQuery(['instances', 'summary', id, 'installed-project-ids', 'content'])
+      const giveUp = (note: string) => {
+        runs.delete(id)
+        if (ended) return
+        notes.set(id, note)
+        redrawCards()
+        draw()
+      }
+      runs.set(id, mine)
+      notes.delete(id)
+      draw()
+      const why = isFree(instance) ? await whyNotNow(api, id) : strings.locked
+      if (why) return giveUp(why)
+      redrawCards()
+      try {
+        for (const project of await api.appCommand<string[]>(HERE, { instanceId: id })) there.add(project)
+        settle()
+        if (!stopped()) fits = await fittingVersions(api, [...open.values()].map((one) => ({ project: one.id, type: one.type })), { gameVersion: instance.game_version, loader: instance.loader })
+      } catch (e) {
+        report.lastError = message(e)
+        api.loadFailed('versions of the selected projects', e)
+        return giveUp(strings.noAnswer)
+      }
+      const wanted = [...open.keys()]
+      if (!stopped()) {
+        for (const { id: project, name, type } of open.values()) {
+          const version = fits.get(project)
+          if (version) jobs.push({ project, type, version })
+          else {
+            open.delete(project)
+            basket.delete(project)
+            failed.push(strings.noVersion({ project: name, version: `${type === 'mod' ? `${loaderName(instance.loader)} ` : ''}${instance.game_version}` }))
+          }
+        }
+        mine.total = open.size
+        const hooks = {
+          stopped,
+          waiting() {
+            mine.waits = true
+            draw()
+          },
+          changed(project: string, state: 'adding' | 'added' | 'failed', e?: unknown) {
+            const one = open.get(project)
+            if (!one || ended) return
+            if (state === 'added') {
+              settle()
+              readInstalled()
+            } else if (state === 'failed') {
+              open.delete(project)
+              failed.push(one.name)
+              report.lastError = message(e)
+              redrawCards()
+            } else {
+              mine.now = one
+              mine.waits = false
+            }
+            draw()
+          },
+        }
+        refused = await addProjects(api, id, jobs, there, hooks)
+      }
+      settle()
+      runs.delete(id)
+      if (ended) return
+      const count = wanted.filter((project) => there.has(project)).length
+      report.installed += count
+      readInstalled()
+      if (count) api.refreshQuery(['instances', 'content', id])
+      const stoppedBy = !open.size ? '' : isFree(instanceOf(id)) ? refused : strings.locked
+      if (stoppedBy) notes.set(id, stoppedBy)
+      const missing = [failed.length ? strings.notInstalled({ projects: listed(failed) }) : '', stoppedBy]
+      if (failed.length) results.set(id, sentences(count ? strings.done({ count }) : '', ...missing))
+      else if (!open.size) {
+        const text = count ? strings.done({ count }) : strings.alreadyThere
+        results.set(id, text)
         api.after(DONE_MS, () => {
           if (results.get(id) !== text) return
           results.delete(id)
           draw()
         })
       }
-    }
-    const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
-    const tellLeft = (instance: Instance, done: number, all: number, rest: Picked[]) => {
-      const text = [strings.leftDone({ done, all }), ...(rest.length ? [strings.leftRest({ projects: listed(rest.map(({ name }) => name)) })] : []), ...(results.has(instance.id) ? [results.get(instance.id)] : [])].join(' ')
-      const notice = notices()?.addNotification({ title: strings.leftTitle({ instance: instance.name }), text, type: 'warning' })
-      if (notice) left = { instance: instance.id, id: notice.id }
-    }
-
-    const install = async () => {
-      const instance = instanceOf(target)
-      if (run || !instance) return
-      const { id } = instance
-      const basket = basketOf(id)
-      const all = [...basket.values()]
-      if (!all.length) return
-      notes.delete(id)
-      const why = hindrance(id)
-      if (why) {
-        notes.set(id, why)
-        return draw()
+      if (target !== id && (open.size || failed.length)) {
+        const rest = basket.size ? strings.leftRest({ projects: listed([...basket.values()].map(({ name }) => name)) }) : ''
+        const notice = notices()?.addNotification({ title: strings.leftTitle({ instance: instance.name }), text: sentences(strings.leftDone({ done: count, all: wanted.length }), rest, ...missing), type: 'warning' })
+        if (notice) left.set(id, notice.id)
       }
-      const mine: Run = { instance: id, all, now: null, stop: false, playing: false }
-      run = mine
-      draw()
-      redrawCards()
-      const fits = new Map<string, Version>()
-      const added = new Set<string>()
-      const failed: string[] = []
-      const stopped = () => ended || mine.stop || target !== id || !!hindrance(id, mine.playing)
-      const drop = (project: string) => {
-        basket.delete(project)
-      }
-      try {
-        const processes = await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: id })
-        if (processes?.length) mine.playing = true
-        for (const project of await api.appCommand<string[]>(HERE, { instanceId: id })) added.add(project)
-        const wanted = all.filter((project) => !added.has(project.id))
-        if (!stopped()) for (const [project, version] of await fittingVersions(api, wanted.map((one) => ({ project: one.id, type: one.type })), { gameVersion: instance.game_version, loader: instance.loader })) fits.set(project, version)
-      } catch (e) {
-        report.lastError = message(e)
-        api.loadFailed('versions of the selected projects', e)
-        run = null
-        if (ended) return
-        notes.set(id, strings.noAnswer)
-        redrawCards()
-        return draw()
-      }
-      const before = new Set(added)
-      for (const project of before) drop(project)
-      const jobs: Job[] = []
-      let refused = ''
-      if (!stopped()) {
-        for (const { id: project, name, type } of all) {
-          const version = fits.get(project)
-          if (before.has(project)) continue
-          if (version) jobs.push({ project, type, version })
-          else {
-            drop(project)
-            failed.push(strings.noVersion({ project: name, version: `${type === 'mod' ? `${loaderName(instance.loader)} ` : ''}${instance.game_version}` }))
-          }
-        }
-        mine.all = all.filter(({ id: project }) => jobs.some((job) => job.project === project))
-        refused = await addProjects(api, id, jobs, added, {
-          stopped,
-          changed(project, state, e) {
-            const one = all.find((entry) => entry.id === project)
-            if (!one || ended) return
-            if (state === 'adding') mine.now = one
-            else {
-              drop(project)
-              if (state === 'failed') {
-                failed.push(one.name)
-                report.lastError = message(e)
-              }
-              api.refreshQuery(['instances', 'content', id])
-              api.refreshQuery(['instances', 'summary', id, 'installed-project-ids', 'content'])
-            }
-            draw()
-          },
-        })
-      }
-      run = null
-      if (ended) return
-      const count = all.filter(({ id: project }) => added.has(project) && !before.has(project)).length
-      const rest = [...basket.values()].filter((one) => all.includes(one))
-      report.installed += count
-      const stoppedBy = rest.length ? hindrance(id, mine.playing) || refused : ''
-      if (stoppedBy) notes.set(id, stoppedBy)
-      if (failed.length) finish(id, [count ? strings.done({ count }) : '', strings.notInstalled({ projects: listed(failed) }), stoppedBy].filter(Boolean).join(' '), false)
-      else if (!rest.length) finish(id, count ? strings.done({ count }) : strings.alreadyThere, true)
-      if (all.some(({ id: project }) => before.has(project))) api.refreshQuery(['instances', 'summary', id, 'installed-project-ids', 'content'])
-      const total = all.filter(({ id: project }) => !before.has(project)).length
-      if (target !== id && (rest.length || failed.length)) tellLeft(instance, count, total, rest)
-      redrawCards()
+      if (open.size) redrawCards()
+      else api.after(READ_MS, redrawCards)
       draw()
     }
 
@@ -243,6 +243,7 @@ const content: StrategyHooks = {
       },
       install: () => void install(),
       stop() {
+        const run = runHere()
         if (run) run.stop = true
         draw()
       },
@@ -253,8 +254,9 @@ const content: StrategyHooks = {
     })
 
     const toggle = (hit: Hit) => {
-      if (!target || !browse || run?.instance === target) return
-      const basket = basketOf(target)
+      if (!target || !browse || runs.has(target)) return
+      const basket = baskets.get(target) ?? new Map<string, Picked>()
+      baskets.set(target, basket)
       const { project_id: id, name, icon_url } = hit
       if (!basket.delete(id)) basket.set(id, { id, name, icon: icon_url ?? null, type: browse.projectType.value })
       notes.delete(target)
@@ -277,7 +279,7 @@ const content: StrategyHooks = {
         const parent = card.querySelector('.project-card__icon')?.parentElement
         if (!hit || !parent) return []
         if (stateOf(hit) !== 'idle') {
-          if (run?.instance !== target && basket?.delete(hit.project_id)) gone = true
+          if (!runHere() && basket?.delete(hit.project_id)) gone = true
           return []
         }
         return [{ parent, before: null, key: hit.project_id, marks: { 'data-modranth-several-at-once-place': parent }, hit }]
@@ -285,38 +287,13 @@ const content: StrategyHooks = {
       if (gone) queueMicrotask(draw)
       return spots
     }
-    api.islands<Spot>({
-      id: 'several-at-once',
-      places,
-      render(element, { hit }, onUnmount) {
-        const label = strings.select({ project: hit.name })
-        const box = el(document, 'button', { class: 'modranth-several-pick', attrs: { type: 'button', role: 'checkbox', 'aria-label': label } }, [icon(document, 14, CHECK, 24, 3.5)])
-        const show = () => {
-          const basket = target ? baskets.get(target) : undefined
-          box.setAttribute('aria-checked', String(!!basket?.has(hit.project_id)))
-          box.classList.toggle('shown', !!basket?.size && run?.instance !== target)
-          box.disabled = run?.instance === target
-        }
-        box.addEventListener('click', (event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          toggle(hit)
-        })
-        element.style.display = 'contents'
-        element.append(box)
-        api.tooltip(box, label, onUnmount)
-        draws.add(show)
-        onUnmount(() => draws.delete(show))
-        show()
-      },
-    })
 
     const attach = (next: Browse) => {
       const { install: capability } = next
       const { state } = capability
       const extended: StateOf = (hit) => {
         const now = state(hit)
-        return now === 'idle' && run && run.instance === target && baskets.get(run.instance)?.has(hit.project_id) ? 'installing' : now
+        return now === 'idle' && runHere()?.open.has(hit.project_id) ? 'installing' : now
       }
       browse = next
       stateOf = state
@@ -345,16 +322,14 @@ const content: StrategyHooks = {
       else api.report('the projects in Discover cannot be selected')
     }
 
-    const stopEvents = api.rootProvide<AppEvents>('modrinth:appEvents')?.on('process', ({ instance_id, event }) => {
-      if (event === 'launched' && run?.instance === instance_id) run.playing = true
-    })
     api.onRoute(() => {
       const next = readTarget()
       if (next === target) return
       target = next
-      if (left && left.instance === target) {
-        notices()?.removeNotification(left.id)
-        left = null
+      const notice = target ? left.get(target) : undefined
+      if (target && notice !== undefined) {
+        notices()?.removeNotification(notice)
+        left.delete(target)
       }
       look()
       draw()
@@ -362,10 +337,34 @@ const content: StrategyHooks = {
     api.onDomChange(look)
     api.onDispose(() => {
       ended = true
-      stopEvents?.()
       restore()
     })
     look()
+    api.islands<Spot>({
+      id: 'several-at-once',
+      places,
+      render(element, { hit }, onUnmount) {
+        const label = strings.select({ project: hit.name })
+        const box = el(document, 'button', { class: 'modranth-several-pick', attrs: { type: 'button', role: 'checkbox', 'aria-label': label } }, [icon(document, 14, CHECK, 24, 3.5)])
+        const show = () => {
+          const basket = target ? baskets.get(target) : undefined
+          box.setAttribute('aria-checked', String(!!basket?.has(hit.project_id)))
+          box.disabled = !!runHere()
+          box.classList.toggle('shown', !!basket?.size && !box.disabled)
+        }
+        box.addEventListener('click', (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          toggle(hit)
+        })
+        element.style.display = 'contents'
+        element.append(box)
+        api.tooltip(box, label, onUnmount)
+        draws.add(show)
+        onUnmount(() => draws.delete(show))
+        show()
+      },
+    })
   },
   snapshot: () => ({ ...report }),
 }
