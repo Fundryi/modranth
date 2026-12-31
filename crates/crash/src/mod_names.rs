@@ -15,6 +15,8 @@ use crate::mod_files::{
 
 const LONGEST: Duration = Duration::from_secs(20);
 const READERS: usize = 4;
+const MOST_NAMES: usize = 1000;
+const LONGEST_NAME: usize = 512;
 const TURNED_OFF: &str = ".disabled";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -33,6 +35,15 @@ pub struct NamedFile {
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub holds: BTreeSet<String>,
     pub complete: bool,
+}
+
+impl NamedFile {
+    fn has_too_many_names(&self) -> bool {
+        let own = [&self.ids, &self.provides, &self.holds];
+        own.into_iter().chain(self.needs.values()).any(|names| {
+            names.len() > MOST_NAMES || names.iter().any(|name| name.len() > LONGEST_NAME)
+        })
+    }
 }
 
 pub fn mod_names(instance: &Path, known: Vec<NamedFile>) -> Vec<NamedFile> {
@@ -67,7 +78,11 @@ pub fn mod_names(instance: &Path, known: Vec<NamedFile>) -> Vec<NamedFile> {
             .map(|part| {
                 scope.spawn(move || {
                     for (path, one) in part {
+                        let unread = one.clone();
                         one.complete = read(path, one, &mut Budget::until(end)).is_some();
+                        if one.has_too_many_names() {
+                            *one = unread;
+                        }
                     }
                 })
             })
@@ -150,6 +165,9 @@ fn read(path: &Path, one: &mut NamedFile, budget: &mut Budget) -> Option<()> {
     let (_, entries): (_, Vec<Entry>) = entries_if(&mut jar, budget, is_wanted)?;
     let (abouts, jars): (Vec<Entry>, Vec<Entry>) =
         entries.into_iter().partition(|entry| is_about(&entry.name));
+    if abouts.len() > LOADERS.len() {
+        return None;
+    }
     let name_of = |jar: Entry| Some(jar.name.rsplit('/').next()?.to_owned());
     one.holds = jars.into_iter().filter_map(name_of).collect();
     one.loaders = loaders_of(&abouts).into_iter().map(str::to_owned).collect();
@@ -184,7 +202,7 @@ fn needs_in_json(about: &Value) -> BTreeSet<String> {
         .into_iter()
         .flatten();
     let of_quilt = of_quilt
-        .filter(|one| one["optional"].as_bool() != Some(true))
+        .filter(|one| one["optional"].as_bool() != Some(true) && one["unless"].is_null())
         .filter_map(|one| one.as_str().or_else(|| one["id"].as_str()))
         .filter_map(|id| id.rsplit(':').next());
     of_fabric
