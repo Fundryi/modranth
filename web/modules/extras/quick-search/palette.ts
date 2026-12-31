@@ -145,7 +145,6 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
     typeSwitch,
     el('div', 'modranth-quick-search-body flex flex-col min-h-0 flex-1 overflow-y-auto', {}, [recentHead, status, list]),
   ])
-  root.className = 'modranth-quick-search'
   root.append(el('div', `modranth-quick-search-overlay${blur ? ' modranth-quick-search-blur' : ''}`), el('div', 'modranth-quick-search-drag', { 'data-tauri-drag-region': '' }), panel)
 
   const remember = () => addRecent(app, { text: text(), type, chips })
@@ -418,6 +417,7 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
       if (alive) drawRows()
     },
     (e: unknown) => {
+      if (!alive) return
       onResults(null, message(e))
       app.loadFailed('filters', e)
     },

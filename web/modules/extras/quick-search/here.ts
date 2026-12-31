@@ -185,6 +185,7 @@ export async function placeOf(app: ReadyApi, link: RemoteLink): Promise<Place> {
       : link.version
         ? await read<Version>(`/v2/project/${encodeURIComponent(link.slug)}/version/${encodeURIComponent(link.version)}`)
         : null
+  if (version && !(version.id && version.project_id && version.version_number)) throw new TypeError('version without id, project or number')
   const project = await read<Project>(`/v3/project/${encodeURIComponent(version?.project_id ?? (link.kind === 'project' ? link.slug : ''))}`)
   if (!project.id || !project.name) throw new TypeError('project without id or name')
   const path = `/project/${encodeURIComponent(project.id)}`

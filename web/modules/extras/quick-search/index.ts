@@ -43,7 +43,12 @@ const palette: StrategyHooks = {
       remove()
       const root = document.createElement('div')
       root.setAttribute('data-modranth-island', 'quick-search')
+      root.className = 'modranth-quick-search'
       root.style.setProperty('--modranth-quick-search-from', from)
+      shown = root
+      document.body.append(root)
+      if (document.elementFromPoint(window.innerWidth / 2, 1) !== root) return remove()
+      opener = document.activeElement
       const drawn = renderPalette(root, {
         app: api,
         loadTags: () =>
@@ -59,12 +64,8 @@ const palette: StrategyHooks = {
         },
       })
       stop = drawn.stop
-      shown = root
-      document.body.append(root)
-      if (!root.contains(document.elementFromPoint(window.innerWidth / 2, 1))) return remove()
       open = true
       openedAt = api.route().path
-      opener = document.activeElement
       facts.opened++
       drawn.input.focus()
     }

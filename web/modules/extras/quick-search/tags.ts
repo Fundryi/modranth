@@ -71,6 +71,7 @@ export function searchPath(text: string, type: TypeId | null, chips: readonly Ch
 export function hitType(hit: { project_type: string; all_project_types?: string[] }, chosen: TypeId | null): string {
   if (chosen) return chosen
   const all = hit.all_project_types ?? []
-  const type = all.length && !all.includes(hit.project_type) ? all[0]! : hit.project_type
+  const own = hit.project_type === 'server' ? SERVER : hit.project_type
+  const type = all.length && !all.includes(own) ? all[0]! : own
   return type === SERVER ? 'server' : type
 }
