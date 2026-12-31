@@ -4,7 +4,7 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { addingNow, addProjects, InstallFailed, takePlace } from '../../shared/add.ts'
 import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
-import { isHalfOff, isSwitching } from '../../shared/crash-search.ts'
+import { isSearching, isSwitching } from '../../shared/crash-search.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, atOdds, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
@@ -224,7 +224,7 @@ const content: StrategyHooks = {
       if (items !== seen) installing = items.some((item) => item.installing)
       seen = items
       if (installing || (repair && !repair.done(items))) return redraw()
-      if (isHalfOff(id, items)) {
+      if (isSearching(id, items)) {
         repair = null
         toFix = new Set()
         filter.refresh()

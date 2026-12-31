@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { markedLine, notice } from '../../shared/places.ts'
@@ -86,7 +87,7 @@ const content: StrategyHooks = {
       if (!current) return
       const usage = usageOf(needs)
       for (const [id, users] of usage.neededBy) tags.set(id, users.map((user) => ({ name: nameOf(user), on: user.enabled })).sort((a, b) => Number(b.on) - Number(a.on)))
-      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing)) {
+      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing) && !isSearching(current.persistKey ?? '', needs.items)) {
         const own = new Set(page.items())
         unused = usage.unused.filter((item) => {
           const allowed = own.has(item) && !item.synced_pack && current.permissions?.(item)

@@ -273,7 +273,7 @@ const content: StrategyHooks = {
         if (instance?.content_locked || instance?.quarantined) return strings.locked
         if (instance?.install_stage !== 'installed' || (manager.busy?.value && phase !== 'working') || manager.items.value.some((item) => item.installing)) return strings.installing
         if (game?.playing?.value || game?.loading?.value || game?.stopping?.value || api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id)) return strings.playing
-        return isSearching(id) ? strings.searching : ''
+        return isSearching(id) ? words.searching : ''
       }
       const inTheWay = async (): Promise<string> => whyNot() || ((await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: id }))?.length ? strings.playing : '')
       const chosen = () => rows.filter((row) => row.usable && row.box.checked && row.state !== 'done')

@@ -5,6 +5,7 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, kindsOf, likeButton, TOOLBAR } from '../../shared/add.ts'
 import { contentPage, loadersFor, type ContentManager, type Version } from '../../shared/content.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
@@ -63,6 +64,7 @@ const content: StrategyHooks = {
         if (manager.canAdd?.value === false) return strings.locked
         if (manager.busy?.value) return strings.installing
         if (game?.playing?.value || game?.loading?.value) return strings.running
+        if (isSearching(instance)) return words.searching
         return allItems(api, page) ? null : strings.packUnknown
       }
       const stateOf = (line: Line, here: Set<string | undefined>): State => (added.has(line.id) ? 'added' : (line.run ?? (here.has(line.id) ? 'here' : addingNow(instance)?.project === line.id ? 'adding' : line.fit ? 'ready' : line.otherLoader ? 'otherLoader' : 'notYet')))

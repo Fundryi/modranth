@@ -4,8 +4,9 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { addProjects, fittingVersions, type Job } from '../../shared/add.ts'
 import { loaderName, type Version } from '../../shared/content.ts'
-import { hasModsOff } from '../../shared/crash-search.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { CHECK } from '../../shared/icons.ts'
+import { words } from '../../shared/words.ts'
 import { selectionBar, type Picked, type Shown } from './bar.ts'
 import { strings } from './strings.ts'
 
@@ -106,7 +107,7 @@ const content: StrategyHooks = {
     }
     const picked = () => (target ? [...(baskets.get(target)?.values() ?? [])] : [])
     const isStarting = (id: string) => api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id) === true
-    const hindrance = (id: string, playing = false): string => (hasModsOff(id) ? strings.searching : playing || isStarting(id) ? strings.running : '')
+    const hindrance = (id: string, playing = false): string => (isSearching(id) ? words.searching : playing || isStarting(id) ? strings.running : '')
 
     const shown = (): Shown | null => {
       if (!target) return null

@@ -81,7 +81,7 @@ export const strings = defineTexts('pack-ready', {
   noticeDone: 'This copy is ready on {version}.',
   failedMove: 'Could not be moved',
   whyPlaying: 'The game is running. Close it first.',
-  whySearching: '“Find a crash” turned off mods in {name}. End it first.',
+  whySearching: '“Find a crash” is still searching in {name}. End it first.',
   whyInstalling: 'Something is being installed in {name} right now. Try again when it is done.',
   whyShared: 'The Modrinth App cannot copy this instance: it shares the hotbar or the server list with other instances, but has a file of its own. You can change that in the settings of the instance, under “Syncing”.',
   whyDamaged: 'The file {file} is damaged. Repair {name} in its settings first.',

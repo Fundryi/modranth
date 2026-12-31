@@ -53,11 +53,11 @@ export function asSearch(stored: Search | null): Search | null {
   return isOver ? { ...stored, back: stored.back ?? [] } : stored
 }
 
-export function isSearching(instance: string): boolean {
-  if (isSwitching(instance)) return true
+export function isSearching(instance: string, items?: Listed[]): boolean {
+  if (!items && isSwitching(instance)) return true
   try {
     const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
-    return search !== null && !search.isDone
+    return !!search && !search.isDone && (!items || changes({ ...search, back: search.back ?? [] }, items).on.length > 0)
   } catch {
     return false
   }
@@ -78,16 +78,6 @@ const started = (search: Search) => search.mods.flatMap((mod, i) => (mod.on ? [i
 const turnedOff = (search: Search): Set<number> => new Set([...(search.out ?? started(search)), ...without(started(search), search.on)])
 
 export const switched = (search: Search): Search => ({ ...search, out: [] })
-
-export function hasModsOff(instance: string): boolean {
-  if (isSwitching(instance)) return true
-  try {
-    const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
-    return !!search && !search.isDone && turnedOff(search).size > 0
-  } catch {
-    return false
-  }
-}
 
 function withoutUsersOff(search: Search, there: Map<number, Listed>): Search {
   const off = turnedOff(search)
@@ -207,15 +197,6 @@ export function changes<T extends Listed>(search: Search, items: T[], there = fi
       return item && on.has(i) === wanted && item.enabled !== wanted && (!wanted || off.has(i)) ? [item] : []
     })
   return { on: wrong(true), off: wrong(false) }
-}
-
-export function isHalfOff(instance: string, items: Listed[]): boolean {
-  try {
-    const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
-    return !!search && changes({ ...search, back: search.back ?? [] }, items).on.length > 0
-  } catch {
-    return false
-  }
 }
 
 export const missing = (search: Search, items: Listed[], there = find(search, items)): Mod[] => started(search).flatMap((i) => (there.has(i) ? [] : (search.mods[i] ?? [])))

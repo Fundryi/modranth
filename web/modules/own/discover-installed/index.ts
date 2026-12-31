@@ -2,6 +2,7 @@ import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/ap
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import type { Item } from '../../shared/content.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { loadNeeds, type Needs } from '../../shared/needs.ts'
 import { projectTitle } from '../../shared/project-title.ts'
 import { button, useStyles } from '../../shared/window.ts'
@@ -54,7 +55,7 @@ const content: StrategyHooks = {
     const gone = new Set<string>()
     const asked = new Set<string>()
     const working = new Set<string>()
-    const failed = new Set<string>()
+    const failed = new Map<string, string>()
     const draws = new Set<() => void>()
 
     const instanceOf = (id: string) => {
@@ -115,6 +116,7 @@ const content: StrategyHooks = {
       failed.delete(id)
       draw()
       try {
+        if (isSearching(instance)) return void failed.set(id, words.searching)
         const now = (await read(instance))?.get(id)
         if (!now?.free) return
         const file = { instanceId: instance, projectPath: now.path }
@@ -128,7 +130,7 @@ const content: StrategyHooks = {
           gone.add(id)
         } else installed?.set(id, { ...now, path, enabled: act === 'on' })
       } catch (e) {
-        failed.add(id)
+        failed.set(id, strings.failed)
         const state = instanceOf(instance)
         if (!state || idle(state)) api.report(`project not ${act === 'remove' ? 'removed' : `turned ${act}`} (${message(e)})`)
       } finally {
@@ -178,7 +180,7 @@ const content: StrategyHooks = {
           const removed = gone.has(id)
           const on = !!installed?.get(id)?.enabled
           const why = sure && needed ? strings.needed({ count: needed }) : ''
-          const text = removed ? strings.removed : failed.has(id) ? strings.failed : why
+          const text = removed ? strings.removed : (failed.get(id) ?? why)
           if (note.textContent !== text) note.textContent = text
           note.hidden = !text
           note.classList.toggle('warn', !removed)

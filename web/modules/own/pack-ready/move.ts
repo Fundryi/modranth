@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
 import { loaderName } from '../../shared/content.ts'
-import { hasModsOff } from '../../shared/crash-search.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
 import { strings } from './strings.ts'
@@ -221,7 +221,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const source = all.find(({ id }) => id === saved.source)
         if (!source) throw new Stop(strings.whyGone({ name: saved.sourceName }), false)
         if (source.install_stage !== 'installed' || addingNow(saved.source)) throw new Stop(strings.whyInstalling({ name: source.name }))
-        if (hasModsOff(saved.source)) throw new Stop(strings.whySearching({ name: source.name }))
+        if (isSearching(saved.source)) throw new Stop(strings.whySearching({ name: source.name }))
         const names = all.map(({ name }) => name)
         saved.name = freeName(copyName(source.name, saved.from, saved.target), names)
         saved.working = freeName(strings.unfinishedName({ name: saved.name }), names)
@@ -361,7 +361,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
           }
           await addingNow(saved.id)?.done
         }
-        if (hasModsOff(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
+        if (isSearching(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
         const result = await moveMods(await setVersion())
         await finish()
         forget(saved)

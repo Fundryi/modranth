@@ -7,4 +7,5 @@ export const words = defineTexts('common', {
   disabled: 'Disabled',
   turnOff: 'Turn off',
   turnOn: 'Turn on',
+  searching: '“Find a crash” is still searching in this instance. End it first.',
 })

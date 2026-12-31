@@ -69,5 +69,4 @@ export const strings = defineTexts('make-faster', {
   locked: 'This instance is locked. Nothing can be changed.',
   installing: 'This instance is still being installed. Come back when it is done.',
   playing: 'The game is running. Close it first.',
-  searching: 'The search for a crash is still open in this instance. Finish it first.',
 })

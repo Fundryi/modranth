@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -112,7 +113,8 @@ const content: StrategyHooks = {
     }
     const inTheWay = (manager: Manager): string | null => {
       if (api.componentProvide<{ playing?: { value?: unknown } }>('modrinth:InstancePageContext')?.playing?.value) return strings.playing
-      return manager.busy?.value ? strings.busy : null
+      if (manager.busy?.value) return strings.busy
+      return isSearching(manager.persistKey) ? words.searching : null
     }
     const installed = (manager: Manager): Map<string, Item[]> => {
       const found = new Map<string, Item[]>()

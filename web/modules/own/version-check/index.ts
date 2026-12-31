@@ -2,6 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item, type Target } from '../../shared/content.ts'
+import { isSearching } from '../../shared/crash-search.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { markedLine } from '../../shared/places.ts'
 import { useStyles } from '../../shared/window.ts'
@@ -29,12 +30,13 @@ const content: StrategyHooks = {
     const turnsOn = new Set<string>()
     const waiting = new Map<string, Map<string, string>>()
     let windowOpen = false
+    let searching = false
     let seen: Item[] | null = null
     let finished: Item[] | null = null
     let updateRows: UpdateRow[] = []
     let disabled: string[] = []
 
-    const canTurnOn = (item: Item) => !item.enabled && !item.synced_pack
+    const canTurnOn = (item: Item) => !searching && !item.enabled && !item.synced_pack
 
     let current: ContentManager | null = null
     let release = () => {}
@@ -122,12 +124,13 @@ const content: StrategyHooks = {
       for (const item of updated) if (item.project) chosen.delete(item.project.id)
       if (!chosen.size) waiting.delete(manager.persistKey)
       const off = updated.filter(canTurnOn)
-      if (off.length) manager.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
+      if (off.length && !isSearching(manager.persistKey)) manager.setEnabled(off, true).catch((e: unknown) => api.report(`updated projects not turned on (${message(e)})`))
     }
     api.onDomChange(() => {
       updateRows = readUpdateRows()
-      disabled = updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
       const open = updateRows.length > 0
+      if (open && !windowOpen) searching = isSearching(page.manager()?.persistKey ?? '')
+      disabled = updateRows.flatMap(({ item }) => (canTurnOn(item) ? [item.id] : []))
       if (open && !windowOpen && api.remembered('turnOn')) for (const id of disabled) turnsOn.add(id)
       if (!open && windowOpen) turnsOn.clear()
       windowOpen = open
