@@ -80,10 +80,12 @@ const content: StrategyHooks = {
     let stateOf: StateOf = () => null
     let page: Element | null = null
     let restore = () => {}
-    let read: Hit[] | null = null
-    let known = new Map<string, Hit>()
+    let spots: Spot[] | null = null
     let ended = false
     let browsing = false
+    const cards = new MutationObserver(() => {
+      spots = null
+    })
 
     const readTarget = (): string | null => {
       const { path, query } = api.route()
@@ -266,14 +268,12 @@ const content: StrategyHooks = {
 
     const places = (): Spot[] => {
       if (!browse || !page || !target || !KINDS.includes(browse.projectType.value) || !isFree(instanceOf(target))) return []
-      const { value: hits } = browse.view.hits
-      if (hits !== read) {
-        read = hits
-        known = new Map(hits.map((hit) => [hit.project_id, hit]))
-      }
+      if (cards.takeRecords().length) spots = null
+      if (spots) return spots
+      const known = new Map(browse.view.hits.value.map((hit) => [hit.project_id, hit]))
       const basket = baskets.get(target)
       let gone = false
-      const spots = [...page.querySelectorAll('.project-card-container')].flatMap((card): Spot[] => {
+      spots = [...page.querySelectorAll('.project-card-container')].flatMap((card): Spot[] => {
         const id = card.parentElement?.querySelector(':scope>a[href*="/project/"]')?.getAttribute('href')?.match(/\/project\/([^/?#]+)/)?.[1]
         const hit = id ? known.get(id) : undefined
         const parent = card.querySelector('.project-card__icon')?.parentElement
@@ -288,7 +288,7 @@ const content: StrategyHooks = {
       return spots
     }
 
-    const attach = (next: Browse) => {
+    const attach = (next: Browse, list: Element) => {
       const { install: capability } = next
       const { state } = capability
       const extended: StateOf = (hit) => {
@@ -298,27 +298,27 @@ const content: StrategyHooks = {
       browse = next
       stateOf = state
       capability.state = extended
+      cards.observe(list, { childList: true, subtree: true, characterData: true })
       report.attached = true
       restore = () => {
         restore = () => {}
         if (capability.state === extended) capability.state = state
         next.view.hits.dep?.trigger?.()
         browse = null
-        read = null
-        known = new Map()
+        cards.disconnect()
+        spots = null
         report.attached = false
       }
     }
     const look = () => {
-      const wanted = target && browsing
-      if (page?.isConnected || (!page && !wanted)) return
-      const found = wanted ? document.querySelector(RESULTS) : null
-      if (!found && !page) return
+      if (page?.isConnected) return
+      const found = target && browsing ? document.querySelector(RESULTS) : null
+      if (found === page) return
       restore()
       page = found
-      if (!found) return
+      if (!page) return
       const now = api.componentProvide<Browse>('modrinth:browseManagerContext')
-      if (usable(now)) attach(now)
+      if (usable(now)) attach(now, page)
       else api.report('the projects in Discover cannot be selected')
     }
 
