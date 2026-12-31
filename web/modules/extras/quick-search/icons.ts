@@ -1,3 +1,4 @@
+import type { Shape } from '../../../loader/src/ui/dom.ts'
 import { drawing } from '../../../loader/src/ui/dom.ts'
 
 const PATHS = {
@@ -11,5 +12,5 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
-export const icon = (name: IconName, classes: string): SVGSVGElement =>
-  drawing(document, { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: classes }, PATHS[name].map((d) => ['path', { d }]))
+export const icon = (drawn: IconName | Shape[], classes: string): SVGSVGElement =>
+  drawing(document, { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: classes }, typeof drawn === 'string' ? PATHS[drawn].map((d) => ['path', { d }]) : drawn)

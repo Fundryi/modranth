@@ -2,10 +2,9 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { RequestError } from '../../../loader/src/public-api.ts'
 import { language } from '../../../loader/src/texts.ts'
-import { drawing } from '../../../loader/src/ui/dom.ts'
 import { onCdn } from '../../shared/cdn.ts'
 import { openBrowse } from './browse.ts'
-import type { Link, Place } from './here.ts'
+import type { Link, Place, RemoteLink } from './here.ts'
 import { placeOf, placesHere, placeSoon, readLink } from './here.ts'
 import type { IconName } from './icons.ts'
 import { icon } from './icons.ts'
@@ -19,7 +18,6 @@ const DEBOUNCE_MS = 250
 const MIN_LENGTH = 2
 const MAX_PROJECTS = 6
 const MAX_FILTERS = 4
-const LINES = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'size-5' }
 
 interface Hit {
   project_id: string
@@ -73,15 +71,18 @@ function pictureOf(url: string | null | undefined): HTMLElement {
   return image
 }
 
+const lead = (name: IconName) => el('span', 'modranth-quick-search-lead', {}, [icon(name, 'size-5 shrink-0 text-secondary')])
+
 const twoLines = (title: string, kind: string) => el('span', 'flex min-w-0 flex-1 flex-col', {}, [el('span', 'truncate font-semibold text-contrast', {}, [title]), el('span', 'truncate text-sm text-secondary', {}, [kind])])
 
-export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => void, { app, loadTags, blur, close, onResults }: PaletteContext): { input: HTMLInputElement; stop(): void } {
+export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, onResults }: PaletteContext): { input: HTMLInputElement; stop(): void } {
   let type: TypeId | null = null
   let chips: Chip[] = []
   let tags: Tags | null = null
   let hits: Hit[] = []
   let settled = true
   let failed = false
+  let link: Link | null = null
   let behind: Place | null = null
   let isLookingUp = false
   let opensWhenFound = false
@@ -182,11 +183,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     if (wanted.length < MIN_LENGTH) return []
     const filterRow = (key: string, name: IconName, label: string, kind: string, run: () => void): Row => ({
       key,
-      content: [
-        el('span', 'modranth-quick-search-lead', {}, [icon(name, 'size-5 shrink-0 text-secondary')]),
-        el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [label]),
-        el('span', 'shrink-0 text-sm text-secondary', {}, [kind]),
-      ],
+      content: [lead(name), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [label]), el('span', 'shrink-0 text-sm text-secondary', {}, [kind])],
       run() {
         input.value = ''
         run()
@@ -211,17 +208,13 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     return {
       key: `project:${hit.project_id}`,
       isProject: true,
-      content: [
-        pictureOf(onCdn(hit.icon_url) ? hit.icon_url : null),
-        twoLines(hit.title, typeName[kind as keyof typeof typeName] ?? ''),
-        ...downloads,
-      ],
+      content: [pictureOf(onCdn(hit.icon_url) ? hit.icon_url : null), twoLines(hit.title, typeName[kind as keyof typeof typeName] ?? ''), ...downloads],
       run: () => runProject(hit),
     }
   }
 
   function placeRow(place: Place): Row {
-    const picture = place.picture && 'shapes' in place.picture ? framed(drawing(document, LINES, place.picture.shapes)) : pictureOf(place.picture?.url)
+    const picture = place.picture && 'shapes' in place.picture ? framed(icon(place.picture.shapes, 'size-5')) : pictureOf(place.picture?.url)
     return {
       key: place.key,
       content: [picture, twoLines(place.title, place.kind)],
@@ -242,7 +235,7 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     return {
       key: `recent:${index}`,
       content: [
-        el('span', 'modranth-quick-search-lead', {}, [icon('recent', 'size-5 shrink-0 text-secondary')]),
+        lead('recent'),
         el('span', 'min-w-0 truncate font-semibold text-contrast', {}, [label]),
         ...(recent.text && names.length ? [el('span', 'modranth-quick-search-names truncate text-sm text-secondary', {}, [names.join(', ')])] : []),
       ],
@@ -274,15 +267,14 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
   }
 
   function drawRows() {
-    const link = readLink(text())
     const idle = !text() && !chips.length && !type
     const recents = idle ? readRecent(app) : []
     const searchRow: Row = {
       key: 'search',
-      content: [el('span', 'modranth-quick-search-lead', {}, [icon('search', 'size-5 shrink-0 text-secondary')]), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [searchLabel()])],
+      content: [lead('search'), el('span', 'min-w-0 flex-1 truncate font-semibold text-contrast', {}, [searchLabel()])],
       run: runBrowse,
     }
-    const here = type || chips.length || text().length < MIN_LENGTH ? [] : placesHere(app, text())
+    const here = link || type || chips.length || text().length < MIN_LENGTH ? [] : placesHere(app, text())
     rows = link ? (behind ? [placeRow(behind)] : []) : idle ? recents.map(recentRow) : [...filterRows(), ...here.map(placeRow), ...hits.map(projectRow), searchRow]
     if (!moved || !rows.some((r) => r.key === selected)) {
       moved = false
@@ -310,15 +302,14 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     paintSelection(false)
   }
 
-  async function follow(link: Link) {
+  async function follow(remote: RemoteLink) {
     const id = search
     try {
-      const place = await placeOf(app, link)
+      const place = await placeOf(app, remote)
       if (!alive || id !== search) return
       behind = place
       isLookingUp = false
-      trouble = place ? '' : strings.linkNotFound
-      if (place && opensWhenFound) return placeRow(place).run()
+      if (opensWhenFound) return placeRow(place).run()
     } catch (e) {
       if (!alive || id !== search) return
       const missing = e instanceof RequestError && e.status === 404
@@ -356,15 +347,15 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     search++
     moved = false
     failed = false
-    const link = readLink(text())
-    behind = link && placeSoon(link)
-    isLookingUp = !!behind
+    link = readLink(text())
+    behind = link && placeSoon(app, link)
+    const remote = link?.kind === 'project' || link?.kind === 'version' ? link : null
+    isLookingUp = !!remote
     opensWhenFound = false
-    trouble = ''
+    trouble = link && !behind ? strings.linkNotFound : ''
     settled = !!link || text().length < MIN_LENGTH
     if (settled) hits = []
-    if (link && !behind) void follow(link)
-    else if (link) timer = window.setTimeout(() => void follow(link), (event as InputEvent | undefined)?.inputType === 'insertFromPaste' ? 0 : DEBOUNCE_MS)
+    if (remote) timer = window.setTimeout(() => void follow(remote), (event as InputEvent | undefined)?.inputType === 'insertFromPaste' ? 0 : DEBOUNCE_MS)
     else if (!settled) timer = window.setTimeout(() => void load(), DEBOUNCE_MS)
     clearText.hidden = !input.value
     chipSlot.replaceChildren(
@@ -420,11 +411,6 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
     if (!panel.contains(event.target as Node)) close()
   })
   input.addEventListener('input', changed)
-  const stop = () => {
-    alive = false
-    window.clearTimeout(timer)
-  }
-  onUnmount(stop)
   changed()
   loadTags().then(
     (loaded) => {
@@ -436,5 +422,11 @@ export function renderPalette(root: HTMLElement, onUnmount: (fn: () => void) => 
       app.loadFailed('filters', e)
     },
   )
-  return { input, stop }
+  return {
+    input,
+    stop() {
+      alive = false
+      window.clearTimeout(timer)
+    },
+  }
 }

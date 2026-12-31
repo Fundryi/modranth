@@ -1,4 +1,4 @@
-import type { ReadyApi, RouteTarget } from '../../../loader/src/api.ts'
+import type { ReadyApi } from '../../../loader/src/api.ts'
 import type { Shape } from '../../../loader/src/ui/dom.ts'
 import { iconUrl, onCdn } from '../../shared/cdn.ts'
 import { loaderName } from '../../shared/content.ts'
@@ -37,6 +37,8 @@ export type Link =
   | { kind: 'user'; name: string; page: string }
   | { kind: 'version'; id: string }
   | { kind: 'project'; slug: string; type: string | null; page: string; version: string | null; query: Record<string, string[]> }
+
+export type RemoteLink = Extract<Link, { kind: 'version' | 'project' }>
 
 const INSTANCES = 3
 const PAGES = 2
@@ -163,20 +165,19 @@ export function readLink(text: string): Link | null {
 
 const kindOf = (type: string | null): string => (type && type in typeName ? strings.fromLinkAs({ type: typeName[type as keyof typeof typeName] }) : strings.fromLink)
 
-export function placeSoon(link: Link): Place | null {
-  const soon = (title: string, kind: string): Place => ({ key: 'link', title, kind, picture: null, open: () => {} })
-  if (link.kind === 'version') return soon(link.id, strings.versionFromLink)
-  if (link.kind !== 'project') return null
-  return link.version ? soon(`${link.slug} ${link.version}`, strings.versionFromLink) : soon(link.slug, kindOf(link.type))
-}
+const linkPlace = (title: string, kind: string, url: string | null | undefined, open: () => void): Place => ({ key: 'link', title, kind, picture: onCdn(url) ? { url } : null, open })
 
-export async function placeOf(app: ReadyApi, link: Link): Promise<Place | null> {
-  const place = (title: string, kind: string, url: string | null | undefined, target: RouteTarget): Place => ({ key: 'link', title, kind, picture: onCdn(url) ? { url } : null, open: () => app.push(target) })
+export function placeSoon(app: ReadyApi, link: Link): Place | null {
   if (link.kind === 'instance') {
     const instance = instancesOf(app).find(({ id }) => id === link.id)
     return instance ? instancePlace(app, instance) : null
   }
-  if (link.kind === 'user') return place(link.name, strings.userFromLink, null, { path: `/user/${encodeURIComponent(link.name)}${link.page}` })
+  if (link.kind === 'user') return linkPlace(link.name, strings.userFromLink, null, () => app.push({ path: `/user/${encodeURIComponent(link.name)}${link.page}` }))
+  if (link.kind === 'version') return linkPlace(link.id, strings.versionFromLink, null, () => {})
+  return linkPlace(link.version ? `${link.slug} ${link.version}` : link.slug, link.version ? strings.versionFromLink : kindOf(link.type), null, () => {})
+}
+
+export async function placeOf(app: ReadyApi, link: RemoteLink): Promise<Place> {
   const read = <T>(path: string) => app.publicApi.get<T>(path)
   const version =
     link.kind === 'version'
@@ -187,7 +188,7 @@ export async function placeOf(app: ReadyApi, link: Link): Promise<Place | null> 
   const project = await read<Project>(`/v3/project/${encodeURIComponent(version?.project_id ?? (link.kind === 'project' ? link.slug : ''))}`)
   if (!project.id || !project.name) throw new TypeError('project without id or name')
   const path = `/project/${encodeURIComponent(project.id)}`
-  if (version) return place(`${project.name} ${version.version_number}`, strings.versionFromLink, project.icon_url, { path: `${path}/version/${encodeURIComponent(version.id)}` })
+  if (version) return linkPlace(`${project.name} ${version.version_number}`, strings.versionFromLink, project.icon_url, () => app.push({ path: `${path}/version/${encodeURIComponent(version.id)}` }))
   const { type, page, query } = link as Extract<Link, { kind: 'project' }>
-  return place(project.name, kindOf(hitType({ project_type: type ?? '', all_project_types: project.project_types }, null)), project.icon_url, { path: page ? `${path}/${page}` : path, query })
+  return linkPlace(project.name, kindOf(hitType({ project_type: type ?? '', all_project_types: project.project_types }, null)), project.icon_url, () => app.push({ path: page ? `${path}/${page}` : path, query }))
 }

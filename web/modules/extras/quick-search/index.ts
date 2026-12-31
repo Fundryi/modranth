@@ -18,68 +18,55 @@ const palette: StrategyHooks = {
     let open = false
     let openedAt = ''
     let opener: Element | null = null
-    let input: HTMLInputElement | null = null
     let shown: HTMLElement | null = null
     let stop = () => {}
-    let leaving = false
     let stopLeaving = () => {}
-    let from = '0'
 
-    const island = api.island({
-      id: 'quick-search',
-      place: () => (open || leaving ? { parent: document.body } : null),
-      render(element, onUnmount) {
-        shown = element
-        element.style.setProperty('--modranth-quick-search-from', from)
-        ;({ input, stop } = renderPalette(element, onUnmount, {
-          app: api,
-          loadTags: () =>
-            (tags ??= loadTags(api.publicApi).catch((e: unknown) => {
-              tags = null
-              throw e
-            })),
-          blur: api.rootProvide<{ noblur?: { value?: boolean } }>('modrinth:modalBehavior')?.noblur?.value === false,
-          close,
-          onResults(count, error) {
-            facts.results = count
-            facts.lastError = error
-          },
-        }))
-      },
-    })
+    const remove = () => {
+      stop()
+      shown?.remove()
+      shown = null
+    }
 
     function close() {
-      if (!open) return
+      if (!open || !shown) return
       open = false
-      input = null
       stop()
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
       opener = null
-      if (!shown) return
-      leaving = true
-      stopLeaving = fadeAway(api, shown, parts(shown), () => {
-        leaving = false
-        shown = null
-        island.refresh()
-      })
+      stopLeaving = fadeAway(api, shown, parts(shown), remove)
     }
 
     function show() {
-      opener = document.activeElement
-      openedAt = api.route().path
-      open = true
-      from = leaving && shown ? getComputedStyle(parts(shown)[0]!).opacity : '0'
+      const from = shown ? getComputedStyle(parts(shown)[0]!).opacity : '0'
       stopLeaving()
-      leaving = false
-      island.refresh()
-      if (!input || !document.elementFromPoint(window.innerWidth / 2, 1)?.closest('.modranth-quick-search')) {
-        open = false
-        input = null
-        island.refresh()
-        return
-      }
+      remove()
+      const root = document.createElement('div')
+      root.setAttribute('data-modranth-island', 'quick-search')
+      root.style.setProperty('--modranth-quick-search-from', from)
+      const drawn = renderPalette(root, {
+        app: api,
+        loadTags: () =>
+          (tags ??= loadTags(api.publicApi).catch((e: unknown) => {
+            tags = null
+            throw e
+          })),
+        blur: api.rootProvide<{ noblur?: { value?: boolean } }>('modrinth:modalBehavior')?.noblur?.value === false,
+        close,
+        onResults(count, error) {
+          facts.results = count
+          facts.lastError = error
+        },
+      })
+      stop = drawn.stop
+      shown = root
+      document.body.append(root)
+      if (!root.contains(document.elementFromPoint(window.innerWidth / 2, 1))) return remove()
+      open = true
+      openedAt = api.route().path
+      opener = document.activeElement
       facts.opened++
-      input.focus()
+      drawn.input.focus()
     }
 
     const onEscape = (event: KeyboardEvent) => {
@@ -90,8 +77,10 @@ const palette: StrategyHooks = {
       close()
     }
     window.addEventListener('keydown', onEscape, true)
-    api.onDispose(() => window.removeEventListener('keydown', onEscape, true))
-
+    api.onDispose(() => {
+      window.removeEventListener('keydown', onEscape, true)
+      remove()
+    })
     api.shortcut({
       key: 'k',
       ctrlOrMeta: true,

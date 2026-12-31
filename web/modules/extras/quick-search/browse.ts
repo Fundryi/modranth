@@ -64,12 +64,12 @@ function openAgain(app: ReadyApi, target: string): void {
 export function openBrowse(app: ReadyApi, type: TypeId, query: Record<string, string[]>): void {
   const path = `/browse/${type}`
   const route = app.route()
+  if (!route.path.startsWith('/browse/')) return app.push({ path, query })
   const context = Object.fromEntries(CONTEXT_PARAMS.flatMap((name) => (route.query[name] === undefined ? [] : [[name, [route.query[name]].flat()]])))
   const params = new URLSearchParams()
   for (const [name, values] of Object.entries({ ...context, ...query })) for (const value of values) params.append(name, value)
-  const manager = route.path.startsWith('/browse/') ? app.componentProvide<BrowseManager>(MANAGER) : undefined
+  const manager = app.componentProvide<BrowseManager>(MANAGER)
   if (!usable(manager)) {
-    if (!route.path.startsWith('/browse/')) return app.push({ path, query })
     app.report('state of the open browse page not reachable')
     return openAgain(app, `${path}?${params}`)
   }
