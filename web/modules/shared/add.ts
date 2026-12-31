@@ -67,7 +67,7 @@ export function takePlace(instance: string, project: string): ((added?: string[]
   }
 }
 
-async function install(api: ReadyApi, instance: string, { project, type, version }: Job): Promise<string[]> {
+export async function install(api: ReadyApi, instance: string, { project, type, version }: Job): Promise<string[]> {
   const events = api.rootProvide<AppEvents>('modrinth:appEvents')
   if (typeof events?.on !== 'function') throw new Error('the events of the app are not reachable')
   let stop = () => {}

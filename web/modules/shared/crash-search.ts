@@ -53,6 +53,16 @@ export function asSearch(stored: Search | null): Search | null {
   return isOver ? { ...stored, back: stored.back ?? [] } : stored
 }
 
+export function isSearching(instance: string): boolean {
+  if (isSwitching(instance)) return true
+  try {
+    const search = asSearch(JSON.parse(localStorage.getItem(optionKey(FINDER, searchKey(instance))) ?? 'null') as Search | null)
+    return search !== null && !search.isDone
+  } catch {
+    return false
+  }
+}
+
 const fileOf = (item: Listed) => item.file_name.replace(/\.disabled$/i, '')
 const isMod = (item: Listed) => item.project_type === 'mod'
 const packOf = (items: Listed[]) => items.map(fileOf).sort().join('\n')
