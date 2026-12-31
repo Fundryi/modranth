@@ -3,7 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import type { Item } from '../../shared/content.ts'
 import { cannotStart, is32Bit, judge, memoryFor, type Range } from './advice.ts'
-import { askHook, inVariables, missingVariables, namesFor, type Answer, type Choice, type Variables } from './graphics.ts'
+import { askGraphics, inVariables, missingVariables, namesFor, type Cards, type State, type Variables } from './graphics.ts'
 import { strings } from './strings.ts'
 
 interface Memory {
@@ -44,7 +44,7 @@ interface Panel {
   isInstalling: boolean
   isWorking: boolean
   failed: 'memory' | 'install' | 'java' | 'graphics' | null
-  asked: string | null
+  isAsked: boolean
   stop: Array<() => void>
 }
 
@@ -53,7 +53,12 @@ interface KeptVariables {
   hadNone: boolean
 }
 
-type Kept = Record<string, Choice | KeptVariables>
+interface KeptValue {
+  before: string | null
+  after: string | null
+}
+
+type Kept = Record<string, KeptValue | KeptVariables>
 
 const EDIT = 'plugin:instance|instance_edit'
 const ITEMS = 'plugin:instance|instance_get_content_items'
@@ -88,7 +93,10 @@ const settings: StrategyHooks = {
   ready(api) {
     const { os } = api.facts
     let panel: Panel | null = null
-    const answers = new Map<string, Answer | null>()
+    let isLearning = false
+    let early: string | undefined
+    let cards: Cards | null | undefined = os === 'macos' ? null : undefined
+    const states = new Map<string, State>()
 
     const instanceOf = (open: Panel) => api.contentQuery<Instance>(['instances', 'summary', open.id]) ?? open.settings.instance.value
     const isPlaying = (open: Panel) => !!(open.page?.playing?.value || open.page?.loading?.value)
@@ -106,7 +114,7 @@ const settings: StrategyHooks = {
       const settings = api.componentProvide<Panel['settings']>('modrinth:instanceSettings')
       const id = settings?.instance.value.id
       if (!settings || !id) return null
-      const open: Panel = { box, settings, id, page: api.componentProvide<InstancePage>('modrinth:InstancePageContext'), mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, asked: null, stop: [] }
+      const open: Panel = { box, settings, id, page: api.componentProvide<InstancePage>('modrinth:InstancePageContext'), mods: null, isMemoryShown: false, memory: null, java: null, isInstalling: false, isWorking: false, failed: null, isAsked: false, stop: [] }
       panel = open
       open.stop.push(api.onQueryChange(['instances', 'summary', id], draw))
       countMods(api, settings.instance.value)
@@ -225,43 +233,62 @@ const settings: StrategyHooks = {
       })
 
     const variablesNow = (open: Panel): Variables => instanceOf(open).custom_env_vars ?? api.appSetting('custom_env_vars') ?? []
-    const programOf = (open: Panel): string | undefined => {
-      const path = instanceOf(open).java_path || neededJava(open).own?.path
-      return path && readJava(path)?.path
+    const programOf = (instance: Instance, own?: string): string | undefined => (os === 'windows' ? instance.java_path || own : undefined)
+    const learnGraphics = async (program?: string) => {
+      try {
+        const answer = await askGraphics(api, { program })
+        cards = answer.cards
+        if (program && answer.state) states.set(program, answer.state)
+      } catch (e) {
+        cards = null
+        api.report(`graphics cards not read (${message(e)})`)
+      }
+      report.graphics = cards?.way ?? 'one card'
+      draw()
+    }
+    const learnEarly = () => {
+      if (cards !== undefined || isLearning || !api.route().path.startsWith('/instance/')) return
+      const settings = document.querySelector('[data-modal-root]')
+      const tab = settings && api.t('instance.settings.tabs.java.label')
+      if (!settings || ![...settings.querySelectorAll('button')].some((button) => button.textContent?.trim() === tab)) return
+      const instance = api.componentProvide<Panel['settings']>('modrinth:instanceSettings')?.instance.value
+      isLearning = true
+      early = instance && programOf(instance)
+      void learnGraphics(early)
     }
     const graphicsRow = (open: Panel) => {
-      const program = os === 'linux' ? '' : programOf(open)
-      if (os === 'macos' || program === undefined) return null
-      if (open.asked !== program) {
-        open.asked = program
-        void askHook(window, program).then((answer) => {
-          answers.set(program, answer)
-          report.graphics = answer?.cards?.way ?? 'one card'
-          if (panel === open) draw()
-        })
+      if (!cards) return null
+      const program = programOf(instanceOf(open), neededJava(open).own?.path)
+      if (cards.way !== 'windows') {
+        const now = inVariables(variablesNow(open), cards.way)
+        return now === 'own' ? null : { cards, program: '', state: null, isOn: now === 'on', isKnown: true }
       }
-      const answer = answers.get(program)
-      if (!answer?.cards) return null
-      const { cards, choice } = answer
-      const state = cards.way !== 'windows' ? inVariables(variablesNow(open), cards.way) : choice === 'other' ? 'own' : choice === '2' ? 'on' : 'off'
-      return state === 'own' ? null : { cards, choice, program, isOn: state === 'on' }
+      if (!program) return null
+      if (!open.isAsked) {
+        open.isAsked = true
+        if (early !== program) void learnGraphics(program)
+        early = undefined
+      }
+      const state = states.get(program)
+      return state?.choice === 'own' ? null : { cards, program, state, isOn: state?.choice === '2', isKnown: !!state }
     }
-    const setGraphics = (open: Panel, { cards: { way }, choice, program, isOn }: NonNullable<ReturnType<typeof graphicsRow>>) =>
+    const setGraphics = (open: Panel, { cards: { way }, program, state, isOn }: NonNullable<ReturnType<typeof graphicsRow>>) =>
       change(open, 'graphics', async () => {
-        const all = api.stored<Kept>(KEPT) ?? {}
-        const key = way === 'windows' ? program.toLowerCase() : open.id
-        const kept = all[key]
-        const save = (value?: Choice | KeptVariables) => {
+        const key = state ? state.program.toLowerCase() : open.id
+        const kept = api.stored<Kept>(KEPT)?.[key]
+        const save = (value?: KeptValue | KeptVariables) => {
           const { [key]: _, ...rest } = api.stored<Kept>(KEPT) ?? {}
           const next = value ? { ...rest, [key]: value } : rest
           api.store(KEPT, Object.keys(next).length ? next : null)
         }
         if (way === 'windows') {
-          const wanted: Choice = isOn ? (typeof kept === 'string' ? kept : 'none') : '2'
-          const answer = await askHook(window, program, wanted)
-          if (answer) answers.set(program, answer)
-          if (answer?.choice !== wanted) throw new Error('Windows kept the old choice')
-          save(isOn || choice === 'none' ? undefined : choice)
+          if (!state) return
+          const wish = isOn ? { choose: 'back', ...(kept && 'after' in kept ? kept : {}) } : { choose: 'strong' }
+          const told = await askGraphics(api, { program, ...wish }).catch(() => null)
+          const now = (told ?? (await askGraphics(api, { program }))).state
+          if (now) states.set(program, now)
+          if (!now || (now.choice === '2') === isOn) throw new Error('Windows kept the old choice')
+          save(isOn ? undefined : { before: told?.state ? told.state.before : state.value, after: now.value })
           return
         }
         const now = variablesNow(open)
@@ -272,7 +299,7 @@ const settings: StrategyHooks = {
           save({ names: added.map(([name]) => name), hadNone })
           return
         }
-        const { names, hadNone } = kept && typeof kept !== 'string' && kept.names.length ? kept : { names: namesFor(way), hadNone: false }
+        const { names, hadNone } = kept && 'names' in kept && kept.names.length ? kept : { names: namesFor(way), hadNone: false }
         const left = now.filter(([name]) => !names.includes(name))
         const isDefault = hadNone && JSON.stringify(left) === JSON.stringify(api.appSetting('custom_env_vars') ?? [])
         await edit(open.id, { custom_env_vars: isDefault ? null : left })
@@ -389,12 +416,13 @@ const settings: StrategyHooks = {
     const graphicsKey = () => {
       const open = current()
       const row = open && graphicsRow(open)
-      return JSON.stringify(open && row && [row.cards, row.isOn, row.choice, open.failed === 'graphics', isPlaying(open)])
+      return JSON.stringify(open && row && [row.cards, row.isOn, row.isKnown, row.state?.choice, open.failed === 'graphics', isPlaying(open)])
     }
     const graphics = api.island({
       id: 'java-help-graphics',
       tag: 'section',
       place() {
+        learnEarly()
         const open = current()
         const at = open && page(open)
         const section = open?.box.closest('section')
@@ -410,13 +438,13 @@ const settings: StrategyHooks = {
         const isWindows = way === 'windows'
         const card = isWindows ? strong : strings.vendorCard({ vendor: strong })
         const other = isWindows ? weak : strings.vendorGraphics({ vendor: weak })
-        const runs = row.isOn ? strings.runsOn({ card, other }) : isWindows && row.choice !== '1' ? strings.windowsChooses({ strong, weak }) : strings.runsOn({ card: other, other: card })
+        const runs = row.isOn ? strings.runsOn({ card, other }) : isWindows && row.state?.choice !== '1' ? strings.windowsChooses({ strong, weak }) : strings.runsOn({ card: other, other: card })
         const toggle = el(document, 'button', { class: 'modranth-java-help-switch', attrs: { type: 'button', role: 'switch', 'aria-checked': String(row.isOn), 'aria-labelledby': 'modranth-java-help-graphics', 'aria-describedby': 'modranth-java-help-graphics-text' }, onClick: () => void setGraphics(open, row) }, [el(document, 'span')])
         if (isPlaying(open)) {
           toggle.setAttribute('aria-disabled', 'true')
           api.tooltip(toggle, strings.playing, onUnmount)
         }
-        element.className = 'modranth-java-help-graphics'
+        element.className = `modranth-java-help-graphics${row.isKnown ? '' : ' waiting'}`
         element.append(
           el(document, 'div', {}, [
             el(document, 'h2', { text: strings.graphics, attrs: { id: 'modranth-java-help-graphics' } }),
