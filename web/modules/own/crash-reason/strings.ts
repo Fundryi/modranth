@@ -26,5 +26,8 @@ export const strings = defineTexts('crash-reason', {
   turnedOff: '{mod} is turned off.',
   turnedOn: '{mod} is turned on.',
   startAgain: 'Start the game again to see if that was it.',
+  backUp: 'Back up your worlds',
+  beforeTurnOff: '{backUp} before you turn a mod off. A world opened without it loses the blocks and items of that mod for good.',
+  beforeWorlds: '{backUp} before you open them. Without this mod they lose its blocks and items for good.',
   failed: 'That did not work. Try it in the list of your mods.',
 })

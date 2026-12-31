@@ -1,4 +1,5 @@
 import type { Item } from '../../shared/content.ts'
+import { surelyFits, type Asked } from './versions.ts'
 
 interface Named {
   name: string
@@ -30,6 +31,7 @@ export interface Cause {
 
 export interface Found {
   at: number
+  began?: string
   ended: boolean
   report: boolean
   crashed: boolean
@@ -45,21 +47,24 @@ export interface Change {
 
 export type Act = Change | { do: 'versions'; item: Item; mod: string } | { do: 'find'; mod: string } | { do: 'java' } | { do: 'installation' }
 
-export interface Rights {
+export interface Known {
+  minecraft: string
   toggle(item: Item): boolean
   changeVersion(item: Item): boolean
+  next(item: Item): string | undefined
 }
 
 export type Part = string | { name: string }
 
 const MOST = 3
+const MORE = /And \d+ more like this\./
 const NEEDS = ['missing-mod', 'missing-or-wrong-mod', 'wrong-mod-version']
 const PICK_ONE = ['mods-conflict', 'duplicate-mod', 'mods-in-a-circle']
 const JAVA = ['wrong-java', 'java-too-new', 'wrong-java-options', 'out-of-memory', 'too-much-memory', 'computer-out-of-memory', 'out-of-code-memory']
 const INSTALLATION = ['wrong-loader-version', 'broken-game-file']
 const NOT_THE_MOD = ['broken-config']
 const IS_A_MOD = ['mod-crashed', 'mods-do-not-fit', 'mixin-failed', 'broke-here', 'mods-conflict', 'ticking-block', 'ticking-entity']
-const NEEDS_A_WORD = ['broken-mod-file', 'locked-mod-file', 'wrong-minecraft', 'wrong-loader-mod']
+const NEEDS_A_WORD = ['ticking-block', 'ticking-entity', 'broken-mod-file', 'locked-mod-file', 'wrong-minecraft', 'wrong-loader-mod']
 const FOR_AN_AI = /read_log|by halving|Change nothing/
 const BROKE_OUTSIDE_JAVA = /0xc|signal: (?:6|11)\b/
 const VERSION = /(?<![\w.])\d+(?:\.\d+)+(?:[\w.+-]*\w)?/g
@@ -77,33 +82,39 @@ const fileOf = (path: string) => (path.split(/[\\/]/).at(-1) ?? path).replace(/\
 const letters = (name: string) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
 export const nameOf = (item: Item): string => item.project?.title ?? fileOf(item.file_name)
 
-const named = (items: Item[], { name, file }: Named) => items.find((item) => file && fileOf(item.file_path ?? item.file_name) === fileOf(file)) ?? items.find((item) => nameOf(item) === name)
+const named = (items: Item[], { name, file }: Named) => {
+  const mods = items.filter((item) => item.project_type === 'mod')
+  return mods.find((item) => file && fileOf(item.file_path ?? item.file_name) === fileOf(file)) ?? mods.find((item) => nameOf(item) === name)
+}
 
 const needed = (items: Item[], { name, title }: Need) => {
   const wanted = [name, title].flatMap((one) => (one ? [letters(one)] : []))
   return items.find(({ project_type: type, project }) => type === 'mod' && [project?.slug, project?.title].some((one) => one && wanted.includes(letters(one))))
 }
 
-function isOlder(version: string, wanted: string): boolean {
-  const [a, b] = [version, wanted].map((text) => (/\d+(?:\.\d+)*/.exec(text)?.[0] ?? '').split('.').map(Number))
-  for (let i = 0; a && b && i < b.length; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0)
-  return false
+function askedFor({ what }: Cause, { name, title }: Need): Asked[] {
+  if (MORE.test(what)) return []
+  const mod = `"${title ?? name}"`
+  const all = what.split(/(?<=\.) (?=")/).filter((sentence) => sentence.includes(mod) && !sentence.startsWith(mod))
+  const asked = all.map((sentence) => /\((?:version )?(.+)\), but (\S+) is installed\.$/.exec(sentence.slice(sentence.indexOf(mod) + mod.length)))
+  return asked.every((one) => one) ? asked.flatMap((one) => (one ? [{ wanted: one[1] ?? '', found: one[2] ?? '' }] : [])) : []
 }
 
-export function actsFor(cause: Cause, items: Item[], can: Rights): { acts: Act[]; isPick: boolean; saysAll: boolean } {
-  const { id, mods = [], needs = [], what } = cause
+export const updatesOf = ({ causes: [cause] }: Found, items: Item[]): Item[] => (cause && NEEDS.includes(cause.id) ? (cause.needs ?? []).flatMap((need) => needed(items, need) ?? []).filter((item) => item.has_update && item.update_version_id) : [])
+
+export function actsFor(cause: Cause, items: Item[], can: Known): { acts: Act[]; isPick: boolean; saysAll: boolean } {
+  const { id, mods = [], needs = [] } = cause
   if (JAVA.includes(id)) return { acts: [{ do: 'java' }], isPick: false, saysAll: false }
   if (INSTALLATION.includes(id)) return { acts: [{ do: 'installation' }], isPick: false, saysAll: false }
   const update = (item: Item): Act[] => (item.has_update && item.update_version_id && item.project && !item.locked && can.changeVersion(item) ? [{ do: 'update', item, mod: nameOf(item) }] : [])
   if (NEEDS.includes(id)) {
-    const has = needs.length === 1 ? / but (\S+) is installed/.exec(what)?.[1] : undefined
     const acts = needs.slice(0, MOST).flatMap((need): Act[] => {
       const item = needed(items, need)
       if (!item) return [{ do: 'find', mod: need.title ?? need.name }]
       const mod = nameOf(item)
       if (!item.enabled) return can.toggle(item) ? [{ do: 'turnOn', item, mod }] : []
-      const isTooNew = !!has && !!need.version && !isOlder(has, need.version)
-      const newer = isTooNew ? [] : update(item)
+      const next = can.next(item)
+      const newer = next && item.version && surelyFits(next, item.version.version_number, askedFor(cause, need), can.minecraft) ? update(item) : []
       return newer.length || !item.project ? newer : [{ do: 'versions', item, mod }]
     })
     return { acts, isPick: false, saysAll: acts.length > 0 }
@@ -116,6 +127,10 @@ export function actsFor(cause: Cause, items: Item[], can: Rights): { acts: Act[]
   const acts = blamed.flatMap((item) => [...(isPick ? [] : update(item)), ...turnOff(item)])
   return { acts, isPick, saysAll: acts.length > 0 && !NEEDS_A_WORD.includes(id) }
 }
+
+export const losesBlocks = ({ id }: Cause, acts: Act[]): boolean => id !== 'duplicate-mod' && acts.some((act) => act.do === 'turnOff')
+
+export const isSame = (one: Act, other: Act): boolean => one.do === other.do && 'item' in one && 'item' in other && one.item.id === other.item.id && one.item.version?.id === other.item.version?.id && one.item.update_version_id === other.item.update_version_id
 
 export function related({ causes }: Found, items: Item[]): Item[] {
   const [cause] = causes

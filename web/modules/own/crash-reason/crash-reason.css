@@ -1,6 +1,7 @@
 .modranth-crash-reason{outline:0}
 .modranth-crash-reason p{margin:0;overflow-wrap:anywhere}
 .modranth-crash-reason p+p{margin-top:.125rem}
+.modranth-crash-reason a{color:var(--color-contrast);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .modranth-crash-reason .modranth-button{flex:0 1 auto;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .modranth-crash-reason-head{flex-wrap:wrap;gap:.5rem .75rem}
 .modranth-crash-reason-head>.grow{flex:1 1 12rem}

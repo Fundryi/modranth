@@ -8,7 +8,8 @@
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:instance|instance_get_full_path"
+    "plugin:instance|instance_get_full_path",
+    "plugin:process|process_get_all"
   ],
   "programJobs": [
     "crash"
@@ -16,7 +17,7 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": false,
+      "usesIpc": true,
       "usesInternals": true,
       "stylesheet": "crash-reason.css",
       "anchors": [

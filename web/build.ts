@@ -65,6 +65,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:jre|jre_get_jre',
   'plugin:jre|jre_auto_install_java',
   'plugin:process|process_get_by_instance_id',
+  'plugin:process|process_get_all',
 ])
 const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'crash', 'mods', 'graphics', 'names']
 
