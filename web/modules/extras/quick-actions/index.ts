@@ -80,7 +80,7 @@ function ready(api: ReadyApi): void {
     kept = null
     const results = user && document.querySelector(RESULTS)
     if (!results) return []
-    changes.observe(results, { childList: true, subtree: true, characterData: true })
+    changes.observe(results, { childList: true, subtree: true, characterData: true, attributeFilter: ['href'] })
     const bodies = [...results.querySelectorAll('.project-card-container')]
     const found = bodies.flatMap((body) => {
       const card = body.parentElement
