@@ -60,7 +60,7 @@
     'keep-settings': 'Your settings are back.',
     'better-export': 'Without what only players need.',
     'crash-reason': 'The mod is updated.',
-    'make-faster': 'Added. One click undoes all of it.',
+    'make-faster': 'Added. One click takes the mods back.',
     'java-help': 'That fits.',
     'pack-order': 'Saved. Minecraft uses it from the next start.',
     'several-at-once': 'All installed.',
