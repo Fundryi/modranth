@@ -140,6 +140,7 @@ import makeFasterAbout from '../../modules/own/make-faster/about.json'
 import packContentCode from '../../modules/own/pack-content/index.ts'
 import packContentManifest from '../../modules/own/pack-content/manifest.json'
 import packContentAbout from '../../modules/own/pack-content/about.json'
+import packContentCss from '../../modules/own/pack-content/pack-content.css'
 import keepSettingsCode from '../../modules/own/keep-settings/index.ts'
 import keepSettingsManifest from '../../modules/own/keep-settings/manifest.json'
 import keepSettingsAbout from '../../modules/own/keep-settings/about.json'
@@ -245,7 +246,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: {} },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: {} },
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: {} },
-  { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: {} },
+  { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: { 'pack-content.css': packContentCss } },
   { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: {} },
   { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: {} },
   { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: {} },

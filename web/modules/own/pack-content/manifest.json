@@ -1,7 +1,7 @@
 {
   "id": "pack-content",
   "title": "What is in this modpack",
-  "description": "Shows the mods of a modpack before you install or update it.",
+  "description": "Shows the content of a modpack on its page, and what an update of it changes.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
@@ -12,10 +12,38 @@
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "pack-content.css",
       "anchors": [
         {
           "kind": "route",
-          "path": "/instance/:id"
+          "path": "/project/:id"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.project.tab.versions"
+        },
+        {
+          "kind": "text",
+          "value": "installed-version",
+          "chunk": "Index"
+        },
+        {
+          "kind": "text",
+          "value": "tab-color-delayed",
+          "chunk": "page-header-actions"
+        },
+        {
+          "kind": "text",
+          "value": "data-tab",
+          "chunk": "page-header-actions"
+        },
+        {
+          "kind": "i18n",
+          "id": "instances.updater-modal.header-modpack"
+        },
+        {
+          "kind": "text",
+          "value": "currentVersionId"
         }
       ]
     }

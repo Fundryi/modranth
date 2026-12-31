@@ -1,8 +1,8 @@
 {
   "short": "Modpack content",
-  "what": "Shows every mod of a modpack before you install it. Before an update you see what is new, what is gone and what changes. Files a pack brings without a Modrinth page are not in the list.",
-  "where": "On the page of a modpack, tab “Content”, and in the window for its update",
-  "network": "The list of the modpack and the names of its projects, from Modrinth, when you open it.",
+  "what": "Lists every mod, resource pack and shader of a modpack, before you install it. When you update or switch its version, you see what is new, what is gone and what changes. Files without a page on Modrinth are only counted.",
+  "where": "On the page of a modpack, tab “Content”, and in the window “Switch modpack version”",
+  "network": "The names, pictures and versions of the projects in the modpack, from Modrinth, when you open the tab or the window.",
   "login": false,
-  "words": "modpack pack mods list content inside contains update difference"
+  "words": "modpack pack mods list content inside contains update difference compare"
 }
