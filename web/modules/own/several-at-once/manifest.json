@@ -8,18 +8,25 @@
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:instance|instance_install_project_with_dependencies"
+    "plugin:instance|instance_install_project_with_dependencies",
+    "plugin:instance|instance_get_installed_project_ids",
+    "plugin:process|process_get_by_instance_id"
   ],
   "strategies": [
     {
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "several-at-once.css",
       "anchors": [
-        {
-          "kind": "route",
-          "path": "/instance/:id"
-        }
+        { "kind": "route", "path": "/browse/:projectType" },
+        { "kind": "ipc", "command": "plugin:instance|instance_install_project_with_dependencies", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_installed_project_ids", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:process|process_get_by_instance_id", "chunk": "queries" },
+        { "kind": "text", "value": "content_install_finished" },
+        { "kind": "text", "value": "search mt-2 [overflow-anchor:none]", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "project-card__icon", "chunk": "ProjectCardList" },
+        { "kind": "text", "value": "project-card-container", "chunk": "ProjectCardList" }
       ]
     }
   ]
