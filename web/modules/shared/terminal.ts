@@ -1,3 +1,5 @@
+import { findComponent } from './components.ts'
+
 export interface Line {
   text: string
   level: string | null
@@ -24,12 +26,6 @@ interface Terminal {
   onResize(fn: () => void): Disposable
 }
 
-interface Component {
-  props?: Record<string, unknown>
-  exposed?: { terminal?: { value?: Terminal | null } } | null
-  subTree?: unknown
-}
-
 export interface LogView {
   terminal: Terminal
   levels(): ReadonlySet<string>
@@ -50,24 +46,15 @@ export function shownBy(levels: ReadonlySet<string>, search: string): Shown | nu
   return ({ level, text }) => (all || levels.has(level ?? 'info')) && (!query || text.toLowerCase().includes(query))
 }
 
-function components(node: unknown, visit: (component: Component) => void): void {
-  if (typeof node !== 'object' || node === null) return
-  const { component, suspense, children } = node as { component?: Component | null; suspense?: { activeBranch?: unknown } | null; children?: unknown }
-  if (component) {
-    visit(component)
-    components(component.subTree, visit)
-  } else if (suspense) components(suspense.activeBranch, visit)
-  else if (Array.isArray(children)) for (const child of children) components(child, visit)
-}
-
 export function findLogView(): LogView | null {
   let terminal: Terminal | null | undefined
-  let filter: Component['props']
-  let input: Component['props']
-  components((document.querySelector('#app') as { _vnode?: unknown } | null)?._vnode, ({ props, exposed }) => {
-    if (exposed && 'terminal' in exposed && 'writeEmptyState' in exposed) terminal = exposed.terminal?.value
+  let filter: Record<string, unknown> | undefined
+  let input: Record<string, unknown> | undefined
+  findComponent(({ props, exposed }) => {
+    if (exposed && 'terminal' in exposed && 'writeEmptyState' in exposed) terminal = (exposed.terminal as { value?: Terminal | null } | undefined)?.value
     if (props && 'presentLevels' in props) filter = props
     if (props?.placeholder === 'Search logs' && 'modelValue' in props) input = props
+    return false
   })
   const usable = terminal && typeof terminal.registerDecoration === 'function' && typeof terminal.scrollToLine === 'function' && typeof terminal.onWriteParsed === 'function'
   if (!terminal || !usable || !(filter?.modelValue instanceof Set) || !input) return null
