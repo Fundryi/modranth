@@ -91,6 +91,7 @@ select.modranth-collection-field option,.modranth-compare-select option,.modrant
 .modranth-entry>.grow{flex:1;min-width:0}
 .modranth-entry-icon{flex:none;width:1.75rem;height:1.75rem;border-radius:.5rem;background:var(--color-button-bg);object-fit:cover}
 span.modranth-entry-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--color-secondary)}
+.modranth-log-mark{border-radius:.375rem}
 .modranth-tip{max-width:24rem;overflow-wrap:anywhere;line-height:1.4}
 .modranth-cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.modranth-window-back{animation:modranth-window-fade .2s ease-out}.modranth-window{animation:modranth-window-rise .2s ease-in-out}}

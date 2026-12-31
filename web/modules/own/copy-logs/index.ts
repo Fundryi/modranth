@@ -8,14 +8,14 @@ import { CHECK, CROSS } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
 import { tool } from '../../shared/places.ts'
 import { redact } from '../../shared/redact.ts'
+import { createMark, findLogView, plain, shownBy, type Line } from '../../shared/terminal.ts'
 import { unfolds } from '../../shared/unfold.ts'
 import { useStyles } from '../../shared/window.ts'
-import { newScan, plain, scanOn, shownBy, type Line } from './errors.ts'
+import { newScan, scanOn } from './errors.ts'
 import { listText, type Format, type Listed } from './list.ts'
 import { shownOfBuffer } from './live.ts'
 import { openMenu } from './menu.ts'
 import { strings } from './strings.ts'
-import { createMark, findLogView } from './terminal.ts'
 
 interface LogManager {
   logLines: { value: Line[] }

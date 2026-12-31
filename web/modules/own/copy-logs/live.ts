@@ -1,4 +1,4 @@
-import type { Line, Shown } from './errors.ts'
+import type { Line, Shown } from '../../shared/terminal.ts'
 
 const ENTRY = /^(\[[^\]]*\]) \[(.*?)\] \[(?:[^\]]*\/)?([A-Z]*)\]: /
 const NAMED = /[/[](FATAL|ERROR|WARN|INFO|DEBUG|TRACE)\]/

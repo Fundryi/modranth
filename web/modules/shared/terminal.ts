@@ -1,4 +1,9 @@
-import { plain, type Line } from './errors.ts'
+export interface Line {
+  text: string
+  level: string | null
+}
+
+export type Shown = (line: Line) => boolean
 
 interface Disposable {
   dispose(): void
@@ -32,6 +37,18 @@ export interface LogView {
 }
 
 const FOLLOWS_WITHIN = 2
+const COLOURS = /\x1b\[[\d;?]*[A-Za-z]/g
+
+const inOneRow = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+export const plain = (text: string): string => text.replace(COLOURS, '')
+
+export function shownBy(levels: ReadonlySet<string>, search: string): Shown | null {
+  const query = search.trim().toLowerCase()
+  const all = levels.has('all')
+  if (all && !query) return null
+  return ({ level, text }) => (all || levels.has(level ?? 'info')) && (!query || text.toLowerCase().includes(query))
+}
 
 function components(node: unknown, visit: (component: Component) => void): void {
   if (typeof node !== 'object' || node === null) return
@@ -107,8 +124,8 @@ export function createMark(terminal: Terminal) {
     show(row: number, line: Line): boolean {
       const { active } = terminal.buffer
       const y = rowOf(terminal, row)
-      const start = y === null ? '' : (active.getLine(y)?.translateToString(true).slice(0, 20).trimEnd() ?? '')
-      if (y === null || !start || !plain(line.text).startsWith(start)) return false
+      const start = y === null ? '' : inOneRow(active.getLine(y)?.translateToString(true).slice(0, 20) ?? '')
+      if (y === null || !start || !inOneRow(plain(line.text)).startsWith(start)) return false
       clear()
       marker = terminal.registerMarker(y - active.baseY - active.cursorY)
       draw()

@@ -1,9 +1,4 @@
-export interface Line {
-  text: string
-  level: string | null
-}
-
-export type Shown = (line: Line) => boolean
+import type { Line, Shown } from '../../shared/terminal.ts'
 
 export interface Scan {
   upto: number
@@ -15,18 +10,8 @@ export interface Scan {
 const STAMP = /^\[\d{2}:\d{2}:\d{2}\]/
 const STACK = /^(?:\[[^\]]*\][: ]*)*\s*(?:at [\w$./@<>-]+\(|\.{3} \d+ |Caused by: |Suppressed: )/
 const THROWN = /^(?:[\w$]+\.)+[\w$]*Exception$/
-const COLOURS = /\x1b\[[\d;?]*[A-Za-z]/g
-
-export const plain = (text: string): string => text.replace(COLOURS, '')
 
 export const newScan = (): Scan => ({ upto: 0, row: 0, inside: false, starts: [] })
-
-export function shownBy(levels: ReadonlySet<string>, search: string): Shown | null {
-  const query = search.trim().toLowerCase()
-  const all = levels.has('all')
-  if (all && !query) return null
-  return ({ level, text }) => (all || levels.has(level ?? 'info')) && (!query || text.toLowerCase().includes(query))
-}
 
 export function scanOn(scan: Scan, lines: readonly Line[], shown: Shown | null): void {
   for (; scan.upto < lines.length; scan.upto++) {
