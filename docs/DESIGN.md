@@ -59,7 +59,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 **Cache.** The check reads the app's script files, so its result is stored in `modranth:anchors` for this app version and this version of `modranth.js`. Later starts register only the first strategy not known to fail, and read the files again only for an anchor that is not stored yet, for example of a feature that was off.
 
-**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`). If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
+**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`), or hold one back with `beforeCommand` until it has read something, at most 1.5 seconds. If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
 
 **Notice.** A card appears only when something needs the user, for example "Remove ads is off for this app version."
 
@@ -105,7 +105,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `appCommands` | Every command to the app's Rust side the module may send, only of the kind `plugin:instance\|instance_...`. One more is allowed, `plugin:logs\|logs_get_live_log_buffer`: it returns the live log with the login data already replaced, so `copy-logs` never copies a live log from the page |
 | `strategies` | One or more ways to do the job, best first |
 
-A strategy has an `id`, its `anchors`, an optional `stylesheet`, and flags: `usesIpc` (it answers commands), `usesInternals` (it touches Vue objects; for the reader only) and `needsAppBeforeMount` (it must reach the Vue app before the first drawing). With `when` a strategy counts only while a toggle option has the given value; `hosting-promo` uses it. Each strategy must give the complete result alone. `ads` is the example with two.
+A strategy has an `id`, its `anchors`, an optional `stylesheet`, and flags: `usesIpc` (it answers or holds back commands), `usesInternals` (it touches Vue objects; for the reader only) and `needsAppBeforeMount` (it must reach the Vue app before the first drawing). With `when` a strategy counts only while a toggle option has the given value; `hosting-promo` uses it. Each strategy must give the complete result alone. `ads` is the example with two.
 
 ### Texts and picture
 
@@ -187,7 +187,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Hosting servers | Only how many there are: the app's list holds passwords |
 | Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts |
 | Links | `openExternal`, `https` only, in the system browser |
-| Storage | Own keys, through the API. `discover-memory` also reads the app's list of excluded filters, and never writes it |
+| Storage | Own keys, through the API. `keep-settings` has a database of its own in the page, `modranth-settings`, for the files it keeps, because they can be too large for the keys; it removes them with the instance and as soon as the user has decided. `discover-memory` also reads the app's list of excluded filters, and never writes it |
 
 When Modrinth answers "too many requests", all modules pause together for a minute, or for as long as Modrinth says, at most five minutes.
 

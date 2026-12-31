@@ -1,26 +1,95 @@
 {
   "id": "keep-settings",
   "title": "Keep your settings at a modpack update",
-  "description": "Keeps the settings files a modpack update replaces.",
+  "description": "Keeps the settings files a modpack update or repair replaces and gives them back.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
   ],
   "appCommands": [
+    "plugin:instance|instance_get",
+    "plugin:instance|instance_list",
+    "plugin:install|install_job_get",
     "plugin:files|file_list",
     "plugin:files|file_read",
-    "plugin:files|file_write"
+    "plugin:files|file_write",
+    "plugin:files|file_delete"
   ],
   "strategies": [
     {
       "id": "content",
-      "usesIpc": false,
+      "usesIpc": true,
       "usesInternals": true,
+      "stylesheet": "keep-settings.css",
       "anchors": [
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_update_managed_modrinth_version"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_repair_managed_modrinth"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_pack_to_existing_instance"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_job_retry"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_job_get"
+        },
+        {
+          "kind": "text",
+          "value": "extracting_overrides"
+        },
+        {
+          "kind": "text",
+          "value": "plugin:files|file_read",
+          "chunk": "files"
+        },
+        {
+          "kind": "text",
+          "value": "plugin:files|file_write",
+          "chunk": "files"
+        },
+        {
+          "kind": "text",
+          "value": "createOnly",
+          "chunk": "files"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
         }
       ]
     }

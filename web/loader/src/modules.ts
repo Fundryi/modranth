@@ -145,6 +145,7 @@ import packContentCss from '../../modules/own/pack-content/pack-content.css'
 import keepSettingsCode from '../../modules/own/keep-settings/index.ts'
 import keepSettingsManifest from '../../modules/own/keep-settings/manifest.json'
 import keepSettingsAbout from '../../modules/own/keep-settings/about.json'
+import keepSettingsCss from '../../modules/own/keep-settings/keep-settings.css'
 import findByModCode from '../../modules/own/find-by-mod/index.ts'
 import findByModManifest from '../../modules/own/find-by-mod/manifest.json'
 import findByModAbout from '../../modules/own/find-by-mod/about.json'
@@ -248,7 +249,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: {} },
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
   { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: { 'pack-content.css': packContentCss } },
-  { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: {} },
+  { about: keepSettingsAbout, manifest: keepSettingsManifest as ModuleManifest, code: keepSettingsCode, stylesheets: { 'keep-settings.css': keepSettingsCss } },
   { about: findByModAbout, manifest: findByModManifest as ModuleManifest, code: findByModCode, stylesheets: {} },
   { about: severalAtOnceAbout, manifest: severalAtOnceManifest as ModuleManifest, code: severalAtOnceCode, stylesheets: {} },
   { about: javaHelpAbout, manifest: javaHelpManifest as ModuleManifest, code: javaHelpCode, stylesheets: {} },

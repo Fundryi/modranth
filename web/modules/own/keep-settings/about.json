@@ -1,8 +1,8 @@
 {
   "short": "Keep your settings",
-  "what": "An update of a modpack puts its own settings files over yours. This keeps yours, shows you afterwards which ones were replaced, and you take back the ones you want.",
-  "where": "On the page of an instance after its modpack was updated",
-  "network": null,
+  "what": "An update or a repair of a modpack puts the pack's settings files over yours. This keeps yours, tells you afterwards how many were replaced, and you compare them and take back the ones you want. You can undo that. If the game has trouble with an old file, undo it.",
+  "where": "Above the mod list of an instance, after its modpack was updated or repaired",
+  "network": "When an update or a repair starts: the list of files inside the pack from cdn.modrinth.com, to tell your changes from the pack's own files",
   "login": false,
-  "words": "config settings update modpack lost overwrite keep restore"
+  "words": "config settings options update repair modpack lost overwrite keep restore compare"
 }
