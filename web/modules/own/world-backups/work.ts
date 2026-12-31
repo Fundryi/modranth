@@ -1,6 +1,6 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { whyNotNow } from '../../shared/gate.ts'
-import { askProgram, follow, newToken, type Told as AnyTold } from '../../shared/jobs.ts'
+import { askProgram, follow, newToken, NoProgram, type Told as AnyTold } from '../../shared/jobs.ts'
 import { shortDateOf, sizeOf, strings } from './strings.ts'
 
 export interface AppWorld {
@@ -42,6 +42,7 @@ export interface Restoring {
 const BACKUPS = 'backups'
 const LOOK_MS = 400
 const SILENT_LOOKS = 60
+const MOST_UNANSWERED = 3
 const LOOKS_FOR_SPACE = 30
 const LOCKED = /already locked/
 
@@ -88,14 +89,14 @@ export function createWork(api: ReadyApi) {
     fullPath,
     newToken,
     async restored({ instance, token }: Restoring, onChange: (told: Told) => void): Promise<Told | null> {
-      for (;;) {
+      for (let unanswered = 0; unanswered < MOST_UNANSWERED; ) {
         const told = await followJob(token, SILENT_LOOKS, onChange)
         if (told) return told
-        const ended = await askProgram<Told>(api, 'sweep', instance, { stopped: token }).catch(() => null)
-        if (ended?.busy) continue
-        api.jobs?.end(token)
-        return ended
+        const ended = await askProgram<Told>(api, 'sweep', instance, { stopped: token }).catch((e): Told | null => (e instanceof NoProgram ? null : { rest: false }))
+        if (!ended) unanswered++
+        else if (!ended.busy) return (await followJob(token, 1)) ?? ended
       }
+      return null
     },
     async ensureSpace(instanceId: string, world: string): Promise<void> {
       const token = newToken()
@@ -109,7 +110,7 @@ export function createWork(api: ReadyApi) {
     remove: (instanceId: string, file: string) => api.appCommand('plugin:files|file_delete', { instanceId, path: `${BACKUPS}/${file}`, recursive: false }),
     startRestore: ({ instance, token }: Restoring, file: string) => start('restore', instance, token, { file }),
     async giveName(instanceId: string, folder: string, name: string, at: number): Promise<string> {
-      const worlds = this.worlds(instanceId) ?? onlyWorlds(await api.appCommand<AppWorld[]>('plugin:worlds|get_instance_worlds', { instanceId }))
+      const worlds = onlyWorlds(await api.appCommand<AppWorld[]>('plugin:worlds|get_instance_worlds', { instanceId }))
       const taken = new Set(worlds.flatMap((world) => (world.path === folder ? [] : [world.name.toLowerCase()])))
       if (!taken.has(name.toLowerCase()) || (await whyNotNow(api, instanceId))) return name
       const wanted = strings.dated({ world: name, date: shortDateOf(at) })

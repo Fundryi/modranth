@@ -57,6 +57,7 @@ export const strings = defineTexts('world-backups', {
   unreadable: 'The world in this backup is damaged (level.dat). Nothing was changed.',
   unsafe: 'This backup holds something that does not belong in a world ({file}). Nothing was changed.',
   stopped: 'It stopped in the middle. No world was changed, try again.',
+  unclear: 'It could not be found out if the world is back. Look at your worlds before you try again.',
   failed: 'That did not work: {why}. No world was changed.',
 })
 

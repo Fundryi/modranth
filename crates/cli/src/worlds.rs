@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fs::{self, DirEntry, File, Metadata};
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
@@ -16,7 +16,6 @@ use crate::job::Progress;
 const BACKUPS: &str = "backups";
 const SAVES: &str = "saves";
 const LEVEL: &str = "level.dat";
-const ZIP: &str = ".zip";
 const SESSION_LOCK: &str = "session.lock";
 const UNFINISHED: &str = ".modranth-back-";
 const IN_USE: &str = "in-use";
@@ -128,12 +127,46 @@ pub fn space(instance: &Path, world: &str, progress: &Progress) -> Result<Value,
     Ok(json!({"free": free}))
 }
 
+pub struct Unfinished {
+    folder: PathBuf,
+    in_use: File,
+    mark: Option<PathBuf>,
+}
+
+impl Unfinished {
+    pub fn begin(instance: &Path, token: &str) -> io::Result<Self> {
+        let folder = instance.join(SAVES).join(format!("{UNFINISHED}{token}"));
+        fs::create_dir_all(&folder)?;
+        let in_use = File::create_new(folder.join(IN_USE))?;
+        in_use.lock()?;
+        Ok(Self {
+            folder,
+            in_use,
+            mark: None,
+        })
+    }
+
+    pub fn tidy_up(self) {
+        if self.mark.is_none_or(|mark| fs::remove_file(mark).is_ok()) {
+            drop(self.in_use);
+            remove_folder(&self.folder);
+        }
+    }
+}
+
+fn ours_in(place: &Path, folder: &Path) -> PathBuf {
+    place.join(folder.file_name().unwrap_or_default())
+}
+
 pub fn restore(
     instance: &Path,
     file: &str,
-    token: &str,
+    unfinished: &mut io::Result<Unfinished>,
     progress: &Progress,
 ) -> Result<Value, Trouble> {
+    let unfinished = unfinished
+        .as_mut()
+        .map_err(|error| Trouble::System(error.to_string()))?;
     progress.wait_longer(true);
     sweep(instance, None);
     let saves = instance.join(SAVES);
@@ -149,37 +182,25 @@ pub fn restore(
         .files
         .iter()
         .fold(0u64, |sum, packed| sum.saturating_add(packed.bytes));
-    let place = if saves.exists() { &saves } else { instance };
     ensure_space(
         bytes.saturating_add(found.files.len() as u64 * PER_FILE),
-        free_space(place)?,
+        free_space(&saves)?,
     )?;
     progress
         .all
         .store(bytes.saturating_mul(2), Ordering::Relaxed);
     check(&mut zip, &found, progress)?;
-    fs::create_dir_all(&saves)?;
-    let unfinished = saves.join(format!("{UNFINISHED}{token}"));
-    fs::create_dir(&unfinished)?;
-    let made = File::create_new(unfinished.join(IN_USE))
-        .and_then(|in_use| in_use.lock().map(|()| in_use))
-        .map_err(Trouble::from)
-        .and_then(|mut in_use| {
-            let world = unfinished.join(format!("{UNFINISHED}{token}"));
-            unpack(&mut zip, &found, &world, progress)?;
-            let wanted = found.folder.as_deref().unwrap_or_else(|| name_in(file));
-            let backed_up = backed_up(instance)?;
-            Ok(move_to_worlds(
-                &world,
-                &saves,
-                wanted,
-                &backed_up,
-                &mut in_use,
-            )?)
-        });
+    let world = ours_in(&unfinished.folder, &unfinished.folder);
+    let made = unpack(&mut zip, &found, &world, progress).and_then(|()| {
+        let wanted = found.folder.as_deref().unwrap_or_else(|| name_in(file));
+        let backed_up = backed_up(instance)?;
+        Ok(move_to_worlds(
+            &world, &saves, wanted, &backed_up, unfinished,
+        )?)
+    });
     if made.is_err() {
         progress.wait_longer(true);
-        remove_folder(&unfinished);
+        remove_folder(&world);
     }
     made.map(|world| told_of(&saves, &world))
 }
@@ -286,10 +307,10 @@ fn entries(folder: &Path) -> io::Result<Vec<DirEntry>> {
     }
 }
 
-pub fn list(instance: &Path, known: &[&str], progress: &Progress) -> Result<Value, Trouble> {
+pub fn list(instance: &Path, known: &HashSet<&str>, progress: &Progress) -> io::Result<Value> {
     let folders: Vec<String> = entries(&instance.join(SAVES))?
         .into_iter()
-        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()) || entry.path().is_dir())
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.starts_with(UNFINISHED))
         .collect();
@@ -299,33 +320,23 @@ pub fn list(instance: &Path, known: &[&str], progress: &Progress) -> Result<Valu
         let Ok(about) = entry.metadata() else {
             continue;
         };
-        if !about.is_file() || !file.to_ascii_lowercase().ends_with(ZIP) {
+        if !about.is_file() || !file.to_ascii_lowercase().ends_with(".zip") {
             continue;
         }
-        let changed = about.modified()?.duration_since(UNIX_EPOCH);
+        let changed = about.modified().ok();
+        let changed = changed.and_then(|at| at.duration_since(UNIX_EPOCH).ok());
         let (size, at) = (about.len(), changed.unwrap_or_default().as_millis());
         let mut told = json!({"file": file, "size": size, "at": at as u64});
-        let is_known = known.contains(&format!("{file}\n{size}\n{at}").as_str());
-        if !is_known && !is_certain(&file, &folders) && !is_far_away(&about) {
-            told["inside"] = json!(look_inside(&entry.path(), progress));
+        let is_known = known.contains(format!("{file}\n{size}\n{at}").as_str());
+        if !is_known
+            && !is_far_away(&about)
+            && let Some(inside) = look_inside(&entry.path(), progress)
+        {
+            told["inside"] = inside;
         }
         files.push(told);
     }
     Ok(json!({"files": files, "folders": folders}))
-}
-
-fn is_certain(file: &str, folders: &[String]) -> bool {
-    let world = name_in(file);
-    let is_numbered = |folder: &String| {
-        folder
-            .strip_prefix(world)
-            .is_some_and(|rest| rest.starts_with(" ("))
-    };
-    world.len() + ZIP.len() < file.len()
-        && !world.contains('_')
-        && !world.ends_with(')')
-        && folders.iter().any(|folder| folder == world)
-        && !folders.iter().any(is_numbered)
 }
 
 fn look_inside(backup: &Path, progress: &Progress) -> Option<Value> {
@@ -476,14 +487,14 @@ fn move_to_worlds(
     saves: &Path,
     wanted: &str,
     backed_up: &HashSet<String>,
-    in_use: &mut File,
+    unfinished: &mut Unfinished,
 ) -> io::Result<String> {
+    File::create_new(ours_in(world, &unfinished.folder))?.sync_all()?;
     let usable = wanted.replace(|letter| !is_usable(letter), "_");
     let wanted = usable
         .trim_start_matches(UNFINISHED)
         .trim_end_matches(['.', ' ']);
     let safe = format!("_{wanted}_");
-    let mark = mark_of(world)?;
     let wanted = match wanted {
         "" => "World",
         name if is_free_to_use(name) => name,
@@ -502,9 +513,12 @@ fn move_to_worlds(
         let is_taken = fs::symlink_metadata(&to).is_ok()
             || (count > first && backed_up.contains(&name.to_lowercase()));
         if !is_taken {
-            write_note(in_use, &format!("{mark}\n{name}"))?;
+            write_note(&mut unfinished.in_use, &name)?;
             match fs::rename(world, &to) {
-                Ok(()) => return Ok(name),
+                Ok(()) => {
+                    unfinished.mark = Some(ours_in(&to, &unfinished.folder));
+                    return Ok(name);
+                }
                 Err(_) if fs::symlink_metadata(&to).is_ok() => {}
                 Err(error) if tries == TRIES => return Err(error),
                 Err(_) => {
@@ -526,36 +540,26 @@ fn write_note(in_use: &mut File, note: &str) -> io::Result<()> {
     in_use.sync_all()
 }
 
-fn mark_of(folder: &Path) -> io::Result<String> {
-    let about = fs::metadata(folder)?;
-    let born = about.created().ok();
-    let born = born.and_then(|at| at.duration_since(UNIX_EPOCH).ok());
-    #[cfg(unix)]
-    let number = std::os::unix::fs::MetadataExt::ino(&about);
-    #[cfg(not(unix))]
-    let number = 0;
-    Ok(format!("{number}-{}", born.unwrap_or_default().as_nanos()))
-}
-
-pub fn ended(instance: &Path, token: &str) -> Value {
+pub fn ended(instance: &Path, question: &Path, token: &str) -> Value {
+    let is_gone = |error: &io::Error| error.kind() == io::ErrorKind::NotFound;
+    let busy = json!({"busy": true});
+    let is_claimed = fs::remove_file(question).map_or_else(|error| is_gone(&error), |()| true);
     let saves = instance.join(SAVES);
-    let name = format!("{UNFINISHED}{token}");
-    let folder = saves.join(&name);
-    let mut note = String::new();
-    if let Ok(mut file) = File::open(folder.join(IN_USE)) {
-        if file.try_lock().is_err() {
-            return json!({"busy": true});
-        }
-        let _ = file.read_to_string(&mut note);
-    }
-    let made = note.split_once('\n').filter(|(mark, world)| {
-        !folder.join(&name).exists()
-            && mark_of(&saves.join(world)).is_ok_and(|found| found == *mark)
-    });
-    let Some((_, world)) = made else {
-        return json!({"rest": folder.exists()});
+    let folder = saves.join(format!("{UNFINISHED}{token}"));
+    let mut in_use = match File::open(folder.join(IN_USE)) {
+        Ok(in_use) if in_use.try_lock().is_ok() => in_use,
+        Err(error) if is_claimed && is_gone(&error) => return json!({"rest": folder.exists()}),
+        _ => return busy,
     };
-    told_of(&saves, world)
+    let mut world = String::new();
+    if in_use.read_to_string(&mut world).is_err() {
+        return busy;
+    }
+    if ours_in(&saves.join(&world), &folder).is_file() {
+        return told_of(&saves, &world);
+    }
+    remove_folder(&ours_in(&folder, &folder));
+    json!({"rest": true})
 }
 
 fn told_of(saves: &Path, world: &str) -> Value {
@@ -575,10 +579,20 @@ pub fn sweep(instance: &Path, ended: Option<&str>) {
         let Some(token) = name.to_str().and_then(|name| name.strip_prefix(UNFINISHED)) else {
             continue;
         };
+        let folder = entry.path();
         let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
         let is_ended = ended == Some(token);
-        if is_folder && is_left_over(&entry.path(), is_ended).unwrap_or(false) {
-            remove_folder(&entry.path());
+        if !is_folder || !is_left_over(&folder, is_ended).unwrap_or(false) {
+            continue;
+        }
+        let world = match fs::read_to_string(folder.join(IN_USE)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(_) => continue,
+            Ok(world) => world,
+        };
+        let mark = ours_in(&instance.join(SAVES).join(world), &folder);
+        if !mark.is_file() || fs::remove_file(mark).is_ok() {
+            remove_folder(&folder);
         }
     }
 }
@@ -600,21 +614,17 @@ fn is_left_over(folder: &Path, is_ended: bool) -> io::Result<bool> {
     if note.as_ref().is_some_and(|note| note.try_lock().is_err()) {
         return Ok(false);
     }
-    if has_files || is_ended {
-        return Ok(true);
-    }
-    let names_a_world = match &note {
-        Some(note) => note.metadata()?.len() > 0,
-        None => false,
+    let kept_for = match &note {
+        Some(_) if has_files || is_ended => return Ok(true),
+        Some(note) if note.metadata()?.len() > 0 => KEPT_NOTE,
+        _ => BEGINNING,
     };
-    let kept_for = if names_a_world { KEPT_NOTE } else { BEGINNING };
     let changed = fs::metadata(folder)?.modified()?;
     Ok(changed.elapsed().is_ok_and(|age| age >= kept_for))
 }
 
 fn remove_folder(folder: &Path) {
     for _ in 0..TRIES {
-        let _ = fs::remove_file(folder.join(IN_USE));
         if fs::remove_dir_all(folder).is_ok() || fs::symlink_metadata(folder).is_err() {
             return;
         }

@@ -1687,6 +1687,7 @@
   "world-backups.staysAsItIs": "A backup comes back as a new world. {world} stays as it is.",
   "world-backups.stopped": "It stopped in the middle. No world was changed, try again.",
   "world-backups.title": "Backups of {world}",
+  "world-backups.unclear": "It could not be found out if the world is back. Look at your worlds before you try again.",
   "world-backups.unpacking": "Bringing it back, {percent}",
   "world-backups.unread": "The backups could not be read.",
   "world-backups.unreadable": "The world in this backup is damaged (level.dat). Nothing was changed.",

@@ -1,5 +1,6 @@
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -74,12 +75,19 @@ fn run(file: &Path) -> Option<()> {
         return None;
     }
     let question = fs::read(file).ok()?;
-    let _ = fs::remove_file(file);
     let question: Value = serde_json::from_slice(&question).unwrap_or_default();
     let instance = PathBuf::from(question["instance"].as_str().unwrap_or_default());
     let job = question["do"].as_str().unwrap_or_default().to_owned();
     let stopped = question["stopped"].as_str().map(str::to_owned);
     let is_there = instance.is_absolute() && instance.is_dir();
+    let mut unfinished =
+        (job == RESTORE && is_there).then(|| worlds::Unfinished::begin(&instance, token));
+    let is_taken_back =
+        fs::remove_file(file).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
+    if is_taken_back {
+        unfinished?.ok()?.tidy_up();
+        return None;
+    }
     forget_old(place);
     let answer_file = file.with_extension(ANSWER_ENDING);
     let progress = Progress::default();
@@ -90,7 +98,7 @@ fn run(file: &Path) -> Option<()> {
             Some(graphics::answer(&question))
         } else {
             is_there
-                .then(|| work(question, &instance, token, &progress))
+                .then(|| work(question, &instance, place, unfinished.as_mut(), &progress))
                 .flatten()
         };
         is_over.store(true, Ordering::Release);
@@ -107,32 +115,41 @@ fn run(file: &Path) -> Option<()> {
             false
         }
     });
-    let ended = stopped
-        .as_deref()
-        .or((job == RESTORE).then_some(token))
-        .filter(|_| is_there && (is_told || !place.exists()));
-    if ended.is_some() {
-        worlds::sweep(&instance, ended);
+    if is_told || !place.exists() {
+        if let Some(Ok(unfinished)) = unfinished {
+            unfinished.tidy_up();
+        }
+        if stopped.is_some() && is_there {
+            worlds::sweep(&instance, stopped.as_deref());
+        }
     }
     is_told.then_some(())
 }
 
-fn work(mut question: Value, instance: &Path, token: &str, progress: &Progress) -> Option<Value> {
+fn work(
+    mut question: Value,
+    instance: &Path,
+    place: &Path,
+    unfinished: Option<&mut io::Result<worlds::Unfinished>>,
+    progress: &Progress,
+) -> Option<Value> {
     let word = |name: &str| question[name].as_str();
     let told = |answer: Result<Value, worlds::Trouble>| {
         Some(answer.unwrap_or_else(|trouble| trouble.told()))
     };
     match (word("do")?, word("world"), word("file")) {
         ("space", Some(world), _) => told(worlds::space(instance, world, progress)),
-        (RESTORE, _, Some(file)) => told(worlds::restore(instance, file, token, progress)),
+        (RESTORE, _, Some(file)) => told(worlds::restore(instance, file, unfinished?, progress)),
         ("sweep", ..) => {
             let stopped = word("stopped").filter(|word| is_job_token(word))?;
-            Some(worlds::ended(instance, stopped))
+            progress.wait_longer(true);
+            let question = place.join(stopped).with_extension(QUESTION_ENDING);
+            Some(worlds::ended(instance, &question, stopped))
         }
         ("backups", ..) => {
             let known = question["known"].as_array()?;
-            let known: Vec<&str> = known.iter().filter_map(Value::as_str).collect();
-            told(worlds::list(instance, &known, progress))
+            let known = known.iter().filter_map(Value::as_str).collect();
+            told(worlds::list(instance, &known, progress).map_err(Into::into))
         }
         ("crash", ..) => why_it_crashed(question),
         ("mods", ..) => {

@@ -57,6 +57,7 @@ const BIN: Shape[] = [['path', { d: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2
 const PAGE = /^\/instance\/[^/]+\/worlds\/?$/
 const CARD = '.card-surface.clickable-card'
 const NAME = '.text-lg.text-contrast.truncate'
+const STARTING = `${CARD} button .animate-spin`
 const FORMATTING = /\u00a7[0-9a-fk-orx]?/gi
 const TABS = '[role=tablist]'
 const COLUMN = '.flex.flex-col.gap-4'
@@ -64,8 +65,6 @@ const GONE: World = { type: 'singleplayer', name: '', path: '' }
 const RESTORING = 'restoring'
 
 const report = { lastError: null as string | null }
-
-const pathsOf = (worlds: AppWorld[] | undefined): string[] => (worlds ?? []).flatMap(({ path }) => path ?? [])
 
 const nameOf = ({ name, path }: World): string => name.replace(FORMATTING, '').trim() || path
 
@@ -120,7 +119,7 @@ const content: StrategyHooks = {
     const isUnclear = () => backupsOf(GONE).some(({ doubt }) => doubt)
     const isPlaying = () => {
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
-      return !!(game?.playing?.value || game?.loading?.value)
+      return !!(game?.playing?.value || game?.loading?.value || document.querySelector(STARTING))
     }
     const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? words.playing : null)
     const isAt = ({ path }: World) => running?.id === id && running?.world === path
@@ -136,7 +135,7 @@ const content: StrategyHooks = {
     const sortOut = () => {
       const worlds = id && work.worlds(id)
       if (!files || !worlds) return
-      const here = pathsOf(worlds)
+      const here = worlds.flatMap(({ path }) => path ?? [])
       const lost = folders.filter((folder) => !here.includes(folder))
       const names = files.map(({ file }) => file)
       const owners = ownersOf(names, here)
@@ -144,8 +143,7 @@ const content: StrategyHooks = {
       const place = ({ file, world, inside }: Backup): [paths: string[], doubt?: () => string] => {
         const fits = (all: string[], byName: Map<string, string[]>) => (inside?.folder ? [folderNamed(inside.folder, all) ?? []].flat() : (byName.get(file) ?? []))
         const fitting = fits(here, owners)
-        const isSure = fitting.length === 1 && fitting[0] === (inside?.folder || world)
-        if (fitting.length) return [fitting, isSure ? undefined : () => strings.fits({ worlds: listed(fitting) })]
+        if (fitting.length) return [fitting, fitting[0] === inside?.folder ? undefined : () => strings.fits({ worlds: listed(fitting) })]
         if (fits(lost, ownersLost).length) return [[GONE.path], () => strings.unreadableWorld]
         const isPerhapsHere = inside?.name ? worlds.some(({ name }) => name === inside.name) : isCut(file) || world === file
         return [[GONE.path], isPerhapsHere ? () => strings.perhapsHere : undefined]
@@ -201,7 +199,7 @@ const content: StrategyHooks = {
       shown?.say()
     }
     const ensureClosed = async (instance: string) => {
-      const reason = await whyNotNow(api, instance)
+      const reason = instance === id && isPlaying() ? words.playing : await whyNotNow(api, instance)
       if (reason) throw new Trouble(reason)
     }
     const run = async (task: Running, act: () => Promise<string>): Promise<void> => {
@@ -247,10 +245,11 @@ const content: StrategyHooks = {
     }
     const follow = async (restoring: Restoring, isResumed = false): Promise<string> => {
       const told = await work.restored(restoring, showProgress)
+      if (!told) throw new Trouble(strings.unclear)
       api.store(RESTORING, null)
-      if (isResumed && told?.rest === false) return ''
-      if (told?.trouble) throw troubleIn(told)
-      if (!told?.world) throw new Trouble(strings.stopped)
+      if (isResumed && told.rest === false) return ''
+      if (told.trouble) throw troubleIn(told)
+      if (!told.world) throw new Trouble(strings.stopped)
       const { world: folder, name } = told
       const world = name ? await work.giveName(restoring.id, folder, name, restoring.at).catch(() => name) : folder
       for (const key of [['worlds', restoring.id], ['worlds', 'recent']]) api.refreshQuery(key)
@@ -477,6 +476,15 @@ const content: StrategyHooks = {
       pointedAt = id && target instanceof Element ? target.closest(CARD) : null
     }
 
+    const onFocus = () => {
+      if (!id) return
+      const names = () => files?.map(({ file }) => file).join()
+      const before = names()
+      void read(id).then(() => {
+        if (names() !== before) redraw()
+      })
+    }
+
     const arrive = () => {
       const { path, params } = api.route()
       const next = PAGE.test(path) ? (params.id ?? null) : null
@@ -489,17 +497,16 @@ const content: StrategyHooks = {
       unread = false
       pointedAt = null
       document[next ? 'addEventListener' : 'removeEventListener']('contextmenu', onPoint, true)
+      window[next ? 'addEventListener' : 'removeEventListener']('focus', onFocus)
       if (!next) return
       const query = ['worlds', next]
       lastWorlds = api.contentQuery<AppWorld[]>(query)
       stopQuery = api.onQueryChange(query, () => {
-        const before = pathsOf(lastWorlds)
         const worlds = api.contentQuery<AppWorld[]>(query)
         if (worlds === lastWorlds) return
+        const isNew = lastWorlds !== undefined
         lastWorlds = worlds
-        const now = pathsOf(worlds)
-        const isOld = now.some((path) => !folders.includes(path)) || before.some((path) => !now.includes(path) && folders.includes(path))
-        if (files && isOld) return void read(next).then(redraw)
+        if (files && isNew) return void read(next).then(redraw)
         sortOut()
         redraw()
       })
@@ -509,6 +516,7 @@ const content: StrategyHooks = {
     arrive()
     api.onDispose(() => {
       document.removeEventListener('contextmenu', onPoint, true)
+      window.removeEventListener('focus', onFocus)
       id = null
       pointedAt = null
     })
