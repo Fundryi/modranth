@@ -3,6 +3,7 @@
   "title": "Faster pages",
   "description": "Projects open sooner, and Discover reacts at once.",
   "default": "on",
+  "startsLive": true,
   "verifiedOn": [
     "0.25.1"
   ],
@@ -41,11 +42,14 @@
       "id": "content",
       "usesIpc": true,
       "usesInternals": true,
-      "needsAppBeforeMount": true,
       "anchors": [
         {
           "kind": "route",
           "path": "/project/:id"
+        },
+        {
+          "kind": "route",
+          "path": "/project/:id/version/:version"
         },
         {
           "kind": "route",
@@ -68,20 +72,12 @@
           "command": "plugin:cache|get_project_versions"
         },
         {
-          "kind": "provide",
-          "key": "modrinth:contentInstall",
-          "fields": [
-            "setIncompatibilityWarningModal",
-            "incompatibilityWarningVersions"
-          ]
-        },
-        {
-          "kind": "i18n",
-          "id": "app.project.install-button.switch-version"
-        },
-        {
           "kind": "i18n",
           "id": "instances.updater-modal.loading-changelog"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_install_project_with_dependencies"
         },
         {
           "kind": "i18n",

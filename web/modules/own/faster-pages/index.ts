@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { projectTitle } from '../../shared/project-title.ts'
 import { endWithLibrary, withoutFade } from './start-screen.ts'
-import { guardIncompatible, placeIn, versionList, type Place, type Project } from './version-list.ts'
+import { placeIn, versionList, type Place, type Project } from './version-list.ts'
 
 const CACHE = 'plugin:cache|get_'
 const FRESH = 'must_revalidate'
@@ -17,7 +17,6 @@ const setsRequest = (target: Element): boolean => !!target.closest('.app-sidebar
 const content: StrategyHooks = {
   documentStart(api) {
     if (api.option('start')) withoutFade(api)
-    if (api.option('projects')) guardIncompatible(api)
   },
   ready(api) {
     let asked: { id: string; at: number; project: Promise<Project | null> } | null = null
@@ -102,9 +101,10 @@ const content: StrategyHooks = {
         const from = list.here()
         const to = placeIn(fullPath)
         if (!from || !to) coming = to && { id: to.id, at: performance.now() }
-        if (!to) return
+        if (!to) return undefined
         askFor(from, to)
-        return Promise.all([from && !isSame(from, to) && firstPage(), list.prepare(to)]).then(() => {})
+        list.readAhead(to)
+        return from && !isSame(from, to) ? firstPage() : undefined
       })
       listen('pointerdown', (event) => {
         if (event.button !== 0 || event.pointerType !== 'mouse' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -112,7 +112,7 @@ const content: StrategyHooks = {
         const to = link && link.target !== '_blank' ? placeIn(link.pathname + link.search) : null
         if (!to) return
         askFor(list.here(), to)
-        void list.prepare(to)
+        list.readAhead(to)
       })
     }
     if (api.option('discover')) {
