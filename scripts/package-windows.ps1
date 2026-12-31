@@ -23,11 +23,11 @@ foreach ($name in 'MODRANTH_TEST_RELEASES', 'MODRANTH_TEST_VERSION') {
     if (Test-Path "env:$name") { throw "$name is set. It builds a test version. Remove the variable and run this again." }
 }
 
-$oldFlags, $oldParts = $env:RUSTFLAGS, $env:MODRANTH_PARTS
+$oldFlags, $oldParts = $env:CARGO_ENCODED_RUSTFLAGS, $env:MODRANTH_PARTS
 Push-Location $root
 try {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
-    $env:RUSTFLAGS = "-C target-feature=+crt-static --remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$root=modranth --remap-path-prefix=$TargetDir=target -C link-arg=/Brepro"
+    $env:CARGO_ENCODED_RUSTFLAGS = '-C', 'target-feature=+crt-static', "--remap-path-prefix=$cargoHome=cargo", "--remap-path-prefix=$root=modranth", "--remap-path-prefix=$TargetDir=target", '-C', 'link-arg=/Brepro' -join [char]0x1f
     foreach ($system in $hooks.Values) {
         if (-not (Test-Path -LiteralPath (rustc --print target-libdir --target $system))) {
             rustup target add $system
@@ -115,6 +115,6 @@ try {
     Get-Item -LiteralPath $file | Select-Object Name, Length
 }
 finally {
-    $env:RUSTFLAGS, $env:MODRANTH_PARTS = $oldFlags, $oldParts
+    $env:CARGO_ENCODED_RUSTFLAGS, $env:MODRANTH_PARTS = $oldFlags, $oldParts
     Pop-Location
 }

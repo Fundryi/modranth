@@ -53,6 +53,7 @@ crates=$(cargo tree --locked --target aarch64-apple-darwin -e normal --prefix no
     cat NOTICE
     printf '\n\nThe macOS program contains code from the projects below.\n\n'
     standard_texts=
+    first_uses=$(mktemp -d)
     while IFS='|' read -r package license repository; do
         read -r crate number rest <<< "$package"
         if [[ $rest == *"($root"* ]]; then continue; fi
@@ -74,10 +75,18 @@ crates=$(cargo tree --locked --target aarch64-apple-darwin -e normal --prefix no
         fi
         while read -r file; do
             printf -- '--- %s\n' "$(basename "$file")"
+            sum=$(shasum -a 256 < "$file")
+            first_use=$first_uses/${sum%% *}
+            if [ -f "$first_use" ]; then
+                printf 'The same text as in %s above.\n\n' "$(cat "$first_use")"
+                continue
+            fi
+            printf '%s' "$crate ${number#v}" > "$first_use"
             cat "$file"
             printf '\n\n'
         done <<< "$files"
     done < <(sed 's/ (\*)$//; /^$/d' <<< "$crates" | sort -u)
+    rm -rf "$first_uses"
     printf '%s\nSchibsted Grotesk (OFL-1.1)\nhttps://github.com/schibsted/schibsted-grotesk\n\n' "$(printf '=%.0s' {1..72})"
     cat crates/cli/src/window/ui/fonts/OFL.txt
     printf '\n\n'
