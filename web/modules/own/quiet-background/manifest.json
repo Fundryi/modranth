@@ -2,7 +2,8 @@
   "id": "quiet-background",
   "title": "Quiet in the background",
   "description": "The app no longer writes a small file in every instance again each second while it shares the command history. Only needed on Windows.",
-  "default": "on",
+  "default": "off",
+  "experimental": true,
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
