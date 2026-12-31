@@ -8,7 +8,7 @@ import { words } from '../../shared/words.ts'
 import { createKeeper, report } from './keeper.ts'
 import { readKept, writeKept, type Entry, type KeptFile } from './kept.ts'
 import { compare, countOf, linesOf, type Difference } from './lines.ts'
-import { diskOf, entryAfter, move, openFiles, reasonOf } from './moves.ts'
+import { closeFiles, diskOf, entryAfter, move, oldestFirst, OPTIONS, reasonOf } from './moves.ts'
 import { ownerOf, type Named } from './owner.ts'
 import { strings } from './strings.ts'
 
@@ -32,7 +32,6 @@ interface InstancePage {
 const MOST_LINES = 200
 const MOST_WIDE = 400
 const BACK_DAYS = 7
-const OPTIONS = 'options.txt'
 
 const pageOf = (api: ReadyApi) => api.componentProvide<InstancePage>('modrinth:InstancePageContext')
 
@@ -105,7 +104,7 @@ const content: StrategyHooks = {
       const items = allItems(api, page) ?? page.items()
       const disk = diskOf(api, id)
       const all = await Promise.all(
-        files.map(async (file): Promise<Shown[]> => {
+        oldestFirst(files).map(async (file): Promise<Shown[]> => {
           if (file.waits) return []
           const now = await disk.read(file.path).catch(() => undefined)
           const mine = linesOf(file.path, file.mine)
@@ -160,13 +159,15 @@ const content: StrategyHooks = {
         const files = await readKept(id)
         return { files, chosen: files.filter(({ place }) => place) }
       })
-    const closeBack = async (id: string, entry: Entry) => {
-      if (entry.state !== 'back' || !(entry.failed.length + entry.unsure.length)) return keeper.forget(id)
-      const files = openFiles(await readKept(id)).map(({ place: _place, ...file }) => file)
+    const closeLine = async (id: string, entry: Entry, isSame: boolean) => {
+      if (entry.state === 'leaving') return keeper.forget(id)
+      const kept = await readKept(id)
+      const { files, isNews } = isSame ? { files: kept.filter(({ waits }) => waits), isNews: false } : await closeFiles(api, diskOf(api, id), kept)
       if (keeper.entry(id) !== entry) return
       if (!files.length) return keeper.forget(id)
       await writeKept(id, files)
-      keeper.set(id, entryAfter(entry, files, [], true))
+      const next = entryAfter(entry, files, [], true)
+      keeper.set(id, isNews ? next : { ...next, state: 'ready', unsure: [] })
     }
 
     const show = async () => {
@@ -178,9 +179,14 @@ const content: StrategyHooks = {
         report.lastError = reasonOf(e)
         return []
       })
+      const { isNews } = await closeFiles(api, diskOf(api, id), files)
       const all = files.length ? await look(id, files) : null
       isOpening = false
       if (here() !== id || keeper.entry(id) !== entry) return
+      if (isNews) {
+        await writeKept(id, files)
+        return keeper.set(id, entryAfter(entry, files, [], true))
+      }
       if (all?.length) return open(id, entry, files, all)
       isSettled = !!all
       problem = all ? null : strings.failed
@@ -278,7 +284,7 @@ const content: StrategyHooks = {
       shown() {
         const entry = keeper.entry(here())
         if (!entry) return false
-        if (entry.state === 'back') return entry.failed.length + entry.unsure.length > 0 || Date.now() - entry.at < BACK_DAYS * 86400e3
+        if (entry.state === 'back') return entry.failed.length + entry.unsure.length + entry.yours + entry.maybe > 0 || Date.now() - entry.at < BACK_DAYS * 86400e3
         return entry.state === 'leaving' || entry.yours + entry.maybe > 0 || (entry.isPartial && !entry.waits)
       },
       key: () => JSON.stringify([keeper.entry(here()), problem, isSettled, isWorking]),
@@ -313,10 +319,17 @@ const content: StrategyHooks = {
         again.disabled = showAll.disabled = isWorking
         const label = canChoose ? strings.keepNew : words.close
         const close = cross(label, () => {
+          const isSame = isSettled
           problem = null
           isSettled = false
           if (canChoose) letGo(id, entry)
-          else void closeBack(id, entry)
+          else {
+            closeLine(id, entry, isSame).catch((e: unknown) => {
+              report.lastError = reasonOf(e)
+              problem = strings.failed
+              refresh()
+            })
+          }
         })
         close.disabled = isWorking
         element.append(

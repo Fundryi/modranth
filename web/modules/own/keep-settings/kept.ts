@@ -4,6 +4,7 @@ export interface KeptFile {
   isYours: boolean
   waits: boolean
   alsoInPack: boolean
+  turn: number
   place?: 'writing' | 'back'
   was?: Array<Uint8Array | null>
 }

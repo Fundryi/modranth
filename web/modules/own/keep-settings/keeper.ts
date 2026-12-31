@@ -2,7 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { loadVersions } from '../../shared/content.ts'
 import { dropKept, keptKeys, readKept, readPrints, writeKept, writePrints, type Entry, type KeptFile, type Running } from './kept.ts'
 import { isSame, isSettings, linesOf, onlyAdds } from './lines.ts'
-import { diskOf, entryAfter, findPlace, openFiles, reasonOf } from './moves.ts'
+import { afterUpdate, diskOf, entryAfter, findPlace, openFiles, OPTIONS, reasonOf, sharesOptions } from './moves.ts'
 import { crcOf, openPack, type Pack, type PackFile, type PackVersion } from './pack.ts'
 
 interface Job {
@@ -236,7 +236,7 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
   const note = async (run: Run, job: string) => {
     await run.done
     if (runs.get(run.id) !== run) return
-    await writeKept(pendingKey(run.id), [...run.mine].map(([path, bytes]) => ({ path, mine: bytes, isYours: false, waits: false, alsoInPack: false })))
+    await writeKept(pendingKey(run.id), [...run.mine].map(([path, bytes]) => ({ path, mine: bytes, isYours: false, waits: false, alsoInPack: false, turn: 0 })))
     setRunning(run.id, { job, from: run.from, to: run.to, isPartial: run.isPartial, isRaced: run.isRaced })
   }
 
@@ -300,13 +300,13 @@ export function createKeeper(api: ReadyApi, changed: () => void): Keeper {
     const packs = await (run?.packs ?? packsOf(id, now.from, now.to))
     const isWhole = !!run && !!packs.old && [...packs.old.files.keys()].every((path) => !isSettings(path) || run.seen.has(keyOf(path)))
     const isPartial = now.isPartial || (now.isRaced && !isWhole)
-    const found = await judge(id, packs, files)
+    const isShared = files.some(({ path }) => path === OPTIONS) && (await sharesOptions(api, id).catch(() => false))
+    const found = await judge(id, packs, isShared ? files.filter(({ path }) => path !== OPTIONS) : files)
     const version = now.to ? (await loadVersions(api, [now.to]).catch(() => null))?.get(now.to)?.version_number : null
     const before = entries[id]
-    const isLeft = !!before && before.state !== 'leaving' && (before.state === 'ready' || before.failed.length + before.unsure.length > 0)
-    const older = isLeft ? (await replacedOf(id, openFiles(await readKept(id)))).map(({ file: { place: _place, was: _was, ...file } }) => file) : []
+    const older = before && before.state !== 'leaving' ? (await replacedOf(id, openFiles(await readKept(id)))).map(({ file }) => file) : []
     report.isPartial = isPartial
-    await store(id, { state: 'ready', at: Date.now(), how: older.length ? 'several' : now.to && now.to === now.from ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial, back: 0, failed: [], unsure: [], writing: null }, [...found, ...older])
+    await store(id, { state: 'ready', at: Date.now(), how: older.length ? 'several' : now.to && now.to === now.from ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial, back: 0, failed: [], unsure: [], writing: null }, afterUpdate(older, found))
     forgetRunning(id)
     await takePrints(id)
     await tidy()

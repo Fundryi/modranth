@@ -10,6 +10,7 @@
   "appCommands": [
     "plugin:instance|instance_get",
     "plugin:instance|instance_list",
+    "plugin:instance|instance_get_global_synced_options",
     "plugin:install|install_job_get",
     "plugin:files|file_list",
     "plugin:files|file_read",
@@ -65,6 +66,10 @@
         {
           "kind": "ipc",
           "command": "plugin:instance|instance_list"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_global_synced_options"
         },
         {
           "kind": "text",

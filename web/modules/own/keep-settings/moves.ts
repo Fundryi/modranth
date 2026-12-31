@@ -10,6 +10,7 @@ export interface Disk {
   remove(path: string): Promise<void>
 }
 
+export const OPTIONS = 'options.txt'
 const NOT_THERE = /os error [23]\b/
 const LOOKS = 4
 const LOOK_AGAIN_MS = 250
@@ -20,12 +21,22 @@ const isAlike = (a: Content, b: Content) => (a && b ? isSame(a, b) : a === b)
 
 const before = (file: KeptFile): Content => file.was?.at(-1) ?? null
 
-export function openFiles(files: KeptFile[]): KeptFile[] {
-  const isBack = new Set(files.filter(({ place }) => place === 'back').map(({ path }) => path))
-  return files.filter(({ path }) => !isBack.has(path))
+export const oldestFirst = (files: KeptFile[]): KeptFile[] => [...files].sort((a, b) => a.turn - b.turn)
+
+const nextTurn = (files: KeptFile[]): number => Math.max(0, ...files.map(({ turn }) => turn)) + 1
+
+export const openFiles = (files: KeptFile[]): KeptFile[] => files.filter(({ place }) => place !== 'back')
+
+export async function sharesOptions(api: ReadyApi, instanceId: string): Promise<boolean> {
+  const instance = await api.appCommand<{ synced_options?: { game_options?: boolean } } | null>('plugin:instance|instance_get', { instanceId })
+  return !!instance?.synced_options?.game_options && (await api.appCommand<{ game_options?: boolean }>('plugin:instance|instance_get_global_synced_options', {})).game_options !== false
 }
 
 export function diskOf(api: ReadyApi, instanceId: string): Disk {
+  const change = async (path: string, command: string, args: Record<string, unknown>) => {
+    if (path === OPTIONS && (await sharesOptions(api, instanceId))) throw new Error('every instance that shares its options would change')
+    await api.appCommand(command, { instanceId, path, ...args })
+  }
   return {
     async read(path) {
       try {
@@ -35,8 +46,8 @@ export function diskOf(api: ReadyApi, instanceId: string): Disk {
         throw e
       }
     },
-    write: (path, bytes, isNew) => api.appCommand('plugin:files|file_write', { instanceId, path, bytes: [...bytes], createOnly: isNew }),
-    remove: (path) => api.appCommand('plugin:files|file_delete', { instanceId, path, recursive: false }),
+    write: (path, bytes, isNew) => change(path, 'plugin:files|file_write', { bytes: [...bytes], createOnly: isNew }),
+    remove: (path) => change(path, 'plugin:files|file_delete', { recursive: false }),
   }
 }
 
@@ -54,25 +65,28 @@ export async function findPlace(api: ReadyApi, disk: Disk, file: KeptFile): Prom
 }
 
 export async function move(api: ReadyApi, disk: Disk, files: KeptFile[], chosen: KeptFile[], isBack: boolean, hooks: { save(): Promise<void>; stop(): string | null; failed(path: string, e: unknown): void }): Promise<KeptFile[]> {
-  const steps: Array<{ file: KeptFile; found: Content; wanted: Content }> = []
+  const steps: Array<{ file: KeptFile; found: Content; wanted: Content; place: KeptFile['place'] }> = []
   const tried: KeptFile[] = []
   for (const file of chosen) {
     let moved = file
     try {
       const found = await disk.read(file.path)
       const wanted = isBack ? file.mine : before(file)
+      for (const other of files) if (other !== file && other.path === file.path) delete other.place
       if (isBack && !isAlike(found, wanted) && !(file.was && isAlike(found, before(file)))) file.was = [...(file.was ?? []), found]
       if (isAlike(found, wanted)) {
         if (isBack && file.was) file.place = 'back'
         else delete file.place
       } else {
         if (!isBack && found && !isAlike(found, file.mine)) {
-          moved = { ...file, mine: found }
+          const twin = files.find((other) => other.path === file.path && isAlike(other.mine, found))
+          moved = { ...file, mine: found, turn: nextTurn(files), was: [...(twin?.was ?? []), ...(file.was ?? [])] }
           delete file.place
+          if (twin) files.splice(files.indexOf(twin), 1)
           files.push(moved)
         }
+        steps.push({ file: moved, found, wanted, place: moved.place })
         moved.place = 'writing'
-        steps.push({ file: moved, found, wanted })
       }
     } catch (e) {
       hooks.failed(file.path, e)
@@ -80,7 +94,7 @@ export async function move(api: ReadyApi, disk: Disk, files: KeptFile[], chosen:
     tried.push(moved)
   }
   await hooks.save()
-  for (const { file, found, wanted } of steps) {
+  for (const { file, found, wanted, place } of steps) {
     let isWritten = false
     try {
       const reason = hooks.stop()
@@ -92,12 +106,25 @@ export async function move(api: ReadyApi, disk: Disk, files: KeptFile[], chosen:
     } catch (e) {
       hooks.failed(file.path, e)
     }
-    if (isWritten) await findPlace(api, disk, file)
-    else if (isBack) delete file.place
-    else file.place = 'back'
+    if (isWritten || !isBack) await findPlace(api, disk, file)
+    else file.place = place
   }
   await hooks.save()
   return tried
+}
+
+export async function closeFiles(api: ReadyApi, disk: Disk, files: KeptFile[]): Promise<{ files: KeptFile[]; isNews: boolean }> {
+  const unsure = files.filter(({ place }) => place === 'writing')
+  for (const file of unsure) await findPlace(api, disk, file)
+  const isNews = unsure.some(({ place }) => place === 'back')
+  return { files: isNews ? files : openFiles(files), isNews }
+}
+
+export function afterUpdate(files: KeptFile[], found: KeptFile[]): KeptFile[] {
+  const older = openFiles(files).map(({ place: _place, was: _was, ...file }) => file)
+  const turn = nextTurn(older)
+  const isAgain = (file: KeptFile) => found.some(({ path, mine }) => path === file.path && isSame(mine, file.mine))
+  return [...older.filter((file) => !isAgain(file)), ...found.map((file) => ({ ...file, turn }))]
 }
 
 export function entryAfter(entry: Entry, files: KeptFile[], tried: KeptFile[], isBack: boolean): Entry {
