@@ -2,7 +2,7 @@
   "id": "quick-search",
   "title": "Quick search",
   "description": "Press Ctrl+K (Cmd+K on a Mac) on any page to search for projects, your instances and the pages of the settings, or paste a Modrinth link.",
-  "default": "off",
+  "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
     {
