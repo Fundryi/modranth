@@ -73,7 +73,7 @@ pub fn heard_job(
                     let (question, answer) = (question.clone(), answer.clone());
                     thread::Builder::new().spawn(move || {
                         if let Err(error) = start(&question) {
-                            not_started(&question, &answer, &error);
+                            in_turn(move || not_started(&question, &answer, &error));
                         }
                     })
                 });

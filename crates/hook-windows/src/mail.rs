@@ -49,9 +49,10 @@ pub unsafe fn remember(webview: *mut c_void) -> io::Result<()> {
     let old = if let Some(mail) = mail.as_mut() {
         Some(mem::replace(&mut mail.page, page))
     } else {
+        let window = create_window()?;
         *mail = Some(Mail {
             page,
-            window: create_window()?,
+            window,
             scripts: Vec::new(),
         });
         None

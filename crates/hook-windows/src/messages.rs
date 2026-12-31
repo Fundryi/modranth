@@ -90,11 +90,11 @@ unsafe fn text(object: *mut c_void, slot: usize) -> String {
 }
 
 pub unsafe fn run_script(webview: *mut c_void, script: &str) -> bool {
-    let script = wide(script);
     unsafe {
         if !text(webview, com::SLOT_WEBVIEW_SOURCE).starts_with(APP_PAGE) {
             return false;
         }
+        let script = wide(script);
         let execute = com::slot(webview, com::SLOT_WEBVIEW_EXECUTE_SCRIPT);
         if execute != 0 {
             std::mem::transmute::<usize, ExecuteScriptFn>(execute)(
