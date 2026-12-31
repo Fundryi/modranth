@@ -4,6 +4,7 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { listFilters } from '../../shared/filters.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { strings } from './strings.ts'
 
 interface MenuEntry {
@@ -50,7 +51,7 @@ const content: StrategyHooks = {
       report.frozen = items.filter((item) => item.locked).length
     }
     const readLeftOut = (): Item[] => {
-      const updates = manager() && document.querySelector(UPDATES)
+      const updates = manager() && inLayers(UPDATES)[0]
       if (!updates) return []
       const candidates = page.items().filter(hasUpdate)
       const frozen = candidates.filter((item) => item.locked)

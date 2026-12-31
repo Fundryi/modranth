@@ -4,6 +4,7 @@ import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { onCdn } from '../../shared/cdn.ts'
 import { CHECK, EXTERNAL, FILE_CODE } from '../../shared/icons.ts'
 import { pageTitles, projectTitle } from '../../shared/project-title.ts'
+import { perTurn } from '../../shared/turn.ts'
 import { embedUrl, fetchDecompilerLinks, fetchModpacks, installCommands, monetization, type Links, type Modpack, type Project } from './data.ts'
 import { strings } from './strings.ts'
 
@@ -16,7 +17,7 @@ interface View {
 }
 
 const SIDEBAR = '#sidebar-teleport-target'
-const DETAILS = `${SIDEBAR}>[has-versions]`
+const details = perTurn((_: void) => document.querySelector(`${SIDEBAR}>[has-versions]`))
 const TOOLS_ISLAND = 'project-cards-tools'
 const VISIBLE_MODPACKS = 5
 const COPIED_MS = 1500
@@ -149,10 +150,9 @@ const sidebar: StrategyHooks = {
     const emptyView = (route: string, version: string): View => ({ route, version, project: null, modpacks: [], tools: null })
     let view = emptyView('', '')
 
-    const details = () => document.querySelector(DETAILS)
     const place = (parent: Element | null | undefined, before: Element | null = null): IslandPlace | IslandMissing | null =>
       parent ? { parent, before } : pageTitles().length ? { missing: 'details section not found in the project sidebar' } : null
-    const key = () => `${view.project?.id} ${document.querySelector(DETAILS)?.className}`
+    const key = () => `${view.project?.id} ${details()?.className}`
 
     const islands = [
       api.option('monetization') &&

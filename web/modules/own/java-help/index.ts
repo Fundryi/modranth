@@ -2,6 +2,7 @@ import type { IslandPlace, IslandSpec, ModuleCode, ReadyApi, StrategyHooks } fro
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import type { Item } from '../../shared/content.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { button, useStyles } from '../../shared/window.ts'
 import { cannotStart, is32Bit, judge, memoryFor, type Range } from './advice.ts'
 import { askGraphics, inVariables, missingVariables, namesFor, type Cards, type State, type Variables } from './graphics.ts'
@@ -300,7 +301,7 @@ const settings: StrategyHooks = {
     const learnEarly = () => {
       if (askedIn && !askedIn.isConnected) askedIn = askedEarly = null
       if (cards !== undefined) return
-      const roots = [...document.querySelectorAll('[data-modal-root]')]
+      const roots = inLayers('[data-modal-root]')
       const tab = roots.length ? api.t('instance.settings.tabs.java.label') : ''
       const settings = roots.find((root) => [...root.querySelectorAll('button')].some((node) => node.textContent?.trim() === tab)) ?? null
       if (settings === askedIn) return

@@ -1,5 +1,6 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { findComponent } from '../../shared/components.ts'
+import { inLayers } from '../../shared/layers.ts'
 import type { Entry, Picks } from './picks.ts'
 
 export interface Form {
@@ -21,8 +22,8 @@ function type(field: HTMLInputElement | HTMLTextAreaElement | null, value: strin
 }
 
 export function findDialog(api: ReadyApi): Element | null {
-  for (const root of document.body.children) {
-    const dialog = root.hasAttribute('data-modal-root') ? root.querySelector('[role=dialog]') : null
+  for (const root of inLayers('[data-modal-root]')) {
+    const dialog = root.querySelector('[role=dialog]')
     const title = dialog && document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')
     if (title?.textContent?.trim() === api.t('app.export-modal.header')) return dialog
   }

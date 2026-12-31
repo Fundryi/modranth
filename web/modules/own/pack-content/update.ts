@@ -3,6 +3,7 @@ import { RequestError } from '../../../loader/src/public-api.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { findComponent, type AppComponent } from '../../shared/components.ts'
 import { loadVersions, type Version } from '../../shared/content.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { button } from '../../shared/window.ts'
 import { compare, contentsOf, type Difference, type Update } from './contents.ts'
 import { picture } from './list.ts'
@@ -45,13 +46,12 @@ export function showUpdates(api: ReadyApi, names: Names, failed: (e: unknown) =>
   }
   const look = (): { from: string; to: Version; versions: Version[]; body: Element } | null => {
     if (updater && !updater.list.isConnected) updater = null
-    const modal = [...document.body.children].find((root) => root.hasAttribute('data-modal-root') && root.querySelector('[role=listbox]'))
+    const modal = inLayers('[data-modal-root]').find((root) => root.querySelector('[role=listbox]'))
     const list = modal?.querySelector('[role=listbox]')
     const pane = modal?.querySelector('[aria-live=polite]')
     const number = pane?.querySelector('.text-xl')?.textContent?.trim()
     const place = pane?.querySelector('.overflow-y-auto')
-    const title = api.t(TITLE)
-    if (!list || !modal || !number || !place || ![...modal.querySelectorAll('.text-lg')].some((one) => one.textContent?.trim() === title)) return null
+    if (!list || !modal || !number || !place || ![...modal.querySelectorAll('.text-lg')].some((one) => one.textContent?.trim() === api.t(TITLE))) return null
     if (updater?.list !== list) {
       const component = findComponent(({ props }) => props.projectType === 'modpack' && typeof props.currentVersionId === 'string' && Array.isArray(props.versions) && props.versions.some((version: Version) => version.version_number === number))
       updater = component && { list, component }

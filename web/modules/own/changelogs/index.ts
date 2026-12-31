@@ -3,6 +3,7 @@ import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { contentPage, loadersFor, loadVersions, type Item, type Target, type Version } from '../../shared/content.ts'
 import { daysAgo } from '../../shared/days.ts'
+import { inLayers } from '../../shared/layers.ts'
 import { drawMarkdown } from '../../shared/markdown.ts'
 import { useStyles } from '../../shared/window.ts'
 import { change, skipped } from './skipped.ts'
@@ -114,7 +115,7 @@ const content: StrategyHooks = {
 
     api.onDomChange(() => {
       const now = page.manager()
-      const target = now && document.querySelector('[data-modal-root]') ? now.target.value : null
+      const target = now && inLayers('[data-modal-root]').length ? now.target.value : null
       view = target ? (allUpdates() ?? oneUpdate()) : null
       const next = view ? JSON.stringify([view.item.id, view.item.version?.id, view.number]) : ''
       if (next === key) return
