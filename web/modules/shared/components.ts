@@ -2,11 +2,12 @@ interface Component {
   props?: Record<string, unknown>
   attrs?: Record<string, unknown>
   exposed?: Record<string, unknown> | null
-  subTree?: unknown
+  emit?: unknown
+  subTree?: { el?: unknown }
   isUnmounted?: boolean
 }
 
-export type AppComponent = Required<Pick<Component, 'props' | 'attrs' | 'exposed' | 'isUnmounted'>>
+export type AppComponent = Required<Component>
 
 export function findComponent(fits: (component: AppComponent) => boolean): AppComponent | null {
   const search = (node: unknown): AppComponent | null => {

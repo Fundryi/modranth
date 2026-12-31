@@ -50,14 +50,14 @@ export function modsOf(items: ListedItem[], files: Entry[]): Mod[] {
   return [...mods.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-const named = (name: string, entries: Entry[]): Entry | undefined => entries.find(({ path }) => path === name) ?? entries.find(({ path }) => path.toLowerCase() === name.toLowerCase())
+export const entryNamed = (name: string, entries: Entry[]): Entry | undefined => entries.find(({ path }) => path === name) ?? entries.find(({ path }) => path.toLowerCase() === name.toLowerCase())
 
 async function find(path: string, top: Entry[], list: List): Promise<Entry | null | undefined> {
   let entries = top
   let found: Entry | undefined
   const parts = path.split('/')
   for (let depth = 1; depth <= parts.length; depth++) {
-    found = named(parts.slice(0, depth).join('/'), entries)
+    found = entryNamed(parts.slice(0, depth).join('/'), entries)
     if (!found) return null
     if (depth < parts.length) {
       const next = await list(found.path).catch(() => null)
@@ -72,8 +72,6 @@ export async function isGone(path: string, top: Entry[], list: List): Promise<bo
   const found = await find(path, top, list)
   return found !== undefined && found?.path !== path
 }
-
-export const folderNamed = (name: string, top: Entry[]): string | undefined => named(name, top)?.path
 
 export async function looseFiles(top: Entry[], list: List): Promise<Entry[]> {
   const configs = top.filter(({ path }) => path.toLowerCase() === 'config')

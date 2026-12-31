@@ -5,7 +5,7 @@ import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { BOX } from '../../shared/icons.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { findLogins, folderNamed, isForPlayers, isGone, looseFiles, modsOf, ownCopies, PACKS, pathOf, SHADERS, type List, type ListedItem, type Mod } from './files.ts'
+import { entryNamed, findLogins, isForPlayers, isGone, looseFiles, modsOf, ownCopies, PACKS, pathOf, SHADERS, type List, type ListedItem, type Mod } from './files.ts'
 import { findDialog, openForm, type Form } from './form.ts'
 import { keep, keptFor, type Audience, type Kept } from './kept.ts'
 import { isPicked, picksAgain, samePicks, topOf, withMoves, withPick, type Entry, type Move, type Picks, type Side } from './picks.ts'
@@ -56,7 +56,7 @@ const content: StrategyHooks = {
       return [...(pack ?? []), ...(own ?? [])].map((item) => {
         const path = pathOf(item)
         const folder = topOf(path)
-        return { ...item, file_path: (folderNamed(folder, top) ?? folder) + path.slice(folder.length) }
+        return { ...item, file_path: (entryNamed(folder, top)?.path ?? folder) + path.slice(folder.length) }
       })
     }
     const apply = async (one: Session, picks: Picks): Promise<boolean> => {
@@ -74,8 +74,8 @@ const content: StrategyHooks = {
     }
     const movesFor = async (one: Session, side: Side): Promise<Move[]> => {
       const nested = [...side.included, ...side.excluded].filter((path) => path.includes('/') && one.top.some((entry) => entry.path === topOf(path)))
-      const gone: string[] = []
-      for (const path of nested) if (await isGone(path, one.top, one.list)) gone.push(path)
+      const isAway = await Promise.all(nested.map((path) => isGone(path, one.top, one.list)))
+      const gone = nested.filter((_, i) => isAway[i])
       if (!gone.length) return []
       const items = gone.some((path) => side.projects[path]) ? await readItems(one) : []
       const ruled = new Set(nested)
@@ -151,8 +151,8 @@ const content: StrategyHooks = {
     const serverPicks = async (one: Session): Promise<Picks> => {
       const side = one.kept?.sides.server
       const filesIn = async (name: string) => {
-        const folder = folderNamed(name, one.top)
-        return folder ? one.list(folder) : []
+        const folder = entryNamed(name, one.top)
+        return folder ? one.list(folder.path) : []
       }
       const [items, mods, packs, shaders, moves] = await Promise.all([readItems(one), filesIn('mods'), filesIn(PACKS), filesIn(SHADERS), side ? movesFor(one, side) : [], one.compared])
       one.mods = modsOf(items, mods)
@@ -184,7 +184,6 @@ const content: StrategyHooks = {
       const before = one.sides.players ?? picks
       return one.top.map(({ path }) => path).filter((path) => isForPlayers(path) && ([PACKS, SHADERS].includes(path.toLowerCase()) ? one.filled.has(path.toLowerCase()) : isPicked(before, path) || isPicked(picks, path)))
     }
-    const change = (one: Session, path: string, on: boolean) => apply(one, withPick(one.form.picks(), path, on))
 
     const showThem = (one: Session) => {
       const picks = one.form.picks()
@@ -193,8 +192,8 @@ const content: StrategyHooks = {
       const row = (path: string, name: string, picture: HTMLElement, isOff = false) => {
         const state = el(document, 'span', { class: 'modranth-status', attrs: { role: 'status' } })
         const act = button('', () => {
-          const on = !isPicked(one.form.picks(), path)
-          void change(one, path, on).then(() => update())
+          const now = one.form.picks()
+          void apply(one, withPick(now, path, !isPicked(now, path))).then(update)
         }, 'small')
         const update = () => {
           const on = isPicked(one.form.picks(), path)
@@ -222,7 +221,7 @@ const content: StrategyHooks = {
       if (!things.length) return [strings.nothing]
       const all = listed(things)
       const said = first && all.startsWith(first) ? el(document, 'span', {}, [el(document, 'b', { text: first }), all.slice(first.length)]) : el(document, 'span', { text: all })
-      return strings.leftOut.parts({ things: said }).map((part) => (part instanceof Node ? part : String(part)))
+      return strings.leftOut.parts({ things: said })
     }
 
     const panel = api.island({
@@ -267,7 +266,7 @@ const content: StrategyHooks = {
           } else text.replaceChildren(...(one.state === 'idle' ? [] : [el(document, 'p', { text: one.state === 'reading' ? strings.reading : strings.failed })]))
           const files = loginNames()
           login.hidden = !files.length
-          if (files.length) loginText.replaceChildren(el(document, 'p', { attrs: { title: listed(files) } }, strings.login.parts({ files: el(document, 'b', { text: listed(files) }) }).map((part) => (part instanceof Node ? part : String(part)))), el(document, 'p', { text: strings.loginWhy }))
+          if (files.length) loginText.replaceChildren(el(document, 'p', { attrs: { title: listed(files) } }, strings.login.parts({ files: el(document, 'b', { text: listed(files) }) })), el(document, 'p', { text: strings.loginWhy }))
         }
         draw()
         onUnmount(() => {
