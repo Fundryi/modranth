@@ -13,6 +13,7 @@ interface World extends AppWorld {
 
 interface Backup {
   file: string
+  world: string
   at: number
   bytes: number
 }
@@ -52,6 +53,9 @@ const PAGE = /^\/instance\/[^/]+\/worlds\/?$/
 const CARD = '.card-surface.clickable-card'
 const NAME = '.text-lg.text-contrast.truncate'
 const FORMATTING = /\u00a7[0-9a-fk-orx]?/gi
+const TABS = '[role=tablist]'
+const COLUMN = '.flex.flex-col.gap-4'
+const GONE: World = { type: 'singleplayer', name: '', path: '' }
 const RESTORING = 'restoring'
 const FRESH_MS = 2000
 
@@ -84,6 +88,15 @@ function findRows(api: ReadyApi, id: string): Row[] {
   })
 }
 
+function findColumn(api: ReadyApi, hasWorlds: boolean): Element | null {
+  const label = api.t('app.instance.worlds.tabs-label')
+  const tabs = [...document.querySelectorAll(TABS)].find((one) => one.getAttribute('aria-label') === label)
+  if (tabs) return tabs.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim() === api.t('app.instance.worlds.tab.worlds') ? (tabs.closest(COLUMN)?.parentElement?.closest(COLUMN) ?? null) : null
+  if (hasWorlds) return null
+  const heading = api.t('app.instance.worlds.no-servers-heading')
+  return [...document.querySelectorAll('h2')].find((one) => one.textContent?.trim() === heading)?.closest(COLUMN) ?? null
+}
+
 const content: StrategyHooks = {
   ready(api) {
     if (!api.startJob) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
@@ -92,9 +105,11 @@ const content: StrategyHooks = {
     const troubles = new Map<string, string>()
     let id: string | null = null
     let backups: Map<string, Backup[]> | null = null
+    let gone: Backup[] = []
     let unread = false
     let readAt = 0
-    let lastWorlds: unknown = null
+    let isReadDue = false
+    let lastWorlds: AppWorld[] | undefined
     let pointedAt: Element | null = null
     let running: Running | null = null
     let shown: Shown | null = null
@@ -102,7 +117,7 @@ const content: StrategyHooks = {
 
     const keyOf = (instance: string, world: string) => `${instance}\n${world}`
     const rows = perTurn((instance: string) => findRows(api, instance))
-    const backupsOf = ({ path }: World): Backup[] => backups?.get(nameInBackups(path)) ?? []
+    const backupsOf = (world: World): Backup[] => (world === GONE ? gone : (backups?.get(nameInBackups(world.path)) ?? []))
     const isPlaying = () => {
       const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
       return !!(game?.playing?.value || game?.loading?.value)
@@ -110,6 +125,26 @@ const content: StrategyHooks = {
     const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? strings.playing : null)
     const isAt = ({ path }: World) => running?.id === id && running?.world === path
 
+    const refresh = () => {
+      lines.refresh()
+      goneLine.refresh()
+    }
+    const findGone = async (instance: string) => {
+      const all = backups
+      const known = api.contentQuery<AppWorld[]>(['worlds', instance])
+      if (!all || !known) return
+      const without = (worlds: AppWorld[]) => {
+        const here = new Set(worlds.map(({ path }) => nameInBackups(path ?? '')))
+        return [...all].flatMap(([name, found]) => (here.has(name) ? [] : found))
+      }
+      let found = without(known)
+      try {
+        if (found.length) found = without(await work.readWorlds(instance))
+      } catch {
+        found = []
+      }
+      if (instance === id && all === backups) gone = found.sort((a, b) => b.at - a.at)
+    }
     const read = async () => {
       const instance = id
       if (!instance) return
@@ -122,18 +157,27 @@ const content: StrategyHooks = {
           const name = readBackupName(file)
           if (!name) continue
           const key = name.world.toLowerCase()
-          backups.set(key, [...(backups.get(key) ?? []), { file, at: name.at, bytes: size ?? 0 }])
+          backups.set(key, [...(backups.get(key) ?? []), { file, world: name.world, at: name.at, bytes: size ?? 0 }])
         }
         for (const all of backups.values()) all.sort((a, b) => b.at - a.at)
         unread = false
+        await findGone(instance)
       } catch (e) {
-        if (instance !== id) return
         report.lastError = reasonOf(e)
         unread = true
         api.loadFailed('backups', new Error(reasonOf(e)))
       }
-      lines.refresh()
+      if (instance !== id) return
+      refresh()
       shown?.draw()
+    }
+    const readSoon = () => {
+      if (isReadDue) return
+      isReadDue = true
+      api.after(Math.max(0, readAt + FRESH_MS - Date.now()), () => {
+        isReadDue = false
+        void read()
+      })
     }
 
     const say = (text: string) => {
@@ -146,7 +190,7 @@ const content: StrategyHooks = {
       const isShown = () => shown?.world.path === task.world && id === task.id
       troubles.delete(key)
       running = task
-      lines.refresh()
+      refresh()
       shown?.draw()
       let done = ''
       try {
@@ -157,12 +201,12 @@ const content: StrategyHooks = {
       }
       running = null
       await read()
-      lines.refresh()
+      refresh()
       if (isShown()) {
         shown?.draw()
         if (done) shown?.done(done)
       } else if (troubles.has(key) && id === task.id && !document.querySelector('[data-modal-root]')) {
-        const world = rows(task.id).find((row) => row.world.path === task.world)?.world
+        const world = task.world ? rows(task.id).find((row) => row.world.path === task.world)?.world : GONE
         if (world) show(world)
       }
     }
@@ -180,10 +224,10 @@ const content: StrategyHooks = {
       say(part < 1 ? strings.checking({ percent: percent(part) }) : strings.unpacking({ percent: percent(Math.min(part - 1, 1)) }))
     }
     const follow = async (restoring: Restoring): Promise<string> => {
-      const told = await work.follow(restoring.id, restoring.token, showProgress)
-      if (!told) await work.sweep(restoring)
-      if (!told) throw new Trouble(strings.stopped)
+      const told = await work.restored(restoring, showProgress)
+      if (!told?.over) await work.sweep(restoring)
       api.store(RESTORING, null)
+      if (!told) throw new Trouble(strings.stopped)
       if (!told.world) throw troubleIn(told)
       const world = await work.giveName(restoring.id, told.world, restoring.at)
       for (const key of [['worlds', restoring.id], ['worlds', 'recent']]) api.refreshQuery(key)
@@ -204,14 +248,15 @@ const content: StrategyHooks = {
       let asking: string | null = null
       let result = ''
       let lastHindrance = hindrance()
+      const isGone = world === GONE
       const picture = rows(instance).find((row) => row.world.path === world.path)?.card.querySelector('img')?.src
       const app = openWindow(api, {
-        title: strings.title({ world: nameOf(world) }),
+        title: isGone ? strings.goneTitle : strings.title({ world: nameOf(world) }),
         onClose() {
           shown = null
           stopWatching()
           troubles.delete(key)
-          lines.refresh()
+          refresh()
         },
       })
       const note = el(document, 'div', { class: 'grow modranth-backups-note', attrs: { role: 'status' } })
@@ -224,7 +269,8 @@ const content: StrategyHooks = {
       const drawNote = () => {
         const reason = hindrance()
         const trouble = troubles.get(key)
-        const text = isAt(world) ? (running?.text ?? '') : (trouble ?? (reason || result || (backupsOf(world).length ? strings.staysAsItIs({ world: nameOf(world) }) : strings.fullCopy)))
+        const hint = () => (isGone ? strings.comesBack : backupsOf(world).length ? strings.staysAsItIs({ world: nameOf(world) }) : strings.fullCopy)
+        const text = isAt(world) ? (running?.text ?? '') : (trouble ?? (reason || result || hint()))
         if (note.textContent !== text) note.textContent = text
         note.setAttribute('aria-busy', String(isAt(world)))
         note.classList.toggle('bad', !isAt(world) && trouble !== undefined)
@@ -248,13 +294,15 @@ const content: StrategyHooks = {
         return found
       }
       const drawRow = (backup: Backup, day: string, isOnlyOne: boolean) => {
-        const when = isOnlyOne ? day : strings.withTime({ day, time: timeOf(backup.at) })
+        const date = isOnlyOne ? day : strings.withTime({ day, time: timeOf(backup.at) })
+        const when = isGone ? strings.ofWorld({ world: backup.world, when: date }) : date
+        const size = sizeOf(backup.bytes)
         const entry = (texts: HTMLElement[], buttons: HTMLElement[]) => el(document, 'li', { class: 'modranth-entry' }, [entryIcon(picture), el(document, 'div', { class: 'grow' }, texts), ...buttons])
-        const about = [el(document, 'div', { class: 'modranth-strong modranth-cut', text: when }), el(document, 'div', { class: 'modranth-backups-size', text: sizeOf(backup.bytes) })]
+        const about = [el(document, 'div', { class: 'modranth-strong modranth-cut', text: isGone ? backup.world : date }), el(document, 'div', { class: 'modranth-backups-size', text: isGone ? strings.sized({ when: date, size }) : size })]
         if (asking === backup.file) {
           const sure = act(button(strings.remove, () => void remove(backup), 'danger'), `sure ${backup.file}`)
           sure.classList.add('small')
-          return entry([el(document, 'div', { class: 'modranth-strong', text: strings.ask }), el(document, 'div', { class: 'modranth-backups-size', text: `${when}, ${sizeOf(backup.bytes)}` })], [act(button(strings.keep, () => ask(null, `bin ${backup.file}`), 'small'), `keep ${backup.file}`), sure])
+          return entry([el(document, 'div', { class: 'modranth-strong', text: strings.ask }), el(document, 'div', { class: 'modranth-backups-size', text: strings.sized({ when, size }) })], [act(button(strings.keep, () => ask(null, `bin ${backup.file}`), 'small'), `keep ${backup.file}`), sure])
         }
         const back = act(button(strings.bringBack, () => {
           result = ''
@@ -277,13 +325,14 @@ const content: StrategyHooks = {
         const top = app.body.scrollTop
         const all = backupsOf(world)
         const days = all.map(({ at }) => dayOf(at))
-        const perDay = countOf(days)
+        const dayKeys = all.map(({ world: name }, i) => `${name}\n${days[i]}`)
+        const perDay = countOf(dayKeys)
         const blank = (text: string, more: HTMLElement[] = []) => el(document, 'div', { class: 'modranth-backups-blank' }, [el(document, 'div', { text }), ...more])
         app.body.replaceChildren(
           unread ? blank(strings.unread, [button(strings.again, () => void read(), 'small')])
           : !backups ? blank(strings.looking)
-          : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(days[i] ?? '') === 1)))
-          : blank(strings.none),
+          : all.length ? el(document, 'ul', { class: 'modranth-backups-list', attrs: { 'aria-label': strings.list } }, all.map((backup, i) => drawRow(backup, days[i] ?? '', perDay.get(dayKeys[i] ?? '') === 1)))
+          : blank(isGone ? strings.noneLeft : strings.none),
         )
         app.body.scrollTop = top
         main.disabled = lastHindrance !== null
@@ -294,7 +343,7 @@ const content: StrategyHooks = {
       const stopWatching = api.onDomChange(() => {
         if (hindrance() !== lastHindrance) draw()
       })
-      app.footer.append(note, main)
+      app.footer.append(note, ...(isGone ? [] : [main]))
       shown = {
         world,
         draw,
@@ -312,6 +361,7 @@ const content: StrategyHooks = {
       if (id && troubles.has(keyOf(id, world.path))) return { key: 'bad', text: () => strings.failedLine, isBad: true }
       const all = backupsOf(world)
       const [newest] = all
+      if (world === GONE) return newest ? { key: String(all.length), text: () => strings.gone({ count: all.length }), isBad: false } : null
       return newest ? { key: `${all.length} ${newest.at} ${new Date().getDate()}`, text: () => strings.line({ count: all.length, when: agoOf(newest.at) }), short: () => strings.count({ count: all.length }), isBad: false } : null
     }
     const lines = api.islands<KeyedPlace & { world: World }>({
@@ -327,6 +377,24 @@ const content: StrategyHooks = {
         element.className = `modranth-backups-line${found.isBad ? ' bad' : ''}`
         const piece = (kind: string, words: string) => el(document, 'span', { class: `modranth-cut ${kind}`, text: words, attrs: { title: text } })
         element.append(el(document, 'span', { class: 'modranth-backups-dot', attrs: { 'aria-hidden': 'true' } }), ...(found.short ? [piece('long', text), piece('short', found.short())] : [piece('', text)]))
+      },
+    })
+
+    const hasWorlds = () => !!lastWorlds?.some(({ type }) => type === 'singleplayer')
+    const goneLine = api.island({
+      id: 'world-backups-gone',
+      key: () => `${lineOf(GONE)?.key} ${hasWorlds()}`,
+      place() {
+        const column = id && lineOf(GONE) ? findColumn(api, hasWorlds()) : null
+        return column ? { parent: column } : null
+      },
+      render(element) {
+        const found = lineOf(GONE)
+        if (!found) return
+        const open = button(strings.showGone, () => show(GONE), 'quiet')
+        open.setAttribute('aria-label', strings.showGoneOf)
+        element.className = `modranth-backups-gone${found.isBad ? ' bad' : ''}${hasWorlds() ? '' : ' alone'}`
+        element.append(icon(document, 20, HISTORY), el(document, 'span', { text: found.text() }), open)
       },
     })
 
@@ -393,16 +461,19 @@ const content: StrategyHooks = {
       stopQuery = () => {}
       id = next
       backups = null
+      gone = []
       unread = false
       pointedAt = null
       if (!next) return
       const query = ['worlds', next]
-      lastWorlds = api.contentQuery(query)
+      lastWorlds = api.contentQuery<AppWorld[]>(query)
       stopQuery = api.onQueryChange(query, () => {
-        const worlds = api.contentQuery(query)
+        const worlds = api.contentQuery<AppWorld[]>(query)
         if (worlds === lastWorlds) return
+        const isFirst = !lastWorlds
         lastWorlds = worlds
-        if (Date.now() - readAt > FRESH_MS) void read()
+        if (isFirst) void findGone(next).then(refresh)
+        else readSoon()
       })
       void read()
     }

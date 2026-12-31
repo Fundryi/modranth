@@ -37,6 +37,18 @@
           "id": "label.singleplayer"
         },
         {
+          "kind": "i18n",
+          "id": "app.instance.worlds.tabs-label"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.instance.worlds.tab.worlds"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.instance.worlds.no-servers-heading"
+        },
+        {
           "kind": "component",
           "name": "TooltipDirective"
         },

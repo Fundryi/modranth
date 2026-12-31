@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Seek, Write};
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::thread;
@@ -129,15 +129,22 @@ pub fn restore(
     let made = File::create_new(unfinished.join(IN_USE))
         .and_then(|in_use| in_use.lock().map(|()| in_use))
         .map_err(Trouble::from)
-        .and_then(|in_use| {
+        .and_then(|mut in_use| {
             let world = unfinished.join(format!("{UNFINISHED}{token}"));
             unpack(&mut zip, &found, &world, progress)?;
             let wanted = found.folder.as_deref().unwrap_or_else(|| name_in(file));
-            let name = move_to_worlds(&world, &saves, wanted, &backed_up(instance)?)?;
-            drop(in_use);
-            Ok(name)
+            let backed_up = backed_up(instance)?;
+            Ok(move_to_worlds(
+                &world,
+                &saves,
+                wanted,
+                &backed_up,
+                &mut in_use,
+            )?)
         });
-    remove_folder(&unfinished);
+    if made.is_err() {
+        remove_folder(&unfinished);
+    }
     made.map(|world| json!({"world": world}))
 }
 
@@ -314,6 +321,7 @@ fn move_to_worlds(
     saves: &Path,
     wanted: &str,
     backed_up: &HashSet<String>,
+    in_use: &mut File,
 ) -> io::Result<String> {
     let wanted = wanted.trim_end_matches(['.', ' ']);
     let wanted = if wanted.is_empty() { "World" } else { wanted };
@@ -330,6 +338,7 @@ fn move_to_worlds(
         let is_taken = fs::symlink_metadata(&to).is_ok()
             || (count > first && backed_up.contains(&name.to_lowercase()));
         if !is_taken {
+            write_name(in_use, &name)?;
             match fs::rename(world, &to) {
                 Ok(()) => return Ok(name),
                 Err(_) if fs::symlink_metadata(&to).is_ok() => {}
@@ -344,6 +353,13 @@ fn move_to_worlds(
         count = count.saturating_add(1);
         name = format!("{base} ({count})");
     }
+}
+
+fn write_name(in_use: &mut File, name: &str) -> io::Result<()> {
+    in_use.set_len(0)?;
+    in_use.rewind()?;
+    in_use.write_all(name.as_bytes())?;
+    in_use.sync_all()
 }
 
 pub fn sweep(instance: &Path) {

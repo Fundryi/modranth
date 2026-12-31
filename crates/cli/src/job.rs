@@ -83,14 +83,14 @@ fn run(job: &Value) -> Option<()> {
     if let (Some(last), Value::Object(answer)) = (last.as_object_mut(), answer) {
         last.extend(answer);
     }
-    (0..LAST_WRITES)
-        .any(|_| {
-            fs::write(&file, last.to_string()).is_ok() || {
-                thread::sleep(BEAT);
-                false
-            }
-        })
-        .then_some(())
+    let is_told = (0..LAST_WRITES).any(|_| {
+        fs::write(&file, last.to_string()).is_ok() || {
+            thread::sleep(BEAT);
+            false
+        }
+    });
+    worlds::sweep(&instance);
+    is_told.then_some(())
 }
 
 fn beat(file: &Path, token: &str, progress: &Progress, is_over: &AtomicBool) {

@@ -37,11 +37,14 @@ export interface Restoring {
 
 const BACKUPS = 'backups'
 const REPORT = `${BACKUPS}/.modranth-job.json`
+const UNFINISHED = 'saves/.modranth-back-'
+const IN_USE = 'in-use'
 const LOOK_MS = 400
 const SILENT_LOOKS = 60
+const LOOKS_BEFORE_CHECK = 10
 const LOOKS_FOR_SPACE = 12
 const NOT_THERE = /os error [23]\b/
-const IN_USE = /already locked/
+const LOCKED = /already locked/
 
 export class Trouble extends Error {}
 
@@ -67,7 +70,7 @@ export function reasonOf(e: unknown): string {
 
 export function inWords(e: unknown): string {
   const reason = reasonOf(e)
-  return e instanceof Trouble ? reason : IN_USE.test(reason) ? strings.inUse : strings.failed({ why: reason })
+  return e instanceof Trouble ? reason : LOCKED.test(reason) ? strings.inUse : strings.failed({ why: reason })
 }
 
 export function createWork(api: ReadyApi) {
@@ -81,10 +84,11 @@ export function createWork(api: ReadyApi) {
   const readList = (instanceId: string, path: string) => api.appCommand<AppFile[]>('plugin:files|file_list', { instanceId, path })
   const readWorlds = async (instanceId: string) => (await api.appCommand<AppWorld[]>('plugin:worlds|get_instance_worlds', { instanceId })).filter(({ type }) => type === 'singleplayer')
 
+  const readText = async (instanceId: string, path: string) => new TextDecoder().decode(new Uint8Array(await api.appCommand<number[]>('plugin:files|file_read', { instanceId, path })))
+
   const readReport = async (instanceId: string, token: string): Promise<Told | null> => {
     try {
-      const bytes = await api.appCommand<number[]>('plugin:files|file_read', { instanceId, path: REPORT })
-      const told: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes)))
+      const told: unknown = JSON.parse(await readText(instanceId, REPORT))
       return isRecord(told) && told.token === token ? (told as Told) : null
     } catch {
       return null
@@ -114,6 +118,18 @@ export function createWork(api: ReadyApi) {
     return null
   }
 
+  const findMade = async ({ id, token }: Restoring): Promise<Told | null> => {
+    try {
+      const folder = UNFINISHED + token
+      const [left, ...more] = await readList(id, folder)
+      if (left?.name !== IN_USE || more.length) return null
+      const world = await readText(id, `${folder}/${IN_USE}`)
+      return (await readWorlds(id)).some(({ path }) => path === world) ? { world } : null
+    } catch {
+      return null
+    }
+  }
+
   return {
     async files(instanceId: string): Promise<AppFile[]> {
       try {
@@ -125,7 +141,14 @@ export function createWork(api: ReadyApi) {
     },
     fullPath,
     newToken,
-    follow,
+    readWorlds,
+    async restored(restoring: Restoring, onChange: (told: Told) => void): Promise<Told | null> {
+      for (const looks of [LOOKS_BEFORE_CHECK, SILENT_LOOKS]) {
+        const told = (await follow(restoring.id, restoring.token, onChange, looks)) ?? (await findMade(restoring))
+        if (told) return told
+      }
+      return null
+    },
     async ensureSpace(instanceId: string, world: string): Promise<void> {
       const token = newToken()
       start('space', await fullPath(instanceId), token, { world })

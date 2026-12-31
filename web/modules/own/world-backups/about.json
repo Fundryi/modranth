@@ -1,8 +1,8 @@
 {
   "short": "World backups",
-  "what": "Backs up a world with one click, shows its backups and gets one back as a new world. The world you have now is never overwritten. Backups made in Minecraft show up too. Every backup is a full copy, so big worlds take space.",
+  "what": "Backs up a world with one click, shows its backups and gets one back as a new world, also when the world itself is gone. The world you have now is never overwritten. Backups made in Minecraft show up too. Every backup is a full copy, so big worlds take space.",
   "where": "On the page of an instance, under Quickplay, in the menu of a world",
   "network": null,
   "login": false,
-  "words": "world save backup restore bring back copy lost undo safe zip"
+  "words": "world save backup restore bring back copy lost undo safe zip deleted gone"
 }
