@@ -63,8 +63,51 @@
           "command": "plugin:install|install_job_get"
         },
         {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_list"
+        },
+        {
           "kind": "text",
           "value": "extracting_overrides"
+        },
+        {
+          "kind": "text",
+          "value": "preparing_instance"
+        },
+        {
+          "kind": "text",
+          "value": "resolving_pack"
+        },
+        {
+          "kind": "text",
+          "value": "downloading_pack_file"
+        },
+        {
+          "kind": "text",
+          "value": "rollback_error"
+        },
+        {
+          "kind": "text",
+          "value": "create_modpack_instance"
+        },
+        {
+          "kind": "text",
+          "value": "imported_modpack"
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "text",
+          "value": "plugin:files|file_list",
+          "chunk": "files"
+        },
+        {
+          "kind": "text",
+          "value": "plugin:files|file_delete",
+          "chunk": "files"
         },
         {
           "kind": "text",
