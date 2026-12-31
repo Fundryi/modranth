@@ -1,4 +1,4 @@
-import { loaderName, type Item } from '../../shared/content.ts'
+import { loaderName, withoutDisabled, type Item } from '../../shared/content.ts'
 import { strings } from './strings.ts'
 
 export type Format = 'versions' | 'links' | 'files'
@@ -15,7 +15,7 @@ export interface About {
 const KINDS = ['mod', 'resourcepack', 'datapack', 'shaderpack'] as const
 
 const marked = (text: string): string => text.replace(/[\\`*_~|[\]<>]/g, '\\$&')
-const fileName = (item: Listed): string => item.file_name.replace(/\.disabled$/, '')
+const fileName = (item: Listed): string => withoutDisabled(item.file_name)
 const nameOf = (item: Listed): string => item.project?.title ?? item.embedded_metadata?.name ?? fileName(item)
 
 function lineOf(item: Listed, format: Format): string {

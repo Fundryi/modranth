@@ -1,6 +1,6 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage } from '../../shared/content.ts'
+import { contentPage, withoutDisabled } from '../../shared/content.ts'
 import { listFilters, tagFilter } from '../../shared/filters.ts'
 import { cleanNote, LONGEST_NOTE, noteKey, NOTES, withNote, type Notes } from '../../shared/notes.ts'
 import { button, cross, useStyles } from '../../shared/window.ts'
@@ -11,7 +11,6 @@ const PEN: Shape[] = [['path', { d: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 1
 
 const report = { rows: 0, noted: 0 }
 
-const fileOf = (path: string) => path.replace(/\.disabled$/, '')
 
 const content: StrategyHooks = {
   ready(api) {
@@ -52,7 +51,7 @@ const content: StrategyHooks = {
           const parent = lines?.children.length === 2 ? lines.children[1] : null
           const summary = lines?.parentElement
           if (!parent || !summary) return []
-          const file = fileOf(item.id)
+          const file = withoutDisabled(item.id)
           const name = noteKey(item)
           const note = String(notes[instance]?.[name] ?? '')
           const open = drafts.has(file)

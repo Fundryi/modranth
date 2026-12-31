@@ -2,7 +2,7 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { changeMods, NotNow } from '../../shared/add.ts'
-import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
+import { contentPage, withoutDisabled, type ContentManager, type Item } from '../../shared/content.ts'
 import { hasModsOff } from '../../shared/crash-search.ts'
 import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
@@ -28,7 +28,7 @@ const CLOSED = 'closed'
 const report = { lastError: null as string | null, needed: 0, unused: 0 }
 
 const nameOf = (item: Item) => item.project?.title ?? item.file_name
-const fileOf = (item: Item) => item.file_name.replace(/\.disabled$/, '')
+const fileOf = (item: Item) => withoutDisabled(item.file_name)
 
 function neededBy(users: User[]): { why: string; spoken: string } {
   const count = users.length

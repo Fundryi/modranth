@@ -1,5 +1,5 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { loadersFor, loadVersions, type Item, type Version } from '../../shared/content.ts'
+import { loadersFor, loadVersions, withoutDisabled, type Item, type Version } from '../../shared/content.ts'
 import { needsOf } from './plan.ts'
 import { bestFile, newestBefore, runs, stateOf, type Entry, type State, type Support } from './ready.ts'
 
@@ -32,7 +32,7 @@ export const candidates = (items: Named[], loader: string): Candidate[] =>
       type: item.project_type,
       project: item.project?.id ?? null,
       loaders: loadersFor(loader, item.project_type),
-      name: item.project?.title ?? item.embedded_metadata?.name ?? item.file_name.replace(/\.disabled$/, ''),
+      name: item.project?.title ?? item.embedded_metadata?.name ?? withoutDisabled(item.file_name),
       installed: item.version?.id ?? '',
     }))
 

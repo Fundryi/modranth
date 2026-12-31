@@ -2,7 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
-import { loaderName, loadVersions } from '../../shared/content.ts'
+import { loaderName, loadVersions, withoutDisabled } from '../../shared/content.ts'
 import { isSearching, isSwitching } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
@@ -126,8 +126,7 @@ class JobFailed extends Error {
 const isActive = ({ status }: Job): boolean => status === 'queued' || status === 'running'
 const instanceOf = (job: Job): string | null => job.instance_id ?? job.target?.instance_id ?? null
 export const textOf = (e: unknown): string => (e && typeof e === 'object' && 'message' in e ? String(e.message) : message(e))
-const fileOf = (path: string): string => path.replace(/\.disabled$/, '')
-const keyOf = ({ project, item }: Candidate): string => project ?? fileOf(item.file_path)
+const keyOf = ({ project, item }: Candidate): string => project ?? withoutDisabled(item.file_path)
 const firstName = (name: string): string => `${name} ...`
 
 export async function loaderFor(api: ReadyApi, loader: string): Promise<(minecraft: string) => string | null> {
@@ -321,7 +320,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const states = new Map(lines.flatMap((line) => (line.item.synced_pack ? [] : [[line, check.judge(line, target)] as const])))
       if ([...states.values()].some(({ kind }) => kind === 'looking')) throw new Stop(strings.whyOffline)
 
-      const updates = [...fits].flatMap(([line, version]) => (version.id === line.installed || failed.has(fileOf(line.item.file_path)) ? [] : [{ path: line.item.file_path, version }]))
+      const updates = [...fits].flatMap(([line, version]) => (version.id === line.installed || failed.has(withoutDisabled(line.item.file_path)) ? [] : [{ path: line.item.file_path, version }]))
       const frozen = lines.filter(({ item }) => item.locked && updates.some(({ path }) => path === item.file_path))
       if (frozen.length) {
         saved.frozen = [...new Set([...saved.frozen, ...frozen.map((line) => line.project ?? '')])]
@@ -333,13 +332,13 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const packets = toPackets(updates)
       for (const [i, packet] of packets.entries()) {
         const next = Date.now() + packet.requests * REQUEST_MS
-        for (const { path } of await update(packet.moves, state)) failed.add(fileOf(path))
+        for (const { path } of await update(packet.moves, state)) failed.add(withoutDisabled(path))
         if (i < packets.length - 1) await pause(Math.max(0, next - Date.now()))
       }
 
       const off = lines.flatMap((line): Off[] => {
         const found = states.get(line)
-        if (failed.has(fileOf(line.item.file_path))) return [{ line, kind: 'failed', label: strings.failedMove, neededBy: [] }]
+        if (failed.has(withoutDisabled(line.item.file_path))) return [{ line, kind: 'failed', label: strings.failedMove, neededBy: [] }]
         return found?.kind === 'notYet' || found?.kind === 'unknown' ? [{ line, ...found, neededBy: [] }] : []
       })
       say(strings.turningOff, MOVED)
@@ -347,8 +346,8 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
 
       const after = await read()
       const isOff = new Set(off.map(({ line }) => line))
-      const stillOn = off.filter(({ line }) => after.some((item) => item.enabled && fileOf(item.file_path) === fileOf(line.item.file_path)))
-      const notMoved = updates.filter(({ path, version }) => !failed.has(fileOf(path)) && !after.some((item) => item.version?.id === version.id))
+      const stillOn = off.filter(({ line }) => after.some((item) => item.enabled && withoutDisabled(item.file_path) === withoutDisabled(line.item.file_path)))
+      const notMoved = updates.filter(({ path, version }) => !failed.has(withoutDisabled(path)) && !after.some((item) => item.version?.id === version.id))
       if (stillOn.length || notMoved.length) throw new Stop(strings.whyMissing({ count: stillOn.length + notMoved.length }))
       if (saved.frozen.length) {
         for (const item of after) if (item.project && saved.frozen.includes(item.project.id) && !item.locked) await change(FREEZE, { projectPath: item.file_path, locked: true })

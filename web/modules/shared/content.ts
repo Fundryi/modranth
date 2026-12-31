@@ -88,6 +88,8 @@ export interface ContentPage {
   rows(): Row[]
 }
 
+export const withoutDisabled = (path: string): string => path.replace(/\.disabled$/, '')
+
 const NONE: Item[] = []
 const MANAGER = 'modrinth:contentManagerContext'
 const ROWS = '[data-content-card-item]'

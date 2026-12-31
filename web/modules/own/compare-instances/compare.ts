@@ -1,4 +1,4 @@
-import type { Item } from '../../shared/content.ts'
+import { withoutDisabled, type Item } from '../../shared/content.ts'
 
 export type ListedItem = Item & { embedded_metadata?: { name?: string | null } | null }
 
@@ -32,7 +32,7 @@ const VERSION_NUMBER = /\d\.\d/
 export function toEntries(items: ListedItem[]): Map<string, Entry> {
   const entries = new Map<string, Entry>()
   for (const item of items) {
-    const file = item.file_name.replace(/\.disabled$/, '')
+    const file = withoutDisabled(item.file_name)
     const type = item.project_type === 'shaderpack' ? 'shader' : item.project_type
     const key = item.project ? `project ${item.project.id}` : `file ${type} ${file}`
     if (entries.get(key)?.enabled) continue

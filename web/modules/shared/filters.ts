@@ -1,7 +1,7 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
 import { defineTexts, language } from '../../loader/src/texts.ts'
 import { isComputed, readers, renew, sources, withReaders, type Computed } from './computed.ts'
-import type { ContentManager, ContentPage, Item } from './content.ts'
+import { withoutDisabled, type ContentManager, type ContentPage, type Item } from './content.ts'
 
 type Chosen = Record<string, string[]>
 
@@ -59,7 +59,7 @@ const strings = defineTexts('filters', { tag: 'Tag' })
 const lists = new WeakMap<ContentManager, List | null>()
 const kept = new Map<string, { type: string | null; values: Chosen }>()
 
-export const fileOf = (item: Item): string => item.id.replace(/\.disabled$/, '')
+export const fileOf = (item: Item): string => withoutDisabled(item.id)
 
 function holds({ value }: Computed, ...fields: string[]): boolean {
   return Array.isArray(value) && value.length > 0 && value.every((entry: unknown) => typeof entry === 'object' && entry !== null && fields.every((field) => field in entry))
