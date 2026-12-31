@@ -2,7 +2,7 @@ import { defineTexts } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('compare-instances', {
   tool: 'Compare',
-  toolTip: 'Compare: see what another instance has and this one does not',
+  toolTip: 'See what another instance has and this one does not',
   title: 'Compare with another instance',
   pair: '{here} and {other}',
   other: 'Other instance',

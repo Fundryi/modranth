@@ -2,7 +2,7 @@ import { defineTexts } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('pack-ready', {
   tool: 'Newer Minecraft',
-  toolTip: 'Newer Minecraft: see which of your mods are ready for a newer Minecraft',
+  toolTip: 'See which of your mods are ready for a newer Minecraft',
   title: 'Ready for a newer Minecraft?',
   fromVersionTo: 'From {version} to {choice}',
   readyCount: '{count} ready',

@@ -4,7 +4,7 @@ import type { State } from './history.ts'
 export const strings = defineTexts('update-history', {
   title: 'History of updates',
   history: 'History',
-  historyTip: 'History: see what was updated and undo it',
+  historyTip: 'See what was updated and undo it',
   when: '{day, select, today {Today at {time}} yesterday {Yesterday at {time}} other {On {date} at {time}}}',
   updated: '{count, plural, one {# project} other {# projects}} updated',
   areBack: '{count, plural, one {# project is back} other {# projects are back}}',

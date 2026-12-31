@@ -2,7 +2,7 @@ import { defineTexts, listed } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('crash-finder', {
   tool: 'Find a crash',
-  toolTip: 'Find a crash: find the mod that crashes the game',
+  toolTip: 'Find the mod that crashes the game',
   title: 'Find the mod that crashes',
   how: 'Half of your mods are turned off. Then you start the game, do what made it crash, and say here if it still crashes. After about {rounds, plural, one {# round} other {# rounds}} one mod is left. At the end everything is put back as it was.',
   world: 'Use a new or a copied world. Missing mods can damage a world.',
