@@ -521,6 +521,19 @@
       }
     }
     if (!box.textContent.trim()) box.replaceChildren(make('p', 'This version has no notes.'))
+    const heads = [...box.querySelectorAll(':scope>h4')]
+    box.classList.toggle('plain', heads.length < 2)
+    if (heads.length > 1) heads.forEach((head, n) => {
+      const part = make('details', '', 'log-part')
+      const title = make('summary')
+      const inside = make('div', '', 'log-cols')
+      while (head.nextSibling && head.nextSibling.tagName !== 'H4') inside.append(head.nextSibling)
+      const count = inside.querySelectorAll('li').length
+      title.append(...head.childNodes, make('i', String(count || '')))
+      part.append(title, inside)
+      part.open = !n
+      head.replaceWith(part)
+    })
     return box
   }
   let releases = []
@@ -537,9 +550,11 @@
     logBody.style.cssText = `height:${to}px;overflow:clip;transition:height .32s var(--ease)`
     grown = setTimeout(() => (logBody.style.cssText = ''), 360)
   }
-  let tall = 0
+  const room = () => (stacked.matches ? 460 : 420)
   const fold = (text) => {
-    const more = make('button', 'Show the rest', 'log-more')
+    if (text.offsetHeight <= room() + 90) return
+    const count = text.querySelectorAll('li').length
+    const more = make('button', count ? `Show all ${count}` : 'Show the rest', 'log-more')
     more.type = 'button'
     more.addEventListener('click', () => {
       const from = logBody.offsetHeight
@@ -552,8 +567,11 @@
     })
     text.addEventListener('focusin', () => more.isConnected && more.click())
     text.classList.add('folded')
-    text.style.height = `${tall}px`
-    logBody.append(more)
+    text.style.height = `${room()}px`
+    const { top, right } = text.getBoundingClientRect()
+    const ends = [...text.querySelectorAll('li,p,pre')].map((e) => e.getBoundingClientRect()).filter((e) => e.left < right).map((e) => e.bottom - top)
+    text.style.height = `${Math.ceil(Math.min(room(), Math.max(...ends)) + 2)}px`
+    text.after(more)
   }
   const choose = (n) => {
     if (n === chosen) return
@@ -571,8 +589,12 @@
       tab.tabIndex = tab.id === `log-${n}` ? 0 : -1
     }
     log.dataset.log = 'ready'
-    if (!n) tall = text.offsetHeight
-    else if (tall && text.offsetHeight > tall + 60) fold(text)
+    const parts = [...text.querySelectorAll('.log-part')]
+    if (!parts.length) fold(text)
+    for (const part of parts) {
+      if (part.open) fold(part.lastChild)
+      else part.addEventListener('toggle', () => fold(part.lastChild), { once: true })
+    }
     grow(from)
   }
   const tell = (found) => {

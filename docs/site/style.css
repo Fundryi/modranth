@@ -168,7 +168,14 @@ html:not(.js) .console{display:block}
 .theme-name{display:flex;justify-content:space-between;padding:6px 8px 2px;font-size:12.5px;line-height:16px;color:var(--muted)}
 .theme-name span:first-child{color:var(--text)}
 
-.under{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 48px;margin-top:var(--gap);padding:16px 20px;font-size:14px;line-height:21px;color:var(--text)}
+.under{position:relative;z-index:1;margin-top:var(--gap);padding:20px 24px 16px;color:var(--text)}
+.under-lead{font-size:17px;line-height:24px}
+.under-lead b,.under li b{font-weight:600}
+.under-lead a{margin-left:8px;font-size:15px;color:var(--muted)}
+.under ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 32px;margin-top:14px}
+.under li{font-size:14.5px;line-height:1.45;color:var(--muted);text-wrap:pretty}
+.under li b{display:block;margin-bottom:2px;font-size:15.5px;color:var(--text)}
+.under-note{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:20px;color:var(--muted)}
 
 .sec{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:32px 48px}
 .sec h2,.last h2,.log h2{font-weight:600;font-size:clamp(28px,3.1vw,44px);line-height:1.08;letter-spacing:-.024em;text-wrap:balance}
@@ -269,23 +276,26 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .hey.press i{animation:hey 1.7s var(--ease) 2}
 .hey.dark i{background:var(--on-accent)}
 @keyframes hey{from{opacity:.55;transform:scale(.3)}26%,to{opacity:0;transform:scale(1.25)}}
-.facts dt{font-weight:600;font-size:17px;line-height:24px;margin-bottom:6px}
-.facts dd{font-size:15px;line-height:1.55;color:var(--muted)}
-.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin-top:34px}
-.facts div{padding:20px 0 22px;border-top:1px solid var(--line)}
-.facts div:last-child:nth-child(odd){grid-column:1/-1}
+.facts{margin-top:34px;border-bottom:1px solid var(--line)}
+.facts details{border-top:1px solid var(--line)}
+.facts summary{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 10px;gap:4px 24px;align-items:center;padding:16px 4px 17px 0;cursor:pointer;list-style:none}
+.facts summary b{font-weight:600}
+.facts summary span{color:var(--muted);font-size:15.5px;line-height:1.45;text-wrap:pretty}
+.facts ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px;padding:2px 34px 24px calc(12*17px + 24px)}
+.facts li{font-size:14.5px;line-height:1.5;color:var(--muted)}
+.facts li b{display:block;font-weight:600;color:var(--text)}
 .faq{padding-block:clamp(6px,1vw,14px)}
 .faq details+details{border-top:1px solid var(--line)}
 .faq summary{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:17px 0;font-weight:600;cursor:pointer;list-style:none}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"";flex:none;width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .32s var(--ease),border-color .16s}
-.faq{interpolate-size:allow-keywords}
-.faq details::details-content{height:0;overflow:clip;opacity:0;transition:height .32s var(--ease),opacity .32s var(--ease),content-visibility .32s allow-discrete}
-.faq details[open]::details-content{height:auto;opacity:1}
-.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+:is(.faq,.facts,.log-notes) summary::-webkit-details-marker{display:none}
+:is(.faq,.facts,.log-notes) summary::after{content:"";flex:none;width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg);transition:transform .32s var(--ease),border-color .16s}
+.faq,.facts,.log-notes{interpolate-size:allow-keywords}
+:is(.faq,.facts,.log-notes) details::details-content{height:0;overflow:clip;opacity:0;transition:height .32s var(--ease),opacity .32s var(--ease),content-visibility .32s allow-discrete}
+:is(.faq,.facts,.log-notes) details[open]::details-content{height:auto;opacity:1}
+:is(.faq,.facts,.log-notes) details[open] summary::after{transform:translateY(2px) rotate(225deg)}
 .faq details p{padding:0 0 20px;max-width:42em;color:var(--muted)}
-@media (hover:hover){.faq summary:hover::after{border-color:var(--text)}}
-.faq summary:active::after{border-color:var(--accent)}
+@media (hover:hover){:is(.faq,.facts,.log-notes) summary:hover::after{border-color:var(--text)}}
+:is(.faq,.facts,.log-notes) summary:active::after{border-color:var(--accent)}
 
 #changes{margin-top:clamp(24px,4svh,40px)}
 .log{--in:clamp(20px,2.6vw,40px);display:grid;grid-template-columns:264px minmax(0,1fr);gap:0 clamp(28px,3.4vw,52px);padding:var(--in)}
@@ -308,8 +318,14 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .log-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-bottom:16px;padding-top:7px}
 .log-head h3{font-weight:600;font-size:22px;line-height:28px;letter-spacing:-.01em}
 .log-head time{font-size:14px;color:var(--muted)}
-.log-notes{columns:2;column-gap:clamp(28px,3.4vw,52px);font-size:14.5px;line-height:1.45;color:var(--muted);overflow-wrap:break-word;animation:swap .2s var(--ease)}
+.log-notes{font-size:14.5px;line-height:1.45;color:var(--muted);overflow-wrap:break-word;animation:swap .2s var(--ease)}
+.log-cols,.log-notes.plain{columns:2;column-gap:clamp(28px,3.4vw,52px)}
 .log-notes :is(h4,p,pre,li){break-inside:avoid}
+.log-part{border-top:1px solid var(--line)}
+.log-part:last-child{border-bottom:1px solid var(--line)}
+.log-part summary{display:flex;align-items:center;gap:10px;padding:12px 2px 12px 0;font-weight:600;font-size:15.5px;line-height:22px;color:var(--text);cursor:pointer;list-style:none}
+.log-part summary i{margin-right:auto;padding:0 8px;border-radius:99px;background:var(--panel-2);color:var(--muted);font-style:normal;font-size:12.5px;line-height:20px}
+.log-cols{padding:2px 0 18px}
 .log-notes li{position:relative;padding-left:15px}
 .log-notes li+li,.log-notes p+p{margin-top:7px}
 .log-notes ul li::before{content:"";position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--track)}
@@ -325,7 +341,9 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 .log-notes h4::after{content:"";display:block;height:56px;margin-bottom:-56px;pointer-events:none}
 .log-notes *+h4{margin-top:20px}
 .log-notes h4+*{margin-top:0}
-.log-notes.folded{column-fill:auto;overflow:clip}
+.folded{column-fill:auto;overflow:clip}
+.log-cols.folded{padding-bottom:0}
+.log-part .log-more{margin:6px 0 18px}
 .log-notes:focus{outline:0}
 .log-more{margin-top:14px;font-weight:600;font-size:14px;line-height:20px;color:var(--accent)}
 .log-more::after{content:"";display:inline-block;width:7px;height:7px;margin-left:9px;border:solid;border-width:0 1.5px 1.5px 0;transform:translateY(-3px) rotate(45deg)}
@@ -413,7 +431,10 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .frame{--side:calc((100vw - min(100vw - 2*var(--pad),980px))/2)}
   .sec{gap:28px 32px}
   .sec .pane{grid-column:1/-1}
-  .facts{grid-template-columns:minmax(0,1fr)}
+  .under ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts summary{grid-template-columns:minmax(0,1fr) 10px}
+  .facts summary span{grid-area:2/1/auto/-1}
+  .facts ul{padding:0 0 22px}
   .ways button{grid-template-columns:28px minmax(0,1fr) auto}
   .ways span{grid-column:2/-1;grid-row:2}
   .ways em{grid-column:3;grid-row:1}
@@ -447,6 +468,8 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
 }
 @media (max-width:699px),(max-width:1199px) and (orientation:landscape){
   .app[data-crop] .mapp{border-radius:8px}
+  .under ul,.facts ul{grid-template-columns:minmax(0,1fr)}
+  .under{padding:18px 18px 14px}
   .app[data-crop] .window{border-radius:0}
   .app[data-crop] .window::after{content:none}
   .rail{display:flex;flex-direction:column;gap:4px}
@@ -500,7 +523,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .draw{gap:10px 14px}
   .last{grid-template-columns:minmax(0,1fr)}
   .sec .pane,.log{margin-inline:-9px}
-  .log-notes{columns:1}
+  .log-cols,.log-notes.plain{columns:1}
   .js .log:not([data-log]) .log-body{min-height:1200px}
   .last-mark{width:56px}
   .last-get :is(a,button){padding:12px 9px;font-size:15px;white-space:normal}
