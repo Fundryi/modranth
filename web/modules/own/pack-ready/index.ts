@@ -29,6 +29,7 @@ interface PageContext {
 }
 
 const PACK = 'plugin:instance|instance_get_linked_modpack_content'
+const ITEMS = 'plugin:instance|instance_get_content_items'
 const FILES = 'plugin:files|file_list'
 const WORLDS = 'saves'
 const PACKS = ['modrinth_modpack', 'server_project_modpack', 'imported_modpack']
@@ -119,7 +120,7 @@ const content: StrategyHooks = {
       let open = true
       let looking = false
       let failed = false
-      let isRead = !source.link
+      let isRead = !source.link && !source.shared_instance
       let loaderOf: ((minecraft: string) => string | null) | null = null
 
       const select = el(document, 'select', { class: 'modranth-ready-select', attrs: { id: 'modranth-ready-version' } }, versions.map((version) => el(document, 'option', { text: version, attrs: { value: version } })))
@@ -193,6 +194,7 @@ const content: StrategyHooks = {
       }
       const look = async () => {
         if (looking) return
+        const checked = target
         looking = true
         failed = false
         draw()
@@ -202,17 +204,12 @@ const content: StrategyHooks = {
           }
           const loadLines = async () => {
             if (!isRead) {
-              const pack = await api.appCommand<Named[]>(PACK, { instanceId: source.id })
-              const own = page.items() as Named[]
-              const known = new Set(own.map((item) => item.file_path))
+              const ask = (command: string) => api.appCommand<Named[]>(command, { instanceId: source.id })
+              const [pack, own] = await Promise.all([source.link ? ask(PACK) : [], ask(ITEMS)])
               isRead = true
-              use([...own, ...pack.filter((item) => !known.has(item.file_path))])
+              use([...new Map([...pack, ...own].map((item) => [item.file_path, item])).values()])
             }
-            let before = ''
-            do {
-              before = target
-              await check.load(target, () => draw(true), () => open)
-            } while (open && before !== target)
+            await check.load(checked, () => draw(true), () => open)
           }
           await Promise.all([loadLoaders(), loadLines(), moves.look(source.id)])
         } catch (e) {
@@ -222,6 +219,7 @@ const content: StrategyHooks = {
         }
         looking = false
         draw(true)
+        if (open && checked !== target) void look()
       }
       select.addEventListener('change', () => {
         target = select.value

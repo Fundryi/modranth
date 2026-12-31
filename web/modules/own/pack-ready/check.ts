@@ -15,12 +15,6 @@ export interface Candidate extends Entry {
   installed: string
 }
 
-export interface Check {
-  judge(line: Candidate, target: string): State
-  fit(line: Candidate, target: string): Version | undefined
-  load(target: string, seen: () => void, wanted: () => boolean): Promise<void>
-}
-
 const CHECKED = ['mod', 'datapack']
 const MAX_PROJECTS = 100
 const OLDER_VERSIONS = 3
@@ -42,37 +36,31 @@ export const candidates = (items: Named[], loader: string): Candidate[] =>
       installed: item.version?.id ?? '',
     }))
 
-export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]): Check {
+export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]) {
   let installed: Map<string, Version> | null = null
   let projects: Map<string, Project> | null = null
   const found = new Map<string, Version[]>()
-  const asked = new Set<string>()
-  const askedKey = (line: Candidate, target: string) => `${target} ${line.project} ${line.loaders}`
+  const pins = new Map<string, Map<Candidate, Version>>()
+  const keyOf = (line: Candidate, target: string) => `${target} ${line.project} ${line.loaders}`
 
-  const pins = new Map<string, Map<string, Version>>()
-
-  const ownFit = (line: Candidate, target: string): Version | undefined => {
+  const fit = (line: Candidate, target: string): Version | undefined => {
     const now = installed?.get(line.installed)
-    return runs(now, target, line.loaders) ? now : bestFile(found.get(line.project ?? '') ?? [], target, line.loaders)
+    return pins.get(target)?.get(line) ?? (runs(now, target, line.loaders) ? now : bestFile(found.get(keyOf(line, target)) ?? [], target, line.loaders))
   }
-  const fit = (line: Candidate, target: string) => pins.get(target)?.get(line.project ?? '') ?? ownFit(line, target)
   const judge = (line: Candidate, target: string): State => {
     if (line.project && (!installed || !projects)) return { kind: 'looking' }
-    const pin = pins.get(target)?.get(line.project ?? '')
+    const pin = pins.get(target)?.get(line)
     if (pin) return { kind: 'ready', version: pin.id === line.installed ? null : pin.version_number }
-    return stateOf(line, target, { order, installed: installed?.get(line.installed), project: projects?.get(line.project ?? ''), found: found.get(line.project ?? '') ?? [], asked: asked.has(askedKey(line, target)) })
+    const known = found.get(keyOf(line, target))
+    return stateOf(line, target, { order, installed: installed?.get(line.installed), project: projects?.get(line.project ?? ''), found: known ?? [], asked: !!known })
   }
 
   const ask = async (part: Candidate[], wanted: string[], target: string) => {
     const lists = { project_ids: [...new Set(part.map((line) => line.project))].sort(), loaders: part[0]?.loaders, game_versions: wanted }
     const query = Object.entries(lists).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
     const answer = await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)
-    for (const version of answer.filter(hasLists).sort((a, b) => b.date_published.localeCompare(a.date_published))) {
-      const known = found.get(version.project_id)
-      if (known) known.push(version)
-      else found.set(version.project_id, [version])
-    }
-    for (const line of part) asked.add(askedKey(line, target))
+    const versions = answer.filter(hasLists).sort((a, b) => b.date_published.localeCompare(a.date_published))
+    for (const line of part) found.set(keyOf(line, target), versions.filter((version) => version.project_id === line.project))
   }
 
   const askAll = async (target: string, seen: () => void): Promise<boolean> => {
@@ -95,24 +83,24 @@ export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]):
   }
 
   const pinAll = async (target: string) => {
-    const own = new Map(lines.map((line) => [line.project, line]))
-    const moves = (line: Candidate) => ownFit(line, target)?.id !== line.installed
+    const isMoved = (...some: Candidate[]) => some.some((line) => fit(line, target)?.id !== line.installed)
+    const linesOf = (project: string) => lines.filter((line) => line.project === project)
     for (let pass = 0, before = ''; pass < MOST_PASSES; pass++) {
       const wanted = lines.flatMap((line) => {
         const version = line.item.enabled ? fit(line, target) : undefined
-        return (version ? needsOf(version) : []).flatMap((need) => (need.version_id && (!need.project_id || own.has(need.project_id)) ? [{ id: need.version_id, by: line }] : []))
+        return (version ? needsOf(version) : []).flatMap((need) => (need.version_id && (!need.project_id || linesOf(need.project_id).some((needed) => isMoved(line, needed))) ? [{ id: need.version_id, by: line }] : []))
       })
       const now = wanted.map(({ id }) => id).sort().join()
       if (now === before) return
       before = now
       const versions = await loadVersions(api, wanted.map(({ id }) => id))
-      const next = new Map<string, Version>()
+      const next = new Map<Candidate, Version>()
       for (const { id, by } of wanted) {
         const version = versions.get(id)
-        const needed = version && own.get(version.project_id)
-        if (!needed || !runs(version, target, needed.loaders) || !(moves(by) || moves(needed))) continue
-        const other = next.get(version.project_id)
-        if (!other || other.date_published < version.date_published) next.set(version.project_id, version)
+        for (const needed of version ? linesOf(version.project_id) : []) {
+          const other = next.get(needed)
+          if (version && runs(version, target, needed.loaders) && isMoved(by, needed) && (!other || other.date_published < version.date_published)) next.set(needed, version)
+        }
       }
       pins.set(target, next)
     }
@@ -121,7 +109,7 @@ export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]):
   return {
     judge,
     fit,
-    async load(target, seen, wanted) {
+    async load(target: string, seen: () => void, wanted: () => boolean): Promise<void> {
       const loadInstalled = async () => {
         installed ??= await loadVersions(api, lines.flatMap((line) => line.installed || []))
       }

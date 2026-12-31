@@ -2,10 +2,11 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
-import { loaderName } from '../../shared/content.ts'
+import { loaderName, loadVersions } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
 import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
+import { runs } from './ready.ts'
 import { strings } from './strings.ts'
 
 export interface Instance {
@@ -99,7 +100,6 @@ const DELETE = 'plugin:files|file_delete'
 const KEY = 'kept.copies'
 const BREAK_MS = 30 * 1000
 const MOST_BREAKS = 5
-const MOST_PASSES = 4
 const REQUEST_MS = 500
 const COPIED = 0.55
 const INSTALLED = 0.75
@@ -127,6 +127,7 @@ const isActive = ({ status }: Job): boolean => status === 'queued' || status ===
 const instanceOf = (job: Job): string | null => job.instance_id ?? job.target?.instance_id ?? null
 export const textOf = (e: unknown): string => (e && typeof e === 'object' && 'message' in e ? String(e.message) : message(e))
 const fileOf = (path: string): string => path.replace(/\.disabled$/, '')
+const keyOf = ({ project, item }: Candidate): string => project ?? fileOf(item.file_path)
 const firstName = (name: string): string => `${name} ...`
 
 export async function loaderFor(api: ReadyApi, loader: string): Promise<(minecraft: string) => string | null> {
@@ -221,10 +222,14 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     const copying = during((done, all) => (all ? strings.copying({ done, all }) : strings.copyingFiles), 0, COPIED)
     const removeOurs = async () => {
       const list = (path: string) => api.appCommand<Array<{ name: string; path: string; type: string }>>(FILES, { instanceId: saved.id, path })
-      const top = await list('')
+      const note = (e: unknown) => {
+        api.report(`own files not removed from the copy (${textOf(e)})`)
+        return []
+      }
+      const top = await list('').catch(note)
       const folders = top.filter(({ name, type }) => type === 'directory' && FOLDERS_WITH_OURS.includes(name))
-      const all = [top, ...(await Promise.all(folders.map(({ path }) => list(path))))].flat()
-      for (const { name, path } of all) if (OURS.test(name)) await change(DELETE, { path, recursive: true })
+      const all = [top, ...(await Promise.all(folders.map(({ path }) => list(path).catch(note))))].flat()
+      for (const { name, path } of all) if (OURS.test(name)) await change(DELETE, { path, recursive: true }).catch(note)
     }
     const copyFiles = async () => {
       let job: Job | undefined
@@ -234,7 +239,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         const all = await api.appCommand<Instance[]>(LIST, {})
         const source = all.find(({ id }) => id === saved.source)
         if (!source) throw new Stop(strings.whyGone({ name: saved.sourceName }), false)
-        if (source.install_stage !== 'installed' || addingNow(saved.source)) throw new Stop(strings.whyInstalling({ name: source.name }))
+        if (source.install_stage !== 'installed') throw new Stop(strings.whyInstalling({ name: source.name }))
         if (isSearching(saved.source)) throw new Stop(strings.whySearching({ name: source.name }))
         const names = all.map(({ name }) => name)
         saved.name = freeName(copyName(source.name, saved.from, saved.target), names)
@@ -251,7 +256,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const [copy, source] = await Promise.all([get(saved.id), get(saved.source)])
       if (copy?.install_stage !== 'installed') throw new Stop(strings.whyHalf, false)
       if (copy.name === firstName(saved.name)) await change(EDIT, { editInstance: { name: saved.working } })
-      await removeOurs().catch(() => {})
+      await removeOurs()
       saved.isTorn = !!source && (source.last_played ?? null) !== saved.sourcePlayed
       saved.isCopied = true
       keep(saved)
@@ -305,7 +310,8 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       const read = (cacheBehaviour?: string) => api.appCommand<Named[]>(ITEMS, { instanceId: saved.id, cacheBehaviour })
       const lines = candidates(await read('must_revalidate'), loader)
       const check = createCheck(api, lines, order())
-      await check.load(target, () => {}, () => true)
+      await check.load(target, () => {}, () => isLive)
+      if (!isLive) throw new Error('the feature was switched off')
       const fits = new Map(lines.flatMap((line) => {
         const version = line.item.synced_pack ? undefined : check.fit(line, target)
         return version ? [[line, version] as const] : []
@@ -347,47 +353,61 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         saved.frozen = []
         keep(saved)
       }
-      for (const [line, version] of fits) {
-        if (!line.item.enabled || isOff.has(line)) continue
-        const needs = needsOf(version).map((need) => need.project_id)
-        for (const one of off) if (one.line.project && needs.includes(one.line.project)) one.neededBy.push(line.name)
-      }
-      const known = new Set(lines.map((line) => line.project))
-      const more = candidates(after, loader).flatMap(({ project }) => (project && !known.has(project) ? [project] : []))
+      const known = new Set(lines.map(keyOf))
+      const more = candidates(after, loader).filter((line) => !known.has(keyOf(line)))
       if (more.length) {
-        saved.added.push(...more)
+        saved.added.push(...more.map(keyOf))
         keep(saved)
       }
-      const [added, moved] = [true, false].map((isAdded) => lines.filter((line) => !isOff.has(line) && saved.added.includes(line.project ?? '') === isAdded).map((line) => line.name)) as [string[], string[]]
-      return { isMore: more.length > 0, moved: moved.length, added, off: off.sort((a, b) => a.line.name.localeCompare(b.line.name)) }
+      const named = [...fits.values()].flatMap((version) => needsOf(version).flatMap((need) => (need.project_id ? [] : (need.version_id ?? []))))
+      const versions = await loadVersions(api, [...more.flatMap((line) => line.installed || []), ...named])
+      const came = more.flatMap((line) => {
+        const version = versions.get(line.installed)
+        return version && runs(version, target, line.loaders) ? [[line, version] as const] : []
+      })
+      for (const [line, version] of [...fits, ...came]) {
+        if (!line.item.enabled || isOff.has(line)) continue
+        const needs = needsOf(version).map((need) => need.project_id ?? versions.get(need.version_id ?? '')?.project_id)
+        for (const one of off) if (one.line.project && needs.includes(one.line.project)) one.neededBy.push(line.name)
+      }
+      const on = [...lines.filter((line) => !isOff.has(line)), ...more]
+      const added = on.filter((line) => saved.added.includes(keyOf(line))).map((line) => line.name)
+      return { isMore: came.length < more.length, moved: on.length - added.length, added, off: off.sort((a, b) => a.line.name.localeCompare(b.line.name)) }
     }
 
     const finish = async () => {
       const copy = await get(saved.id)
-      if (copy?.name === saved.working) {
+      if (!copy) throw new Stop(strings.whyGone({ name: saved.working }), false)
+      if (copy.name === saved.working) {
         const taken = (await api.appCommand<Instance[]>(LIST, {})).flatMap(({ id, name }) => (id === saved.id ? [] : [name]))
         saved.name = freeName(saved.name, taken)
         await change(EDIT, { editInstance: { name: saved.name } })
-      } else if (copy) saved.name = copy.name
+      } else saved.name = copy.name
     }
 
+    const hold = (instance: string) => {
+      const place = takePlace(instance, '')
+      return place && api.onDispose(place)
+    }
     const run = async () => {
-      let leave = () => {}
+      let leave: (() => void) | null = null
       try {
-        if (!saved.isCopied) await copyFiles()
+        if (!saved.isCopied) {
+          leave = hold(saved.source)
+          if (!leave) throw new Stop(strings.whyInstalling({ name: saved.sourceName }))
+          await copyFiles()
+          leave()
+        }
         if (saved.isTorn) throw new Stop(strings.whyTorn({ name: saved.sourceName }), false)
-        for (let place = takePlace(saved.id, ''); ; place = takePlace(saved.id, '')) {
-          if (place) {
-            leave = api.onDispose(place)
-            break
-          }
+        while (!(leave = hold(saved.id))) {
           await addingNow(saved.id)?.done
+          if (!isLive) return
         }
         if (isSearching(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
         failed.clear()
         const loader = await setVersion()
         let { isMore, ...result } = await moveMods(loader)
-        for (let pass = 1; isMore && pass < MOST_PASSES; pass++) ({ isMore, ...result } = await moveMods(loader))
+        while (isMore) ({ isMore, ...result } = await moveMods(loader))
         await finish()
         forget(saved)
         show({ kind: 'done', ...result })
@@ -402,7 +422,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
         }
         show({ kind: 'stopped', why: stop.message, isThere, goesOn: stop.goesOn })
       } finally {
-        leave()
+        leave?.()
       }
     }
     void run()
