@@ -8,19 +8,74 @@
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:logs|logs_get_logs",
-    "plugin:logs|logs_get_output_by_filename",
-    "plugin:logs|logs_get_live_log_buffer"
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "crash"
   ],
   "strategies": [
     {
       "id": "content",
       "usesIpc": false,
       "usesInternals": true,
+      "stylesheet": "crash-reason.css",
       "anchors": [
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "linkedModpackContent",
+          "chunk": "queries"
+        },
+        {
+          "kind": "text",
+          "value": "InstancePage",
+          "chunk": "instance-context"
+        },
+        {
+          "kind": "text",
+          "value": "consoleManagerContext",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "activeLogSourceIndex",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "writeEmptyState",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "presentLevels",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "Search logs",
+          "chunk": "layout"
+        },
+        {
+          "kind": "text",
+          "value": "instance_kill"
+        },
+        {
+          "kind": "text",
+          "value": "instance_get_full_path"
         }
       ]
     }

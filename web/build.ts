@@ -54,8 +54,6 @@ const MODULE_COMMANDS = new Set([
   'plugin:worlds|get_instance_worlds',
   'plugin:worlds|backup_world',
   'plugin:worlds|rename_world',
-  'plugin:logs|logs_get_logs',
-  'plugin:logs|logs_get_output_by_filename',
   'plugin:logs|logs_get_live_log_buffer',
   'plugin:install|install_duplicate_instance',
   'plugin:install|install_existing_instance',

@@ -1,7 +1,7 @@
 {
   "short": "Crash reason",
-  "what": "After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has the button that fixes it. When it is not sure, it says so. Nothing leaves this PC, and nothing changes without your click.",
-  "where": "On the page of an instance after a crash, and in its logs",
+  "what": "After a crash, a card says in plain words what happened, shows the line of the log that proves it, and has the button for the next step. When it is not sure, it says so. Nothing leaves this computer, and nothing changes without your click.",
+  "where": "Above the mods of an instance after a crash, and in its logs",
   "network": null,
   "login": false,
   "words": "crash crashed error log report reason explain why fix broken"

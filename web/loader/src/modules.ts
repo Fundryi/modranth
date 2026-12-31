@@ -131,6 +131,7 @@ import activityCss from '../../modules/extras/activity/activity.css'
 import crashReasonCode from '../../modules/own/crash-reason/index.ts'
 import crashReasonManifest from '../../modules/own/crash-reason/manifest.json'
 import crashReasonAbout from '../../modules/own/crash-reason/about.json'
+import crashReasonCss from '../../modules/own/crash-reason/crash-reason.css'
 import worldBackupsCode from '../../modules/own/world-backups/index.ts'
 import worldBackupsManifest from '../../modules/own/world-backups/manifest.json'
 import worldBackupsAbout from '../../modules/own/world-backups/about.json'
@@ -255,7 +256,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
   { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
-  { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: {} },
+  { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: { 'crash-reason.css': crashReasonCss } },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: { 'world-backups.css': worldBackupsCss } },
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
   { about: packContentAbout, manifest: packContentManifest as ModuleManifest, code: packContentCode, stylesheets: { 'pack-content.css': packContentCss } },

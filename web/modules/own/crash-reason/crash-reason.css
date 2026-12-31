@@ -1,0 +1,12 @@
+.modranth-crash-reason{outline:0}
+.modranth-crash-reason p{margin:0;overflow-wrap:anywhere}
+.modranth-crash-reason p+p{margin-top:.125rem}
+.modranth-crash-reason .modranth-button{flex:0 1 auto;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.modranth-crash-reason-head{flex-wrap:wrap;gap:.5rem .75rem}
+.modranth-crash-reason-head>.grow{flex:1 1 12rem}
+.modranth-crash-reason-body{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+.modranth-crash-reason-body>.modranth-crash-reason-text{flex:1 1 20rem;min-width:0}
+.modranth-crash-reason-buttons{display:flex;flex-wrap:wrap;gap:.5rem;min-width:0;max-width:100%}
+.modranth-crash-reason-proof{padding:.5rem .75rem;border:1px solid var(--surface-5);border-radius:.75rem;background:var(--surface-2);font-family:var(--mono-font,ui-monospace,Consolas,monospace);font-size:.8125rem;line-height:1.25rem;color:var(--color-base);overflow-wrap:anywhere}
+.modranth-crash-reason-proof span{display:block;color:var(--color-secondary)}
+.modranth-crash-reason-proof mark{background:transparent;color:var(--color-red)}
