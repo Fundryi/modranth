@@ -435,7 +435,7 @@ const content: StrategyHooks = {
         return (await comesTrue(mine, manager, (items) => items.some((one) => one.project?.id === project && one.version?.id === id), UPDATE_LIMIT_MS)) ? strings.updated({ mod, version }) : null
       }
       await changeMods(api, mine.id, change)
-      const isThere = await comesTrue(mine, manager, (items) => items.some((one) => withoutDisabled(pathOf(one)) === withoutDisabled(pathOf(item))) && !items.some((one) => pathOf(one) === pathOf(item)), TOGGLE_LIMIT_MS)
+      const isThere = await comesTrue(mine, manager, (items) => items.some((one) => withoutDisabled(pathOf(one)) === withoutDisabled(pathOf(item)) && one.enabled === (act.do === 'turnOn')), TOGGLE_LIMIT_MS)
       return isThere ? (act.do === 'turnOn' ? strings.turnedOn : strings.turnedOff)({ mod }) : null
     }
     const start = async (id: string, wish: Change) => {
