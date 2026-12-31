@@ -1,8 +1,8 @@
 import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
+import { changeMods, NotNow } from '../../shared/add.ts'
 import type { Item } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
 import { loadNeeds, type Needs } from '../../shared/needs.ts'
 import { projectTitle } from '../../shared/project-title.ts'
 import { button, useStyles } from '../../shared/window.ts'
@@ -116,13 +116,12 @@ const content: StrategyHooks = {
       failed.delete(id)
       draw()
       try {
-        if (isSearching(instance)) return void failed.set(id, words.searching)
         const now = (await read(instance))?.get(id)
         if (!now?.free) return
         const file = { instanceId: instance, projectPath: now.path }
         let path = now.path
-        if (act === 'remove') await api.appCommand(REMOVE, file)
-        else if (now.enabled !== (act === 'on')) path = await api.appCommand<string>(TOGGLE, { ...file, desiredEnabled: act === 'on' })
+        if (act === 'remove') await changeMods(api, instance, () => api.appCommand(REMOVE, file), id)
+        else if (now.enabled !== (act === 'on')) path = await changeMods(api, instance, () => api.appCommand<string>(TOGGLE, { ...file, desiredEnabled: act === 'on' }), id)
         turn++
         if (page?.instance !== instance) return
         if (act === 'remove') {
@@ -130,6 +129,7 @@ const content: StrategyHooks = {
           gone.add(id)
         } else installed?.set(id, { ...now, path, enabled: act === 'on' })
       } catch (e) {
+        if (e instanceof NotNow) return void failed.set(id, e.message)
         failed.set(id, strings.failed)
         const state = instanceOf(instance)
         if (!state || idle(state)) api.report(`project not ${act === 'remove' ? 'removed' : `turned ${act}`} (${message(e)})`)

@@ -1,8 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
+import { changeMods, NotNow } from '../../shared/add.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { hasModsOff } from '../../shared/crash-search.ts'
 import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { markedLine, notice } from '../../shared/places.ts'
@@ -87,7 +88,7 @@ const content: StrategyHooks = {
       if (!current) return
       const usage = usageOf(needs)
       for (const [id, users] of usage.neededBy) tags.set(id, users.map((user) => ({ name: nameOf(user), on: user.enabled })).sort((a, b) => Number(b.on) - Number(a.on)))
-      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing) && !isSearching(current.persistKey ?? '', needs.items)) {
+      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing) && !hasModsOff(current.persistKey ?? '', needs.items)) {
         const own = new Set(page.items())
         unused = usage.unused.filter((item) => {
           const allowed = own.has(item) && !item.synced_pack && current.permissions?.(item)
@@ -134,6 +135,7 @@ const content: StrategyHooks = {
       const kept = new Set<string>()
       let question: { items: Item[]; dependents: string[] } | null = null
       let working = false
+      let refused = ''
       const view = openWindow(api, {
         title: strings.title,
         onClose() {
@@ -143,17 +145,23 @@ const content: StrategyHooks = {
       const chosen = () => unused.filter((item) => !kept.has(fileOf(item))).flatMap((item) => page.item(item.id) ?? [])
       const work = async (job: () => Promise<unknown>) => {
         working = true
+        refused = ''
         drawFooter()
         try {
           await job()
         } catch (e) {
           report.lastError = message(e)
-          api.report(`libraries not changed (${message(e)})`)
+          if (e instanceof NotNow) refused = e.message
+          else api.report(`libraries not changed (${message(e)})`)
         }
         working = false
         if (!list) return
         draw()
         if (!view.element.contains(document.activeElement)) view.element.querySelector<HTMLElement>('[role=dialog]')?.focus()
+      }
+      const changing = async (change: (current: Manager) => Promise<void>) => {
+        const current = manager()
+        if (current?.persistKey) await changeMods(api, current.persistKey, () => change(current))
       }
       const ask = async () => {
         const items = chosen()
@@ -173,16 +181,16 @@ const content: StrategyHooks = {
               button(strings.delete, () => void work(async () => {
                 const still = question?.items.flatMap((item) => page.item(item.id) ?? []) ?? []
                 question = null
-                await manager()?.remove(still)
+                await changing((current) => current.remove(still))
               }), 'danger'),
             ]
           : [
               button(strings.delete, () => void work(ask).then(() => view.footer.querySelector('button')?.focus())),
-              ...(unused.some((item) => item.enabled) ? [button(words.turnOff, () => void work(async () => manager()?.setEnabled(turnedOn, false)), 'main')] : []),
+              ...(unused.some((item) => item.enabled) ? [button(words.turnOff, () => void work(() => changing((current) => current.setEnabled(turnedOn, false))), 'main')] : []),
             ]
         for (const entry of buttons) entry.disabled = working || !items.length
         if (!question && !turnedOn.length && buttons[1]) buttons[1].disabled = true
-        const text = question ? `${strings.ask({ count: question.items.length })} ${question.dependents.length ? strings.stillNeeded({ mods: names(question.dependents) }) : ''}`.trim() : unused.some((item) => item.enabled) ? strings.turnOffFirst : strings.allOff
+        const text = refused ? refused : question ? `${strings.ask({ count: question.items.length })} ${question.dependents.length ? strings.stillNeeded({ mods: names(question.dependents) }) : ''}`.trim() : unused.some((item) => item.enabled) ? strings.turnOffFirst : strings.allOff
         view.footer.replaceChildren(el(document, 'span', { class: 'grow modranth-libraries-hint', text, attrs: { role: 'status' } }), ...buttons)
       }
       const entryOf = (item: LibraryItem) => {
@@ -192,6 +200,7 @@ const content: StrategyHooks = {
           if (box.checked) kept.delete(fileOf(item))
           else kept.add(fileOf(item))
           question = null
+          refused = ''
           drawFooter()
         })
         return el(document, 'label', { class: 'modranth-entry modranth-libraries-entry' }, [

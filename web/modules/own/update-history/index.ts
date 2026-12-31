@@ -1,8 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
+import { changeMods, NotNow } from '../../shared/add.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
-import { isSearching } from '../../shared/crash-search.ts'
+import { whyNotNow } from '../../shared/gate.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -111,11 +112,6 @@ const content: StrategyHooks = {
       const entry = past()[0]
       return entry && entry.at > (all[current()?.persistKey ?? '']?.closed ?? 0) && Date.now() - entry.at < NOTICE_DAYS * 86400e3 ? entry : null
     }
-    const inTheWay = (manager: Manager): string | null => {
-      if (api.componentProvide<{ playing?: { value?: unknown } }>('modrinth:InstancePageContext')?.playing?.value) return strings.playing
-      if (manager.busy?.value) return strings.busy
-      return isSearching(manager.persistKey) ? words.searching : null
-    }
     const installed = (manager: Manager): Map<string, Item[]> => {
       const found = new Map<string, Item[]>()
       for (const item of manager.items.value) if (item.project) found.set(item.project.id, [...(found.get(item.project.id) ?? []), item])
@@ -166,11 +162,6 @@ const content: StrategyHooks = {
     const goBack = (mods: Mod[]) => {
       const manager = current()
       if (!manager || !open) return
-      const reason = inTheWay(manager)
-      if (reason) {
-        open.say([reason])
-        return
-      }
       const items = installed(manager)
       const state = stateFor(manager, items)
       const selections = mods.flatMap((mod) => (state(mod) === 'can' ? [{ id: items.get(mod.project)?.[0]?.id ?? '', projectId: mod.project, version: { id: mod.from.id } }] : []))
@@ -182,9 +173,18 @@ const content: StrategyHooks = {
       run = mine
       open.say([strings.running])
       open.draw()
-      goingBack = true
-      manager.applyUpdates(selections).catch(() => fail(mine))
-      goingBack = false
+      changeMods(api, mine.id, () => {
+        goingBack = true
+        const sent = manager.applyUpdates(selections)
+        goingBack = false
+        return sent
+      }).catch((e: unknown) => {
+        if (!(e instanceof NotNow)) return fail(mine)
+        if (run !== mine) return
+        run = null
+        open?.draw()
+        open?.say([e.message])
+      })
       watchRun(mine)
     }
 
@@ -212,11 +212,13 @@ const content: StrategyHooks = {
         if (!manager || run) return
         const state = stateFor(manager, installed(manager))
         const wanted = mods.filter((mod) => state(mod) === 'can')
-        const reason = inTheWay(manager) ?? (wanted.length ? null : strings.nothing)
-        say([reason ?? strings.checking])
-        if (reason) return
+        say([wanted.length ? strings.checking : strings.nothing])
+        if (!wanted.length) return
         const mine = turn
         try {
+          const reason = await whyNotNow(api, manager.persistKey)
+          if (mine !== turn) return
+          if (reason) return say([reason])
           const versions = await loadVersions(api, wanted.map((mod) => mod.from.id))
           if (mine !== turn) return
           const there = wanted.filter((mod) => versions.get(mod.from.id)?.project_id === mod.project)

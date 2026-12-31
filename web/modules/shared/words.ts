@@ -8,4 +8,7 @@ export const words = defineTexts('common', {
   turnOff: 'Turn off',
   turnOn: 'Turn on',
   searching: '“Find a crash” is still searching in this instance. End it first.',
+  playing: 'The game is running. Close it first.',
+  changing: 'This instance is being changed right now. Try again when that is done.',
+  unclear: 'It is not clear if the game is running, so nothing was changed.',
 })

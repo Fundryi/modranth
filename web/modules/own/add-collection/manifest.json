@@ -11,7 +11,8 @@
     "users_v2.getCollections"
   ],
   "appCommands": [
-    "plugin:instance|instance_install_project_with_dependencies"
+    "plugin:instance|instance_install_project_with_dependencies",
+    "plugin:process|process_get_by_instance_id"
   ],
   "strategies": [
     {

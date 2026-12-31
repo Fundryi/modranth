@@ -5,6 +5,7 @@
   "default": "on",
   "startsLive": true,
   "verifiedOn": ["0.25.1"],
+  "appCommands": ["plugin:process|process_get_by_instance_id"],
   "strategies": [
     {
       "id": "content",

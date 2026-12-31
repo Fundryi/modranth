@@ -115,12 +115,14 @@ const content: StrategyHooks = {
         mine.draw()
         void work()
       }
+      let refused = ''
       const work = async () => {
         if (running) return
         running = true
+        refused = ''
         present = await read(here).catch(() => present)
         for (const { project } of present.values()) if (project) added.add(project)
-        await addProjects(api, here.id, jobs, added, {
+        refused = await addProjects(api, here.id, jobs, added, {
           stopped: () => view !== mine || !!whyNot(),
           changed(project, state, e) {
             if (state === 'added') {
@@ -151,7 +153,7 @@ const content: StrategyHooks = {
           const count = addable().length
           addAll.textContent = strings.addAll({ count })
           addAll.hidden = count < 2
-          const text = mine.reason || (offline ? strings.offline : '')
+          const text = mine.reason || refused || (offline ? strings.offline : '')
           if (note.textContent !== text) note.textContent = text
           again.hidden = !offline || !!mine.reason
         },

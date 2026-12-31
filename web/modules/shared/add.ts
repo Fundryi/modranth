@@ -1,7 +1,9 @@
 import type { Island, ReadyApi } from '../../loader/src/api.ts'
 import { icon, type Shape } from '../../loader/src/ui/dom.ts'
 import { loadersFor, type ContentManager, type ContentPage, type Target, type Version } from './content.ts'
+import { whyNotNow } from './gate.ts'
 import type { AppWindow } from './window.ts'
+import { words } from './words.ts'
 
 const INSTALL = 'plugin:instance|instance_install_project_with_dependencies'
 
@@ -15,6 +17,7 @@ export interface Job extends Wanted {
 }
 
 export class InstallFailed extends Error {}
+export class NotNow extends Error {}
 
 interface InstanceEvent {
   event: string
@@ -94,7 +97,20 @@ export async function install(api: ReadyApi, instance: string, { project, type, 
   }
 }
 
-export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void }): Promise<void> {
+export async function changeMods<T>(api: ReadyApi, instance: string, change: () => Promise<T>, project = ''): Promise<T> {
+  const leave = takePlace(instance, project)
+  if (!leave) throw new NotNow(words.changing)
+  try {
+    const reason = await whyNotNow(api, instance)
+    if (reason) throw new NotNow(reason)
+    return await change()
+  } finally {
+    leave()
+  }
+}
+
+export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], added: Set<string>, hooks: { stopped(): boolean; changed(project: string, state: 'adding' | 'added' | 'failed', error?: unknown): void }): Promise<string> {
+  let reason = ''
   for (let job = jobs[0]; job; job = jobs[0]) {
     for (let other = running.get(instance); other; other = running.get(instance)) for (const id of await other.done) added.add(id)
     if (hooks.stopped()) break
@@ -103,6 +119,8 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
     if (leave) {
       let installed: string[] = []
       try {
+        reason = await whyNotNow(api, instance)
+        if (reason) break
         hooks.changed(project, 'adding')
         installed = await install(api, instance, job)
         for (const id of installed) added.add(id)
@@ -116,6 +134,7 @@ export async function addProjects(api: ReadyApi, instance: string, jobs: Job[], 
     if (added.has(project)) hooks.changed(project, 'added')
   }
   jobs.length = 0
+  return reason
 }
 
 export const kindsOf = (manager: ContentManager & { types?: { value: string[] } }): string[] => manager.types?.value ?? []

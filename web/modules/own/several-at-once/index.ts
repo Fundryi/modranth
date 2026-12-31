@@ -186,6 +186,7 @@ const content: StrategyHooks = {
       }
       const before = new Set(added)
       const jobs: Job[] = []
+      let refused = ''
       if (!stopped()) {
         for (const { id: project, name, type } of all) {
           const version = fits.get(project)
@@ -197,7 +198,7 @@ const content: StrategyHooks = {
           }
         }
         mine.all = all.filter(({ id: project }) => jobs.some((job) => job.project === project))
-        await addProjects(api, id, jobs, added, {
+        refused = await addProjects(api, id, jobs, added, {
           stopped,
           changed(project, state, e) {
             const one = all.find((entry) => entry.id === project)
@@ -221,7 +222,7 @@ const content: StrategyHooks = {
       const count = mine.all.filter(({ id: project }) => added.has(project)).length
       const rest = [...basket.values()].filter((one) => all.includes(one))
       report.installed += count
-      const stoppedBy = rest.length ? hindrance(id, mine.playing) : ''
+      const stoppedBy = rest.length ? hindrance(id, mine.playing) || refused : ''
       if (stoppedBy) notes.set(id, stoppedBy)
       if (failed.length) finish(id, [count ? strings.done({ count }) : '', strings.notInstalled({ projects: listed(failed) }), stoppedBy].filter(Boolean).join(' '), false)
       else if (!rest.length) finish(id, count ? strings.done({ count }) : strings.alreadyThere, true)

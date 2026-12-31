@@ -181,7 +181,7 @@ const content: StrategyHooks = {
         const jobs = wanted.flatMap(({ id, fit }) => (fit ? [{ project: id, ...fit }] : []))
         step = { name: first.name, now: 1, all: wanted.length }
         draw()
-        await addProjects(api, instance, jobs, added, {
+        const reason = await addProjects(api, instance, jobs, added, {
           stopped: () => !open || !!hindrance(),
           changed(project, state, e) {
             const line = wanted.find(({ id }) => id === project)
@@ -198,7 +198,7 @@ const content: StrategyHooks = {
         if (!open) return
         const count = wanted.filter((line) => added.has(line.id)).length
         const names = wanted.filter((line) => line.run === 'notAdded').map((line) => line.name)
-        result = names.length ? strings.doneExcept({ count, names: listed(names) }) : strings.done({ count })
+        result = reason && !count ? reason : names.length ? strings.doneExcept({ count, names: listed(names) }) : strings.done({ count })
         draw()
         if (!app.element.contains(document.activeElement)) (main.hidden || main.disabled ? cancel : main).focus({ preventScroll: true })
       }

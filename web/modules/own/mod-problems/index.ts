@@ -2,15 +2,16 @@ import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
-import { addingNow, addProjects, InstallFailed, takePlace } from '../../shared/add.ts'
+import { addingNow, addProjects, changeMods, InstallFailed, NotNow } from '../../shared/add.ts'
 import { contentPage, loaderName, loadersFor, type ContentManager, type Item, type Target, type Version } from '../../shared/content.ts'
-import { isSearching, isSwitching } from '../../shared/crash-search.ts'
+import { hasModsOff, isSwitching } from '../../shared/crash-search.ts'
 import { fileOf, listFilters, tagFilter } from '../../shared/filters.ts'
 import { NoProgram } from '../../shared/jobs.ts'
 import { readModFiles } from '../../shared/mod-files.ts'
 import { allItems, atOdds, loadNeeds, type Needs } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, openWindow, type AppWindow } from '../../shared/window.ts'
+import { words } from '../../shared/words.ts'
 import { bestFirst, filesToAsk, findProblems, needsInside, shaderModFor, shortVersion, unmetNeeds, type InstalledItem, type Inside, type Problem, type Project } from './problems.ts'
 import { strings } from './strings.ts'
 
@@ -37,6 +38,7 @@ const MAX_PROJECTS = 100
 const SHOWS_UP_MS = 30000
 const PATIENCE_MS = 500
 const FOCUS_MS = 50
+const REASON_MS = 10000
 
 const report = { lastError: null as string | null, manager: false, problems: 0, ignored: 0 }
 
@@ -89,6 +91,7 @@ const content: StrategyHooks = {
     let installing = false
     let repair: Repair | null = null
     let failed = ''
+    let why = ''
     let seen: Item[] | null = null
     let instance = ''
     let seenTarget = ''
@@ -106,7 +109,7 @@ const content: StrategyHooks = {
     const gameRuns = () => !!(game?.playing?.value || game?.loading?.value || game?.stopping?.value)
     const isBusy = () => loading > 0 || installing || !!repair || isSwitching(instance)
     const redraw = () => {
-      const next = `${turns} ${isBusy()} ${gameRuns()} ${repair?.problem} ${failed}`
+      const next = `${turns} ${isBusy()} ${gameRuns()} ${repair?.problem} ${failed} ${why}`
       if (next === drawn) return
       drawn = next
       fillWindow()
@@ -265,7 +268,7 @@ const content: StrategyHooks = {
       if (items !== seen) installing = items.some((item) => item.installing)
       seen = items
       if (installing || (repair && !repair.done(items))) return redraw()
-      if (isSearching(id, items)) {
+      if (hasModsOff(id, items)) {
         repair = null
         toFix = new Set()
         filter.refresh()
@@ -305,57 +308,64 @@ const content: StrategyHooks = {
       seen = null
       box.refresh()
     }
-    const turn = (items: Item[], on: boolean) => {
-      if (gameRuns()) return
+    const refuse = (problem: string, e: unknown) => {
+      const isRefused = e instanceof NotNow
+      failed = problem
+      why = isRefused ? e.message : strings.failed
+      if (!isRefused) report.lastError = message(e)
+      if (isRefused) {
+        api.after(REASON_MS, () => {
+          if (failed !== problem || why !== e.message) return
+          failed = ''
+          box.refresh()
+        })
+      } else if (!(e instanceof InstallFailed)) api.report(`mods not changed (${message(e)})`)
+    }
+    const turn = (problem: Problem, items: Item[], on: boolean) => {
+      const current = manager()
+      if (!current || isBusy()) return
+      failed = ''
       focusNext = !all
-      page
-        .manager()
-        ?.setEnabled(items, on)
-        .catch((e: unknown) => api.report(`mods not turned ${on ? 'on' : 'off'} (${message(e)})`))
+      changeMods(api, instance, () => current.setEnabled(items, on))
+        .catch((e: unknown) => refuse(idOf(problem), e))
+        .finally(() => box.refresh())
     }
     const begin = (problem: Problem, width: number, work: (mine: Repair) => Promise<void>) => {
-      if (isBusy() || gameRuns()) return
+      if (isBusy()) return
       const mine: Repair = { problem: idOf(problem), width, done: () => false }
       repair = mine
       failed = ''
+      why = strings.failed
       focusNext = !all
       box.refresh()
       work(mine)
         .catch((e: unknown) => {
-          report.lastError = message(e)
-          if (!(e instanceof InstallFailed)) api.report(`nothing installed (${message(e)})`)
+          if (repair !== mine) return
+          refuse(mine.problem, e)
           mine.done = () => true
         })
         .finally(() => box.refresh())
-    }
-    const drop = (mine: Repair) => {
-      if (repair === mine) repair = null
     }
     const replace = (item: Item, version: Version) => async (mine: Repair) => {
       const current = manager()
       const id = instance
       for (let other = addingNow(id); other; other = addingNow(id)) await other.done
-      if (repair !== mine || gameRuns()) return drop(mine)
-      const leave = takePlace(id, version.project_id)
-      try {
-        await current?.installVersion?.(item, version)
-      } finally {
-        leave?.()
-      }
+      if (repair !== mine) return
+      await changeMods(api, id, async () => current?.installVersion?.(item, version), version.project_id)
       mine.done = () => true
     }
     const add = (version: Version) => async (mine: Repair) => {
       const project = version.project_id
       const added = new Set<string>()
       let problem: unknown
-      await addProjects(api, instance, [{ project, type: 'mod', version }], added, {
-        stopped: () => repair !== mine || gameRuns(),
+      const reason = await addProjects(api, instance, [{ project, type: 'mod', version }], added, {
+        stopped: () => repair !== mine,
         changed(_, state, e) {
           if (state === 'failed') problem = e
         },
       })
       if (problem) throw problem
-      if (!added.has(project)) return drop(mine)
+      if (reason) throw new NotNow(reason)
       const until = Date.now() + SHOWS_UP_MS
       mine.done = (items) => Date.now() > until || items.some((item) => item.project?.id === project)
       api.after(SHOWS_UP_MS + 1, () => box.refresh())
@@ -398,7 +408,7 @@ const content: StrategyHooks = {
     const change = (label: string, onClick: (press: HTMLButtonElement) => void) => {
       const press = button(label, () => onClick(press), 'small')
       press.disabled = isBusy() || gameRuns()
-      if (gameRuns()) press.title = strings.playing
+      if (gameRuns()) press.title = words.playing
       return press
     }
     const install = (problem: Problem, label: string, busy: string, work: (mine: Repair) => Promise<void>) => {
@@ -409,12 +419,12 @@ const content: StrategyHooks = {
     }
     const fixes = (problem: Problem): HTMLElement[] => {
       if (problem.kind === 'missing') return [button(strings.show, () => open(problem.project.id), 'small')]
-      if (problem.kind === 'off') return [change(strings.turnItOn, () => turn([problem.item], true))]
-      if (problem.kind === 'twin') return problem.versions ? [change(strings.turnOffOlder({ count: problem.items.length - 1 }), () => turn(problem.items.slice(0, -1), false))] : []
-      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => change(strings.turnOffMod({ mod: nameOf(item) }), () => turn([item], false)))
+      if (problem.kind === 'off') return [change(strings.turnItOn, () => turn(problem, [problem.item], true))]
+      if (problem.kind === 'twin') return problem.versions ? [change(strings.turnOffOlder({ count: problem.items.length - 1 }), () => turn(problem, problem.items.slice(0, -1), false))] : []
+      if (problem.kind === 'conflict') return [problem.by, problem.other].map((item) => change(strings.turnOffMod({ mod: nameOf(item) }), () => turn(problem, [item], false)))
       if (problem.kind === 'loader') {
         const { item, twice } = problem
-        if (twice) return [change(strings.turnItOff, () => turn([item], false))]
+        if (twice) return [change(strings.turnItOff, () => turn(problem, [item], false))]
         const version = bestFirst(filesFor(item) ?? []).find((one) => !atOdds(known, one))
         const current = manager()
         const loader = version && loadersFor(here().loader).find((name) => version.loaders.includes(name))
@@ -423,14 +433,14 @@ const content: StrategyHooks = {
       }
       if (problem.kind === 'shader') {
         const { off } = problem
-        if (off) return [change(strings.turnItOn, () => turn([off], true))]
+        if (off) return [change(strings.turnItOn, () => turn(problem, [off], true))]
         const mod = shaderModFor(known, fitting)
         if (!mod) return []
         return [mod.version ? install(problem, strings.addMod({ mod: mod.name }), strings.adding, add(mod.version)) : button(strings.showMod({ mod: mod.name }), () => open(mod.id), 'small')]
       }
       const { keep, drop, older } = problem
       const label = sameVersion([keep, ...drop]) ? strings.keepOne : older ? strings.turnOffOlder({ count: drop.length }) : strings.keepVersion({ version: versionNames([keep, ...drop], known.versions)[0] ?? '' })
-      return [change(label, () => turn(drop, false))]
+      return [change(label, () => turn(problem, drop, false))]
     }
     const ignorer = (problem: Problem) => {
       const press = el(document, 'button', { class: 'modranth-mod-problems-ignore', text: strings.ignore, attrs: { type: 'button', 'aria-label': strings.ignoreProblem({ problem: plain(problem) }) }, onClick: () => ignore(problem.keys) })
@@ -439,7 +449,7 @@ const content: StrategyHooks = {
     }
     const line = (problem: Problem, className: string, more: HTMLElement[] = []) =>
       el(document, 'div', { class: `${className} modranth-mod-problems` }, [
-        el(document, 'span', { class: 'grow' }, [...sentence(problem, (title) => el(document, 'b', { class: 'modranth-strong', text: title })), ...(failed === idOf(problem) ? [` ${strings.failed}`] : [])]),
+        el(document, 'span', { class: 'grow' }, [...sentence(problem, (title) => el(document, 'b', { class: 'modranth-strong', text: title })), ...(failed === idOf(problem) ? [` ${why}`] : [])]),
         el(document, 'div', { class: 'modranth-mod-problems-buttons' }, [
           ...fixes(problem).map((fix) => {
             fix.setAttribute('aria-description', plain(problem))

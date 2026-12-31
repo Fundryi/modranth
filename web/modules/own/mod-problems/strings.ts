@@ -28,7 +28,6 @@ export const strings = defineTexts('mod-problems', {
   getFile: 'Get the {loader} file',
   getting: 'Getting it ...',
   turnItOff: 'Turn it off',
-  playing: 'The game is running. Close it first.',
   turnItOn: 'Turn it on',
   turnOffOlder: '{count, plural, one {Turn off the older one} other {Turn off the older ones}}',
   turnOffMod: 'Turn off {mod}',

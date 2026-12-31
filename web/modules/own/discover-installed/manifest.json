@@ -10,7 +10,8 @@
   "appCommands": [
     "plugin:instance|instance_get_projects",
     "plugin:instance|instance_toggle_disable_project",
-    "plugin:instance|instance_remove_project"
+    "plugin:instance|instance_remove_project",
+    "plugin:process|process_get_by_instance_id"
   ],
   "strategies": [
     {

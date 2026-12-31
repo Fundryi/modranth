@@ -16,8 +16,6 @@ export const strings = defineTexts('update-history', {
   undoUpdateWhen: '{day, select, today {Undo this update, today at {time}} yesterday {Undo this update, yesterday at {time}} other {Undo this update, on {date} at {time}}}',
   checking: 'Checking if the old versions still exist...',
   offline: 'Modrinth could not be reached. Try again later.',
-  playing: 'The game is running. Close it first.',
-  busy: 'The instance is being changed right now. Try again when that is done.',
   nothing: 'Nothing here can be undone. The list says why.',
   noneLeft: 'The old version no longer exists on Modrinth: {projects}.',
   ask: 'Put {count, plural, one {# project} other {# projects}} back to their old versions?',

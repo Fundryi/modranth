@@ -9,7 +9,8 @@
   ],
   "appCommands": [
     "plugin:instance|instance_get_full_path",
-    "plugin:process|process_get_all"
+    "plugin:process|process_get_all",
+    "plugin:process|process_get_by_instance_id"
   ],
   "programJobs": [
     "crash"

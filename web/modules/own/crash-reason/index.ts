@@ -2,6 +2,7 @@ import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/ap
 import { message } from '../../../loader/src/message.ts'
 import { listed, perLocale } from '../../../loader/src/texts.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
+import { changeMods, NotNow } from '../../shared/add.ts'
 import { contentPage, loadVersions, type ContentManager, type Item } from '../../shared/content.ts'
 import { isSearching } from '../../shared/crash-search.ts'
 import { daysAgo } from '../../shared/days.ts'
@@ -46,7 +47,7 @@ interface Run {
   files: string[]
   found?: Found | null
   doing?: boolean
-  trouble?: boolean
+  trouble?: string
   done?: string
   isWithout?: boolean
 }
@@ -403,13 +404,14 @@ const content: StrategyHooks = {
         if (!project || !next || !manager.applyUpdates) return null
         const version = (await loadVersions(api, [next])).get(next)
         if (!version || run !== mine || page.manager() !== manager || isBusy()) return null
-        await manager.applyUpdates([{ id: item.id, projectId: project.id, version }])
+        const { applyUpdates } = manager
+        await changeMods(api, mine.id, () => applyUpdates([{ id: item.id, projectId: project.id, version }]), project.id)
         const isThere = await comesTrue(mine, manager, (items) => items.some((one) => one.project?.id === project.id && one.version?.id === next), UPDATE_LIMIT_MS)
         return isThere ? strings.updated({ mod, version: version.version_number }) : null
       }
       const on = act.do === 'turnOn'
       const file = item.file_name.replace(/\.disabled$/i, '')
-      await manager.setEnabled([item], on)
+      await changeMods(api, mine.id, () => manager.setEnabled([item], on))
       const isThere = await comesTrue(mine, manager, (items) => items.some((one) => one.enabled === on && one.file_name.replace(/\.disabled$/i, '') === file), TOGGLE_LIMIT_MS)
       return isThere ? (on ? strings.turnedOn : strings.turnedOff)({ mod }) : null
     }
@@ -421,7 +423,7 @@ const content: StrategyHooks = {
       if (!mine || !manager || !cause || at === undefined || mine.id !== id || manager.persistKey !== id || mine.doing || isBusy() || manager.busy?.value) return
       const act = actsFor(cause, allItems(api, page) ?? [], knownOf(id)).acts.find((one): one is Change => isSame(one, wish))
       mine.doing = true
-      mine.trouble = false
+      mine.trouble = ''
       refocus = true
       refresh()
       try {
@@ -433,10 +435,11 @@ const content: StrategyHooks = {
         }
       } catch (e) {
         report.lastError = message(e)
-        if (e instanceof Error) api.loadFailed('the change', e)
+        if (e instanceof NotNow) mine.trouble = e.message
+        else if (e instanceof Error) api.loadFailed('the change', e)
       }
       mine.doing = false
-      mine.trouble = !mine.done
+      mine.trouble = mine.done ? '' : mine.trouble || strings.failed
       refocus = true
       refresh()
     }
@@ -572,7 +575,7 @@ const content: StrategyHooks = {
         if (find) buttons.acts = [button(strings.findTheMod, () => finder()?.click(), 'small')]
         const title = render(element, mine.id, found, titles(), [...(proof ? [button(strings.openLog, () => openLog(mine.id, proof), 'small')] : []), end], true, buttons)
         element.append(...proofBox(mine.id, found))
-        if (mine.doing || mine.trouble) element.append(el(document, 'p', { text: mine.doing ? strings.working : strings.failed, attrs: { role: 'status' } }))
+        if (mine.doing || mine.trouble) element.append(el(document, 'p', { text: mine.doing ? strings.working : (mine.trouble ?? ''), attrs: { role: 'status' } }))
         let stop = () => {}
         const tick = () => {
           stop = api.after(MINUTE_MS, () => {
