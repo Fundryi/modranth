@@ -1,9 +1,7 @@
 mod close;
 mod command;
-pub mod crash;
 mod door;
 mod mcp;
-mod mod_files;
 mod tools;
 
 use std::path::Path;

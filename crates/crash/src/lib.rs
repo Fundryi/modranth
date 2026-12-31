@@ -1,3 +1,4 @@
+pub mod mod_files;
 mod mods;
 mod patterns;
 mod run;
@@ -8,8 +9,7 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
-use crate::mod_files::{ModFiles, Newer};
-use crate::tools::quoted;
+use mod_files::{ModFiles, Newer};
 use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;
@@ -23,6 +23,7 @@ const MOST_CAUSES: usize = 3;
 const IN_A_WORLD: [&str; 2] = [" logged in with entity id ", " joined the game"];
 const MOST_NAMES: usize = 24;
 const MOST_SENTENCES: usize = 3;
+const NAME_LIMIT: usize = 80;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -163,6 +164,16 @@ impl Diagnosis {
         }
         self.newer_than_last_good_start = newer.names;
     }
+}
+
+pub fn quoted(name: &str) -> String {
+    let plain = name.replace(char::is_control, " ").replace('"', "'");
+    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let shown = match line.char_indices().nth(NAME_LIMIT - 1) {
+        Some((end, _)) => format!("{}…", &line[..end]),
+        None => line,
+    };
+    format!("\"{shown}\"")
 }
 
 type Place = (Weight, bool, Reverse<Sure>, usize);

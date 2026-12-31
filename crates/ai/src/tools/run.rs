@@ -4,6 +4,8 @@ use std::sync::LazyLock;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use modranth_crash::mod_files::{self, ModFiles};
+use modranth_crash::{Evidence, Kind, LogFile, files_of_run};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -14,8 +16,6 @@ use super::{
 };
 use crate::Trouble;
 use crate::close::{self, Closed};
-use crate::crash::{self, Evidence, Kind, LogFile, files_of_run};
-use crate::mod_files::{self, ModFiles};
 
 const PAUSE: Duration = Duration::from_millis(500);
 const SIGN_HOLDS: Duration = Duration::from_secs(WATCHED);
@@ -174,7 +174,7 @@ fn diagnose(
             evidence.mod_files = ModFiles::default();
         }
     }
-    let mut diagnosis = crash::explain(&evidence);
+    let mut diagnosis = modranth_crash::explain(&evidence);
     if diagnosis.is_unsure() {
         let ask = |what: &str, mut with: Value| {
             with["id"] = instance["id"].clone();

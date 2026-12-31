@@ -8,7 +8,7 @@ use serde::Deserialize;
 use super::mods::{Who, part_of_fabric_api};
 use super::run::Text;
 use super::{Kind, Named, Need, Proof, Sure};
-use crate::tools::quoted;
+use crate::quoted;
 
 pub const FILES: [(&str, &str); 8] = [
     ("java", include_str!("patterns/java.json")),

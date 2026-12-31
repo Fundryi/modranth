@@ -2734,10 +2734,9 @@ dependencies = [
 name = "modranth-ai"
 version = "1.8.3"
 dependencies = [
- "flate2",
  "hook-core",
  "libc",
- "regex",
+ "modranth-crash",
  "rmcp",
  "serde",
  "serde_json",
@@ -2763,6 +2762,16 @@ dependencies = [
  "slint-build",
  "ureq",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "modranth-crash"
+version = "1.8.3"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

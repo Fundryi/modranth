@@ -15,7 +15,7 @@ use flate2::read::DeflateDecoder;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::crash::{Evidence, Kind, SIGNS_OF_A_CRASH, files_of_run};
+use crate::{Evidence, Kind, SIGNS_OF_A_CRASH, files_of_run};
 
 const LONGEST: Duration = Duration::from_secs(2);
 const LONGEST_LOOK: Duration = Duration::from_millis(1800);

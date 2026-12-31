@@ -17,6 +17,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use modranth_crash::quoted;
 use serde_json::{Map, Value, json};
 
 use crate::{Host, Trouble, door};
@@ -84,7 +85,6 @@ const ENTRIES: usize = 60;
 const NAMED: usize = 40;
 const MOST_ENTRIES: usize = 120;
 const SHORT_TEXT: usize = 500;
-const NAME_LIMIT: usize = 80;
 const TYPES: [&str; 5] = ["mod", "resourcepack", "shader", "datapack", "modpack"];
 const LOADERS: [&str; 5] = ["vanilla", "fabric", "quilt", "forge", "neoforge"];
 const APPLY: Input = optional("apply", Kind::Flag, "Do it. Default: only show it");
@@ -1181,12 +1181,6 @@ fn short(text: &str, limit: usize) -> String {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),
     }
-}
-
-pub(crate) fn quoted(name: &str) -> String {
-    let plain = name.replace(char::is_control, " ").replace('"', "'");
-    let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!("\"{}\"", short(&line, NAME_LIMIT - 1))
 }
 
 fn count(number: usize, one: &str) -> String {

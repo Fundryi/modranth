@@ -1,6 +1,6 @@
 # Adding a cause of a crash
 
-Each file here is a list of causes. No Rust is needed: add an entry, run `cargo test -p modranth-ai`, and the test says when something in it does not fit.
+Each file here is a list of causes. No Rust is needed: add an entry, run `cargo test -p modranth-crash`, and the test says when something in it does not fit.
 
 ```json
 {

@@ -6,7 +6,7 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 
 | Path | Content |
 |---|---|
-| `crates/` | Rust: the installer, the hook per platform and `ai/`, the tools of the MCP server with the crash reader |
+| `crates/` | Rust: the installer, the hook per platform, `crash/`, the crash reader, and `ai/`, the tools of the MCP server |
 | `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`), `locales/` (the texts, one file per language) and `modules/`: `own/` (written by us), `extras/` (ported from `modrinth-extras`), `shared/` (our helpers for both), and `ai/`, the part of the MCP server that works in the page |
 | `scripts/` | Building the program |
 | `docs/` | How it works (`DESIGN.md`), the pictures of the readme (`images/`) and the website (`site/`) |
@@ -40,5 +40,5 @@ Treat every tracked file as published.
 - Removing something also removes the space it took: no empty slot, gap, placeholder, leftover padding, divider or fade, and no flicker where it appears first and vanishes after. The surrounding layout must look as if the element never existed; where the app has its own layout for that case (a Modrinth+ account sees no ads), that layout is the target. A strategy that cannot reach this is not a complete result and is not used.
 - A button that shows only its icon opens on hover and on keyboard focus and shows its name.
 - Promotion modules change local display only. They never fake an account state and never call anything that writes to Modrinth's servers.
-- Quick tests cover the installer and every button of its window; keep them green. Elsewhere add a test only for anchor matching and for parsing of formats owned by upstream, which includes the logs the crash reader in `crates/ai` reads.
+- Quick tests cover the installer and every button of its window; keep them green. Elsewhere add a test only for anchor matching and for parsing of formats owned by upstream, which includes the logs the crash reader in `crates/crash` reads.
 - A real run still decides if something works. No test that copies the code or only records its output.

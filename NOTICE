@@ -182,7 +182,7 @@ licensed under the SIL Open Font License, version 1.1.
 The text of the licence: crates/cli/src/window/ui/fonts/OFL.txt
 Changed 2026-12-23: two fixed weights cut from the variable font.
 
-crates/ai/src/crash/patterns/ and crates/ai/src/crash/tests.rs
+crates/crash/src/patterns/ and crates/crash/src/tests.rs
   From: src/Analysis/Problem/ and test/data/ of codex-minecraft
   (https://github.com/aternosorg/codex-minecraft), commit
   32fecd86c6e6c0ffdba2ecf62bd40e562d2d22a7, licensed under the MIT License:

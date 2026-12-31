@@ -14,7 +14,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `web/locales/` | The texts, one file per language |
 | `web/loader/` | Starts the modules, checks the app, draws the Modranth page |
 | `web/ai/` | The MCP server in the app: answers an AI program and asks the user first |
-| `crates/ai/` | The MCP server outside the app: the tools an AI program sees, and the crash reader |
+| `crates/ai/` | The MCP server outside the app: the tools an AI program sees |
+| `crates/crash/` | The crash reader |
 | `crates/cli/` | The program people download: its window, install, update, repair, uninstall |
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
@@ -101,10 +102,10 @@ If you changed `web/ai`, build and copy the script [as for a feature](#change-a-
 
 ### Add a cause of a crash
 
-The crash reader looks for known lines in the logs. They are in JSON files, so you don't need to know Rust, only to have it installed. [The guide next to them](crates/ai/src/crash/patterns/README.md) explains every field.
+The crash reader looks for known lines in the logs. They are in JSON files, so you don't need to know Rust, only to have it installed. [The guide next to them](crates/crash/src/patterns/README.md) explains every field.
 
-1. Add an entry to the file it belongs to in `crates/ai/src/crash/patterns/`.
-2. Run `cargo test -p modranth-ai`. It says when something in the entry does not fit.
+1. Add an entry to the file it belongs to in `crates/crash/src/patterns/`.
+2. Run `cargo test -p modranth-crash`. It says when something in the entry does not fit.
 3. Try it with a real crash, and paste the lines it is made for into the pull request. Take names, login data and IP addresses out first.
 
 ## Build the program
@@ -157,7 +158,7 @@ npm run check --prefix web
 npm test --prefix web
 cargo fmt --check
 cargo test -p modranth-cli
-cargo test -p modranth-ai
+cargo test -p modranth-ai -p modranth-crash
 python scripts/check-private.py
 ```
 

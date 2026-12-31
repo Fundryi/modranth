@@ -1,0 +1,12 @@
+[package]
+name = "modranth-crash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+regex = { version = "1.13.2", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json.workspace = true

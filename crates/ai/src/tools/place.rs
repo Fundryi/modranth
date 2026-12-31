@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use modranth_crash::{Evidence, Kind, LogFile, files_of_run};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::run::{Goal, game_says, shows};
 use super::{Call, list, quoted, text};
-use crate::crash::{Evidence, Kind, LogFile, files_of_run};
 
 pub const WATCHED: u64 = 15;
 const OPENS_WORLD: &str = "Starting integrated minecraft server version";

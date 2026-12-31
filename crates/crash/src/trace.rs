@@ -6,7 +6,7 @@ use super::mods::{Who, is_code_of, part_of_fabric_api};
 use super::patterns::{names_of, short};
 use super::run::Text;
 use super::{Cause, Kind, Named, Need, Proof, Sure};
-use crate::tools::quoted;
+use crate::quoted;
 
 pub const SIGNS_OF_A_CRASH: [&str; 11] = [
     "---- Minecraft Crash Report ----",
