@@ -90,8 +90,8 @@ export function createCheck(api: ReadyApi, lines: Candidate[], order: string[]) 
         const version = line.item.enabled ? fit(line, target) : undefined
         return (version ? needsOf(version) : []).flatMap((need) => (need.version_id && (!need.project_id || linesOf(need.project_id).some((needed) => isMoved(line, needed))) ? [{ id: need.version_id, by: line }] : []))
       })
-      const now = wanted.map(({ id }) => id).sort().join()
-      if (now === before) return
+      const now = JSON.stringify([wanted.map(({ id }) => id).sort(), [...(pins.get(target) ?? [])].map(([line, { id }]) => `${line.item.file_path} ${id}`).sort()])
+      if (now === before || !(pass || wanted.length)) return
       before = now
       const versions = await loadVersions(api, wanted.map(({ id }) => id))
       const next = new Map<Candidate, Version>()

@@ -223,6 +223,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     const removeOurs = async () => {
       const list = (path: string) => api.appCommand<Array<{ name: string; path: string; type: string }>>(FILES, { instanceId: saved.id, path })
       const note = (e: unknown) => {
+        if (e instanceof Stop || !isLive) throw e
         api.report(`own files not removed from the copy (${textOf(e)})`)
         return []
       }
@@ -257,6 +258,7 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
       if (copy?.install_stage !== 'installed') throw new Stop(strings.whyHalf, false)
       if (copy.name === firstName(saved.name)) await change(EDIT, { editInstance: { name: saved.working } })
       await removeOurs()
+      if (!isLive) throw new Error('the feature was switched off')
       saved.isTorn = !!source && (source.last_played ?? null) !== saved.sourcePlayed
       saved.isCopied = true
       keep(saved)
