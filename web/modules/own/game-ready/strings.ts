@@ -7,7 +7,6 @@ export const strings = defineTexts('game-ready', {
   fewSecondsLeft: 'Loading, a few seconds left',
   ready: '{instance} is ready',
   menu: 'The main menu is open. It took {time}.',
-  loaded: 'The game has loaded. It took {time}.',
   seconds: '{seconds} s',
   minutes: '{minutes} min {seconds} s',
 })

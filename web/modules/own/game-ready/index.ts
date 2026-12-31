@@ -36,6 +36,7 @@ const ITEM = '[data-page-header-metadata-item]'
 const LAST_PLAYED = 'path[d="M12 6v6l4 2"]'
 const TICK_MS = 500
 const POPUP_MS = 15_000
+const CHIME_MS = 2000
 const SILENT_MS = 90_000
 const FIRST_START_MS = 10 * 60_000
 const GIVE_UP_MS = 30 * 60_000
@@ -46,10 +47,9 @@ const report = { starts: 0, ready: 0, gaveUp: 0 }
 
 function chime(): void {
   const audio = new AudioContext()
-  const [first, second] = [659.25, 987.77]
   for (const [pitch, from] of [
-    [first, 0],
-    [second, 0.16],
+    [659.25, 0],
+    [987.77, 0.16],
   ] as const) {
     const tone = audio.createOscillator()
     const volume = audio.createGain()
@@ -61,8 +61,8 @@ function chime(): void {
     tone.connect(volume).connect(audio.destination)
     tone.start(at)
     tone.stop(at + 0.75)
-    if (pitch === second) tone.onended = () => void audio.close()
   }
+  setTimeout(() => void audio.close(), CHIME_MS)
 }
 
 function keepStart(api: ReadyApi, id: string, seconds: number): void {
@@ -98,7 +98,7 @@ const content: StrategyHooks = {
         api.report(`sound not played (${message(e)})`)
       }
     }
-    const finish = (start: Start, readyAt: number, isMenu: boolean) => {
+    const finish = (start: Start, readyAt: number) => {
       const { id, name } = start.instance
       const seconds = (readyAt - start.at) / 1000
       forget(id)
@@ -106,8 +106,7 @@ const content: StrategyHooks = {
       keepStart(api, id, seconds)
       if (api.option('sound')) play()
       if (document.hidden) return
-      const time = duration(seconds)
-      api.rootProvide<Popups>('modrinth:popupNotificationManager')?.addPopupNotification({ contentType: 'standard', type: 'success', title: strings.ready({ instance: name }), text: isMenu ? strings.menu({ time }) : strings.loaded({ time }), autoCloseMs: POPUP_MS })
+      api.rootProvide<Popups>('modrinth:popupNotificationManager')?.addPopupNotification({ contentType: 'standard', type: 'success', title: strings.ready({ instance: name }), text: strings.menu({ time: duration(seconds) }), autoCloseMs: POPUP_MS })
     }
 
     const hear = ({ instance_id: id, message: line }: { instance_id: string; message?: string | null }) => {
@@ -116,9 +115,10 @@ const content: StrategyHooks = {
       const now = Date.now()
       const heard = start.log.hear(line, now)
       start.lastLine = now
-      if (heard !== 'playing') start.isNearly = heard === 'nearly'
-      else if (start.isNearly) finish(start, now, false)
-      else forget(id)
+      if (heard === 'playing' || heard === 'broke') {
+        forget(id)
+        if (heard === 'playing' && start.isNearly) keepStart(api, id, (now - start.at) / 1000)
+      } else start.isNearly = heard === 'nearly'
     }
 
     const isOver = ({ at, lastLine, whole }: Start, now: number) => now - lastLine > SILENT_MS || now - at > (whole === null ? FIRST_START_MS : Math.max(whole * 2000, whole * 1000 + TOO_LATE_MS))
@@ -127,7 +127,7 @@ const content: StrategyHooks = {
       const now = Date.now()
       for (const [id, start] of [...starts]) {
         const readyAt = start.isNearly ? start.log.readyAt(now) : null
-        if (readyAt !== null) finish(start, readyAt, true)
+        if (readyAt !== null) finish(start, readyAt)
         else if (now - start.at > GIVE_UP_MS) {
           report.gaveUp++
           forget(id)
