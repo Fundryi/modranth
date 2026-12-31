@@ -15,13 +15,13 @@ const LOOKS = 100
 
 export const newToken = (): string => crypto.randomUUID().replaceAll('-', '')
 
-export async function follow<T extends Told>(api: ReadyApi, token: string, every: number, looks: number, onChange: (told: T) => void = () => {}): Promise<T | null> {
+export async function follow<T extends Told>(api: ReadyApi, token: string, every: number, looks: number, onChange: (told: T) => void = () => {}, end = Infinity): Promise<T | null> {
   let last = ''
   let isOff = false
   const forget = api.onDispose(() => {
     isOff = true
   })
-  for (let silent = 0; silent < looks; silent++) {
+  for (let silent = 0; silent < looks && performance.now() < end; silent++) {
     const told = ((await api.jobs?.look(token)) ?? null) as T | null
     if (isOff) return new Promise(() => {})
     if (told?.over) {
@@ -41,7 +41,7 @@ export async function follow<T extends Told>(api: ReadyApi, token: string, every
   return null
 }
 
-export async function askProgram<T extends Told>(api: ReadyApi, what: string, instance: string, question: Record<string, unknown>): Promise<T> {
+export async function askProgram<T extends Told>(api: ReadyApi, what: string, instance: string, question: Record<string, unknown>, longest = Infinity): Promise<T> {
   if (!api.jobs) throw new NoProgram('the page cannot reach the program of Modranth in this start of the app')
   const token = newToken()
   let isBegun = false
@@ -49,10 +49,11 @@ export async function askProgram<T extends Told>(api: ReadyApi, what: string, in
   api.jobs.start(token, { do: what, instance, ...question })
   const told = await follow<T>(api, token, LOOK_MS, LOOKS, () => {
     isBegun = true
-  })
+  }, performance.now() + longest)
   forget()
   if (!told) {
-    throw new NoProgram(isBegun ? 'the program of Modranth stopped before it was done' : 'the program of Modranth did not answer')
+    api.jobs.end(token)
+    throw new NoProgram(isBegun ? 'the program of Modranth did not finish' : 'the program of Modranth did not answer')
   }
   if (told.trouble === 'not-started') throw new NoProgram(`the program of Modranth did not start (${told.about})`)
   if (told.trouble) throw new Error(`the program of Modranth says ${told.trouble}`)

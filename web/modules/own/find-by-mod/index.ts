@@ -229,9 +229,12 @@ const content: StrategyHooks = {
         return !reading.has(id) && (!known || (known.stale && now - known.at >= rest) || (known.failed && now - known.at > READ_AGAIN_MS))
       })
     }
-    const look = async (rest?: number) => {
+    const isWanted = () => {
       const text = asked()
-      if (!view || !text || isOnlyName(text, view.tabInstances.value)) return
+      return !!view && !!text && !isOnlyName(text, view.tabInstances.value)
+    }
+    const look = async (rest?: number) => {
+      if (!isWanted()) return
       const waiting = unread(rest)
       if (!waiting.length) return reading.size ? undefined : finish()
       if (!canListNames(api)) return lookSlowly(waiting)
@@ -244,12 +247,11 @@ const content: StrategyHooks = {
       const isRead = await readAll(waiting)
       stopNote()
       progress = null
+      const failed = isRead ? waiting.filter(({ id }) => contents.get(id)?.failed) : []
+      for (const { id } of failed) contents.delete(id)
+      if (!isWanted()) return
       if (!isRead) return plan()
-      const failed = waiting.filter(({ id }) => contents.get(id)?.failed)
-      if (failed.length) {
-        for (const { id } of failed) contents.delete(id)
-        return lookSlowly(failed)
-      }
+      if (failed.length) return lookSlowly(failed)
       report.lastRead = { instances: all, ms: Math.round(performance.now() - at) }
       finish()
     }
