@@ -503,7 +503,7 @@ const content: StrategyHooks = {
             done.push(...added)
             tell(done)
             if (why === undefined) continue
-            if (isSlow || added.length || !done.length) return { added: done, why, isSlow }
+            if (!alive || isSlow || added.length || !done.length) return { added: done, why, isSlow }
             const result = await undone(done, why)
             tell(result.added)
             return result

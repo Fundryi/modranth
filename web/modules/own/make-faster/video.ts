@@ -85,7 +85,11 @@ async function write(api: ReadyApi, instanceId: string, editor: Editor, wanted: 
     expected_catalog_revision: editor.catalog_revision,
     changes: wanted.map(({ id, value }) => ({ option_id: id, base_option_revision: revisions.get(id) ?? 0, canonical_value: value })),
   }
-  await api.appCommand(SAVE, { instanceId, request }).catch((e: unknown) => api.report(`video settings not saved (${message(e)})`))
+  const answer = await api.appCommand<{ conflicts?: string[] } | null>(SAVE, { instanceId, request }).catch((e: unknown) => {
+    api.report(`video settings not saved (${message(e)})`)
+    return null
+  })
+  if (answer?.conflicts?.length) return []
   const after = await readEditor(api, instanceId)
   return wanted.flatMap(({ id, value }) => (holds(after, id, value) ? [id] : []))
 }
