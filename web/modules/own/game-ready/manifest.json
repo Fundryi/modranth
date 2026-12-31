@@ -7,6 +7,14 @@
   "verifiedOn": [
     "0.25.1"
   ],
+  "options": [
+    {
+      "id": "sound",
+      "title": "Play a sound when it is ready",
+      "default": false,
+      "live": true
+    }
+  ],
   "strategies": [
     {
       "id": "content",
@@ -16,8 +24,45 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:popupNotificationManager",
+          "fields": [
+            "addPopupNotification"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "data-page-header-metadata-item",
+          "chunk": "page-header-badge-item"
+        },
+        {
+          "kind": "text",
+          "value": "page-header-metadata",
+          "chunk": "page-header-badge-item"
+        },
+        {
+          "kind": "text",
+          "value": "M12 6v6l4 2"
+        },
+        {
+          "kind": "text",
+          "value": "launched"
+        },
+        {
+          "kind": "text",
+          "value": "log4j"
         }
-      ]
+      ],
+      "stylesheet": "game-ready.css"
     }
   ]
 }
