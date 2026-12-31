@@ -6,6 +6,7 @@ export const strings = defineTexts('java-help', {
   fits: '{range} fits best: {count, plural, one {# mod} other {# mods}}, and this PC has {total} GB.',
   fitsWithoutMods: '{range} fits best: no mods, and this PC has {total} GB.',
   tooMuch: '{range} fits best: this PC has {total} GB, and other programs need some of it.',
+  only32Bit: 'This Java is a 32-bit one and cannot use more than about 1.5 GB.',
   set: 'Set {size} GB',
   nowSet: 'This instance now has {size}. It had {before} GB.',
   undo: 'Undo',

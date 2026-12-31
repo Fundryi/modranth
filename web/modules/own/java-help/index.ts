@@ -2,7 +2,7 @@ import type { IslandPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import type { Item } from '../../shared/content.ts'
-import { cannotStart, judge, memoryFor, type Range } from './advice.ts'
+import { cannotStart, is32Bit, judge, memoryFor, type Range } from './advice.ts'
 import { askHook, inVariables, missingVariables, namesFor, type Answer, type Choice, type Variables } from './graphics.ts'
 import { strings } from './strings.ts'
 
@@ -24,6 +24,7 @@ interface Instance {
 interface Java {
   parsed_version: number
   path: string
+  architecture: string
 }
 
 interface InstancePage {
@@ -42,7 +43,7 @@ interface Panel {
   java: { now: string; kept: string | null; before: number } | null
   isInstalling: boolean
   isWorking: boolean
-  failed: 'memory' | 'java' | 'graphics' | null
+  failed: 'memory' | 'install' | 'java' | 'graphics' | null
   asked: string | null
   stop: Array<() => void>
 }
@@ -131,10 +132,11 @@ const settings: StrategyHooks = {
       try {
         await run()
       } catch (e) {
-        open.failed = what
-        api.report(`${what} not changed (${message(e)})`)
+        open.failed = open.isInstalling ? 'install' : what
+        api.report(`${open.failed} failed (${message(e)})`)
       } finally {
         open.isWorking = false
+        open.isInstalling = false
         draw()
         if (from && !focus(from)) api.after(FOCUS_AGAIN_MS, () => focus(from))
       }
@@ -159,18 +161,29 @@ const settings: StrategyHooks = {
     }
 
     const memoryNow = (open: Panel) => instanceOf(open).memory?.maximum ?? api.appSetting('memory')?.maximum ?? null
+    const neededJava = (open: Panel) => {
+      const { game_version: version, loader, loader_version: loaderVersion } = instanceOf(open)
+      const major = api.contentQuery<number>(['instances', 'summary', open.id, 'recommended-java', version, loader, loaderVersion ?? null])
+      const own = major ? api.contentQuery<Record<string, Java>>(['system', 'java-versions'])?.[major] : undefined
+      return { major, own: own?.parsed_version === major ? own : undefined }
+    }
+    const readJava = (path: string) => api.contentQuery<Java | null>(['system', 'jre', path])
     const advice = (open: Panel) => {
       const now = memoryNow(open)
       const kib = api.contentQuery<number>(['system', 'memory', 'total'])
-      if (now === null || !kib || open.mods === null) return null
-      const total = Math.round(kib / 1024 / 1024)
+      const path = instanceOf(open).java_path
+      const chosen = path ? readJava(path) : null
+      if (now === null || !kib || open.mods === null || chosen === undefined) return null
+      const total = kib / 1024 / 1024
       const range = memoryFor(open.mods, total)
-      return range && { now, total, range, mods: open.mods, verdict: judge(now / 1024, range, total) }
+      const java = chosen ?? neededJava(open).own
+      const verdict = java && is32Bit(java.architecture) ? '32-bit' : range && judge(now / 1024, range, total)
+      return range && verdict ? { now, total: Math.round(total), range, mods: open.mods, verdict } : null
     }
     const memoryLine = (open: Panel) => {
       const about = advice(open)
       if (open.memory && about?.now !== open.memory.now && !open.isWorking) open.memory = null
-      if (!about || (about.verdict === 'good' && !open.isMemoryShown)) return null
+      if (!about || ((about.verdict === 'good' || about.verdict === 'more') && !open.isMemoryShown)) return null
       open.isMemoryShown = true
       report.memory = about.verdict
       return about
@@ -182,41 +195,39 @@ const settings: StrategyHooks = {
         open.memory = { now: size * 1024, before: now, kept }
       })
 
-    const neededJava = (open: Panel) => {
-      const { game_version: version, loader, loader_version: loaderVersion } = instanceOf(open)
-      const major = api.contentQuery<number>(['instances', 'summary', open.id, 'recommended-java', version, loader, loaderVersion ?? null])
-      const own = major ? api.contentQuery<Record<string, Java>>(['system', 'java-versions'])?.[major] : undefined
-      return { major, own: own?.parsed_version === major ? own?.path : undefined }
-    }
     const javaWarning = (open: Panel) => {
       const { java_path: path, game_version: version, loader } = instanceOf(open)
       const { major: needed, own } = neededJava(open)
-      const java = path ? api.contentQuery<Java | null>(['system', 'jre', path]) : null
+      const java = path ? readJava(path) : null
       if (open.java && path !== open.java.now && !open.isWorking) open.java = null
       if (!needed || !path || !java) return null
       const isWrong = cannotStart(java.parsed_version, needed, version, loader)
       report.java = isWrong ? 'does not start' : 'fine'
-      return { isWrong, version, loader, needed, now: java.parsed_version, path, own }
+      return { isWrong, version, loader, needed, now: java.parsed_version, path, own: own?.path }
     }
     const useJava = (open: Panel, about: NonNullable<ReturnType<typeof javaWarning>>) =>
       change(open, 'java', async () => {
-        open.isInstalling = !about.own
-        try {
-          const path = about.own ?? (await api.appCommand<string>(INSTALL_JAVA, { javaVersion: about.needed }))
+        const read = async (path: string) => {
           const java = await api.appCommand<Java>(READ_JAVA, { path })
           if (java.parsed_version !== about.needed) throw new Error(`the app gave Java ${java.parsed_version}`)
-          if (instanceOf(open).java_path !== about.path || isPlaying(open)) return
-          await edit(open.id, { java_path: java.path })
-          open.java = { now: java.path, kept: about.path, before: about.now }
-        } finally {
+          return java
+        }
+        let java = about.own ? await read(about.own).catch(() => null) : null
+        if (!java) {
+          open.isInstalling = true
+          draw()
+          java = await read(await api.appCommand<string>(INSTALL_JAVA, { javaVersion: about.needed }))
           open.isInstalling = false
         }
+        if (panel !== open || instanceOf(open).java_path !== about.path || isPlaying(open)) return
+        await edit(open.id, { java_path: java.path })
+        open.java = { now: java.path, kept: about.path, before: about.now }
       })
 
     const variablesNow = (open: Panel): Variables => instanceOf(open).custom_env_vars ?? api.appSetting('custom_env_vars') ?? []
     const programOf = (open: Panel): string | undefined => {
-      const path = instanceOf(open).java_path || neededJava(open).own
-      return path && api.contentQuery<Java | null>(['system', 'jre', path])?.path
+      const path = instanceOf(open).java_path || neededJava(open).own?.path
+      return path && readJava(path)?.path
     }
     const graphicsRow = (open: Panel) => {
       const program = os === 'linux' ? '' : programOf(open)
@@ -238,7 +249,7 @@ const settings: StrategyHooks = {
     const setGraphics = (open: Panel, { cards: { way }, choice, program, isOn }: NonNullable<ReturnType<typeof graphicsRow>>) =>
       change(open, 'graphics', async () => {
         const all = api.stored<Kept>(KEPT) ?? {}
-        const key = way === 'windows' ? program : open.id
+        const key = way === 'windows' ? program.toLowerCase() : open.id
         const kept = all[key]
         const save = (value?: Choice | KeptVariables) => {
           const { [key]: _, ...rest } = api.stored<Kept>(KEPT) ?? {}
@@ -247,18 +258,18 @@ const settings: StrategyHooks = {
         }
         if (way === 'windows') {
           const wanted: Choice = isOn ? (typeof kept === 'string' ? kept : 'none') : '2'
-          if (!isOn && choice !== 'none') save(choice)
           const answer = await askHook(window, program, wanted)
           if (answer) answers.set(program, answer)
           if (answer?.choice !== wanted) throw new Error('Windows kept the old choice')
-          if (isOn) save()
+          save(isOn || choice === 'none' ? undefined : choice)
           return
         }
         const now = variablesNow(open)
         if (!isOn) {
           const added = missingVariables(now, way)
-          save({ names: added.map(([name]) => name), hadNone: !instanceOf(open).custom_env_vars })
+          const hadNone = !instanceOf(open).custom_env_vars
           await edit(open.id, { custom_env_vars: [...now, ...added] })
+          save({ names: added.map(([name]) => name), hadNone })
           return
         }
         const { names, hadNone } = kept && typeof kept !== 'string' && kept.names.length ? kept : { names: namesFor(way), hadNone: false }
@@ -314,8 +325,8 @@ const settings: StrategyHooks = {
           return
         }
         const text = { range: el(document, 'b', { text: sizeOf(range) }), count: mods, total }
-        said.append(...(isFailed ? [strings.notSaved] : verdict === 'high' ? strings.tooMuch.parts(text) : mods ? strings.fits.parts(text) : strings.fitsWithoutMods.parts(text)))
-        if (verdict === 'good') return
+        said.append(...(isFailed ? [strings.notSaved] : verdict === '32-bit' ? [strings.only32Bit] : verdict === 'high' ? strings.tooMuch.parts(text) : mods ? strings.fits.parts(text) : strings.fitsWithoutMods.parts(text)))
+        if (verdict === 'good' || verdict === '32-bit') return
         const size = verdict === 'low' ? range.from : range.to
         element.append(button('small', strings.set({ size }), open, () => void setMemory(open, size, now), onUnmount))
       },
@@ -330,7 +341,7 @@ const settings: StrategyHooks = {
     }
     const javaKey = () => {
       const state = javaState()
-      return JSON.stringify(state && [{ ...state.about, path: '' }, state.open.java?.before, state.open.isInstalling, state.open.failed === 'java', isPlaying(state.open)])
+      return JSON.stringify(state && [{ ...state.about, path: '' }, state.open.java?.before, state.open.isInstalling, state.open.failed, isPlaying(state.open)])
     }
     const javaText = api.island({
       id: 'java-help-java',
@@ -348,7 +359,7 @@ const settings: StrategyHooks = {
         const { open, about } = state
         element.className = 'modranth-java-help-wrong'
         element.setAttribute('role', 'status')
-        const text = open.failed === 'java' ? strings.notInstalled({ java: about.needed }) : (about.loader === 'forge' && about.now > about.needed ? strings.noStartForge : strings.noStart)({ version: about.version, java: about.now })
+        const text = open.failed === 'install' ? strings.notInstalled({ java: about.needed }) : open.failed === 'java' ? strings.notSaved : (about.loader === 'forge' && about.now > about.needed ? strings.noStartForge : strings.noStart)({ version: about.version, java: about.now })
         element.append(icon(document, 16, WARNING), el(document, 'span', { text }))
       },
     })
