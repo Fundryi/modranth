@@ -6,6 +6,8 @@ type LaterHandler = { answer: (call: IpcCall) => Promise<unknown> | undefined; o
 type HttpHandler = { body: string }
 type Wait = (args: unknown) => Promise<unknown> | null
 
+type Sent = (args: unknown) => ((answer: unknown) => void) | void
+
 export interface FetchFilter {
   realFetch: typeof fetch
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
@@ -13,6 +15,7 @@ export interface FetchFilter {
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
   holdIpc(command: string, wait: Wait): () => void
+  followIpc(command: string, sent: Sent): () => void
   askEarly<T>(command: string, args: Record<string, unknown>, isRead: boolean, invoke: (command: string, args: unknown) => Promise<T>): Promise<T> | null
 }
 
@@ -74,6 +77,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const ipc = new Map<string, IpcHandler[]>()
   const later = new Map<string, LaterHandler[]>()
   const http = new Map<string, HttpHandler[]>()
+  const followers = new Map<string, Sent[]>()
   const callListeners: Array<(command: string, response: Promise<Response>) => void> = []
   const holds = new Map<string, Wait[]>()
 
@@ -160,6 +164,21 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     return ask()
   }
 
+  const follow = (command: string, init: unknown, response: Promise<Response>) => {
+    for (const sent of followers.get(command) ?? []) {
+      const done = sent(callArgs(init))
+      if (!done) continue
+      response
+        .then(
+          async (r) => {
+            if (r.headers.get('Tauri-Response') === 'ok') done(await r.clone().json())
+          },
+          () => {},
+        )
+        .catch((e: unknown) => report(`answer of ${command} not read (${message(e)})`))
+    }
+  }
+
   const wrapped = function (this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     let command: string | null = null
     let synthetic: Response | null = null
@@ -185,6 +204,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     const response = held ? held.then(next) : next()
     try {
       if (command !== null) for (const fn of callListeners) fn(command, response)
+      if (command !== null && followers.has(command)) follow(command, init, response)
     } catch (e) {
       stats.errors.push('fetch: ' + message(e))
     }
@@ -231,6 +251,10 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
         if (left.length) holds.set(command, left)
         else holds.delete(command)
       }
+    },
+    followIpc(command, sent) {
+      followers.set(command, [...(followers.get(command) ?? []), sent])
+      return remove(followers, command, sent)
     },
     askEarly(command, args, isRead, invoke) {
       const key = command + JSON.stringify(args)

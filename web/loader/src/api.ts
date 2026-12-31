@@ -214,6 +214,7 @@ export interface ReadyApi extends StartApi {
   requestClient(method: string, path: string): Promise<unknown>
   appCommand<T>(command: string, args: Record<string, unknown>): Promise<T>
   beforeCommand(command: string, wait: (args: unknown) => Promise<unknown> | null): void
+  afterCommand(command: string, sent: (args: unknown) => ((answer: unknown) => void) | void): void
   startJob: ((job: Job) => void) | null
   askEarly<T>(command: string, args: Record<string, unknown>, isRead?: boolean): Promise<T | null>
   componentProvide<T>(key: string): T | undefined

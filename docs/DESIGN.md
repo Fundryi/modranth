@@ -65,7 +65,7 @@ On Windows the script lands in every web view of the app, also in those for ads 
 
 **Cache.** The check reads the app's script files, so its result is stored in `modranth:anchors` for this app version and this version of `modranth.js`. Later starts register only the first strategy not known to fail, and read the files again only for an anchor that is not stored yet, for example of a feature that was off.
 
-**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`), or hold one back with `beforeCommand` until it has read something, at most 1.5 seconds. If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
+**Requests to the app's Rust side.** Tauri sends commands with `fetch`. A module can answer a command itself, so it never reaches the app (`fetch-filter.ts`), or hold one back with `beforeCommand` until it has read something, at most 1.5 seconds. With `afterCommand` it learns the answer of a command of the app that worked. If Tauri falls back to another channel, the filter no longer sees the commands; strategies marked `usesIpc` are then switched off.
 
 **Notice.** A card appears only when something needs the user, for example "Remove ads is off for this app version."
 
