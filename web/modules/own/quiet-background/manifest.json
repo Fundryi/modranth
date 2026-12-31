@@ -1,0 +1,23 @@
+{
+  "id": "quiet-background",
+  "title": "Quiet in the background",
+  "description": "The app no longer writes a small file in every instance again each second. Only needed on Windows.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": false,
+      "anchors": [
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_list_synced_packs"
+        }
+      ]
+    }
+  ]
+}
