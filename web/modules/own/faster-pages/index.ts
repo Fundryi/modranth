@@ -1,16 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { projectTitle } from '../../shared/project-title.ts'
 import { endWithLibrary, withoutFade } from './start-screen.ts'
-import { guardIncompatible, versionList } from './version-list.ts'
-
-interface Project {
-  id: string
-  slug?: string | null
-  title: string
-  versions?: string[]
-  team?: string | null
-  organization?: string | null
-}
+import { guardIncompatible, placeIn, versionList, type Place, type Project } from './version-list.ts'
 
 const CACHE = 'plugin:cache|get_'
 const FRESH = 'must_revalidate'
@@ -21,14 +12,6 @@ const LONGEST_HOLD_MS = 3000
 
 const report = { asked: 0, hurried: 0 }
 
-const projectIn = (path: string): string | null => {
-  try {
-    return decodeURIComponent(path.match(/^\/project\/([^/?#]+)/)?.[1] ?? '') || null
-  } catch {
-    return null
-  }
-}
-
 const setsRequest = (target: Element): boolean => !!target.closest('.app-sidebar') || !!target.closest('.tabular-nums')?.querySelector('.page-number-container')
 
 const content: StrategyHooks = {
@@ -37,40 +20,33 @@ const content: StrategyHooks = {
     if (api.option('projects')) guardIncompatible(api)
   },
   ready(api) {
-    let isLive = true
-    let asked: string | null = null
-    let askedAt = 0
+    let asked: { id: string; at: number; project: Promise<Project | null> } | null = null
     let hurriedAt = -LEAST_BETWEEN_MS
     let stopWatching: (() => void) | null = null
     let coming: { id: string; at: number } | null = null
-    const projects = new Map<string, Pick<Project, 'id' | 'slug' | 'title'> | null>()
-    const list = api.option('projects') ? versionList(api) : null
+    const projects = new Map<string, Pick<Project, 'id' | 'title'> | null>()
 
-    const ask = async (id: string) => {
-      if (id === asked && performance.now() - askedAt < AGAIN_MS) return
-      asked = id
-      askedAt = performance.now()
+    const ask = (id: string): Promise<Project | null> => {
+      if (asked?.id === id && performance.now() - asked.at < AGAIN_MS) return asked.project
       report.asked++
-      const [project] = await Promise.all([api.askEarly<Project>(`${CACHE}project`, { id, cacheBehaviour: FRESH }, true), api.askEarly(`${CACHE}project_v3`, { id, cacheBehaviour: FRESH })])
-      projects.set(id, project ? { id: project.id, slug: project.slug, title: project.title } : projects.get(id) ?? null)
-      if (!project || !isLive || asked !== id) return
-      const { versions } = project
-      await Promise.all([
-        versions?.length && list?.isUsable(id, versions).then((isUsable) => isUsable || api.askEarly(`${CACHE}version_many`, { ids: versions, cacheBehaviour: FRESH })),
-        project.team && api.askEarly(`${CACHE}team`, { id: project.team }),
-        project.organization && api.askEarly(`${CACHE}organization`, { id: project.organization }),
-      ])
+      const project = api.askEarly<Project>(`${CACHE}project`, { id, cacheBehaviour: FRESH }, true).catch(() => null)
+      asked = { id, at: performance.now(), project }
+      const askForRest = async () => {
+        const [found] = await Promise.all([project, api.askEarly(`${CACHE}project_v3`, { id, cacheBehaviour: FRESH })])
+        if (!found || asked?.project !== project) return
+        await Promise.all([
+          found.team && api.askEarly(`${CACHE}team`, { id: found.team }),
+          found.organization && api.askEarly(`${CACHE}organization`, { id: found.organization }),
+        ])
+      }
+      askForRest().catch(() => {})
+      return project.then((found) => {
+        const known = found ? { id: found.id, title: found.title } : projects.get(id) ?? null
+        for (const name of [id, found?.id, found?.slug]) if (name) projects.set(name, known)
+        return found
+      })
     }
-    const isSame = (from: string | null, to: string) => {
-      const project = from === null ? null : projects.get(from)
-      return from === to || project?.id === to || project?.slug === to
-    }
-    const askFor = (address: string) => {
-      const id = projectIn(address)
-      if (!id || isSame(projectIn(api.route().path), id)) return
-      list?.expect(address)
-      ask(id).catch(() => projects.set(id, projects.get(id) ?? null))
-    }
+    const isSame = (from: Place, to: Place) => from.id === to.id || (!!projects.get(from.id) && projects.get(from.id)?.id === projects.get(to.id)?.id)
     const firstPage = async (): Promise<void> => {
       const first = coming
       const left = first ? first.at + LONGEST_HOLD_MS - performance.now() : 0
@@ -117,30 +93,34 @@ const content: StrategyHooks = {
     }
     if (api.option('start')) endWithLibrary(api)
     if (api.option('projects')) {
+      const list = versionList(api)
+      const askFor = (from: Place | null, to: Place) => {
+        if (from && (from.id === to.id || (isSame(from, to) && from.instance === to.instance && from.isServer === to.isServer))) return
+        list.expect(to, ask(to.id), /^\/browse\/(?!server)/.test(api.route().path))
+      }
       api.router.beforeEach(({ fullPath }) => {
-        const from = projectIn(api.route().path)
-        const to = projectIn(fullPath)
-        askFor(fullPath)
-        if (!from || !to) coming = to ? { id: to, at: performance.now() } : null
-        return Promise.all([from && to && !isSame(from, to) && firstPage(), list?.prepare(fullPath)]).then(() => {})
+        const from = list.here()
+        const to = placeIn(fullPath)
+        if (!from || !to) coming = to && { id: to.id, at: performance.now() }
+        if (!to) return
+        askFor(from, to)
+        return Promise.all([from && !isSame(from, to) && firstPage(), list.prepare(to)]).then(() => {})
       })
       listen('pointerdown', (event) => {
         if (event.button !== 0 || event.pointerType !== 'mouse' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
         const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="/project/"]') : null
-        if (!link || link.target === '_blank') return
-        askFor(link.pathname + link.search)
-        list?.prepare(link.pathname)
+        const to = link && link.target !== '_blank' ? placeIn(link.pathname + link.search) : null
+        if (!to) return
+        askFor(list.here(), to)
+        void list.prepare(to)
       })
     }
     if (api.option('discover')) {
       listen('click', ({ target }) => {
-        if (api.route().path.startsWith('/browse/') && target instanceof Element && setsRequest(target)) skipWait()
+        if (target instanceof Element && setsRequest(target) && api.route().path.startsWith('/browse/')) skipWait()
       })
     }
-    api.onDispose(() => {
-      isLive = false
-      stopWatching?.()
-    })
+    api.onDispose(() => stopWatching?.())
   },
   snapshot: () => ({ ...report }),
 }

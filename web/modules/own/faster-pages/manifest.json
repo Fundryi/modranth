@@ -3,7 +3,6 @@
   "title": "Faster pages",
   "description": "Projects open sooner, and Discover reacts at once.",
   "default": "on",
-  "startsLive": true,
   "verifiedOn": [
     "0.25.1"
   ],
@@ -28,9 +27,7 @@
     "plugin:cache|get_project_versions",
     "plugin:cache|get_version",
     "plugin:cache|get_version_many",
-    "plugin:cache|purge_cache_types:project_versions",
-    "plugin:instance|instance_get",
-    "plugin:instance|instance_get_installed_project_ids"
+    "plugin:cache|purge_cache_types:project_versions"
   ],
   "earlyReads": [
     "plugin:cache|get_project",
@@ -81,6 +78,22 @@
         {
           "kind": "i18n",
           "id": "app.project.install-button.switch-version"
+        },
+        {
+          "kind": "i18n",
+          "id": "instances.updater-modal.loading-changelog"
+        },
+        {
+          "kind": "i18n",
+          "id": "label.failed-to-load-changelog"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|get_version"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:cache|purge_cache_types"
         },
         {
           "kind": "ipc",
