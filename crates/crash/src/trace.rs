@@ -242,19 +242,19 @@ fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     let parts = PARTS.as_ref()?;
     let main = || blocks.iter().rev().filter(|block| !block.suppressed);
     let is_reader = |frame: &str| READERS.iter().any(|reader| frame.contains(reader));
+    let settings = |frame: &str| {
+        if frame.contains(OF_THE_GAME) && !frame.contains(SETTINGS_OF_THE_GAME) {
+            return false;
+        }
+        let class = class_of(frame).unwrap_or_default().to_lowercase();
+        ["config", "settings", "options"]
+            .iter()
+            .any(|word| class.contains(word))
+    };
     let block = main().find(|block| {
         let near = || block.frames.iter().take(CALLERS).map(|(frame, _)| *frame);
         let by_reader = near().next().is_some_and(is_reader) || near().take(NEAR).any(is_reader);
         let of_toml = near().next().is_some_and(|frame| frame.contains(".toml."));
-        let settings = |frame: &str| {
-            if frame.contains(OF_THE_GAME) && !frame.contains(SETTINGS_OF_THE_GAME) {
-                return false;
-            }
-            let class = class_of(frame).unwrap_or_default().to_lowercase();
-            ["config", "settings", "options"]
-                .iter()
-                .any(|word| class.contains(word))
-        };
         (NOT_READABLE.contains(&kind(block.head)) || of_toml)
             && by_reader
             && near().any(settings)
@@ -270,7 +270,10 @@ fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     let file = main().find_map(|block| Some(parts.setting.captures(block.head)?[1].to_owned()));
     let whose = owner
         .as_ref()
-        .map_or_else(String::new, |named| format!(" of {}", quoted(&named.name)));
+        .map_or_else(String::new, |named| match quoted(&named.name) {
+            name if named.is_guess => format!(", most likely of {name},"),
+            name => format!(" of {name}"),
+        });
     let which = file.as_ref().map_or_else(
         || format!("A settings file{whose}"),
         |file| format!("The settings file {file}{whose}"),
@@ -280,7 +283,9 @@ fn damaged_settings(text: &Text, blocks: &[Block], who: &Who) -> Option<Cause> {
     let is_known = owner.is_some() || file.is_some();
     let is_of_settings =
         |(frame, _): &(&str, usize)| OF_SETTINGS.iter().any(|of| frame.contains(of));
-    let is_sure = file.is_some() || block.frames.iter().take(NEAR).any(is_of_settings);
+    let mut asking = block.frames.iter().filter(|(frame, _)| !is_reader(frame));
+    let is_sure = (file.is_some() && asking.next().is_some_and(|(frame, _)| settings(frame)))
+        || block.frames.iter().take(NEAR).any(is_of_settings);
     Some(Cause {
         id: if is_known { "broken-config" } else { "unknown-broken-config" }.to_owned(),
         what: format!("{which} is damaged and cannot be read: {}", short(&why, 160)),

@@ -5,11 +5,20 @@
     "sure": "high",
     "find": [
       "Could not reserve enough space for [^\\n]*",
-      "Invalid maximum heap size: [^\\n]+",
-      "Initial heap size set to a larger value than the maximum heap size"
+      "Invalid maximum heap size: [^\\n]+"
     ],
     "what": "Java could not get the memory that is set for this instance[ ({memory} MiB)].",
     "fix": "In the settings of the instance, under Java and memory, set less memory, and use a 64-bit Java."
+  },
+  {
+    "id": "wrong-java-options",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "Initial heap size set to a larger value than the maximum heap size"
+    ],
+    "what": "The Java arguments ask for more memory at the start (-Xms) than this instance may use[, {memory} MiB].",
+    "fix": "In the settings of the instance, under Java and memory, remove -Xms from the Java arguments, or give the instance at least that much memory."
   },
   {
     "id": "out-of-memory",

@@ -155,6 +155,14 @@ java.lang.OutOfMemoryError: Java heap space
     let text = format!("{FABRIC_START}{playing}{broken_off}");
     let found = explained(vec![file(Kind::Launcher, "launcher_log.txt", &text)]);
     assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
+    let saved = "[20:09:01] [Render thread/FATAL]: Reported exception thrown!
+java.lang.OutOfMemoryError: Java heap space
+\tat java.base/java.util.ArrayList.grow(ArrayList.java:237)
+[20:09:01] [Render thread/INFO]: #@!@# Game crashed! Crash report saved to: #@!@# ./crash-reports/crash.txt
+[20:09:02] [Server thread/INFO]: Saving worlds
+";
+    let found = explained(vec![file(Kind::Game, "2026-12-26-1.log.gz", saved)]);
+    assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
     let last_words = "Exception: java.lang.OutOfMemoryError thrown from the UncaughtExceptionHandler in thread \"main\"";
     let found = explained(vec![launcher(last_words, "exit status: 1")]);
     assert_eq!(blamed(&found), [("out-of-memory", vec![])]);
@@ -277,6 +285,13 @@ Caused by: com.electronwill.nightconfig.core.io.ParsingException: Not enough dat
 \tat com.electronwill.nightconfig.core.io.ParsingException.notEnoughData(ParsingException.java:22)
 \tat net.example.indium.Paints.load(Paints.java:42)",
             "unknown-broken-config",
+        ),
+        (
+            "com.electronwill.nightconfig.core.io.ParsingException: Invalid character 'x' after table entry
+description=
+\tat com.electronwill.nightconfig.toml.TomlParser.parse(TomlParser.java:37)
+\tat MC-BOOTSTRAP/fmlloader@1.18.2-40.3.12/net.minecraftforge.fml.loading.moddiscovery.ModFileParser.modsTomlParser(ModFileParser.java:44)",
+            "broken-mod-file",
         ),
         (
             "java.lang.RuntimeException: Cannot find launch target fmlclient, unable to launch
@@ -497,6 +512,45 @@ fn a_refusal_in_another_language_and_an_id_that_is_only_the_end_of_the_slug_are_
         ]
     );
     assert_eq!(found.causes[1].needs[0].name, "glowlib");
+
+    let chinese = "\t - \u{6a21}\u{7ec4} 'Moss Library' (moss_lib) 1.4 \u{9700}\u{8981} 'Minecraft' (minecraft) \u{7684} \u{4ece} 1.99\u{ff08}\u{542b}\u{ff09}\u{5230} 1.100-\u{ff08}\u{4e0d}\u{542b}\u{ff09}\u{7684}\u{4efb}\u{610f}\u{7248}\u{672c}\u{ff0c}\u{4f46}\u{5df2}\u{7ecf}\u{5b89}\u{88c5}\u{4e86}\u{7684}\u{7248}\u{672c} 1.20.1 \u{4e0d}\u{5bf9}\u{ff01}";
+    let found = explained(vec![launcher(chinese, "exit code: 1")]);
+    assert!(
+        found.causes[0]
+            .what
+            .contains("does not fit Minecraft 1.20.1.")
+    );
+
+    let newer = "but only wrong versions are present:\n\n- version 0.4.10 from <mods>/b.jar";
+    for (said, id) in [
+        (
+            format!("requires version [1.99, 1.100-) of minecraft, {newer}"),
+            "wrong-minecraft",
+        ),
+        (
+            format!("requires version [99, \u{221e}) of java, {newer}"),
+            "wrong-java",
+        ),
+        (
+            format!("requires version [99, \u{221e}) of quilt_loader, {newer}"),
+            "wrong-loader-version",
+        ),
+        (
+            format!("requires version [3, \u{221e}) of sodium, {newer}"),
+            "wrong-mod-version",
+        ),
+        (
+            "breaks all versions of sodium, which is present!".to_owned(),
+            "mods-conflict",
+        ),
+    ] {
+        let found = explained(vec![launcher(
+            &format!("Moss Library {said}"),
+            "exit code: 1",
+        )]);
+        assert_eq!(found.causes[0].id, id);
+        assert_eq!(found.causes[0].mods[0].name, "Moss Library");
+    }
 
     for (wanted, turn) in [
         ("any 0.16.x version", "an older"),
@@ -898,6 +952,16 @@ java.lang.NoClassDefFoundError: net/example/sodium/Other
 fn what_is_only_said_in_a_game_that_goes_on_is_no_reason() {
     let quoted = " - Mod 'Sodium' (sodium) 0.4 requires version 1 or later of 'Glow' (glow), which is missing!";
     let loads = "[20:00:03] [main] [game/INFO]: Loading\n".repeat(30);
+    let advice = "[20:00:02] [main/WARN]: Warnings were found!
+ - Mod 'Moss Library' (moss_lib) 1.4 recommends any 1.99.x version of 'Minecraft' (minecraft), but only the wrong version is present: 1.20.1!
+[20:00:03] [Render thread/FATAL]: Reported exception thrown!
+java.lang.NullPointerException: x
+\tat lanterntweaks.Lamp.light(Lamp.java:12) ~[lanterntweaks-2.0.jar:?]";
+    let found = explained(vec![launcher(advice, "exit code: 1")]);
+    assert_eq!(
+        blamed(&found),
+        [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
+    );
     for line in [
         "[Render thread] [net.minecraft.class_338/INFO]: [System] [CHAT] <P> ",
         "[Client thread/INFO] [minecraft/GuiNewChat]: [CHAT] <P> ",

@@ -23,6 +23,12 @@ pub use trace::SIGNS_OF_A_CRASH;
 
 const TICKING: &str = "ticking-";
 const LOADING_FAILED: &str = "mod-crashed";
+const NEVER_GETS_BETTER: [&str; 4] = [
+    "out-of-memory",
+    "out-of-code-memory",
+    "computer-out-of-memory",
+    "disk-full",
+];
 const MOST_CAUSES: usize = 3;
 const IN_A_WORLD: [&str; 3] = [" logged in with entity id ", " joined the game", CHAT];
 const MOST_NAMES: usize = 24;
@@ -226,7 +232,7 @@ pub fn explain(evidence: &Evidence) -> Diagnosis {
         let place = causes.len() + 1;
         let is_final = |hit: &Hit| hit.in_report || hit.in_last;
         let ended_it = same.iter().any(|(_, hits)| hits.iter().any(is_final));
-        let is_other = (has_report || last.is_some()) && !ended_it;
+        let is_other = (has_report || end.is_some() || last.is_some()) && !ended_it;
         let mut found = cause(same, &given, is_other, place);
         if let (Weight::Refused, "broken-mod-file", []) =
             (weight, found.1.id.as_str(), found.1.mods.as_slice())
@@ -349,6 +355,7 @@ fn weigh(
     let named = named.filter(|cause| cause.id != "broke-here");
     for (pattern, hits) in found {
         let is_loading = pattern.entry.id == LOADING_FAILED;
+        let stays = NEVER_GETS_BETTER.contains(&pattern.entry.id.as_str());
         for hit in hits.iter_mut() {
             hit.in_last = last.is_some_and(|last| last.holds(&hit.proof));
             if hit.in_report || hit.in_last {
@@ -356,6 +363,8 @@ fn weigh(
             }
             let is_earlier = last.is_some_and(|last| last.is_after(&hit.proof));
             let config = hit.values.get("config");
+            let (number, at) = hit.at;
+            let text = &texts[number];
             hit.survived = match (pattern.entry.kind, last, config) {
                 (Weight::Refused, ..) => {
                     let is_another = |cause: &Cause| {
@@ -366,17 +375,20 @@ fn weigh(
                             .any(|one| hit.mods.contains(one))
                     };
                     died_in_java
-                        || hit.went_on
+                        || text.is_advice(at)
+                        || (hit.went_on && text.is_remark(at))
                         || played.contains(&hit.proof.file.as_str())
                         || (is_loading && is_earlier && named.is_some_and(is_another))
                 }
                 (_, _, Some(_)) if hit.is_warning => true,
                 (_, Some(last), Some(config)) => {
-                    let (number, at) = hit.at;
-                    let line = texts[number].body[at..].lines().next().unwrap_or_default();
+                    let line = text.body[at..].lines().next().unwrap_or_default();
                     !last.is_about(config, line)
                 }
-                _ => (hit.is_warning && is_earlier) || (hit.went_on && last.is_none()),
+                _ => {
+                    (hit.is_warning && is_earlier)
+                        || (hit.went_on && last.is_none() && (!stays || text.is_remark(at)))
+                }
             };
         }
         if is_loading && hits.len() > 1 {

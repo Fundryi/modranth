@@ -18,13 +18,14 @@ const SAVED: [&str; 3] = [
     "crash report has been saved to",
     "is saved as:",
 ];
-const ENDS_THE_GAME: [&str; 6] = [
+const ENDS_THE_GAME: [&str; 7] = [
     "Uncaught exception in thread \"Render thread\"",
     "Uncaught exception in thread \"main\"",
     "Unreported exception thrown",
     "Reported exception thrown",
     "Unhandled game exception",
     "Minecraft has crashed!",
+    "Game crashed!",
 ];
 const REPORTS: [&str; 2] = [
     "---- Minecraft Crash Report ----",
@@ -60,21 +61,35 @@ impl<'a> Text<'a> {
     }
 
     pub fn is_warning(&self, at: usize) -> bool {
-        let head = self.body[..self.line_start(at)]
-            .rsplit('\n')
-            .take(MOST_LINES)
-            .find(|line| is_entry(line));
-        self.own_entry(at).or(head).is_some_and(is_mild)
+        self.own_entry(at)
+            .or_else(|| self.entry_before(at))
+            .is_some_and(is_mild)
+    }
+
+    pub fn is_advice(&self, at: usize) -> bool {
+        let line = self.body[self.line_start(at)..].trim_start();
+        let is_warned = |entry: &str| entry.contains("/WARN]");
+        line.starts_with("- ") && self.entry_before(at).is_some_and(is_warned)
+    }
+
+    pub fn is_remark(&self, at: usize) -> bool {
+        let is_remark = |entry: &str| is_mild(entry) && !entry.contains("[STDERR");
+        self.own_entry(at).is_some_and(is_remark)
     }
 
     pub fn went_on_after(&self, at: usize) -> bool {
-        let is_remark = |entry: &str| is_mild(entry) && !entry.contains("[STDERR");
         let later = self.body[at..].lines().skip(1);
-        self.own_entry(at).is_some_and(is_remark)
-            && later
-                .filter(|line| is_entry(line))
-                .nth(LAST_ENTRIES)
-                .is_some()
+        later
+            .filter(|line| is_entry(line))
+            .nth(LAST_ENTRIES)
+            .is_some()
+    }
+
+    fn entry_before(&self, at: usize) -> Option<&str> {
+        let mut before = self.body[..self.line_start(at)]
+            .rsplit('\n')
+            .take(MOST_LINES);
+        before.find(|line| is_entry(line))
     }
 
     fn own_entry(&self, at: usize) -> Option<&str> {
@@ -197,13 +212,9 @@ fn was_saved_now(log: &str, report: &str) -> bool {
 }
 
 fn breaks_off(log: &Text) -> bool {
-    let last = log
-        .body
-        .lines()
-        .rev()
-        .take(MOST_LINES)
-        .find(|line| is_entry(line));
-    last.is_some_and(|line| ENDS_THE_GAME.iter().any(|sign| line.contains(sign)))
+    let signs = || ENDS_THE_GAME.iter().chain(&SAVED);
+    let mut last = log.body.lines().rev().take(MOST_LINES);
+    last.any(|line| signs().any(|sign| line.contains(sign)))
 }
 
 fn first_report(mut text: String, kind: Kind) -> String {

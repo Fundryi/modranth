@@ -22,6 +22,7 @@ pub const FILES: [(&str, &str); 8] = [
 ];
 
 const MOST_HITS: usize = 40;
+const MOST_LISTED: usize = 200;
 const LONGEST_VALUE: usize = 120;
 const LONGEST_PROOF: usize = 200;
 const HIDDEN_BY_APP: &str = "{IPV4_ADDRESS}";
@@ -165,6 +166,7 @@ fn hit((number, text): (usize, &Text), find: &Regex, found: &Captures, who: &Who
             .split(['\n', ','])
             .map(|file| file.trim().trim_start_matches("- "))
             .filter(|file| !file.is_empty())
+            .take(MOST_LISTED)
             .filter_map(|file| who.named(None, None, Some(file)))
             .collect();
         mods = listed;
@@ -249,6 +251,7 @@ fn needs(found: &Captures, values: &Values) -> Vec<Need> {
     if let (Some(list), Some(one)) = (found.name("needs"), ONE.as_ref()) {
         return one
             .captures_iter(list.as_str())
+            .take(MOST_LISTED)
             .map(|part| Need::new(&part[1], None, part.get(2).map(|version| version.as_str())))
             .collect();
     }

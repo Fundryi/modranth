@@ -104,9 +104,8 @@ fn look(question: Question) -> Option<Answer> {
             proof.line += lines;
         }
     }
-    let report = of_this_run
-        .iter()
-        .any(|file| matches!(file.kind, Kind::Crash | Kind::Java));
+    let is_report = |file: &&LogFile| matches!(file.kind, Kind::Crash | Kind::Java);
+    let report = (question.log.is_some() && found.crashed) || of_this_run.iter().any(is_report);
     Some(Answer {
         at,
         began,
@@ -162,7 +161,7 @@ fn changed(path: &Path) -> Option<u64> {
 
 fn read(kind: Kind, path: &Path) -> Option<Whole> {
     let name = path.file_name()?.to_str()?.to_owned();
-    let file = File::open(path).ok()?.take(MOST);
+    let file = File::open(path).ok()?;
     let (text, omitted) = if name.ends_with(".gz") {
         ends_of(GzDecoder::new(file).take(MOST))
     } else {

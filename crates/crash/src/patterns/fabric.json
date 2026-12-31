@@ -1,5 +1,18 @@
 [
   {
+    "id": "wrong-minecraft",
+    "kind": "refused",
+    "sure": "high",
+    "find": [
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), [^\\n]*?present: (?P<found>[^\\n]+?)!",
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), ",
+      "^[ \\t]*- [^'\\n]*'(?P<mod>[^\\n]+?)' \\((?P<id>[A-Za-z0-9_.-]+)\\)[^\\n]*?'Minecraft' \\(minecraft\\)[^\\n]*?(?P<found>[0-9]+\\.[0-9][0-9A-Za-z.+-]*)[^0-9\\n]*$",
+      "Could not find required mod: (?P<id>[^ \\n]+) requires \\{minecraft @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
+    ],
+    "what": "{mod} does not fit [Minecraft {found}|this Minecraft][; it needs {version}].",
+    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
+  },
+  {
     "id": "wrong-java",
     "kind": "refused",
     "sure": "high",
@@ -8,19 +21,6 @@
     ],
     "what": "{mod} needs Java {version}[; the game was started with Java {java}].",
     "fix": "In the settings of the instance, under Java and memory, choose that Java."
-  },
-  {
-    "id": "wrong-minecraft",
-    "kind": "refused",
-    "sure": "high",
-    "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), [^\\n]*?present: (?P<found>[^\\n]+?)!",
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? requires (?P<version>[^\\n]+?) of (?:mod )?(?:'[^'\\n]*' \\(minecraft\\)|minecraft), ",
-      "^[ \\t]*- [^'\\n]*'(?P<mod>[^'\\n]+)' \\((?P<id>[A-Za-z0-9_.-]+)\\) [^\\n]*?'Minecraft' \\(minecraft\\)[^\\n]*?: (?P<found>[0-9][^\\s!]*)!",
-      "Could not find required mod: (?P<id>[^ \\n]+) requires \\{minecraft @ \\[(?P<version>[^\\]\\n]+)\\]\\}"
-    ],
-    "what": "{mod} does not fit [Minecraft {found}|this Minecraft][; it needs {version}].",
-    "fix": "Install the version of {mod} for Minecraft[ {minecraft}] or turn it off."
   },
   {
     "id": "wrong-loader-version",
@@ -58,7 +58,7 @@
     "kind": "refused",
     "sure": "high",
     "find": [
-      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? (?:is incompatible|breaks) with (?P<version>[^\\n]+?) of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, "
+      "- Mod '?(?P<mod>[^\\n]+?)'?(?: \\((?P<id>[A-Za-z0-9_.-]+)\\))?(?: [^ \\n]+)? (?:is incompatible|breaks) (?:with )?(?P<version>[^\\n]+?) of (?:mod )?'?(?P<mod2>[^\\n]+?)'?(?: \\((?P<id2>[A-Za-z0-9_.-]+)\\))?, "
     ],
     "what": "{mod} does not work together with {mod2}.",
     "fix": "Turn off {mod} or {mod2}, or look for versions of both that fit."

@@ -4,7 +4,7 @@
     "kind": "failed",
     "sure": "high",
     "find": [
-      "Manually triggered debug crash"
+      "[A-Za-z0-9]: Manually triggered debug crash"
     ],
     "what": "The crash was made by hand, by holding F3 and C.",
     "fix": "Nothing is broken, start the game again."
