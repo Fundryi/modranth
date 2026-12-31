@@ -111,6 +111,8 @@ const listAt = perTurn((path: string): { place: Element | null | undefined; mana
 })
 const rowsOf = perTurn((table: Element) => [...table.querySelectorAll<HTMLElement>(ROWS)].map((row) => ({ row, id: row.dataset.contentCardItem ?? '', title: row.querySelector<HTMLAnchorElement>('a[href*="/project/"]') })))
 
+export const toolbarOf = perTurn((table: Element) => table.parentElement?.querySelector('.min-h-\\[42px\\]') ?? null)
+
 const indexes = new WeakMap<Item[], Map<string, Item>>()
 const indexOf = (all: Item[]) => {
   let index = indexes.get(all)

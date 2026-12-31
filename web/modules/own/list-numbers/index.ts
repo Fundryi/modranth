@@ -1,8 +1,7 @@
 import type { KeyedPlace, Marks, ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { language } from '../../../loader/src/texts.ts'
-import { contentPage, LIST_PAGES, type Item } from '../../shared/content.ts'
+import { contentPage, LIST_PAGES, toolbarOf, type Item } from '../../shared/content.ts'
 import { sizeText } from '../../shared/size.ts'
-import { perTurn } from '../../shared/turn.ts'
 import { addSizeSort, type SizedItem, type SizeSort } from './sort.ts'
 import { countText, strings } from './strings.ts'
 
@@ -55,7 +54,10 @@ const content: StrategyHooks = {
       for (const { project_type } of items) counts.set(project_type, (counts.get(project_type) ?? 0) + 1)
       updates = items.filter(waits).length
     }
-    const bar = perTurn((_: void) => page.table()?.parentElement?.querySelector('.min-h-\\[42px\\]') ?? null)
+    const bar = () => {
+      const table = page.table()
+      return table && toolbarOf(table)
+    }
     const ownList = () => {
       const manager = page.manager() as (ReturnType<typeof page.manager> & { types?: { value?: string[] } }) | null
       return manager && !manager.managed?.value ? manager : null

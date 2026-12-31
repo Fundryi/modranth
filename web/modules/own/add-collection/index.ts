@@ -3,8 +3,8 @@ import { message } from '../../../loader/src/message.ts'
 import { RequestError } from '../../../loader/src/public-api.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, kindsOf, likeButton, TOOLBAR } from '../../shared/add.ts'
-import { contentPage, loadersFor, type ContentManager, type Version } from '../../shared/content.ts'
+import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, kindsOf, likeButton } from '../../shared/add.ts'
+import { contentPage, loadersFor, toolbarOf, type ContentManager, type Version } from '../../shared/content.ts'
 import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
@@ -276,12 +276,9 @@ const content: StrategyHooks = {
       }
     }
 
-    const spot = () => {
-      if (page.manager()?.target.value.kind !== 'instance') return null
-      return page.table()?.parentElement ?? null
-    }
     const menuEntry = () => {
-      const trigger = spot()?.querySelector(`${TOOLBAR} button[aria-haspopup=menu][aria-expanded=true]`)
+      const table = page.manager()?.target.value.kind === 'instance' ? page.table() : null
+      const trigger = table && toolbarOf(table)?.querySelector('button[aria-haspopup=menu][aria-expanded=true]')
       const panel = trigger && document.getElementById(trigger.getAttribute('aria-controls') ?? '')
       const model = panel?.querySelector<HTMLElement>('[data-anchored-scroll-region] [role=menuitem]')
       return model?.parentElement?.parentElement ? { panel, model, around: model.parentElement, parent: model.parentElement.parentElement } : null

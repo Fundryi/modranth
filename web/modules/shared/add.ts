@@ -1,6 +1,6 @@
 import type { Island, ReadyApi } from '../../loader/src/api.ts'
 import { icon, type Shape } from '../../loader/src/ui/dom.ts'
-import { loadersFor, type ContentManager, type ContentPage, type Target, type Version } from './content.ts'
+import { loadersFor, toolbarOf, type ContentManager, type ContentPage, type Target, type Version } from './content.ts'
 import { whyNotNow } from './gate.ts'
 import type { AppWindow } from './window.ts'
 import { words } from './words.ts'
@@ -30,7 +30,6 @@ interface AppEvents {
   on(type: 'instance', handler: (event: InstanceEvent) => void): () => void
 }
 
-export const TOOLBAR = '.min-h-\\[42px\\]'
 const MAX_PROJECTS = 100
 const SLOWEST_MS = 5 * 60 * 1000
 const MOST_PAUSES = 5
@@ -204,7 +203,7 @@ export function emptyButton(api: ReadyApi, page: ContentPage, module: string, sp
   const find = () => {
     if (page.manager()?.target.value.kind !== 'instance' || !spec.shown()) return null
     const table = page.table()
-    const buttons = table?.parentElement?.querySelector(TOOLBAR) ? null : table?.querySelectorAll<HTMLButtonElement>('.mt-6.flex-wrap>button')
+    const buttons = !table || toolbarOf(table) ? null : table.querySelectorAll<HTMLButtonElement>('.mt-6.flex-wrap>button')
     return buttons?.length === 2 ? { model: buttons[0], next: buttons[1] } : null
   }
   return api.island({
