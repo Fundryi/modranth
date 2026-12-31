@@ -6,6 +6,8 @@ use super::{Evidence, Kind, LogFile, Proof};
 pub const STOPPED: &str = "stopped from outside, by the stop button or the system";
 pub const EXIT: &str = "# Process exited with status: ";
 const MOST_LINES: usize = 400;
+const LAST_ENTRIES: usize = 20;
+pub const CHAT: &str = "[CHAT]";
 const NEW_EXIT: [(&str, &str); 3] = [
     ("exitcode=0x0x", "exit code: 0x"),
     ("exitcode=", "exit code: "),
@@ -53,7 +55,7 @@ impl<'a> Text<'a> {
         Self {
             kind: file.kind,
             name: &file.name,
-            body: first_report(with_known_exit(plain(&file.text)), file.kind),
+            body: first_report(with_known_exit(without_chat(plain(&file.text))), file.kind),
         }
     }
 
@@ -61,11 +63,23 @@ impl<'a> Text<'a> {
         let head = self.body[..self.line_start(at)]
             .rsplit('\n')
             .take(MOST_LINES)
-            .find(|line| line.starts_with('[') && line.contains("]: "));
+            .find(|line| is_entry(line));
+        self.own_entry(at).or(head).is_some_and(is_mild)
+    }
+
+    pub fn went_on_after(&self, at: usize) -> bool {
+        let is_remark = |entry: &str| is_mild(entry) && !entry.contains("[STDERR");
+        let later = self.body[at..].lines().skip(1);
+        self.own_entry(at).is_some_and(is_remark)
+            && later
+                .filter(|line| is_entry(line))
+                .nth(LAST_ENTRIES)
+                .is_some()
+    }
+
+    fn own_entry(&self, at: usize) -> Option<&str> {
         let line = self.body[self.line_start(at)..].lines().next();
-        let own = line.filter(|line| line.starts_with('[') && line.contains("]: "));
-        own.or(head)
-            .is_some_and(|line| line.contains("/WARN]") || line.contains("/INFO]"))
+        line.filter(|line| is_entry(line))
     }
 
     pub fn line_start(&self, at: usize) -> usize {
@@ -183,13 +197,12 @@ fn was_saved_now(log: &str, report: &str) -> bool {
 }
 
 fn breaks_off(log: &Text) -> bool {
-    let entry = |line: &str| line.starts_with('[') && line.contains("]: ");
     let last = log
         .body
         .lines()
         .rev()
         .take(MOST_LINES)
-        .find(|line| entry(line));
+        .find(|line| is_entry(line));
     last.is_some_and(|line| ENDS_THE_GAME.iter().any(|sign| line.contains(sign)))
 }
 
@@ -217,6 +230,34 @@ fn second_report(text: &str) -> Option<usize> {
     let mut times = text.match_indices("\nTime: ").map(|(at, _)| at + 1);
     let time = times.next().filter(|at| *at > first_frame);
     head.into_iter().chain(time.or_else(|| times.next())).min()
+}
+
+fn is_entry(line: &str) -> bool {
+    line.starts_with('[') && line.contains("]: ")
+}
+
+fn is_mild(entry: &str) -> bool {
+    entry.contains("/WARN]") || entry.contains("/INFO]")
+}
+
+fn without_chat(text: String) -> String {
+    let said = |line: &str| {
+        let own = line.find("]: ").map(|at| at + 3)?;
+        let is_info = line.starts_with('[') && line[..own].contains("INFO");
+        let by_player = line[own..]
+            .trim_start_matches("[Not Secure] ")
+            .starts_with('<');
+        let shown = line[own..].find(CHAT).map(|at| own + at + CHAT.len());
+        shown.or(by_player.then_some(own)).filter(|_| is_info)
+    };
+    if !text.contains("]: <") && !text.contains("[Not Secure] <") && !text.contains(CHAT) {
+        return text;
+    }
+    let lines = text.split_inclusive('\n').map(|line| match said(line) {
+        Some(at) => format!("{}\n", &line[..at]),
+        None => line.to_owned(),
+    });
+    lines.collect()
 }
 
 fn plain(text: &str) -> String {

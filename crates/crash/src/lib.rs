@@ -17,14 +17,14 @@ pub use mod_names::{NamedFile, mod_names};
 use mods::{Foreign, Who};
 use patterns::{HIDDEN_VERSION, Hit, Pattern, Values, Weight, fill, joined, names_of};
 pub use run::files_of_run;
-use run::{End, Run, STOPPED};
+use run::{CHAT, End, Run, STOPPED};
 use trace::Behind;
 pub use trace::SIGNS_OF_A_CRASH;
 
 const TICKING: &str = "ticking-";
 const LOADING_FAILED: &str = "mod-crashed";
 const MOST_CAUSES: usize = 3;
-const IN_A_WORLD: [&str; 2] = [" logged in with entity id ", " joined the game"];
+const IN_A_WORLD: [&str; 3] = [" logged in with entity id ", " joined the game", CHAT];
 const MOST_NAMES: usize = 24;
 const MOST_SENTENCES: usize = 3;
 const NAME_LIMIT: usize = 80;
@@ -344,7 +344,7 @@ fn weigh(
     named: Option<&Cause>,
     last: Option<&trace::Last>,
 ) {
-    let played = LazyCell::new(|| last_played(texts));
+    let played = LazyCell::new(|| played(texts));
     let died_in_java = texts.iter().any(|text| text.kind == Kind::Java);
     let named = named.filter(|cause| cause.id != "broke-here");
     for (pattern, hits) in found {
@@ -365,11 +365,9 @@ fn weigh(
                             .flatten()
                             .any(|one| hit.mods.contains(one))
                     };
-                    let is_later = |(file, line): &(&str, usize)| {
-                        *file == hit.proof.file && *line > hit.proof.line
-                    };
                     died_in_java
-                        || played.iter().any(is_later)
+                        || hit.went_on
+                        || played.contains(&hit.proof.file.as_str())
                         || (is_loading && is_earlier && named.is_some_and(is_another))
                 }
                 (_, _, Some(_)) if hit.is_warning => true,
@@ -378,7 +376,7 @@ fn weigh(
                     let line = texts[number].body[at..].lines().next().unwrap_or_default();
                     !last.is_about(config, line)
                 }
-                _ => hit.is_warning && is_earlier,
+                _ => (hit.is_warning && is_earlier) || (hit.went_on && last.is_none()),
             };
         }
         if is_loading && hits.len() > 1 {
@@ -493,14 +491,13 @@ fn name_the_damaged(cause: &mut Cause, damaged: &[Named]) {
     cause.fix = format!("Remove {names} and install it again.");
 }
 
-fn last_played<'a>(texts: &'a [run::Text]) -> Vec<(&'a str, usize)> {
-    let in_world = |line: &str| IN_A_WORLD.iter().any(|sign| line.contains(sign));
-    let last = |text: &'a run::Text| {
-        let lines = text.body.lines().zip(1..);
-        let (_, line) = lines.filter(|(line, _)| in_world(line)).last()?;
-        Some((text.name, line))
-    };
-    texts.iter().filter_map(last).collect()
+fn played<'a>(texts: &'a [run::Text]) -> Vec<&'a str> {
+    let in_world = |text: &&run::Text| IN_A_WORLD.iter().any(|sign| text.body.contains(sign));
+    texts
+        .iter()
+        .filter(in_world)
+        .map(|text| text.name)
+        .collect()
 }
 
 fn is_its_own_code(ticking: &Cause, code: &Cause) -> bool {
@@ -711,6 +708,9 @@ fn cause(
         sentences.push(format!("{names} broke only after that."));
     }
     cause.noticed_in.extend(victims);
+    if cause.mods.iter().any(|named| named.is_guess) {
+        cause.sure = cause.sure.min(Sure::Medium);
+    }
     cause.what = sentences.join(" ");
     cause.fix = fixes
         .iter()
@@ -727,7 +727,7 @@ fn cause(
     }
     cause.mods.truncate(MOST_NAMES);
     cause.needs.truncate(MOST_NAMES);
-    ((weight, outside, Reverse(sure), place), cause)
+    ((weight, outside, Reverse(cause.sure), place), cause)
 }
 
 fn together(all: &[Values]) -> Values {

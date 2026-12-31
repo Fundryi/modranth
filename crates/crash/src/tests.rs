@@ -878,6 +878,29 @@ java.lang.NoClassDefFoundError: net/example/sodium/Other
 }
 
 #[test]
+fn what_is_only_said_in_a_game_that_goes_on_is_no_reason() {
+    let quoted = " - Mod 'Sodium' (sodium) 0.4 requires version 1 or later of 'Glow' (glow), which is missing!";
+    let loads = "[20:00:03] [main] [game/INFO]: Loading\n".repeat(30);
+    for line in [
+        "[Render thread] [net.minecraft.class_338/INFO]: [System] [CHAT] <P> ",
+        "[Client thread/INFO] [minecraft/GuiNewChat]: [CHAT] <P> ",
+        "[Server thread] [net.minecraft.server.MinecraftServer/INFO]: [Not Secure] <P> ",
+        "[Server thread/INFO]: <P> ",
+        "[main] [Helper/WARN]: ",
+    ] {
+        for said in [quoted, "Manually triggered debug crash"] {
+            let log = format!("[20:00:03] {line}{said}\n{loads}");
+            let found = explained(vec![launcher(&log, "exit code: 0xc0000005")]);
+            assert!(found.crashed);
+            assert!(
+                found.causes.iter().all(|cause| cause.sure == Sure::Low),
+                "{line}{said}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_run_worked_only_when_no_failure_is_in_its_log() {
     use crate::mod_files::newer_than_the_last_good_start;
     use serde_json::json;

@@ -146,6 +146,7 @@ impl Who {
         files.complete = is_complete && files.has_all(&mods);
         let listed = known.len();
         let mut seen: HashSet<String> = known.iter().filter_map(|entry| entry.id.clone()).collect();
+        let mut rows: Vec<(&str, &str, Option<&str>)> = Vec::new();
         for (text, table) in texts
             .iter()
             .flat_map(|text| TABLES.iter().map(move |table| (text, table)))
@@ -156,37 +157,42 @@ impl Who {
                 let Some(id) = part("id").filter(new) else {
                     continue;
                 };
-                if !seen.insert(id.to_owned()) {
-                    continue;
+                if seen.insert(id.to_owned()) {
+                    rows.push((id, part("name").unwrap_or(id), part("file")));
                 }
-                let name = part("name").unwrap_or(id);
-                let file = part("file");
-                let (by_id, by_name) = (key(id), key(name));
-                let same = known[..listed].iter().position(|entry| {
-                    file.is_some_and(|file| {
-                        entry.file.as_deref().map(file_name) == Some(file_name(file))
-                    }) || entry.keys.contains(&by_id)
-                        || entry.keys.contains(&by_name)
+            }
+        }
+        let same = |known: &[Known], (id, name, file): (&str, &str, Option<&str>)| {
+            let (by_id, by_name) = (key(id), key(name));
+            known[..listed].iter().position(|entry| {
+                file.is_some_and(|file| {
+                    entry.file.as_deref().map(file_name) == Some(file_name(file))
+                }) || entry.keys.contains(&by_id)
+                    || entry.keys.contains(&by_name)
+            })
+        };
+        rows.sort_by_key(|row| same(&known, *row).is_none());
+        for (id, name, file) in rows {
+            let by_id = key(id);
+            let same = same(&known, (id, name, file));
+            let same = same.or_else(|| ends_with(&known[..listed], &by_id));
+            if same.is_none() && only_inside(&known[..listed], id, true).is_some() {
+                continue;
+            }
+            if let Some(entry) = same.map(|at| &mut known[at]) {
+                entry.id.get_or_insert_with(|| id.to_owned());
+                entry.keys.push(by_id);
+            } else if known.len() < listed + MOST_ROWS {
+                known.push(Known {
+                    id: Some(id.to_owned()),
+                    name: name.to_owned(),
+                    file: file.map(|file| file_name(file).to_owned()),
+                    keys: vec![key(id), key(name)],
+                    endings: endings([id, name].iter()),
+                    inside: BTreeSet::new(),
+                    loaders: Vec::new(),
+                    on: true,
                 });
-                let same = same.or_else(|| ends_with(&known[..listed], &by_id));
-                if same.is_none() && only_inside(&known[..listed], id, true).is_some() {
-                    continue;
-                }
-                if let Some(entry) = same.map(|at| &mut known[at]) {
-                    entry.id.get_or_insert_with(|| id.to_owned());
-                    entry.keys.push(by_id);
-                } else if known.len() < listed + MOST_ROWS {
-                    known.push(Known {
-                        id: Some(id.to_owned()),
-                        name: name.to_owned(),
-                        file: file.map(|file| file_name(file).to_owned()),
-                        keys: vec![key(id), key(name)],
-                        endings: endings([id, name].iter()),
-                        inside: BTreeSet::new(),
-                        loaders: Vec::new(),
-                        on: true,
-                    });
-                }
             }
         }
         for entry in &mut known {
@@ -221,28 +227,24 @@ impl Who {
                 .chain([text])
                 .find_map(|text| self.known(text))
         };
-        let known = file
-            .and_then(by_file)
+        file.and_then(by_file)
+            .map(Known::named)
             .or_else(|| id.and_then(by_key))
-            .or_else(|| name.and_then(by_key));
-        match known {
-            Some(known) => Some(known.named()),
-            None => {
-                let name = name.or(id).or(file)?;
-                Some(Named::new(name, file))
-            }
-        }
+            .or_else(|| name.and_then(by_key))
+            .or_else(|| Some(Named::new(name.or(id).or(file)?, file)))
     }
 
-    fn known(&self, text: &str) -> Option<&Known> {
+    fn known(&self, text: &str) -> Option<Named> {
         self.search(text, true).or_else(|| self.search(text, false))
     }
 
-    fn search(&self, text: &str, on: bool) -> Option<&Known> {
-        self.exactly(text, on).or_else(|| {
+    fn search(&self, text: &str, on: bool) -> Option<Named> {
+        let exact = self.exactly(text, on).map(Known::named);
+        exact.or_else(|| {
             ends_with(&self.known, &key(text))
                 .map(|at| &self.known[at])
                 .filter(|entry| entry.on == on)
+                .map(|entry| entry.named().guessed())
         })
     }
 
@@ -565,7 +567,8 @@ fn ends_with(known: &[Known], key: &str) -> Option<usize> {
     if key.len() < 5 {
         return None;
     }
-    let ends = |entry: &Known| entry.endings.iter().any(|ending| ending == key);
+    let ends =
+        |entry: &Known| entry.id.is_none() && entry.endings.iter().any(|ending| ending == key);
     let mut found = known.iter().enumerate().filter(|(_, entry)| ends(entry));
     let (at, _) = found.next()?;
     found.next().is_none().then_some(at)
