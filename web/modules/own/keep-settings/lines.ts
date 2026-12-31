@@ -4,17 +4,15 @@ export interface Difference {
   now: string[]
 }
 
-const TEXT = /\.(?:json5?|jsonc|toml|cfg|properties|txt|ini|conf|config|ya?ml|hjson|snbt|xml|options)$/i
-const NO_SETTINGS = /^\.|^command_history\.txt$|^(?:mods|resourcepacks|datapacks|saves|scripts|logs|crash-reports|backups)\/|^kubejs\/(?!config\/)|^[^/]*cache[^/]*\//i
 const LONG_NUMBER = /\d{16}/
 const STATE_OF_THE_GAME = /^(?:version|lastServer|joinedFirstServer|skipMultiplayerWarning|tutorialStep|hideBundleTutorial|onboardAccessibility):/
 const MOST_COMPARED = 4_000_000
 
-export const isSettings = (path: string): boolean => TEXT.test(path) && !NO_SETTINGS.test(path)
-
 export const isOptions = (path: string): boolean => path.toLowerCase() === 'options.txt'
 
-function decode(bytes: Uint8Array): string {
+function decode(letters: string): string {
+  if (!/[\x80-\xff]/.test(letters)) return letters
+  const bytes = Uint8Array.from(letters, (letter) => letter.charCodeAt(0))
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
@@ -37,20 +35,18 @@ function tidyJson(text: string): string | null {
   }
 }
 
-export function linesOf(path: string, bytes: Uint8Array): string[] {
-  const text = decode(bytes)
+export function linesOf(path: string, letters: string): string[] {
+  const text = decode(letters)
   const lines = ((/\.json[5c]?$/i.test(path) ? tidyJson(text) : null) ?? text).split(/\r\n|\r|\n/).map((line) => line.trimEnd())
   const isNote = /\.properties$/i.test(path) ? (line: string) => /^\s*[#!]/.test(line) : isOptions(path) ? (line: string) => STATE_OF_THE_GAME.test(line) : () => false
   return lines.filter((line) => line && !isNote(line))
 }
 
-export const isSame = (a: ArrayLike<unknown>, b: ArrayLike<unknown>): boolean => {
+export const isSame = (a: string[], b: string[]): boolean => {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
 }
-
-export const isLike = (path: string, a: Uint8Array | null, b: Uint8Array | null): boolean => (a && b ? isSame(a, b) || isSame(linesOf(path, a), linesOf(path, b)) : a === b)
 
 export function onlyAdds(before: string[], after: string[]): boolean {
   let at = 0

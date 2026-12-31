@@ -5,16 +5,14 @@ import { allItems } from '../../shared/needs.ts'
 import { notice } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { createKeeper } from './keeper.ts'
-import type { Entry, KeptFile } from './kept.ts'
+import { createKeeper, report } from './keeper.ts'
 import { compare, countOf, isOptions, linesOf, type Difference } from './lines.ts'
-import { reasonOf } from './moves.ts'
 import { ownerOf, type Named } from './owner.ts'
-import { report, type Found } from './record.ts'
 import { strings } from './strings.ts'
+import type { Disk, Entry, Version } from './versions.ts'
 
 interface Shown {
-  file: KeptFile
+  file: Version
   owner: Named
   differences: Difference[]
   isGone: boolean
@@ -55,6 +53,7 @@ function comparison(differences: Difference[], none: string): HTMLElement {
 
 const content: StrategyHooks = {
   ready(api) {
+    if (!api.jobs) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
     const left = new Set<string>()
     let dialog: AppWindow | null = null
     let isBusy = false
@@ -80,7 +79,7 @@ const content: StrategyHooks = {
       return (manager?.target.value.kind === 'instance' && manager.persistKey) || ''
     }
     const failed = (id: string) => (e: unknown) => {
-      report.lastError = reasonOf(e)
+      report.lastError = String(e)
       note = { id, text: strings.failed }
       refresh()
     }
@@ -96,19 +95,20 @@ const content: StrategyHooks = {
       keeper.leave(id, entry)
     }
 
-    const rowsOf = (found: Found[]): Shown[] => {
+    const rowsOf = (found: Version[], disk: Disk): Shown[] => {
       const items = allItems(api, page) ?? page.items()
       const seen = new Set<string>()
       const files = new Map<string, Shown[]>()
-      for (const { file, now } of [...found].sort((a, b) => b.file.turn - a.file.turn)) {
+      for (const file of [...found].sort((a, b) => b.at - a.at)) {
         const { path } = file
+        const now = disk[path]
         const mine = linesOf(path, file.mine)
         const key = [path, ...mine].join('\n')
         if (seen.has(key)) continue
         seen.add(key)
         const newer = files.get(path) ?? []
         const owner = newer[0]?.owner ?? (isOptions(path) ? { title: strings.gameOptions, icon: null } : ownerOf(path, items))
-        files.set(path, [...newer, { file, owner, differences: compare(mine, now ? linesOf(path, now) : []), isGone: now === null, isUnread: now === undefined, version: newer.length ? strings.older : null }])
+        files.set(path, [...newer, { file, owner, differences: compare(mine, typeof now === 'string' ? linesOf(path, now) : []), isGone: now === null, isUnread: now === undefined, version: newer.length ? strings.older : null }])
       }
       const place = ([one]: Shown[]) => (one?.isGone || one?.isUnread ? 2 : one?.file.alsoInPack ? 1 : 0)
       const nameOf = ([one]: Shown[]) => `${one?.owner.title}\n${one?.file.path}`
@@ -137,8 +137,8 @@ const content: StrategyHooks = {
       isBusy = false
       const entry = keeper.entry(id)
       if (here() !== id || !found) return
-      const rows = rowsOf(found.filter(({ file }) => !file.isShared))
-      if (entry && rows.length) return open(id, entry, rows, new Set(found.filter(({ file }) => file.isYours).map(({ file }) => file.path)), found.some(({ file }) => file.isShared))
+      const { files, now, isShared } = found
+      if (entry && files.length) return open(id, entry, rowsOf(files, now), new Set(files.filter(({ isYours }) => isYours).map(({ path }) => path)), isShared)
       note = { id, text: strings.same }
       refresh()
     }
@@ -146,7 +146,7 @@ const content: StrategyHooks = {
       const yours = all.filter(({ file }) => changed.has(file.path))
       const others = all.filter(({ file }) => !changed.has(file.path))
       const chosen = new Set(yours.filter(({ file, isGone, isUnread, version }) => file.isYours && !file.alsoInPack && !isGone && !isUnread && version !== strings.older).map(({ file }) => file))
-      const boxes = new Map<KeptFile, HTMLInputElement>()
+      const boxes = new Map<Version, HTMLInputElement>()
       const view = openWindow(api, {
         title: strings.title,
         onClose() {
@@ -266,7 +266,8 @@ const content: StrategyHooks = {
         const again = button(isWorking ? strings.undoing : strings.undo, () => {
           if (isBusy) return
           if (entry?.state !== 'leaving') {
-            void write(id, () => keeper.undo(id)).then((why) => {
+            if (!entry) return
+            void write(id, () => keeper.undo(id, entry)).then((why) => {
               if (!why) return
               note = { id, text: why }
               refresh()

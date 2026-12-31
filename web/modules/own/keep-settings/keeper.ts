@@ -1,382 +1,333 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { loadVersions } from '../../shared/content.ts'
 import { whyNotNow } from '../../shared/gate.ts'
+import { askProgram, newToken } from '../../shared/jobs.ts'
 import { words } from '../../shared/words.ts'
-import { openShelf, type Attempt, type Entry, type KeptFile, type Shelf } from './kept.ts'
-import { isSame, isSettings, linesOf, onlyAdds } from './lines.ts'
-import { afterUpdate, diskOf, each, entryAfter, reasonOf, wasBack } from './moves.ts'
-import { crcOf, openPack, type Pack, type PackFile, type PackVersion } from './pack.ts'
-import { createRecords, report, type Found, type Records } from './record.ts'
+import { isOptions } from './lines.ts'
+import { strings } from './strings.ts'
+import { entryOf, isLike, isTaken, judge, merge, needed, onOffer, unwritten, type Copy, type Disk, type Entry, type Version } from './versions.ts'
 
 interface Job {
   job_id: string
   kind?: string
   status?: string
-  phase?: string
   instance_id?: string | null
   target?: { instance_id?: string | null }
   rollback_error?: unknown
-  finished?: string | null
 }
 
 interface Instance {
   id: string
   last_played?: string | null
   link?: { type?: string; version_id?: string | null; content_version_id?: string | null } | null
+  synced_options?: { game_options?: boolean }
 }
 
-interface AppFile {
-  name: string
-  type: string
-  size?: number | null
+interface Attempt {
+  job: string
+  from: string | null
+  at: number
+  isMerged?: boolean
+}
+
+interface Row {
+  entry: Entry | null
+  attempts: Record<string, Attempt>
+  isNoted: boolean
+}
+
+interface Look {
+  state: Version[]
+  copies: Record<string, Copy>
+  now: Disk
 }
 
 interface AppEvents {
   on(type: string, fn: (payload: never) => void): () => void
 }
 
-interface Packs {
-  old: Pack | null
-  next: Pack | null
-}
+export type Keeper = ReturnType<typeof createKeeper>
 
-interface Place {
-  path: string
-  old?: PackFile
-  next?: PackFile
-}
-
-interface Target {
-  id: string
-  to(own: string | null): string | null
-  isHalf?: boolean
-  isKept?: boolean
-}
-
-interface Run extends Attempt {
-  key: string
-  id: string
-  packs: Promise<Packs> | null
-  mine: Map<string, Uint8Array>
-  isOver: boolean
-  saved: Promise<void>
-}
-
-export type Keeper = Pick<Records, 'entry' | 'open' | 'close' | 'takeBack' | 'undo' | 'leave' | 'stay' | 'left'> & { arrive(id: string): void }
-
-const KIND = 'install_pack_to_existing_instance'
+const ROWS = 'kept.settings'
+const UPDATE = 'install_pack_to_existing_instance'
 const CREATED = 'create_modpack_instance'
 const IMPORTED = 'imported_modpack'
-const UPDATE = 'plugin:instance|instance_update_managed_modrinth_version'
-const REPAIR = 'plugin:instance|instance_repair_managed_modrinth'
-const INSTALL = 'plugin:install|install_pack_to_existing_instance'
-const RETRY = 'plugin:install|install_job_retry'
-const UNTOUCHED = ['preparing_instance', 'resolving_pack']
-const NOTHING_WRITTEN = [...UNTOUCHED, 'downloading_pack_file']
-const ENDED = ['succeeded', 'failed', 'interrupted', 'canceled']
-const GET_JOB = 'plugin:install|install_job_get'
-const NO_SUCH_JOB = /unknown install job/
-const FOLDERS = ['', 'config', 'defaultconfigs', 'kubejs/config', 'shaderpacks']
-const MOST_FILES = 6000
-const MOST_BYTES = 256 * 1024
-const MOST_KEPT = 8 * 1024 * 1024
-const NO_JOB_MS = 60000
-const SLOW_MS = 500
-const STORE_MS = 1000
-const LONGEST_WAIT_MS = 30000
-const UNKNOWN: Packs = { old: null, next: null }
+const ACTIVE = ['queued', 'running']
+const BACK_MS = 7 * 86400e3
+const LOOKS = 4
+const LOOK_AGAIN_MS = 250
 
-const runKey = ({ id, key }: Run) => `${id}\nrun\n${key}`
-const mineKey = ({ id, key }: Run) => `${id}\nmine\n${key}`
-const printsKey = (id: string) => `${id}\nprints`
+export const report = { kept: 0, isPartial: false, lastError: null as string | null }
 
-const filesOf = (mine: Map<string, Uint8Array>) => [...mine].map(([path, bytes]): KeptFile => ({ path, mine: bytes, isYours: false, waits: false, alsoInPack: false, turn: 0 }))
+const reasonOf = (e: unknown): string => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e))
 
-const hasEnded = (job: Job): boolean => ENDED.includes(job.status ?? '')
+const folderOf = (id: string) => id.replace(/[^a-z0-9]/gi, '-')
+const versionOf = (instance: Instance | null) => instance?.link?.content_version_id ?? instance?.link?.version_id ?? null
+const playedOf = (instance: Instance | null) => Date.parse(instance?.last_played ?? '') || 0
+const bytesOf = (text: string) => Array.from(text, (letter) => letter.charCodeAt(0))
 
-const instanceOfJob = (job: Job): string | null => job.instance_id ?? job.target?.instance_id ?? null
-
-export function createKeeper(api: ReadyApi, changed: (id: string) => void, shelf: Shelf = openShelf()): Keeper {
+export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
   const events = api.rootProvide<AppEvents>('modrinth:appEvents')
   if (typeof events?.on !== 'function') throw new Error('events of the app not reachable')
-  const runs = new Map<string, Run>()
-  const runsOf = (id: string) => [...runs.values()].filter((run) => run.id === id)
-  const isQuiet = (id: string, own: Run[] = []) => [...runs.values()].every((run) => (run.id && run.id !== id) || own.includes(run))
-  const whyNot = async (id: string) => (await whyNotNow(api, id)) || (isQuiet(id) ? '' : words.changing)
-  const records = createRecords(api, shelf, whyNot, isQuiet, changed)
-  const targets = new Map<string, string | null>()
-  const keyOf = (path: string) => (api.facts.os === 'linux' ? path : path.toLowerCase())
+  const rows = new Map(Object.entries(api.stored<Record<string, Row>>(ROWS) ?? {}))
+  const running = new Map<string, Promise<unknown>>()
+  const queues = new Map<string, Promise<unknown>>()
+  const going = new Set<string>()
+  let root = ''
+  let latest = 0
+
   const failed = (what: string) => (e: unknown) => {
     report.lastError = reasonOf(e)
     api.report(`${what} (${report.lastError})`)
   }
-  const after = <T>(ms: number, value: T) => new Promise<T>((resolve) => api.after(ms, () => resolve(value)))
-  const inTime = <T>(work: Promise<T>, otherwise: T, ms = LONGEST_WAIT_MS): Promise<T> => Promise.race([work.catch(() => otherwise), after(ms, otherwise)])
+  const nextTime = () => (latest = Math.max(latest + 1, Date.now()))
+  const entry = (id: string) => rows.get(id)?.entry ?? null
+  const set = (id: string, change: Partial<Row> | null) => {
+    const row: Row | null = change && { entry: null, attempts: {}, isNoted: false, ...rows.get(id), ...change }
+    if (JSON.stringify(row) === JSON.stringify(rows.get(id))) return
+    if (row && (row.entry || row.isNoted || Object.keys(row.attempts).length)) rows.set(id, row)
+    else rows.delete(id)
+    api.store(ROWS, Object.fromEntries(rows))
+    changed(id)
+  }
+  const alone = <T>(id: string, work: () => Promise<T>): Promise<T> => {
+    const mine = (queues.get(id) ?? Promise.resolve()).then(work)
+    queues.set(id, mine.catch(() => {}))
+    return mine
+  }
 
   const instanceOf = (id: string) => api.appCommand<Instance | null>('plugin:instance|instance_get', { instanceId: id })
-  const packOf = async (version: string | null): Promise<Pack | null> => {
-    if (!version) return null
-    try {
-      const found = (await loadVersions(api, [version])).get(version) as PackVersion | undefined
-      return found ? await openPack(found) : null
-    } catch (e) {
-      report.lastError = reasonOf(e)
-      return null
+  const rootOf = async (): Promise<string> => {
+    if (!root) {
+      const { custom_dir: next, prev_custom_dir: current } = await api.appCommand<{ custom_dir: string; prev_custom_dir?: string | null }>('plugin:settings|settings_get', {})
+      root = current ?? next
     }
+    return root
   }
-  const printsOf = async (id: string): Promise<Pack | null> => {
-    const prints = await shelf.get<Array<[string, number]>>(printsKey(id)).catch(() => undefined)
-    return prints ? { files: new Map(prints.map(([path, crc]) => [path, { path, crc, method: 0, packed: 0, at: 0, ends: 0 }])), read: async () => new Map() } : null
+  const ask = async (id: string, question: Record<string, unknown>): Promise<Look> => {
+    const folder = question.gone ? '' : await api.appCommand<string>('plugin:instance|instance_get_full_path', { instanceId: id })
+    return askProgram<Look & { [detail: string]: unknown }>(api, 'kept', await rootOf(), { id: folderOf(id), folder, ...question })
   }
-  const packsOf = async (id: string, from: string | null, to: string | null): Promise<Packs> => {
-    const isRepair = from !== null && to === from
-    const [old, next] = await Promise.all([from ? packOf(from) : printsOf(id), isRepair ? null : packOf(to)])
-    return { old, next: isRepair ? old : next }
+  const sharesOptions = async (instance: Instance | null) => {
+    const own = instance?.synced_options?.game_options
+    return own ? (await api.appCommand<{ game_options?: boolean }>('plugin:instance|instance_get_global_synced_options', {})).game_options : own
   }
-  const listFiles = async (id: string): Promise<string[]> => {
-    const found: string[] = []
-    for (let folders = FOLDERS; folders.length && found.length < MOST_FILES; ) {
-      const inside: string[] = []
-      await each(folders, async (folder) => {
-        const files = await api.appCommand<AppFile[]>('plugin:files|file_list', { instanceId: id, path: folder }).catch(() => [])
-        for (const { name, type, size } of files) {
-          const path = folder ? `${folder}/${name}` : name
-          if (type === 'directory') {
-            if (folder && folder !== 'shaderpacks') inside.push(path)
-          } else if (type === 'file' && (size ?? 0) <= MOST_BYTES && isSettings(path)) found.push(path)
-        }
-      })
-      folders = inside
-    }
-    return found
+  const attemptsOf = (id: string) => rows.get(id)?.attempts ?? {}
+  const isChanging = (id: string) => Object.values(attemptsOf(id)).some(({ job }) => running.has(job))
+  const stillNeeded = (id: string, files: Version[], now: Disk) => (isChanging(id) ? files : needed(files, now))
+  const whyNot = async (id: string) => (await whyNotNow(api, id)) || (Object.keys(attemptsOf(id)).length ? words.changing : '')
+
+  const tell = async (id: string, base: Entry, files: Version[], now: Disk, missed: string[] = [], merged: string[] = []) => {
+    const instance = await instanceOf(id)
+    const isShared = (await sharesOptions(instance).catch(() => undefined)) === true
+    const next = entryOf(base, files, now, playedOf(instance), isShared, missed)
+    report.kept = files.length
+    report.isPartial = next.isPartial
+    const attempts = Object.entries(attemptsOf(id)).map(([name, attempt]): [string, Attempt] => [name, merged.includes(name) ? { ...attempt, isMerged: true } : attempt])
+    set(id, { entry: files.length || next.isPartial ? { ...next, state: base.state === 'leaving' && entry(id)?.state === 'leaving' ? 'leaving' : next.state } : null, attempts: Object.fromEntries(attempts) })
+    return { files: onOffer(files, now, playedOf(instance), isShared), now, isShared: isShared && needed(files, now).some(({ path }) => isOptions(path)) }
   }
-  const placesOf = ({ old, next }: Packs, paths: string[] | null): Map<string, Place> => {
-    const places = new Map((paths ?? []).map((path): [string, Place] => [keyOf(path), { path }]))
-    const add = (pack: Pack | null, more: (file: PackFile) => Partial<Place>) => {
-      for (const [path, file] of pack?.files ?? []) {
-        const known = places.get(keyOf(path))
-        if (known) Object.assign(known, more(file))
-        else if (!paths && isSettings(path)) places.set(keyOf(path), { path, ...more(file) })
-      }
-    }
-    add(old, (file) => ({ old: file }))
-    add(next, (file) => ({ next: file }))
-    return places
+  const lookAgain = async (id: string) => {
+    const own = entry(id)
+    if (!own) return null
+    const { state, now } = await ask(id, {})
+    const files = unwritten(state, now, own.unsure)
+    if (files.filter(isTaken).length < state.filter(isTaken).length) await ask(id, { state: files })
+    return tell(id, own, files, now)
   }
 
-  const read = async (run: Run, target: Promise<Target | null>): Promise<boolean> => {
-    const found = await target
-    run.id = found?.id ?? ''
-    const link = found && (await instanceOf(found.id))?.link
-    if (!found || !link || link.type === 'shared_instance') {
-      runs.delete(run.key)
-      if (found) await shelf.put({ [runKey(run)]: undefined })
-      return false
+  const begin = async (job: string, id: string) => {
+    const at = nextTime()
+    const name = `${job}-${at}`
+    const note = (from: string | null) => set(id, { attempts: { ...attemptsOf(id), [name]: { job, from, at } } })
+    note(null)
+    const token = newToken()
+    const isStarted = rootOf().then((folder) => api.jobs?.start(token, { do: 'kept', instance: folder, id: folderOf(id), wait: name, job }))
+    note(versionOf(await instanceOf(id)))
+    await isStarted
+    return token
+  }
+  const compareAll = async (id: string, done: Array<[string, Attempt]>) => {
+    const last = done.at(-1)?.[1] ?? null
+    const instance = await instanceOf(id)
+    const to = versionOf(instance)
+    const versions = await loadVersions(api, [...done.map(([, { from }]) => from), to].filter((version) => version !== null)).catch(() => new Map())
+    const packOf = (version: string | null) => {
+      const files = (versions.get(version ?? '')?.files ?? []) as Array<{ primary?: boolean; hashes?: { sha512?: string } }>
+      return (files.find(({ primary }) => primary) ?? files[0])?.hashes?.sha512 ?? null
     }
-    run.from = link.content_version_id ?? link.version_id ?? null
-    run.to = found.to(run.from)
-    if (found.isKept) return false
-    await records.alone(run.id, async () => {})
-    run.packs = packsOf(run.id, run.from, run.to)
-    const known = await inTime(run.packs, UNKNOWN, SLOW_MS)
-    const places = [...placesOf(known, known.old && known.next ? null : await listFiles(run.id)).values()]
-    const disk = diskOf(api, run.id)
-    let left = MOST_KEPT
-    let isWhole = !found.isHalf && places.length <= MOST_FILES
-    await each(places.slice(0, MOST_FILES), async ({ path, old, next }) => {
-      const bytes = run.isOver ? undefined : await disk.read(path).catch(() => undefined)
-      if (run.isOver || bytes === undefined) isWhole = false
-      if (run.isOver || !bytes || bytes.includes(0)) return
-      if (old || next) {
-        const crc = crcOf(bytes)
-        if (crc === old?.crc || crc === next?.crc) return
-      }
-      if (bytes.length > Math.min(left, MOST_BYTES)) isWhole = false
-      else {
-        left -= bytes.length
-        run.mine.set(path, bytes)
-      }
-    })
-    return isWhole
-  }
-  const attemptOf = ({ job, at, from, to, isPartial, isMixed }: Run): Attempt => ({ job, at, from, to, isPartial, isMixed })
-  const save = async (run: Run) => {
-    if (!run.id || !runs.has(run.key)) return
-    await shelf.put({ [runKey(run)]: attemptOf(run), [mineKey(run)]: filesOf(run.mine) }).catch(failed('settings not stored before the update'))
-  }
-  const since = (run: Run) => Math.floor(run.at / 1000) * 1000
-  const jobsOf = async (id: string) => {
-    const all = await api.appCommand<Job[]>('plugin:install|install_job_list', { includeFinished: true })
-    return all.filter((job) => job.kind === KIND && instanceOfJob(job) === id)
-  }
-  const jobOf = async (run: Run): Promise<Job | null> => {
-    if (run.job) {
-      return api.appCommand<Job>(GET_JOB, { jobId: run.job }).catch((e: unknown) => {
-        if (NO_SUCH_JOB.test(reasonOf(e))) return null
-        throw e
-      })
-    }
-    const own = await jobsOf(run.id)
-    return own.find((job) => !hasEnded(job)) ?? own.find((job) => Date.parse(job.finished ?? '') >= since(run)) ?? null
-  }
-  const changingJobs = async (run: Run): Promise<string[]> => {
-    const isChanging = (job: Job) => job.rollback_error || (hasEnded(job) ? Date.parse(job.finished ?? '') >= since(run) : !UNTOUCHED.includes(job.phase ?? ''))
-    return (await jobsOf(run.id)).filter(isChanging).map((job) => job.job_id)
-  }
-  const checkLater = (run: Run) =>
-    api.after(run.at + NO_JOB_MS - Date.now(), () => {
-      if (!run.job) void check(run.id)
-    })
-  const begin = (target: Promise<Target | null>): { run: Run; isStored: Promise<void> } => {
-    const run: Run = { key: crypto.randomUUID(), id: '', job: null, at: Date.now(), from: null, to: null, packs: null, mine: new Map(), isPartial: true, isMixed: false, isOver: false, saved: Promise.resolve() }
-    runs.set(run.key, run)
-    let isEarly = false
-    const reading = read(run, target)
-      .then(async (isWhole) => {
-        const changing = await changingJobs(run)
-        const isCovered = runsOf(run.id).some((other) => other !== run && !other.isPartial && !other.isMixed && changing.includes(other.job ?? ''))
-        run.isMixed = changing.length > 0
-        run.isPartial = run.isMixed ? !isCovered : !isWhole || run.isOver
-      })
-      .catch((e: unknown) => {
-        if (!run.id) runs.delete(run.key)
-        failed('settings not read before the update')(e)
-      })
-    const tooSlow = after(STORE_MS, null).then(() => void (isEarly = run.isPartial))
-    const isStored = Promise.race([reading, tooSlow]).then(() => save(run))
-    run.saved = Promise.all([isStored, reading]).then(() => (isEarly ? save(run) : undefined))
-    checkLater(run)
-    return { run, isStored }
-  }
-
-  const placesFor = async (run: Run, files: KeptFile[]) => {
-    const packs = await inTime(run.packs ?? packsOf(run.id, run.from, run.to), UNKNOWN)
-    const places = placesOf(packs, files.map(({ path }) => path))
-    const his = files.filter(({ path, mine }) => places.get(keyOf(path))?.old?.crc !== crcOf(mine))
-    const wanted = his.flatMap(({ path }) => places.get(keyOf(path))?.old ?? [])
-    const originals = wanted.length && packs.old ? await inTime<Map<string, Uint8Array> | null>(packs.old.read(wanted), null) : null
-    return { places, his, originals }
-  }
-  const judge = (places: Map<string, Place>, originals: Map<string, Uint8Array> | null, replaced: Found[]): KeptFile[] =>
-    replaced.flatMap(({ file, now }): KeptFile[] => {
-      const place = places.get(keyOf(file.path))
-      if (!place?.old) return [file]
-      const mine = linesOf(file.path, file.mine)
-      const original = originals?.get(place.old.path)
-      const lines = original && linesOf(file.path, original)
-      if (lines && isSame(lines, mine)) return []
-      const waits = !!lines && !!now && onlyAdds(lines, mine)
-      return [{ ...file, isYours: !!lines && !waits, waits, alsoInPack: !!place.next && place.next.crc !== place.old.crc }]
-    })
-  const settle = async (run: Run, isDone: boolean, group: Run[]) => {
-    const { id } = run
-    await run.saved
-    const { places, his, originals } = await placesFor(run, filesOf(run.mine))
-    const version = run.to ? (await inTime(loadVersions(api, [run.to]), new Map())).get(run.to)?.version_number : null
-    const isPartial = !!records.entry(id)?.isPartial || (isDone && run.isPartial)
-    const isRepair = !!run.to && run.to === run.from
-    const next: Entry = { state: 'ready', at: Date.now(), how: isRepair ? 'repair' : 'update', version: version ?? null, yours: 0, maybe: 0, waits: false, isPartial, back: 0, failed: [], unsure: [] }
-    const compare = async () => {
-      const found = judge(places, originals, await records.differing(id, his))
-      await records.markShared(id, found)
-      const own = new Set(run.isPartial || run.isMixed ? [] : his.map(({ path }) => keyOf(path)))
-      const kept = (await records.files(id)).filter((file) => !wasBack(file) || !own.has(keyOf(file.path)))
-      const older = (await records.differing(id, kept)).map(({ file: { place: _place, was: _was, ...file } }): KeptFile => file)
-      if (!runs.has(run.key) || !isQuiet(id, group)) return
-      const files = afterUpdate(older, found)
-      const over = { [runKey(run)]: undefined, [mineKey(run)]: undefined }
-      report.isPartial = isPartial
-      if (found.length || isPartial) await records.write(id, entryAfter(files.length > found.length ? { ...next, how: 'several' } : next, files), files, over)
-      else await shelf.put(over)
-      runs.delete(run.key)
-    }
-    await records.alone(id, () =>
-      compare().catch((e: unknown) => {
-        const own = records.entry(id) ?? next
-        records.set(id, { ...own, state: own.state === 'back' ? 'back' : 'ready', isPartial: true })
-        throw e
+    const { state, copies, now } = await ask(id, { copies: Object.fromEntries(done.map(([name, { from }]) => [name, packOf(from)])) })
+    if (isChanging(id)) return false
+    const isWhole = done.every(([, { job }]) => done.some(([name, other]) => other.job === job && copies[name]?.isWhole))
+    const own = entry(id)
+    const older = needed(
+      unwritten(state, now).flatMap(({ was, ...file }) => {
+        if (was === undefined) return [file]
+        return isWhole && !own?.unsure.includes(file.path) ? [] : [{ ...file, at: (last?.at ?? file.at) - 0.5 }]
       }),
+      now,
     )
+    let files = older
+    for (const [name, { at }] of done) files = merge(files, copies[name] ? judge(copies[name], now, at) : [])
+    const isNews = files.some(({ at }) => done.some(([, own]) => own.at === at))
+    const next: Entry = { state: 'ready', at: Date.now(), how: older.length ? 'several' : to && to === last?.from ? 'repair' : 'update', version: versions.get(to ?? '')?.version_number ?? null, yours: 0, maybe: 0, back: 0, waits: false, isPartial: !isWhole || !!own?.isPartial, failed: [], unsure: [] }
+    const isNoted = instance?.link?.type === IMPORTED
+    await ask(id, { state: files, first: isNoted })
+    if (isNoted) set(id, { isNoted })
+    await tell(
+      id,
+      own && !isNews && isWhole ? own : next,
+      files,
+      now,
+      [],
+      done.map(([name]) => name),
+    )
+    return true
   }
-  const check = async (id: string): Promise<void> => {
-    if (!id) return
-    try {
-      const own = runsOf(id)
-      const over: Array<[Run, boolean]> = []
-      for (const run of own) {
-        if (!run.job && Date.now() < run.at + NO_JOB_MS) return
-        const job = await jobOf(run)
-        if (job && !run.job) await bind(run, job.job_id)
-        if (job && !hasEnded(job)) return
-        if (!job?.rollback_error) over.push([run, job?.status === 'succeeded'])
+  const settle = async (id: string) => {
+    const attempts = Object.entries(attemptsOf(id)).sort(([, a], [, b]) => a.at - b.at)
+    if (!attempts.length || isChanging(id)) return
+    const jobs = new Map<string, Job>()
+    for (const { job } of new Map(attempts).values()) {
+      const now = jobs.get(job) ?? (await api.appCommand<Job>('plugin:install|install_job_get', { jobId: job }))
+      if (ACTIVE.includes(now.status ?? '')) return
+      jobs.set(job, now)
+    }
+    const over = attempts.filter(([, { job }]) => !jobs.get(job)?.rollback_error)
+    if (!over.length) return
+    const names = over.map(([name]) => name)
+    const done = over.filter(([, { job, isMerged }]) => !isMerged && jobs.get(job)?.status === 'succeeded')
+    if (done.length && !(await compareAll(id, done))) return
+    await ask(id, { over: names })
+    set(id, { attempts: Object.fromEntries(Object.entries(attemptsOf(id)).filter(([name]) => !names.includes(name))) })
+    if (!done.length) await lookAgain(id)
+  }
+
+  const swap = (id: string, seen: Entry, picked: Version[] | null): Promise<string> =>
+    alone(id, async () => {
+      if (entry(id) !== seen) return ''
+      const why = await whyNot(id)
+      if (why) return why
+      const { state, now } = await ask(id, {})
+      const mayWriteOptions = (await sharesOptions(await instanceOf(id))) === false
+      const files = stillNeeded(id, unwritten(state, now, seen.unsure), now)
+      const writes: Array<{ path: string; to: string | null; from: string | null }> = []
+      const missed: string[] = []
+      for (const file of files.filter((one) => (picked ? picked.some(({ path, at }) => path === one.path && at === one.at) : isTaken(one)))) {
+        const { path, mine, was = null } = file
+        const from = now[path]
+        if (from === undefined || (isOptions(path) && !mayWriteOptions)) missed.push(path)
+        else if (picked) {
+          for (const other of files) if (other.path === path) delete other.was
+          file.was = from
+          writes.push({ path, to: mine, from })
+        } else {
+          if (from !== null && !isLike(path, from, mine)) files.push({ path, mine: from, at: nextTime(), isYours: true, alsoInPack: false, waits: false })
+          writes.push({ path, to: was, from })
+        }
       }
-      if (!over.length) return
-      for (const [run, isDone] of over) await settle(run, isDone, own)
-      await takePrints(id)
-      await tidy()
-    } catch (e) {
-      failed('kept settings not compared')(e)
-    }
-  }
-  const bind = async (run: Run, job: string) => {
-    run.job = job
-    targets.set(job, run.to)
-    if (run.id && runs.has(run.key)) await shelf.put({ [runKey(run)]: attemptOf(run) }).catch(failed('the number of the update not stored'))
-  }
-
-  const tidy = async (gone?: string) => {
-    const there = new Set((await api.appCommand<Instance[]>('plugin:instance|instance_list', {})).map(({ id }) => id))
-    const idOf = (key: string) => key.split('\n')[0] ?? ''
-    for (const id of new Set([...(await shelf.keys()).map(idOf), ...[...runs.values()].map((run) => run.id)])) {
-      if (!id || there.has(id) || (!there.size && id !== gone)) continue
-      for (const run of runsOf(id)) runs.delete(run.key)
-      await records.alone(id, async () => {
-        const keys = (await shelf.keys()).filter((key) => idOf(key) === id)
-        await shelf.put(Object.fromEntries(keys.map((key) => [key, undefined])))
-        records.set(id, null)
-      })
-    }
-  }
-  const takePrints = async (id: string) => {
-    if ((await instanceOf(id))?.link?.type !== IMPORTED) return
-    const disk = diskOf(api, id)
-    const prints: Array<[string, number]> = []
-    await each(await listFiles(id), async (path) => {
-      const bytes = await disk.read(path).catch(() => null)
-      if (bytes) prints.push([path, crcOf(bytes)])
+      set(id, { entry: { ...seen, unsure: writes.map(({ path }) => path) } })
+      try {
+        await ask(id, { state: files })
+      } catch (e) {
+        set(id, { entry: seen })
+        failed('no copy stored, so no settings file changed')(e)
+        return strings.notStored
+      }
+      const isWritten = new Set<string>()
+      for (const { path, to, from } of writes) {
+        if (await whyNot(id)) break
+        await (to === null ? api.appCommand('plugin:files|file_delete', { instanceId: id, path, recursive: false }) : api.appCommand('plugin:files|file_write', { instanceId: id, path, bytes: bytesOf(to), createOnly: from === null })).then(
+          () => isWritten.add(path),
+          (e: unknown) => {
+            report.lastError = `${path}: ${reasonOf(e)}`
+          },
+        )
+      }
+      let after = await ask(id, {})
+      for (let look = 1; look < LOOKS && writes.some(({ path }) => after.now[path] === undefined); look++) {
+        await new Promise<void>((resolve) => void api.after(LOOK_AGAIN_MS, resolve))
+        after = await ask(id, {})
+      }
+      for (const { path, to } of writes) {
+        const isThere = isWritten.has(path) || isLike(path, after.now[path], to)
+        if (!isThere && after.now[path] === undefined) continue
+        if (!isThere) missed.push(path)
+        if (isThere !== !!picked) for (const file of files) if (file.path === path) delete file.was
+      }
+      const left = stillNeeded(id, unwritten(files, after.now), after.now)
+      await ask(id, { state: left }).catch(failed('what became of the settings files not stored'))
+      await tell(id, { ...seen, at: Date.now() }, left, after.now, missed)
+      return ''
     })
-    await shelf.put({ [printsKey(id)]: prints })
-  }
 
-  const onJob = (job: Job) => {
-    const id = instanceOfJob(job)
-    if (id && job.kind === CREATED && job.status === 'succeeded') takePrints(id).catch(failed('settings of the new pack not noted'))
-    for (const run of runs.values()) {
-      if (run.job !== job.job_id) continue
-      if (!NOTHING_WRITTEN.includes(job.phase ?? '')) run.isOver = true
-      if (hasEnded(job)) void check(run.id)
+  const close = async (id: string) => {
+    const own = entry(id)
+    if (!own) return
+    const { state, now } = await ask(id, {})
+    const files = stillNeeded(
+      id,
+      unwritten(state, now, own.unsure).flatMap(({ was, ...file }) => (was === undefined || now[file.path] === undefined ? [file] : [])),
+      now,
+    )
+    await ask(id, { state: files })
+    await tell(id, { ...own, isPartial: false }, files, now)
+  }
+  const letGo = async (id: string) => {
+    if (entry(id)?.state !== 'leaving') return
+    going.add(id)
+    try {
+      await ask(id, { state: [] })
+      set(id, { entry: null })
+    } finally {
+      going.delete(id)
     }
   }
-
-  const checkWaiting = (id: string) =>
-    records.alone(id, async () => {
-      const entry = records.entry(id)
-      if (entry?.state !== 'ready' || !entry.waits || (await whyNotNow(api, id))) return
-      const played = Date.parse((await instanceOf(id))?.last_played ?? '')
-      if (!(played >= Math.floor(entry.at / 1000) * 1000)) return
-      const files = await records.files(id)
-      const still = (await records.needed(id, files)).map((file) => ({ ...file, waits: false }))
-      await records.write(id, entryAfter(entry, still), still)
-    })
-  const look = (id: string) => {
-    checkWaiting(id).catch(failed('kept settings not compared again'))
-    void check(id)
+  const goneWith = async (id: string) => {
+    if (!rows.has(id)) return
+    await ask(id, { gone: true, over: Object.keys(attemptsOf(id)) })
+    set(id, null)
   }
+  const arrive = async (id: string) => {
+    const row = rows.get(id)
+    if (!row) return
+    if (Object.keys(row.attempts).length) return settle(id)
+    if (row.entry?.state === 'leaving') return
+    if (row.entry?.state === 'back' && Date.now() - row.entry.at > BACK_MS) return close(id)
+    if (row.entry?.unsure.length || (row.entry?.waits && playedOf(await instanceOf(id)) > row.entry.at && !(await whyNot(id)))) await lookAgain(id)
+  }
+  const look = (id: string) => void alone(id, () => arrive(id)).catch(failed('kept settings not compared'))
 
-  api.onDispose(events.on('install_job', (job: Job) => onJob(job)))
+  api.onDispose(
+    events.on('install_job', (job: Job) => {
+      const { job_id: number, kind, status = '' } = job
+      const id = job.instance_id ?? job.target?.instance_id
+      if (!id) return
+      if (ACTIVE.includes(status)) {
+        const isNew = status === 'queued' || !Object.values(attemptsOf(id)).some(({ job: known }) => known === number)
+        if (kind === UPDATE && isNew && !running.has(number)) running.set(number, begin(number, id).catch(failed('the settings of this update are not kept')))
+        return
+      }
+      if (kind === CREATED && status === 'succeeded') {
+        void alone(id, async () => {
+          if ((await instanceOf(id))?.link?.type !== IMPORTED) return
+          set(id, { isNoted: true })
+          await ask(id, { first: true })
+        }).catch(failed('settings of the new pack not noted'))
+      }
+      if (kind !== UPDATE) return
+      const begun = running.get(number)
+      running.delete(number)
+      void alone(id, async () => {
+        const token = await begun
+        await settle(id)
+        if (typeof token === 'string') api.jobs?.end(token)
+      }).catch(failed('kept settings not compared'))
+    }),
+  )
   api.onDispose(
     events.on('instance', ({ instance_id: id, event }: { instance_id: string; event: string }) => {
-      if (event === 'removed') tidy(id).catch(failed('kept files not removed'))
+      if (event === 'removed') alone(id, () => goneWith(id)).catch(failed('kept files not removed'))
     }),
   )
   api.onDispose(
@@ -384,60 +335,38 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void, shelf
       if (event === 'finished') look(id)
     }),
   )
-
-  const textOf = (args: unknown, name: string): string | null => {
-    const value = (args as Record<string, unknown> | null | undefined)?.[name]
-    return typeof value === 'string' ? value : null
-  }
-  let newest: Run | null = null
-  const follow = (command: string, targetOf: (args: unknown) => Promise<Target | null>) => {
-    api.beforeCommand(command, (args) => {
-      const { run, isStored } = begin(targetOf(args))
-      newest = run
-      return isStored
-    })
-    api.afterCommand(command, () => {
-      const run = newest
-      newest = null
-      return (answer) => {
-        const { job_id: number } = answer as Job
-        if (run && number) void bind(run, number).then(() => run.saved).then(() => check(run.id))
+  const start = async () => {
+    const ids = [...rows.keys()]
+    if (!ids.length) return
+    const there = new Set((await api.appCommand<Instance[]>('plugin:instance|instance_list', {})).map(({ id }) => id))
+    for (const id of ids) {
+      if (there.has(id)) {
+        alone(id, () => letGo(id)).catch(failed('kept files not removed'))
+        look(id)
       }
-    })
-  }
-  const known = (toOf: (args: unknown) => Target['to']) => async (args: unknown) => {
-    const id = textOf(args, 'instanceId')
-    return id ? { id, to: toOf(args) } : null
-  }
-  follow(UPDATE, known((args) => () => textOf(args, 'versionId')))
-  follow(REPAIR, known(() => (own) => own))
-  follow(INSTALL, known((args) => () => textOf((args as { location?: unknown }).location, 'version_id')))
-  follow(RETRY, async (args) => {
-    const jobId = textOf(args, 'jobId')
-    const job = jobId ? await api.appCommand<Job>(GET_JOB, { jobId }) : null
-    const id = job && instanceOfJob(job)
-    if (job?.kind !== KIND || !id) return null
-    const isHalf = !!job.rollback_error
-    const kept = isHalf && runsOf(id).find((run) => run.job === jobId)
-    if (kept) await save(kept)
-    for (const run of runsOf(id)) run.isOver = true
-    return { id, to: () => targets.get(job.job_id) ?? null, isHalf, isKept: !!kept }
-  })
-
-  void records.ready.then(async () => {
-    const keys = await shelf.keys()
-    if (keys.length) await tidy()
-    for (const key of keys) {
-      const [id = '', kind, own = ''] = key.split('\n')
-      const stored = kind === 'run' && !runs.has(own) ? await shelf.get<Attempt>(key) : undefined
-      if (!stored) continue
-      const files = await shelf.get<KeptFile[]>(`${id}\nmine\n${own}`)
-      const run: Run = { ...stored, isPartial: stored.isPartial || !files, key: own, id, packs: null, mine: new Map(files?.map(({ path, mine }) => [path, mine])), isOver: true, saved: Promise.resolve() }
-      runs.set(own, run)
-      if (!run.job) checkLater(run)
+      else if (there.size) alone(id, () => goneWith(id)).catch(failed('kept files not removed'))
     }
-    for (const id of new Set([...runs.values()].map((run) => run.id))) void check(id)
-  }).catch(failed('the last update not looked at again'))
+  }
+  start().catch(failed('kept settings not looked at'))
 
-  return { ...records, arrive: look }
+  return {
+    entry,
+    arrive: look,
+    open: (id: string) =>
+      alone(id, async () => {
+        await settle(id)
+        return lookAgain(id)
+      }),
+    close: (id: string) => alone(id, () => close(id)),
+    takeBack: (id: string, seen: Entry, picked: Version[]) => swap(id, seen, picked),
+    undo: (id: string, seen: Entry) => swap(id, seen, null),
+    leave(id: string, seen: Entry) {
+      if (entry(id) === seen) set(id, { entry: { ...seen, state: 'leaving' } })
+    },
+    stay(id: string) {
+      const own = entry(id)
+      if (own?.state === 'leaving' && !going.has(id)) set(id, { entry: { ...own, state: 'ready' } })
+    },
+    left: (id: string) => alone(id, () => letGo(id)),
+  }
 }

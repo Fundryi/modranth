@@ -17,6 +17,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::{
     self, read_if_present, remove_if_present, replace_in_use, temp_path, write_atomic, write_temp,
 };
+use crate::kept::KEPT_FOLDER;
 use crate::last_run;
 use crate::platform::{self, HOOK_FILE, Links, PRODUCT_NAME, START_HINT};
 use crate::record::{self, Placed, Record};
@@ -791,7 +792,12 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         }
         say(path.display().to_string());
     }
+    let kept_folder = home.join(KEPT_FOLDER);
+    if kept_folder.exists() {
+        say(kept_folder.display().to_string());
+    }
     if !options.dry_run {
+        let _ = fs::remove_dir_all(&kept_folder);
         let _ = fs::remove_dir(&ai_copies);
         let _ = fs::remove_dir(&ai_folder);
         files::remove_busy(&jobs_folder);

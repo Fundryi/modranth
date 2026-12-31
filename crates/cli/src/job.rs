@@ -157,6 +157,7 @@ fn work(
             Some(json!({"files": mod_names(instance, known)}))
         }
         ("names", ..) => names(instance, &question),
+        ("kept", ..) => crate::kept::kept(instance, &question, progress),
         _ => None,
     }
 }

@@ -12,12 +12,14 @@
     "plugin:instance|instance_list",
     "plugin:instance|instance_get_global_synced_options",
     "plugin:install|install_job_get",
-    "plugin:install|install_job_list",
     "plugin:process|process_get_by_instance_id",
-    "plugin:files|file_list",
-    "plugin:files|file_read",
     "plugin:files|file_write",
-    "plugin:files|file_delete"
+    "plugin:files|file_delete",
+    "plugin:settings|settings_get",
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "kept"
   ],
   "strategies": [
     {
@@ -47,19 +49,15 @@
         },
         {
           "kind": "ipc",
-          "command": "plugin:instance|instance_update_managed_modrinth_version"
-        },
-        {
-          "kind": "ipc",
-          "command": "plugin:instance|instance_repair_managed_modrinth"
-        },
-        {
-          "kind": "ipc",
           "command": "plugin:install|install_pack_to_existing_instance"
         },
         {
           "kind": "ipc",
-          "command": "plugin:install|install_job_retry"
+          "command": "plugin:settings|settings_get"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_full_path"
         },
         {
           "kind": "ipc",
@@ -75,22 +73,6 @@
         },
         {
           "kind": "text",
-          "value": "extracting_overrides"
-        },
-        {
-          "kind": "text",
-          "value": "preparing_instance"
-        },
-        {
-          "kind": "text",
-          "value": "resolving_pack"
-        },
-        {
-          "kind": "text",
-          "value": "downloading_pack_file"
-        },
-        {
-          "kind": "text",
           "value": "rollback_error"
         },
         {
@@ -100,10 +82,6 @@
         {
           "kind": "text",
           "value": "imported_modpack"
-        },
-        {
-          "kind": "ipc",
-          "command": "plugin:install|install_job_list"
         },
         {
           "kind": "ipc",
@@ -119,17 +97,7 @@
         },
         {
           "kind": "text",
-          "value": "plugin:files|file_list",
-          "chunk": "files"
-        },
-        {
-          "kind": "text",
           "value": "plugin:files|file_delete",
-          "chunk": "files"
-        },
-        {
-          "kind": "text",
-          "value": "plugin:files|file_read",
           "chunk": "files"
         },
         {

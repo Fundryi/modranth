@@ -48,6 +48,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:files|file_read',
   'plugin:files|file_write',
   'plugin:files|file_delete',
+  'plugin:settings|settings_get',
   'plugin:worlds|get_instance_worlds',
   'plugin:worlds|backup_world',
   'plugin:worlds|rename_world',
@@ -63,7 +64,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:process|process_get_by_instance_id',
   'plugin:process|process_get_all',
 ])
-const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names']
+const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names', 'kept']
 
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {

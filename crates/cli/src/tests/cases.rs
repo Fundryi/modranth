@@ -130,6 +130,9 @@ cases! {
             let jobs = place.home.join(hook_core::JOBS_FOLDER);
             fs::create_dir(&jobs).unwrap();
             fs::write(jobs.join("left.answer"), "{}").unwrap();
+            let kept = place.home.join(crate::kept::KEPT_FOLDER).join("local-one");
+            fs::create_dir_all(&kept).unwrap();
+            fs::write(kept.join("state.json"), "[]").unwrap();
             let file = place.home.join(record::FILE);
             if damaged {
                 fs::write(file, "{").unwrap();
