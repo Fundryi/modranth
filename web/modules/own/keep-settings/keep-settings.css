@@ -4,10 +4,6 @@
 .modranth-keep-entry>label{display:flex;align-items:center;gap:.75rem;cursor:pointer}
 .modranth-keep-names{display:flex;flex:1;flex-direction:column;min-width:0;line-height:1.4}
 .modranth-keep-path{font-size:.875rem;overflow-wrap:anywhere}
-.modranth-window .modranth-keep-entry input{display:flex;flex:none;align-items:center;justify-content:center;width:1.25rem;height:1.25rem;min-height:0;margin:0;padding:0;border:1px solid var(--surface-5);border-radius:.375rem;background:var(--surface-4);box-shadow:none;appearance:none;cursor:pointer}
-.modranth-window .modranth-keep-entry input:checked{border-color:var(--color-brand);background:var(--color-brand)}
-.modranth-keep-entry input:checked::after{content:'';width:.3125rem;height:.625rem;margin-top:-.125rem;border:solid var(--color-accent-contrast);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.modranth-window .modranth-keep-entry input:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
 .modranth-keep-entry>.modranth-status{flex:none;line-height:1.4}
 .modranth-keep-also{display:block;font-weight:400}
 .modranth-keep-compare{padding:.75rem 1.5rem 1rem;border-bottom:1px solid var(--surface-5);background:var(--surface-1)}

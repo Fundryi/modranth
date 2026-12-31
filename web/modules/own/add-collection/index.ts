@@ -116,7 +116,7 @@ const content: StrategyHooks = {
       }
 
       const lineFor = (id: string, name: string, url: string | null | undefined, fit: Line['fit'], otherLoader: boolean): Line => {
-        const box = el(document, 'input', { class: 'modranth-collection-box', attrs: { type: 'checkbox', id: `modranth-collection-${id}` } })
+        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: `modranth-collection-${id}` } })
         const tag = el(document, 'span')
         const row = el(document, 'li', { class: 'modranth-entry' }, [box, entryIcon(url), el(document, 'label', { class: 'grow modranth-strong modranth-cut', text: name, attrs: { for: box.id, title: name } }), tag])
         const line: Line = { id, name, fit, otherLoader, run: null, ticked: true, row, box, tag }

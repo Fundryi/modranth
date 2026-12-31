@@ -185,7 +185,7 @@ const content: StrategyHooks = {
       const rowOf = ({ file, owner, differences, isGone, isUnread, version }: Shown): HTMLElement[] => {
         const also = [...(version ? [version] : []), ...(file.alsoInPack && !isGone && !isUnread ? [strings.alsoInPack] : [])]
         const { path } = file
-        const box = el(document, 'input', { attrs: { type: 'checkbox' } })
+        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox' } })
         box.checked = chosen.has(file)
         boxes.set(file, box)
         box.addEventListener('change', () => {
