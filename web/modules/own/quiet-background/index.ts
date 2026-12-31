@@ -17,11 +17,11 @@ const ROUND = 'plugin:instance|instance_list_synced_packs'
 const BUSY = { rounds: 15, withinMs: 25_000, pauseMs: 2500 }
 const QUIET_AFTER_MS = 5000
 
-const report = { answer: null as string | null, isShared: true, isBusy: false }
+const report = { answer: null as string | null, isShared: null as boolean | null, isBusy: false }
 
 const content: StrategyHooks = {
   ready(api) {
-    Object.assign(report, { answer: null, isShared: true, isBusy: false })
+    Object.assign(report, { answer: null, isShared: null, isBusy: false })
     if (api.facts.os !== 'windows') return api.unavailable(strings.onlyWindows)
     const webview = (window as NativeWindow).chrome?.webview
     if (!webview) return api.report('the page cannot reach the program of the app')
@@ -29,25 +29,31 @@ const content: StrategyHooks = {
 
     const tell = () => {
       if (report.isBusy) api.unavailable(strings.goesOn)
-      else if (!report.isShared) api.unavailable(strings.notShared)
+      else if (report.isShared === false) api.unavailable(strings.notShared)
       else api.unavailable(report.answer === 'links' ? strings.notNeeded : null)
     }
 
     const heard = (event: Event) => {
-      const { detail } = event as CustomEvent<string>
-      if (detail === 'off') return
       stopWaiting()
-      report.answer = detail
-      if (detail !== 'on' && detail !== 'links') api.report('this version of the app watches its files in another way, so nothing is changed')
+      report.answer = (event as CustomEvent<string>).detail
+      if (report.answer === 'missing') api.report('this version of the app works with its files in another way, so nothing is changed')
       tell()
     }
-    const stopWaiting = api.after(ANSWER_LIMIT_MS, () => api.report('the app gave no answer, so nothing is changed'))
 
+    let isLive = true
+    window.addEventListener(ANSWER, heard)
+    let stopWaiting = () => {}
     const learn = (answer: unknown) => {
-      report.isShared = (answer as Shared | null)?.command_history !== false
+      const isShared = (answer as Shared | null)?.command_history
+      if (!isLive || isShared === report.isShared) return
+      if (typeof isShared !== 'boolean') return api.report('the app does not say if it shares the command history, so nothing is changed')
+      report.isShared = isShared
+      stopWaiting()
+      if (isShared) stopWaiting = api.after(ANSWER_LIMIT_MS, () => api.report('the app gave no answer, so nothing is changed'))
+      send(isShared ? 'on' : 'off')
       tell()
     }
-    api.appCommand<Shared>(SHARED, {}).then(learn, () => {})
+    api.appCommand<Shared>(SHARED, {}).then(learn, () => learn(null))
     api.afterCommand(SHARE, () => learn)
 
     let rounds: number[] = []
@@ -68,12 +74,11 @@ const content: StrategyHooks = {
       })
     })
 
-    window.addEventListener(ANSWER, heard)
     api.onDispose(() => {
+      isLive = false
       window.removeEventListener(ANSWER, heard)
       send('off')
     })
-    send('on')
   },
   snapshot: () => ({ ...report }),
 }
