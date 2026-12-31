@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use flate2::Crc;
 use hook_core::PROGRAM_FILE;
@@ -11,27 +11,28 @@ use serde_json::{Map, Value, json};
 use zip::ZipArchive;
 
 use crate::job::Progress;
-use crate::platform;
 
 pub const KEPT_FOLDER: &str = "kept";
 const STATE: &str = "state.json";
 const FIRST: &str = "first.json";
 const COMPLETE: &str = "rollback.json";
+const LOCK_OF_THE_APP: &str = "store.lock";
 const PAUSE: Duration = Duration::from_millis(5);
 const PAUSES_PER_LOOK_AT_THE_APP: u32 = 400;
 const PAUSES_FOR_A_START: u32 = 200;
-const MOST_TOLD: usize = 5 * 1024 * 1024;
+const MOST_TOLD: usize = 7 * 1024 * 1024;
+const LEFT_FOR_UNDO: usize = 2 * 1024 * 1024;
 const ENDINGS: &str =
     "json json5 jsonc toml cfg properties txt ini conf config yaml yml hjson snbt xml options";
 const NO_SETTINGS: &str = "mods resourcepacks datapacks saves scripts logs crash-reports backups";
 
-type Files = BTreeMap<String, String>;
+struct Settings {
+    files: BTreeMap<String, String>,
+    is_whole: bool,
+}
 
 pub fn kept(root: &Path, question: &Value, progress: &Progress) -> Option<Value> {
-    let word = |name: &str| {
-        let is_plain = |word: &&str| word.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-        question[name].as_str().filter(is_plain)
-    };
+    let word = |name: &str| question[name].as_str().and_then(plain);
     let program = std::env::current_exe().ok()?;
     let home = program
         .ancestors()
@@ -39,43 +40,63 @@ pub fn kept(root: &Path, question: &Value, progress: &Progress) -> Option<Value>
     let place = home.join(KEPT_FOLDER).join(word("id")?);
     let done = if let (Some(name), Some(job)) = (word("wait"), word("job")) {
         let backup = root.join("meta/install_job_backups").join(job);
-        wait(&backup, &place, name, progress).map(|()| json!({}))
+        let going = place.join(name);
+        let done = fs::create_dir_all(&place)
+            .and_then(|()| fs::write(&going, ""))
+            .and_then(|()| wait(root, &backup, &going, progress));
+        let _ = fs::remove_file(going);
+        done.map(|()| json!({}))
     } else {
         change(&place, question).and_then(|()| look(root, &place, question))
     };
     Some(done.unwrap_or_else(|error| json!({"trouble": "not-stored", "about": error.to_string()})))
 }
 
-fn wait(backup: &Path, place: &Path, name: &str, progress: &Progress) -> io::Result<()> {
-    let going = place.join(name);
-    fs::create_dir_all(place)?;
-    fs::write(&going, "")?;
+fn plain(word: &str) -> Option<&str> {
+    let is_plain = word.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    (is_plain && !word.is_empty()).then_some(word)
+}
+
+fn is_app_open(root: &Path) -> Option<bool> {
+    match File::open(root.join(LOCK_OF_THE_APP)).ok()?.try_lock() {
+        Ok(()) => Some(false),
+        Err(TryLockError::WouldBlock) => Some(true),
+        Err(TryLockError::Error(_)) => None,
+    }
+}
+
+fn wait(root: &Path, backup: &Path, going: &Path, progress: &Progress) -> io::Result<()> {
     progress.wait_longer(true);
-    for pause in 1u32.. {
+    let mut pauses = 0;
+    let made = loop {
         if !going.exists() {
             return Ok(());
         }
-        if backup.join(COMPLETE).exists() {
-            break;
+        if let Ok(complete) = fs::metadata(backup.join(COMPLETE)) {
+            break complete.modified()?;
         }
-        if pause.is_multiple_of(PAUSES_PER_LOOK_AT_THE_APP) {
-            match platform::running(None) {
-                Ok(app) if app.is_empty() => return Ok(()),
-                Ok(_) => progress.moved(),
-                Err(_) => {}
+        pauses += 1;
+        if pauses % PAUSES_PER_LOOK_AT_THE_APP == 0 {
+            match is_app_open(root) {
+                Some(false) => return Ok(()),
+                Some(true) => progress.moved(),
+                None => {}
             }
         }
         thread::sleep(PAUSE);
-    }
-    let files = settings_in(&backup.join("instance"))?;
-    if files != settings_in(&backup.join("instance"))? || !backup.join(COMPLETE).exists() {
-        return Err(ErrorKind::Interrupted.into());
-    }
-    write(&copy_of(place, name), &json!(files))?;
+    };
+    let instance = backup.join("instance");
+    let is_empty = pauses > 0 && !instance.exists();
+    let Settings { files, is_whole } = settings_in(&instance, Some(made));
+    let copy = going.with_extension("json");
+    write(
+        &copy,
+        &json!({"files": files, "isWhole": is_whole || is_empty}),
+    )?;
     if going.exists() {
-        fs::remove_file(going)
+        Ok(())
     } else {
-        fs::remove_file(copy_of(place, name))
+        fs::remove_file(copy)
     }
 }
 
@@ -87,8 +108,10 @@ fn change(place: &Path, question: &Value) -> io::Result<()> {
         _ => {}
     }
     for name in question["over"].as_array().into_iter().flatten() {
-        let name = name.as_str().unwrap_or_default();
-        let files = [copy_of(place, name), place.join(name)];
+        let Some(going) = name.as_str().and_then(plain).map(|name| place.join(name)) else {
+            continue;
+        };
+        let files = [going.with_extension("json"), going];
         for _ in 0..PAUSES_FOR_A_START {
             if files
                 .iter()
@@ -102,8 +125,12 @@ fn change(place: &Path, question: &Value) -> io::Result<()> {
         }
     }
     if question["first"] == true {
-        let files = settings_in(Path::new(question["folder"].as_str().unwrap_or_default()))?;
-        let sums: BTreeMap<_, _> = files.iter().map(|(path, text)| (path, sum(text))).collect();
+        let folder = Path::new(question["folder"].as_str().unwrap_or_default());
+        let sums: BTreeMap<_, _> = settings_in(folder, None)
+            .files
+            .into_iter()
+            .map(|(path, text)| (path, sum(&text)))
+            .collect();
         write(&place.join(FIRST), &json!(sums))?;
     }
     let _ = if question["gone"] == true {
@@ -121,51 +148,72 @@ fn look(root: &Path, place: &Path, question: &Value) -> io::Result<Value> {
         state => serde_json::from_slice(&state?)?,
     };
     let first = read(&place.join(FIRST)).unwrap_or_default();
-    let mut now = Map::new();
-    let mut see = |path: &str| {
-        let text = match text_of(&folder.join(path)) {
-            Err(error) if error.kind() != ErrorKind::NotFound => return None,
-            text => text.ok(),
-        };
-        now.insert(path.to_owned(), json!(text));
-        text
+    let told = if question["state"].is_array() {
+        &Value::Null
+    } else {
+        &state
     };
-    for path in state.as_array().into_iter().flatten() {
-        see(path["path"].as_str().unwrap_or_default());
+    let mut room = MOST_TOLD.saturating_sub(size(told));
+    let mut now = Map::new();
+    for version in state.as_array().into_iter().flatten() {
+        let path = version["path"].as_str().unwrap_or_default();
+        if now.contains_key(path) {
+            continue;
+        }
+        if let Some(there) = there(&folder.join(path))
+            && let Some(left) = room.checked_sub(size(&json!({path: there})))
+        {
+            room = left;
+            now.insert(path.to_owned(), there);
+        }
     }
-    let mut left = MOST_TOLD.saturating_sub(state.to_string().len());
+    let mut room = room.saturating_sub(LEFT_FOR_UNDO);
     let mut copies = Map::new();
     for (name, pack) in question["copies"].as_object().into_iter().flatten() {
-        let copy = read(&copy_of(place, name)).and_then(|copy| serde_json::from_value(copy).ok());
-        let Some(copy): Option<Files> = copy else {
+        let copy = plain(name).and_then(|name| read(&place.join(name).with_extension("json")));
+        let Some(Value::Object(mut copy)) = copy else {
             continue;
         };
-        let mut pack = pack.as_str().and_then(|hash| {
+        let mut pack = pack.as_str().and_then(plain).and_then(|hash| {
             let stored = format!("store/content/objects/{}/{hash}", hash.get(..2)?);
             ZipArchive::new(File::open(root.join(stored)).ok()?).ok()
         });
         let mut files = Vec::new();
-        let mut is_whole = true;
-        for (path, mine) in copy {
-            let old = pack.as_mut().and_then(|pack| original(pack, &path));
-            if old.as_ref() == Some(&mine) || first[path.as_str()] == sum(&mine) {
+        let mut is_whole = copy["isWhole"] == true;
+        let found = copy.remove("files").unwrap_or_default();
+        for (path, mine) in found.as_object().into_iter().flatten() {
+            let old = pack.as_mut().and_then(|pack| original(pack, path));
+            let mine_text = mine.as_str().unwrap_or_default();
+            if old.as_deref() == Some(mine_text) || first[path] == sum(mine_text) {
                 continue;
             }
-            let there = see(&path);
-            if there.as_ref() == Some(&mine) {
+            let there = there(&folder.join(path));
+            if there.as_ref() == Some(mine) {
                 continue;
             }
-            let size = |text: &Option<String>| text.as_ref().map_or(0, String::len);
-            if let Some(rest) = left.checked_sub(mine.len() + size(&old) + size(&there)) {
-                left = rest;
-                files.push(json!({"path": path, "mine": mine, "old": old}));
+            let file = json!({"path": path, "mine": mine, "old": old});
+            if let Some(left) = room.checked_sub(size(&file) + size(&json!({path: there}))) {
+                room = left;
+                files.push(file);
+                now.extend(there.map(|there| (path.clone(), there)));
             } else {
                 is_whole = false;
             }
         }
         copies.insert(name.clone(), json!({"files": files, "isWhole": is_whole}));
     }
-    Ok(json!({"state": state, "copies": copies, "now": now}))
+    Ok(json!({"state": told, "copies": copies, "now": now}))
+}
+
+fn size(told: &Value) -> usize {
+    told.to_string().len()
+}
+
+fn there(file: &Path) -> Option<Value> {
+    match fs::read(file) {
+        Err(error) if error.kind() != ErrorKind::NotFound => None,
+        bytes => Some(json!(bytes.ok().map(|bytes| text(&bytes)))),
+    }
 }
 
 fn original(pack: &mut ZipArchive<File>, path: &str) -> Option<String> {
@@ -177,28 +225,43 @@ fn original(pack: &mut ZipArchive<File>, path: &str) -> Option<String> {
     })
 }
 
-fn settings_in(root: &Path) -> io::Result<Files> {
-    let mut files = Files::new();
+fn settings_in(root: &Path, made: Option<SystemTime>) -> Settings {
+    let mut files = BTreeMap::new();
+    let mut is_whole = true;
     let mut folders = vec![(root.to_owned(), String::new())];
     while let Some((folder, inside)) = folders.pop() {
-        for entry in fs::read_dir(folder)? {
-            let entry = entry?;
-            let Ok(name) = entry.file_name().into_string() else {
+        let Ok(entries) = fs::read_dir(&folder) else {
+            is_whole = false;
+            continue;
+        };
+        for entry in entries {
+            let Ok((entry, kind)) = entry.and_then(|entry| Ok((entry.path(), entry.file_type()?)))
+            else {
+                is_whole = false;
+                continue;
+            };
+            let Some(name) = entry.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
             let path = format!("{inside}{name}");
-            let kind = entry.file_type()?;
-            if kind.is_dir() && may_hold_settings(&path.to_lowercase()) {
-                folders.push((entry.path(), format!("{path}/")));
-            } else if kind.is_file() && is_settings(&path.to_lowercase()) {
-                let bytes = fs::read(entry.path())?;
-                if !bytes.contains(&0) {
-                    files.insert(path, text(&bytes));
+            let is_folder = may_hold_settings(&path.to_lowercase());
+            let is_file = is_settings(&path.to_lowercase());
+            if kind.is_dir() && is_folder {
+                folders.push((entry, format!("{path}/")));
+            } else if kind.is_file() && is_file {
+                match fs::read(entry) {
+                    Ok(bytes) if bytes.contains(&0) => {}
+                    Ok(bytes) => _ = files.insert(path, text(&bytes)),
+                    Err(_) => is_whole = false,
                 }
+            } else if kind.is_symlink() && (is_file || is_folder && entry.is_dir()) {
+                is_whole = false;
             }
         }
+        let changed = fs::metadata(&folder).and_then(|folder| folder.modified());
+        is_whole &= changed.is_ok_and(|changed| made.is_none_or(|made| changed <= made));
     }
-    Ok(files)
+    Settings { files, is_whole }
 }
 
 fn names(list: &str, word: &str) -> bool {
@@ -225,18 +288,10 @@ fn text(bytes: &[u8]) -> String {
     bytes.iter().map(|&byte| char::from(byte)).collect()
 }
 
-fn text_of(file: &Path) -> io::Result<String> {
-    fs::read(file).map(|bytes| text(&bytes))
-}
-
 fn sum(text: &str) -> u32 {
     let mut sum = Crc::new();
     sum.update(text.as_bytes());
     sum.sum()
-}
-
-fn copy_of(place: &Path, name: &str) -> PathBuf {
-    place.join(format!("{name}.json"))
 }
 
 fn read(file: &Path) -> Option<Value> {
@@ -244,7 +299,7 @@ fn read(file: &Path) -> Option<Value> {
 }
 
 fn write(file: &Path, content: &Value) -> io::Result<()> {
-    let unfinished = file.with_extension("unfinished");
+    let unfinished: PathBuf = file.with_extension("unfinished");
     fs::create_dir_all(file.parent().unwrap_or(file))?;
     let mut target = File::create(&unfinished)?;
     target.write_all(content.to_string().as_bytes())?;

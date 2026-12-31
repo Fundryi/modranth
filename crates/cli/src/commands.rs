@@ -767,7 +767,9 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
     let links = record.as_ref().map(|r| &r.links);
     let mut unlinked = platform::unlink(home, links, true)?;
     let taken_out = platform::take_out(app.as_deref(), home, options.dry_run)?;
+    let kept_folder = home.join(KEPT_FOLDER);
     let is_absent = files.is_empty()
+        && !kept_folder.exists()
         && last_files.is_empty()
         && folders.is_empty()
         && [&unlinked, &taken_out]
@@ -804,7 +806,6 @@ pub fn uninstall(options: &Options, reporter: &mut dyn Reporter) -> Result<Done,
         }
         say(path.display().to_string());
     }
-    let kept_folder = home.join(KEPT_FOLDER);
     if kept_folder.exists() {
         say(kept_folder.display().to_string());
     }
