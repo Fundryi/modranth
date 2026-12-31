@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::fs::{self, File};
+use std::fs::{self, DirEntry, File};
 use std::io::{self, BufReader, Read, Seek, Write};
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -26,6 +26,7 @@ const RESERVE: u64 = 512 * 1024 * 1024;
 const PER_FILE: u64 = 4096;
 const TRIES: usize = 10;
 const TRY_AGAIN: Duration = Duration::from_millis(500);
+const BEGINNING: Duration = Duration::from_secs(60);
 
 type Archive = ZipArchive<BufReader<File>>;
 
@@ -159,6 +160,21 @@ fn stays_inside(name: &str) -> bool {
         && name.split('/').all(|part| !["", ".", ".."].contains(&part))
 }
 
+fn is_free_to_use(name: &str) -> bool {
+    if !cfg!(windows) {
+        return true;
+    }
+    let device = name.split('.').next().unwrap_or(name).trim_end();
+    let device = device.to_ascii_uppercase();
+    let is_numbered = ["COM", "LPT"].iter().any(|kind| {
+        device.strip_prefix(kind).is_some_and(|number| {
+            number.chars().count() == 1 && number.contains(|c| "123456789¹²³".contains(c))
+        })
+    });
+    let is_device = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&device.as_str());
+    !is_numbered && !is_device && !name.ends_with(['.', ' '])
+}
+
 fn broken(error: ZipError, file: &str) -> Trouble {
     match error {
         ZipError::Io(error) if error.raw_os_error().is_some() => error.into(),
@@ -200,13 +216,19 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
         return Err(Trouble::NoWorld);
     };
     let folder = (*folder).to_owned();
-    let files = all
+    let files: Vec<Packed> = all
         .into_iter()
         .filter_map(|packed| {
             let name = packed.name.strip_prefix(&folder)?.to_owned();
             (name != SESSION_LOCK).then_some(Packed { name, ..packed })
         })
         .collect();
+    if let Some(packed) = files
+        .iter()
+        .find(|packed| !packed.name.split('/').all(is_free_to_use))
+    {
+        return Err(Trouble::Unsafe(packed.name.clone()));
+    }
     Ok(Found {
         folder: folder
             .trim_end_matches('/')
@@ -221,6 +243,9 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
 fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Trouble> {
     for packed in &found.files {
         if packed.name == LEVEL {
+            if packed.bytes > LEVEL_LIMIT {
+                return Err(Trouble::Unreadable);
+            }
             let mut level = Vec::new();
             copy(zip, packed, &mut level, progress)?;
             if !is_level(&level) {
@@ -326,7 +351,12 @@ fn move_to_worlds(
     in_use: &mut File,
 ) -> io::Result<String> {
     let wanted = wanted.trim_end_matches(['.', ' ']);
-    let wanted = if wanted.is_empty() { "World" } else { wanted };
+    let safe = format!("_{wanted}_");
+    let wanted = match wanted {
+        "" => "World",
+        name if is_free_to_use(name) => name,
+        _ => &safe,
+    };
     let counted = wanted
         .strip_suffix(')')
         .and_then(|name| name.rsplit_once(" ("))
@@ -371,7 +401,7 @@ pub fn sweep(instance: &Path) {
     for entry in entries.flatten() {
         let is_ours = entry.file_name().to_string_lossy().starts_with(UNFINISHED)
             && entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !is_ours {
+        if !is_ours || is_beginning(&entry) {
             continue;
         }
         let is_in_use =
@@ -380,6 +410,24 @@ pub fn sweep(instance: &Path) {
             remove_folder(&entry.path());
         }
     }
+}
+
+fn is_beginning(folder: &DirEntry) -> bool {
+    let is_young = folder
+        .metadata()
+        .and_then(|about| about.modified())
+        .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < BEGINNING));
+    is_young && is_still_empty(&folder.path()).unwrap_or(false)
+}
+
+fn is_still_empty(folder: &Path) -> io::Result<bool> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        if entry.file_name() != IN_USE || entry.metadata()?.len() > 0 {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn remove_folder(folder: &Path) {
