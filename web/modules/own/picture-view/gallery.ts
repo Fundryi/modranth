@@ -266,7 +266,7 @@ export function gallery(api: ReadyApi, hits: () => Hit[] | null): void {
         const stock = parent?.querySelector(':scope>img')
         if (!card || !id || !pictures || !parent || !stock) return []
         if (pictures.first ? stock.getAttribute('src') !== pictures.first : !stock.classList.contains('placeholder-banner')) return []
-        return [{ parent, before: null, key: [id, pictures.first, ...pictures.more].join('\n'), card, ...pictures }]
+        return [{ parent, before: null, key: [id, pictures.first, ...pictures.more].join('\n'), marks: { 'data-modranth-pictures': card }, card, ...pictures }]
       })
     },
     render: draw,

@@ -1,4 +1,4 @@
-import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import type { Marks, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { changeMods, NotNow } from '../../shared/add.ts'
@@ -23,6 +23,7 @@ interface Spot {
   hide: Element | null
   name: string
   large: boolean
+  marks?: Marks
 }
 
 interface Content {
@@ -97,7 +98,8 @@ const content: StrategyHooks = {
       if (!project || !projectTitle(project.name)) return []
       const label = api.t('app.project.install-button.switch-version')
       const change = [...document.querySelectorAll('.app-viewport .flex-wrap.items-center.gap-2>button')].find((found) => found.textContent?.trim() === label)
-      return change?.parentElement ? [{ parent: change.parentElement, before: change.nextSibling, key: project.id, hide: gone.has(project.id) ? change : null, name: project.name, large: true }] : []
+      const beside = change?.parentElement?.previousElementSibling
+      return change?.parentElement ? [{ ...(beside && { marks: { 'data-modranth-beside-installed': beside } }), parent: change.parentElement, before: change.nextSibling, key: project.id, hide: gone.has(project.id) ? change : null, name: project.name, large: true }] : []
     }
     const spots = (): Spot[] => {
       const instance = page && installed ? instanceOf(page.instance) : undefined

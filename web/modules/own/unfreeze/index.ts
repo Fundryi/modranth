@@ -95,7 +95,7 @@ const content: StrategyHooks = {
         return page.cards().flatMap(({ row, item }) => {
           const slot = item.locked && now.permissions?.(item).toggle ? row.querySelector('.w-9>button:disabled')?.parentElement : null
           const off = !!now.busy?.value || !!item.installing
-          return slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, item, off }] : []
+          return slot ? [{ parent: slot, before: null, key: `${item.id} ${off}`, marks: { 'data-modranth-locked': slot }, item, off }] : []
         })
       },
       render(element, { parent, item, off }, onUnmount) {
@@ -113,7 +113,7 @@ const content: StrategyHooks = {
       place() {
         const footer = leftOut.length ? document.querySelector(`${UPDATES}>[data-modal-content]>.border-t`) : null
         const parent = footer?.parentElement
-        return parent ? { parent, before: parent.querySelector(':scope>[data-modranth-island=version-check-all]') ?? footer } : null
+        return parent ? { parent, before: parent.querySelector(':scope>[data-modranth-island=version-check-all]') ?? footer, marks: { 'data-modranth-left-out': parent } } : null
       },
       render(element, onUnmount) {
         const names = listed(leftOut.map(nameOf))

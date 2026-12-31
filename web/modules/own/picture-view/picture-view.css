@@ -12,6 +12,6 @@
 .modranth-gallery-where span.now{flex-basis:12px;background:var(--color-contrast);opacity:1}
 .modranth-gallery-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .smart-clickable:hover .modranth-gallery :is(.modranth-gallery-turn,.modranth-gallery-where),.smart-clickable>a:focus-visible+div .modranth-gallery :is(.modranth-gallery-turn,.modranth-gallery-where),.modranth-gallery.moved .modranth-gallery-where{opacity:1}
-.grid-project-list .smart-clickable:has(.modranth-gallery)>a{touch-action:pan-y}
+[data-modranth-pictures]>a{touch-action:pan-y}
 @media (hover:none){.modranth-gallery-where{opacity:1}}
 @media (prefers-reduced-motion:reduce){.modranth-gallery-turn,.modranth-gallery-where{transition:none}}
