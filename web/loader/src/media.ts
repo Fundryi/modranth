@@ -16,7 +16,9 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
   if (typeof realMatchMedia !== 'function') return null
   const replacements = new Map<string, string[]>()
   const requested = new Set<string>()
+  let isOff = false
   const wrapped = function (query: string): MediaQueryList {
+    if (isOff) return realMatchMedia.call(win, query)
     let effective = query
     try {
       const normal = normalizeQuery(query)
@@ -50,6 +52,7 @@ export function installMediaShim(win: Window, stats: LoaderStats): MediaShim | n
       return requested.has(normalizeQuery(query))
     },
     uninstall() {
+      isOff = true
       if (win.matchMedia === wrapped) win.matchMedia = realMatchMedia
     },
   }

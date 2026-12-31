@@ -140,27 +140,21 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     if (!coming.length) return null
     return new Promise((resolve, reject) => {
       let isAsked = false
-      let isOver = false
-      const end = (response: Response) => {
-        isOver = true
-        win.clearTimeout(timer)
-        resolve(response)
-      }
       const askApp = () => {
         if (isAsked) return
         isAsked = true
-        ask().then(end, (e) => {
-          isOver = true
-          reject(e)
-        })
+        win.clearTimeout(timer)
+        ask().then(resolve, reject)
       }
       const timer = win.setTimeout(askApp, OWN_REQUEST_MS)
       const takeFirst = async () => {
         for (const { run, owner } of coming) {
           const take = await run.catch(() => null)
-          if (isOver) return
+          if (isAsked) return
           try {
-            if (take) return end(valueResponse(take()))
+            if (!take) continue
+            resolve(valueResponse(take()))
+            return win.clearTimeout(timer)
           } catch (e) {
             failed(owner, 'later answer to', command, e)
           }

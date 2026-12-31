@@ -13,9 +13,9 @@ import { autoUpdate, updatedTo } from './auto-update.ts'
 import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
-import { answerOpening, followOpening, isOpeningHandled, noteOpening } from './opening.ts'
+import { watchOpening } from './opening.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
-import { forgetLeftOut, keepLeftOut, readLeftOut } from './left-out.ts'
+import { isReloaded, keepLeftOut, readLeftOut, type LeftOut } from './left-out.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { hasProblem, statusLine, type OffReason, type RunState, type StopReason } from './status.ts'
@@ -38,6 +38,7 @@ const LANGUAGE_AFTER_MS = 3000
 const LATE_NOTICE_MS = 500
 const LAYOUT_WAIT_MS = 15000
 const MOUNT_WAIT_MS = 20000
+const OPENING_WAIT_MS = 10000
 const HARMLESS = 'plugin:app|version'
 
 const strings = defineTexts('app', {
@@ -165,10 +166,11 @@ function run(win: Window, rawFacts: unknown): void {
   let nav: NavEntry | null = null
   let signedOut = false
   let switchLive = () => {}
+  const opening = watchOpening(win, stats, report)
 
   const reload = () => {
-    noteOpening(win)
-    forgetLeftOut(win)
+    opening.beforeReload()
+    keepLeftOut(win, {})
     win.location.reload()
   }
 
@@ -262,7 +264,7 @@ function run(win: Window, rawFacts: unknown): void {
     },
     runStockOnce() {
       store.set(KEY.runStockOnce, '1')
-      noteOpening(win)
+      opening.beforeReload()
       win.location.assign('/')
     },
     async reset() {
@@ -519,7 +521,7 @@ function run(win: Window, rawFacts: unknown): void {
 
   let vue: ReturnType<typeof installVueCapture>
   const live = states.filter((s) => s.enabled)
-  if (life.stopped && isOpeningHandled(win)) answerOpening(win, stats, report)
+  if (life.stopped) opening.answerAlone()
 
   if (life.stopped === 'run stock once') {
     store.remove(KEY.runStockOnce)
@@ -544,14 +546,19 @@ function run(win: Window, rawFacts: unknown): void {
   if (settings.approvedAppVersion !== facts.appVersion) store.set(KEY.approvedAppVersion, facts.appVersion)
 
   let cache: AnchorCache | null = settings.anchors && settings.anchors.appVersion === facts.appVersion && settings.anchors.bundleVersion === BUNDLE_VERSION ? settings.anchors : null
-  const leftOut = readLeftOut(win)
+  const kept = readLeftOut(win)
+  const leftOut: LeftOut = kept ?? {}
+  const isMarkLost = !kept && isReloaded(win)
+  const plans = new Map<ModuleState, string[]>()
   for (const state of live) {
-    const reason = leftOut[state.entry.manifest.id]
-    if (!reason) continue
-    state.off = 'left out of this start, its check failed on the one before'
-    state.offReason = reason
+    const { manifest } = state.entry
+    const plan = registrationPlan(manifest, cache?.modules[manifest.id])
+    const reason = leftOut[manifest.id]
+    if (plan.length && reason && reason !== 'tried again') {
+      state.off = 'left out of this start, its check failed on the one before'
+      state.offReason = reason
+    } else plans.set(state, plan)
   }
-  const plans = new Map(live.filter((s) => !s.off).map((s) => [s, registrationPlan(s.entry.manifest, cache?.modules[s.entry.manifest.id])]))
   const captureBeforeMount = [...plans].some(([s, plan]) => needsAppBeforeMount(s.entry.manifest, plan))
 
   vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
@@ -592,7 +599,6 @@ function run(win: Window, rawFacts: unknown): void {
     }
   }
 
-  let isOpening = () => false
   const usesIpc = (state: ModuleState) => state.registered.length > 0 && state.entry.manifest.strategies.some((s) => s.usesIpc)
   const ranEarly = (state: ModuleState) => state.registered.some((id) => state.entry.code[id]?.documentStart)
   const ipcHealthy = () => !!svc.filter && stats.ipcSeen > 0 && !stats.fallbackWarningSeen
@@ -623,8 +629,8 @@ function run(win: Window, rawFacts: unknown): void {
     refreshUi()
   }
 
-  const startWithout = (modules: Record<string, OffReason>): boolean => {
-    if (!keepLeftOut(win, { ...leftOut, ...modules })) return false
+  const startWithout = (modules: LeftOut): boolean => {
+    if (isMarkLost || !keepLeftOut(win, Object.assign(leftOut, modules))) return false
     store.set(KEY.pendingStarts, '0')
     win.location.reload()
     return true
@@ -632,17 +638,18 @@ function run(win: Window, rawFacts: unknown): void {
 
   const wrap = () => {
     if (unwrap) return
+    opening.stopAnswering()
     const filter = installFetchFilter(win, stats, report)
     step('fetchFilter', !!filter, filter ? undefined : 'window.fetch missing')
     const health = installWarnWatch(stats)
     step('warnWatch', !!health, health ? undefined : 'console.warn missing')
     const media = installMediaShim(win, stats)
     step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
-    if (filter) isOpening = followOpening(win, filter)
+    if (filter) opening.follow(filter)
     health?.onFallback(() => {
       if (life.readyAt === null) {
         const without = Object.fromEntries(live.filter((s) => usesIpc(s) && ranEarly(s)).map((s) => [s.entry.manifest.id, 'requests' as const]))
-        if (Object.keys(without).length && !isOpening()) startWithout(without)
+        if (Object.keys(without).length && opening.isUntouched()) startWithout(without)
         return
       }
       if (!states.some((s) => s.enabled && usesIpc(s))) return
@@ -656,47 +663,51 @@ function run(win: Window, rawFacts: unknown): void {
     })
     Object.assign(svc, { filter, media })
     const stops = [watch.onAppChange(lookAtUser), svc.pageLoad.listen(filter)]
-    vue.onMounted(() => stops.push(globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged()) ?? (() => {})))
-    unwrap = () => {
+    const undo = unwrap = () => {
       unwrap = null
       for (const stop of stops) stop()
       for (const one of [filter, health, media]) one?.uninstall()
       Object.assign(svc, { filter: null, media: null })
       keepLanguage()
     }
+    vue.onMounted(() => {
+      if (unwrap === undo) stops.push(globalProperties(vue).$router?.afterEach?.(() => svc.pageLoad.routeChanged()) ?? (() => {}))
+    })
     keepLanguage()
   }
+  const isIdle = ({ unavailable, owners }: ModuleState) => unavailable !== null && ![...owners.values()].some(({ disposers }) => disposers.length)
   const unwrapIfUnused = () => {
-    if (!states.some(({ owners }) => owners.size)) unwrap?.()
+    if (!states.some((s) => s.owners.size && !isIdle(s))) unwrap?.()
+    if (life.readyAt !== null && !states.some((s) => s.enabled && usesIpc(s))) life.ipcInactive = false
   }
 
   if ([...plans.values()].some((plan) => plan.length)) wrap()
-  else if (isOpeningHandled(win)) answerOpening(win, stats, report)
+  else opening.answerAlone()
   for (const [state, plan] of plans) register(state, plan)
   step('documentStart', true, life.firstCheck ? 'first check' : 'cached')
 
-  const checkAnchors = async (live: ModuleState[]): Promise<{ again: string[]; without: Record<string, OffReason> }> => {
+  const checkAnchors = async (asked: ModuleState[]): Promise<LeftOut> => {
     const text: Record<string, boolean> = { ...(cache?.text ?? {}) }
-    const unread = live.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>
+    const unread = asked.flatMap((s) => s.entry.manifest.strategies.flatMap((strategy) =>
       cache?.modules[s.entry.manifest.id]?.[strategy.id]?.pass === false
         ? []
         : strategy.anchors.filter((a) => (!a.os || a.os === facts.os) && isCachedKind(a) && !(describeAnchor(a) in text))))
     const needBundle = unread.length > 0
     const chunks = [...new Set(unread.flatMap((a) => a.chunk ?? []))]
     if (needBundle) await afterFirstPaint(win)
-    const needsIpc = live.some(usesIpc)
-    if (needsIpc && !ipcHealthy()) {
+    if (asked.some(usesIpc) && !ipcHealthy()) {
       invokeOf(win)?.(HARMLESS, {}).catch(() => {})
       await waitUntil(win, () => stats.ipcSeen > 0 || stats.fallbackWarningSeen, IPC_WAIT_MS)
     }
-    const healthy = !needsIpc || ipcHealthy()
-    if (!healthy) life.ipcInactive = true
     let bundle: BundleText | null = null
     if (needBundle) {
       step('bundleTextStart', true)
       bundle = await fetchBundleText(win.document, win.location.origin, svc.filter?.realFetch ?? win.fetch, win, chunks)
       step('bundleText', !!bundle, bundle ? `${bundle.js.length} js chars, ${bundle.css.length} css chars` : 'not readable')
     }
+    const live = asked.filter((state) => states.includes(state))
+    const healthy = !live.some(usesIpc) || ipcHealthy()
+    if (!healthy) life.ipcInactive = true
     const env: AnchorEnv = {
       bundle,
       querySelector(css) {
@@ -726,8 +737,7 @@ function run(win: Window, rawFacts: unknown): void {
       return outcome
     }
 
-    const wantReload: string[] = []
-    const without: Record<string, OffReason> = {}
+    const without: LeftOut = {}
     const cachedModules: AnchorCache['modules'] = { ...(cache?.modules ?? {}) }
     for (const state of live) {
       const id = state.entry.manifest.id
@@ -740,18 +750,19 @@ function run(win: Window, rawFacts: unknown): void {
         state.owners.delete(sid)
       }
       state.active = decision.active
+      const hasOther = !decision.active && checks.some((c) => c.pass)
       if (!decision.active) {
-        state.off = checks.some((c) => c.pass) ? 'passing strategy was not registered at document start' : 'no strategy passed'
+        state.off = hasOther ? 'passing strategy was not registered at document start' : 'no strategy passed'
         state.offReason = !healthy && usesIpc(state) ? 'requests' : state.broken.size > 0 ? 'error' : 'app changed'
       }
       cachedModules[id] = { ...(cachedModules[id] ?? {}), ...cacheResults(checks) }
-      if (decision.reload && decision.isTransient) without[id] = state.offReason
-      else if (decision.reload || (!decision.active && checks.some((c) => c.pass))) wantReload.push(id)
+      if (hasOther && !decision.isTransient) without[id] = 'tried again'
+      else if (decision.reload) without[id] = state.offReason
     }
     step('anchorCheck', true)
-    cache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, reloaded: [...new Set([...(cache?.reloaded ?? []), ...wantReload])], text, modules: cachedModules }
+    cache = { appVersion: facts.appVersion, bundleVersion: BUNDLE_VERSION, text, modules: cachedModules }
     store.set(KEY.anchors, JSON.stringify(cache))
-    return { again: wantReload, without }
+    return without
   }
 
   const makeReady = (live: ModuleState[]) => {
@@ -772,13 +783,14 @@ function run(win: Window, rawFacts: unknown): void {
   const checkAll = async () => {
     await delay(win, 0)
     lookAtUser()
-    const reloaded = cache?.reloaded ?? []
-    const { again, without } = await checkAnchors([...plans.keys()])
-    if (Object.keys(without).length > 0 || again.some((id) => !reloaded.includes(id))) {
-      const isSafe = ipcHealthy() && !isOpening()
-      step('reload', isSafe, `registrations without a passing strategy: ${[...again, ...Object.keys(without)].join(', ')}`)
+    const without = await checkAnchors([...plans.keys()])
+    const ids = Object.keys(without)
+    if (ids.some((id) => !(id in leftOut))) {
+      await waitUntil(win, () => !ipcHealthy() || opening.given() !== 'unknown', OPENING_WAIT_MS)
+      const isSafe = ipcHealthy() && opening.given() === 'nothing'
+      step('reload', isSafe, `registrations without a passing strategy: ${ids.join(', ')}`)
       if (isSafe && startWithout(without)) return
-    } else for (const id of again) report(`${id}: reload skipped, already reloaded once for this app version`)
+    } else for (const id of ids) report(`${id}: reload skipped, already reloaded once`)
 
     makeReady([...plans.keys()])
     unwrapIfUnused()

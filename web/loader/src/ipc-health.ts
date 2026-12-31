@@ -13,9 +13,10 @@ export function installWarnWatch(stats: LoaderStats): IpcHealth | null {
   const realWarn = con && con.warn
   if (typeof realWarn !== 'function') return null
   const listeners: Array<() => void> = []
+  let isOff = false
   const wrapped = function (this: unknown, first?: unknown) {
     try {
-      if (typeof first === 'string' && first.indexOf(FALLBACK_WARNING) === 0 && !stats.fallbackWarningSeen) {
+      if (!isOff && typeof first === 'string' && first.indexOf(FALLBACK_WARNING) === 0 && !stats.fallbackWarningSeen) {
         stats.fallbackWarningSeen = true
         for (const fn of listeners) {
           try {
@@ -36,6 +37,7 @@ export function installWarnWatch(stats: LoaderStats): IpcHealth | null {
       listeners.push(fn)
     },
     uninstall() {
+      isOff = true
       if (con.warn === wrapped) con.warn = realWarn
     },
   }

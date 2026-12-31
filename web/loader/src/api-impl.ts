@@ -107,6 +107,7 @@ function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown,
   const descriptor = Object.getOwnPropertyDescriptor(target, name)
   if (descriptor && !descriptor.configurable) throw new Error(`window.${name} is not configurable`)
   let real: unknown = descriptor && 'value' in descriptor ? descriptor.value : descriptor?.get ? descriptor.get.call(win) : undefined
+  const first = real
   let active = true
   let lastReal: unknown = undefined
   let lastWrapped: unknown = undefined
@@ -132,7 +133,9 @@ function wrapGlobal(win: Window, name: string, wrap: (real: unknown) => unknown,
   })
   return () => {
     active = false
-    Object.defineProperty(target, name, { value: real, writable: true, configurable: true, enumerable: true })
+    if (real !== first) Object.defineProperty(target, name, { value: real, writable: true, configurable: true, enumerable: true })
+    else if (descriptor) Object.defineProperty(target, name, descriptor)
+    else delete target[name]
   }
 }
 

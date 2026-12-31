@@ -29,7 +29,6 @@ export interface StrategyResult {
 export interface AnchorCache {
   appVersion: string
   bundleVersion: string
-  reloaded: string[]
   text: Record<string, boolean>
   modules: Record<string, Record<string, StrategyResult>>
 }
@@ -145,8 +144,7 @@ function parseAnchorCache(raw: string | null): AnchorCache | null {
       }
       modules[id] = out
     }
-    const reloaded = Array.isArray(value.reloaded) ? value.reloaded.filter((id): id is string => typeof id === 'string') : []
-    return { appVersion: value.appVersion, bundleVersion: value.bundleVersion, reloaded, text, modules }
+    return { appVersion: value.appVersion, bundleVersion: value.bundleVersion, text, modules }
   } catch {
     return null
   }

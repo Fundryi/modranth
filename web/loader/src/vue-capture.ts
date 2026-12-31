@@ -57,6 +57,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
   let mounted = false
   let isI18nArmed = false
   let stopLooking = () => {}
+  let unwrapMount = () => {}
 
   const fail = (where: string, e: unknown) => errors.push(where + ': ' + message(e))
 
@@ -142,7 +143,7 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
     const provides = vueApp._context.provides
     for (const registration of registrations) armSetter(provides, registration.symbol)
     const realMount = vueApp.mount
-    vueApp.mount = function (this: unknown) {
+    const wrapped = vueApp.mount = function (this: unknown) {
       const result = realMount.apply(this, arguments as unknown as unknown[])
       try {
         afterMount('app.mount')
@@ -151,12 +152,16 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
       }
       return result
     }
+    unwrapMount = () => {
+      if (vueApp.mount === wrapped) vueApp.mount = realMount
+    }
     step('mountWrap', true)
   }
 
   const isArmed = (holder: object, key: PropertyKey) => !!Object.getOwnPropertyDescriptor(holder, key)?.set
   const letGo = () => {
     stopLooking()
+    unwrapMount()
     if (isI18nArmed && isArmed(Object.prototype, I18N_KEY)) delete (Object.prototype as Record<string, unknown>)[I18N_KEY]
     const provides = captured?._context.provides
     if (provides) for (const { symbol } of registrations) if (isArmed(provides, symbol)) delete provides[symbol]
