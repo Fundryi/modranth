@@ -149,6 +149,8 @@ export interface IpcCall {
 
 export type IpcAnswer = { value: unknown } | undefined
 
+export type LaterAnswer = (() => unknown) | null
+
 export interface DataMark {
   element: Element
   value: string
@@ -162,7 +164,7 @@ export interface StartApi {
   value(option: string): string
   remembered(name: string): boolean
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer): void
-  answerLater(command: string, answer: (call: IpcCall) => Promise<unknown> | undefined): void
+  answerLater(command: string, answer: (call: IpcCall) => Promise<LaterAnswer> | undefined): void
   answerHttp(url: string, body: unknown): void
   replaceMediaQuery(query: string, replacement: string): void
   onProvide(key: string, fn: (value: Record<string, unknown>) => void): void

@@ -1,8 +1,8 @@
-import type { IpcAnswer, IpcCall, LoaderStats } from './api.ts'
+import type { IpcAnswer, IpcCall, LaterAnswer, LoaderStats } from './api.ts'
 import { message } from './message.ts'
 
 type IpcHandler = { answer: (call: IpcCall) => IpcAnswer; owner: string }
-type LaterHandler = { answer: (call: IpcCall) => Promise<unknown> | undefined; owner: string }
+type LaterHandler = { answer: (call: IpcCall) => Promise<LaterAnswer> | undefined; owner: string }
 type HttpHandler = { body: string }
 type Wait = (args: unknown) => Promise<unknown> | null
 
@@ -11,7 +11,7 @@ type Sent = (args: unknown) => ((answer: unknown) => void) | void
 export interface FetchFilter {
   realFetch: typeof fetch
   answerIpc(command: string, answer: (call: IpcCall) => IpcAnswer, owner: string): () => void
-  answerLater(command: string, answer: (call: IpcCall) => Promise<unknown> | undefined, owner: string): () => void
+  answerLater(command: string, answer: (call: IpcCall) => Promise<LaterAnswer> | undefined, owner: string): () => void
   answerHttp(url: string, body: unknown): () => void
   onIpc(fn: (command: string, response: Promise<Response>) => void): void
   holdIpc(command: string, wait: Wait): () => void
@@ -26,6 +26,7 @@ interface Early {
 
 const SHARED = 'plugin:cache|get_'
 const MOST_HELD_MS = 1500
+const OWN_REQUEST_MS = 400
 const IPC_URL = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/([^?#]*)/
 
 function requestUrl(input: unknown): string {
@@ -61,10 +62,23 @@ function syntheticResponse(json: string, tauri: boolean): Response {
   return new Response(json, { status: 200, headers })
 }
 
-function sharedResponse(value: unknown): Response {
-  const response = syntheticResponse('null', true)
-  Object.defineProperty(response, 'json', { value: async () => value })
-  return response
+function sharedResponse(take: () => unknown, ask: () => Promise<Response>): Response {
+  const response = new Response(null, { headers: { 'Content-Type': 'application/json', 'Tauri-Response': 'ok' } })
+  const json = async () => {
+    try {
+      return take()
+    } catch {
+      return (await ask()).json()
+    }
+  }
+  return Object.defineProperties(response, {
+    json: { value: json },
+    text: { value: async () => (await ask()).text() },
+    arrayBuffer: { value: async () => (await ask()).arrayBuffer() },
+    blob: { value: async () => (await ask()).blob() },
+    bytes: { value: async () => (await ask()).bytes() },
+    clone: { value: () => sharedResponse(take, ask) },
+  })
 }
 
 function bump(counts: Record<string, number>, key: string): void {
@@ -152,11 +166,24 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
     return null
   }
 
+  const whicheverIsFirst = (answer: Promise<LaterAnswer>, ask: () => Promise<Response>): Promise<Response> => {
+    let own: Promise<Response> | null = null
+    const askOnce = () => (own ??= ask())
+    let timer = 0
+    const late = new Promise<Response>((resolve) => {
+      timer = win.setTimeout(() => resolve(askOnce()), OWN_REQUEST_MS)
+    })
+    const ours = answer.catch(() => null).then((take) => {
+      win.clearTimeout(timer)
+      return take ? sharedResponse(take, askOnce) : askOnce()
+    })
+    return Promise.race([ours, late])
+  }
   const answerLater = (command: string | null, init: unknown, ask: () => Promise<Response>): Promise<Response> => {
     for (const { answer, owner } of later.get(command ?? '') ?? []) {
       try {
-        const value = answer({ command: command ?? '', args: callArgs(init) })
-        if (value) return value.catch(() => null).then((v) => (v === null ? ask() : sharedResponse(v)))
+        const found = answer({ command: command ?? '', args: callArgs(init) })
+        if (found) return whicheverIsFirst(found, ask)
       } catch (e) {
         report(`${owner}: later answer for ${command} threw (${message(e)})`)
       }

@@ -50,7 +50,7 @@ const content: StrategyHooks = {
       askedAt = performance.now()
       report.asked++
       const [project] = await Promise.all([api.askEarly<Project>(`${CACHE}project`, { id, cacheBehaviour: FRESH }, true), api.askEarly(`${CACHE}project_v3`, { id, cacheBehaviour: FRESH })])
-      titles.set(id, project?.title ?? '')
+      titles.set(id, project?.title ?? titles.get(id) ?? '')
       if (!project || !isLive || asked !== id) return
       const { versions } = project
       await Promise.all([
