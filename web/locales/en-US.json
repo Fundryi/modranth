@@ -298,7 +298,7 @@
   "ai.skins": "An AI wants to change your skin or cape.",
   "ai.skinsText": "It is changed on your Minecraft account. Everyone who plays with you sees it.",
   "ai.skip": "Skip the permission question",
-  "ai.skipText": "An AI then never asks you, not even before it deletes an instance, uses your accounts or changes what runs when you press Play. What is set to Never stays off.",
+  "ai.skipText": "An AI then never asks you, not even before it deletes an instance or uses your accounts. What is set to Never stays off.",
   "ai.switchMinecraft": "An AI wants to switch Minecraft to the account \"{name}\".",
   "ai.switchMinecraftText": "The next game you start uses this account. You can switch back at any time.",
   "ai.switchModrinth": "An AI wants to switch Modrinth to the account \"{name}\".",
