@@ -21,19 +21,26 @@ Fabulously Optimized (https://modrinth.com/modpack/fabulously-optimized)
   Gallery picture: by ThePumpkinPigs
 
 The film demo.mp4 shows the real app with real projects from Modrinth. They
-belong to their authors too. Besides Fabulously Optimized and mods in it, these
-can be seen:
-  AppleSkin by squeek502, Unlicense: https://modrinth.com/mod/appleskin
-  Carry On by Tschipp, LGPL-3.0-only: https://modrinth.com/mod/carry-on
-  Geckolib by Gecko, MIT License: https://modrinth.com/mod/geckolib
-  Concurrent Chunk Management Engine by ishland, LGPL-3.0-only
-    https://modrinth.com/mod/c2me-fabric
-  Cobblemon Official Modpack by Cobbled Studios, MPL-2.0
-    https://modrinth.com/modpack/cobblemon-fabric
-  Sodium Plus by HappyRedstone Modding, MIT License
-    https://modrinth.com/modpack/sodiumplus
-  Vanilla Perfected by demonjoeTV, MIT License
-    https://modrinth.com/modpack/vanilla-perfected
+belong to their authors too. The ad, the instances, the worlds and the mod
+"Angry Goats" in it are invented. Besides the projects named above, these can be
+seen with their icons:
+  3D Skin Layers by tr7zw, AppleSkin by squeek502, Balm, Crafting Tweaks and
+  Waystones by BlayTheNinth, Carry On by Tschipp, Complementary Shaders by
+  EminGT, Concurrent Chunk Management Engine by ishland, Forge Config API Port
+  by Fuzs, Geckolib by Gecko, Jade by Snownee, Mouse Tweaks by YaLTeR, Simple
+  Voice Chat by henkelmax, Storage Drawers by Texelsaur, Traveler's Backpack by
+  Tiviacz1337, Xaero's Minimap by thexaero
+The pictures of these shaders are seen large:
+  MakeUp - Ultra Fast by KDXavier, LGPL-3.0-or-later
+    https://modrinth.com/shader/makeup-ultra-fast-shaders
+  Mellow by TheCMK, MIT License: https://modrinth.com/shader/mellow
+  Miniature Shader by ukrech, MIT License
+    https://modrinth.com/shader/miniature-shader
+  Noble Shaders by BelmuTM, GPL-3.0-only: https://modrinth.com/shader/noble
+  RenderPearl by Luracasmus, MIT License
+    https://modrinth.com/shader/renderpearl
+  Arc by Null, MIT License: https://modrinth.com/shader/arc-shader
+  VanillAA by vriska, MPL-2.0: https://modrinth.com/shader/vanillaa
 
 Schibsted Grotesk (https://github.com/schibsted/schibsted-grotesk)
   Copyright 2023 The Schibsted-Grotesk Project Authors

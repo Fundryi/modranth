@@ -137,7 +137,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
-  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: a card says why the game crashed and one click fixes it, speed mods are added, a world is backed up and comes back as a new one, a modpack shows everything inside it, and a theme recolors the app">
+  <img src="docs/images/demo.webp" alt="Modranth in use, sped up: the ads in the Modrinth App burst and are gone, themes recolor the app, a card says why the game crashed and one click fixes it, the crash finder names the mod that crashes, shaders are shown as large pictures, an AI adds a missing mod after a yes, and at the end all 52 features with their switches">
 </picture>
 
 <sub>The demo is sped up, waiting times are cut.</sub>
