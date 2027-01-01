@@ -160,7 +160,13 @@
     <p class="big">You need the <a href="https://modrinth.com/app">Modrinth App</a> and <a href="/#install">Modranth</a>.</p>
     <ol class="steps">
       <li><b>Switch it on</b><p>In the Modrinth App, open the Modranth page and switch on “Turn on the MCP server”.</p></li>
-      <li><b>Copy the text</b><p>Click “Copy text for your AI” and paste it into your AI program. If it cannot set itself up, pick your program below.</p></li>
+      <li><b>Copy the text</b><p>Click “Copy text for your AI” and paste it into your AI program. If it cannot set itself up, pick your program below.</p>
+        <div class="m-may m-on" role="img" aria-label="The part MCP server on the Modranth page. Its switch is on, and below it says: Claude Code is connected.">
+          <div class="may-head">MCP server</div>
+          <div class="may-row"><span><b>Turn on the MCP server</b><small>Your AI can fix crashes, set up instances and change mods and settings.</small></span><span class="m-tog"></span></div>
+          <div class="m-state"><i></i><span><b>Claude Code</b> is connected</span></div>
+        </div>
+        <p><em>You see:</em> a green dot with the name of your AI, as soon as it is connected.</p></li>
       <li><b>Ask</b><p>Leave the app open. To start the game, you have to be signed in to Minecraft in the app.</p></li>
     </ol>
     <div class="faq m-own">
@@ -240,11 +246,11 @@
     <ul class="m-points">
       <li><b>Off until you switch it on</b>Only you can do that, in the app.</li>
       <li><b>The app asks first</b>Your yes counts for one instance, or for all new ones, until you close the app. Or <a href="#permissions">choose for each thing</a>: always allow, ask or never.</li>
-      <li><b>You can go back</b>“Put back” brings back the mods, scripts and settings the AI changed, all of them or only the last change. What you changed later stays. A deleted instance is gone for good.</li>
-      <li id="leaves"><b>What leaves your computer</b>Modranth uploads none of your files. Modrinth sees what the AI searches for and which mods it checks. But most AI programs send what they read to the company behind them: names of your accounts, instances, mods, worlds, servers, collections and skins, the projects you follow, and parts of logs, scripts and settings files. Modranth hides the logins and passwords it recognizes.</li>
+      <li><b>You can go back</b>“Put back” brings back the mods, scripts and settings the AI changed, all of them or only the last change. What you changed later stays.</li>
+      <li id="leaves"><b>What it can see</b>An AI can read your logs, your settings files and the names of your worlds, servers and accounts, but not the password or login key of an account. <a href="https://github.com/Fundryi/modranth/blob/main/.github/SECURITY.md">Every detail</a></li>
     </ul>
     <h3 id="permissions">What an AI may do</h3>
-    <p class="m-also">Choose for each of 25 things, for all your instances. At first they ask. Only unpacking zip files and making folders is off.</p>
+    <p class="m-also">Choose for each of 25 things, for all your instances. At first they ask, the risky ones every time. Only unpacking zip files and making folders is off.</p>
     <p class="sr">In the app, each thing has three choices: Always allow, Ask and Never.</p>
     <div class="m-may" aria-hidden="true">
       <div class="may-head">Everyday things</div>
@@ -254,33 +260,10 @@
         <div class="may-row"><span><b>Delete an instance</b><small>Its worlds, backups and mods are gone for good.</small></span><span class="may-seg"><i>Always allow</i><i>Ask</i><i class="never">Never</i></span></div>
         <div class="may-row"><span><b>Close a game you started</b><small>You leave your world or server in the middle of playing.</small></span><span class="may-seg"><i>Always allow</i><i class="ask">Ask</i><i>Never</i></span></div>
     </div>
-    <h3 id="every-time">The risky things</h3>
-    <p class="m-also">The app asks every time before an AI does one of these, unless you always allow it.</p>
-    <ul class="m-cant m-every">
-      <li>Delete an instance</li>
-      <li>Close a game you started</li>
-      <li>Open the sign-in window</li>
-      <li>Switch or sign out an account</li>
-      <li>Change the Java path or start arguments</li>
-      <li>Set a start command or environment variable</li>
-      <li>Lower the protection around the game</li>
-      <li>Add a file from your computer</li>
-      <li>Export files with passwords in them</li>
-      <li>Unpack zip files or make folders (off at first)</li>
-      <li>Change your Modrinth collections or follows</li>
-      <li>Change your skin or cape</li>
-    </ul>
-    <h3 id="risks">Before you stop the questions</h3>
-    <p class="m-also">“Always allow” ends the question for one thing. “Skip the permission question” ends it for everything, the risky things too. Only what is on Never stays off. An AI can then do these without asking you:</p>
-    <ul class="m-points">
-      <li><b>Delete an instance</b>With all its worlds and backups. Nothing brings them back.</li>
-      <li><b>Use your accounts</b>Switch them, sign them out, and change your skin and your collections. Others can see that. It never gets a password or login key.</li>
-      <li><b>Set a start command</b>That is a program that runs with every start and can do anything on your computer that you can.</li>
-    </ul>
     <h3 id="cant">What it can’t do</h3>
     <ul class="m-cant">
       <li>Bring back a deleted instance</li>
-      <li>See a password or login key</li>
+      <li>See the password or login key of an account</li>
       <li>Sign in for you</li>
       <li>Change instances in other launchers</li>
       <li>Change its own permissions</li>
@@ -296,7 +279,7 @@
     <h2>Questions</h2>
     <details><summary>Is this the official Modrinth MCP server?</summary><p>No. Modranth is not made by Modrinth, and we don’t know of an MCP server that is.</p></details>
     <details><summary>Does it cost anything?</summary><p>Modranth is free. Your AI program may need an account or a plan of its own.</p></details>
-    <details><summary>How often is it right?</summary><p>Often, not always. Back up a world you care about before an AI changes its mods. Mods and scripts are code that runs on your computer, so ask what it adds. Before it updates a modpack, the app copies the instance, so the settings files you changed are not lost.</p></details>
+    <details><summary>How often is it right?</summary><p>Often, not always. It can back up your world first if you ask it to, and “Put back” brings back the mods and settings it changed. Before it updates a modpack, the app copies the instance, so the settings files you changed are not lost.</p></details>
     <details><summary>Can it bring my instances over from another launcher?</summary><p>Yes, from CurseForge, Prism Launcher, MultiMC, ATLauncher and GDLauncher. It copies them, the old ones stay. The Java and memory settings do not come along. It can also save an instance as an <code>.mrpack</code> file, which Prism Launcher, MultiMC and ATLauncher open.</p></details>
     <details><summary>Can it change a single mod of a modpack?</summary><p>Yes, but it has to take the instance out of the modpack first. All mods stay, but there are no more updates of the modpack. “Put back” links it again.</p></details>
     <details id="start-commands"><summary>What is a start command, and do I need one?</summary>
@@ -306,8 +289,8 @@
         <li><span>Use the strong graphics card of my laptop for Minecraft.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
         <li><span>Copy my worlds to my other disk before every start.</span><button type="button" class="m-pick" aria-live="polite">Copy</button></li>
       </ul>
-      <p>The first two are for Linux. Each time an AI wants to set one, the app shows you the exact command and asks you, unless you always allow it. After that it runs at every start. “Put back” removes it, but does not undo what it did.</p></details>
-    <details><summary>Can it unpack a zip file?</summary><p>Only when you allow it. It is off at first, because a zip can overwrite many files at once and bring programs with it. You find it in the app under “What an AI may do”, “Risky things”. Modranth looks through the zip first and keeps the files it replaces, so “Put back” brings them back.</p></details>
+      <p>The first two are for Linux. The app shows you the exact command and asks you, unless you always allow it. “Put back” removes it again.</p></details>
+    <details><summary>Can it unpack a zip file?</summary><p>Yes, when you allow it. It is off at first. You find it in the app under “What an AI may do”, “Risky things”. Modranth looks through the zip first and keeps the files it replaces, so “Put back” brings them back.</p></details>
     <details><summary>Can I use it with the ChatGPT website?</summary><p>No. The AI program has to run on your computer, such as Codex or Claude Desktop.</p></details>
     <details><summary>Do I need a mod for it?</summary><p>No. Nothing is added to your modpack.</p></details>
     <details><summary>Does it run in the background?</summary><p>No. Your AI program starts it, and it ends with that program.</p></details>

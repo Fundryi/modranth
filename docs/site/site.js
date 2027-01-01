@@ -20,10 +20,11 @@
   const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once', 'quick-search']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
-  const startSays = {
-    default: 'Default: no ads, offers, surveys or news. Most extras are on.',
-    ads: document.documentElement.classList.contains('linux') ? 'Default, with ads: the same for now. The app has no paid ads on Linux.' : 'Default, with ads: the same, but the ads stay. They pay mod authors too.',
-    off: 'Everything off: the app stays as it is. You switch on what you want.',
+  const startNames = { default: 'Default', ads: 'Default, with ads', off: 'Everything off' }
+  const startText = {
+    default: 'No ads, offers, surveys or news. Most extras are on.',
+    ads: document.documentElement.classList.contains('linux') ? 'The same for now. The app has no paid ads on Linux.' : 'The same, but the ads stay. They pay mod authors too.',
+    off: 'The app stays as it is. You switch on what you want.',
   }
   const says = {
     ads: ['The ad is gone, and the sidebar uses the space.', 'The ad is back.'],
@@ -143,6 +144,15 @@
   const updateKey = document.getElementById('update-key')
   const fixKey = document.getElementById('fix-key')
   const nextKey = document.getElementById('next-key')
+  const presets = document.querySelector('.starts')
+  const question = document.querySelector('.start-ask')
+  const presetOf = (name) => presets.querySelector(`[data-start=${name}]`)
+  const keys = [...switches.map((b) => b.dataset.key), ...quiet]
+  const different = (name) => {
+    const { features, theme } = app.state()
+    return keys.filter((key) => features.includes(key) !== starts[name].includes(key)).length + (name === 'off' && theme !== 'app' ? 1 : 0)
+  }
+  let asked = null
   const keyOf = (key) => switches.find((b) => b.dataset.key === key)
   let step = null
   const offer = () => {
@@ -197,7 +207,20 @@
   const show = () => {
     const { features, theme } = app.state()
     for (const b of switches) b.setAttribute('aria-checked', features.includes(b.dataset.key))
-    for (const b of all('.rail [data-start]')) b.setAttribute('aria-pressed', (b.dataset.start !== 'off' || theme === 'app') && [...switches.map((s) => s.dataset.key), ...quiet].every((key) => features.includes(key) === starts[b.dataset.start].includes(key)))
+    const [[nearest, count]] = Object.keys(starts).map((name) => [name, different(name)]).sort((a, b) => a[1] - b[1])
+    for (const name in starts) presetOf(name).setAttribute('aria-pressed', count === 0 && name === nearest)
+    presets.classList.toggle('own', count > 0)
+    const own = document.createElement('b')
+    own.textContent = 'Custom'
+    document.getElementById('start-text').replaceChildren(...(count ? [own, ` Your own setup. ${count === 1 ? '1 switch is' : `${count} switches are`} different from “${startNames[nearest]}”.`] : [startText[nearest]]))
+    if (count === 0) asked = null
+    question.hidden = asked === null
+    if (asked) {
+      const changes = different(asked)
+      question.querySelector('b').textContent = `Replace your own setup with “${startNames[asked]}”?`
+      question.querySelector('p').textContent = changes === 1 ? '1 switch changes.' : `${changes} switches change.`
+      question.querySelector('.use').textContent = `Use “${startNames[asked]}”`
+    }
     for (const b of tiles) {
       const on = b.dataset.theme === theme
       b.setAttribute('aria-checked', on)
@@ -208,7 +231,16 @@
     world.snow(features.includes('snow'))
   }
   const start = (name) => {
-    for (const key of [...switches.map((s) => s.dataset.key), ...quiet]) app.set(key, starts[name].includes(key), true)
+    const count = different(name)
+    asked = null
+    if (name === 'off') app.theme('app')
+    for (const key of keys) app.set(key, starts[name].includes(key), true)
+    show()
+    say(count === 0 ? startText[name] : `“${startNames[name]}” changed ${count === 1 ? '1 switch' : `${count} switches`}.`)
+  }
+  const askFor = (name) => {
+    asked = name
+    show()
   }
   const flip = (key, on) => {
     keyOf(key).after(nextKey)
@@ -236,15 +268,25 @@
   }
   for (const b of all('[data-start]')) b.addEventListener('click', () => {
     touched = true
-    if (b.dataset.start === 'off') app.theme('app')
-    start(b.dataset.start)
-    show()
-    say(startSays[b.dataset.start])
-    if (b.closest('.rail')) return
-    document.querySelector(`.rail [data-start=${b.dataset.start}]`).focus({ preventScroll: true })
+    const name = b.dataset.start
+    if (b.closest('.rail')) {
+      if (!presets.classList.contains('own')) return start(name)
+      askFor(name)
+      return question.querySelector('.keep').focus({ preventScroll: true })
+    }
+    start(name)
+    presetOf(name).focus({ preventScroll: true })
     const behavior = still.matches ? 'auto' : 'smooth'
     if (panel.getBoundingClientRect().bottom + scrollY <= innerHeight) scrollTo({ top: 0, behavior })
     else panel.scrollIntoView({ block: panel.offsetHeight > innerHeight - 48 ? 'start' : 'center', behavior })
+  })
+  question.addEventListener('click', ({ target }) => {
+    const name = asked
+    if (target.matches('.use')) start(name)
+    else if (target.matches('.keep')) askFor(null)
+    else return
+    touched = true
+    presetOf(name).focus({ preventScroll: true })
   })
   tiles.forEach((b, n) => {
     const name = themes[b.dataset.theme]
@@ -786,7 +828,7 @@
       rest = done
       setTimeout(done, ms)
     })
-    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .kinds button, #graph, .key-only') && halt()
+    const chosen = (e) => e.target.closest('.sw, .themes button, [data-start], .start-ask button, .kinds button, #graph, .key-only') && halt()
     addEventListener('click', chosen)
     const left = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) return
@@ -1048,10 +1090,15 @@
       show()
       if (status.textContent === tells['quick-search']) say(says['quick-search'][1])
     } else if (await turn('quick-search', 450, false)) {
-      await hit(document.querySelector('.rail [data-start=default]'))
+      await hit(presetOf('default'))
+      if (!over) {
+        askFor('default')
+        await wait(700 + more)
+        await hit(question.querySelector('.use'))
+        if (over && !touched) askFor(null)
+      }
       if (!over) {
         start('default')
-        show()
         say('Default has all of this on, and more. Your turn.')
         await wait(700)
       }

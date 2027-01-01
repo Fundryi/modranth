@@ -112,11 +112,22 @@ html:not(.js) .console{display:block}
 @keyframes swap{from{opacity:.75;transform:translateY(3px)}}
 .key-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .key-only:focus-visible{grid-area:2/2;inset:1px;width:auto;height:auto;clip-path:none;border-radius:15px;outline-offset:-9px;background:var(--panel);color:var(--text);font-size:13px;font-weight:600;text-align:center}
-.starts{display:flex;padding:3px;border-radius:10px;background:var(--bg);font-size:13px;line-height:18px}
-.starts button{flex:1 1 auto;padding:6px 6px;border-radius:7px;text-align:center;color:var(--muted);white-space:nowrap;transition:background .16s,color .16s}
-@media (hover:hover){.starts button:hover{color:var(--text)}}
-.starts button:active{transform:scale(.97)}
-.starts button[aria-pressed=true]{background:var(--panel-2);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.starts{position:relative;display:flex;flex-wrap:wrap;padding:3px;border-radius:10px;background:var(--bg);font-size:13px;line-height:18px}
+.starts>button{flex:1 1 auto;padding:6px 6px;border-radius:7px;text-align:center;color:var(--muted);white-space:nowrap;transition:background .16s,color .16s}
+@media (hover:hover){.starts>button:hover{color:var(--text)}}
+.starts>button:active{transform:scale(.97)}
+.starts>button[aria-pressed=true]{background:var(--panel-2);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+#start-text{flex:0 0 100%;min-height:43px;margin-top:3px;padding:5px 8px;border-radius:7px;font-size:12px;line-height:16px;color:var(--muted);text-wrap:pretty}
+#start-text b{font-weight:600;font-size:13px;color:var(--text)}
+.own #start-text{background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.start-ask{position:absolute;z-index:2;inset:calc(100% + 6px) 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel-2);box-shadow:0 12px 28px -8px rgba(0,0,0,.5);font-size:13px;line-height:18px;animation:swap .2s var(--ease)}
+.start-ask[hidden]{display:none}
+.start-ask :is(b,p){flex:0 0 100%}
+.start-ask b{font-weight:600;text-wrap:balance}
+.start-ask p{margin-top:-6px;color:var(--muted)}
+.start-ask button{flex:1 1 auto;padding:8px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line-2);font-weight:600;text-align:center;white-space:nowrap}
+.start-ask .use{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+@media (hover:hover){.start-ask .keep:hover{background:var(--panel)}.start-ask .use:hover{filter:brightness(1.07)}}
 .switches,.group{display:contents}
 @media (min-width:1200px){
   .rail{contain:size;padding-bottom:0}
@@ -419,7 +430,11 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .stage{border-radius:8px}
   .stage .mapp .window{border-radius:calc(8px/var(--scale))}
   .starts{grid-column:1/-1;font-size:14px}
-  .starts button{padding:11px 6px}
+  .starts>button{padding:11px 6px}
+  #start-text{min-height:46px;font-size:13px;line-height:18px}
+  #start-text b{font-size:14px}
+  .start-ask{font-size:14px;line-height:20px}
+  .start-ask button{min-height:44px}
   .group{display:flex;flex-direction:column}
   .label{font-size:13px}
   .sw{flex:none;min-height:44px;font-size:16px}
@@ -454,7 +469,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .top nav .gh{height:auto;min-height:44px;padding-block:0}
   #get li:first-child :is(a,button){height:auto;min-height:52px;padding:14px 12px;line-height:24px}
   #get li:nth-child(n+2) a{padding-block:13px}
-  .starts button{min-height:44px;white-space:normal}
+  .starts>button{min-height:44px;white-space:normal}
   .which button{padding-block:12px}
   .foot ul a,.foot .by a{display:inline-block;padding-block:12px}
   .fine,.draw small,.draw .n{font-size:13px}
@@ -480,11 +495,12 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .rail[data-tab=ads] .group[data-tab=ads],.rail[data-tab=look] .group[data-tab=look],.rail[data-tab=mods] .group[data-tab=mods],.rail[data-tab=instances] .group[data-tab=instances],.rail[data-tab=game] .group[data-tab=game],.rail[data-tab=more] .group[data-tab=more]{display:flex}
   .themes{grid-template-columns:repeat(3,1fr);padding-top:8px}
   .starts{order:1;margin-top:auto}
+  .start-ask{inset:auto 0 calc(100% + 6px)}
 }
 @media (min-width:700px) and (max-width:1199px) and (orientation:landscape){
   .console{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto;gap:0 26px;align-items:start}
   .stick{grid-column:1;width:min(100%,max(380px,calc((100svh - 84px)*1.6)));margin:0 0 0 auto}
-  .rail{grid-column:2;grid-row:1;margin:0;min-height:401px}
+  .rail{grid-column:2;grid-row:1;margin:0;min-height:446px}
   .kinds{font-size:13.5px}
   .kinds button{min-width:0}
   .themes button{height:46px}
@@ -500,7 +516,7 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .intro{gap:18px;padding:18px 0 20px}
   .lead{font-size:16px}
   .get{max-width:none}
-  .rail{min-height:401px}
+  .rail{min-height:446px}
   .status{min-height:62px}
   .sw{min-height:48px}
   .group:not([data-tab=ads],[data-tab=look]) .sw{min-height:44px}
