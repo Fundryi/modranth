@@ -9,7 +9,7 @@ import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { createHost, el, type Host } from './dom.ts'
 import { createFeature } from './feature.ts'
 import { createList, OVERVIEW, SERVER } from './list.ts'
-import { createOverview, isStopped, type StartsOn, type Updates } from './overview.ts'
+import { createOverview, setupOf, isStopped, type StartsOn, type Updates } from './overview.ts'
 import { PAGE_CSS } from './page-css.ts'
 import type { PanelActions } from './panel.ts'
 import { button, glyph, pageStrings, setText, type OpenLink, type View } from './parts.ts'
@@ -102,7 +102,7 @@ function drawPage(win: Window, spec: PageSpec, host: Host, { shownAs, picked, ta
     part?.querySelector<HTMLElement>('.sw')?.focus({ preventScroll: true })
   }
   const server = spec.ai ? { id: SERVER, title: aiStrings.title, text: aiStrings.find, words: () => [aiStrings.title, aiStrings.find, aiStrings.words].join(' '), open: goServer } : null
-  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, found: aiStrings.title, open: (id) => (id === SERVER ? goServer() : go(id, list.element)), toggle, search: () => search() })
+  const list = createList(doc, { modules: ordered, features: spec.features, groups: spec.groups, found: aiStrings.title, setup: (model) => setupOf(model, spec.startsOn), open: (id) => (id === SERVER ? goServer() : go(id, list.element)), toggle, search: () => search() })
   const results = createResults(doc, { modules: ordered, features: spec.features, more: server, open: (id) => go(id), toggle, clear: clearSearch })
   const views = new Map<string, View>()
   const viewOf = (id: string): View => {

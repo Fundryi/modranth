@@ -150,7 +150,7 @@
   const keys = [...switches.map((b) => b.dataset.key), ...quiet]
   const different = (name) => {
     const { features, theme } = app.state()
-    return keys.filter((key) => features.includes(key) !== starts[name].includes(key)).length + (name === 'off' && theme !== 'app' ? 1 : 0)
+    return keys.filter((key) => features.includes(key) !== starts[name].includes(key)).length + (theme !== 'app' ? 1 : 0)
   }
   let asked = null
   const keyOf = (key) => switches.find((b) => b.dataset.key === key)
@@ -212,13 +212,13 @@
     presets.classList.toggle('own', count > 0)
     const own = document.createElement('b')
     own.textContent = 'Custom'
-    document.getElementById('start-text').replaceChildren(...(count ? [own, ` Your own setup. ${count === 1 ? '1 switch is' : `${count} switches are`} different from “${startNames[nearest]}”.`] : [startText[nearest]]))
+    document.getElementById('start-text').replaceChildren(...(count ? [own, ` Your own setup. ${count === 1 ? '1 feature is' : `${count} features are`} different from “${startNames[nearest]}”.`] : [startText[nearest]]))
     if (count === 0) asked = null
     question.hidden = asked === null
     if (asked) {
       const changes = different(asked)
       question.querySelector('b').textContent = `Replace your own setup with “${startNames[asked]}”?`
-      question.querySelector('p').textContent = changes === 1 ? '1 switch changes.' : `${changes} switches change.`
+      question.querySelector('p').textContent = changes === 1 ? '1 feature changes.' : `${changes} features change.`
       question.querySelector('.use').textContent = `Use “${startNames[asked]}”`
     }
     for (const b of tiles) {
@@ -233,10 +233,10 @@
   const start = (name) => {
     const count = different(name)
     asked = null
-    if (name === 'off') app.theme('app')
+    app.theme('app')
     for (const key of keys) app.set(key, starts[name].includes(key), true)
     show()
-    say(count === 0 ? startText[name] : `“${startNames[name]}” changed ${count === 1 ? '1 switch' : `${count} switches`}.`)
+    say(count === 0 ? startText[name] : `“${startNames[name]}” changed ${count === 1 ? '1 feature' : `${count} features`}.`)
   }
   const askFor = (name) => {
     asked = name

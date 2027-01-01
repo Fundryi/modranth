@@ -15,6 +15,7 @@ interface ListSpec {
   features: Record<string, FeatureInfo>
   groups: FeatureGroup[]
   found: string
+  setup(model: PanelModel): { name: string; isOwn: boolean }
   open(id: string): void
   toggle(id: string, on: boolean): void
   search(): void
@@ -36,7 +37,7 @@ export function createList(doc: Document, spec: ListSpec): List {
     names.set(id, name)
     return el(doc, 'li', { class: 'item' }, [name, ...more])
   }
-  const single = (id: string, title: string, kind: string) => el(doc, 'ul', { class: kind }, [row(id, title)])
+  const single = (id: string, title: string, kind: string, more: Node[] = []) => el(doc, 'ul', { class: kind }, [row(id, title, more)])
 
   const features = spec.modules.map((module) => {
     const toggle = switchButton(doc, module.title, (on) => spec.toggle(module.id, on), true)
@@ -67,7 +68,8 @@ export function createList(doc: Document, spec: ListSpec): List {
       input.focus()
     },
   }, [glyph(doc, 'clear')])
-  const overview = single(OVERVIEW, pageStrings.overview, 'single')
+  const setup = el(doc, 'span', { class: 'setup' })
+  const overview = single(OVERVIEW, pageStrings.overview, 'single', [setup])
   const server = single(SERVER, spec.found, 'single')
   server.hidden = true
   const scroll = el(doc, 'div', { class: 'scroll' }, [overview, server, ...groups.map((g) => g.element)])
@@ -95,6 +97,9 @@ export function createList(doc: Document, spec: ListSpec): List {
     element: el(doc, 'nav', { class: 'index', attrs: { 'aria-label': pageStrings.features } }, [el(doc, 'label', { class: 'field' }, [glyph(doc, 'search'), input, clear]), scroll]),
     input,
     update(model) {
+      const { name, isOwn } = spec.setup(model)
+      setText(setup, name)
+      setup.classList.toggle('own', isOwn)
       for (const { id, toggle, warn, instead } of features) {
         const module = model.modules.find((m) => m.id === id)
         if (!module) continue
