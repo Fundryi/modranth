@@ -121,6 +121,9 @@
   border-radius: 0.625rem;
   background: var(--surface-4);
 }
+.modranth-quick-search-option[data-key^='creator:'] .modranth-quick-search-icon {
+  border-radius: 50%;
+}
 @keyframes modranth-quick-search-in {
   from {
     opacity: var(--modranth-quick-search-from, 0);

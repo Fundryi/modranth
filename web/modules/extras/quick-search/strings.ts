@@ -2,7 +2,7 @@ import { defineTexts } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('quick-search', {
   title: 'Quick search',
-  placeholder: 'Search projects, instances and settings...',
+  placeholder: 'Search projects, creators, instances and settings...',
   types: 'Project type',
   allTypes: 'All',
   results: 'Search results',
@@ -17,6 +17,8 @@ export const strings = defineTexts('quick-search', {
   searchTextIn: 'Search for "{text}" in {type, select, modpack {Modpacks} mod {Mods} resourcepack {Resource Packs} datapack {Data Packs} shader {Shaders} other {Servers}}',
   openMods: 'Open the Mods page',
   instance: 'Your instance, {loader} {version}',
+  creatorOf: 'Creator of {project}',
+  creatorOfMore: 'Creator of {project} and {count, plural, one {# more project} other {# more projects}}',
   settingsPage: 'Settings page',
   fromLink: 'From your link',
   fromLinkAs: '{type}, from your link',

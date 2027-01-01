@@ -11,6 +11,7 @@ Released: 2027-01-01
 - **Updates you can see.** The app tells you about a new version, shows what changed and updates with one click.
 - **Check for updates.** A button on the Modranth page.
 - **See which AI is connected.** The MCP server shows its name with a green dot, and how to connect one in a few words.
+- **Find mod creators.** Type a name in Quick search (`Ctrl+K`) and open that person's page.
 
 ### Better
 

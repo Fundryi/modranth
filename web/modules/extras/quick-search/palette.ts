@@ -4,6 +4,8 @@ import { RequestError } from '../../../loader/src/public-api.ts'
 import { language } from '../../../loader/src/texts.ts'
 import { onCdn } from '../../shared/cdn.ts'
 import { openBrowse } from './browse.ts'
+import type { Creator, User, Works } from './creators.ts'
+import { creatorsFrom, mayNameCreator, startsWith, usersPath, worksPath } from './creators.ts'
 import type { Link, Place, RemoteLink } from './here.ts'
 import { placeOf, placesHere, placeSoon, readLink } from './here.ts'
 import type { IconName } from './icons.ts'
@@ -34,7 +36,7 @@ interface Row {
   run(): void
   remove?: () => void
   removeLabel?: string
-  isProject?: boolean
+  isFromModrinth?: boolean
 }
 
 interface PaletteContext {
@@ -63,8 +65,8 @@ function iconButton(label: string, classes: string, onClick: () => void): HTMLBu
 
 const framed = (drawn: SVGSVGElement) => el('span', 'modranth-quick-search-icon flex size-10 shrink-0 items-center justify-center text-secondary', {}, [drawn])
 
-function pictureOf(url: string | null | undefined): HTMLElement {
-  const placeholder = () => framed(icon('project', 'size-5'))
+function pictureOf(url: string | null | undefined, name: IconName = 'project'): HTMLElement {
+  const placeholder = () => framed(icon(name, 'size-5'))
   if (!url) return placeholder()
   const image = el('img', 'modranth-quick-search-icon size-10 shrink-0 object-cover', { src: url, alt: '' })
   image.addEventListener('error', () => image.replaceWith(placeholder()))
@@ -80,6 +82,8 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
   let chips: Chip[] = []
   let tags: Tags | null = null
   let hits: Hit[] = []
+  let creators: Creator[] = []
+  let areCreatorsPending = false
   let settled = true
   let failed = false
   let link: Link | null = null
@@ -206,11 +210,22 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
     const downloads = hit.downloads && kind !== 'server' ? [el('span', 'flex shrink-0 items-center gap-2 text-primary', { 'aria-label': strings.downloads({ count: hit.downloads }) }, [icon('download', 'size-5 shrink-0'), el('span', 'font-medium', {}, [compact(hit.downloads)])])] : []
     return {
       key: `project:${hit.project_id}`,
-      isProject: true,
+      isFromModrinth: true,
       content: [pictureOf(onCdn(hit.icon_url) ? hit.icon_url : null), twoLines(hit.title, typeName[kind as keyof typeof typeName] ?? ''), ...downloads],
       run: () => runProject(hit),
     }
   }
+
+  const creatorRow = (creator: Creator): Row => ({
+    key: `creator:${creator.id}`,
+    isFromModrinth: true,
+    content: [pictureOf(onCdn(creator.picture) ? creator.picture : null, 'user'), twoLines(creator.name, creator.made)],
+    run() {
+      remember()
+      close()
+      app.push({ path: `/user/${encodeURIComponent(creator.name)}` })
+    },
+  })
 
   function placeRow(place: Place): Row {
     const picture = place.picture && 'shapes' in place.picture ? framed(icon(place.picture.shapes, 'size-5')) : pictureOf(place.picture?.url)
@@ -274,11 +289,12 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
       run: runBrowse,
     }
     const here = link || type || chips.length || text().length < MIN_LENGTH ? [] : placesHere(app, text())
-    rows = link ? (behind ? [placeRow(behind)] : []) : idle ? recents.map(recentRow) : [...filterRows(), ...here.map(placeRow), ...hits.map(projectRow), searchRow]
+    rows = link ? (behind ? [placeRow(behind)] : []) : idle ? recents.map(recentRow) : [...filterRows(), ...here.map(placeRow), ...hits.map(projectRow), ...creators.map(creatorRow), searchRow]
     if (!moved || !rows.some((r) => r.key === selected)) {
       moved = false
       const first = rows[0]
-      selected = first && !(first.isProject && !settled) ? first.key : null
+      const isEarly = first === searchRow ? areCreatorsPending : first?.isFromModrinth && !settled
+      selected = first && !isEarly ? first.key : null
     }
     recentHead.hidden = !recents.length
     const line = link ? trouble : idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length && !here.length ? strings.noResults : ''
@@ -341,6 +357,25 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
     drawRows()
   }
 
+  async function loadCreators(projects: Promise<void>) {
+    const id = search
+    const wanted = text()
+    let next: Creator[] = []
+    try {
+      const users = await app.publicApi.get<User[]>(usersPath(wanted))
+      if (!alive || id !== search) return
+      const path = worksPath(users)
+      if (path) next = creatorsFrom(wanted, users, await app.publicApi.get<Works>(path))
+    } catch (e) {
+      app.loadFailed('creators', e)
+    }
+    await projects
+    if (!alive || id !== search) return
+    creators = next
+    areCreatorsPending = false
+    drawRows()
+  }
+
   function changed(event?: Event) {
     window.clearTimeout(timer)
     search++
@@ -354,8 +389,14 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
     trouble = link && !behind ? strings.linkNotFound : ''
     settled = !!link || text().length < MIN_LENGTH
     if (settled) hits = []
+    areCreatorsPending = !link && !type && !chips.length && mayNameCreator(text())
+    creators = areCreatorsPending ? creators.filter(({ name }) => startsWith(name, text())) : []
     if (remote) timer = window.setTimeout(() => void follow(remote), (event as InputEvent | undefined)?.inputType === 'insertFromPaste' ? 0 : DEBOUNCE_MS)
-    else if (!settled) timer = window.setTimeout(() => void load(), DEBOUNCE_MS)
+    else if (!settled)
+      timer = window.setTimeout(() => {
+        const projects = load()
+        if (areCreatorsPending) void loadCreators(projects)
+      }, DEBOUNCE_MS)
     clearText.hidden = !input.value
     chipSlot.replaceChildren(
       ...chips.map((chip) =>
