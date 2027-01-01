@@ -113,7 +113,7 @@ The file stays open while the app runs, and only one process can write it. So a 
 
 The button above the settings gear opens a page at `/modranth`, a route that the loader adds to the app's own router (`ui/place.ts`). If that does not work, the same content opens as a layer above the app's page.
 
-`ui/panel.ts` is the contract between loader and page: a model to draw and the actions behind the controls. `ui/page.ts` is the frame, `ui/page-css.ts` all looks. Switches take effect after a reload, options marked `live` at once. A module with `startsLive` also switches on and off at once: on, it goes through steps 4 to 6 above by itself, and if its check fails, it stays off, without a reload; off, everything it set up is undone. The starting points "Default" and "Default, with ads" leave the module `themes` as it is, "Everything off" also sets its theme back to the one of the app.
+`ui/panel.ts` is the contract between loader and page: a model to draw and the actions behind the controls. When the switches fit none of the three starting points, the page shows "Custom", and a click on a starting point asks before it replaces that. `ui/page.ts` is the frame, `ui/page-css.ts` all looks. Switches take effect after a reload, options marked `live` at once. A module with `startsLive` also switches on and off at once: on, it goes through steps 4 to 6 above by itself, and if its check fails, it stays off, without a reload; off, everything it set up is undone. The starting points "Default" and "Default, with ads" leave the module `themes` as it is, "Everything off" also sets its theme back to the one of the app.
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
@@ -157,6 +157,7 @@ Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The buil
 | `id`, `title` | `id` is the folder name; the title is the name on the page |
 | `description` | One sentence for readers of the source |
 | `default` | `on` or `off` |
+| `os` | The systems a feature is for, for example `["windows"]`. On the others it never starts, and the page says "Windows only" instead of showing a switch. Left out, it is for all |
 | `startsLive` | `true` when the module can be switched on and off in the running app: only for modules that need nothing before the page is drawn and that leave no trace when cleaned up |
 | `experimental` | `true` when the feature can still cause trouble. It needs `default` `off`, the page says so, and one bad start of the app turns it off (see [the start guard](#the-start-guard)) |
 | `verifiedOn` | App versions the module was seen working on |
@@ -235,7 +236,7 @@ All functions are in `web/loader/src/api.ts`. For own elements use `island` (one
 
 **Clean-up.** Everything registered through the API is undone when the strategy ends. Whatever a module sets up without it, such as an event listener, it must remove in `onDispose`. Let go of the app's elements when the page changes: one kept element keeps the whole old page in memory.
 
-When the machine lacks something, call `unavailable(reason)`: the page shows it, without a warning. Use `report` for a fault, and `loadFailed` for a failed request; it stays silent when only the network or the server is down.
+When the machine lacks something, call `unavailable(reason)`: the page shows it, without a warning. When the machine does not have the problem the feature solves, call `notNeeded(reason)`: the page says "Not needed" instead of showing a switch. Use `report` for a fault, and `loadFailed` for a failed request; it stays silent when only the network or the server is down.
 
 ### What a module may reach
 

@@ -1,8 +1,7 @@
 import { defineTexts } from '../../../loader/src/texts.ts'
 
 export const strings = defineTexts('quiet-background', {
-  onlyWindows: 'Only the app on Windows writes these files again and again. Here there is nothing to stop.',
-  notNeeded: 'Not needed on this computer: Windows lets the app make real links here, for example in Developer Mode, so it does not write the file again and again.',
-  notShared: 'Not needed at the moment: the app does this only while it shares the command history between your instances, and that is off in its settings.',
+  notNeeded: 'This PC does not have the problem. Windows lets the app use real links here, for example because Developer Mode is on. If that changes, this starts by itself.',
+  notShared: 'The app writes these files only while it shares the command history between your instances, and that is off in its settings. If you switch it on there, this starts by itself.',
   goesOn: 'The app has been working on the files of your instances without a break for a while. If nothing is being installed, this cannot stop it here, for example because an instance is on another drive than the folder of the app.',
 })

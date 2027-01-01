@@ -54,6 +54,7 @@ export interface ModuleManifest {
   default: 'on' | 'off'
   startsLive?: boolean
   experimental?: boolean
+  os?: Os[]
   verifiedOn: string[]
   strategies: StrategyManifest[]
   options?: ModuleOption[]
@@ -207,6 +208,7 @@ export interface ReadyApi extends StartApi {
   report(message: string): void
   loadFailed(what: string, e: unknown): void
   unavailable(reason: string | null): void
+  notNeeded(reason: string | null): void
   island(spec: IslandSpec): Island
   islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island
   route(): AppRoute

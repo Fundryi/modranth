@@ -35,7 +35,12 @@ const strings = defineTexts('overview', {
   startNothing: 'Everything off',
   startNothingText: 'The app stays as it is. You switch on what you want.',
   startChanged: '“{start}” changed {count, plural, one {# switch} other {# switches}}.',
-  ownSetup: 'Your own setup. A starting point sets the switches for you, and you can undo it.',
+  custom: 'Custom',
+  customText: 'Your own setup. {count, plural, one {# switch is} other {# switches are}} different from “{start}”.',
+  replace: 'Replace your own setup with “{start}”?',
+  replaceText: '{count, plural, one {# switch changes} other {# switches change}}.',
+  replaceIt: 'Use “{start}”',
+  keepIt: 'Keep my setup',
   undo: 'Undo',
   theme: 'Theme',
   allThemes: 'All {count, plural, one {# theme} other {# themes}}',
@@ -104,7 +109,19 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
   const sets = (preset: Preset, id: string) => id !== THEMES || preset === 'nothing'
   const themeState = (model: PanelModel) => `${model.modules.find((m) => m.id === THEMES)?.on} ${optionOf(model, 'theme')}`
   const changed = (model: PanelModel) => model.modules.filter((m) => undo?.before.has(m.id) && undo.before.get(m.id) !== m.on)
-  const starts = STARTS.map(({ preset, title, text }) => {
+  const isHere = (m: PanelModule) => m.run.kind !== 'needless'
+  const different = (model: PanelModel, preset: Preset) => model.modules.filter((m) => isHere(m) && sets(preset, m.id) && m.on !== startsOn(preset, m.id)).length
+  const chosen = (model: PanelModel) => STARTS.find((s) => different(model, s.preset) === 0)
+  let asked: (typeof STARTS)[number] | null = null
+  const question = troubleCard(doc)
+  question.element.setAttribute('role', 'group')
+  const ask = (start: typeof asked) => {
+    asked = start
+    refresh()
+    if (start) question.element.querySelector<HTMLElement>('.btn:last-child')?.focus()
+  }
+  const starts = STARTS.map((start) => {
+    const { preset, title, text } = start
     const hasNoAds = preset === 'keep-ads' && os === 'linux'
     const picture = pictures[`start-${hasNoAds ? 'no-ads' : preset}`]
     const drawn = picture ? pictureOf(doc, picture) : null
@@ -112,13 +129,8 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
       class: 'start',
       attrs: { type: 'button', role: 'radio' },
       onClick() {
-        const model = actions.model()
-        const before = undo?.before ?? new Map(model.modules.map((m) => [m.id, m.on]))
-        const themeBefore = undo ? undo.themeBefore : optionOf(model, 'theme')
-        for (const module of model.modules) if (sets(preset, module.id) && module.on !== startsOn(preset, module.id)) actions.setModule(module.id, !module.on)
-        if (preset === 'nothing') actions.setOption(THEMES, 'theme', 'none')
-        undo = { preset, before, themeBefore, themeAfter: themeState(actions.model()) }
-        refresh()
+        if (chosen(actions.model())) use()
+        else ask(start)
       },
     }, [
       ...(drawn ? [el(doc, 'span', { class: 'thumb' }, [drawn])] : []),
@@ -127,10 +139,24 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
         el(doc, 'span', { class: 'small quiet', text: hasNoAds ? strings.startWithAdsOnLinux : strings[text] }),
       ]),
     ])
-    return { preset, title, node }
+    const use = () => {
+      asked = null
+      const model = actions.model()
+      const before = undo?.before ?? new Map(model.modules.map((m) => [m.id, m.on]))
+      const themeBefore = undo ? undo.themeBefore : optionOf(model, 'theme')
+      for (const module of model.modules) if (isHere(module) && sets(preset, module.id) && module.on !== startsOn(preset, module.id)) actions.setModule(module.id, !module.on)
+      if (preset === 'nothing') actions.setOption(THEMES, 'theme', 'none')
+      undo = { preset, before, themeBefore, themeAfter: themeState(actions.model()) }
+      refresh()
+    }
+    return { preset, title, node, use }
   })
-  const startBox = el(doc, 'div', { class: 'starts', attrs: { role: 'radiogroup', 'aria-label': strings.startingPoint } }, starts.map((s) => s.node))
-  chooseWithArrows(startBox, starts.map((s) => s.node))
+  const ownText = el(doc, 'span', { class: 'small quiet' })
+  const own = el(doc, 'button', { class: 'start own', attrs: { type: 'button', role: 'radio' }, onClick: () => ask(null) }, [
+    el(doc, 'span', { class: 'words' }, [el(doc, 'span', { class: 'name' }, [el(doc, 'span', { class: 'radio' }), el(doc, 'b', { text: strings.custom })]), ownText]),
+  ])
+  const startBox = el(doc, 'div', { class: 'starts', attrs: { role: 'radiogroup', 'aria-label': strings.startingPoint } }, [...starts.map((s) => s.node), own])
+  chooseWithArrows(startBox, [...starts.map((s) => s.node), own])
   const lineText = el(doc, 'span')
   const back = button(doc, strings.undo, () => {
     const { before, themeBefore } = undo ?? {}
@@ -178,7 +204,7 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
     news.element,
     notRunning.element,
     problems.element,
-    el(doc, 'section', { class: 'part' }, [startBox, line]),
+    el(doc, 'section', { class: 'part' }, [startBox, question.element, line]),
     ...(general.server ? [general.server] : []),
     themes,
     ...general.sets,
@@ -211,11 +237,28 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
       ))
       problems.show(trouble(model.modules.filter((m) => m.on && hasProblem(m.run)), 'oneProblem', 'someProblems', strings.oneProblemText, strings.someProblemsText))
 
-      const now = starts.find((s) => model.modules.every((m) => !sets(s.preset, m.id) || m.on === startsOn(s.preset, m.id)))
+      const now = starts.find((s) => s.preset === chosen(model)?.preset)
+      if (now) asked = null
       if (undo && (undo.preset !== now?.preset || undo.themeAfter !== themeState(model) || changed(model).length === 0)) undo = null
-      setChosen(starts.map((s) => s.node), now?.node)
+      own.hidden = now !== undefined
+      setChosen([...starts.map((s) => s.node), own], now?.node ?? own)
+      const nearest = starts.map((s) => ({ title: s.title, count: different(model, s.preset) })).sort((a, b) => a.count - b.count)[0]
+      if (nearest) setText(ownText, strings.customText({ count: nearest.count, start: strings[nearest.title] }))
+      const wanted = starts.find((s) => s.preset === asked?.preset)
+      question.show(wanted ? {
+        key: wanted.preset,
+        title: strings.replace({ start: strings[wanted.title] }),
+        text: strings.replaceText({ count: different(model, wanted.preset) }),
+        controls: () => [button(doc, strings.replaceIt({ start: strings[wanted.title] }), () => {
+          wanted.use()
+          wanted.node.focus()
+        }, 'btn primary'), button(doc, strings.keepIt, () => {
+          ask(null)
+          own.focus()
+        })],
+      } : null)
       back.hidden = undo === null
-      setText(lineText, undo && now ? strings.startChanged({ start: strings[now.title], count: changed(model).length }) : now ? '' : strings.ownSetup)
+      setText(lineText, undo && now ? strings.startChanged({ start: strings[now.title], count: changed(model).length }) : '')
       line.hidden = lineText.textContent === ''
 
       const module = model.modules.find((m) => m.id === THEMES)

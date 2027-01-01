@@ -1,7 +1,7 @@
 import type { ToggleOption } from '../api.ts'
 import type { FeatureInfo } from '../modules.ts'
 import { optionText, type OptionValue } from '../settings.ts'
-import { hasProblem, stateLine, type OffReason } from '../status.ts'
+import { hasProblem, stateLine, systems, type OffReason } from '../status.ts'
 import { defineTexts, text } from '../texts.ts'
 import { el, icon } from './dom.ts'
 import { NEWEST_VERSION } from './general.ts'
@@ -20,9 +20,10 @@ const strings = defineTexts('feature', {
   problemText: 'Parts of it may be missing.',
   seeNewest: 'See the newest version',
   details: 'Details',
-  picture: 'Picture',
-  withIt: 'With it',
-  withoutIt: 'Without it',
+  preview: 'Preview',
+  on: 'On',
+  off: 'Off',
+  nothingToDo: 'The Modrinth App on this system does not have the problem that this solves, so there is nothing to switch on here. It is only for {system}.',
   where: 'Where',
   loads: 'Loads',
   loadsNothing: 'Nothing from the internet',
@@ -72,7 +73,8 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
   const report = copier(win, pageStrings.report, pageStrings.reportCopied)
   const details = el(doc, 'pre')
   card.element.lastElementChild?.append(report.line, report.field, details)
-  const unavailable = el(doc, 'p')
+  const unavailable = el(doc, 'p', { class: 'why' })
+  const experiment = el(doc, 'section', {}, [el(doc, 'h3', { class: 'state' }, [glyph(doc, 'flask'), pageStrings.experimental]), el(doc, 'p', { class: 'quiet', text: lastWordsTogether(strings.experimentalText) })])
 
   const drawn = picture ? pictureOf(doc, picture) : null
   const figure = el(doc, 'figure', { class: 'picture' }, drawn ? [drawn] : [])
@@ -81,9 +83,9 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
     withIt.setAttribute('aria-pressed', String(on))
     without.setAttribute('aria-pressed', String(!on))
   }
-  const withIt = button(doc, strings.withIt, () => look(true), '')
-  const without = button(doc, strings.withoutIt, () => look(false), '')
-  const show = el(doc, 'div', { class: 'show' }, [figure, el(doc, 'div', { class: 'seg', attrs: { role: 'group', 'aria-label': strings.picture } }, [withIt, without])])
+  const withIt = button(doc, strings.on, () => look(true), 'on')
+  const without = button(doc, strings.off, () => look(false), '')
+  const show = el(doc, 'div', { class: 'show' }, [figure, el(doc, 'div', { class: 'previews' }, [el(doc, 'span', { class: 'small quiet', text: strings.preview }), el(doc, 'div', { class: 'seg', attrs: { role: 'group', 'aria-label': strings.preview } }, [without, withIt])])])
 
   const fact = (name: string, text: string) => [el(doc, 'dt', { text: name }), el(doc, 'dd', { text: lastWordsTogether(text) })]
   const facts = el(doc, 'dl', { class: 'facts' }, [
@@ -129,7 +131,7 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
   return {
     element: el(doc, 'div', { class: 'inner', attrs: { 'data-feature': module.id } }, [
       el(doc, 'header', { class: 'head' }, [el(doc, 'div', { class: 'titles' }, [heading, state]), toggle]),
-      ...(module.experimental ? [el(doc, 'section', {}, [el(doc, 'h3', { class: 'state' }, [glyph(doc, 'flask'), pageStrings.experimental]), el(doc, 'p', { class: 'quiet', text: lastWordsTogether(strings.experimentalText) })])] : []),
+      experiment,
       card.element,
       unavailable,
       ...(drawn ? [show] : []),
@@ -146,8 +148,12 @@ export function createFeature(win: Window, module: PanelModule, { about, picture
       setSwitch(toggle, now.on, tone === 'warn')
       card.show(now.on ? trouble(model, now) : null)
       setText(details, now.run.kind === 'active' ? now.run.details.join('\n') : '')
-      unavailable.hidden = !now.on || now.run.kind !== 'unavailable'
-      setText(unavailable, now.run.kind === 'unavailable' ? now.run.reason : '')
+      const { run } = now
+      const isNeedless = run.kind === 'needless' && (now.on || run.only !== null)
+      toggle.hidden = isNeedless
+      experiment.hidden = !module.experimental || isNeedless
+      unavailable.hidden = !isNeedless && !(now.on && run.kind === 'unavailable')
+      setText(unavailable, run.kind === 'unavailable' ? run.reason : run.kind !== 'needless' ? '' : run.only ? strings.nothingToDo({ system: systems(run.only) }) : run.reason ?? '')
       if (on !== now.on) look(now.on)
       on = now.on
       for (const { update } of ticks) update(now.options)

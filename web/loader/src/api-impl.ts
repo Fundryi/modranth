@@ -43,7 +43,7 @@ export interface Services {
   errors: string[]
   jobs: Jobs | null
   report(line: string): void
-  unavailable(module: string, reason: string | null): void
+  unavailable(module: string, reason: string | null, isNeeded?: boolean): void
 }
 
 interface AppClient {
@@ -427,6 +427,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       report(`${what} not loaded (${e instanceof TypeError ? 'the answer has an unexpected form' : message(e)})`)
     },
     unavailable: (reason: string | null) => services.unavailable(owner.module, reason),
+    notNeeded: (reason: string | null) => services.unavailable(owner.module, reason, false),
     islands<P extends KeyedPlace>(spec: IslandsSpec<P>): Island {
       const islands = createIslands(services.win, services.watch, report, spec)
       add(islands.remove)

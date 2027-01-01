@@ -19,7 +19,7 @@ function reportOf(model: PanelModel, os: Os): string {
   const { own, loader, app } = model.versions
   const features = model.modules.flatMap((module) => {
     const { run } = module
-    const details = run.kind === 'active' || run.kind === 'skipped' ? run.details : run.kind === 'unavailable' ? [run.reason] : []
+    const details = run.kind === 'active' || run.kind === 'skipped' ? run.details : run.kind === 'unavailable' ? [run.reason] : run.kind === 'needless' && run.reason ? [run.reason] : []
     return [`- ${module.title}: ${stateLine(module.on, run).text}`, ...(module.on ? details.map((line) => `    ${withoutPrivate(line)}`) : [])]
   })
   return [`Modranth: ${own}${loader === null ? '' : `, loader ${loader},`} in Modrinth App ${app}`, `System: ${SYSTEM[os]}`, `Status: ${model.status.text}${model.status.more ? `. ${model.status.more}` : ''}`, ...(model.checked ? [model.checked] : []), '', ...features].join('\n')

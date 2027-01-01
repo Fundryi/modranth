@@ -14,6 +14,9 @@ Released: 2027-01-01
 ### Better
 
 - **Automatic updates** count down before the app restarts, and "Later" stops it. Never while a game is running.
+- **Your own setup is safe.** The Modranth page shows "Custom" when your switches fit no starting point, and asks before one replaces them.
+- **Pictures with On and Off.** They show what a feature changes, with "Off" on the left and "On" on the right.
+- **Less disk writing** is the new name of "Quiet in the background". It says when your computer does not need it.
 - **New installs ask first.** Automatic updates are off until you switch them on. If you had them on, they stay on.
 
 ## 1.9.0

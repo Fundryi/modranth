@@ -1,5 +1,5 @@
 import { aiManifest, needsAi, startAi } from '../../ai/index.ts'
-import type { Anchor, LoaderStats, ModuleEntry } from './api.ts'
+import type { Anchor, LoaderStats, ModuleEntry, Os } from './api.ts'
 import { defineTexts, ENGLISH, setLanguage } from './texts.ts'
 import { createReadyApi, createStartApi, dispose, globalProperties, invokeOf, localeMessages, readPath, readUser, OPTION_EVENT, translate, type Owner, type Services } from './api-impl.ts'
 import { checkAnchor, describeAnchor, fetchBundleText, isCachedKind, type AnchorEnv, type AnchorOutcome, type BundleText } from './anchors.ts'
@@ -72,12 +72,13 @@ interface ModuleState {
   checks: StrategyCheck[] | null
   active: string | null
   unavailable: string | null
+  isNeeded: boolean
   off: string | null
   offReason: OffReason
 }
 
 function freshState(entry: ModuleEntry, enabled: boolean): ModuleState {
-  return { entry, enabled, registered: [], broken: new Map(), owners: new Map(), checks: null, active: null, unavailable: null, off: null, offReason: 'app changed' }
+  return { entry, enabled, registered: [], broken: new Map(), owners: new Map(), checks: null, active: null, unavailable: null, isNeeded: true, off: null, offReason: 'app changed' }
 }
 
 function info(summary: unknown): void {
@@ -139,6 +140,11 @@ function run(win: Window, rawFacts: unknown): void {
   const store: Store = openStore(win)
   setLanguage(store.get(KEY.language) ?? ENGLISH)
   const settings = readSettings(store, modules.map((m) => m.manifest), facts.preset)
+  const onlyOn = (id: string): Os[] | null => {
+    const os = modules.find((m) => m.manifest.id === id)?.manifest.os
+    return os && !os.includes(facts.os) ? os : null
+  }
+  for (const id of Object.keys(settings.modules)) if (onlyOn(id)) settings.modules[id] = false
   const kept = readLeftOut(win)
   const badStarts = kept || isReloaded(win) ? 0 : facts.badStarts
   const keepTurnedOff = (ids: string[]) => {
@@ -233,12 +239,14 @@ function run(win: Window, rawFacts: unknown): void {
   const ownReports = (id: string) => reportLines.filter((line) => line.startsWith(`${id}:`) || line.startsWith(`${id}/`))
 
   const runState = (state: ModuleState): RunState => {
+    const only = onlyOn(state.entry.manifest.id)
+    if (only) return { kind: 'needless', reason: null, only }
     if (!state.enabled) return { kind: 'off' }
     if (life.stopped) return { kind: 'stopped', reason: life.stopped }
     const id = state.entry.manifest.id
     if (state.active) {
       const reports = ownReports(id)
-      if (state.unavailable !== null && reports.length === 0) return { kind: 'unavailable', reason: state.unavailable }
+      if (state.unavailable !== null && reports.length === 0) return state.isNeeded ? { kind: 'unavailable', reason: state.unavailable } : { kind: 'needless', reason: state.unavailable, only: null }
       if (reports.length === 0 && signedOut && features[id]?.about.login) return { kind: 'signedOut' }
       return { kind: 'active', details: reports }
     }
@@ -296,6 +304,7 @@ function run(win: Window, rawFacts: unknown): void {
       canRunStock: life.stopped !== 'crash-loop guard' && life.stopped !== 'run stock once',
     }),
     setModule(id, on) {
+      if (onlyOn(id)) return
       wanted.modules[id] = on
       store.set(moduleKey(id), on ? 'on' : 'off')
       if (settings.turnedOff.includes(id)) leaveOff([id])
@@ -654,8 +663,8 @@ function run(win: Window, rawFacts: unknown): void {
 
   vue = installVueCapture(win, watch, step, stats.errors, stats, captureBeforeMount)
   const styles = installStyles(win, watch)
-  const unavailable = (module: string, reason: string | null) => {
-    for (const state of states) if (state.entry.manifest.id === module) state.unavailable = reason
+  const unavailable = (module: string, reason: string | null, isNeeded = true) => {
+    for (const state of states) if (state.entry.manifest.id === module) Object.assign(state, { unavailable: reason, isNeeded })
     if (life.readyAt !== null) refreshUi()
   }
   const rateLimit = createRateLimit()

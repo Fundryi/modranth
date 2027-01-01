@@ -23,15 +23,14 @@ const report = { answer: null as string | null, isShared: null as boolean | null
 const content: StrategyHooks = {
   ready(api) {
     Object.assign(report, { answer: null, isShared: null, isBusy: false })
-    if (api.facts.os !== 'windows') return api.unavailable(strings.onlyWindows)
     const webview = (window as NativeWindow).chrome?.webview
     if (!webview) return api.report('the page cannot reach the program of the app')
     const send = (word: 'on' | 'off') => webview.postMessage([`${ANSWER}:${word}`])
 
     const tell = () => {
       if (report.isBusy) api.unavailable(strings.goesOn)
-      else if (report.isShared === false) api.unavailable(strings.notShared)
-      else api.unavailable(report.answer === 'links' ? strings.notNeeded : null)
+      else if (report.isShared === false) api.notNeeded(strings.notShared)
+      else api.notNeeded(report.answer === 'links' ? strings.notNeeded : null)
     }
 
     const heard = (event: Event) => {

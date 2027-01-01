@@ -131,7 +131,7 @@ It finds the right file for your computer, downloads it from GitHub, checks it, 
 
 Click the Modranth button in the app (three sliders, above the settings gear). It opens a page with a switch for every feature.
 
-With "Default", everything below is on except themes, Snowfall and the experiment "Quiet in the background". "Default, with ads" also leaves "Remove ads" off.
+With "Default", everything below is on except themes, Snowfall and the experiment "Less disk writing". "Default, with ads" also leaves "Remove ads" off.
 
 Modranth speaks only English for now. Every text can be translated, and it then follows the language you picked in the Modrinth App. [Help translate](CONTRIBUTING.md#translate), you don't have to program for it.
 
@@ -168,7 +168,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 |---|---|
 | **Faster pages** | A project loads as soon as you press on it, and its page no longer waits for the changelogs of all its versions. In Discover, filters and page numbers no longer wait a fixed 0.2 seconds. The start screen goes as soon as your library is there. Each part has its own switch |
 | **Smoother scrolling** | Long lists, such as the mods of an instance, scroll more smoothly, because your computer has less to do. The letters on and beside links can look a little different |
-| **Quiet in the background** | An experiment, off at first. While the app on Windows shares the command history between your instances, it writes to your disk about once a second. This stops it, and the history is still shared. If the app does not start properly, Modranth turns it off again |
+| **Less disk writing** | An experiment, off at first. While the app on Windows shares the command history between your instances, it writes to your disk about once a second. This stops it, and the history is still shared. If the app does not start properly, Modranth turns it off again |
 
 ### Project pages
 

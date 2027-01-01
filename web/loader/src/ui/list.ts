@@ -1,9 +1,11 @@
 import type { FeatureGroup, FeatureInfo } from '../modules.ts'
-import { stateLine } from '../status.ts'
-import { text } from '../texts.ts'
+import { stateLine, systems } from '../status.ts'
+import { defineTexts, text } from '../texts.ts'
 import { el } from './dom.ts'
 import type { PanelModel, PanelModule } from './panel.ts'
-import { button, glyph, pageStrings, setSwitch, switchButton } from './parts.ts'
+import { button, glyph, pageStrings, setSwitch, setText, switchButton } from './parts.ts'
+
+const strings = defineTexts('list', { notNeeded: 'Not needed', onlyOn: '{system} only' })
 
 export const OVERVIEW = 'overview'
 export const SERVER = 'mcp-server'
@@ -41,7 +43,9 @@ export function createList(doc: Document, spec: ListSpec): List {
     const warn = glyph(doc, 'warn')
     warn.setAttribute('class', 'warn')
     const label = module.experimental ? [el(doc, 'span', { class: 'quiet', attrs: { role: 'img', title: pageStrings.experimental, 'aria-label': pageStrings.experimental } }, [glyph(doc, 'flask')])] : []
-    return { id: module.id, toggle, warn, element: row(module.id, spec.features[module.id]?.about.short ?? module.title, [...label, toggle]) }
+    const instead = el(doc, 'span', { class: 'small quiet' })
+    instead.hidden = true
+    return { id: module.id, toggle, warn, instead, element: row(module.id, spec.features[module.id]?.about.short ?? module.title, [...label, toggle, instead]) }
   })
   const groups = spec.groups.map((group) => {
     const own = group.features.flatMap((id) => features.find((f) => f.id === id) ?? [])
@@ -91,11 +95,15 @@ export function createList(doc: Document, spec: ListSpec): List {
     element: el(doc, 'nav', { class: 'index', attrs: { 'aria-label': pageStrings.features } }, [el(doc, 'label', { class: 'field' }, [glyph(doc, 'search'), input, clear]), scroll]),
     input,
     update(model) {
-      for (const { id, toggle, warn } of features) {
+      for (const { id, toggle, warn, instead } of features) {
         const module = model.modules.find((m) => m.id === id)
         if (!module) continue
         const idle = stateLine(module.on, module.run).tone === 'warn'
         setSwitch(toggle, module.on, idle)
+        const { run } = module
+        instead.hidden = run.kind !== 'needless' || (!module.on && !run.only)
+        toggle.hidden = !instead.hidden
+        if (run.kind === 'needless') setText(instead, run.only ? strings.onlyOn({ system: systems(run.only) }) : strings.notNeeded)
         if (idle && !warn.isConnected) toggle.before(warn)
         else if (!idle) warn.remove()
       }

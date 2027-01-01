@@ -1,3 +1,4 @@
+import type { Os } from './api.ts'
 import { defineTexts } from './texts.ts'
 
 const strings = defineTexts('status', {
@@ -12,7 +13,9 @@ const strings = defineTexts('status', {
   startsAfterReload: 'Starts after a reload',
   starting: 'Starting',
   paused: 'On, but paused',
-  unavailable: 'On, but not available here',
+  unavailable: 'On, but cannot work right now',
+  notNeeded: 'Not needed on this computer',
+  onlyOn: 'Only for {system}',
   needsSignIn: 'On, needs you to sign in to Modrinth',
   notRunning: 'On, but not running',
   problem: 'On, with a problem',
@@ -24,9 +27,13 @@ const strings = defineTexts('status', {
   allOff: 'All features are turned off.',
   allWork: 'Everything works. {count, plural, one {# feature} other {# features}} running.',
   runningSomeSignIn: '{running, plural, one {# feature} other {# features}} running, {signIn, plural, one {# needs} other {# need}} you to sign in.',
-  runningSomeUnavailable: '{running, plural, one {# feature} other {# features}} running, {unavailable} not available on this computer.',
-  runningSomeSignInSomeUnavailable: '{running, plural, one {# feature} other {# features}} running, {signIn, plural, one {# needs} other {# need}} you to sign in, {unavailable} not available on this computer.',
+  runningSomeUnavailable: '{running, plural, one {# feature} other {# features}} running, {unavailable} cannot work right now.',
+  runningSomeSignInSomeUnavailable: '{running, plural, one {# feature} other {# features}} running, {signIn, plural, one {# needs} other {# need}} you to sign in, {unavailable} cannot work right now.',
 })
+
+const SYSTEMS: Record<Os, string> = { windows: 'Windows', linux: 'Linux', macos: 'macOS' }
+
+export const systems = (only: Os[]) => only.map((os) => SYSTEMS[os]).join(', ')
 
 export type OffReason = 'app changed' | 'requests' | 'error'
 
@@ -34,6 +41,7 @@ export type RunState =
   | { kind: 'active'; details: string[] }
   | { kind: 'skipped'; why: OffReason; details: string[] }
   | { kind: 'unavailable'; reason: string }
+  | { kind: 'needless'; reason: string | null; only: Os[] | null }
   | { kind: 'signedOut' }
   | { kind: 'off' }
   | { kind: 'checking' }
@@ -61,7 +69,8 @@ const stoppedLine: Record<StopReason, () => StatusLine> = {
 export const hasProblem = (run: RunState) => run.kind === 'active' && run.details.length > 0
 
 export function stateLine(on: boolean, run: RunState): StateLine {
-  if (!on) return { text: run.kind === 'active' || run.kind === 'signedOut' ? strings.offAfterReload : strings.off, tone: 'quiet' }
+  if (run.kind === 'needless' && (on || run.only)) return { text: run.only ? strings.onlyOn({ system: systems(run.only) }) : strings.notNeeded, tone: 'quiet' }
+  if (!on) return { text: run.kind === 'active' || run.kind === 'signedOut' || run.kind === 'needless' ? strings.offAfterReload : strings.off, tone: 'quiet' }
   if (run.kind === 'off') return { text: strings.startsAfterReload, tone: 'quiet' }
   if (run.kind === 'checking') return { text: strings.starting, tone: 'quiet' }
   if (run.kind === 'stopped') return { text: strings.paused, tone: 'quiet' }
