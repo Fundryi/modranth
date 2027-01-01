@@ -33,6 +33,7 @@ interface LogView {
 }
 
 const FOLLOWS_WITHIN = 2
+const HANDS = ['wheel', 'pointerdown', 'touchmove', 'keydown']
 const COLOURS = /\x1b\[[\d;?]*[A-Za-z]/g
 
 const inOneRow = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -100,7 +101,21 @@ export function createMark(terminal: Terminal) {
       parts.push(part, ...(place === marker ? [] : [place]))
     }
   }
-  const resized = terminal.onResize(draw)
+  const reveal = (y: number) => {
+    const { baseY } = terminal.buffer.active
+    const calm = Math.min(y - Math.floor(terminal.rows / 3), baseY - FOLLOWS_WITHIN - 1)
+    terminal.scrollToLine(Math.max(0, calm, y - terminal.rows + 1))
+  }
+  let isUntouched = false
+  const letGo = () => {
+    isUntouched = false
+  }
+  for (const type of HANDS) window.addEventListener(type, letGo, { capture: true, passive: true })
+  const resized = terminal.onResize(() => {
+    draw()
+    if (isUntouched && marker && marker.line >= 0) reveal(marker.line)
+    letGo()
+  })
   const clear = () => {
     wipe()
     marker?.dispose()
@@ -116,13 +131,14 @@ export function createMark(terminal: Terminal) {
       clear()
       marker = terminal.registerMarker(y - active.baseY - active.cursorY)
       draw()
-      const calm = Math.min(y - Math.floor(terminal.rows / 3), active.baseY - FOLLOWS_WITHIN - 1)
-      terminal.scrollToLine(Math.max(0, calm, y - terminal.rows + 1))
+      reveal(y)
+      isUntouched = true
       return true
     },
     dispose() {
       clear()
       resized.dispose()
+      for (const type of HANDS) window.removeEventListener(type, letGo, { capture: true })
     },
   }
 }

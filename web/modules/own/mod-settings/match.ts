@@ -56,5 +56,9 @@ export function settingsOf(mod: Mod, mods: readonly Mod[], config: readonly Conf
   })
   const shown = mine.some(({ inner }) => !inner) ? mine.filter(({ inner }) => !inner) : mine
   if (shown.length > MOST) return [{ path: 'config', file: false }]
-  return shown.map(({ entry }) => ({ path: `config/${entry.name}`, file: entry.type === 'file' })).sort((a, b) => a.path.localeCompare(b.path))
+  const files = new Set(shown.flatMap(({ entry }) => (entry.type === 'file' ? [entry.name.replace(FILES, '')] : [])))
+  return shown
+    .filter(({ entry }) => entry.type === 'file' || !files.has(entry.name))
+    .map(({ entry }) => ({ path: `config/${entry.name}`, file: entry.type === 'file' }))
+    .sort((a, b) => a.path.localeCompare(b.path))
 }

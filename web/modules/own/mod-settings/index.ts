@@ -12,7 +12,9 @@ import { strings } from './strings.ts'
 interface Menu {
   parent: Element
   panel: HTMLElement
-  found: Found[]
+  trigger: Element
+  at: number
+  found: Found[] | null
 }
 
 interface Spot extends KeyedPlace {
@@ -25,6 +27,7 @@ const TRIGGER = '[data-content-card-item] button[aria-haspopup=menu][aria-expand
 const REGION = '[data-anchored-scroll-region]'
 const ENTRY = '[role=menuitem]'
 const FRESH_MS = 30_000
+const JUST_OPENED_MS = 500
 const FILE_COG: Shape[] = [
   ['path', { d: 'M13.85 22H18a2 2 0 0 0 2-2V8a2 2 0 0 0-.586-1.414l-4-4A2 2 0 0 0 14 2H6a2 2 0 0 0-2 2v6.6M14 2v5a1 1 0 0 0 1 1h5m-16.695 11.53.923-.382m0-2.296-.924-.383m2.548-1.241-.383-.923m.383 5.544-.383.924m2.679-5.544.383-.923m-.001 6.468-.382-.924m1.243-3.92.922-.383m-.922 2.679.922.383' }],
   ['circle', { cx: '7', cy: '18', r: '3' }],
@@ -60,6 +63,7 @@ const content: StrategyHooks = {
           next.entries = entries
           report.read++
           report.entries = entries.length
+          island.refresh()
         },
         (e: unknown) => {
           report.lastError = message(e)
@@ -94,17 +98,18 @@ const content: StrategyHooks = {
       const panel = trigger && document.getElementById(trigger.getAttribute('aria-controls') ?? '')
       const region = panel?.querySelector(REGION)
       if (trigger && panel && region?.querySelector(ENTRY) && !menus.some(({ parent }) => parent === region)) {
-        menus.push({ parent: region, panel, found: find(trigger) })
+        menus.push({ parent: region, panel, trigger, at: Date.now(), found: null })
         refresh()
       }
-      return menus.flatMap(({ parent, panel, found }) => (found.length ? [{ parent, before: parent.firstChild, key: found.map(({ path }) => path).join(' '), panel, found }] : []))
+      if (config?.entries) for (const menu of menus) menu.found ??= Date.now() - menu.at < JUST_OPENED_MS ? find(menu.trigger) : []
+      return menus.flatMap(({ parent, panel, found }) => (found?.length ? [{ parent, before: parent.firstChild, key: found.map(({ path }) => path).join(' '), panel, found }] : []))
     }
 
     const open = ({ file, path }: Found) => {
       report.opened++
       api.push({ path: `${api.route().path.split('/').slice(0, 3).join('/')}/files`, query: { path: file ? path.slice(0, path.lastIndexOf('/')) : path, ...(file && { editing: path }) } })
     }
-    api.islands<Spot>({
+    const island = api.islands<Spot>({
       id: 'mod-settings-entry',
       places,
       render(element, { parent, panel, found }, onUnmount) {

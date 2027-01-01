@@ -1,5 +1,5 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
-import type { Item } from './content.ts'
+import { withoutDisabled, type Item } from './content.ts'
 import { askProgram, type Told } from './jobs.ts'
 
 export interface ModFile {
@@ -24,7 +24,7 @@ const FOLDER = 'plugin:instance|instance_get_full_path'
 
 const knownBy = new WeakMap<ReadyApi, Map<string, Known>>()
 
-const listOf = (items: Item[]) => items.filter(({ project_type: type }) => type === 'mod').map(({ file_name: name, date_added: date }) => `${name.replace(/\.disabled$/i, '')} ${date}`).sort().join('\n')
+const listOf = (items: Item[]) => items.filter(({ project_type: type }) => type === 'mod').map(({ file_name: name, date_added: date }) => `${withoutDisabled(name)} ${date}`).sort().join('\n')
 
 async function read(api: ReadyApi, instanceId: string, before: ModFile[]): Promise<ModFile[]> {
   const folder = await api.appCommand<string>(FOLDER, { instanceId })

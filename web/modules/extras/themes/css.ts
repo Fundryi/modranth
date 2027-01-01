@@ -104,11 +104,11 @@ function themeCss(root: string, theme: Theme, accent: string | null): string {
   const other = base === 'light' ? 'dark' : 'light'
   const shade = (lightness: number, alpha: number) => fade(withLightness(surfaces[0], lightness), alpha)
   const share = base === 'dark' ? readableTint(accent ?? theme.accent, surfaces[4], 0.3, TAB_CONTRAST) : 0.3
-  const values = { ...themeVariables(theme), ...accentVariables(accent ?? theme.accent, base, accent ? readableOn(accent, theme.accentContrast) : theme.accentContrast, surfaces[4]), ...sidebarVariables(theme.sidebar) }
+  const values = { ...themeVariables(theme), ...accentVariables(accent ?? theme.accent, base, accent ? readableOn(accent, theme.accentContrast) : theme.accentContrast, surfaces[4]), ...sidebarVariables(theme.sidebar), '--modranth-window-back': `linear-gradient(${shade(0.15, 0.52)} 0%,${shade(0.08, 0.95)} 100%)` }
   return [
     block(`${root},${root} .splash-screen`, values),
     `${root} .splash-screen${base === 'light' ? ':not(.light-mode)' : '.light-mode'}{--splash-cube-opacity:0}`,
-    `${root} .modal-overlay.standard{background:linear-gradient(${shade(0.15, 0.52)} 0%,${shade(0.08, 0.95)} 100%)}`,
+    `${root} .modal-overlay.standard{background:var(--modranth-window-back)}`,
     activeTab(root, share),
     `${root} [class*="var(--color-brand)_30%"]{background-color:color-mix(in srgb,var(--color-brand) ${Math.round(share * 100)}%,transparent)}`,
     activeTabText(root, base === 'light' ? lightTabText(lightTabShare(accent ?? theme.accent, theme)) : 'var(--tab-frame-color)'),

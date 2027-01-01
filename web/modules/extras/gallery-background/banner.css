@@ -13,22 +13,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.13;
+  opacity: var(--lightningcss-light, 0.19) var(--lightningcss-dark, 0.13);
   -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
   mask-image: linear-gradient(to bottom, #000 40%, transparent);
   animation: modranth-gallery-background-in 0.5s ease-out;
 }
 
-.light-mode .modranth-gallery-background-banner img {
-  opacity: 0.19;
-}
-
 .oled-mode .modranth-gallery-background-banner img {
-  opacity: 0.2;
+  opacity: var(--lightningcss-light, 0.19) var(--lightningcss-dark, 0.2);
 }
 
 .retro-mode .modranth-gallery-background-banner img {
-  opacity: 0.12;
+  opacity: var(--lightningcss-light, 0.19) var(--lightningcss-dark, 0.12);
 }
 
 @keyframes modranth-gallery-background-in {

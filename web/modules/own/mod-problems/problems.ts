@@ -1,5 +1,5 @@
 import { compareVersions } from '../../../loader/src/facts.ts'
-import { loaderName, loadersFor, type Item, type Target, type Version } from '../../shared/content.ts'
+import { loaderName, loadersFor, withoutDisabled, type Item, type Target, type Version } from '../../shared/content.ts'
 import type { ModFile } from '../../shared/mod-files.ts'
 import { atOdds, LOADER_APIS, standsFor, type Needs } from '../../shared/needs.ts'
 
@@ -114,7 +114,7 @@ const spelled = (item: InstalledItem) => [item.project?.title, item.project?.slu
 export type Inside = ReadonlyMap<string, ModFile>
 
 const NOTHING: Inside = new Map()
-const readIn = (inside: Inside, item: Item): ModFile | undefined => inside.get(item.file_name.replace(/\.disabled$/i, ''))
+const readIn = (inside: Inside, item: Item): ModFile | undefined => inside.get(withoutDisabled(item.file_name))
 const insideOf = (inside: Inside, item: Item): ModFile | undefined => {
   const file = readIn(inside, item)
   return file?.complete ? file : undefined

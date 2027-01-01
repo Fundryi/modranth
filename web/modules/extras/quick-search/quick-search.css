@@ -18,7 +18,7 @@
   position: fixed;
   inset: -5rem;
   border-radius: 180px;
-  background: linear-gradient(#1d302b85 0%, #0e151af2 100%);
+  background: var(--modranth-window-back, linear-gradient(#1d302b85 0%, #0e151af2 100%));
 }
 .modranth-quick-search-blur {
   backdrop-filter: blur(5px);

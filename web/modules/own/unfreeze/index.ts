@@ -42,7 +42,7 @@ const content: StrategyHooks = {
     const manager = (): Manager | null => page.manager()
     const entry = (item: Item, id: string) => manager()?.menu?.(item).find((option) => option.id === id)
 
-    const filter = listFilters(api, page, { key: 'frozen', label: () => strings.frozen, of: (item) => (item.locked ? ['frozen'] : []), name: () => strings.frozen, direct: true, quick: true })
+    const filter = listFilters(api, page, { key: 'frozen', label: () => strings.frozen, of: (item) => (item.locked ? ['frozen'] : []), name: () => strings.frozen, direct: true, quick: 'modranth-unfreeze-icon' })
     const count = () => {
       const items = page.items()
       report.filter = filter.found()

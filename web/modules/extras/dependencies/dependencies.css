@@ -33,7 +33,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--modranth-dependencies-layer);
-  background: linear-gradient(#1d302b85 0%, #0e151af2 100%);
+  background: var(--modranth-window-back, linear-gradient(#1d302b85 0%, #0e151af2 100%));
 }
 .modranth-dependencies-blur {
   backdrop-filter: blur(5px);

@@ -1,4 +1,4 @@
-import type { Item, Version } from '../../shared/content.ts'
+import { withoutDisabled, type Item, type Version } from '../../shared/content.ts'
 import { atOdds, has, otherPin, type Needs } from '../../shared/needs.ts'
 import { surelyFits, type Asked } from './versions.ts'
 
@@ -77,7 +77,7 @@ export const isSure = ({ causes }: Found): boolean => causes[0]?.sure === 'high'
 
 export const isCrash = (found: Found): boolean => found.crashed && (isSure(found) || found.report || BROKE_OUTSIDE_JAVA.test(found.exit ?? ''))
 
-const fileOf = (path: string) => (path.split(/[\\/]/).at(-1) ?? path).replace(/\.disabled$/i, '')
+const fileOf = (path: string) => withoutDisabled(path.split(/[\\/]/).at(-1) ?? path)
 const letters = (name: string) => name.toLowerCase().replace(/[^\p{L}\d]/gu, '')
 export const nameOf = (item: Item): string => item.project?.title ?? fileOf(item.file_name)
 

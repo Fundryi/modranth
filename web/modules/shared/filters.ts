@@ -23,7 +23,7 @@ interface ListFilter {
   order?: string[]
   direct?: boolean
   searchable?: boolean
-  quick?: boolean
+  quick?: string
 }
 
 interface OwnFilters {
@@ -139,8 +139,7 @@ function openList(manager: ContentManager): List | null {
   const quickOnes = () =>
     groups()
       .flat()
-      .filter(({ filter }) => filter.quick)
-      .flatMap(({ filter }) => [...new Set(shown.value.flatMap(filter.of))].map((value) => ({ key: filter.key, value, label: filter.name(value), icon: 'svg' })))
+      .flatMap(({ filter: { key, of, name, quick: icon } }) => (icon ? [...new Set(shown.value.flatMap(of))].map((value) => ({ key, value, label: name(value), icon })) : []))
 
   const undo = [extend(definitions, () => groups().map(define)), extend(quick as Computed<unknown[]>, quickOnes)]
 

@@ -1,5 +1,5 @@
 import { optionKey } from '../../loader/src/settings.ts'
-import type { Item } from './content.ts'
+import { withoutDisabled, type Item } from './content.ts'
 
 export interface Mod {
   file: string
@@ -69,7 +69,7 @@ export function hasModsOff(instance: string, items: Listed[]): boolean {
   return !!search && changes({ ...search, back: search.back ?? [] }, items).on.length > 0
 }
 
-const fileOf = (item: Listed) => item.file_name.replace(/\.disabled$/i, '')
+const fileOf = (item: Listed) => withoutDisabled(item.file_name)
 const isMod = (item: Listed) => item.project_type === 'mod'
 const packOf = (items: Listed[]) => items.map(fileOf).sort().join('\n')
 const without = (all: number[], some: Iterable<number>) => {
