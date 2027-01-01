@@ -48,6 +48,7 @@ export interface AiSpec {
 
 export interface Ai {
   helper: AiHelper
+  isWorking(): boolean
   open(): void
 }
 
@@ -107,6 +108,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   })
   if (!bridge) return null
   return {
+    isWorking: () => bridge.isWorking(),
     open: () => bridge.open(),
     helper: {
       get on() {

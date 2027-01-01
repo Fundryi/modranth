@@ -1,4 +1,4 @@
-import { BASE_CSS, createHost, el, type Host } from '../../loader/src/ui/dom.ts'
+import { BASE_CSS, createHost, el, focused, type Host } from '../../loader/src/ui/dom.ts'
 import type { AskUser, Consent, Once } from '../api.ts'
 import { ALL_KINDS, alwaysOfKind, buttonOfKind, isEveryday, nameOfKind, textOfKind, wantsOfKind, type Kind } from '../kinds.ts'
 import type { May } from '../may.ts'
@@ -100,12 +100,6 @@ function alwaysPart(doc: Document, kinds: Kind[], number: number, always: () => 
     el(doc, 'p', { class: 'where', text: strings.alwaysWhere }),
     el(doc, 'button', { class: `always${isRisky ? ' risk' : ''}`, text: isOne ? buttonOfKind(first) : strings.alwaysAll({ names: kinds.map(nameOfKind).join(', ') }), attrs: { type: 'button', 'aria-describedby': `ask-always-${number}` }, onClick: always }),
   ])
-}
-
-const focused = (doc: Document): Element | null => {
-  let node = doc.activeElement
-  while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
-  return node
 }
 
 const takesTyping = (node: Element | null) => node instanceof HTMLElement && (node.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName))

@@ -69,7 +69,9 @@ pub fn check(home: &Path) -> Result<(), Failure> {
     let record = Record::read(home).ok_or_else(stopped)?;
     commands::settle(home, &record.app);
     platform::sweep();
-    let completed = if is_unfinished(home) || is_newer(VERSION, &record.modranth_version) {
+    let completed = if is_cut_off_ahead(home, &record.modranth_version) {
+        Ok(())
+    } else if is_unfinished(home) || is_newer(VERSION, &record.modranth_version) {
         place_as_recorded(home, record.app)
     } else {
         set_last_check(home, SystemTime::now())
@@ -88,7 +90,7 @@ pub fn prepare(home: &Path) -> Result<String, Failure> {
     let _turn = turn::take(home, &|| false)?.ok_or_else(stopped)?;
     let record = Record::read(home).ok_or_else(stopped)?;
     let installed = record.modranth_version;
-    if platform::check_user().is_err() {
+    if platform::check_user().is_err() || is_cut_off_ahead(home, &installed) {
         return Ok(installed);
     }
     if is_unfinished(home) || is_newer(VERSION, &installed) {
@@ -144,6 +146,10 @@ fn set_last_check(home: &Path, time: SystemTime) -> Result<(), Failure> {
             file.sync_all()
         })
         .at("write", &stamp)
+}
+
+fn is_cut_off_ahead(home: &Path, installed: &str) -> bool {
+    is_unfinished(home) && is_newer(installed, VERSION)
 }
 
 pub fn is_unfinished(home: &Path) -> bool {

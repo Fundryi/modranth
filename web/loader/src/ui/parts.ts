@@ -30,6 +30,7 @@ export interface Trouble {
   key: string
   title: string
   text: string
+  isTicking?: boolean
   controls(): HTMLElement[]
 }
 
@@ -117,11 +118,13 @@ export function troubleCard(doc: Document, kind: 'warn' | 'news' = 'warn'): { el
     element,
     show(trouble) {
       element.hidden = trouble === null
-      if (!trouble || shown === trouble.key + trouble.text) return
-      shown = trouble.key + trouble.text
-      title.textContent = trouble.title
-      text.textContent = lastWordsTogether(trouble.text)
+      if (!trouble) return
+      setText(title, trouble.title)
+      setText(text, lastWordsTogether(trouble.text))
       text.hidden = trouble.text === ''
+      const now = trouble.isTicking ? trouble.key : trouble.key + trouble.text
+      if (shown === now) return
+      shown = now
       row.replaceChildren(...trouble.controls())
     },
   }

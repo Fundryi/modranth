@@ -117,7 +117,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
-- **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, an unfinished copy, what `make-faster`, `keep-settings` and `java-help` need to undo a change, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
+- **Reset all settings** asks once, tells the hook to turn automatic updates and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, an unfinished copy, what `make-faster`, `keep-settings` and `java-help` need to undo a change, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
 - **Install updates automatically** is a file in our folder, not a page setting. The first install puts `no-auto-update` there, so it is off until the user switches it on. The page asks the hook to change it.
 - **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program and puts back what an AI changed. `permissions.ts` beside it shows what an AI may do, one row per kind. Whether it is on is a file in our folder too.
 
@@ -549,11 +549,12 @@ Four seconds after the page of the app is there, the loader asks our program for
 
 - **Automatic off, as after the first install:** a card says that there is a new version. "See what's new" shows the changes, "Update and restart" starts the job `update-install` and then restarts the app. "Later" is good for the day.
 - **Automatic on:** the job `update-install` runs at once. Then a card counts down ten seconds before the restart, and "Later" stops it.
-- The app is never restarted while a game runs or the app installs something. If that cannot be found out, there is no countdown, only the button.
+- The app is never restarted while a game runs, the app installs something or an AI works in it, and not when it was opened with a file or a link, because it would open that again. If this cannot be found out, there is no countdown, only the button.
+- While Modranth has paused itself after bad starts, nothing installs or restarts by itself. In a start without Modranth, and while the app waits for your answer after its own update, the page does not look for updates.
 - For one version the app restarts by itself only once. If the old version is still there after that, only the card asks.
 - Before the restart the page reports a good start, so that a restart soon after the start is not counted as a bad one.
 
-If automatic is on and the page does not ask, for example because Modranth has paused itself, the hook does it: once a day, 60 seconds after the app started, it starts `modranth self-update` from our folder, without a window. `update-look` sets the same date, so the two do not both work. If the app runs as administrator on Windows, `self-update` first starts itself again with the normal rights of the desktop, and it stops when that is not possible. The two jobs of the page do not, and say that the app has to be started normally. The window and `modranth update` update on request.
+If automatic is on and the page does not ask, for example because Modranth has paused itself, the hook does it: once a day, 60 seconds after the app started, it starts `modranth self-update` from our folder, without a window. `update-look` sets the same date, so the two do not both work. If the app runs as administrator on Windows, `self-update` first starts itself again with the normal rights of the desktop, and it stops when that is not possible. The two jobs of the page do not: `update-look` leaves everything as it is, and `update-install` says that the app has to be started normally. The window and `modranth update` update on request.
 
 All of them work the same way:
 

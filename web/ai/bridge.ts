@@ -11,6 +11,7 @@ export interface Bridge {
   readonly on: boolean
   readonly problem: string
   readonly program: string
+  isWorking(): boolean
   open(): void
   turn(on: boolean): Promise<boolean>
 }
@@ -113,6 +114,7 @@ export function openBridge(win: Window, facts: unknown, version: string, hands: 
       return problem
     },
     program,
+    isWorking: () => open.size > 0,
     open() {
       if (on) tell(win, 'open')
     },

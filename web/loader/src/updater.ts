@@ -18,7 +18,7 @@ export interface News {
   text: string
 }
 
-type Waits = 'game' | 'install' | 'hand'
+type Waits = 'game' | 'install' | 'ai' | 'opened' | 'hand'
 
 export type UpdateState =
   | { kind: 'unknown' | 'looking' }
@@ -48,6 +48,8 @@ interface Spec {
   own: string
   before: string | null
   isAutomatic(): boolean
+  isAiWorking(): boolean
+  isOpenedWithSomething(): boolean
   invoke(command: string, args: object): Promise<unknown>
   beforeRestart(): Promise<void>
   changed(): void
@@ -57,7 +59,7 @@ const isNewer = (version: unknown, than: string): version is string => typeof ve
 
 const readNews = (told: unknown): News[] => (Array.isArray(told) ? told.filter((n): n is News => isRecord(n) && typeof n.version === 'string' && typeof n.text === 'string') : [])
 
-export function createUpdater({ win, api, store, own, before, isAutomatic, invoke, beforeRestart, changed }: Spec): Updater {
+export function createUpdater({ win, api, store, own, before, isAutomatic, isAiWorking, isOpenedWithSomething, invoke, beforeRestart, changed }: Spec): Updater {
   let state: UpdateState = { kind: 'unknown' }
   let all: News[] = []
   let asked: 'next' | 'own' | null = null
@@ -80,6 +82,7 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
     set({ kind: 'failed', version, about: typeof told?.failed === 'string' ? told.failed : error === undefined ? '' : message(error), isAdministrator: told?.isAdministrator === true })
 
   const isWorking = () => state.kind === 'looking' || state.kind === 'loading' || (state.kind === 'ready' && state.restarting)
+  const isFresh = () => state.kind === 'unknown'
   const today = () => new Date().toDateString()
   const isPutOff = (version: string) => store.get(LATER_KEY) === `${version} ${today()}`
 
@@ -111,12 +114,17 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
       const megabytes = Math.floor(Number(done ?? 0) / 1e6)
       if (state.kind === 'loading' && state.megabytes !== megabytes) set({ kind: 'loading', version, megabytes })
     })
-    if (isNewer(told?.installed, own)) return ready(told.installed)
+    if (isNewer(told?.installed, own)) {
+      asked = 'next'
+      return ready(told.installed)
+    }
     if (!told) api.jobs.end(token)
     failed(version, told)
   }
 
-  const busy = async (): Promise<'game' | 'install' | 'unknown' | null> => {
+  const busy = async (): Promise<Exclude<Waits, 'hand'> | 'unknown' | null> => {
+    if (isOpenedWithSomething()) return 'opened'
+    if (isAiWorking()) return 'ai'
     try {
       const [games, installs] = await Promise.all([invoke(GAMES, {}), invoke(INSTALLS, { includeFinished: false })])
       if (!Array.isArray(games) || !Array.isArray(installs)) return 'unknown'
@@ -132,11 +140,15 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
     stopCounting()
     ready(version, { restarting: true })
     const why = await busy()
-    if (why === 'game' || why === 'install') return ready(version, { waits: why })
+    if (why !== null && why !== 'unknown') return ready(version, { waits: why })
     store.set(RESTARTED_KEY, version)
     await beforeRestart()
-    win.setTimeout(() => ready(version, { waits: 'hand' }), RESTART_LIMIT_MS)
-    await invoke(RESTART, {}).catch(() => ready(version, { waits: 'hand' }))
+    const byHand = () => {
+      win.clearTimeout(limit)
+      ready(version, { waits: 'hand' })
+    }
+    const limit = win.setTimeout(byHand, RESTART_LIMIT_MS)
+    await invoke(RESTART, {}).catch(byHand)
   }
 
   const countDown = async (version: string) => {
@@ -159,6 +171,7 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
     install,
     restart,
     async start() {
+      if (!isFresh()) return
       await look()
       const goesAlone = (version: string) => isAutomatic() && store.get(RESTARTED_KEY) !== version
       if (state.kind === 'found' && goesAlone(state.version) && !isPutOff(state.version)) await install()

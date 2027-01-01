@@ -3,7 +3,7 @@ import { words } from '../../../modules/shared/words.ts'
 import { defineTexts, forIntl } from '../texts.ts'
 import type { Updater, UpdateState } from '../updater.ts'
 import { showCard, type Card } from './card.ts'
-import { BASE_CSS, createHost, el, icon } from './dom.ts'
+import { BASE_CSS, createHost, el, focused, icon } from './dom.ts'
 import { button, setText, type OpenLink, type Trouble } from './parts.ts'
 
 const RELEASES = 'https://github.com/Fundryi/modranth/releases'
@@ -29,6 +29,8 @@ export const updateStrings = defineTexts('updates', {
   loading: 'Downloading, {megabytes} MB',
   waitsForGame: 'A game is running. Close it first, or restart the app later.',
   waitsForInstall: 'The app is still installing something. Restart it when that is done.',
+  waitsForAi: 'An AI is working in the app. Restart it when that is done.',
+  waitsForOpened: 'The app was opened with a file or a link and would open it again. Close the app and start it normally.',
   waitsForHand: 'The app did not restart. Close it and open it again.',
   administrator: 'The Modrinth App runs as administrator. Start it normally, then Modranth can be updated.',
   notFound: 'Could not look for a new version',
@@ -43,7 +45,7 @@ export const updateStrings = defineTexts('updates', {
 })
 const strings = updateStrings
 
-const waiting = { game: 'waitsForGame', install: 'waitsForInstall', hand: 'waitsForHand' } as const
+const waiting = { game: 'waitsForGame', install: 'waitsForInstall', ai: 'waitsForAi', opened: 'waitsForOpened', hand: 'waitsForHand' } as const
 
 const CSS = `${BASE_CSS}
 dialog{margin:auto;padding:0;width:min(560px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 96px));overflow:hidden;color:var(--m-text);background:var(--m-raised);border:1px solid var(--m-line);border-radius:var(--m-radius-l);box-shadow:0 12px 48px rgba(0,0,0,.45);outline:none}
@@ -105,17 +107,25 @@ export function updateText(state: UpdateState, own: string): string {
   }
 }
 
+const isCounting = (state: UpdateState) => state.kind === 'ready' && state.seconds !== null
+
+function tell(node: HTMLElement, state: UpdateState, text: string): void {
+  node.setAttribute('aria-live', state.kind === 'loading' || isCounting(state) ? 'off' : 'polite')
+  setText(node, text)
+}
+
 export function updateNotice(doc: Document, updater: Updater, ui: UpdateUi): Trouble | null {
   const state = updater.state()
   if (state.kind !== 'found' && state.kind !== 'ready') return null
   return {
-    key: `${state.kind} ${state.version}`,
+    key: `${state.kind} ${state.version} ${isCounting(state)}`,
+    isTicking: isCounting(state),
     title: updateTitle(state, updater.own),
     text: updateText(state, updater.own),
     controls: () => [
       button(doc, strings.seeNews, () => ui.open('next'), state.kind === 'found' ? 'btn primary' : 'btn'),
       ...(state.kind === 'ready' ? [button(doc, strings.restartNow, () => void updater.restart(), 'btn primary')] : []),
-      ...(state.kind === 'ready' && state.seconds !== null ? [button(doc, strings.later, () => updater.later())] : []),
+      ...(isCounting(state) ? [button(doc, strings.later, () => updater.later())] : []),
     ],
   }
 }
@@ -136,7 +146,7 @@ export function updateLine(doc: Document, updater: Updater, ui: UpdateUi): { tit
     update() {
       const state = updater.state()
       setText(title, updateTitle(state, updater.own))
-      setText(text, updateText(state, updater.own))
+      tell(text, state, updateText(state, updater.own))
       setText(control, state.kind === 'found' ? strings.seeNews : state.kind === 'ready' ? strings.restartNow : strings.look)
       control.disabled = state.kind === 'looking' || state.kind === 'loading' || (state.kind === 'ready' && state.restarting)
     },
@@ -183,7 +193,7 @@ export function createUpdateUi(win: Window, updater: Updater, openLink: OpenLink
 
   const open = (kind: 'next' | 'own') => {
     if (redrawWindow) return
-    const before = doc.activeElement
+    const before = focused(doc)
     const host = createHost(doc, 'news', CSS)
     const first = updater.state()
     const version = kind === 'own' || !('version' in first) || first.version === null ? updater.own : first.version
@@ -210,7 +220,7 @@ export function createUpdateUi(win: Window, updater: Updater, openLink: OpenLink
     const go = button(doc, '', () => {
       const { kind: now } = updater.state()
       if (now === 'ready') return void updater.restart()
-      void updater.install().then(() => updater.restart())
+      void updater.install().then(() => redrawWindow && updater.restart())
     }, 'btn primary')
     const box: HTMLDialogElement = el(doc, 'dialog', { attrs: { 'aria-labelledby': 'title' } }, [el(doc, 'div', { class: 'head' }, [title, cross]), body, run, el(doc, 'div', { class: 'foot' }, [text, away, go])])
     redrawWindow = () => {
@@ -218,7 +228,7 @@ export function createUpdateUi(win: Window, updater: Updater, openLink: OpenLink
       const isNext = kind === 'next'
       const isBusy = isNext && (state.kind === 'loading' || (state.kind === 'ready' && state.restarting))
       run.hidden = !isBusy
-      setText(text, isNext ? updateText(state, updater.own) : '')
+      tell(text, state, isNext ? updateText(state, updater.own) : '')
       setText(away, isNext && !isBusy ? strings.later : words.close)
       go.hidden = !isNext
       go.disabled = isBusy
@@ -228,10 +238,13 @@ export function createUpdateUi(win: Window, updater: Updater, openLink: OpenLink
       if (event.target === box) close()
     })
     box.addEventListener('keydown', (event) => event.stopPropagation())
+    const showAds = () => behavior()?.onHide?.()
+    win.addEventListener('beforeunload', showAds)
     box.addEventListener('close', () => {
       redrawWindow = null
       host.element.remove()
-      behavior()?.onHide?.()
+      win.removeEventListener('beforeunload', showAds)
+      showAds()
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
       drawCard()
     })

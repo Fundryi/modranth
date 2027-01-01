@@ -4,6 +4,7 @@ import { installFetchFilter, type FetchFilter } from './fetch-filter.ts'
 const INITIALIZE = 'initialize_state'
 const OPENING = 'plugin:utils|get_opening_command'
 const HANDLED = 'modranth:opened'
+const WITH_SOMETHING = 'something'
 const ASKED_BY_THEN = '.app-grid-navbar'
 
 export interface Opening {
@@ -24,10 +25,19 @@ function isOpeningHandled(win: Window): boolean {
   }
 }
 
-export function noteOpening(win: Window): void {
+export function noteOpening(win: Window, command: unknown = null): void {
   try {
-    win.sessionStorage.setItem(HANDLED, '1')
+    if (command !== null) win.sessionStorage.setItem(HANDLED, WITH_SOMETHING)
+    else if (!isOpeningHandled(win)) win.sessionStorage.setItem(HANDLED, '1')
   } catch {}
+}
+
+export function isOpenedWithSomething(win: Window): boolean {
+  try {
+    return win.sessionStorage.getItem(HANDLED) === WITH_SOMETHING
+  } catch {
+    return false
+  }
 }
 
 export function watchOpening(win: Window, stats: LoaderStats, report: (line: string) => void): Opening {
@@ -58,7 +68,7 @@ export function watchOpening(win: Window, stats: LoaderStats, report: (line: str
       }, 'loader')
       filter.followIpc(OPENING, () => (command) => {
         given = command === null ? 'nothing' : 'something'
-        noteOpening(win)
+        noteOpening(win, command)
         asked()
       }, 'loader')
     },

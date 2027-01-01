@@ -13,7 +13,7 @@ import { autoUpdate, versionBefore } from './auto-update.ts'
 import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
-import { watchOpening } from './opening.ts'
+import { isOpenedWithSomething, watchOpening } from './opening.ts'
 import { createPublicApi, createRateLimit } from './public-api.ts'
 import { isReloaded, keepLeftOut, readLeftOut, type LeftOut } from './left-out.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
@@ -573,7 +573,9 @@ function run(win: Window, rawFacts: unknown): void {
           return () => win.clearTimeout(timer)
         },
       },
-      isAutomatic: () => updates.on,
+      isAutomatic: () => updates.on && !life.stopped,
+      isAiWorking: () => ai?.isWorking() ?? false,
+      isOpenedWithSomething: () => isOpenedWithSomething(win),
       invoke: async (command, args) => {
         const invoke = invokeOf<unknown>(win)
         if (!invoke) throw new Error('the app cannot be reached')
@@ -590,7 +592,7 @@ function run(win: Window, rawFacts: unknown): void {
       },
     })
     seen = { updater, ui: createUpdateUi(win, updater, openLink, () => vue.rootProvide<{ onShow?(): void; onHide?(): void }>('modrinth:modalBehavior')) }
-    win.setTimeout(() => void updater.start(), UPDATE_LOOK_AFTER_MS)
+    if (life.stopped !== 'run stock once' && life.stopped !== 'ask mode') win.setTimeout(() => void updater.start(), UPDATE_LOOK_AFTER_MS)
   }
 
   const startUi = () => {
@@ -747,7 +749,10 @@ function run(win: Window, rawFacts: unknown): void {
     step('warnWatch', !!health, health ? undefined : 'console.warn missing')
     const media = installMediaShim(win, stats)
     step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
-    if (filter) opening.follow(filter)
+    if (filter) {
+      opening.follow(filter)
+      if (facts.os === 'linux') filter.followIpc('restart_app', () => tellHook(win, ['modranth:before-restart']), 'loader')
+    }
     health?.onFallback(() => {
       if (life.readyAt === null) {
         const without = Object.fromEntries(live.filter((s) => usesIpc(s) && ranEarly(s)).map((s) => [s.entry.manifest.id, 'requests' as const]))

@@ -51,6 +51,12 @@ export interface Host {
 
 type Child = Node | string
 
+export const focused = (doc: Document): Element | null => {
+  let node = doc.activeElement
+  while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+  return node
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, props: { class?: string; text?: string; attrs?: Record<string, string>; onClick?: () => void } = {}, children: Child[] = []): HTMLElementTagNameMap[K] {
   const node = doc.createElement(tag)
   if (props.class) node.className = props.class
