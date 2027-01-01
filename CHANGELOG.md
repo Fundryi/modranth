@@ -10,6 +10,7 @@ Released: 2027-01-01
 
 - **Updates you can see.** The app tells you about a new version, shows what changed and updates with one click.
 - **Check for updates.** A button on the Modranth page.
+- **See which AI is connected.** The MCP server shows its name with a green dot, and how to connect one in a few words.
 
 ### Better
 
@@ -18,6 +19,13 @@ Released: 2027-01-01
 - **Pictures with On and Off.** They show what a feature changes, with "Off" on the left and "On" on the right.
 - **Less disk writing** is the new name of "Quiet in the background". It says when your computer does not need it.
 - **New installs ask first.** Automatic updates are off until you switch them on. If you had them on, they stay on.
+
+### Fixed
+
+- **Crash card:** "Open the log" stays at the right line.
+- **Themes:** the dark background of our windows and the gallery picture follow your theme.
+- **Settings of a mod:** the entry is there even if you open the menu right away.
+- **Linux:** Modranth is still there when the Modrinth App restarts itself.
 
 ## 1.9.0
 
