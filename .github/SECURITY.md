@@ -95,7 +95,7 @@ All of this goes through the app itself. "App size" also saves one setting of th
 
 ## What goes over the network
 
-- **GitHub:** once a day, when you start the app, Modranth asks for the number of its newest version. GitHub sees your IP address, the time and the name "modranth", nothing about you, your computer or the app. If there is a newer version, it is downloaded from there. You can switch this off on the Modranth page or in the Modranth window. The window also looks when you open it.
+- **GitHub:** when you start the app, Modranth asks for the number of its newest version. GitHub sees your IP address, the time and the name "modranth", nothing about you, your computer or the app. If there is a newer version, the list of changes is loaded from there, and the version itself after your click, or by itself if you switched that on. The window also looks when you open it.
 - **Modrinth:** many features load project data, lists of versions and pictures, and Modrinth sees which projects they ask about. "Pack order" also loads a small part of a resource pack. What you type into Quick search is sent to Modrinth to search, with "Find instances by mod" also what you type into the search of your library, and so is what an AI searches for through the MCP server and which mods it checks. When an AI looks at your Modrinth accounts, the app asks Modrinth for their names. Your collections, follows and news are loaded and changed with the app's own login, and only while that login is valid. What an AI adds or installs is downloaded, almost all of it by the app itself. Every feature on the Modranth page says what it loads.
 - **Azul:** when you click to install a Java, the app downloads it from there.
 - **Mojang:** when an AI looks at your skins or changes them, the app asks Mojang with your Minecraft login.
@@ -108,7 +108,7 @@ There is no telemetry.
 
 Whoever controls the GitHub account of this project controls the updates. Modranth takes them only from the releases of this repository, over HTTPS, and only if the version number is higher. It compares each download with the SHA-256 checksum in the same release and refuses a file that does not match. That catches damaged and incomplete downloads. It does not protect you from someone who took over the account, because they could change the checksum too.
 
-Modranth installs updates by itself. If you would rather decide each time, switch off "Update Modranth automatically" on the Modranth page or in the Modranth window.
+Modranth installs an update only after your click, unless you switch on "Install updates automatically" on the Modranth page or in the Modranth window. Who installed it before version 2.0.0 had that on, and it stays on.
 
 ## What you have to trust
 

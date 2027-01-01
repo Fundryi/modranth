@@ -360,7 +360,9 @@ The command for macOS also skips Apple's check of downloaded programs, which Mod
 
 ## Update, repair, uninstall
 
-Modranth updates itself. When it finds a new version, it uses it from the next start of the app.
+When there is a new version, the app tells you. **See what's new** shows what changed, and **Update and restart** does the rest. You can also look yourself: **Check for updates** on the Modranth page, under Updates.
+
+If you switch on **Install updates automatically** there, it happens by itself when the app starts. It counts down before the restart, and **Later** stops it. The app never restarts while a game is running.
 
 For everything else, open **Modranth** from the Start menu, from the app menu on Linux, or from Applications on macOS. There you find **Repair**, **Turn off** (it stays installed, but the app starts without it) and **Uninstall**. On Windows you can also uninstall it under Settings, Installed apps. On macOS, move Modranth from Applications to the Trash after you uninstalled it.
 
