@@ -1093,7 +1093,7 @@
       await hit(presetOf('default'))
       if (!over) {
         askFor('default')
-        await wait(700 + more)
+        await wait(1600 + more)
         await hit(question.querySelector('.use'))
         if (over && !touched) askFor(null)
       }
