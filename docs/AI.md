@@ -21,7 +21,7 @@ irm https://modranth.fundryi.de/windows.ps1 | iex
 ```sh
 # Linux
 curl -fsSL https://modranth.fundryi.de/linux.sh | bash
-# Linux without a desktop, or without a window
+# Linux without a desktop, or without a window. Starts with no-ads, the user can change it in the app
 curl -fsSL https://modranth.fundryi.de/linux.sh | bash -s install
 # macOS, without sudo
 curl -fsSL https://modranth.fundryi.de/mac.sh | bash
@@ -36,15 +36,15 @@ Below, `<program>` is this path. Keep the quotation marks.
 | System | Program |
 |---|---|
 | Windows, PowerShell | `"$env:LOCALAPPDATA\modranth\modranth.exe"` |
-| Linux | `"$HOME/.local/share/modranth/modranth"` |
+| Linux | `"${XDG_DATA_HOME:-$HOME/.local/share}/modranth/modranth"` |
 | macOS | `"$HOME/Library/Application Support/modranth/Modranth.app/Contents/MacOS/modranth"` |
 
-In PowerShell, put `&` in front when you run it: `& "$env:LOCALAPPDATA\modranth\modranth.exe" status`.
+In PowerShell, put `&` in front when you run it: `& "$env:LOCALAPPDATA\modranth\modranth.exe" status`. In Git Bash the program is `"$LOCALAPPDATA/modranth/modranth.exe"`, and the install command runs as `powershell -NoProfile -Command "irm https://modranth.fundryi.de/windows.ps1 | iex"`.
 
 | Command | What it does |
 |---|---|
 | `<program> status` | Versions and the state of every part |
-| `<program> install --preset no-ads` | Install without a window. Also `keep-ads` or `nothing` |
+| `<downloaded program> install --preset no-ads` | First install without a window. Also `keep-ads` or `nothing` |
 | `<program> update`, `repair`, `uninstall` | As named |
 | `<program> safe-start on`, `off` | Start the app without Modranth, or with it again |
 | `<program> auto-update on`, `off` | Install new versions by itself, or ask the user first |

@@ -43,12 +43,12 @@ Modranth is an add-on, not a fork. You keep the app you have with all your insta
 ## Features
 
 <p align="center">
-<a href="docs/FEATURES.md#look"><picture><source media="(max-width: 600px)" srcset="docs/images/card-themes-phone.webp"><img src="docs/images/card-themes.webp" width="830" alt="39 themes for the whole app, or just your own accent color. The same page in App theme, Dracula, Nord, Gruvbox, Catppuccin and Cherry Grove"></picture></a>
+<a href="docs/FEATURES.md#look"><picture><source media="(max-width: 600px)" srcset="docs/images/card-themes-phone.webp"><img src="docs/images/card-themes.webp" width="830" alt="39 themes for the whole app, or just your own accent color. One page in themes like Nord, Gruvbox and Cherry Grove"></picture></a>
 <a href="docs/FEATURES.md#discover"><img src="docs/images/card-pictures.webp" width="412" alt="Choose by picture: shaders and resource packs, big enough to see. Tick several and install them together"></a>
-<a href="docs/FEATURES.md#project-pages"><img src="docs/images/card-inside.webp" width="412" alt="Look inside a modpack: every mod in it, before you install it"></a>
-<a href="docs/FEATURES.md#minecraft-itself"><picture><source media="(max-width: 600px)" srcset="docs/images/card-crash-phone.webp"><img src="docs/images/card-crash.webp" width="830" alt="It crashed? It tells you why: one plain sentence, the line of the log, and a button that fixes it"></picture></a>
-<a href="docs/FEATURES.md#your-mods"><img src="docs/images/card-finder.webp" width="412" alt="It finds the mod that crashes. Nothing in the log? It tries half of them at a time"></a>
-<a href="docs/FEATURES.md#your-mods"><img src="docs/images/card-check.webp" width="412" alt="It checks your mods first: missing, doubled or wrong ones, before you play. One click fixes each"></a>
+<a href="docs/FEATURES.md#project-pages"><img src="docs/images/card-inside.webp" width="412" alt="Look inside a modpack: see what is in it, before you install it"></a>
+<a href="docs/FEATURES.md#minecraft-itself"><picture><source media="(max-width: 600px)" srcset="docs/images/card-crash-phone.webp"><img src="docs/images/card-crash.webp" width="830" alt="It crashed? It tells you why: one plain sentence, the line of the log, and a button for the next step"></picture></a>
+<a href="docs/FEATURES.md#your-mods"><img src="docs/images/card-finder.webp" width="412" alt="It finds the mod that crashes. Nothing in the log? It turns off half of them at a time"></a>
+<a href="docs/FEATURES.md#your-mods"><img src="docs/images/card-check.webp" width="412" alt="It checks your mods first: missing, doubled or wrong ones, before you play"></a>
 <a href="docs/FEATURES.md#minecraft-itself"><img src="docs/images/card-faster.webp" width="412" alt="Adds speed mods that fit. One click puts them in, one takes them out"></a>
 <a href="docs/FEATURES.md#your-mods"><img src="docs/images/card-undo.webp" width="412" alt="Bad update? Undo it. All of it, or only the one mod that broke"></a>
 <a href="docs/FEATURES.md#project-pages"><picture><source media="(max-width: 600px)" srcset="docs/images/card-graph-phone.webp"><img src="docs/images/card-graph.webp" width="830" alt="Every dependency at a glance: what a modpack needs, as a map you can drag"></picture></a>
