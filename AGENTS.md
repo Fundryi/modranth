@@ -9,7 +9,7 @@ Optional modules for the installed Modrinth App (the Tauri desktop app from `mod
 | `crates/` | Rust: the installer, the hook per platform, `crash/`, the crash reader, and `ai/`, the tools of the MCP server |
 | `web/` | The script loaded into the app: `loader/` (with the pictures of the starting points in `loader/pictures/`), `locales/` (the texts, one file per language) and `modules/`: `own/` (written by us), `extras/` (ported from `modrinth-extras`), `shared/` (our helpers for both), and `ai/`, the part of the MCP server that works in the page |
 | `scripts/` | Building the program |
-| `docs/` | How it works (`DESIGN.md`), the pictures of the readme (`images/`) and the website (`site/`) |
+| `docs/` | How it works (`DESIGN.md`), every feature (`FEATURES.md`), the page for AI programs (`AI.md`), the pictures of the readme (`images/`) and the website (`site/`) |
 | `.github/` | Issue forms, security policy, the pull request template and two workflows: one puts `docs/site/` online, one looks once a day for a new Modrinth App or modrinth-extras and opens an issue. Every check and build runs locally |
 
 Not in Git: `release/` (only the finished programs, one file per system and processor, always the newest version), `target/`, `web/dist/` and `web/node_modules/` (made by building, can be deleted at any time), `.local/` (private notes and test material). Create no other folder at the top level.
