@@ -2,8 +2,8 @@ use std::ffi::{c_int, c_void};
 use std::path::{Path, PathBuf};
 
 use crate::ffi::Api;
-use crate::log;
 use crate::page::{self, Channel};
+use crate::{attach, log};
 
 const CHANNEL: Channel = Channel {
     name: c"modranthAi",
@@ -36,6 +36,9 @@ unsafe extern "C" fn received(
         (unsafe { page::read(message, reply, view) }, log::folder())
     {
         unsafe { page::remember(view) };
+        if message == hook_core::BEFORE_RESTART {
+            attach::before_restart();
+        }
         hook_core::ai_message(
             folder,
             crate::LIBRARY_NAME,

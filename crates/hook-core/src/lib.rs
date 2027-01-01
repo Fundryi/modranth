@@ -24,6 +24,7 @@ pub const SELF_UPDATE_COMMAND: &str = "self-update";
 pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(60);
 pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
+pub const BEFORE_RESTART: &str = r#"["modranth:before-restart"]"#;
 pub const LINK_TEST_FILE: &str = "link-test";
 pub const BUNDLE_FILE: &str = "modranth.js";
 pub const LOG_FILE: &str = "hook.log";

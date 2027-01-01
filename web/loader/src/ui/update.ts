@@ -51,7 +51,7 @@ dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 16px 16px 24px;border-bottom:1px solid var(--m-line)}
 .head h2{font-size:18px;line-height:24px;font-weight:700;color:var(--m-strong)}
-.body{flex:1;min-height:0;overflow-y:auto;padding:4px 24px 20px;overflow-wrap:break-word}
+.body{flex:0 1 auto;min-height:0;overflow-y:auto;padding:4px 24px 20px;overflow-wrap:break-word}
 .body:focus-visible{outline:2px solid var(--m-brand);outline-offset:-2px}
 .body h3{margin:20px 0 0;font-size:16px;font-weight:700;color:var(--m-strong)}
 .body h5{margin:16px 0 6px;font-size:14px;font-weight:700;color:var(--m-good)}

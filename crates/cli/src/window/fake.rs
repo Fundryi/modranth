@@ -259,7 +259,7 @@ fn state(health: Health, installed: Option<String>) -> State {
         app_running: false,
         installed,
         turned_off: false,
-        auto_update: true,
+        auto_update: health != Health::Absent,
         preset: Preset::NoAds,
         detail: String::new(),
         cannot_load: false,

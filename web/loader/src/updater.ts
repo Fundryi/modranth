@@ -8,6 +8,7 @@ const PROGRESS_MS = 250
 const PROGRESS_LOOKS = 120
 const RESTART_LIMIT_MS = 8000
 const LATER_KEY = 'modranth:updateLater'
+const RESTARTED_KEY = 'modranth:updateRestarted'
 const GAMES = 'plugin:process|process_get_all'
 const INSTALLS = 'plugin:install|install_job_list'
 const RESTART = 'restart_app'
@@ -48,7 +49,7 @@ interface Spec {
   before: string | null
   isAutomatic(): boolean
   invoke(command: string, args: object): Promise<unknown>
-  beforeRestart(): void
+  beforeRestart(): Promise<void>
   changed(): void
 }
 
@@ -132,7 +133,8 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
     ready(version, { restarting: true })
     const why = await busy()
     if (why === 'game' || why === 'install') return ready(version, { waits: why })
-    beforeRestart()
+    store.set(RESTARTED_KEY, version)
+    await beforeRestart()
     win.setTimeout(() => ready(version, { waits: 'hand' }), RESTART_LIMIT_MS)
     await invoke(RESTART, {}).catch(() => ready(version, { waits: 'hand' }))
   }
@@ -158,9 +160,10 @@ export function createUpdater({ win, api, store, own, before, isAutomatic, invok
     restart,
     async start() {
       await look()
-      if (state.kind === 'found' && isAutomatic() && !isPutOff(state.version)) await install()
+      const goesAlone = (version: string) => isAutomatic() && store.get(RESTARTED_KEY) !== version
+      if (state.kind === 'found' && goesAlone(state.version) && !isPutOff(state.version)) await install()
       if ((state.kind === 'found' || state.kind === 'ready') && !isPutOff(state.version)) {
-        if (state.kind === 'ready' && isAutomatic()) await countDown(state.version)
+        if (state.kind === 'ready' && goesAlone(state.version)) await countDown(state.version)
         ask('next')
       } else if (before !== null) ask('own')
     },

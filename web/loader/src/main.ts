@@ -45,6 +45,7 @@ const OPENING_WAIT_MS = 10000
 const EXPERIMENT_WATCH_MS = 15000
 const STILL_LOADING_MS = 1000
 const UPDATE_LOOK_AFTER_MS = 4000
+const BEFORE_RESTART_MS = 300
 const HARMLESS = 'plugin:app|version'
 
 const strings = defineTexts('app', {
@@ -569,7 +570,11 @@ function run(win: Window, rawFacts: unknown): void {
         if (!invoke) throw new Error('the app cannot be reached')
         return invoke(command, args)
       },
-      beforeRestart: () => tellHook(win, ['modranth:good-start']),
+      async beforeRestart() {
+        tellHook(win, ['modranth:good-start'])
+        tellHook(win, ['modranth:before-restart'])
+        await delay(win, BEFORE_RESTART_MS)
+      },
       changed() {
         seen?.ui.refresh()
         refreshUi()

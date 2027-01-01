@@ -1,12 +1,15 @@
-use std::ffi::{OsStr, c_char, c_int};
+use std::ffi::{OsStr, OsString, c_char, c_int};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::{auto_update, log};
 
 const SYSTEM_APP: &str = "/usr/bin/ModrinthApp";
 const APP_IN_APPDIR: &str = "usr/bin/ModrinthApp";
 const PRELOAD_ENV: &str = "LD_PRELOAD";
+
+static CLEARED: OnceLock<OsString> = OnceLock::new();
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Package {
@@ -93,7 +96,15 @@ fn clear_own_preload() -> &'static str {
             std::env::set_var(PRELOAD_ENV, OsStr::from_bytes(&foreign.join(&b':')));
         }
     }
+    let _ = CLEARED.set(value);
     "cleared"
+}
+
+pub fn before_restart() {
+    if let Some(value) = CLEARED.get() {
+        unsafe { std::env::set_var(PRELOAD_ENV, value) };
+        log::step("preload=back for the restart");
+    }
 }
 
 fn is_single_threaded() -> bool {
