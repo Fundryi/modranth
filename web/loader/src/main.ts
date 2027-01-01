@@ -751,7 +751,10 @@ function run(win: Window, rawFacts: unknown): void {
     step('mediaShim', !!media, media ? undefined : 'window.matchMedia missing')
     if (filter) {
       opening.follow(filter)
-      if (facts.os === 'linux') filter.followIpc('restart_app', () => tellHook(win, ['modranth:before-restart']), 'loader')
+      if (facts.os === 'linux') filter.holdIpc('restart_app', () => {
+        tellHook(win, ['modranth:before-restart'])
+        return delay(win, BEFORE_RESTART_MS)
+      }, 'loader')
     }
     health?.onFallback(() => {
       if (life.readyAt === null) {
