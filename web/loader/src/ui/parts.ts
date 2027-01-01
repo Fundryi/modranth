@@ -39,6 +39,7 @@ const GLYPHS = {
   good: [['path', { d: 'M3.5 8.5l3 3 6-7' }]],
   warn: [['path', { d: 'M8 2.5L1.5 13.5h13zM8 6.5v3M8 11.5h.01' }]],
   back: [['path', { d: 'M10 3.5L5.5 8l4.5 4.5' }]],
+  news: [['path', { d: 'M8 12.5v-9M4.5 7L8 3.5 11.5 7' }]],
   flask: [['path', { d: 'M5.5 2.5h5M6.5 2.5v4L3 12.2a1 1 0 0 0 .9 1.5h8.2a1 1 0 0 0 .9-1.5L9.5 6.5v-4M5 10h6' }]],
 } satisfies Record<string, Shape[]>
 
@@ -105,11 +106,11 @@ export function chooseWithArrows(box: HTMLElement, buttons: HTMLElement[]): void
   })
 }
 
-export function troubleCard(doc: Document): { element: HTMLElement; show(trouble: Trouble | null): void } {
+export function troubleCard(doc: Document, kind: 'warn' | 'news' = 'warn'): { element: HTMLElement; show(trouble: Trouble | null): void } {
   const title = el(doc, 'b')
   const text = el(doc, 'p')
   const row = el(doc, 'div', { class: 'row' })
-  const element = el(doc, 'div', { class: 'trouble' }, [glyph(doc, 'warn'), el(doc, 'div', { class: 'words' }, [title, text, row])])
+  const element = el(doc, 'div', { class: `trouble ${kind}` }, [glyph(doc, kind), el(doc, 'div', { class: 'words' }, [title, text, row])])
   element.hidden = true
   let shown = ''
   return {

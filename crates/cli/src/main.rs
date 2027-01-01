@@ -9,6 +9,7 @@ mod job;
 mod kept;
 mod last_run;
 mod names;
+mod page_update;
 mod platform;
 mod record;
 mod release;
@@ -49,7 +50,7 @@ Commands:
   uninstall            Remove Modranth; the Modrinth App is stock again
   status               Show every part and its state
   safe-start on|off    Start the app without Modranth, or with it again
-  auto-update on|off   Let Modranth update itself, or not (default: on)
+  auto-update on|off   Install new versions by itself, or not (off at first)
   licenses             Show the licence and the third-party licences
   mcp                  Run the MCP server; your AI program starts this itself
   ai [tool]            The same tools for an AI program in a terminal

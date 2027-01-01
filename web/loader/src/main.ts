@@ -9,7 +9,7 @@ import { installFetchFilter } from './fetch-filter.ts'
 import { installWarnWatch } from './ipc-health.ts'
 import { installMediaShim } from './media.ts'
 import { message } from './message.ts'
-import { autoUpdate, updatedTo } from './auto-update.ts'
+import { autoUpdate, versionBefore } from './auto-update.ts'
 import { features, groups, modules, pictures } from './modules.ts'
 import { createNotice, type NoticeContent } from './notice.ts'
 import { installObserver } from './observer.ts'
@@ -27,7 +27,10 @@ import { watchPageLoad } from './page-load.ts'
 import { createPage, type Page } from './ui/page.ts'
 import type { PanelActions } from './ui/panel.ts'
 import { createPlace, PAGE_PATH, type AppRouter, type Place } from './ui/place.ts'
+import type { Updates } from './ui/overview.ts'
+import { createUpdateUi } from './ui/update.ts'
 import { readUpdate, showUpdatePrompt } from './update.ts'
+import { createUpdater } from './updater.ts'
 import { installVueCapture } from './vue-capture.ts'
 
 const BUNDLE_VERSION = MODRANTH_BUNDLE_VERSION
@@ -41,6 +44,7 @@ const MOUNT_WAIT_MS = 20000
 const OPENING_WAIT_MS = 10000
 const EXPERIMENT_WATCH_MS = 15000
 const STILL_LOADING_MS = 1000
+const UPDATE_LOOK_AFTER_MS = 4000
 const HARMLESS = 'plugin:app|version'
 
 const strings = defineTexts('app', {
@@ -263,7 +267,8 @@ function run(win: Window, rawFacts: unknown): void {
     return dirty() ? strings.reload : null
   }
 
-  let updated: string | null = null
+  let before: string | null = null
+  let seen: Updates | null = null
   let page: Page | null = null
   let place: Place | null = null
   const updates = autoUpdate(win, rawFacts)
@@ -313,7 +318,7 @@ function run(win: Window, rawFacts: unknown): void {
       win.location.assign('/')
     },
     async reset() {
-      if (updates && !updates.on) await updates.set(true).catch(() => {})
+      if (updates?.on) await updates.set(false).catch(() => {})
       if (ai?.helper.on || ai?.helper.problem) await ai.helper.turn(false).catch(() => {})
       store.clearForReload()
       reload()
@@ -378,8 +383,9 @@ function run(win: Window, rawFacts: unknown): void {
     pictures,
     startsOn: (preset, id) => modules.some((m) => m.manifest.id === id && startsOn(preset, m.manifest)),
     autoUpdate: updates,
+    updates: seen,
     ai: (ai ??= makeAi())?.helper ?? null,
-    updatedTo: updated,
+    updatedTo: before === null ? null : BUNDLE_VERSION,
     openLink,
     os: facts.os,
     leave() {
@@ -406,6 +412,8 @@ function run(win: Window, rawFacts: unknown): void {
   const notice = createNotice(win, store, facts.appVersion, BUNDLE_VERSION, openTroubled)
 
   const refreshUi = () => {
+    const found = seen?.updater.state().kind
+    nav?.setNews(found === 'found' || found === 'ready')
     nav?.setAttention(life.ipcInactive || states.map(runState).some((r) => r.kind === 'skipped' || hasProblem(r)))
     page?.refresh()
   }
@@ -539,10 +547,43 @@ function run(win: Window, rawFacts: unknown): void {
 
   life.stopped = stopReason()
 
+  const lookForUpdates = () => {
+    const jobs = openJobs(win, rawFacts)
+    if (!jobs || !updates) return
+    const updater = createUpdater({
+      win,
+      store,
+      own: BUNDLE_VERSION,
+      before,
+      api: {
+        jobs,
+        onDispose: (fn) => fn,
+        after(ms, fn) {
+          const timer = win.setTimeout(fn, ms)
+          return () => win.clearTimeout(timer)
+        },
+      },
+      isAutomatic: () => updates.on,
+      invoke: async (command, args) => {
+        const invoke = invokeOf<unknown>(win)
+        if (!invoke) throw new Error('the app cannot be reached')
+        return invoke(command, args)
+      },
+      beforeRestart: () => tellHook(win, ['modranth:good-start']),
+      changed() {
+        seen?.ui.refresh()
+        refreshUi()
+      },
+    })
+    seen = { updater, ui: createUpdateUi(win, updater, openLink, () => vue.rootProvide<{ onShow?(): void; onHide?(): void }>('modrinth:modalBehavior')) }
+    win.setTimeout(() => void updater.start(), UPDATE_LOOK_AFTER_MS)
+  }
+
   const startUi = () => {
     try {
       nav = installNavEntry(win, watch, () => translate(vue, 'label.settings'), () => openPage())
-      if (store.readable) updated = updatedTo(store, BUNDLE_VERSION)
+      if (store.readable) before = versionBefore(store, BUNDLE_VERSION)
+      lookForUpdates()
       getPlace()
       step('navEntry', nav.present())
       refreshUi()

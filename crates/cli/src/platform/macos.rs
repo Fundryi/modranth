@@ -30,6 +30,7 @@ pub const APP_KEY: &str = "folder";
 pub const APP_HELP: &str = "  --app <app>    The Modrinth App, if it is not in Applications";
 pub const START_HINT: &str = "Start the Modrinth App as always.";
 pub const LATER_NOTE: &str = "Keep Modranth in Applications to update, repair or remove it later.";
+pub const LATER_ROW: (&str, &str) = ("Keep Modranth in Applications to repair or remove it", "");
 pub const LATER_HINTS: &[&str] = &[];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE];
 

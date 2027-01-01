@@ -82,6 +82,8 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 
 .trouble{display:grid;grid-template-columns:var(--m-icon) minmax(0,1fr);gap:var(--m-space-3);padding:var(--m-space-4);border-radius:var(--m-radius-l);background:var(--m-raised);box-shadow:inset 0 0 0 1px var(--m-line)}
 .trouble>svg{margin-top:2px;color:var(--m-warn)}
+.trouble.news>svg{color:var(--m-good)}
+.trouble.news{box-shadow:inset 0 0 0 1px var(--m-brand)}
 .trouble .words{display:grid;gap:var(--m-space-1)}
 .trouble .row{display:flex;flex-wrap:wrap;gap:var(--m-space-2);margin-top:var(--m-space-2)}
 .trouble .small,.trouble textarea,.trouble pre{margin-top:var(--m-space-2)}

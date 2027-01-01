@@ -6,6 +6,12 @@ use std::thread;
 use super::system;
 use crate::platform::{ASSET, sha256};
 
+const CHANGELOG: &str = concat!(
+    "# Changelog\n\n## Next\n\n- Soon.\n\n## 99.0.0\n\n- **New.** One.\n\n## ",
+    env!("CARGO_PKG_VERSION"),
+    "\n\n- Two.\n\n## 0.0.1\n\n- Three.\n"
+);
+
 #[derive(Clone)]
 pub enum Site {
     Offline,
@@ -35,6 +41,8 @@ impl Site {
             (place, &[][..])
         } else if target.ends_with("/SHA256SUMS") {
             ("200 OK".to_owned(), sums.as_bytes())
+        } else if target.ends_with("/CHANGELOG.md") {
+            ("200 OK".to_owned(), CHANGELOG.as_bytes())
         } else if let Some(asset) = asset {
             ("200 OK".to_owned(), &asset[..])
         } else {

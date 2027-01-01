@@ -7,7 +7,7 @@ use crate::engine::Step;
 use crate::release::VERSION;
 
 pub const PRODUCT: &str = "Modranth";
-pub const AUTO_UPDATE: &str = "Update Modranth automatically";
+pub const AUTO_UPDATE: &str = "Install updates automatically";
 
 pub const LOADING: &str = "Looking for the Modrinth App";
 pub const NO_APP: &str = "Modrinth App not found";

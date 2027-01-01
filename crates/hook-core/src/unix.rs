@@ -22,7 +22,25 @@ use crate::{
 
 const SOCKET_FILE: &str = "socket";
 const SHORT_FOLDER: &str = "modranth-";
-const JOB_VARIABLES: [&str; 4] = ["HOME", "PATH", "LANG", "TMPDIR"];
+const JOB_VARIABLES: [&str; 17] = [
+    "HOME",
+    "PATH",
+    "LANG",
+    "TMPDIR",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_DIRS",
+    "XDG_CONFIG_DIRS",
+    "XDG_CURRENT_DESKTOP",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+    "no_proxy",
+    "NO_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+];
 const PAUSE_AFTER_FAILED_ACCEPT: Duration = Duration::from_secs(1);
 
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);

@@ -30,6 +30,10 @@ pub const APP_HELP: &str = "  --app <file>   Program file of the Modrinth App: t
                  /usr/bin/ModrinthApp (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App from the menu.";
 pub const LATER_NOTE: &str = "You can delete the downloaded file. To update, repair or remove Modranth later, open Modranth from the app menu.";
+pub const LATER_ROW: (&str, &str) = (
+    "Repair or remove it later from the app menu",
+    "You can delete the download",
+);
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a terminal."];
 pub const HOME_FILES: &[&str] = &[HOOK_FILE, links::ICON_FILE];
 

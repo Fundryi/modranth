@@ -25,6 +25,8 @@ font-size:14px;line-height:1.4;color:var(--m-text)}
 [hidden]{display:none!important}
 `
 
+export const MARK: Shape = ['path', { fill: 'currentColor', stroke: 'none', d: 'M3 4H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 5a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM21 11H9.899a5 5 0 0 1 0 2H21a1 1 0 0 0 0-2zM2 12a3 3 0 1 1 6 0a3 3 0 1 1-6 0zM3 18H14.101a5 5 0 0 0 0 2H3a1 1 0 0 1 0-2zM16 19a3 3 0 1 1 6 0a3 3 0 1 1-6 0z' }]
+
 export const BASE_CSS = `
 h2,p{margin:0;padding:0}
 button{font:inherit;margin:0;cursor:pointer;border:0;background:transparent;color:inherit}

@@ -14,11 +14,10 @@ use modranth_crash::{mod_names, why_it_crashed};
 use serde_json::{Value, json};
 
 use crate::names::names;
-use crate::{graphics, worlds};
+use crate::{graphics, page_update, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
-const ABOUT_THE_PC: &str = "graphics";
 const RESTORE: &str = "restore";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const RESTORE_KEPT_FOR: u32 = 30;
@@ -94,12 +93,14 @@ fn run(file: &Path) -> Option<()> {
     let is_over = AtomicBool::new(false);
     let answer = thread::scope(|scope| {
         let beating = scope.spawn(|| beat(&answer_file, &progress, &is_over));
-        let answer = if question["do"] == ABOUT_THE_PC {
-            Some(graphics::answer(&question))
-        } else {
-            is_there
+        let home = place.parent().unwrap_or(place);
+        let answer = match job.as_str() {
+            "graphics" => Some(graphics::answer(&question)),
+            "update-look" => Some(page_update::look(home, &question)),
+            "update-install" => Some(page_update::install(home, &progress)),
+            _ => is_there
                 .then(|| work(question, &instance, place, unfinished.as_mut(), &progress))
-                .flatten()
+                .flatten(),
         };
         is_over.store(true, Ordering::Release);
         beating.thread().unpark();

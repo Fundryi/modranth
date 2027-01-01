@@ -9,6 +9,13 @@ import { createGeneral } from './general.ts'
 import type { PanelActions, PanelModel, PanelModule } from './panel.ts'
 import { button, chooseWithArrows, glyph, pictureOf, setChosen, setText, troubleCard, type OpenLink, type Trouble, type View } from './parts.ts'
 import { colourAppTile, themeTile, tileStrings } from './tile.ts'
+import type { Updater } from '../updater.ts'
+import { updateNotice, type UpdateUi } from './update.ts'
+
+export interface Updates {
+  updater: Updater
+  ui: UpdateUi
+}
 
 export type StartsOn = (preset: Preset, module: string) => boolean
 
@@ -70,6 +77,7 @@ interface OverviewSpec {
   updatedTo: string | null
   os: string
   autoUpdate: AutoUpdate | null
+  updates: Updates | null
   ai?: AiHelper | null
   openLink: OpenLink
   report(): string
@@ -77,10 +85,10 @@ interface OverviewSpec {
   refresh(): void
 }
 
-export function createOverview(win: Window, { actions, pictures, startsOn, updatedTo, os, autoUpdate, ai, openLink, report, open, refresh }: OverviewSpec): View {
+export function createOverview(win: Window, { actions, pictures, startsOn, updatedTo, os, autoUpdate, updates, ai, openLink, report, open, refresh }: OverviewSpec): View {
   const doc = win.document
   const first = actions.model()
-  const general = createGeneral(win, { actions, autoUpdate, ai, openLink, report, refresh })
+  const general = createGeneral(win, { actions, autoUpdate, updates, ai, openLink, report, refresh })
   const heading = el(doc, 'h1', { text: 'Modranth', attrs: { tabindex: '-1' } })
   const versions = el(doc, 'p', { class: 'quiet' })
   const statusText = el(doc, 'span')
@@ -88,6 +96,7 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
   const good = glyph(doc, 'good')
   const status = el(doc, 'p', { attrs: { role: 'status' } }, [good, dot, statusText])
   const checked = el(doc, 'p', { class: 'quiet' })
+  const news = troubleCard(doc, 'news')
   const notRunning = troubleCard(doc)
   const problems = troubleCard(doc)
 
@@ -166,6 +175,7 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
     el(doc, 'header', { class: 'head main' }, [el(doc, 'div', { class: 'titles' }, [heading, versions, ...(updatedTo !== null ? [el(doc, 'p', { class: 'small quiet', text: strings.updatedTo({ version: updatedTo }) })] : [])]), status]),
     ...(first.readable ? [] : [el(doc, 'p', { class: 'quiet', text: strings.notReadable })]),
     checked,
+    news.element,
     notRunning.element,
     problems.element,
     el(doc, 'section', { class: 'part' }, [startBox, line]),
@@ -188,6 +198,7 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
       checked.hidden = model.checked === null
       setText(checked, model.checked ?? '')
 
+      news.show(updates && updateNotice(doc, updates.updater, updates.ui))
       const skipped = model.modules.filter((m) => m.on && m.run.kind === 'skipped')
       const appChanged = skipped.every((m) => m.run.kind === 'skipped' && m.run.why === 'app changed')
       const [only] = skipped

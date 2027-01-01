@@ -10,7 +10,7 @@ use crate::Options;
 use crate::commands;
 use crate::failure::{Code, Failure, IoContext};
 use crate::files::remove_if_present;
-use crate::platform::{self, PROGRAM_FILE};
+use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
 use crate::release::{TEST_BUILD, VERSION, is_newer};
 use crate::turn;
@@ -84,6 +84,38 @@ pub fn check(home: &Path) -> Result<(), Failure> {
     result.map(|_| ())
 }
 
+pub fn prepare(home: &Path) -> Result<String, Failure> {
+    let _turn = turn::take(home, &|| false)?.ok_or_else(stopped)?;
+    let record = Record::read(home).ok_or_else(stopped)?;
+    let installed = record.modranth_version;
+    if platform::check_user().is_err() {
+        return Ok(installed);
+    }
+    if is_unfinished(home) || is_newer(VERSION, &installed) {
+        commands::settle(home, &record.app);
+        platform::sweep();
+        place_as_recorded(home, record.app)?;
+        return Ok(VERSION.to_owned());
+    }
+    if auto_update_is_on(home) {
+        set_last_check(home, SystemTime::now())?;
+    }
+    Ok(installed)
+}
+
+pub fn bring(home: &Path, loaded: &dyn Fn(u64)) -> Result<String, Failure> {
+    platform::check_user()?;
+    let newest = update::newest()?;
+    let record = Record::read(home).ok_or_else(stopped)?;
+    if !is_newer(&newest, &record.modranth_version) && !is_unfinished(home) {
+        return Ok(record.modranth_version);
+    }
+    let folder = Downloads::new(home)?;
+    fetch(home, folder.path(), &newest, &|| true, loaded)?;
+    note(home, &format!("Modranth was updated to {newest}."));
+    Ok(newest)
+}
+
 fn note(home: &Path, said: &str) {
     let stamp = home.join(LAST_CHECK_FILE);
     let Ok(Some(_turn)) = turn::take(home, &|| false) else {
@@ -137,12 +169,23 @@ fn search(home: &Path, completed: Result<(), Failure>) -> Result<String, Failure
         return completed.map(|()| format!("Modranth is up to date ({VERSION})."));
     }
     let folder = Downloads::new(home)?;
-    fetch(home, folder.path(), &newest)?;
+    let is_wanted = || auto_update_is_on(home);
+    fetch(home, folder.path(), &newest, &is_wanted, &|_| ())?;
     Ok(format!("Modranth was updated to {newest}."))
 }
 
-fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
-    let program = update::download(version, folder, &|| false)?;
+fn fetch(
+    home: &Path,
+    folder: &Path,
+    version: &str,
+    is_wanted: &dyn Fn() -> bool,
+    loaded: &dyn Fn(u64),
+) -> Result<(), Failure> {
+    let asset = folder.join(ASSET);
+    let program = update::download(version, folder, &|| {
+        loaded(fs::metadata(&asset).map_or(0, |file| file.len()));
+        false
+    })?;
     let data = fs::read(&program).at("read", &program)?;
     if platform::architecture(&data) != platform::architecture(commands::own_program()?) {
         return Err(Failure::new(
@@ -150,7 +193,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
             format!("Modranth {version} is not made for this computer. Nothing was changed."),
         ));
     }
-    if !auto_update_is_on(home) {
+    if !is_wanted() {
         return Err(stopped());
     }
     let status = platform::silent_command(&program)
@@ -170,9 +213,7 @@ fn fetch(home: &Path, folder: &Path, version: &str) -> Result<(), Failure> {
 fn place() -> Result<(), Failure> {
     let home = platform::home()?;
     let _turn = turn::take(&home, &|| false)?;
-    let record = Record::read(&home)
-        .filter(|_| auto_update_is_on(&home))
-        .ok_or_else(stopped)?;
+    let record = Record::read(&home).ok_or_else(stopped)?;
     place_as_recorded(&home, record.app)
 }
 

@@ -12,7 +12,7 @@ use crate::failure::{Code, Failure, IoContext};
 use crate::files::temp_path;
 use crate::platform::{self, ASSET, PROGRAM_FILE};
 use crate::record::Record;
-use crate::release::{VERSION, is_newer, is_version, releases};
+use crate::release::{self, VERSION, is_newer, is_version, releases};
 use crate::terminal::NO_HINTS;
 use http::Trouble;
 
@@ -23,6 +23,7 @@ const UNCHANGED: &str = "Nothing was changed.";
 const SIZE_LIMIT: u64 = 100 * 1024 * 1024;
 const SUMS: &str = "SHA256SUMS";
 const SUMS_LIMIT: u64 = 64 * 1024;
+const CHANGELOG_LIMIT: u64 = 1024 * 1024;
 
 pub struct Downloads(PathBuf);
 
@@ -158,6 +159,10 @@ fn published() -> Result<Option<String>, Failure> {
         .rsplit_once("/tag/")
         .map(|(_, tag)| tag.trim_start_matches('v').to_owned())
         .filter(|version| is_version(version)))
+}
+
+pub fn changelog(version: &str) -> Result<String, Failure> {
+    http::text(&release::changelog(version), CHANGELOG_LIMIT).map_err(failure)
 }
 
 pub fn download(

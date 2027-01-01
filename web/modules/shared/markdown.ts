@@ -1,4 +1,3 @@
-import type { ReadyApi } from '../../loader/src/api.ts'
 import { el } from '../../loader/src/ui/dom.ts'
 
 export type Piece = string | Part
@@ -81,7 +80,7 @@ function inline(text: string, depth = 0): Piece[] {
 
 const empty = (pieces: Piece[]): boolean => pieces.every((piece) => (typeof piece === 'string' ? !piece.trim() : piece.tag === 'br' || empty(piece.inside)))
 
-export function drawMarkdown(api: ReadyApi, source: string): Array<Node | string> {
+export function drawMarkdown(api: { openExternal(url: string): unknown }, source: string): Array<Node | string> {
   const draw = (piece: Piece): Node | string => {
     if (typeof piece === 'string') return piece
     const { tag, href, inside } = piece

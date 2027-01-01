@@ -2,6 +2,20 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 2.0.0
+
+Released: 2027-01-01
+
+### New
+
+- **Updates you can see.** The app tells you about a new version, shows what changed and updates with one click.
+- **Check for updates.** A button on the Modranth page.
+
+### Better
+
+- **Automatic updates** count down before the app restarts, and "Later" stops it. Never while a game is running.
+- **New installs ask first.** Automatic updates are off until you switch them on. If you had them on, they stay on.
+
 ## 1.9.0
 
 Released: 2026-12-31

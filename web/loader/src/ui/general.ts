@@ -6,6 +6,8 @@ import { applyImport, exportMessage, exportSettings, importMessage, readImport }
 import { defineTexts } from '../texts.ts'
 import { el } from './dom.ts'
 import type { Mode, PanelActions, PanelModel } from './panel.ts'
+import type { Updates } from './overview.ts'
+import { updateLine } from './update.ts'
 import { button, chooseWithArrows, copier, linkButton, pageStrings, setChosen, setSwitch, setText, switchButton, type OpenLink } from './parts.ts'
 
 const PROJECT = 'https://github.com/Fundryi/modranth'
@@ -14,8 +16,8 @@ const TRANSLATE = `${PROJECT}/blob/main/CONTRIBUTING.md#translate`
 
 const strings = defineTexts('itself', {
   updates: 'Updates',
-  autoUpdate: 'Update Modranth automatically',
-  autoUpdateText: 'Looks once a day. A new version starts with the next start of the app.',
+  autoUpdate: 'Install updates automatically',
+  autoUpdateText: 'When the app starts. It tells you before it restarts.',
   notChanged: 'This could not be changed.',
   appUpdates: 'When the Modrinth App updates',
   appUpdatesText: 'An app update can change what a feature relies on.',
@@ -62,6 +64,7 @@ const MODES = [
 interface GeneralSpec {
   actions: PanelActions
   autoUpdate: AutoUpdate | null
+  updates: Updates | null
   ai?: AiHelper | null
   openLink: OpenLink
   report(): string
@@ -74,7 +77,7 @@ interface General {
   update(model: PanelModel): void
 }
 
-export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: open, report, refresh }: GeneralSpec): General {
+export function createGeneral(win: Window, { actions, autoUpdate, updates: seen, ai, openLink: open, report, refresh }: GeneralSpec): General {
   const doc = win.document
   const first = actions.model()
 
@@ -105,6 +108,9 @@ export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: 
     setSwitch(toggle, on)
     return line(title, strings.autoUpdateText, toggle, [failed])
   }
+
+  const versions = seen && updateLine(doc, seen.updater, seen.ui)
+  const versionLine = versions ? [el(doc, 'div', { class: 'line' }, [el(doc, 'div', { class: 'words' }, [versions.title, versions.text]), row(versions.control)])] : []
 
   const modes = MODES.map(({ mode, title, text }) => ({
     mode,
@@ -191,7 +197,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: 
   return {
     server: ai ? aiSection(win, ai, { line, row, set }) : null,
     sets: [
-      set(strings.updates, [...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
+      set(strings.updates, [...versionLine, ...(autoUpdate ? [updates(autoUpdate)] : []), afterAppUpdate()]),
       set(strings.settings, [language, ...(first.readable ? [backup(), reset()] : [])]),
       set(strings.help, [
         line(strings.without, strings.withoutText, row(start)),
@@ -200,6 +206,7 @@ export function createGeneral(win: Window, { actions, autoUpdate, ai, openLink: 
       set(strings.aboutTitle, [about]),
     ],
     update(model) {
+      versions?.update()
       setChosen(modes.map((m) => m.node), modes.find((m) => m.mode === model.mode)?.node)
       start.disabled = !model.canRunStock
       const { own: version, loader, app } = model.versions

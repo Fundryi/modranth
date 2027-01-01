@@ -7,6 +7,8 @@ use hook_core::{
     BUNDLE_FILE, LAST_CHECK_FILE, NO_AUTO_UPDATE_FILE, PRESET_FILE, PROGRAM_FILE, Preset,
 };
 
+use serde_json::json;
+
 use super::place::{Job, OLD, Place, Watcher};
 use super::site::{Site, publish};
 use super::system;
@@ -15,6 +17,8 @@ use crate::auto_update;
 use crate::commands;
 use crate::engine::{Health, Step};
 use crate::failure::Code;
+use crate::job::Progress;
+use crate::page_update;
 use crate::platform;
 use crate::record::{self, Record};
 use crate::release::VERSION;
@@ -160,15 +164,15 @@ cases! {
         commands::turn(&options, false).unwrap();
         assert_eq!(place.repair(), "Modranth is repaired.");
         place.expect(&on, "");
-        commands::turn_auto_update(&options, false).unwrap();
-        place.set_version(OLD);
-        place.install();
-        assert!(place.home.join(NO_AUTO_UPDATE_FILE).exists());
         assert!(!place.state().auto_update);
         commands::turn_auto_update(&options, true).unwrap();
+        place.set_version(OLD);
+        place.install();
+        assert!(!place.home.join(NO_AUTO_UPDATE_FILE).exists());
+        assert!(place.state().auto_update);
+        commands::turn_auto_update(&options, false).unwrap();
         place.expect(&on, "");
         commands::turn(&options, false).unwrap();
-        commands::turn_auto_update(&options, false).unwrap();
         place.uninstall();
         place.expect(&stock, "");
     }
@@ -249,6 +253,7 @@ cases! {
 
     a_failed_automatic_update_is_tried_again(place) {
         place.install();
+        commands::turn_auto_update(&place.options(), true).unwrap();
         let current = place.snapshot();
         place.set_version(OLD);
         publish(Site::release(VERSION, b""));
@@ -260,6 +265,23 @@ cases! {
         assert!(!hook_core::self_update_is_due(&place.home));
         fs::remove_file(place.home.join(LAST_CHECK_FILE)).unwrap();
         place.expect(&current, "");
+    }
+
+    the_app_asks_for_a_new_version_and_its_changes(place) {
+        place.install();
+        let before = place.snapshot();
+        let look = || page_update::look(&place.home, &json!({"since": "0.0.1"}));
+        assert!(look()["failed"].as_str().unwrap().contains("GitHub cannot be reached"));
+        publish(Site::release("99.0.0", b"not a program"));
+        let told = look();
+        assert_eq!((&told["newest"], &told["installed"]), (&json!("99.0.0"), &json!(VERSION)));
+        assert_eq!(told["news"], json!([
+            {"version": "99.0.0", "text": "- **New.** One."},
+            {"version": VERSION, "text": "- Two."},
+        ]));
+        let told = page_update::install(&place.home, &Progress::default());
+        assert!(told["failed"].is_string(), "{told}");
+        place.expect(&before, "");
     }
 
     without_the_app_nothing_is_installed(place) {

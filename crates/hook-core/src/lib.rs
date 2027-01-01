@@ -21,7 +21,7 @@ pub const SAFE_START_FILE: &str = "safe-start";
 pub const NO_AUTO_UPDATE_FILE: &str = "no-auto-update";
 pub const LAST_CHECK_FILE: &str = "last-update-check";
 pub const SELF_UPDATE_COMMAND: &str = "self-update";
-pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(10);
+pub const SELF_UPDATE_DELAY: Duration = Duration::from_secs(60);
 pub const BUNDLE_VERSION_TAG: &str = "BUNDLE_VERSION = \"";
 pub const PRESET_FILE: &str = "preset";
 pub const LINK_TEST_FILE: &str = "link-test";

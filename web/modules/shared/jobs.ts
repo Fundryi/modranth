@@ -8,6 +8,8 @@ export interface Told {
   [detail: string]: unknown
 }
 
+export type JobsApi = Pick<ReadyApi, 'jobs' | 'onDispose' | 'after'>
+
 export class NoProgram extends Error {}
 
 const LOOK_MS = 80
@@ -15,7 +17,7 @@ const LOOKS = 100
 
 export const newToken = (): string => crypto.randomUUID().replaceAll('-', '')
 
-export async function follow<T extends Told>(api: ReadyApi, token: string, every: number, looks: number, onChange: (told: T) => void = () => {}, end = Infinity): Promise<T | null> {
+export async function follow<T extends Told>(api: JobsApi, token: string, every: number, looks: number, onChange: (told: T) => void = () => {}, end = Infinity): Promise<T | null> {
   let last = ''
   let isOff = false
   const forget = api.onDispose(() => {
@@ -42,7 +44,7 @@ export async function follow<T extends Told>(api: ReadyApi, token: string, every
   return null
 }
 
-export async function askProgram<T extends Told>(api: ReadyApi, what: string, instance: string, question: Record<string, unknown>, longest = Infinity): Promise<T> {
+export async function askProgram<T extends Told>(api: JobsApi, what: string, instance: string, question: Record<string, unknown>, longest = Infinity): Promise<T> {
   if (!api.jobs) throw new NoProgram('the page cannot reach the program of Modranth in this start of the app')
   const token = newToken()
   let isBegun = false

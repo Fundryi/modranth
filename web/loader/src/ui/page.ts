@@ -9,7 +9,7 @@ import type { FeatureGroup, FeatureInfo } from '../modules.ts'
 import { createHost, el, type Host } from './dom.ts'
 import { createFeature } from './feature.ts'
 import { createList, OVERVIEW, SERVER } from './list.ts'
-import { createOverview, isStopped, type StartsOn } from './overview.ts'
+import { createOverview, isStopped, type StartsOn, type Updates } from './overview.ts'
 import { PAGE_CSS } from './page-css.ts'
 import type { PanelActions } from './panel.ts'
 import { button, glyph, pageStrings, setText, type OpenLink, type View } from './parts.ts'
@@ -24,6 +24,7 @@ interface PageSpec {
   pictures: Record<string, string>
   startsOn: StartsOn
   autoUpdate: AutoUpdate | null
+  updates: Updates | null
   ai?: AiHelper | null
   updatedTo: string | null
   openLink: OpenLink

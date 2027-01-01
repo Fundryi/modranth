@@ -7,6 +7,7 @@ use super::ui::{Action, AppButton, Choice, Drawing, Frame, Offer, Page, Press, S
 use super::{Newer, Session, View, texts};
 use crate::engine::{AppInfo, Done, Health, State, Step};
 use crate::failure::{Code, Failure};
+use crate::platform::{LATER_NOTE, LATER_ROW};
 use crate::release::{VERSION, is_newer};
 
 const LONGEST_ROW: usize = 70;
@@ -375,6 +376,27 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
             (drawing, texts::updated(version(session)), text, CLOSE, OPEN)
         }
     };
+    if matches!(action, Action::Install)
+        && let (Some(state), [LATER_NOTE]) = (
+            state,
+            &done.notes.iter().map(String::as_str).collect::<Vec<_>>()[..],
+        )
+    {
+        return Page {
+            drawing,
+            parts_fall: true,
+            headline: headline.into(),
+            text: text.into(),
+            zone: Zone::Rows,
+            row: LATER_ROW.0.into(),
+            row_detail: LATER_ROW.1.into(),
+            has_switch: true,
+            switch_on: state.auto_update,
+            main: press(main),
+            quiet: presses([quiet]),
+            ..Page::default()
+        };
+    }
     let note = one_line(&done.notes.join(" "));
     Page {
         drawing,

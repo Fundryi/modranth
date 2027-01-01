@@ -10,6 +10,7 @@ use crate::Options;
 use crate::commands::LEFT_OUT;
 use crate::engine::{AppInfo, Done, Engine, Health, Reporter, State, Step};
 use crate::failure::{Code, Failure};
+use crate::platform::LATER_NOTE;
 use crate::release::VERSION;
 use crate::unfinished::Unfinished;
 
@@ -310,7 +311,11 @@ impl Engine for Fake {
             }
             state.make(Health::Good, VERSION.into());
         });
-        Ok(self.done(format!("Modranth {VERSION} is installed.")))
+        let mut done = self.done(format!("Modranth {VERSION} is installed."));
+        if done.notes.is_empty() {
+            done.notes.push(LATER_NOTE.to_owned());
+        }
+        Ok(done)
     }
 
     fn update(&self, _options: &Options, reporter: &mut dyn Reporter) -> Result<Done, Failure> {

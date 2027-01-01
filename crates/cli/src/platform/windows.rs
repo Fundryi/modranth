@@ -52,6 +52,10 @@ pub const APP_HELP: &str =
     "  --app <dir>    Install folder of the Modrinth App (default: found automatically)";
 pub const START_HINT: &str = "Start the Modrinth App as usual.";
 pub const LATER_NOTE: &str = "You can delete the downloaded file. To repair or remove Modranth later, open Modranth from the Start menu.";
+pub const LATER_ROW: (&str, &str) = (
+    "Repair or remove it later from the Start menu",
+    "You can delete the download",
+);
 pub const LATER_HINTS: &[&str] = &["You can also type modranth in a new terminal."];
 pub const HOME_FILES: &[&str] = &[hook_core::LINK_TEST_FILE];
 

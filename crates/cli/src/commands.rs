@@ -278,6 +278,7 @@ impl Plan {
                     &program_path,
                     &home.join(record::FILE),
                     &home.join(PRESET_FILE),
+                    &home.join(NO_AUTO_UPDATE_FILE),
                     &home.join(LAST_CHECK_FILE),
                 ],
             )
@@ -292,6 +293,9 @@ impl Plan {
     fn place(&self, home: &Path, record: &Record, hook_path: &Path) -> Result<(), Failure> {
         if let Some(preset) = self.first_preset {
             write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
+            if self.old.is_none() {
+                write_atomic(&home.join(NO_AUTO_UPDATE_FILE), b"")?;
+            }
         }
         if self.program.action != Action::Keep {
             platform::place_program(&home.join(PROGRAM_FILE), own_program()?)?;
@@ -353,6 +357,10 @@ pub fn install(options: &Options, reporter: &mut dyn Reporter) -> Result<Done, F
         done.notes.push(platform::LATER_NOTE.to_owned());
         done.hints
             .push("In the app, the Modranth button is above the settings gear.".to_owned());
+        done.hints.push(
+            "The app tells you about a new version. To install it by itself: modranth auto-update on"
+                .to_owned(),
+        );
         done.hints
             .extend(platform::LATER_HINTS.iter().map(|&hint| hint.to_owned()));
     }
@@ -627,7 +635,7 @@ pub fn state_of(
         app_running,
         installed,
         turned_off,
-        auto_update,
+        auto_update: auto_update && health != Health::Absent,
         preset,
         detail,
         cannot_load,
@@ -896,14 +904,16 @@ pub fn turn(options: &Options, on: bool) -> Result<Done, Failure> {
 
 pub fn turn_auto_update(options: &Options, on: bool) -> Result<Done, Failure> {
     let said = if on {
-        "Modranth updates itself from now on."
+        "Modranth installs new versions by itself from now on."
     } else {
-        "Modranth no longer updates itself."
+        "Modranth no longer installs new versions by itself."
     };
     let mut done = set_marker(options, NO_AUTO_UPDATE_FILE, !on, said)?;
     if !on {
-        done.hints
-            .push("To look for a new version: modranth update".to_owned());
+        done.hints.push(
+            "The app still tells you about a new version. To install it: modranth update"
+                .to_owned(),
+        );
     }
     Ok(done)
 }

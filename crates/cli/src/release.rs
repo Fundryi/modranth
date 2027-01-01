@@ -21,6 +21,13 @@ pub fn releases() -> &'static str {
     TEST_RELEASES.unwrap_or("https://github.com/Fundryi/modranth/releases")
 }
 
+pub fn changelog(version: &str) -> String {
+    if TEST_BUILD {
+        return format!("{}/CHANGELOG.md", releases());
+    }
+    format!("https://raw.githubusercontent.com/Fundryi/modranth/v{version}/CHANGELOG.md")
+}
+
 fn numbers(version: &str) -> Option<Vec<u64>> {
     version.split('.').map(|n| n.parse().ok()).collect()
 }

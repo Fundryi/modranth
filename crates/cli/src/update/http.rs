@@ -34,6 +34,15 @@ pub fn redirect_target(url: &str) -> Result<Option<String>, Trouble> {
     Ok(location(&answer))
 }
 
+pub fn text(url: &str, size_limit: u64) -> Result<String, Trouble> {
+    let mut answer = get(url, Some(QUESTION_LIMIT))?;
+    if !answer.status().is_success() {
+        return Err(Trouble::Refused);
+    }
+    let body = answer.body_mut().with_config().limit(size_limit);
+    body.read_to_string().map_err(|_| Trouble::Unreachable)
+}
+
 pub fn unless_cancelled<T: Send + 'static>(
     cancelled: &dyn Fn() -> bool,
     job: impl FnOnce() -> T + Send + 'static,

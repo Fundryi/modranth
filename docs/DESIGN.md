@@ -50,11 +50,12 @@ macOS puts an app on the App Management list only after its first refused try. S
 | `space`, `restore`, `sweep` | `world-backups` | Compares the size of a world with the free space, brings a backup back, says how a stopped restore ended and removes what it left (`worlds.rs`) |
 | `backups` | `world-backups` | Names the backups and the folders of the worlds of an instance, because the app's own command asks its database for every single file. Also the world inside every backup, its folder and its name in the game, without unpacking it. The page sends back what it knows, and a file with the same name, size and date is not opened again. A backup that lies only in the cloud is not fetched for it |
 | `crash` | `crash-reason` | Says [why the game crashed](#reading-a-crash) |
+| `update-look`, `update-install` | the loader | Looks for a new Modranth and its changes, and installs it (`page_update.rs`), see [Updates](#updates) |
 | `graphics` | `java-help` | Names the two graphics cards of a PC, and on Windows reads, sets and takes back which one a Java program uses (`graphics.rs`) |
 | `mods` | any feature, through `web/modules/shared/mod-files.ts` | Names every file in `mods`: on or off, loaders, own ids, the ids it needs per loader, the names of the mod files packed into it, and whether all of it could be read. The needs of a mod stay empty when a file in `config` tells the loader to ignore some of them. It reads only the table of contents and the small files for the loader. The page sends back what it knows, and a file with the same name, size and date is not opened again |
 | `names` | any feature, through `web/modules/shared/file-names.ts` | Names what lies in `mods`, `resourcepacks`, `shaderpacks`, `datapacks` or `config` of many instances at once (`names.rs`), because the app's own command asks its database for every single file. It opens no file. The app names the folder of every instance, so one that was moved to another drive is read there. A folder in it that is a link is followed only to a place beside or in the instance; an instance with a link that leads elsewhere is reported as not read, and the page asks the app for that one |
 
-`graphics` needs no instance. On Windows it asks DirectX for the strongest and the most economical card; the choice is a value in the user's own part of the registry (`Software\Microsoft\DirectX\UserGpuPreferences`), named after the Java program. It touches that value only for a `javaw.exe` that has its library beside it, on a drive of this PC, under its real name, so that one program has one value. It changes only the field for the card, leaves the value alone when the user has picked a single card in Windows, and gives back exactly what was there. On Linux it only reads `/sys/class/drm`; the choice there is a variable of the instance. The page asks when the settings of an instance open, so the row is there with the first drawing.
+`graphics` and the two for updates need no instance. On Windows it asks DirectX for the strongest and the most economical card; the choice is a value in the user's own part of the registry (`Software\Microsoft\DirectX\UserGpuPreferences`), named after the Java program. It touches that value only for a `javaw.exe` that has its library beside it, on a drive of this PC, under its real name, so that one program has one value. It changes only the field for the card, leaves the value alone when the user has picked a single card in Windows, and gives back exactly what was there. On Linux it only reads `/sys/class/drm`; the choice there is a variable of the instance. The page asks when the settings of an instance open, so the row is there with the first drawing.
 
 `restore` never writes into a folder that exists. It reads the whole zip first, looks for one world with a readable `level.dat`, compares every checksum and refuses names that lead out of the folder, on Windows also names it keeps for devices, would change or does not allow. Then it unpacks into `saves/.modranth-back-…/`, one level too deep for the game and the app to take it for a world, writes every file through to the disk, and gives the finished folder a free name in one step. If it is stopped before that, no world is there, and the next job removes the rest. No world ever gets a name that begins like that folder.
 
@@ -117,7 +118,7 @@ The button above the settings gear opens a page at `/modranth`, a route that the
 - **Export and import** (`backup.ts`) go through the clipboard and a text field, because the web view cannot save a file. An import takes only what this version knows.
 - **Copy report** (`ui/report.ts`) lists versions, system and the state of every feature, without file paths, ids and names.
 - **Reset all settings** asks once, tells the hook to turn automatic updates on and the MCP server off, without checking that it did, removes every `modranth:` key except what the user made or needs back (`kept.*`: notes, history of updates, ignored problems, a running crash search, an unfinished copy, what `make-faster`, `keep-settings` and `java-help` need to undo a change, what was there before an AI changed it), refuses writes until the page is gone, and reloads. The next start is like the first one, with the same starting point.
-- **Update Modranth automatically** is a file in our folder, not a page setting. The page asks the hook to change it.
+- **Install updates automatically** is a file in our folder, not a page setting. The first install puts `no-auto-update` there, so it is off until the user switches it on. The page asks the hook to change it.
 - **MCP server** (`web/ai/ui/section.ts`) switches it on, connects an AI program and puts back what an AI changed. `permissions.ts` beside it shows what an AI may do, one row per kind. Whether it is on is a file in our folder too.
 
 ## Modules
@@ -539,7 +540,16 @@ Calls to the engine run on their own thread, and only one job at a time changes 
 
 ## Updates
 
-Once a day, 10 seconds after the app started, the hook starts `modranth self-update` from our folder, without a window. If the app runs as administrator on Windows, `self-update` first starts itself again with the normal rights of the desktop, and it stops when that is not possible. The window and `modranth update` do the same on request.
+Four seconds after the page of the app is there, the loader asks our program for the newest version (`updater.ts`, job `update-look`). The program also reads `CHANGELOG.md` of that version from GitHub, because the page cannot reach GitHub, and answers with the parts that are newer than the installed version.
+
+- **Automatic off, as after the first install:** a card says that there is a new version. "See what's new" shows the changes, "Update and restart" starts the job `update-install` and then restarts the app. "Later" is good for the day.
+- **Automatic on:** the job `update-install` runs at once. Then a card counts down ten seconds before the restart, and "Later" stops it.
+- The app is never restarted while a game runs or the app installs something. If that cannot be found out, there is no countdown, only the button.
+- Before the restart the page reports a good start, so that a restart soon after the start is not counted as a bad one.
+
+If automatic is on and the page does not ask, for example because Modranth has paused itself, the hook does it: once a day, 60 seconds after the app started, it starts `modranth self-update` from our folder, without a window. `update-look` sets the same date, so the two do not both work. If the app runs as administrator on Windows, `self-update` first starts itself again with the normal rights of the desktop, and it stops when that is not possible. The two jobs of the page do not, and say that the app has to be started normally. The window and `modranth update` update on request.
+
+All of them work the same way:
 
 1. Ask GitHub for the newest version, without any identifier.
 2. Download the program for this system, only over HTTPS and only from GitHub, and compare its SHA-256 with `SHA256SUMS` of the same release.
@@ -549,7 +559,7 @@ An update that breaks off is finished at the next start, or leaves the old versi
 
 **Trust.** Every release holds a file `SHA256SUMS` with one line per program: 64 lowercase hex digits, two spaces, the file name. The updater loads it from the release it takes the program from. Without the file, without the line or with another sum it changes nothing. This catches damaged and incomplete downloads. It is no protection against someone who controls the GitHub account, because both files come from there.
 
-**What must stay.** An installed version calls the next one. So `install` without a terminal, `self-update-place`, `app-updated` on macOS and the names of the release files, `SHA256SUMS` and its format included, have to work the same in every future version.
+**What must stay.** An installed version calls the next one. So `install` without a terminal, `self-update-place`, `app-updated` on macOS and the names of the release files, `SHA256SUMS` and its format included, have to work the same in every future version. The same goes for `CHANGELOG.md` at the top of the repository, with one `## 1.2.3` for each version and `Released: 2027-01-31` below it.
 
 ## Building
 

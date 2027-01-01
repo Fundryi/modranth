@@ -62,8 +62,8 @@ export function autoUpdate(win: Window, facts: unknown): AutoUpdate | null {
   return state
 }
 
-export function updatedTo(store: Store, version: string): string | null {
+export function versionBefore(store: Store, version: string): string | null {
   const last = store.get(LAST_VERSION_KEY)
   if (last !== version) store.set(LAST_VERSION_KEY, version)
-  return last !== null && compareVersions(last, version) < 0 ? version : null
+  return last !== null && compareVersions(last, version) < 0 ? last : null
 }

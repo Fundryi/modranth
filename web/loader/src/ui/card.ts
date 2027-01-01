@@ -1,5 +1,5 @@
 import { words } from '../../../modules/shared/words.ts'
-import { BASE_CSS, createHost, el, icon, leave, titleBarBottom, type Host } from './dom.ts'
+import { BASE_CSS, createHost, el, icon, leave, MARK, titleBarBottom, type Host } from './dom.ts'
 
 const CSS = `${BASE_CSS}
 .card{position:fixed;right:12px;z-index:100;width:276px;max-width:calc(100vw - 24px);padding:12px 12px 14px 16px;
@@ -12,6 +12,10 @@ p.meta{font-size:12px;color:var(--m-quiet);margin-top:8px}
 .link{padding:0;color:var(--m-strong);text-decoration:underline;text-underline-offset:2px}
 .link:hover{color:var(--m-brand)}
 .actions{display:flex;gap:8px;margin-top:12px}
+.name{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--m-brand);color:var(--m-on-brand)}
+.time{height:4px;margin:10px 4px 0 0;border-radius:2px;background:var(--m-control);overflow:hidden}
+.time i{display:block;height:100%;border-radius:2px;background:var(--m-brand);transition:width 1s linear}
 `
 
 const FALLBACK_TOP = 56
@@ -24,7 +28,9 @@ interface CardAction {
 }
 
 interface CardContent {
+  title?: string
   lines: string[]
+  body?: HTMLElement[]
   strongFirstLine?: boolean
   meta?: string
   link?: { label: string; run(): void; sentence?(link: HTMLElement): Array<string | HTMLElement> }
@@ -36,16 +42,27 @@ export interface Card {
   close(): void
 }
 
-const openCards = new Map<HTMLElement, () => void>()
+const openCards = new Map<HTMLElement, { redraw(): void; box(): HTMLElement }>()
 let covered = false
 
 export function coverCards(on: boolean): void {
   covered = on
   for (const element of openCards.keys()) element.style.display = on ? 'none' : ''
+  arrange()
+}
+
+function arrange(): void {
+  let top: number | null = null
+  for (const [element, { box }] of openCards) {
+    const bottom = titleBarBottom(element.ownerDocument)
+    top ??= bottom === null ? FALLBACK_TOP : bottom + GAP
+    box().style.top = `${top}px`
+    top += box().offsetHeight + GAP
+  }
 }
 
 export function redrawCards(): void {
-  for (const redraw of openCards.values()) redraw()
+  for (const { redraw } of openCards.values()) redraw()
 }
 
 export function showCard(win: Window, name: string, content: () => CardContent): Card {
@@ -54,16 +71,22 @@ export function showCard(win: Window, name: string, content: () => CardContent):
   const close = () => {
     openCards.delete(host.element)
     leave(win, host, card)
+    arrange()
   }
   let card = drawCard(doc, content(), close)
   host.root.append(card)
   if (covered) host.element.style.display = 'none'
-  openCards.set(host.element, () => {
-    const next = drawCard(doc, content(), close)
-    card.replaceWith(next)
-    card = next
+  openCards.set(host.element, {
+    box: () => card,
+    redraw() {
+      const next = drawCard(doc, content(), close)
+      card.replaceWith(next)
+      card = next
+      arrange()
+    },
   })
   doc.body.append(host.element)
+  arrange()
   return { close }
 }
 
@@ -77,7 +100,7 @@ function drawCard(doc: Document, content: CardContent, close: () => void): HTMLE
   const actions = (content.actions ?? []).map((a) => el(doc, 'button', { class: a.style === 'normal' ? 'btn' : `btn ${a.style}`, text: a.label, attrs: { type: 'button' }, onClick: a.run }))
   const card = el(doc, 'section', { class: 'card fade', attrs: { role: 'status', 'aria-label': 'Modranth' } }, [
     el(doc, 'div', { class: 'head' }, [
-      el(doc, 'h2', { text: 'Modranth' }),
+      content.title === undefined ? el(doc, 'h2', { text: 'Modranth' }) : el(doc, 'div', { class: 'name' }, [el(doc, 'span', { class: 'mark' }, [icon(doc, 18, [MARK])]), el(doc, 'h2', { text: content.title })]),
       el(doc, 'button', {
         class: 'x',
         attrs: { type: 'button', 'aria-label': words.close },
@@ -87,11 +110,10 @@ function drawCard(doc: Document, content: CardContent, close: () => void): HTMLE
         },
       }, [icon(doc, 16, [['path', { d: 'M6 6l12 12M18 6L6 18' }]])]),
     ]),
+    ...(content.body ?? []),
     ...lines,
     ...(actions.length > 0 ? [el(doc, 'div', { class: 'actions' }, actions)] : []),
     ...(content.meta ? [el(doc, 'p', { class: 'meta', text: content.meta })] : []),
   ])
-  const bottom = titleBarBottom(doc)
-  card.style.top = `${bottom === null ? FALLBACK_TOP : bottom + GAP}px`
   return card
 }
