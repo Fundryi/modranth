@@ -73,7 +73,7 @@ pub struct Answer {
 pub static CALLER: OnceLock<String> = OnceLock::new();
 const NOTHING_YET: &str = "Nothing is changed yet. The same call with apply=true does it.";
 const WARN_FIRST: &str = "Tell the user the notes and warnings first.";
-const TERMINAL: &str = "terminal";
+pub const TERMINAL: &str = "terminal";
 const WAITING: &str = "Waiting for the answer of the user in the Modrinth App";
 const WORKING: &str = "The Modrinth App is working";
 const CALL_LIMIT: Duration = Duration::from_secs(50);

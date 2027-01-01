@@ -1,14 +1,24 @@
-import { defineTexts } from '../../loader/src/texts.ts'
+import { defineTexts, ENGLISH, forIntl, language, type Values } from '../../loader/src/texts.ts'
 
 export const strings = defineTexts('ai', {
   title: 'MCP server',
   find: 'Your AI can fix crashes, set up instances and change mods and settings.',
   words: 'ai helper crash crashes log claude codex cursor copilot chatgpt opencode mcp agent assistant permission permissions allow ask never',
   use: 'Turn on the MCP server',
-  useText: 'Claude, Codex, Cursor and other AI programs can then find out why your game crashes and change your mods, settings and instances. They read your logs, settings files and the names of your worlds and servers. Of your accounts they see the names, skins, collections, follows and news, never a password or login key. What they read may go to the company behind them. Searches and the mods they check go to Modrinth.',
+  sees: 'What can it see?',
+  seesFiles: 'AI programs read your logs, settings files and the names of your worlds and servers.',
+  seesAccounts: 'Of your accounts they see the names, skins, collections, follows and news, never a password or login key.',
+  seesCompany: 'What they read may go to the company behind them.',
+  seesModrinth: 'Searches and the mods they check go to Modrinth.',
+  noneYet: 'No AI has connected yet',
+  isConnected: '{name} is connected',
+  wasConnected: '{day, select, today {{name} was connected, last today at {time}} yesterday {{name} was connected, last yesterday at {time}} other {{name} was connected, last on {date} at {time}}}',
+  inTerminal: 'An AI in a terminal',
+  noName: 'An AI program',
   notChanged: 'This could not be changed.',
   notRunning: 'The MCP server could not start: {why}. Turn it on to try again.',
   connect: 'Connect your AI',
+  connectAnother: 'Connect another AI',
   connectText: 'Copy this text and paste it into your AI program. If it cannot set itself up, pick your program below.',
   copyForAi: 'Copy text for your AI',
   forAi: 'Text for your AI',
@@ -262,3 +272,13 @@ export const kindStrings = defineTexts('ai-kinds', {
   skinsAlways: 'If you always allow this, an AI can change your skin and cape without asking you. Everyone who plays with you sees the change.',
   skinsButton: 'Always allow changing skins',
 })
+
+export function moment(at: number): Values {
+  const day = (time: number) => new Date(time).setHours(0, 0, 0, 0)
+  const today = day(Date.now())
+  return {
+    day: day(at) === today ? 'today' : day(at) === day(today - 1) ? 'yesterday' : 'other',
+    date: new Date(at).toLocaleDateString(forIntl(), { day: 'numeric', month: 'long' }),
+    time: new Date(at).toLocaleTimeString(language() === ENGLISH ? [] : forIntl(), { hour: '2-digit', minute: '2-digit' }),
+  }
+}

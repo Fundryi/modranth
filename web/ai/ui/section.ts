@@ -1,12 +1,13 @@
 import { el } from '../../loader/src/ui/dom.ts'
 import { button, copier, setSwitch, switchButton } from '../../loader/src/ui/parts.ts'
 import type { AiHelper, Change } from '../api.ts'
+import type { SeenProgram } from '../seen.ts'
 import { quoted, ways } from './connect.ts'
 import { permissions } from './permissions.ts'
-import { strings } from './strings.ts'
+import { moment, strings } from './strings.ts'
 
 interface Parts {
-  line(title: string, text: string, control: HTMLElement, below?: HTMLElement[]): HTMLElement
+  line(title: string, text: string, control: HTMLElement, below?: HTMLElement[], kind?: string): HTMLElement
   row(...controls: HTMLElement[]): HTMLElement
   set(title: string, lines: HTMLElement[]): HTMLElement
 }
@@ -17,6 +18,22 @@ const MOST_NAMES = 5
 let forget = () => {}
 
 export const leaveSection = () => forget()
+
+function folded(doc: Document, text: HTMLElement | string, content: HTMLElement, kind = '') {
+  const head = el(doc, 'button', { class: kind, attrs: { type: 'button', 'aria-controls': content.id }, onClick: () => open(content.hidden === true) }, [el(doc, 'span', { class: 'chev' }), text])
+  const open = (on: boolean) => {
+    content.hidden = !on
+    head.setAttribute('aria-expanded', String(on))
+  }
+  open(false)
+  return { head, open }
+}
+
+function programLine(doc: Document, { name, isConnected, at }: SeenProgram): HTMLElement {
+  const shown = el(doc, 'b', { text: name === null ? strings.inTerminal : name || strings.noName, attrs: { dir: 'auto' } })
+  const words = isConnected ? strings.isConnected.parts<HTMLElement>({ name: shown }) : strings.wasConnected.parts<HTMLElement>({ name: shown, ...moment(at) })
+  return el(doc, 'p', { class: isConnected ? 'state good' : 'state' }, [el(doc, 'span', { class: 'dot' }), el(doc, 'span', {}, words)])
+}
 
 export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts): HTMLElement {
   const doc = win.document
@@ -67,6 +84,35 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
     chosen,
   ])
 
+  const setup = el(doc, 'div', { attrs: { id: 'ai-setup' } }, [connect])
+  const another = folded(doc, el(doc, 'b', { text: strings.connectAnother }), setup)
+  const connecting = el(doc, 'div', { class: 'fold setup' }, [another.head, setup])
+
+  const points = el(doc, 'ul', { class: 'points', attrs: { id: 'ai-sees' } }, [strings.seesFiles, strings.seesAccounts, strings.seesCompany, strings.seesModrinth].map((text) => el(doc, 'li', { text })))
+  const sees = folded(doc, strings.sees, points, 'more')
+
+  const programs = el(doc, 'div', { class: 'programs', attrs: { role: 'status' } })
+  let knowsAny: boolean | null = null
+  let timer = 0
+  const drawPrograms = () => {
+    win.clearTimeout(timer)
+    programs.hidden = connecting.hidden = !ai.on
+    if (!ai.on) return
+    const all = ai.seen.list()
+    const lines = all.length ? all.map((one) => programLine(doc, one)) : [el(doc, 'p', { class: 'state' }, [el(doc, 'span', { class: 'dot' }), strings.noneYet])]
+    if (lines.map((one) => one.outerHTML).join('') !== programs.innerHTML) programs.replaceChildren(...lines)
+    if (knowsAny !== all.length > 0) {
+      const root = setup.getRootNode() as Partial<DocumentOrShadowRoot>
+      const isInside = setup.contains(root.activeElement ?? null)
+      knowsAny = all.length > 0
+      another.head.hidden = !knowsAny
+      another.open(!knowsAny)
+      if (isInside && knowsAny) another.head.focus({ preventScroll: true })
+    }
+    const next = ai.seen.changesIn()
+    if (next !== null) timer = win.setTimeout(drawPrograms, next + 100)
+  }
+
   const may = permissions(doc, ai.may, line)
 
   const changes = el(doc, 'div')
@@ -106,16 +152,18 @@ export function aiSection(win: Window, ai: AiHelper, { line, row, set }: Parts):
       failed.hidden = false
     }
     may.draw()
-    connect.hidden = may.element.hidden = changes.hidden = !ai.on
+    drawPrograms()
+    may.element.hidden = changes.hidden = !ai.on
     if (!ai.on) say('')
     changes.replaceChildren(...ai.changes().map(change))
     if (inside) (changes.querySelector('button') ?? toggle).focus()
   }
   draw()
   forget()
-  forget = ai.onChange(draw)
+  const ends = [ai.onChange(draw), ai.seen.onChange(drawPrograms), () => win.clearTimeout(timer)]
+  forget = () => ends.forEach((end) => end())
 
-  const part = set(strings.title, [line(strings.use, strings.useText, toggle, [failed]), connect, may.element, changes, left])
+  const part = set(strings.title, [line(strings.use, strings.find, toggle, [failed, programs, sees.head, points], 'line level'), connecting, may.element, changes, left])
   part.id = AI_PART
   return part
 }

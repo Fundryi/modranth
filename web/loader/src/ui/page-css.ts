@@ -209,4 +209,20 @@ pre{margin:0;background:var(--m-page);color:var(--m-text);white-space:pre-wrap;o
 .sw[aria-checked="true"]::after,[aria-checked="true"]>.radio,[aria-checked="true"]>.words>.name>.radio,.tick[aria-checked="true"] .box{background:Highlight}
 .item.picked,.seg button[aria-pressed="true"]{outline:1px solid Highlight}
 }
+.line.level{flex-direction:row;align-items:flex-start;padding-bottom:var(--m-space-3)}
+.programs{display:grid;gap:var(--m-space-1)}
+.programs .state{align-items:baseline;color:var(--m-quiet)}
+.programs .dot{position:relative;top:-1px}
+.programs .state:not(.good) .dot{background:none;box-shadow:inset 0 0 0 1.5px var(--m-quiet)}
+.programs .state b{unicode-bidi:isolate}
+.programs .state.good{color:var(--m-text)}
+.more{display:inline-flex;align-items:center;gap:var(--m-space-2);color:var(--m-quiet)}
+.more:hover{color:var(--m-strong)}
+.more .chev{flex:none;width:.375rem;height:.375rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform var(--m-quick)}
+.more[aria-expanded="true"] .chev{transform:rotate(45deg)}
+.points{display:grid;gap:var(--m-space-1);max-width:72ch;text-wrap:pretty;padding-left:1.125rem;list-style:disc}
+.points li::marker{color:var(--m-quiet)}
+.setup .line{border-top:0}
+.setup>button:not([hidden])+div .line{padding-top:0}
+.setup>button:not([hidden])+div .line b{display:none}
 `

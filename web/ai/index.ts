@@ -27,6 +27,7 @@ import { modHands } from './mods.ts'
 import { changeNote, readNote } from './notes.ts'
 import { guarded } from './private.ts'
 import { searchHands } from './search.ts'
+import { openSeen } from './seen.ts'
 import { serverHands } from './server-list.ts'
 import { settingHands } from './settings.ts'
 import { setupHands } from './setup.ts'
@@ -68,6 +69,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const consent = createConsent(createAsk(win, may), may)
   const app = connectApp(win, store, consent, api, told, () => !!bridge?.on)
   const copies = keepCopies(app)
+  const seen = openSeen(store)
   const isOffFromStart = (kind: Kind) => isOffAtFirst(kind) && may.isUntouched(kind)
   const offBy = (test: (kind: Kind) => boolean) => ALL_KINDS.filter((kind) => may.of(kind) === 'never' && test(kind)).map(nameOfKind)
   const hands: Record<string, Hand> = {
@@ -98,7 +100,8 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
   const safe = Object.fromEntries(Object.entries(guarded(app, hands)).map(([name, hand]): [string, Hand] => [name, (args) => hand({ ...args, until: Date.now() + Math.min(typeof args.within === 'number' ? args.within : DOOR_WAITS_S, DOOR_WAITS_S) * 1000 }).catch((e) => {
     throw refusalOf(e)
   })]))
-  const bridge = openBridge(win, facts, versions.modranth, safe, () => {
+  const onlyHeard: Hand = async () => ({})
+  const bridge = openBridge(win, facts, versions.modranth, { ...safe, here: onlyHeard, left: onlyHeard }, seen.hear, () => {
     if (!bridge?.on) app.consent.end()
     told()
   })
@@ -110,6 +113,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
         return bridge.on
       },
       may,
+      seen,
       program: bridge.program,
       get problem() {
         return bridge.problem

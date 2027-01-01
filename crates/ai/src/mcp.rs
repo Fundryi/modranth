@@ -14,7 +14,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Map, Value};
 
 use crate::tools::{self, Effect, TOOLS, Tool};
-use crate::{Host, SKILL};
+use crate::{Host, SKILL, presence};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
 const SKILL_NAME: &str = "modranth";
@@ -31,11 +31,17 @@ pub fn serve(host: Arc<dyn Host>) -> Result<(), Box<dyn Error>> {
         .enable_all()
         .build()?;
     let result = runtime.block_on(async {
-        let service = match (Server { host }.serve(rmcp::transport::io::stdio())).await {
+        let server = Server { host: host.clone() };
+        let service = match server.serve(rmcp::transport::io::stdio()).await {
             Err(ServerInitializeError::ConnectionClosed(_)) => return Ok(()),
             service => service?,
         };
-        service.waiting().await?;
+        presence::note_program(service.peer_info().map(|peer| peer.client_info.clone()));
+        let staying = tokio::spawn(presence::stay(host.clone()));
+        let ended = service.waiting().await;
+        staying.abort();
+        presence::leave(&*host);
+        ended?;
         Ok(())
     });
     runtime.shutdown_background();
@@ -60,9 +66,10 @@ impl ServerHandler for Server {
     async fn list_tools(
         &self,
         page: Option<PaginatedRequestParams>,
-        _: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         only_page(page)?;
+        presence::note_program(context.client_info());
         Ok(ListToolsResult::with_all_items(
             TOOLS.iter().map(described).collect(),
         ))
@@ -73,6 +80,7 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        presence::note_program(context.client_info());
         let tool = tools::find(&request.name).ok_or_else(|| {
             ErrorData::invalid_params(
                 format!(

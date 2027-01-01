@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use hook_core::{BUNDLE_FILE, ai_is_on, door_file, why_door_failed};
 use serde_json::{Value, json};
 
-use crate::Trouble;
+use crate::{Trouble, presence};
 
 const QUESTION_LIMIT: usize = 64 * 1024;
 const GREETING_LIMIT: Duration = Duration::from_secs(2);
@@ -39,7 +39,8 @@ pub fn ask(
     with: Value,
     is_wanted: &dyn Fn() -> bool,
 ) -> Result<Option<Value>, Trouble> {
-    let question = json!({"do": what, "with": with, "modranth": version}).to_string();
+    let question =
+        json!({"do": what, "with": with, "modranth": version, "who": presence::who()}).to_string();
     if question.len() >= QUESTION_LIMIT {
         return Err(Trouble::new(
             "BAD_REQUEST",

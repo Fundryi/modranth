@@ -1,5 +1,6 @@
 import type { Kind } from './kinds.ts'
 import type { May } from './may.ts'
+import type { Seen } from './seen.ts'
 
 export type Args = Record<string, unknown>
 
@@ -17,6 +18,7 @@ export interface AiHelper {
   problem: string
   program: string
   may: May
+  seen: Seen
   turn(on: boolean): Promise<boolean>
   changes(): Change[]
   putBack(instance: string, last?: boolean): Promise<string[]>
@@ -42,10 +44,12 @@ export interface AskUser {
 
 const LONGEST_NAME = 80
 
-export const quoted = (name: string): string => {
-  const plain = [...name.replace(/[\p{C}\s]+/gu, ' ').trim().replaceAll('"', "'")]
-  return `"${plain.length > LONGEST_NAME ? `${plain.slice(0, LONGEST_NAME - 1).join('').replace(/\S*$/, '')}…` : plain.join('')}"`
+export const inOneLine = (text: string, longest: number): string => {
+  const plain = [...text.replace(/[\p{C}\s]+/gu, ' ').trim()]
+  return plain.length > longest ? `${plain.slice(0, longest - 1).join('').replace(/\s+\S*$/, '')}…` : plain.join('')
 }
+
+export const quoted = (name: string): string => `"${inOneLine(name.replaceAll('"', "'"), LONGEST_NAME)}"`
 
 export class Refusal extends Error {
   code: string

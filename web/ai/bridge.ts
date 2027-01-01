@@ -37,6 +37,7 @@ interface Question {
   do?: unknown
   with?: Args
   modranth?: unknown
+  who?: unknown
 }
 
 function readQuestion(text: string): Question {
@@ -54,7 +55,7 @@ function tell(win: NativeWindow, ...parts: unknown[]) {
   else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
 }
 
-export function openBridge(win: Window, facts: unknown, version: string, hands: Record<string, Hand>, changed = () => {}): Bridge | null {
+export function openBridge(win: Window, facts: unknown, version: string, hands: Record<string, Hand>, hear: (who: unknown, isLeaving: boolean) => void, changed = () => {}): Bridge | null {
   const { ai, program } = factsOf(facts)
   if ((ai !== 'on' && ai !== 'off') || typeof program !== 'string') return null
   let on = isSwitchedOn(win, facts)
@@ -66,8 +67,9 @@ export function openBridge(win: Window, facts: unknown, version: string, hands: 
   const answer = async (question: string, signal: AbortSignal): Promise<unknown> => {
     try {
       if (!on) throw switchedOff()
-      const { do: name, with: args, modranth } = readQuestion(question)
+      const { do: name, with: args, modranth, who } = readQuestion(question)
       if (modranth !== version) throw new Refusal('OTHER_VERSION', `Modranth ${version} runs in the Modrinth App, but this MCP server is still another version, so nothing was done. Ask the user to close the AI program completely and start it again.`)
+      hear(who, name === 'left')
       const hand = typeof name === 'string' && Object.hasOwn(hands, name) ? hands[name] : undefined
       if (!hand) throw new Refusal('BAD_REQUEST', `Unknown request ${String(name)}.`)
       return { ok: (await hand({ ...args, signal })) ?? null }

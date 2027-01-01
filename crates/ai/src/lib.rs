@@ -2,6 +2,7 @@ mod close;
 mod command;
 mod door;
 mod mcp;
+mod presence;
 mod tools;
 
 use std::path::Path;
