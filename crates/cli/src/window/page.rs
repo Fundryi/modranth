@@ -41,12 +41,12 @@ pub fn of(session: &Session) -> Page {
 
 pub fn version(session: &Session) -> &str {
     let installed = session.state.as_ref().and_then(|s| s.installed.as_deref());
-    match (&session.view, &session.newer) {
-        (View::Done(Action::Update, done), _) => {
+    match &session.view {
+        View::Done(Action::Update, done) => {
             done.version.as_deref().or(installed).unwrap_or(VERSION)
         }
-        (View::Done(Action::TurnOn | Action::TurnOff, _), _) => installed.unwrap_or(VERSION),
-        (View::Done(..), _) => VERSION,
+        View::Done(Action::TurnOn | Action::TurnOff, _) => installed.unwrap_or(VERSION),
+        View::Done(..) => VERSION,
         _ => installed.unwrap_or(VERSION),
     }
 }
@@ -205,7 +205,7 @@ fn installed(session: &Session, state: &State) -> Page {
         };
     }
     let text = match newer {
-        Newer::Unknown | Newer::Checking => texts::GOOD_CHECKING.to_owned(),
+        Newer::Unknown => texts::GOOD_CHECKING.to_owned(),
         Newer::Known(_) => with_download(texts::GOOD_LATEST, session.downloaded),
         Newer::Unreachable => with_download(texts::GOOD_UNREACHABLE, session.downloaded),
     };
@@ -376,42 +376,37 @@ fn finished(session: &Session, action: Action, done: &Done) -> Page {
             (drawing, texts::updated(version(session)), text, CLOSE, OPEN)
         }
     };
-    if matches!(action, Action::Install)
-        && let (Some(state), [LATER_NOTE]) = (
-            state,
-            &done.notes.iter().map(String::as_str).collect::<Vec<_>>()[..],
-        )
+    let page = Page {
+        drawing,
+        parts_fall: !matches!(action, Action::Uninstall | Action::TurnOff),
+        headline: headline.into(),
+        text: text.into(),
+        main: press(main),
+        quiet: presses([quiet]),
+        ..Page::default()
+    };
+    if action == Action::Install
+        && let (Some(state), [note]) = (state, done.notes.as_slice())
+        && note == LATER_NOTE
     {
         return Page {
-            drawing,
-            parts_fall: true,
-            headline: headline.into(),
-            text: text.into(),
             zone: Zone::Rows,
             row: LATER_ROW.0.into(),
             row_detail: LATER_ROW.1.into(),
             has_switch: true,
             switch_on: state.auto_update,
-            main: press(main),
-            quiet: presses([quiet]),
-            ..Page::default()
+            ..page
         };
     }
     let note = one_line(&done.notes.join(" "));
     Page {
-        drawing,
-        parts_fall: !matches!(action, Action::Uninstall | Action::TurnOff),
-        headline: headline.into(),
-        text: text.into(),
         zone: if note.is_empty() {
             Zone::Empty
         } else {
             Zone::Note
         },
         note: note.into(),
-        main: press(main),
-        quiet: presses([quiet]),
-        ..Page::default()
+        ..page
     }
 }
 

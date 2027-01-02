@@ -159,7 +159,6 @@ enum View {
 
 enum Newer {
     Unknown,
-    Checking,
     Known(Option<String>),
     Unreachable,
 }
@@ -395,19 +394,19 @@ impl Window {
         self.in_background(
             move |engine| engine.state(&options),
             |window, state| {
-                let installed = state.installed.is_some();
+                let shows_newer = matches!(state.health, Health::Good | Health::Older);
                 let ask = {
                     let mut session = window.session();
                     let ask = std::mem::take(&mut session.ask_uninstall);
-                    ask && (installed || state.health == Health::Broken)
+                    ask && (state.installed.is_some() || state.health == Health::Broken)
                 };
                 window.session().state = Some(state);
-                if installed {
-                    window.look_for_newer();
-                }
                 let unfinished = window.session().unfinished.take();
                 if unfinished.is_some_and(|task| window.resume(task)) {
                     return;
+                }
+                if shows_newer {
+                    window.look_for_newer();
                 }
                 window.show(if ask {
                     View::AskUninstall
@@ -506,7 +505,6 @@ impl Window {
     }
 
     fn look_for_newer(&self) {
-        self.session().newer = Newer::Checking;
         let options = self.session().options.clone();
         self.in_background(
             move |engine| engine.newer_version(&options),

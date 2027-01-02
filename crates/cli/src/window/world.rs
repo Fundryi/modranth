@@ -102,7 +102,6 @@ struct World {
     top: usize,
     tones: &'static [u8],
     shapes: Vec<u8>,
-    cells: Vec<u8>,
     changes: &'static [u8],
     next: usize,
     sky: SharedPixelBuffer<Rgb8Pixel>,
@@ -143,7 +142,6 @@ impl World {
             top: (size[1] - look.height) / 2,
             tones,
             shapes,
-            cells: cells.to_vec(),
             changes,
             next: 0,
             sky: SharedPixelBuffer::new(look.width as u32, look.height as u32),
@@ -154,7 +152,7 @@ impl World {
             glow: Layer::new(&glow, size, |[light, ..]| [light]),
             time: 0,
         };
-        world.paint(0..columns * rows);
+        world.paint(0, cells);
         world
     }
 
@@ -168,19 +166,18 @@ impl World {
             let first = cell + usize::from(*skip);
             cell = first + usize::from(*count);
             let (new, rest) = rest.split_at((cell - first) * 2);
-            self.cells[first * 2..cell * 2].copy_from_slice(new);
-            self.paint(first..cell);
+            self.paint(first, new);
             runs = rest;
         }
         self.next = if end == self.changes.len() { 0 } else { end };
         self.time = (self.time + 1) % PICTURES;
     }
 
-    fn paint(&mut self, cells: std::ops::Range<usize>) {
+    fn paint(&mut self, first: usize, cells: &[u8]) {
         let (width, height) = (self.cell_width, self.cell_height);
         let canvas = self.sky.make_mut_slice();
-        for cell in cells {
-            let [glyph, tone] = [self.cells[cell * 2], self.cells[cell * 2 + 1]].map(usize::from);
+        for (cell, pair) in (first..).zip(cells.as_chunks::<2>().0) {
+            let [glyph, tone] = pair.map(usize::from);
             let shape = &self.shapes[glyph * width * height..][..width * height];
             let tone = &self.tones[tone * TONE..][..TONE];
             for (at, cover) in shape.iter().enumerate() {

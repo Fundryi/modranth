@@ -111,11 +111,7 @@ fn sessions(scene: &str) -> Vec<Session> {
     };
     let mut found = vec![at(View::Overview)];
     if installed {
-        found.push(session(
-            Some(state.clone()),
-            Newer::Checking,
-            View::Overview,
-        ));
+        found.push(session(Some(state.clone()), Newer::Unknown, View::Overview));
     }
     let mut offered: Vec<Action> = found
         .iter()
