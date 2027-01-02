@@ -214,7 +214,9 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     }
     const change = async <T>(command: string, args: Record<string, unknown>): Promise<T> => {
       if (!isLive || !saved.id || saved.id === saved.source) throw new Error('only the copy may be changed')
-      if ((await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: saved.id }))?.length) throw new Stop(strings.whyPlaying)
+      const running = await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: saved.id })
+      const launch = api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')
+      if (running?.length || launch?.isStarting(saved.id)) throw new Stop(strings.whyPlaying)
       return api.appCommand<T>(command, { instanceId: saved.id, ...args })
     }
 
