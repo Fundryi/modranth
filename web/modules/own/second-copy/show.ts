@@ -97,7 +97,7 @@ export function showCopy(api: ReadyApi, copies: Copies, source: Instance): { dra
       again.hidden = !problem || isLooking
       main.hidden = !!problem
       main.disabled = !sizes || isFull || !name.value.trim()
-      notes.replaceChildren(line(strings.noUpdates), ...(source.shared_instance ? [line(strings.leavesOwner)] : []), ...linksLine(sizes?.links ?? []))
+      notes.replaceChildren(line(strings.noUpdates), ...(source.shared_instance ? [line(strings.leavesOwner)] : []), ...(source.link?.type === 'imported_modpack' ? [line(strings.ownMods)] : []), ...linksLine(sizes?.links ?? []))
     }
     const look = async () => {
       if (isLooking) return
