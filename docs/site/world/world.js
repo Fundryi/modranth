@@ -46,7 +46,6 @@ void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position
 precision highp float;precision highp int;precision highp sampler2D;
 uint mixer(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;return v.x^(v.x>>15u);}
 float hash(vec2 p){return float(mixer(uvec3(ivec3(ivec2(floor(p)),7)))>>8u)/16777216.;}
-float hash3(vec3 p){return float(mixer(uvec3(ivec3(floor(p))))>>8u)/16777216.;}
 float noise(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return s/.9375;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -75,7 +74,7 @@ out vec4 outColor;
 float spark=0.;
 ${scene.names.map((n, i) => `#define c_${n} uColors[${i}]`).join('\n')}
 ${scene.values.map((n, i) => `#define ${n} uValues[${i}]`).join('\n')}
-vec3 scene(vec2 p,ivec2 id,float room);
+vec3 scene(vec2 p,ivec2 id);
 void main(){
   ivec2 f=ivec2(gl_FragCoord.xy);
   bool plain=uGrid.w>0;
@@ -85,7 +84,7 @@ void main(){
   float room=texelFetch(uMask,ivec2(plain?f.x:f.x/2,row),0).r;
   if(room<.01)discard;
   vec2 at=plain?vec2(float(f.x)+.5,float(row)+.5):vec2((float(f.x)+uJitter.x)*.5,float(row)+(float(band)+uJitter.y)/3.);
-  vec3 c=max(scene(at*uCell.xy-uCell.zw*vec2(1.,0.)-vec2(0.,uView.z),plain?ivec2(f.x*2,row*3):ivec2(f.x,row*3+band),1.),0.);
+  vec3 c=max(scene(at*uCell.xy-uCell.zw*vec2(1.,0.)-vec2(0.,uView.z),plain?ivec2(f.x*2,row*3):ivec2(f.x,row*3+band)),0.);
   c=1.-exp(-c*exposure);
   c=pow(c,vec3(1./2.2));
   c=mix(c,c*c*(3.-2.*c),.55*(1.-uDay));
@@ -179,7 +178,7 @@ uniform ivec4 uPixel;
 uniform vec3 uPaper,uPage;
 uniform float uDay,uSeen;
 uniform int uCount;
-uniform ivec2 uRange,uOwn;
+uniform ivec2 uRange;
 out vec4 outColor;
 void main(){
   ivec2 p=ivec2(int(gl_FragCoord.x),uPixel.z-1-int(gl_FragCoord.y));
@@ -188,7 +187,6 @@ void main(){
   float room=texelFetch(uMask,ivec2(c.x,row),0).r;
   vec4 s=texelFetch(uCells,ivec2(c.x,row%uGrid.y),0);
   float a=texelFetch(uAtlas,ivec2(int(s.a*255.+.5)*uPixel.x+q.x,q.y),0).r;
-  if(row<uOwn.x||row>=uOwn.y)discard;
   if(room<.01||row<uRange.x||row>=uRange.y){outColor=vec4(uPage,1.);return;}
   vec3 ground,ink,under=s.rgb;
   if(int(s.a*255.+.5)>=uCount){
@@ -325,7 +323,7 @@ void main(){
     gl.linkProgram(p)
     const slots = new Map()
     return {
-      p, parts,
+      p,
       at(name) { if (!slots.has(name)) slots.set(name, gl.getUniformLocation(p, name)); return slots.get(name) },
       check() {
         if (gl.getProgramParameter(p, gl.LINK_STATUS)) return true
@@ -373,7 +371,7 @@ void main(){
     let snowing = 0, snowTo = 0, snowCover = 0
     let paper = [0.05, 0.1, 0.09]
     const pointer = { x: -1, y: -1, tx: -1, ty: -1, on: 0 }
-    const meter = { gpu: [], frames: 0, query: null, ext: null }
+    const meter = { gpu: [], query: null, ext: null }
     const still = () => reduce.matches || LEVELS[level].fps === 0
 
     const texture = (internal, w, h, format, type, data) => {
@@ -408,7 +406,7 @@ void main(){
 
     const kit = {
       get gl() { return gl },
-      texture, target, drop, bind, compile, VERT, LIB,
+      texture, target, bind, compile, VERT, LIB,
       paint(p, to, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, w, h); gl.useProgram(p.p); gl.drawArrays(gl.TRIANGLES, 0, 3) }
     }
 
@@ -571,7 +569,7 @@ void main(){
       return name === 'flakes' ? (s.scene.weather ? Math.max(v, snowing) : 0) : name === 'petals' ? v * (1 - snowing) : name === 'cover' ? Math.max(v, snowCover * 0.85) : v
     }
     const color = (s, name) => { const i = s.scene.names.indexOf(name) * 3; return [0, 1, 2].map((k) => s.look[i + k] ** (1 / 2.2)) }
-    const around = (s) => ({ gl, kit, clock, width, vh, pointer, free: s.free, day: light.matches, at: (n) => value(s, n) })
+    const around = (s) => ({ gl, kit, clock, width, pointer, free: s.free, day: light.matches, at: (n) => value(s, n) })
 
     function ready4(s) {
       const p = s.program
@@ -600,7 +598,7 @@ void main(){
       const chCss = ch / dpr
       const on = sections.filter((s) => s.r1 > s.r0 && s.r1 > base && s.r0 < base + rows)
       let query = null
-      if (meter.ext && !meter.query && meter.frames % 4 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
+      if (meter.ext && !meter.query && frame % 4 === 0) { query = gl.createQuery(); gl.beginQuery(meter.ext.TIME_ELAPSED_EXT, query) }
       gl.disable(gl.BLEND)
       const quick = lookAt < 1
       const jitter = [halton(frame % 64 + 1, 2), halton(frame % 64 + 1, 3)]
@@ -676,7 +674,6 @@ void main(){
         const below = (Math.min(s.r1, base + rows) - base) * ch
         gl.scissor(0, canvas.height - below, canvas.width, below - (Math.max(s.r0, base) - base) * ch)
         gl.uniform2i(d.at('uRange'), s.r0, s.program ? s.r1 : s.r0)
-        gl.uniform2i(d.at('uOwn'), s.r0, s.r1)
         gl.uniform3f(d.at('uPaper'), ...color(s, 'paper'))
         gl.uniform1f(d.at('uSeen'), smooth(s.seen))
         gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -684,7 +681,6 @@ void main(){
       gl.disable(gl.SCISSOR_TEST)
       if (query) { gl.endQuery(meter.ext.TIME_ELAPSED_EXT); meter.query = query }
       frame++
-      meter.frames++
       if (holder.style.opacity !== '1') {
         holder.style.opacity = '1'
         setTimeout(() => arrive(!reduce.matches), 500)
@@ -732,23 +728,21 @@ void main(){
     let later = 0
     const groundSoon = (wait) => { clearTimeout(later); later = setTimeout(layGround, wait) }
 
-    const note = (list, v) => { list.push(v); if (list.length > 240) list.shift() }
     const stillFrames = handheld ? 1 : 36
 
     function readQuery() {
       if (!meter.query) return
       if (!gl.getQueryParameter(meter.query, gl.QUERY_RESULT_AVAILABLE)) return
-      if (!gl.getParameter(meter.ext.GPU_DISJOINT_EXT)) note(meter.gpu, gl.getQueryParameter(meter.query, gl.QUERY_RESULT) / 1e6)
+      if (!gl.getParameter(meter.ext.GPU_DISJOINT_EXT)) meter.gpu.push(gl.getQueryParameter(meter.query, gl.QUERY_RESULT) / 1e6)
+      if (meter.gpu.length > 6) meter.gpu.shift()
       gl.deleteQuery(meter.query)
       meter.query = null
     }
 
     let slow = 0, watched = 0
     function govern(gap) {
-      if (document.hidden) return
       if (gap > 200) return
-      const recent = meter.gpu.slice(-6)
-      const gpu = recent.length === 6 ? recent.reduce((a, b) => a + b, 0) / 6 : 0
+      const gpu = meter.gpu.length === 6 ? meter.gpu.reduce((a, b) => a + b, 0) / 6 : 0
       slow += (gap > 27 || gpu * LEVELS[level].fps > 260 ? 1 : 0)
       if (++watched < 90) return
       if (slow > 40 && level < LEVELS.length - 1) { level++; dirtyLayout = true; meter.gpu.length = 0 }
@@ -808,7 +802,7 @@ void main(){
       clock += dt
       step(dt)
       draw()
-      if (live || lookAt < 1) wake()
+      if (live) wake()
     }
 
     function wake() { if (!raf && ready && !document.hidden) raf = requestAnimationFrame(tick) }
@@ -1014,7 +1008,7 @@ void main(){
         scene.names = scene.names || [...COLORS, ...scene.colors]
         scene.values = scene.values || [...VALUES, ...(scene.scalars || [])]
         if (scene.calm) el = el.querySelector('.art') || el
-        const s = { el, name, scene, top: 0, bottom: 0, r0: 0, r1: 0, seen: 0, stale: true }
+        const s = { el, scene, top: 0, bottom: 0, r0: 0, r1: 0, seen: 0, stale: true }
         s.look = s.from = s.to = tint(s)
         sections.push(s)
         if (ready) build(s).then(() => { dirtyLayout = true; refresh() })

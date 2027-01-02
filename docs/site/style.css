@@ -28,7 +28,7 @@
 *,*::before,*::after{box-sizing:border-box}
 html{overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:var(--line);scroll-behavior:smooth;scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 "Schibsted Grotesk",system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 img,svg{display:block}
 a{color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;text-underline-offset:.22em;text-decoration-color:var(--line-2)}
@@ -521,7 +521,6 @@ html:not(.js) .which,html:not(.js) .copy,.js .system h3{display:none}
   .sw{min-height:48px}
   .group:not([data-tab=ads],[data-tab=look]) .sw{min-height:44px}
   .themes button{height:54px}
-  .under{grid-template-columns:minmax(0,1fr)}
   .band{padding:40px 0}
   .band.open{padding:40px 0 var(--strip)}
   .sec{grid-template-columns:minmax(0,1fr);gap:16px}

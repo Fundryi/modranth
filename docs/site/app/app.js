@@ -280,7 +280,7 @@
     ${field('Search friends...')}
     <h4>${icon('down', 16)}Online <span>&ndash; 3</span></h4>
     ${friends.map((name, n) => `<div class="friend"><span>${image(`f${n}.png`)}<i></i></span><div><b>${name}</b>Online</div></div>`).join('')}
-    <h4 class="closed">${icon('right', 16)}Offline <span>&ndash; 3</span></h4>
+    <h4>${icon('right', 16)}Offline <span>&ndash; 3</span></h4>
   </section>
   <section class="off-able news" data-of="news"><hr><h3>News</h3>
     ${news.map(([id, title, text, date]) => `<article>${image(`${id}.webp`)}<div><b>${title}</b><p>${text}</p><span>${date}</span></div></article>`).join('')}
@@ -311,11 +311,11 @@
   const projectSide = () => `
 <div class="page" data-page="project"><div class="roll cards">
   ${card(`<h2>Compatibility</h2><p>Minecraft: Java Edition</p><div class="tags">${['26.4.x', '26.3', '26.2', '26.1.x', '1.21.x', '1.20.x', '1.19.x', '1.18.1&ndash;1.18.2', '1.17.1', '1.16.5'].map(tag).join('')}</div><p>Platforms</p><div class="tags">${tag('fabric')}</div><p>Supported environments</p><div class="tags">${tag('own')}</div>`)}
-  ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="pair"><span class="show-graph">${icon('network', 16)}Show graph</span><span class="show-graph rest">Show all ${needs.length}</span></div>`, 'dependencies')}
+  ${card(`<h2>Dependencies</h2>${needs.slice(0, 5).map((n) => `<div class="need">${mark(n)}<div><b>${n.name}</b><span>${deep(n)}</span></div></div>`).join('')}<div class="pair"><span class="show-graph">${icon('network', 16)}Show graph</span><span class="show-graph">Show all ${needs.length}</span></div>`, 'dependencies')}
   ${card(`<h2>Links</h2>${link('warn', 'Report issues')}${link('code', 'View source')}${link('book', 'Visit wiki')}${link('chat', 'Join Discord server')}<hr class="split">${link('dollar', 'Donate')}`)}
-  ${card(`<h2>Tags</h2><div class="tags loose">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div>`)}
-  ${card(`<h2>Creators</h2><div class="need">${image('f-pack.webp')}<div><b class="group">Fabulously Optimized</b><span class="team">${icon('building', 14)}Organization</span></div></div><hr class="split">${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role]) => `<div class="need who"><span class="face">${icon('box', 24)}</span><div><b>${name}</b><span>${role}</span></div></div>`).join('')}`)}
-  ${card(`<h2>Details</h2><div class="fact two">${icon('license', 16)}<p>Licensed <a>BSD-3-Clause</a></p></div><div class="fact">${icon('calendar', 16)}Published 4 years ago</div><div class="fact">${icon('commit', 16)}Updated 5 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
+  ${card(`<h2>Tags</h2><div class="tags">${['Lightweight', 'Multiplayer', 'Optimization'].map(tag).join('')}</div>`)}
+  ${card(`<h2>Creators</h2><div class="need">${image('f-pack.webp')}<div><b class="group">Fabulously Optimized</b><span class="team">${icon('building', 14)}Organization</span></div></div><hr class="split">${[['robotkoer', 'Owner'], ['alexjs', 'Community Moderator'], ['Kichura', 'Community Moderator'], ['nick9509', 'Community Moderator']].map(([name, role]) => `<div class="need"><span class="face">${icon('box', 24)}</span><div><b>${name}</b><span>${role}</span></div></div>`).join('')}`)}
+  ${card(`<h2>Details</h2><div class="fact">${icon('license', 16)}<p>Licensed <a>BSD-3-Clause</a></p></div><div class="fact">${icon('calendar', 16)}Published 4 years ago</div><div class="fact">${icon('commit', 16)}Updated 5 days ago</div><div class="fact off-able" data-of="project-cards">${icon('dollar', 16)}Monetized</div>`)}
   ${card(`<h2>Tools</h2>${link('terminal', 'Copy Ferium command', 'copy')}${link('code', 'Create embed with Modfolio')}`, 'project-cards')}
   <div class="edit off-able" data-of="sidebar-layout">Edit cards</div>
 </div></div>`
@@ -1301,7 +1301,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       if (r.top < f.top) list.scrollTop -= (f.top - r.top) / scale
       else if (r.bottom > f.bottom) list.scrollTop += (r.bottom - f.bottom) / scale
       const n = node.project.icon_url
-      summary.innerHTML = `${n < 0 ? mark(node) : '<i class="tile"></i>'}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph rest">Open project</span>' : ''}`
+      summary.innerHTML = `${n < 0 ? mark(node) : '<i class="tile"></i>'}<div><b>${node.name}</b><span>${deep(node)}</span></div>${node.depth ? '<span class="show-graph">Open project</span>' : ''}`
       if (n >= 0) summary.firstElementChild.style.backgroundPosition = `${-(n % 8) * 40}px ${-Math.floor(n / 8) * 40}px`
     }
     const filter = pack.filter({ graph: find('.modranth-dependencies-graph'), rows, count: find('.list b'), selected: () => picked, select: pick })

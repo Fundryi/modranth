@@ -7,7 +7,7 @@ vec3 stone(float k){return mix(c_rock,c_deep,clamp(k*1.25,0.,.8));}
 vec3 rock(float day,float night){return uDay>.5?stone(day):c_rock*night;}
 float seam(vec2 f){vec2 e=min(f,1.-f);return .5+.5*smoothstep(0.,.1,min(e.x,e.y));}
 bool box(vec2 q,vec4 r){return q.x>=r.x&&q.x<r.z&&q.y>=r.y&&q.y<r.w;}
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   vec2 g=vec2(p.x-uGate.x,uGate.y-p.y)/uGate.z+vec2(.5,0.),b=floor(g),f=g-b,m=g-vec2(.5,5.),q=vec2(g.x-.5,g.y);
   float w=uGlow.w,flash=w>0.?exp(-(w-1.1)*(w-1.1)*14.):0.,power=(uGlow.x+.55*uGlow.y+.7*flash)*(.95+.05*sin(uTime*.6));
   float r=hash(b+40.),ax=abs(b.x),line=seam(f),halo=exp(-dot(m,m)*.013),lamp=0.;
@@ -96,7 +96,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
       'cherry-grove': 'paper fbeef2 flake d0508c deep faeaf0 haze f0a4c8 far c498ac rock 5c2c44 glow d8408a fleck 981c5c lamp f89060 brick a87088 shade 40202e | exposure 1.5 flakes 0 petals .8 embers .15'
     },
     frag: FRAG,
-    before(s, env) {
+    before(s) {
       const tall = s.bottom - s.top, wide = s.wide
       const pane = s.stale || !s.box ? s.el.querySelector('.pane')?.getBoundingClientRect() : null
       if (s.stale || !s.box) s.box = pane ? { above: pane.top + scrollY - s.top, right: wide - (pane.right - s.left) } : { above: 0, right: 0 }

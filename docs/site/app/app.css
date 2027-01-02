@@ -1087,10 +1087,6 @@
   color: var(--brand);
 }
 
-.mapp .kinds + .second {
-  margin-top: 16px;
-}
-
 .mapp .pager {
   font-variant-numeric: tabular-nums;
   display: flex;
@@ -1772,10 +1768,7 @@
 }
 
 .mapp .filters hr {
-  height: 1px;
   margin: 16px 0;
-  border: 0;
-  background: var(--line);
 }
 
 .mapp .filters h3 .i {
@@ -2148,13 +2141,6 @@
   padding: 16px;
   border-bottom: 1px solid var(--s5);
   line-height: 18.4px;
-}
-
-.mapp .list .need {
-  margin: 0;
-  padding: 8px 20px;
-  height: 59.19px;
-  font-weight: 500;
 }
 
 .mapp .list .need span {
@@ -2697,7 +2683,9 @@
   align-items: center;
   gap: 4px;
   height: 55.2px;
+  margin: 0;
   padding: 0;
+  font-weight: 500;
 }
 .mapp .list .rows .need[hidden] {
   display: none;
@@ -2833,9 +2821,6 @@
   align-items: center;
   gap: 8px;
 }
-.mapp .tools .tabs {
-  margin: 0;
-}
 .mapp .update-all {
   display: flex;
   align-items: center;
@@ -2922,9 +2907,6 @@
 }
 .mapp .notice p {
   flex: 1;
-}
-.mapp .notice b {
-  font-weight: 600;
 }
 .mapp .quiet {
   display: grid;
@@ -3242,15 +3224,10 @@
   color: var(--brand);
 }
 .mapp .build {
-  transition: opacity 200ms, filter 200ms;
-}
-.mapp .build > * {
-  display: block;
-}
-.mapp .build {
   display: grid;
   grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
   column-gap: 8px;
+  transition: opacity 200ms, filter 200ms;
 }
 .mapp .build span {
   grid-column: 1 / -1;

@@ -35,7 +35,7 @@ createApp.more = (core) => {
   const day = (ago, how) => new Intl.DateTimeFormat('en-GB', how).format(Date.now() - ago * 864e5)
   const long = (ago) => `${day(ago, { weekday: 'long' })}, ${day(ago, { day: 'numeric', month: 'long' })}`
   const fresh = () => ({
-    scene: null, win: null, menu: null, zoom: 100, crash: null, kept: null, version: '2.3.0', update: 0, game: null, added: null, ticks: [1, 1, 1, 1, 1, 0],
+    scene: null, win: null, menu: null, zoom: 100, crash: null, kept: null, version: '2.3.0', game: null, added: null, ticks: [1, 1, 1, 1, 1, 0],
     worlds: [['deep', 'Hollow Creek', '3 hours ago', 'Survival mode', 3, 'last one today'], ['build', 'Lighthouse Bay', '2 days ago', 'Creative mode'], ['winter', 'Winter Island', '16 days ago', 'Survival mode', 1, '3 weeks ago'], ['sky', 'Skylands', '8 weeks ago', 'Survival mode']],
     backups: [['Today', 412], [long(4), 398, 4], [long(11), 371, 11]], said: '',
     copy: null, take: [1, 1, 0], server: false, memory: 4096, java: 8, order: [0, 1, 2, 3], shader: 0, sorted: false, picks: new Set(), putting: null, file: 'Acorn Lib', typed: '', least: 0,
@@ -85,7 +85,6 @@ createApp.more = (core) => {
   const bringLine = () => `<div class="m-card m-shader" data-for="pack-order">${plate}${glyph(shaders[st.shader] ?? { sign: 'ban' }, 16)}<p>${shaders[st.shader] ? `Minecraft starts with <b>${shaders[st.shader].name}</b>` : 'Minecraft starts without a shader'}</p>${button(`Change${icon('down', 16)}`, 'shader')}</div>`
 
   const leaf = (name, inner) => `<div class="leaf" data-leaf="${name}">${inner}</div>`
-  const own = { Mods: content.length, 'Resource Packs': packs.length, Shaders: shaders.length }
   find('.main .page[data-page="instance"]').insertAdjacentHTML('beforeend', [
     leaf('packs', kindLine('Resource Packs', core.counts) + searchLine(`Search ${packs.length} resource packs...`, `<span class="pick m-order" data-do="tool:order" data-for="pack-order">${icon('downup')}<span>Pack order</span></span>`) + toolLine(['newer', 'faster']) + itemList(packs)),
     leaf('shaders', kindLine('Shaders', core.counts) + searchLine(`Search ${shaders.length} shaders...`) + toolLine(['newer', 'faster']) + '<div class="m-start"></div>' + itemList(shaders)),
@@ -147,7 +146,7 @@ ${row('System window frame', "Use your operating system's title bar and window c
     },
     backups: () => ['704', `${cap('Backups of Hollow Creek')}<div class="m-intro">A backup comes back as a new world. Hollow Creek stays as it is.</div><div>${st.backups.map(([when, size, ago], n) => `<div class="m-line">${image('i-deep.webp')}<div><b>${when}</b><span>${size} MB</span></div>${button('Bring it back', `bring:${ago ?? 0}`)}<span class="m-bin" data-do="bin:${n}">${icon('trash', 18)}<em>Delete</em></span></div>`).join('')}</div>${foot(st.said, button('Back up now', 'backup', 'prime'))}`],
     faster: () => {
-      const line = ([name, n, text], k) => `<div class="m-line m-tall" data-do="${st.added ? 'none' : `tick:${k}`}">${tick(st.ticks[k])}${typeof n === 'number' ? tile(n, 28) : `<span class="m-sign">${icon(n, 18)}</span>`}<div><b>${name}</b><span>${text}</span></div>${st.added > k && st.ticks[k] ? '<em class="m-good">Added</em>' : ''}</div>`
+      const line = ([name, n, text], k) => `<div class="m-line m-tall" data-do="${st.added ? 'none' : `tick:${k}`}">${tick(st.ticks[k])}${tile(n, 28)}<div><b>${name}</b><span>${text}</span></div>${st.added > k && st.ticks[k] ? '<em class="m-good">Added</em>' : ''}</div>`
       const chosen = st.ticks.filter(Boolean).length
       const done = st.added >= 7
       return ['704', `${cap('Make this instance faster')}<div class="m-intro m-lead">Known speed mods, picked by us. You only see those that have a file for Fabric 26.4.1 and no known trouble with your mods.</div><div class="m-part"><b>Safe</b> and made for Fabric 26.4.1</div>${spare.map(line).join('')}<div class="m-risky"><div class="m-part"><b>With a risk</b></div>${line(['Entity Culling', 21, 'Skips what you cannot see. Can hide beacon beams and big moving parts.'], 5)}<div class="m-part"><b>In the game</b></div><div class="m-line m-cannot">${tick()}<span class="m-sign">${icon('monitor', 18)}</span><div><b>Fast video settings</b><span>The Modrinth App cannot change the settings of Minecraft 26.4.1 yet.</span></div></div></div>${foot(done ? `${chosen} mod${chosen > 1 ? 's' : ''} added.` : st.added ? 'Adding ...' : 'One click takes it back.', done ? button('Undo', 'unadd') + button('Close', 'shut') : button('Cancel', 'shut') + button(chosen ? `Add ${chosen} mod${chosen === 1 ? '' : 's'}` : 'Add mods', 'add-mods', `prime${chosen && !st.added ? '' : ' soft'}`))}`]
@@ -155,7 +154,7 @@ ${row('System window frame', "Use your operating system's title bar and window c
     ready: () => {
       const row = (c, off) => `<div class="m-line m-ready">${glyph(c, 18)}<b>${c.name}${off ? '<i>Off</i>' : ''}</b><span>${c.version}</span>${off ? '<b></b>' : c.next === c.version ? '<span>Same version</span>' : `<b>${c.next ?? ''}</b>`}${c.next ? '<em class="m-good">Ready</em>' : '<em class="m-wait">Newest is for 26.3</em>'}</div>`
       const kite = sky.filter((c) => !c.next)
-      const name = (line, more = '') => `<div class="m-line m-named">${image('i-sky.webp')}<div><b>Skyport 26.4.1</b><span>${line}</span></div>${more}</div>`
+      const name = (line) => `<div class="m-line m-named">${image('i-sky.webp')}<div><b>Skyport 26.4.1</b><span>${line}</span></div></div>`
       if (st.copy === 'done') return ['1024', `${cap('Your copy on 26.4.1 is ready')}${name('5 mods moved to 26.4.1. 1 is off, because it has no version for it yet.')}${kite.map((c) => row(c, true)).join('')}${foot('Skyport is still on 26.3. Nothing in it was changed.<br>A world you open in the copy cannot go back to 26.3.', button('Close', 'shut') + button('Open the copy', 'open-copy', 'prime'))}`]
       if (st.copy) return ['1024', `${cap('Making your copy on 26.4.1')}${name('<span class="m-doing"></span>')}<div class="m-bar-line"><i></i></div>${foot('You can close this window, the copy goes on.<br>Nothing in Skyport is changed.', button('Close', 'shut'))}`]
       return ['1024', `${cap('Ready for a newer Minecraft?')}<div class="m-from"><b>From 26.3 to</b><span class="m-button">26.4.1${icon('down', 16)}</span><span class="space"></span><em class="m-good">5 ready</em><em class="m-wait">1 not yet</em><i></i></div>${kite.map((c) => row(c)).join('')}${sky.filter((c) => c.next).map((c) => row(c)).join('')}${foot('The mod that is not ready is turned off in the copy.<br>Skyport stays on 26.3, with all its worlds.', button('Open the version setting', 'none') + button('Make a copy on 26.4.1', 'copy', 'prime'))}`]
@@ -391,8 +390,6 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     add: () => core.show('add'),
     back: () => core.show('instance'),
     row: (_, part) => rowMenu(part),
-    menu: shutMenu,
-    none: () => {},
     shut,
     tool: (name) => {
       const window = { faster: 'faster', newer: 'ready', order: 'order' }[name]
@@ -691,7 +688,6 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
 
   const next = () => ({
     'app-size': () => st.win === 'size' && (st.zoom < 120 ? ['Bigger', '[data-do="zoom:10"]'] : ['Close', '.win .close']),
-    'pack-content': () => (st.win === 'switch' ? ['Update to 2.4.0', '[data-do="update-pack"]'] : null),
     'mod-settings': () => st.menu && ['Open settings file', '.m-menu [data-do="config"]'],
     'world-backups': () => (st.win ? (st.said ? ['Close', '.win .close'] : ['Bring it back', '[data-do="bring:4"]']) : !st.said && ['Show backups', '.m-menu [data-do="backups"]', () => acts.backups()]),
     'pack-ready': () => (st.win ? (st.copy === 'done' ? ['Open the copy', '[data-do="open-copy"]'] : st.copy ? null : ['Make a copy', '[data-do="copy"]']) : !st.isCopy && ['Show the window', '.page[data-page="sky"] [data-do="tool:newer"]']),

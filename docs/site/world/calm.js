@@ -100,13 +100,13 @@ vec3 rock(vec2 p,ivec2 id){
   vec3 a=c_rock*(.75+.5*e)*mix(1.,grit(u),.6);
   float cool=.13+2.6*pow(max(dot(n,normalize(vec3(-.74,.60,-.16))),0.),1.2),low=exp(-q.y*.8)*exp(-max(length(q.xz*vec2(.8,1.))-4.,0.)*.7);
   float side=(1.-up)*mix(1.,.3,smoothstep(-.75,-.05,l.y))*(1.-.45*smoothstep(.09,.03,joint))*(1.+.5*smoothstep(.09,.13,joint)*smoothstep(.22,.13,joint))+up;
-  float line=up*1.5*smoothstep(.42,0.,rim)+(1.-up)*smoothstep(.22,.08,at.y*0.+h-q.y);
+  float line=up*1.5*smoothstep(.42,0.,rim)+(1.-up)*smoothstep(.22,.08,h-q.y);
   c=a*(c_day*cool*mix(1.15,.72,up)*mix(1.,.72,uDay)+uDay*a*c_day*.25+warm*1.5)*side;
   c+=(a*c_day*.7+warm*.22)*line+heat(low*.55)*(1.-up);
   c*=mix(1.,.45+.55*smoothstep(-.2,2.6,q.y),(1.-up)*(1.-min(low*3.,1.))*(1.-uDay));
   return mix(c,heat(.35)*exp(-abs(q.x)*.22),clamp((q.z-1.)*.035,0.,.3));
 }
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   float W=uView.x,s=min(uView.w/400.,(W-60.)/440.);
   vec2 mid=p+(vec2(id/ivec2(2,3))+.5-(vec2(id)+uJitter)/vec2(2,3))*uCell.xy;
   vec3 c=rock(p,id);
@@ -144,7 +144,7 @@ float wall(vec3 o,vec3 r,out vec3 n,out vec2 c){
   return z;
 }
 const vec4 GEM[11]=vec4[11](vec4(4,.03,236,34),vec4(-40,-.30,180,27),vec4(48,.34,188,26),vec4(-74,-.62,134,20),vec4(86,.70,142,20),vec4(-12,-.14,118,19),vec4(26,.20,104,16),vec4(-86,-.95,84,13),vec4(100,1.02,78,12),vec4(-44,-.42,72,14),vec4(58,.50,66,13));
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   float W=uView.x,s=min(uView.w/430.,(W-60.)/440.);
   vec2 v=(p-vec2(max(.45*W,W-430.*s),uView.w*.5))/s,cell;
   vec3 o=vec3(0,-70,-800),d=vec3((v-o.xy)/800.,1),n,m,bk,best,back,col;
@@ -210,7 +210,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
 }
 `
   const LAYERS = `
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   float W=uView.x,H=uView.w,u=22.;
   vec2 g=vec2(p.x,H-p.y)/u,c=floor(g),f=fract(g);
   float rows=H/u,t=c.x*u/W;

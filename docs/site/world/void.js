@@ -118,7 +118,7 @@ vec3 rock(vec3 at,vec3 n,vec4 col,int i,float T){
   return a*light*edge+glow;
 }
 vec3 haze(vec3 c,float z){return mix(c,c_fog*mix(.62,1.05,uDay),clamp(1.-exp(-max(z-58.,0.)*.0052),0.,.86));}
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   vec3 d=vec3((p.x-uCam.z)/uCam.y,(uCam.x-p.y)/uCam.y,1.),o=vec3(0.);
   if(abs(d.x)<1e-4)d.x=1e-4;
   if(abs(d.y)<1e-4)d.y=1e-4;

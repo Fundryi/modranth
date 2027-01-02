@@ -196,7 +196,7 @@ float block(vec2 f,float w){
   float k=smoothstep(0.,max(.10,w*1.1),min(e.x,e.y));
   return mix(mix(.62,1.,k),1.,smoothstep(.22,.5,w));
 }
-vec3 sky(vec3 d,vec2 p,ivec2 id,float glints){
+vec3 sky(vec3 d,ivec2 id,float glints){
   float e=max(d.y,0.);
   float band=smoothstep(0.,.62,e);
   vec3 c=mix(c_hor*.8,c_top,pow(band,.45));
@@ -346,7 +346,7 @@ vec3 shadeNear(vec3 p,vec3 n,vec2 cell,float part,float z){
     float hi=m.z-16.;
     float rise=clamp((p.y-(m.y-16.))/max(1.,hi-(m.y-16.)),0.,1.);
     if(n.y>.5)a=mix(a,c_cap,smoothstep(.0,.6,cover*1.15-r*.35));
-    else if(cover>.05&&p.y>hi-1.)a=mix(a,c_cap,step(fract(p.y),1.)*smoothstep(.2,.8,cover)*.75);
+    else if(cover>.05&&p.y>hi-1.)a=mix(a,c_cap,smoothstep(.2,.8,cover)*.75);
     sh=n.y>.5?1.:.85;ao=mix(.55,1.,rise);
   }else if(kind==4.){
     float y=p.y-base;vec2 e=cell-uCabin.xy;
@@ -431,13 +431,13 @@ vec3 shadeFar(vec3 p,vec3 n,vec2 cell,float z){
   vec3 light=c_amb*ao*(.80+.34*n.y+.12*n.x)+c_key*diff*sh*mix(.55,1.,ao)*2.5+c_auA*aurora*.09*ao;
   return a*light*edge;
 }
-vec3 air(vec3 c,vec3 d,float z,float y){
+vec3 air(vec3 c,float z,float y){
   float f=1.-exp(-max(z-26.,0.)*.0015*mix(1.,.9,uDay));
   float mist=exp(-max(y,0.)*.085)*smoothstep(60.,170.,z)*mix(.5,.32,uDay);
   f=max(f,1.-(1.-f)*(1.-mist));
   return mix(c,mix(c_fog,c_hor,.28+.2*uDay),clamp(f,0.,.92));
 }
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   vec3 d=vec3((p.x-uView.x*.5)/uFrame.y,(uCam.w-p.y)/uFrame.y,1.);
   vec3 o=vec3(uCam.x,uCam.y,0.);
   float T,T0=1e9,t=NEAR0,wave=0.;int what,first=0;vec3 n,e=d,s0=o,q0=o,q=o;vec2 cell;float part;
@@ -458,10 +458,10 @@ vec3 scene(vec2 p,ivec2 id,float room){
   }
   vec3 c;
   if(what!=1&&what!=2&&woods(s0,e,what==4?T:1e9,c)){if(first!=3){first=what=4;T0=118.;}}
-  else if(what==0||what==3)c=sky(e,p,id,first==3?0.:room);
+  else if(what==0||what==3)c=sky(e,id,first==3?0.:1.);
   else{
     c=what==4?shadeFar(q,n,cell,T):shadeNear(q,n,cell,part,T);
-    c=air(c,e,q.z,q.y);
+    c=air(c,q.z,q.y);
   }
   T=T0;
   if(first==3){
@@ -482,7 +482,7 @@ vec3 scene(vec2 p,ivec2 id,float room){
     float shallow=wk.x>=0&&wk.x<NS.x&&wk.y>=0&&wk.y<NS.y?texelFetch(uNear,wk,0).x*255.-16.:-9.;
     float ice=smoothstep(.2,.8,cover)*smoothstep(-2.7,-1.7,shallow+.9*noise(q.xz*.5));
     c=mix(c,c_cap*(c_amb*.9+c_key*.55)*(.82+.3*noise(q.xz*vec2(.8,1.6))),ice*.86);
-    c=air(c,d,q.z*.8,20.);
+    c=air(c,q.z*.8,20.);
   }
   vec2 smoke=vec2(uCabin.x+3.5,uCabin.y+4.5);
   vec2 sp=vec2((smoke.x-o.x)/smoke.y*uFrame.y+uView.x*.5,uCam.w-(10.2-o.y)/smoke.y*uFrame.y);

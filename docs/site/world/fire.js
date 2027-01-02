@@ -129,7 +129,7 @@ float trace(vec3 o,vec3 d,out vec3 n,out vec4 cell){
   n=vec3(0.,1.,0.);cell.w=tw<1e8?3.:4.;
   return min(tw,340.);
 }
-vec3 scene(vec2 p,ivec2 id,float room){
+vec3 scene(vec2 p,ivec2 id){
   vec3 d=vec3((p.x-uFrame.y)/uFrame.x,(uCam.w-p.y)/uFrame.x,1.),o=vec3(uCam.x,uCam.y,0.),n;
   vec4 cell;
   float T=trace(o,d,n,cell);
@@ -190,8 +190,8 @@ vec3 scene(vec2 p,ivec2 id,float room){
     if(T<Z)break;
     vec2 s=o.xy+d.xy*Z;
     if(s.y<0.||s.y>80.+uCam.z*1.5)continue;
-    float g,g2,a=fort(s,i,g),deep=0.;
-    if(a<.5){s=o.xy+d.xy*(Z+9.);a=fort(s,i,g2);deep=1.;}
+    float g,a=fort(s,i,g),deep=0.;
+    if(a<.5){s=o.xy+d.xy*(Z+9.);a=fort(s,i,g);deep=1.;}
     if(a<.5)continue;
     vec2 k=floor(s/vec2(3.4,1.9)+vec2(mod(floor(s.y/1.9),2.)*.5,0.));
     vec3 b=c_brick*(.62+.6*hash(k+30.));
