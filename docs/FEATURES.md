@@ -59,6 +59,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Go back after an update** | Remembers the versions from before an update and brings them back, all at once or one by one. Your worlds and settings stay as they are |
 | **What changed since your version** | The update windows show the changes of up to 20 versions you skipped, not only of the newest one |
 | **Libraries nobody needs** | Shows how many of your mods need a library, and which libraries may be left over. You can turn those off or delete them |
+| **Needed mods** | Turn off a mod that others need, and you see which ones and can turn them off together |
 | **Find the mod that crashes** | Turns half of your mods off, and you say if the game still crashes. After a few rounds one mod is left, or a few that need each other. If your answers do not fit together, it names none. At the end you put everything back |
 | **Numbers in the mod list** | Shows how many mods, resource packs and so on you have, how many updates wait and how big every file is. You can sort by size |
 | **More filters in the mod list** | "Add filter" also filters by author and by when you added a mod. The other features here add their tags to the same menu: not for this instance, something to fix, needed by other mods, may be left over, archived, old, with a note |
@@ -74,6 +75,10 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | Feature | What it does |
 |---|---|
 | **World backups** | Backs up a world with one click, shows its backups and brings one back as a new world, also when the world itself is gone. It never overwrites a world. Every backup is a full copy, so big worlds take space |
+| **World tools** | Every world shows its size. Its menu copies the seed or makes a second copy of the world, and a ZIP file with a world comes in with one click. It never overwrites a world |
+| **Recycle bin** | A deleted instance stays for 30 days with its worlds, mods and settings, and comes back with one click. Its playtime then starts at zero. Until the 30 days are over it takes up space, and you can empty the bin at any time. Uninstalling Modranth leaves the bin in the folder `profiles/.modranth-bin` of the app, so empty it first if you don't need it |
+| **Second copy** | A second copy of an instance for another account, so that both can play the same pack at the same time. Worlds, screenshots, backups and logs come along only if you tick them |
+| **Instance account** | Pick the Minecraft account an instance always plays with, or one just for the next start. Your usual account stays the one it was. When you start two games, the second waits until the first has loaded, because two that load together can crash |
 | **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. One click makes a copy of the instance on that version. Mods that are not ready or not from Modrinth are turned off in the copy. Your instance stays as it is |
 | **Keep your settings at a modpack update** | An update or a repair of a modpack puts its settings files over yours. This keeps yours, shows what was replaced, and brings back the ones you pick |
 | **Find instances by mod** | Type the name of a mod into the search of your library and see every instance that has it. Resource packs, shaders and data packs count too |
@@ -115,10 +120,11 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 ### Your account
 
-These two need a Modrinth login.
+The bell and "Follow and save" need a Modrinth login, offline accounts need a Minecraft account that is signed in.
 
 | Feature | What it does |
 |---|---|
+| **Offline accounts** | Adds a name you can play with next to your real account, for example for a second player on the same PC. It works in single player, in LAN worlds and on servers that don't check accounts |
 | **Notification bell** | Your unread Modrinth notifications, in the title bar |
 | **Follow and save from the Discover page** | A button on every project in the list, to follow it or put it into one of your collections |
 

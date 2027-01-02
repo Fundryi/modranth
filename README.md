@@ -104,10 +104,15 @@ And a lot more. Click a picture for the details, or read about [all 53 features]
 - **Mod settings**: open the settings file from the menu of the mod
 - **Old mods**: archived, or without an update for two years
 - **Unfreeze**: with one click
+- **Needed mods**: asks before you turn off a mod that others need
 
 **Your instances**
 
 - **World backups**: make, list and bring back
+- **World tools**: size, seed, a second copy, import a ZIP
+- **Recycle bin**: a deleted instance comes back for 30 days
+- **Second copy**: the same pack for a second account
+- **Instance account**: every instance can play with its own account
 - **Newer Minecraft**: see which mods are ready and get a copy on that version
 - **Keep your settings**: take back what a modpack update replaced
 - **Find by mod**: every instance that has it
@@ -132,6 +137,7 @@ And a lot more. Click a picture for the details, or read about [all 53 features]
 - **Keep filters**: and your place in the list
 - **Installed in Discover**: turn off or remove what you have
 - **Several at once**: tick and install together
+- **Offline accounts**: a second name next to your real account
 - **Notification bell**: your Modrinth notifications (needs a login)
 - **Follow and save**: right from the list (needs a login)
 - **Quick search**: projects, creators, instances and settings with `Ctrl+K`
