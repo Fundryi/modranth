@@ -13,7 +13,7 @@ const SHOWN_MS = 3000
 export const CLOSES_IT = 'launch_and_watch go_on=true close=true closes it, the app asks the user.'
 export const STOPS = ['RUNNING', 'CHANGED', 'NOT_READY', 'LOST', 'SWITCHED_OFF']
 
-const inUse = new Set<string>()
+const inUse = new Map<string, number>()
 const showing = new Map<string, Promise<void>>()
 
 export function ensureInTime({ until, signal }: Args): void {
@@ -35,13 +35,14 @@ export const timeLeft = ({ until }: Args, most: number): number => (until === In
 const isBusy = (name: string) => new Refusal('NOT_READY', `${quoted(name)} is being installed or changed right now. Try again when that is done.`)
 
 export function holdWhile(id: string, work: Promise<unknown>): void {
-  const free = () => inUse.delete(id)
-  inUse.add(id)
+  const count = (by: number) => inUse.set(id, (inUse.get(id) ?? 0) + by)
+  const free = () => count(-1)
+  count(1)
   work.then(free, free)
 }
 
 export function ensureNotInUse({ id, name }: AppInstance): void {
-  if (inUse.has(id)) throw new Refusal('NOT_READY', `The app is still copying or deleting ${quoted(name)} or one of its worlds. Try again when that is done.`)
+  if (inUse.get(id)) throw new Refusal('NOT_READY', `The app is still copying or deleting ${quoted(name)} or one of its worlds. Try again when that is done.`)
 }
 
 export async function ensureClosed(app: App, instance: AppInstance): Promise<void> {
