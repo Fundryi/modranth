@@ -1,7 +1,7 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { noteInBin, useBin } from '../../shared/bin.ts'
+import { hasNothingToKeep, noteInBin, useBin } from '../../shared/bin.ts'
 import { findComponent } from '../../shared/components.ts'
 import { isOurs } from '../../shared/gate.ts'
 import { inLayers } from '../../shared/layers.ts'
@@ -45,8 +45,8 @@ const content: StrategyHooks = {
     const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
     const contents = new Map<string, Promise<Content | 'linked' | null>>()
     let isKept = true
-    let isLinked = false
-    let linked = 0
+    let isForGood = false
+    let notKept = 0
     let forget = () => {}
     let waiting = 0
     let fresh: Kept[] = []
@@ -151,12 +151,12 @@ const content: StrategyHooks = {
 
     const covered = () => {
       const now = asked()
-      return now && isKept && !isLinked ? now : null
+      return now && isKept && !isForGood ? now : null
     }
 
     const cover = api.island({
       id: 'instance-bin-cover',
-      key: () => `${asked()?.instances.length} ${linked}`,
+      key: () => `${asked()?.instances.length} ${notKept}`,
       place() {
         const now = covered()
         return now ? { parent: now.warning, marks: { 'data-modranth-bin-covered': now.warning } } : null
@@ -167,7 +167,7 @@ const content: StrategyHooks = {
           icon(document, 24, UNDO),
           el(document, 'div', {}, [
             el(document, 'div', { class: 'text-lg font-semibold leading-6', text: strings.canUndo }),
-            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: (asked()?.instances.length || 1) - linked }) }),
+            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: (asked()?.instances.length || 1) - notKept }) }),
           ]),
         )
       },
@@ -186,8 +186,8 @@ const content: StrategyHooks = {
         forget()
         contents.clear()
         isKept = true
-        isLinked = false
-        linked = 0
+        isForGood = false
+        notKept = 0
         const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: 'modranth-bin-keep', 'aria-describedby': 'modranth-bin-holds' } })
         box.checked = true
         const holds = el(document, 'span', { class: 'modranth-bin-holds', text: shown.length ? strings.counting : '', attrs: { id: 'modranth-bin-holds' } })
@@ -210,19 +210,23 @@ const content: StrategyHooks = {
         looking.then(
           (found) => {
             if (!isShown) return
-            const all = found.filter((one): one is Content => one !== null && one !== 'linked')
-            if (shown.length && found.every((one) => one === 'linked')) {
-              isLinked = true
+            const linked = shown.filter((_, i) => found[i] === 'linked')
+            const isUnfinished = (one: Content | 'linked' | null, i: number) => one !== null && one !== 'linked' && hasNothingToKeep(shown[i]?.install_stage ?? '', one.worlds)
+            const unfinished = shown.filter((_, i) => isUnfinished(found[i] ?? null, i))
+            const all = found.filter((one, i): one is Content => one !== null && one !== 'linked' && !isUnfinished(one, i))
+            const namesOf = (some: Instance[]) => some.map(({ name }) => name).join(', ')
+            const why = [...(linked.length ? [strings.linkedSome({ names: namesOf(linked) })] : []), ...(unfinished.length ? [strings.unfinishedSome({ names: namesOf(unfinished) })] : [])]
+            if (shown.length && linked.length + unfinished.length === shown.length) {
+              isForGood = true
               box.checked = false
               box.disabled = true
-              holds.textContent = strings.linked
+              holds.textContent = shown.length > 1 ? why.join(' ') : linked.length ? strings.linked : strings.unfinished
               cover.refresh()
             } else if (all.length) {
               const sum = (what: keyof Content) => all.reduce((total, one) => total + one[what], 0)
-              const away = shown.filter((_, i) => found[i] === 'linked')
-              holds.textContent = [strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) }), ...(away.length ? [strings.linkedSome({ names: away.map(({ name }) => name).join(', ') })] : [])].join('. ')
-              if (away.length) {
-                linked = away.length
+              holds.textContent = [strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) }), ...why].join('. ')
+              if (why.length) {
+                notKept = linked.length + unfinished.length
                 cover.refresh()
               }
             } else holds.textContent = ''

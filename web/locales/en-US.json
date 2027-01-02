@@ -844,6 +844,8 @@
   "instance-bin.taken": "There is already a “{name}” in its new folder.",
   "instance-bin.title": "Recycle bin",
   "instance-bin.undo": "Undo",
+  "instance-bin.unfinished": "It is not fully installed and has no worlds, so there is nothing to keep.",
+  "instance-bin.unfinishedSome": "Not fully installed and without worlds, so not kept: {names}.",
   "instance-bin.unread": "The recycle bin could not be read.",
   "instance-bin.until": "You can put {count, plural, one {it} other {them}} back until {date}.",
   "instance-bin.untilSized": "You can put {count, plural, one {it} other {them}} back until {date}. {count, plural, one {It takes} other {They take}} up {size} until then.",

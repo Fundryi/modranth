@@ -34,6 +34,7 @@ export interface Once {
   name: string
   lines?: string[]
   isExpired?: boolean
+  toBin?: boolean
 }
 
 export interface AskUser {

@@ -2,6 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { message } from '../../../loader/src/message.ts'
 import { accountFor, setAccountFor } from '../../shared/accounts.ts'
+import { hasNothingToKeep } from '../../shared/bin.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, newToken, type Told } from '../../shared/jobs.ts'
 import { takeNotesAlong } from '../../shared/notes.ts'
@@ -173,6 +174,7 @@ export function createWork(api: ReadyApi, onChange: () => void) {
   const keep = async (id: string, content: Content | null): Promise<Kept | null> => {
     const info = await instanceOf(id)
     if (!info) return null
+    if (info.install_stage.endsWith('installing') && (await isEmpty(info, content))) return null
     const reason = await hindrance(info)
     if (reason) throw new Refused(strings.nothingDeleted({ why: reason }))
     const token = newToken()
@@ -192,6 +194,11 @@ export function createWork(api: ReadyApi, onChange: () => void) {
       throw new Refused(strings.nothingDeleted({ why: reasonOf(told) }))
     }
     return { token, at: Date.now(), worlds: content?.worlds ?? null, bytes: content?.bytes ?? null, busy: false, icon: info.icon_path ?? null, info }
+  }
+
+  const isEmpty = async ({ id, path, install_stage }: Instance, content: Content | null): Promise<boolean> => {
+    const [found] = content ? [content] : await look([path]).catch(() => [null])
+    return found && found !== 'linked' ? hasNothingToKeep(install_stage, found.worlds) : !(await hasFolder(id))
   }
 
   const hasFolder = (id: string): Promise<boolean> =>

@@ -1,4 +1,4 @@
-import { isBinOn, isInBin } from '../modules/shared/bin.ts'
+import { hasNothingToKeep, isBinOn, isInBin } from '../modules/shared/bin.ts'
 import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
@@ -30,8 +30,10 @@ export function removeHands(app: App): Record<string, Hand> {
     const saves = top.some((one) => one.name === 'saves' && one.type === 'directory') ? await list(app, id, 'saves') : []
     const others = saves.filter((one) => one.type !== 'file' && !worlds.some(({ folder }) => folder === one.name)).map((one) => one.name)
     const names = [...worlds.map((world) => world.name), ...others]
+    const toBin = isBinOn() && !hasNothingToKeep(instance.install_stage, names.length)
     const once: Once = {
       action: 'deleteInstance',
+      toBin,
       target: JSON.stringify([id, name, lastPlayed, worlds, others]),
       name,
       lines: names.length ? names.map((world) => strings.deleteWorld({ name: world })) : [strings.deleteNoWorlds],
@@ -79,7 +81,7 @@ export function removeHands(app: App): Record<string, Hand> {
       for (;;) {
         const { names, lastPlayed, once } = await look(args)
         app.consent.ensureMay(['deleteInstance'], args)
-        if (args.apply !== true) return { name: once.name, worlds: names, lastPlayed, toBin: isBinOn() }
+        if (args.apply !== true) return { name: once.name, worlds: names, lastPlayed, toBin: once.toBin }
         await app.consent.allowOnce(once, args)
         const begun = await app.alone(id, async () => {
           const other = removals.get(id)
