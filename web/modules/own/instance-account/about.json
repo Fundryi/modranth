@@ -1,8 +1,8 @@
 {
   "short": "Instance account",
-  "what": "Pick the Minecraft account an instance plays with, or choose one just for the next start. Your usual account stays the one it was.",
+  "what": "Pick the Minecraft account an instance plays with, or choose one just for the next start. Your usual account stays the one it was. Two games never load at the same moment, because that can crash them.",
   "where": "In the menu of the Play button and in the settings of an instance",
-  "network": null,
+  "network": "The app asks Microsoft and Mojang about your logins, as it does when you switch accounts yourself. Nothing else is sent.",
   "login": false,
   "words": "login user second alt play as launch as multi"
 }

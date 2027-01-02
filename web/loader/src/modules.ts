@@ -107,6 +107,7 @@ import unfreezeCss from '../../modules/own/unfreeze/unfreeze.css'
 import instanceAccountCode from '../../modules/own/instance-account/index.ts'
 import instanceAccountManifest from '../../modules/own/instance-account/manifest.json'
 import instanceAccountAbout from '../../modules/own/instance-account/about.json'
+import instanceAccountCss from '../../modules/own/instance-account/instance-account.css'
 import offlineAccountsCode from '../../modules/own/offline-accounts/index.ts'
 import offlineAccountsManifest from '../../modules/own/offline-accounts/manifest.json'
 import offlineAccountsAbout from '../../modules/own/offline-accounts/about.json'
@@ -283,7 +284,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
   { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
-  { about: instanceAccountAbout, manifest: instanceAccountManifest as ModuleManifest, code: instanceAccountCode, stylesheets: {} },
+  { about: instanceAccountAbout, manifest: instanceAccountManifest as ModuleManifest, code: instanceAccountCode, stylesheets: { 'instance-account.css': instanceAccountCss } },
   { about: offlineAccountsAbout, manifest: offlineAccountsManifest as ModuleManifest, code: offlineAccountsCode, stylesheets: {} },
   { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: {} },
   { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },

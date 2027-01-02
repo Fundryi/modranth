@@ -1,0 +1,18 @@
+.modranth-account-name{position:relative;align-self:stretch;width:0;margin-right:-.5rem}
+.modranth-account-name>span{position:absolute;top:100%;left:.875rem;display:flex;align-items:center;gap:.25rem;max-width:13rem;margin-top:.1875rem;font-size:.75rem;font-weight:600;line-height:1rem;white-space:nowrap;color:var(--color-secondary)}
+.modranth-account-name svg{flex:none;width:.875rem;height:.875rem}
+.modranth-account-menu svg{flex:none;width:1.25rem;height:1.25rem}
+.modranth-account-name.gone>span,.modranth-account-setting.gone>p{color:var(--color-orange)}
+.modranth-account-more{display:inline-flex;margin-left:calc(-.5rem - 1px)}
+.modranth-account-more>button{width:3rem!important;padding:0!important;border-top-left-radius:0!important;border-bottom-left-radius:0!important}
+[data-modranth-play]{border-top-right-radius:0!important;border-bottom-right-radius:0!important}
+.modranth-account-setting{display:flex;flex-direction:column;align-items:flex-start;gap:.625rem;margin-top:1.5rem}
+.modranth-account-setting>h2{margin:0;font-size:1.125rem;font-weight:600;line-height:1.75rem;color:var(--color-contrast)}
+.modranth-account-setting>p{margin:0}
+.modranth-account-setting>button{justify-content:space-between;min-width:17rem;max-width:100%;padding:0 .75rem 0 1rem}
+.modranth-account-menu{position:fixed;z-index:9999;display:flex;flex-direction:column;min-width:17rem;max-width:min(24rem,100vw - 1rem);max-height:min(24rem,100dvh - 1rem);padding:.5rem;overflow:auto;border:1px solid var(--surface-5);border-radius:.875rem;background:var(--surface-3);box-shadow:0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a}
+.modranth-account-menu>button{display:flex;flex:none;align-items:center;gap:.5rem;height:2.5rem;margin:0;padding:0 .75rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-contrast);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.modranth-account-menu>button>svg{color:var(--color-base)}
+.modranth-account-menu>button>.grow{flex:1;min-width:0}
+.modranth-account-menu>button:hover,.modranth-account-menu>button:focus-visible{outline:0;background:var(--surface-4)}
+.modranth-account-menu>[aria-checked=true]>svg:last-child{color:var(--color-brand)}

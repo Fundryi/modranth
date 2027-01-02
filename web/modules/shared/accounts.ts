@@ -6,11 +6,13 @@ export interface Account {
   name: string
   active: boolean
   isOffline: boolean
+  isExpired: boolean
 }
 
 interface Credentials {
   profile: { id: string; name: string }
   active: boolean
+  expires: string
 }
 
 export const ACCOUNT_COMMANDS = { list: 'plugin:auth|get_users', use: 'plugin:auth|set_default_user' }
@@ -18,9 +20,14 @@ const CHOICES = optionKey('instance-account', 'kept.accounts')
 
 export const isOfflineId = (id: string) => id.replaceAll('-', '')[12] === '3'
 
-export async function accountsOf(api: ReadyApi): Promise<Account[]> {
-  const all = (await api.appCommand<Credentials[]>(ACCOUNT_COMMANDS.list, {})).map(({ profile, active }) => ({ id: profile.id, name: profile.name, active, isOffline: isOfflineId(profile.id) }))
-  return all.sort((a, b) => a.name.localeCompare(b.name))
+export function accountsIn(answer: unknown): Account[] {
+  return (answer as Credentials[])
+    .map(({ profile: { id, name }, active, expires }) => ({ id, name, active, isOffline: isOfflineId(id), isExpired: !(Date.parse(expires) > Date.now()) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function accountsOf(api: ReadyApi, args: Record<string, unknown> = {}): Promise<Account[]> {
+  return accountsIn(await api.appCommand(ACCOUNT_COMMANDS.list, args))
 }
 
 function choices(): Record<string, string> {

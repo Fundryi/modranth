@@ -21,8 +21,77 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_run"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:worlds|start_join_singleplayer_world"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:worlds|start_join_server"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:auth|get_users"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:auth|set_default_user"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:auth|get_default_user"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:appEvents",
+          "fields": [
+            "on"
+          ]
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:popupNotificationManager",
+          "fields": [
+            "addPopupNotification",
+            "getNotifications",
+            "removeNotification"
+          ]
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "i18n",
+          "id": "button.play"
+        },
+        {
+          "kind": "i18n",
+          "id": "instance.action.settings"
+        },
+        {
+          "kind": "text",
+          "value": "delete-instance-label"
+        },
+        {
+          "kind": "text",
+          "value": "instanceSettings"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region"
+        },
+        {
+          "kind": "text",
+          "value": "log4j"
         }
-      ]
+      ],
+      "stylesheet": "instance-account.css"
     }
   ]
 }
