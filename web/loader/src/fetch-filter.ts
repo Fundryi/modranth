@@ -8,7 +8,13 @@ type Later = (call: IpcCall) => Promise<LaterAnswer> | undefined
 type Follow = (args: unknown) => ((answer: unknown) => void) | void
 type Ask = () => Promise<Response>
 
-export class Refused extends Error {}
+export class Refused extends Error {
+  isQuiet: boolean
+  constructor(text: string, isQuiet = false) {
+    super(text)
+    this.isQuiet = isQuiet
+  }
+}
 
 export interface FetchFilter {
   realFetch: typeof fetch
@@ -149,6 +155,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       } catch (e) {
         if (e instanceof Refused) {
           end(false)
+          if (e.isQuiet) return jsonResponse(null)
           return jsonResponse({ message: e.message, code: 'modranth_refused' }, { 'Tauri-Response': 'error' })
         }
         failed(owner, 'gate of', command, e)

@@ -51,7 +51,7 @@ interface AppClient {
   labrinth?: Record<string, Record<string, unknown> | undefined>
 }
 
-const CONTENT_QUERIES = [['instances', 'list'], ['instances', 'summary'], ['instances', 'content'], ['linkedModpackContent'], ['worlds'], ['system', 'java-versions'], ['system', 'jre'], ['system', 'memory']]
+const CONTENT_QUERIES = [['instances', 'list'], ['instances', 'summary'], ['instances', 'content'], ['instances', 'processes'], ['linkedModpackContent'], ['worlds'], ['system', 'java-versions'], ['system', 'jre'], ['system', 'memory']]
 const ID_PATTERN = '[A-Za-z0-9]{8}'
 
 function allowsRequest(allowed: readonly string[], request: string): boolean {

@@ -75,7 +75,7 @@ export function gameHands(app: App): Record<string, Hand> {
     const refused = new Promise<unknown>((resolve) => {
       tell = resolve
     })
-    const started = app.change<Process>(play.command, play.args, withSpare(args), () => {
+    const started = app.change<Process | null>(play.command, play.args, withSpare(args), () => {
       runs.set(id, run)
       keepAddress(id, play)
       app.starting.add(id)
@@ -83,6 +83,10 @@ export function gameHands(app: App): Record<string, Hand> {
       tell(null)
     }).then(
       (process) => {
+        if (!process) {
+          run.failed = { why: new Refusal('REFUSED', 'The app did not take this start: the user called it off, or this instance was starting already. Look first, and ask the user before you start it again.'), log: false, after: secondsNow() }
+          return
+        }
         run.uuid = process.uuid
         run.at = process.start_time
       },
