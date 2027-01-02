@@ -1,30 +1,25 @@
-import type { ReadyApi } from '../../../loader/src/api.ts'
-import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { CHECK } from '../../shared/icons.ts'
-import { entryIcon } from '../../shared/window.ts'
+import type { ReadyApi } from '../../loader/src/api.ts'
+import { el, icon } from '../../loader/src/ui/dom.ts'
+import { CHECK } from './icons.ts'
 
 interface Choice {
   label: string
-  icon?: string | null
+  lead?: Element
   chosen: boolean
   choose(): void
 }
 
 const GAP = 8
-const NOTHING: Shape[] = [
-  ['circle', { cx: '12', cy: '12', r: '9' }],
-  ['path', { d: 'm5.6 5.6 12.8 12.8' }],
-]
 
-export function openChoices(api: ReadyApi, opener: HTMLElement, label: string, choices: Choice[]): () => void {
-  const buttons = choices.map(({ label: text, icon: url, chosen, choose }, i) =>
+export function openChoices(api: ReadyApi, opener: HTMLElement, name: string, label: string, choices: Choice[]): () => void {
+  const buttons = choices.map(({ label: text, lead, chosen, choose }) =>
     el(document, 'button', { class: 'custom-focus-indicator', attrs: { type: 'button', role: 'menuitemradio', 'aria-checked': String(chosen), tabindex: '-1' }, onClick: () => (close(), choose()) }, [
-      i ? entryIcon(url) : el(document, 'span', { class: 'modranth-entry-icon' }, [icon(document, 20, NOTHING)]),
+      ...(lead ? [lead] : []),
       el(document, 'span', { class: 'grow modranth-cut', text, attrs: { title: text } }),
       ...(chosen ? [icon(document, 18, CHECK)] : []),
     ]),
   )
-  const menu = el(document, 'div', { class: 'modranth-order-menu', attrs: { role: 'menu', 'aria-label': label } }, buttons)
+  const menu = el(document, 'div', { class: name, attrs: { role: 'menu', 'aria-label': label } }, buttons)
 
   const onKey = (event: KeyboardEvent) => {
     const at = buttons.findIndex((button) => button === document.activeElement)

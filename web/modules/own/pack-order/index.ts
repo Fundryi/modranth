@@ -2,6 +2,7 @@ import type { ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/ap
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { iconUrl } from '../../shared/cdn.ts'
+import { openChoices } from '../../shared/choices.ts'
 import { contentPage, type ContentManager, type Item } from '../../shared/content.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { CHECK, CHEVRON_DOWN } from '../../shared/icons.ts'
@@ -11,7 +12,6 @@ import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { filesOf } from './files.ts'
-import { openChoices } from './menu.ts'
 import { hasPackList } from './options.ts'
 import { findShaderMod, readShader, writeShader, type ShaderMod } from './shader.ts'
 import { strings } from './strings.ts'
@@ -38,6 +38,10 @@ const TYPES = ['mod', 'plugin', 'resourcepack', 'datapack', 'shader']
 const SAVED_MS = 2500
 const WRITES = ['plugin:files|file_write', 'plugin:files|file_delete', 'plugin:files|file_rename']
 const ORDER: Shape[] = [['path', { d: 'm3 16 4 4 4-4M7 20V4M21 8l-4-4-4 4M17 4v16' }]]
+const NOTHING: Shape[] = [
+  ['circle', { cx: '12', cy: '12', r: '9' }],
+  ['path', { d: 'm5.6 5.6 12.8 12.8' }],
+]
 
 const report = { lastError: null as string | null, shader: null as string | null, saved: 0 }
 
@@ -240,9 +244,9 @@ const content: StrategyHooks = {
         let close = () => {}
         const opener = button(strings.change, () => {
           if (opener.getAttribute('aria-expanded') === 'true') return close()
-          close = openChoices(api, opener, strings.shaders, [
-            { label: strings.noShader, chosen: now.name === null, choose: () => void choose(null) },
-            ...all.map(({ file, title: label, icon: url }) => ({ label, icon: url, chosen: file === now.name, choose: () => void choose(file) })),
+          close = openChoices(api, opener, 'modranth-order-menu', strings.shaders, [
+            { label: strings.noShader, lead: el(document, 'span', { class: 'modranth-entry-icon' }, [icon(document, 20, NOTHING)]), chosen: now.name === null, choose: () => void choose(null) },
+            ...all.map(({ file, title: label, icon: url }) => ({ label, lead: entryIcon(url), chosen: file === now.name, choose: () => void choose(file) })),
           ])
         }, 'small')
         opener.append(icon(document, 16, CHEVRON_DOWN))
