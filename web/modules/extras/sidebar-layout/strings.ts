@@ -8,7 +8,7 @@ export const cardNames = defineTexts('sidebar-layout.card', {
 
 export const strings = defineTexts('sidebar-layout', {
   edit: 'Edit cards',
-  hint: 'Once you move a card, these cards stay together at the end of the sidebar.',
+  hint: 'Applies to every project page.',
   moveUp: 'Move up',
   moveDown: 'Move down',
   hide: 'Hide',
@@ -18,7 +18,6 @@ export const strings = defineTexts('sidebar-layout', {
   hideCard: 'Hide: {card}',
   showCard: 'Show: {card}',
   hidden: 'Hidden',
-  hiddenElsewhere: 'Hidden, not on this page',
   reset: 'Reset',
   done: 'Done',
   moved: '{card} moved to position {position} of {count}',

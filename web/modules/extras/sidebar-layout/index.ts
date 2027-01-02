@@ -2,11 +2,14 @@ import type { ModuleCode, ReadyApi } from '../../../loader/src/api.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { PAGE_TITLE } from '../../shared/project-title.ts'
 import { sidebarViewport } from '../../shared/sidebar-fade.ts'
-import { CARDS, cardOrder, CONTROL, islandSelector, layoutCss, moveCard, parseLayout, savedLayout, SIDEBAR, type CardId, type Layout } from './layout.ts'
+import { perTurn } from '../../shared/turn.ts'
+import { APP_TITLES, CARDS, cardOrder, cardSelector, CONTROL, isAppCard, isCard, layoutCss, MARK, moveCard, parseLayout, savedLayout, SIDEBAR, type AppCard, type CardId, type Layout } from './layout.ts'
 import { cardNames, strings } from './strings.ts'
 
 const SECTIONS = ['project-sidebar-section', 'project-sidebar-section-legacy'].map((name) => `${SIDEBAR}>.${name}:not([data-modranth-island])`).join()
 const PAGE_BACKGROUND = '#background-teleport-target>:not([data-modranth-island])'
+const APP_CARDS = CARDS.filter(isAppCard).reverse()
+const MOVABLE = [SECTIONS, ...CARDS.filter((id) => !isAppCard(id)).map(cardSelector)].join()
 const STORE_KEY = savedLayout.key
 const ACTION = 'data-modranth-sidebar-layout-action'
 
@@ -45,17 +48,32 @@ function start(api: ReadyApi): void {
     applyStyle()
   }
   const onProjectPage = () => api.route().path.startsWith('/project/')
-  const present = () => cardOrder(layout).filter((id) => document.querySelector(islandSelector(id)))
-  const hiddenCards = () => cardOrder(layout).filter((id) => layout.hidden.includes(id))
-  const control = () => document.querySelector<HTMLElement>(islandSelector(CONTROL))
+  const sections = perTurn((_: void) => {
+    const found = new Map<AppCard, Element>()
+    for (const section of [...document.querySelectorAll(SECTIONS)].reverse()) {
+      const title = section.querySelector('h2,h3')?.textContent?.trim()
+      const id = APP_CARDS.find((card) => !found.has(card) && APP_TITLES[card].some((text) => api.t(text) === title))
+      if (id) found.set(id, section)
+    }
+    return found
+  })
+  const present = () => {
+    const here = [...(document.querySelector(SIDEBAR)?.children ?? [])].map((e) => e.getAttribute(MARK) ?? e.getAttribute('data-modranth-island') ?? '').filter(isCard)
+    return layout.order.length ? cardOrder(layout).filter((id) => here.includes(id)) : here
+  }
+  const nameOf = (card: CardId) => (isAppCard(card) ? api.t(APP_TITLES[card][0]) : cardNames[card])
+  const control = () => document.querySelector<HTMLElement>(cardSelector(CONTROL))
 
   const focusAction = (action: string) => {
     const target = body?.querySelector<HTMLElement>(`[${ACTION}="${action}"]`) ?? body?.querySelector<HTMLElement>(`[${ACTION}="done"]`)
     target?.focus()
   }
   const change = (next: Layout, action: string, message: string) => {
+    const top = body?.getBoundingClientRect().top ?? 0
     save(next)
     draw()
+    const viewport = sidebarViewport()
+    if (viewport && body) viewport.scrollTop += body.getBoundingClientRect().top - top
     focusAction(action)
     if (status) status.textContent = message
   }
@@ -76,7 +94,7 @@ function start(api: ReadyApi): void {
       'button',
       {
         class: `${BUTTON} w-8 !px-0`,
-        attrs: { type: 'button', title: strings[text], 'aria-label': strings[`${text}Card`]({ card: cardNames[card] }), 'aria-disabled': String(!enabled), [ACTION]: `${action === 'show' ? 'hide' : action}:${card}` },
+        attrs: { type: 'button', title: strings[text], 'aria-label': strings[`${text}Card`]({ card: nameOf(card) }), 'aria-disabled': String(!enabled), [ACTION]: `${action === 'show' ? 'hide' : action}:${card}` },
         onClick: () => {
           if (enabled) run()
         },
@@ -87,7 +105,7 @@ function start(api: ReadyApi): void {
   const textButton = (action: string, label: string, run: () => void) => el(document, 'button', { class: `${BUTTON} px-3`, text: label, attrs: { type: 'button', [ACTION]: action }, onClick: run })
 
   const row = (card: CardId, here: CardId[]) => {
-    const name = cardNames[card]
+    const name = nameOf(card)
     const isHidden = layout.hidden.includes(card)
     const index = here.indexOf(card)
     const move = (step: number, action: string) => () => change(moveCard(layout, here, card, step), `${action}:${card}`, strings.moved({ card: name, position: index + step + 1, count: here.length }))
@@ -96,10 +114,11 @@ function start(api: ReadyApi): void {
       change({ ...layout, hidden }, `hide:${card}`, isHidden ? strings.nowShown({ card: name }) : strings.nowHidden({ card: name }))
     }
     const label = el(document, 'div', { class: 'flex min-w-0 flex-1 flex-col' }, [el(document, 'span', { class: `truncate ${isHidden ? 'text-secondary' : 'text-primary'}`, text: name })])
-    if (isHidden) label.append(el(document, 'span', { class: 'text-sm font-normal text-secondary', text: index < 0 ? strings.hiddenElsewhere : strings.hidden }))
+    if (isHidden) label.append(el(document, 'span', { class: 'text-sm font-normal text-secondary', text: strings.hidden }))
     return el(document, 'li', { class: 'flex items-center gap-2 font-semibold' }, [
       label,
-      ...(index < 0 ? [] : [iconButton(card, 'up', move(-1, 'up'), index > 0), iconButton(card, 'down', move(1, 'down'), index < here.length - 1)]),
+      iconButton(card, 'up', move(-1, 'up'), index > 0),
+      iconButton(card, 'down', move(1, 'down'), index < here.length - 1),
       iconButton(card, isHidden ? 'show' : 'hide', toggle),
     ])
   }
@@ -107,11 +126,10 @@ function start(api: ReadyApi): void {
   const editor = (): HTMLElement[] => {
     const heading = document.querySelector(SECTIONS)?.parentElement?.querySelector(':scope>:not([data-modranth-island])>:is(h2,h3)')
     const here = present()
-    const elsewhere = hiddenCards().filter((id) => !here.includes(id))
     return [
       el(document, heading?.localName === 'h3' ? 'h3' : 'h2', { class: heading?.className ?? 'm-0 text-lg font-semibold leading-none text-contrast', text: strings.edit }),
       el(document, 'p', { class: 'm-0 text-sm text-secondary', text: strings.hint }),
-      el(document, 'ul', { class: 'm-0 flex list-none flex-col gap-2 p-0' }, [...here, ...elsewhere].map((card) => row(card, here))),
+      el(document, 'ul', { class: 'm-0 flex list-none flex-col gap-2 p-0' }, here.map((card) => row(card, here))),
       el(document, 'div', { class: 'flex gap-2' }, [
         textButton('done', strings.done, () => setEditing(false)),
         textButton('reset', strings.reset, () => change({ order: [], hidden: [] }, 'reset', strings.wasReset)),
@@ -140,11 +158,11 @@ function start(api: ReadyApi): void {
   const keepLast = () => {
     const element = control()
     if (!element) return
-    const last = [...document.querySelectorAll(SECTIONS), ...CARDS.flatMap((id) => document.querySelector(islandSelector(id)) ?? [])]
-    if (last.some((e) => element.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) keepFocus(() => element.parentElement?.append(element))
+    if ([...document.querySelectorAll(MOVABLE)].some((e) => element.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) keepFocus(() => element.parentElement?.append(element))
   }
 
   applyStyle()
+  for (const id of APP_CARDS) api.markAttribute(() => [sections().get(id) ?? []].flat(), MARK, id)
 
   const island = api.island({
     id: CONTROL,
@@ -153,8 +171,9 @@ function start(api: ReadyApi): void {
       if (!onProjectPage()) return null
       const parent = document.querySelector(SECTIONS)?.parentElement
       if (!parent) return document.querySelector(`${PAGE_TITLE},${PAGE_BACKGROUND}`) ? { missing: 'no app section found in the project sidebar' } : null
-      const count = present().length
-      return count && (editing || count > 1 || hiddenCards().length) ? { parent } : null
+      const here = present()
+      if (!here.length) return { missing: 'no known card found in the project sidebar' }
+      return editing || here.length > 1 || layout.hidden.includes(here[0]!) ? { parent } : null
     },
     render(element, onUnmount) {
       const redesigned = !!document.querySelector(`${SIDEBAR}>.project-sidebar-section`)
@@ -195,7 +214,7 @@ function start(api: ReadyApi): void {
     island.refresh()
   })
 
-  facts = () => ({ cards: present().length, hidden: hiddenCards().length, ordered: layout.order.length > 0, controls: document.querySelectorAll(islandSelector(CONTROL)).length, editing })
+  facts = () => ({ cards: present().length, hidden: layout.hidden.filter(isCard).length, ordered: layout.order.length > 0, controls: document.querySelectorAll(cardSelector(CONTROL)).length, editing })
 }
 
 const code: ModuleCode = {

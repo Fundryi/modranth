@@ -1,7 +1,7 @@
 {
   "id": "sidebar-layout",
   "title": "Arrange sidebar cards",
-  "description": "Move or hide the cards “Dependencies”, “In modpacks” and “Tools” on project pages.",
+  "description": "Move or hide any card in the sidebar of project pages.",
   "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [
@@ -32,6 +32,30 @@
           "kind": "text",
           "value": "m-0 min-w-0 max-w-full text-2xl font-semibold",
           "chunk": "page-header-badge-item"
+        },
+        {
+          "kind": "i18n",
+          "id": "project.about.compatibility.title"
+        },
+        {
+          "kind": "i18n",
+          "id": "project.about.server.title"
+        },
+        {
+          "kind": "i18n",
+          "id": "project.about.links.title"
+        },
+        {
+          "kind": "i18n",
+          "id": "project.about.tags.title"
+        },
+        {
+          "kind": "i18n",
+          "id": "project.about.creators.title"
+        },
+        {
+          "kind": "i18n",
+          "id": "label.details"
         }
       ]
     }

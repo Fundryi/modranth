@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyImport, exportSettings as exportFrom, readImport as readFrom, type BackupSource } from '../src/backup.ts'
+import { cardOrder, moveCard, parseLayout, type CardId } from '../../modules/extras/sidebar-layout/layout.ts'
 
 let layout: string | null = null
 const store = { get: (key: string) => (key === 'modranth:module:sidebar-layout:layout' ? layout : null) }
@@ -64,6 +65,14 @@ test('the card layout is exported, and only known cards are taken from a text', 
   assert.deepEqual(readImport(saved({ order: ['dependencies-card', 'dependencies-card', '"]{}'], hidden: [] }), source()), { changes: [change('{"order":["dependencies-card"],"hidden":[]}')], ignored: 1 })
   for (const bad of [null, 'x', [], { order: [] }, { order: [1], hidden: [] }]) assert.deepEqual(readImport(saved(bad), source()), { changes: [], ignored: 1 })
   assert.deepEqual(readImport(saved([], 'recent'), source()), { changes: [], ignored: 1 })
+})
+
+test('an order saved with only our three cards keeps the cards of the app in front, also after the next move', () => {
+  const old = parseLayout({ order: ['project-cards-tools', 'dependencies-card'], hidden: [] })
+  const app: CardId[] = ['compatibility', 'server', 'links', 'tags', 'creators', 'details']
+  assert.deepEqual(cardOrder(old), [...app, 'project-cards-tools', 'dependencies-card', 'project-cards-modpacks'])
+  const here: CardId[] = ['compatibility', 'tags', 'creators', 'details', 'project-cards-tools', 'dependencies-card']
+  assert.deepEqual(cardOrder(moveCard(old, here, 'project-cards-tools', -1)), ['compatibility', 'server', 'links', 'tags', 'creators', 'project-cards-tools', 'details', 'dependencies-card', 'project-cards-modpacks'])
 })
 
 test('text that is not a settings export is refused as a whole', () => {
