@@ -1,4 +1,5 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { message } from '../../../loader/src/message.ts'
 import { el } from '../../../loader/src/ui/dom.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { contentPage, withoutDisabled, type ContentManager, type Item } from '../../shared/content.ts'
@@ -107,7 +108,10 @@ const content: StrategyHooks = {
         const asked: typeof confirm = async (action, items) => {
           const answer = await confirm(action, items)
           if (action !== 'disable' || answer === 'cancelled') return answer
-          const more = await others(manager, items)
+          const more = await others(manager, items).catch((e: unknown) => {
+            api.report(`needed mods not found (${message(e)})`)
+            return []
+          })
           if (!more) return 'cancelled'
           items.push(...more)
           return answer
