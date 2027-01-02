@@ -53,6 +53,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:auth|get_users',
   'plugin:auth|set_default_user',
   'plugin:install|install_create_instance',
+  'plugin:dialog|open',
 ])
 const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names', 'kept', 'offline-add', 'copy-files', 'bin-keep', 'bin-list', 'bin-back', 'bin-empty', 'world-info', 'world-copy', 'world-import']
 
