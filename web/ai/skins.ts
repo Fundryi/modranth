@@ -206,9 +206,10 @@ export function skinHands(app: App): Record<string, Hand> {
     void Promise.resolve().then(() => app.api().rootProvide<{ value?: { refreshValues?(): Promise<void> } | null }>('modrinth:minecraftAccounts')?.value?.refreshValues?.()).catch(() => {})
   }
 
+  const pageNotes = () => (app.api().route().path.startsWith(PAGE) ? ['The open page with the skins shows it after the user has left it and come back.'] : [])
   const notesNow = async (): Promise<string[]> => [
     ...((await runningIds(app)).size ? ['A game that runs already shows it only after the user has joined his world or server again.'] : []),
-    ...(app.api().route().path.startsWith(PAGE) ? ['The open page with the skins shows it after the user has left it and come back.'] : []),
+    ...pageNotes(),
   ]
 
   const remove = async (who: string, id: string, args: Args): Promise<object> => {
@@ -219,7 +220,7 @@ export function skinHands(app: App): Record<string, Hand> {
     await change(who, 'removeSkin', { skin }, args)
     const after = await look(who)
     if (after.skins.some(({ source, texture_key: key }) => source === 'custom' && key === skin.texture_key)) throw new Refusal('APP_ERROR', 'The app did not remove the skin.')
-    return { applied: true, removed: nameOf(skin, seen), now: show(wornIn(after), after), before, notes: ['do=use with the id in "before" puts it on again, and it is saved in the app again then.', ...(await notesNow()).slice(-1)] }
+    return { applied: true, removed: nameOf(skin, seen), now: show(wornIn(after), after), before, notes: ['do=use with the id in "before" puts it on again, and it is saved in the app again then.', ...pageNotes()] }
   }
 
   const wear = async (who: string, wish: Wish, args: Args): Promise<object> => {
