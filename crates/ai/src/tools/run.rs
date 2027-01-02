@@ -867,6 +867,10 @@ fn what_now(
     let Some(search) = search else {
         return place.and_then(|place| match tested {
             Tested::Elsewhere => Some(there(place)),
+            Tested::TooShort if place.too_short().is_empty() => Some(format!(
+                "This run was shorter than it took to crash. {}",
+                there(place)
+            )),
             Tested::TooShort => Some(place.too_short().trim().to_owned()),
             Tested::Unsure => Some(place.only_the_same()),
             Tested::Yes | Tested::Unknown => None,
