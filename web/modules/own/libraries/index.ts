@@ -81,13 +81,21 @@ const content: StrategyHooks = {
       }),
     )
 
+    const clear = () => {
+      forget()
+      needed = new Set()
+      leftOver = new Set()
+      filter.refresh()
+    }
     const show = (needs: Needs) => {
       const current = manager()
       forget()
       if (!current) return
+      const isSearched = hasModsOff(current.persistKey ?? '', needs.items)
+      if (isSearched) leftOver = new Set()
       const usage = usageOf(needs)
       for (const [id, users] of usage.neededBy) tags.set(id, users.map((user) => ({ name: nameOf(user), on: user.enabled })).sort((a, b) => Number(b.on) - Number(a.on)))
-      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing) && !hasModsOff(current.persistKey ?? '', needs.items)) {
+      if (current.target.value.kind === 'instance' && !needs.items.some((item) => item.installing) && !isSearched) {
         const own = new Set(page.items())
         unused = usage.unused.filter((item) => {
           const allowed = own.has(item) && !item.synced_pack && current.permissions?.(item)
@@ -110,7 +118,7 @@ const content: StrategyHooks = {
       if (items === seen) return
       seen = items
       const run = ++runs
-      if (!items) return forget()
+      if (!items) return clear()
       const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
       if (!fresh.length) return show({ ...known, items })
       loadNeeds(api, fresh)
@@ -123,7 +131,7 @@ const content: StrategyHooks = {
           line.refresh()
         })
         .catch((e: unknown) => {
-          if (run === runs) forget()
+          if (run === runs) clear()
           report.lastError = message(e)
           api.loadFailed('what the mods need', e)
         })
