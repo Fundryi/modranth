@@ -19,6 +19,7 @@ use crate::{bin, graphics, offline, page_update, second_copy, world_tools, world
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
 const RESTORE: &str = "restore";
+const MAKES_A_WORLD: [&str; 3] = [RESTORE, "world-copy", "world-import"];
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const RESTORE_KEPT_FOR: u32 = 30;
 const MOST_IDLE_BEATS: u32 = 480;
@@ -79,8 +80,8 @@ fn run(file: &Path) -> Option<()> {
     let job = question["do"].as_str().unwrap_or_default().to_owned();
     let stopped = question["stopped"].as_str().map(str::to_owned);
     let is_there = instance.is_absolute() && instance.is_dir();
-    let mut unfinished =
-        (job == RESTORE && is_there).then(|| worlds::Unfinished::begin(&instance, token));
+    let mut unfinished = (MAKES_A_WORLD.contains(&job.as_str()) && is_there)
+        .then(|| worlds::Unfinished::begin(&instance, token));
     let is_taken_back =
         fs::remove_file(file).is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
     if is_taken_back {
@@ -163,7 +164,7 @@ fn work(
         ("bin-keep", ..) => Some(bin::keep(place.parent()?, instance, &question, progress)),
         ("copy-files", ..) => Some(second_copy::copy(instance, &question, progress)),
         ("world-info" | "world-copy" | "world-import", ..) => {
-            Some(world_tools::work(instance, &question, progress))
+            Some(world_tools::work(instance, &question, unfinished, progress))
         }
         ("kept", ..) => crate::kept::kept(place.parent()?, instance, &question, progress),
         _ => None,

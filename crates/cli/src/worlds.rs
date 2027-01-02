@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::fs::{self, DirEntry, File, Metadata};
+use std::fs::{self, DirEntry, File, FileType, Metadata};
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -12,17 +12,17 @@ use zip::ZipArchive;
 use zip::result::ZipError;
 
 use crate::job::Progress;
+use crate::world_tools;
 
 const BACKUPS: &str = "backups";
-const SAVES: &str = "saves";
-const LEVEL: &str = "level.dat";
-const SESSION_LOCK: &str = "session.lock";
+pub const SAVES: &str = "saves";
+pub const LEVEL: &str = "level.dat";
+pub const SESSION_LOCK: &str = "session.lock";
 const UNFINISHED: &str = ".modranth-back-";
 const IN_USE: &str = "in-use";
 const DATA_TAG: &[u8] = b"\x0a\x00\x04Data";
-const NAME_TAG: &[u8] = b"\x08\x00\x09LevelName";
-const LEVEL_LIMIT: u64 = 64 * 1024 * 1024;
-const PIECE: usize = 256 * 1024;
+pub const LEVEL_LIMIT: u64 = 64 * 1024 * 1024;
+pub const PIECE: usize = 256 * 1024;
 pub const RESERVE: u64 = 512 * 1024 * 1024;
 pub const PER_FILE: u64 = 4096;
 const TRIES: usize = 10;
@@ -31,9 +31,9 @@ const NOT_ON_WINDOWS: &str = "<>\"|?*";
 const BEGINNING: Duration = Duration::from_secs(60);
 const KEPT_NOTE: Duration = Duration::from_secs(24 * 60 * 60);
 
-type Archive<'a> = ZipArchive<BufReader<Watched<'a>>>;
+pub type Archive<'a> = ZipArchive<BufReader<Watched<'a>>>;
 
-struct Watched<'a> {
+pub struct Watched<'a> {
     file: File,
     progress: &'a Progress,
 }
@@ -52,13 +52,16 @@ impl Seek for Watched<'_> {
     }
 }
 
-fn open_zip<'a>(zip: &Path, progress: &'a Progress) -> Result<Archive<'a>, ZipError> {
+pub fn open_zip<'a>(zip: &Path, progress: &'a Progress) -> Result<Archive<'a>, ZipError> {
     let file = File::open(zip)?;
     ZipArchive::new(BufReader::new(Watched { file, progress }))
 }
 
 pub enum Trouble {
     Missing,
+    InUse,
+    Changed,
+    TooBig,
     Damaged(String),
     NoWorld,
     Unreadable,
@@ -72,6 +75,9 @@ impl Trouble {
     pub fn told(self) -> Value {
         match self {
             Self::Missing => json!({"trouble": "missing"}),
+            Self::InUse => json!({"trouble": "in-use"}),
+            Self::Changed => json!({"trouble": "changed"}),
+            Self::TooBig => json!({"trouble": "too-big"}),
             Self::Damaged(file) => json!({"trouble": "damaged", "about": file}),
             Self::NoWorld => json!({"trouble": "no-world"}),
             Self::Unreadable => json!({"trouble": "unreadable"}),
@@ -91,25 +97,47 @@ impl From<io::Error> for Trouble {
     }
 }
 
-struct Packed {
+pub struct Packed {
     at: usize,
-    name: String,
-    bytes: u64,
+    pub name: String,
+    pub bytes: u64,
 }
 
-struct Found {
-    folder: Option<String>,
+pub struct Found {
+    pub folder: Option<String>,
     files: Vec<Packed>,
 }
 
-pub fn space(instance: &Path, world: &str, progress: &Progress) -> Result<Value, Trouble> {
+impl Found {
+    pub fn bytes(&self) -> u64 {
+        self.files
+            .iter()
+            .fold(0, |sum, packed| sum.saturating_add(packed.bytes))
+    }
+
+    pub fn ensure_space(&self, instance: &Path) -> Result<(), Trouble> {
+        let extra = self.files.len() as u64 * PER_FILE;
+        ensure_space(
+            self.bytes().saturating_add(extra),
+            free_space(&instance.join(SAVES))?,
+        )
+    }
+}
+
+pub fn place_of(instance: &Path, world: &str) -> Result<PathBuf, Trouble> {
     let mut parts = Path::new(world).components();
     let (Some(Component::Normal(_)), None) = (parts.next(), parts.next()) else {
         return Err(Trouble::Missing);
     };
-    let saves = instance.join(SAVES);
-    let mut bytes = 0;
-    let mut folders = vec![saves.join(world)];
+    Ok(instance.join(SAVES).join(world))
+}
+
+pub fn walk<E: From<io::Error>>(
+    folder: PathBuf,
+    progress: &Progress,
+    mut each: impl FnMut(&DirEntry, FileType) -> Result<(), E>,
+) -> Result<(), E> {
+    let mut folders = vec![folder];
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder)? {
             progress.moved();
@@ -117,11 +145,22 @@ pub fn space(instance: &Path, world: &str, progress: &Progress) -> Result<Value,
             let kind = entry.file_type()?;
             if kind.is_dir() {
                 folders.push(entry.path());
-            } else if kind.is_file() {
-                bytes += entry.metadata()?.len() + PER_FILE;
+            } else {
+                each(&entry, kind)?;
             }
         }
     }
+    Ok(())
+}
+
+pub fn space(instance: &Path, world: &str, progress: &Progress) -> Result<Value, Trouble> {
+    let mut bytes = 0;
+    walk(place_of(instance, world)?, progress, |entry, kind| {
+        if kind.is_file() {
+            bytes += entry.metadata()?.len() + PER_FILE;
+        }
+        Ok::<_, Trouble>(())
+    })?;
     let backups = instance.join(BACKUPS);
     let place = if backups.exists() { &backups } else { instance };
     let free = free_space(place)?;
@@ -171,7 +210,6 @@ pub fn restore(
         .map_err(|error| Trouble::System(error.to_string()))?;
     progress.wait_longer(true);
     sweep(instance, None);
-    let saves = instance.join(SAVES);
     let backup = instance.join(BACKUPS).join(file);
     let about = fs::symlink_metadata(&backup)
         .ok()
@@ -180,24 +218,29 @@ pub fn restore(
     progress.wait_longer(is_far_away(&about));
     let mut zip = open_zip(&backup, progress).map_err(|error| broken(error, file))?;
     let found = find_world(&mut zip, file)?;
-    let bytes = found
-        .files
-        .iter()
-        .fold(0u64, |sum, packed| sum.saturating_add(packed.bytes));
-    ensure_space(
-        bytes.saturating_add(found.files.len() as u64 * PER_FILE),
-        free_space(&saves)?,
-    )?;
+    found.ensure_space(instance)?;
     progress
         .all
-        .store(bytes.saturating_mul(2), Ordering::Relaxed);
+        .store(found.bytes().saturating_mul(2), Ordering::Relaxed);
     check(&mut zip, &found, progress)?;
-    let world = ours_in(&unfinished.folder, &unfinished.folder);
-    let made = unpack(&mut zip, &found, &world, progress).and_then(|()| {
+    make_world(instance, unfinished, progress, |world| {
+        unpack(&mut zip, &found, world, progress)?;
         let wanted = found.folder.as_deref().unwrap_or_else(|| name_in(file));
-        let backed_up = backed_up(instance)?;
+        Ok((wanted.to_owned(), backed_up(instance)?))
+    })
+}
+
+pub fn make_world(
+    instance: &Path,
+    unfinished: &mut Unfinished,
+    progress: &Progress,
+    make: impl FnOnce(&Path) -> Result<(String, HashSet<String>), Trouble>,
+) -> Result<Value, Trouble> {
+    let saves = instance.join(SAVES);
+    let world = ours_in(&unfinished.folder, &unfinished.folder);
+    let made = make(&world).and_then(|(wanted, backed_up)| {
         Ok(move_to_worlds(
-            &world, &saves, wanted, &backed_up, unfinished,
+            &world, &saves, &wanted, &backed_up, unfinished,
         )?)
     });
     if made.is_err() {
@@ -236,7 +279,7 @@ fn is_free_to_use(name: &str) -> bool {
     !is_numbered && !is_device && !name.ends_with(['.', ' ']) && name.chars().all(is_usable)
 }
 
-fn broken(error: ZipError, file: &str) -> Trouble {
+pub fn broken(error: ZipError, file: &str) -> Trouble {
     match error {
         ZipError::Io(error) if error.raw_os_error().is_some() => error.into(),
         _ => Trouble::Damaged(file.to_owned()),
@@ -244,6 +287,14 @@ fn broken(error: ZipError, file: &str) -> Trouble {
 }
 
 fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
+    let all = packed_in(zip, file)?;
+    let folder = place_of_world(all.iter().map(|packed| packed.name.as_str()))
+        .ok_or(Trouble::NoWorld)?
+        .to_owned();
+    world_at(all, &folder)
+}
+
+pub fn packed_in(zip: &mut Archive, file: &str) -> Result<Vec<Packed>, Trouble> {
     let mut all = Vec::with_capacity(zip.len());
     for at in 0..zip.len() {
         let entry = zip.by_index_raw(at).map_err(|error| broken(error, file))?;
@@ -263,13 +314,14 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
             name,
         });
     }
-    let folder = place_of_world(all.iter().map(|packed| packed.name.as_str()))
-        .ok_or(Trouble::NoWorld)?
-        .to_owned();
+    Ok(all)
+}
+
+pub fn world_at(all: Vec<Packed>, folder: &str) -> Result<Found, Trouble> {
     let files: Vec<Packed> = all
         .into_iter()
         .filter_map(|packed| {
-            let name = packed.name.strip_prefix(&folder)?.to_owned();
+            let name = packed.name.strip_prefix(folder)?.to_owned();
             (name != SESSION_LOCK).then_some(Packed { name, ..packed })
         })
         .collect();
@@ -280,29 +332,32 @@ fn find_world(zip: &mut Archive, file: &str) -> Result<Found, Trouble> {
         return Err(Trouble::Unsafe(packed.name.clone()));
     }
     Ok(Found {
-        folder: last_folder(&folder).map(str::to_owned),
+        folder: last_folder(folder).map(str::to_owned),
         files,
     })
 }
 
-fn place_of_world<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    let depth = |folder: &str| folder.matches('/').count();
-    let folders: Vec<&str> = names
+pub fn places_of_worlds<'a>(names: impl Iterator<Item = &'a str>) -> impl Iterator<Item = &'a str> {
+    names
         .filter_map(|name| name.strip_suffix(LEVEL))
         .filter(|folder| folder.is_empty() || folder.ends_with('/'))
-        .collect();
+}
+
+fn place_of_world<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let depth = |folder: &str| folder.matches('/').count();
+    let folders: Vec<&str> = places_of_worlds(names).collect();
     let top = folders.iter().map(|folder| depth(folder)).min()?;
     let mut highest = folders.into_iter().filter(|folder| depth(folder) == top);
     let folder = highest.next()?;
     highest.next().is_none().then_some(folder)
 }
 
-fn last_folder(path: &str) -> Option<&str> {
+pub fn last_folder(path: &str) -> Option<&str> {
     let name = path.trim_end_matches('/').rsplit('/').next()?;
     (!name.is_empty()).then_some(name)
 }
 
-fn entries(folder: &Path) -> io::Result<Vec<DirEntry>> {
+pub fn entries(folder: &Path) -> io::Result<Vec<DirEntry>> {
     match fs::read_dir(folder) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
         entries => entries?.collect(),
@@ -352,7 +407,7 @@ fn look_inside(backup: &Path, progress: &Progress) -> Option<Value> {
     Some(json!({"folder": last_folder(&place).unwrap_or_default(), "name": name}))
 }
 
-fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Trouble> {
+pub fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Trouble> {
     let mut piece = vec![0; PIECE];
     for packed in &found.files {
         if packed.name == LEVEL {
@@ -371,28 +426,28 @@ fn check(zip: &mut Archive, found: &Found, progress: &Progress) -> Result<(), Tr
     Ok(())
 }
 
-fn read_level(packed: impl Read) -> Option<Vec<u8>> {
-    let mut level = Vec::new();
+pub fn unzipped(packed: impl Read) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
     GzDecoder::new(packed)
         .take(LEVEL_LIMIT)
-        .read_to_end(&mut level)
+        .read_to_end(&mut bytes)
         .ok()?;
-    find(&level, DATA_TAG).map(|_| level)
+    Some(bytes)
+}
+
+pub fn read_level(packed: impl Read) -> Option<Vec<u8>> {
+    unzipped(packed).filter(|level| find(level, DATA_TAG).is_some())
 }
 
 fn find(level: &[u8], tag: &[u8]) -> Option<usize> {
     level.windows(tag.len()).position(|part| part == tag)
 }
 
-fn name_of_level(level: &[u8]) -> Option<String> {
-    let (length, rest) = level
-        .get(find(level, NAME_TAG)? + NAME_TAG.len()..)?
-        .split_first_chunk::<2>()?;
-    let name = rest.get(..u16::from_be_bytes(*length).into())?;
-    from_java(name)
+pub fn name_of_level(level: &[u8]) -> Option<String> {
+    from_java(world_tools::name_in(level)?)
 }
 
-fn from_java(text: &[u8]) -> Option<String> {
+pub fn from_java(text: &[u8]) -> Option<String> {
     let mut letters = Vec::with_capacity(text.len());
     let mut bytes = text.iter().map(|byte| u16::from(*byte));
     while let Some(first) = bytes.next() {
@@ -439,7 +494,7 @@ fn copy(
     }
 }
 
-fn unpack(
+pub fn unpack(
     zip: &mut Archive,
     found: &Found,
     world: &Path,
@@ -474,10 +529,23 @@ fn name_in(backup: &str) -> &str {
     if is_dated { &name[DATE.len()..] } else { name }
 }
 
-fn backed_up(instance: &Path) -> io::Result<HashSet<String>> {
-    fs::read_dir(instance.join(BACKUPS))?
-        .map(|entry| Ok(name_in(&entry?.file_name().to_string_lossy()).to_lowercase()))
-        .collect()
+pub fn backed_up(instance: &Path) -> io::Result<HashSet<String>> {
+    Ok(entries(&instance.join(BACKUPS))?
+        .iter()
+        .map(|entry| name_in(&entry.file_name().to_string_lossy()).to_lowercase())
+        .collect())
+}
+
+pub fn usable(wanted: &str) -> String {
+    let usable = wanted.replace(|letter| !is_usable(letter), "_");
+    match usable
+        .trim_start_matches(UNFINISHED)
+        .trim_end_matches(['.', ' '])
+    {
+        "" => "World".to_owned(),
+        name if is_free_to_use(name) => name.to_owned(),
+        name => format!("_{name}_"),
+    }
 }
 
 fn move_to_worlds(
@@ -488,23 +556,16 @@ fn move_to_worlds(
     unfinished: &mut Unfinished,
 ) -> io::Result<String> {
     File::create_new(ours_in(world, &unfinished.folder))?.sync_all()?;
-    let usable = wanted.replace(|letter| !is_usable(letter), "_");
-    let wanted = usable
-        .trim_start_matches(UNFINISHED)
-        .trim_end_matches(['.', ' ']);
-    let safe = format!("_{wanted}_");
-    let wanted = match wanted {
-        "" => "World",
-        name if is_free_to_use(name) => name,
-        _ => &safe,
-    };
+    let wanted = usable(wanted);
     let counted = wanted
         .strip_suffix(')')
         .and_then(|name| name.rsplit_once(" ("))
         .and_then(|(name, count)| Some((name, count.parse::<u32>().ok()?)));
-    let (base, first) = counted.map_or((wanted, 0), |(base, count)| (base, u64::from(count)));
+    let (base, first) = counted.map_or((wanted.as_str(), 0), |(base, count)| {
+        (base, u64::from(count))
+    });
     let mut tries = 0;
-    let mut name = wanted.to_owned();
+    let mut name = wanted.clone();
     let mut count = first;
     loop {
         let to = saves.join(&name);
