@@ -53,7 +53,7 @@ const content: StrategyHooks = {
 
     const putBack = async (all: Kept[]) => {
       for (const kept of all) {
-        const { info } = kept
+        const { info, token } = kept
         try {
           const { made, isShared } = await bin.run(kept, (say) => work.putBack(kept, say))
           const text = [info.shared_instance ? strings.backCopy : strings.backText, ...(isShared ? [] : [strings.backUnshared])].join(' ')
@@ -64,7 +64,7 @@ const content: StrategyHooks = {
           notices()?.addNotification({ title: strings.back({ name: made.name }), text, type: 'success', buttons: [{ label: strings.open, action: open }] })
         } catch (e) {
           report.lastError = message(e)
-          const isThere = work.entries()?.some(({ token }) => token === kept.token)
+          const isThere = work.entries()?.some((one) => one.token === token)
           if (!bin.isOpen()) notices()?.addNotification({ title: strings.notBack({ name: info.name }), text: isThere ? strings.stillThere({ why: message(e) }) : message(e), type: 'error' })
         }
       }

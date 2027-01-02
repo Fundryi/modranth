@@ -65,9 +65,17 @@ impl Trouble {
     }
 }
 
+struct Lock(File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 struct Entry {
     folder: PathBuf,
-    in_use: File,
+    in_use: Lock,
 }
 
 impl Entry {
@@ -77,7 +85,10 @@ impl Entry {
         fs::create_dir(&folder)?;
         let in_use = File::create_new(folder.join(IN_USE))?;
         in_use.lock()?;
-        Ok(Self { folder, in_use })
+        Ok(Self {
+            folder,
+            in_use: Lock(in_use),
+        })
     }
 
     fn open(folder: PathBuf) -> Result<Self, Trouble> {
@@ -90,7 +101,10 @@ impl Entry {
             .truncate(false)
             .open(folder.join(IN_USE))?;
         match in_use.try_lock() {
-            Ok(()) => Ok(Self { folder, in_use }),
+            Ok(()) => Ok(Self {
+                folder,
+                in_use: Lock(in_use),
+            }),
             Err(TryLockError::WouldBlock) => Err(Trouble::Busy),
             Err(TryLockError::Error(error)) => Err(error.into()),
         }
