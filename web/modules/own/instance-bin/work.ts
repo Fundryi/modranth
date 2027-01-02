@@ -2,7 +2,6 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { message } from '../../../loader/src/message.ts'
 import { accountFor, setAccountFor } from '../../shared/accounts.ts'
-import { hasNothingToKeep } from '../../shared/bin.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, newToken, type Told } from '../../shared/jobs.ts'
 import { takeNotesAlong } from '../../shared/notes.ts'
@@ -34,6 +33,13 @@ export interface Content {
   bytes: number
 }
 
+export type Way = 'bin' | 'linked' | 'new'
+
+export interface Seen {
+  content: Content | null
+  way: Way
+}
+
 export interface Kept {
   token: string
   at: number
@@ -54,7 +60,7 @@ interface Answer extends Told {
 interface Job {
   status: string
   instance_id?: string | null
-  target?: { instance_id?: string | null }
+  target?: { type?: string; instance_id?: string | null }
   error?: { message?: string } | null
 }
 
@@ -76,6 +82,7 @@ const PATH = 'plugin:instance|instance_get_full_path'
 const EDIT = 'plugin:instance|instance_edit'
 const CREATE = 'plugin:install|install_create_instance'
 const JOB = 'plugin:install|install_job_get'
+const JOBS = 'plugin:install|install_job_list'
 const SYNC = 'plugin:instance|instance_sync_content_files'
 const SHARE = 'plugin:instance|instance_set_synced_option'
 const SHARED = 'plugin:instance|instance_get_global_synced_options'
@@ -165,16 +172,36 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     })
   }
 
-  const hindrance = async ({ id, install_stage }: Instance): Promise<string> => {
-    if (install_stage.endsWith('installing')) return words.unfinished
+  const jobsNow = async (): Promise<Job[]> => (await command<Job[]>(JOBS, { includeFinished: false })).filter(({ status }) => status === 'queued' || status === 'running')
+  const jobOf = (jobs: Job[], id: string) => jobs.find((job) => (job.instance_id ?? job.target?.instance_id) === id)
+  const isNew = (jobs: Job[], id: string): boolean => jobOf(jobs, id)?.target?.type === 'new_instance'
+
+  const see = async (all: Instance[]): Promise<Seen[]> => {
+    const [found, jobs] = await Promise.all([look(all.map(({ path }) => path)), jobsNow()])
+    return all.map(({ id }, i) => {
+      const one = found[i] ?? null
+      return one === 'linked' ? { content: null, way: 'linked' } : { content: one, way: isNew(jobs, id) ? 'new' : 'bin' }
+    })
+  }
+  const canKeep = async (id: string): Promise<boolean> => {
+    const info = await instanceOf(id)
+    return !!info && (await see([info]))[0]?.way === 'bin'
+  }
+
+  const hindrance = async ({ id }: Instance): Promise<string> => {
+    if (jobOf(await jobsNow(), id)) return words.unfinished
     const reason = await whyNotNow(api, id)
     return reason === words.unfinished ? '' : reason
   }
 
-  const keep = async (id: string, content: Content | null): Promise<Kept | null> => {
+  const keep = async (id: string, content: Content | null, isPromised: boolean): Promise<Kept | null> => {
     const info = await instanceOf(id)
     if (!info) return null
-    if (info.install_stage.endsWith('installing') && (await isEmpty(info, content))) return null
+    const leave = (): null => {
+      if (isPromised) throw new Refused(strings.nothingDeleted({ why: strings.cannot }))
+      return null
+    }
+    if (isNew(await jobsNow(), id)) return leave()
     const reason = await hindrance(info)
     if (reason) throw new Refused(strings.nothingDeleted({ why: reason }))
     const token = newToken()
@@ -187,18 +214,13 @@ export function createWork(api: ReadyApi, onChange: () => void) {
       await takeBack(token, info.path)
       throw new Refused(strings.nothingDeleted({ why: strings.noAnswer({ why: message(e) }) }))
     }
-    if (told.cause === 'link') return null
+    if (told.cause === 'link') return leave()
     if (told.cause === 'missing' && !(await hasFolder(id))) return null
     if (told.cause) {
       await takeBack(token, info.path)
       throw new Refused(strings.nothingDeleted({ why: reasonOf(told) }))
     }
     return { token, at: Date.now(), worlds: content?.worlds ?? null, bytes: content?.bytes ?? null, busy: false, icon: info.icon_path ?? null, info }
-  }
-
-  const isEmpty = async ({ id, path, install_stage }: Instance, content: Content | null): Promise<boolean> => {
-    const [found] = content ? [content] : await look([path]).catch(() => [null])
-    return found && found !== 'linked' ? hasNothingToKeep(install_stage, found.worlds) : !(await hasFolder(id))
   }
 
   const hasFolder = (id: string): Promise<boolean> =>
@@ -318,7 +340,8 @@ export function createWork(api: ReadyApi, onChange: () => void) {
       onChange()
     },
     inTurn,
-    look,
+    see,
+    canKeep,
     keep,
     takeBack,
     isStillThere,

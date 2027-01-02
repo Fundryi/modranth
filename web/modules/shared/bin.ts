@@ -1,17 +1,17 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
 
-let isOn = false
+type Ask = (instance: string) => Promise<boolean>
+
+let ask: Ask | null = null
 const kept = new Set<string>()
 
-export const hasNothingToKeep = (stage: string, worlds: number): boolean => stage.endsWith('installing') && worlds === 0
-
-export const isBinOn = (): boolean => isOn
+export const goesToBin = async (instance: string): Promise<boolean> => (ask ? ask(instance) : false)
 export const isInBin = (instance: string): boolean => kept.has(instance)
 export const noteInBin = (instance: string): void => void kept.add(instance)
 
-export function useBin(api: ReadyApi): void {
-  isOn = true
+export function useBin(api: ReadyApi, mine: Ask): void {
+  ask = mine
   api.onDispose(() => {
-    isOn = false
+    ask = null
   })
 }

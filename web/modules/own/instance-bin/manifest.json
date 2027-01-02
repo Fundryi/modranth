@@ -10,6 +10,7 @@
   "appCommands": [
     "plugin:install|install_create_instance",
     "plugin:install|install_job_get",
+    "plugin:install|install_job_list",
     "plugin:instance|instance_edit",
     "plugin:instance|instance_get",
     "plugin:instance|instance_get_full_path",
@@ -51,6 +52,7 @@
         { "kind": "ipc", "command": "plugin:instance|instance_get_global_synced_options", "chunk": "queries" },
         { "kind": "ipc", "command": "plugin:install|install_create_instance" },
         { "kind": "ipc", "command": "plugin:install|install_job_get" },
+        { "kind": "ipc", "command": "plugin:install|install_job_list" },
         { "kind": "ipc", "command": "plugin:settings|settings_get" },
         { "kind": "ipc", "command": "plugin:worlds|get_instance_worlds" }
       ]

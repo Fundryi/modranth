@@ -1,4 +1,4 @@
-import { hasNothingToKeep, isBinOn, isInBin } from '../modules/shared/bin.ts'
+import { goesToBin, isInBin } from '../modules/shared/bin.ts'
 import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
@@ -30,23 +30,23 @@ export function removeHands(app: App): Record<string, Hand> {
     const saves = top.some((one) => one.name === 'saves' && one.type === 'directory') ? await list(app, id, 'saves') : []
     const others = saves.filter((one) => one.type !== 'file' && !worlds.some(({ folder }) => folder === one.name)).map((one) => one.name)
     const names = [...worlds.map((world) => world.name), ...others]
-    const toBin = isBinOn() && !hasNothingToKeep(instance.install_stage, names.length)
+    const toBin = await goesToBin(id)
     const once: Once = {
       action: 'deleteInstance',
       toBin,
-      target: JSON.stringify([id, name, lastPlayed, worlds, others]),
+      target: JSON.stringify([id, name, lastPlayed, worlds, others, toBin]),
       name,
       lines: names.length ? names.map((world) => strings.deleteWorld({ name: world })) : [strings.deleteNoWorlds],
     }
-    return { instance, names, lastPlayed, once }
+    return { instance, names, lastPlayed, once, toBin }
   }
 
-  const begin = ({ id, name }: AppInstance, args: Args): Removal => {
+  const begin = ({ id, name }: AppInstance, toBin: boolean, args: Args): Removal => {
     let isSent = false
     const drop = () => {
       if (removals.get(id) === removal) removals.delete(id)
     }
-    const work = app.change('deleteInstance', { instanceId: id }, args, () => {
+    const work = app.change('deleteInstance', { instanceId: id, toBin }, args, () => {
       isSent = true
       holdWhile(id, work)
     }).then(() => {
@@ -88,7 +88,7 @@ export function removeHands(app: App): Record<string, Hand> {
           if (other) return other
           const now = await look(args)
           ensureInTime(args)
-          return now.once.target === once.target ? begin(now.instance, args) : null
+          return now.once.target === once.target ? begin(now.instance, now.toBin, args) : null
         })
         if (begun) return finish(id, begun, args)
       }

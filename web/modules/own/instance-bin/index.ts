@@ -1,7 +1,8 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { hasNothingToKeep, noteInBin, useBin } from '../../shared/bin.ts'
+import { noteInBin, useBin } from '../../shared/bin.ts'
 import { findComponent } from '../../shared/components.ts'
 import { isOurs } from '../../shared/gate.ts'
 import { inLayers } from '../../shared/layers.ts'
@@ -9,7 +10,7 @@ import { perTurn } from '../../shared/turn.ts'
 import { button, useStyles } from '../../shared/window.ts'
 import { BIN, createBinWindow } from './bin-window.ts'
 import { lastDayOf, sizeOf, strings } from './strings.ts'
-import { createWork, isPackFromFile, type Content, type Instance, type Kept } from './work.ts'
+import { createWork, isPackFromFile, type Content, type Instance, type Kept, type Way } from './work.ts'
 
 interface Notices {
   addNotification(notice: { title: string; text: string; type: string; autoCloseMs?: number; buttons?: Array<{ label: string; action(): void }> }): unknown
@@ -37,16 +38,16 @@ const content: StrategyHooks = {
   ready(api) {
     if (!api.jobs) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
     useStyles(api)
-    useBin(api)
     const work = createWork(api, () => {
       line.refresh()
       bin.draw()
     })
+    useBin(api, work.canKeep)
     const notices = () => api.rootProvide<Notices>('modrinth:notificationManager')
-    const contents = new Map<string, Promise<Content | 'linked' | null>>()
+    const contents = new Map<string, Promise<Content | null>>()
+    const forGood = new Set<string>()
     let isKept = true
     let isForGood = false
-    let notKept = 0
     let forget = () => {}
     let waiting = 0
     let fresh: Kept[] = []
@@ -93,7 +94,10 @@ const content: StrategyHooks = {
     api.gateCommand(REMOVE, (args) => {
       const id = (args as { instanceId?: unknown } | null)?.instanceId
       if (typeof id !== 'string' || isOurs(args)) return null
-      if (!isKept && (contents.has(id) || !contents.size)) return null
+      const { toBin } = args as { toBin?: unknown }
+      const isLeft = forGood.has(id) || (!isKept && (contents.has(id) || !contents.size))
+      if (toBin === false || (toBin !== true && isLeft)) return null
+      const isPromised = toBin === true || contents.has(id)
       const found = Promise.race([contents.get(id) ?? null, new Promise<null>((resolve) => void api.after(COUNT_MS, () => resolve(null)))])
       waiting++
       return new Promise((go, refuse) => {
@@ -115,7 +119,7 @@ const content: StrategyHooks = {
                 fresh.push(kept)
               }
               found
-                .then((content) => work.keep(id, content === 'linked' ? null : content))
+                .then((content) => work.keep(id, content, isPromised))
                 .then(
                   (kept) => {
                     if (kept) {
@@ -127,7 +131,7 @@ const content: StrategyHooks = {
                   },
                   (e: unknown) => {
                     report.lastError = message(e)
-                    refuse(e)
+                    refuse(e instanceof Refused ? e : new Refused(strings.nothingDeleted({ why: strings.noAnswer({ why: message(e) }) })))
                     over()
                   },
                 )
@@ -156,7 +160,7 @@ const content: StrategyHooks = {
 
     const cover = api.island({
       id: 'instance-bin-cover',
-      key: () => `${asked()?.instances.length} ${notKept}`,
+      key: () => `${asked()?.instances.length} ${forGood.size}`,
       place() {
         const now = covered()
         return now ? { parent: now.warning, marks: { 'data-modranth-bin-covered': now.warning } } : null
@@ -167,7 +171,7 @@ const content: StrategyHooks = {
           icon(document, 24, UNDO),
           el(document, 'div', {}, [
             el(document, 'div', { class: 'text-lg font-semibold leading-6', text: strings.canUndo }),
-            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: (asked()?.instances.length || 1) - notKept }) }),
+            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: (asked()?.instances.length || 1) - forGood.size }) }),
           ]),
         )
       },
@@ -185,9 +189,9 @@ const content: StrategyHooks = {
         const many = shown.length > 1
         forget()
         contents.clear()
+        forGood.clear()
         isKept = true
         isForGood = false
-        notKept = 0
         const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: 'modranth-bin-keep', 'aria-describedby': 'modranth-bin-holds' } })
         box.checked = true
         const holds = el(document, 'span', { class: 'modranth-bin-holds', text: shown.length ? strings.counting : '', attrs: { id: 'modranth-bin-holds' } })
@@ -203,33 +207,28 @@ const content: StrategyHooks = {
           forget = api.after(CHOICE_MS, () => {
             isKept = true
             contents.clear()
+            forGood.clear()
           })
         })
-        const looking = shown.length ? work.look(shown.map(({ path }) => path)) : Promise.resolve([])
-        for (const [i, { id }] of shown.entries()) contents.set(id, looking.then((found) => found[i] ?? null).catch(() => null))
+        const looking = shown.length ? work.see(shown) : Promise.resolve([])
+        for (const [i, { id }] of shown.entries()) contents.set(id, looking.then((seen) => seen[i]?.content ?? null).catch(() => null))
         looking.then(
-          (found) => {
+          (seen) => {
             if (!isShown) return
-            const linked = shown.filter((_, i) => found[i] === 'linked')
-            const isUnfinished = (one: Content | 'linked' | null, i: number) => one !== null && one !== 'linked' && hasNothingToKeep(shown[i]?.install_stage ?? '', one.worlds)
-            const unfinished = shown.filter((_, i) => isUnfinished(found[i] ?? null, i))
-            const all = found.filter((one, i): one is Content => one !== null && one !== 'linked' && !isUnfinished(one, i))
+            const going = (way: Way) => shown.filter((_, i) => seen[i]?.way === way)
+            const [linked, unfinished] = [going('linked'), going('new')]
+            for (const { id } of [...linked, ...unfinished]) forGood.add(id)
+            const all = seen.flatMap(({ content, way }) => (content && way === 'bin' ? [content] : []))
+            const sum = (what: keyof Content) => all.reduce((total, one) => total + one[what], 0)
             const namesOf = (some: Instance[]) => some.map(({ name }) => name).join(', ')
             const why = [...(linked.length ? [strings.linkedSome({ names: namesOf(linked) })] : []), ...(unfinished.length ? [strings.unfinishedSome({ names: namesOf(unfinished) })] : [])]
-            if (shown.length && linked.length + unfinished.length === shown.length) {
+            if (shown.length && forGood.size === shown.length) {
               isForGood = true
               box.checked = false
               box.disabled = true
               holds.textContent = shown.length > 1 ? why.join(' ') : linked.length ? strings.linked : strings.unfinished
-              cover.refresh()
-            } else if (all.length) {
-              const sum = (what: keyof Content) => all.reduce((total, one) => total + one[what], 0)
-              holds.textContent = [strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) }), ...why].join('. ')
-              if (why.length) {
-                notKept = linked.length + unfinished.length
-                cover.refresh()
-              }
-            } else holds.textContent = ''
+            } else holds.textContent = [...(all.length ? [strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) })] : []), ...why].join('. ')
+            if (forGood.size) cover.refresh()
           },
           (e: unknown) => {
             report.lastError = message(e)
