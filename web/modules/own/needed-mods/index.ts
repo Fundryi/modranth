@@ -78,7 +78,7 @@ const content: StrategyHooks = {
         const [first] = goingOff
         const only = button('', choose('only'))
         only.classList.add('modranth-needed-only')
-        only.append(el(document, 'span', { class: 'modranth-cut', text: goingOff.length === 1 && first ? strings.only({ name: nameOf(first) }) : strings.onlySeveral({ count: goingOff.length }) }))
+        only.append(el(document, 'span', { class: 'modranth-cut', text: goingOff.length === 1 && first ? strings.only({ name: nameOf(first) }) : strings.onlySeveral({ count }) }))
         view.footer.classList.add('modranth-needed-footer')
         view.footer.append(button(words.cancel, view.close), only, button(strings.all({ count: count + goingOff.length }), choose('all'), 'main'))
       })

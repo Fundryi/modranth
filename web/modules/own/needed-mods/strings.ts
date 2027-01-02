@@ -7,5 +7,5 @@ export const strings = defineTexts('needed-mods', {
   needs: 'Needs {mods}',
   all: '{count, plural, =2 {Turn both off} other {Turn all # off}}',
   only: 'Only {name}',
-  onlySeveral: 'Only the {count} selected',
+  onlySeveral: '{count, plural, one {Leave it on} other {Leave them on}}',
 })
