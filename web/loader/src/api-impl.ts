@@ -505,8 +505,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
           services.report(`${label}: query listener threw (${message(e)})`)
         }
       })
-      add(unsubscribe)
-      return unsubscribe
+      return removable(owner, unsubscribe)
     },
     contentQuery<T>(key: readonly unknown[]): T | undefined {
       if (!CONTENT_QUERIES.some((start) => start.every((part, i) => key[i] === part))) throw new Error('only instances, their content, worlds, Java and the memory can be read')
@@ -554,9 +553,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       await client.getMutationCache().build(client, { mutationKey, scope: { id: 'app-settings' }, networkMode: 'always', mutationFn, onSettled }).execute()
     },
     onDomChange(fn: () => void): () => void {
-      const stop = services.watch.onChange(fn)
-      add(stop)
-      return stop
+      return removable(owner, services.watch.onChange(fn))
     },
     remember(name: string, on: boolean): void {
       const key = optionKey(owner.module, name)
