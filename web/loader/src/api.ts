@@ -179,6 +179,12 @@ export interface StartApi {
   addStyle(css: string, isFirst?: boolean): () => void
 }
 
+export interface AppQuery {
+  queryKey?: readonly unknown[]
+  queryFn?: unknown
+  retry?: unknown
+}
+
 export interface AppSettings {
   show_play_time: boolean
   memory: { maximum: number }
@@ -197,6 +203,7 @@ export interface ReadyApi extends StartApi {
   onQueryChange(key: readonly unknown[], fn: () => void): () => void
   contentQuery<T>(key: readonly unknown[]): T | undefined
   refreshQuery(key: readonly unknown[]): void
+  changeQueries(change: (query: AppQuery, keep: (key: readonly unknown[], value: unknown) => void) => AppQuery): () => void
   appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined
   saveAppSetting(name: 'app_zoom', value: number): Promise<void>
   onDomChange(fn: () => void): () => void

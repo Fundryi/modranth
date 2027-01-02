@@ -1,4 +1,4 @@
-import type { AppRoute, AppSettings, AppUser, DataMark, Facts, IpcAnswer, IpcCall, Island, IslandSpec, IslandsSpec, KeyedPlace, ModuleManifest, ModuleOption, PublicApi, ReadyApi, RouteTarget, Shortcut, StartApi, Step } from './api.ts'
+import type { AppQuery, AppRoute, AppSettings, AppUser, DataMark, Facts, IpcAnswer, IpcCall, Island, IslandSpec, IslandsSpec, KeyedPlace, ModuleManifest, ModuleOption, PublicApi, ReadyApi, RouteTarget, Shortcut, StartApi, Step } from './api.ts'
 import type { FetchFilter } from './fetch-filter.ts'
 import { markAttribute, markData, markHidden } from './hidden.ts'
 import { createIsland, createIslands } from './island.ts'
@@ -224,6 +224,8 @@ interface GlobalProperties {
 interface QueryClient {
   getQueryData<T>(key: readonly unknown[]): T | undefined
   getQueryState(key: readonly unknown[]): { status?: string } | undefined
+  setQueryData?(key: readonly unknown[], value: unknown): unknown
+  defaultQueryOptions?(query: AppQuery & { _defaulted?: boolean }): unknown
   invalidateQueries?(filter: { queryKey: readonly unknown[] }): Promise<void>
   isMutating?(filters: { mutationKey: readonly unknown[] }): number
   getMutationCache?(): { build(client: QueryClient, options: Record<string, unknown>): { execute(variables?: unknown): Promise<unknown> } }
@@ -512,6 +514,16 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     },
     refreshQuery(key: readonly unknown[]): void {
       queryClient(services.vue)?.invalidateQueries?.({ queryKey: key }).catch((e: unknown) => report(`content not read again (${message(e)})`))
+    },
+    changeQueries(change): () => void {
+      const client = queryClient(services.vue)
+      const real = client?.defaultQueryOptions
+      if (!client || typeof real !== 'function' || typeof client.setQueryData !== 'function') throw new Error('queries of the app not reachable')
+      const own: typeof real = (query) => real.call(client, query._defaulted ? query : change(query, (key, value) => client.setQueryData?.(key, value)))
+      client.defaultQueryOptions = own
+      return removable(owner, () => {
+        if (client.defaultQueryOptions === own) client.defaultQueryOptions = real
+      })
     },
     appSetting<K extends keyof AppSettings>(name: K): AppSettings[K] | undefined {
       return queryClient(services.vue)?.getQueryData<Partial<AppSettings>>(['app-settings'])?.[name]

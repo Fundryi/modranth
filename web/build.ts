@@ -44,6 +44,7 @@ const MODULE_COMMANDS = new Set([
   'plugin:cache|get_version_many',
   'plugin:cache|get_project_versions',
   'plugin:cache|purge_cache_types:project_versions',
+  'plugin:cache|get_search_results_v3',
   'plugin:files|file_list',
   'plugin:files|file_read',
   'plugin:files|file_write',
