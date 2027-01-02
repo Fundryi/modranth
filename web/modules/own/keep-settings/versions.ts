@@ -69,6 +69,6 @@ export function entryOf(entry: Entry, files: Version[], now: Disk, played: numbe
   const taken = files.filter(isTaken)
   const unsure = taken.filter(({ path }) => now[path] === undefined).map(({ path }) => path)
   const back = taken.length - unsure.length
-  const waits = files.some((file) => file.waits && !isTaken(file) && !open.includes(file))
+  const waits = files.some((file) => file.waits && !isTaken(file) && !hasPlayed(played, file.at))
   return { ...entry, state: taken.length ? 'back' : 'ready', yours, maybe: paths(open).size - yours, back, waits, failed, unsure }
 }
