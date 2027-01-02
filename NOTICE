@@ -44,7 +44,7 @@ web/modules/extras/quick-search/quick-search.css
 web/modules/extras/dependencies/index.ts
   From: src/components/sidebar/dependencies/DependencySidebar.vue
   From: src/components/sidebar/dependencies/DependencyNode.vue
-  Changed 2026-12-21: plain DOM card in the sidebar of the desktop app; loads after the page is shown
+  Changed 2026-12-21: plain DOM card in the sidebar of the desktop app; loads after the page is shown; 2027-01-02: fits the instance the page was opened from, last line with the mods that build on this one
 
 web/modules/extras/dependencies/dependencies.css
   From: src/components/project/DependencyExplorer.vue
@@ -52,7 +52,7 @@ web/modules/extras/dependencies/dependencies.css
 
 web/modules/extras/dependencies/data.ts
   From: src/features/dependencies/graph.ts
-  Changed 2026-12-21: batched v2 requests; file-only dependencies kept
+  Changed 2026-12-21: batched v2 requests; file-only dependencies kept; 2027-01-02: the version that fits the instance, or the newest of every loader
 
 web/modules/extras/dependencies/tree.ts
   From: src/features/dependencies/graph.ts

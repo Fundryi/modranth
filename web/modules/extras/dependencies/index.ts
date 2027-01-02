@@ -1,17 +1,22 @@
 import type { AppRoute, Island, ModuleCode, ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
-import { fetchDirectDependencies, fetchProjects } from './data.ts'
-import type { Dependency, Project } from './data.ts'
+import { fetchDirectDependencies, fetchProjects, typeWords } from './data.ts'
+import type { Dependency, Instance, Page, Project } from './data.ts'
+import { fetchDependents } from './dependents.ts'
+import type { Dependents } from './dependents.ts'
 import { createDialog } from './dialog.ts'
 import type { Dialog } from './dialog.ts'
 import { avatar, button, h, icon } from './dom.ts'
 import { fadeAway, lessMotion } from '../../shared/motion.ts'
+import { link } from '../../shared/project-tab.ts'
 import { strings } from './strings.ts'
 import { resolveTree } from './tree.ts'
 
 const TARGET = '#sidebar-teleport-target'
 const SECTION = '.project-sidebar-section,.project-sidebar-section-legacy'
 const SHORT_LIST = 5
+const LONGEST_WAIT_MS = 3000
+const INSTANCES = ['instances', 'list']
 
 interface ModalBehavior {
   noblur?: { value?: boolean }
@@ -22,12 +27,21 @@ interface Card {
   project: string
   dependencies: Dependency[]
   projects: Map<string, Project>
+  dependents: Dependents | null
   expanded: boolean
 }
 
 let facts: () => Record<string, unknown> = () => ({})
 
-const routeKey = (route: AppRoute) => (/^\/project\/[^/]+/.test(route.path) && route.params.id ? `${route.params.id} ${route.params.version ?? ''}` : null)
+const projectOf = ({ path, params }: AppRoute) => (/^\/project\/[^/]+/.test(path) && params.id) || null
+
+function instanceOf(app: ReadyApi, { query: { i, sid } }: AppRoute): Instance | null | undefined {
+  if (typeof i !== 'string' || sid) return null
+  const all = app.contentQuery<Instance[]>(INSTANCES)
+  if (!Array.isArray(all)) return undefined
+  const found = all.find(({ id }) => id === i)
+  return typeof found?.game_version === 'string' && typeof found.loader === 'string' ? found : null
+}
 
 const appSections = () => [...(document.querySelector(TARGET)?.children ?? [])].filter((e) => e.matches(SECTION) && !e.hasAttribute('data-modranth-island'))
 
@@ -127,7 +141,7 @@ function start(app: ReadyApi): void {
   const row = (dependency: Dependency, projects: Map<string, Project>) => {
     const project = projects.get(dependency.projectId ?? '')
     const name = project?.title ?? dependency.fileName ?? strings.unknownProject
-    const type = h('span', { class: `text-sm font-normal ${dependency.type === 'incompatible' ? 'text-red' : 'text-secondary'}` }, strings[dependency.type])
+    const type = h('span', { class: `text-sm font-normal ${dependency.type === 'incompatible' ? 'text-red' : 'text-secondary'}` }, typeWords(dependency))
     const parts = [avatar(project?.icon_url, 32), h('div', { class: 'flex min-w-0 flex-col' }, h('span', { class: 'truncate group-hover:underline', title: name }, name), type)]
     const layout = 'flex gap-2 items-center w-fit max-w-full text-primary leading-[1.2]'
     if (!project) return h('div', { class: layout }, ...parts)
@@ -143,6 +157,12 @@ function start(app: ReadyApi): void {
       },
       ...parts,
     )
+  }
+
+  const dependentsLine = ({ count, fitting, target }: Dependents) => {
+    const line = h('a', { class: 'w-fit max-w-full text-sm font-medium leading-[1.3] text-secondary hover:text-contrast hover:underline' }, (fitting ? strings.fittingBuildOnThis : strings.buildOnThis)({ count }))
+    link(app, line, target)
+    return line
   }
 
   const toggleList = async (shown: Card, control: HTMLButtonElement) => {
@@ -191,26 +211,39 @@ function start(app: ReadyApi): void {
       }
       element.append(
         h(look.tag, { class: look.heading }, strings.title),
-        h('div', { class: look.body }, ...visible.map((d) => row(d, shown.projects))),
+        ...(visible.length ? [h('div', { class: look.body }, ...visible.map((d) => row(d, shown.projects)))] : []),
         ...(controls.length ? [h('div', { class: 'flex flex-wrap gap-2' }, ...controls)] : []),
+        ...(shown.dependents ? [dependentsLine(shown.dependents)] : []),
       )
     },
   })
 
   const load = async (route: AppRoute) => {
-    const next = routeKey(route)
+    const name = projectOf(route)
+    const instance = name ? instanceOf(app, route) : null
+    const version = route.params.version ?? null
+    const next = name && instance !== undefined ? JSON.stringify([name, version, instance && [instance.id, instance.loader, instance.game_version]]) : null
     if (next === key) return
     key = next
     card = null
     cardIsland?.refresh()
-    if (next === null) return
-    const project = route.params.id!
+    if (!name || !next || instance === undefined) return
     try {
-      const dependencies = await fetchDirectDependencies(api, project, route.params.version ?? null)
-      if (key !== next || dependencies.length === 0) return
-      const projects = await fetchProjects(api, dependencies.slice(0, SHORT_LIST))
+      const page = await api.get<Page>(`/v3/project/${encodeURIComponent(name)}`)
+      if (typeof page.id !== 'string' || !Array.isArray(page.project_types)) throw new Error('project without id or types')
       if (key !== next) return
-      card = { key: next, project, dependencies, projects, expanded: false }
+      const [[dependencies, projects], dependents] = await Promise.all([
+        fetchDirectDependencies(app, page, version, instance).then(async (found) => [found, await fetchProjects(api, found.slice(0, SHORT_LIST))] as const),
+        Promise.race([
+          fetchDependents(app, page, instance).catch((e: unknown) => {
+            if (key === next) fail('number of mods that build on this', e)
+            return null
+          }),
+          new Promise<null>((resolve) => app.after(LONGEST_WAIT_MS, () => resolve(null))),
+        ]),
+      ])
+      if (key !== next || (!dependencies.length && !dependents)) return
+      card = { key: next, project: page.id, dependencies, projects, dependents, expanded: false }
       cardIsland?.refresh()
     } catch (e) {
       if (key === next) fail('dependencies', e)
@@ -224,11 +257,13 @@ function start(app: ReadyApi): void {
   app.onDispose(() => {
     key = null
   })
+  app.onQueryChange(INSTANCES, () => void load(app.route()))
   void load(app.route())
 
   facts = () => ({
     cards: document.querySelectorAll('[data-modranth-island="dependencies-card"]').length,
     dependencies: card?.dependencies.length ?? 0,
+    dependents: card?.dependents?.count ?? 0,
     expanded: card?.expanded ?? false,
     dialog: dialog?.facts() ?? null,
     lastError,

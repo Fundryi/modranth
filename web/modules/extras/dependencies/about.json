@@ -1,8 +1,8 @@
 {
   "short": "Dependencies",
-  "what": "Lists the other projects a project needs, can use, includes or does not work with. A button shows them as a graph, together with what those projects need.",
+  "what": "Lists the other projects a project needs, can use, includes or does not work with. A button shows them as a graph, together with what those projects need. On a mod you also see how many mods build on it, and a click lists them in Discover.",
   "where": "In the sidebar of a project page",
-  "network": "The dependencies with their names and icons, from Modrinth. The data for the graph is loaded when you open it.",
+  "network": "The dependencies with their names and icons, and how many mods build on a mod, from Modrinth. The data for the graph is loaded when you open it.",
   "login": false,
   "words": "graph tree"
 }

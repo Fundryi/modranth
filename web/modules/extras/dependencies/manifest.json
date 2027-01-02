@@ -1,7 +1,7 @@
 {
   "id": "dependencies",
   "title": "Dependencies",
-  "description": "Lists what a project depends on in its sidebar, and shows it as a graph.",
+  "description": "Lists what a project depends on in its sidebar, shows it as a graph, and says how many mods build on a mod.",
   "default": "on",
   "verifiedOn": ["0.25.1"],
   "strategies": [

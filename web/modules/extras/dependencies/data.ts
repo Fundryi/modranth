@@ -1,6 +1,12 @@
-import type { PublicApi } from '../../../loader/src/api.ts'
+import type { PublicApi, ReadyApi } from '../../../loader/src/api.ts'
+import { fittingVersions } from '../../shared/add.ts'
+import { loaderName } from '../../shared/content.ts'
+import { quiltOwn } from '../../shared/needs.ts'
+import { strings } from './strings.ts'
 
 const MAX_LOOKUPS = 100
+const NEWEST = 20
+const KINDS = ['mod', 'datapack', 'shader', 'resourcepack']
 const TYPES = ['required', 'optional', 'incompatible', 'embedded'] as const
 
 export type DependencyType = (typeof TYPES)[number]
@@ -10,6 +16,19 @@ export interface Dependency {
   versionId: string | null
   fileName: string | null
   type: DependencyType
+  loaders: string[]
+}
+
+export interface Page {
+  id: string
+  project_types: string[]
+}
+
+export interface Instance {
+  id: string
+  loader: string
+  game_version: string
+  link?: { project_id?: string | null } | null
 }
 
 export interface Project {
@@ -23,18 +42,20 @@ export interface Project {
 export interface Version {
   id: string
   project_id: string
-  dependencies: Array<{ project_id?: string | null; version_id?: string | null; file_name?: string | null; dependency_type: string }>
+  loaders: string[]
+  dependencies?: Array<{ project_id?: string | null; version_id?: string | null; file_name?: string | null; dependency_type: string }>
 }
 
 export const typeRank = (type: DependencyType) => TYPES.indexOf(type)
+export const typeWords = ({ type, loaders }: { type: DependencyType; loaders: string[] }): string => (loaders.length ? strings.typeOnSome({ type: strings[type], loaders: loaders.map(loaderName).join(', ') }) : strings[type])
 export const dependencyKey = (d: Dependency) => d.projectId ?? d.versionId ?? d.fileName ?? ''
 
 export function readDependencies(version: Version | undefined): Dependency[] {
   if (version && !Array.isArray(version.dependencies)) throw new Error('version without a list of dependencies')
-  return (version ? version.dependencies : []).flatMap((d) => {
+  return (version?.dependencies ?? []).flatMap((d) => {
     const type = TYPES.find((t) => t === d.dependency_type)
     if (!type || !(d.project_id || d.version_id || d.file_name)) return []
-    return [{ projectId: d.project_id ?? null, versionId: d.version_id ?? null, fileName: d.file_name ?? null, type }]
+    return [{ projectId: d.project_id ?? null, versionId: d.version_id ?? null, fileName: d.file_name ?? null, type, loaders: [] }]
   })
 }
 
@@ -50,14 +71,40 @@ export async function fetchProjects(api: PublicApi, dependencies: Dependency[]):
   return new Map(projects.map((p) => [p.id, p]))
 }
 
-export async function fetchDirectDependencies(api: PublicApi, project: string, version: string | null): Promise<Dependency[]> {
-  const base = `/v2/project/${encodeURIComponent(project)}/version`
-  const versions = version
-    ? [await api.get<Version>(`${base}/${encodeURIComponent(version)}`)]
-    : await api.get<Version[]>(`${base}?include_changelog=false&limit=1`)
-  if (!Array.isArray(versions)) throw new Error('the answer is not a list of versions')
-  const [found] = versions
-  const byRank = (await fillProjectIds(api, readDependencies(found))).sort((a, b) => typeRank(a.type) - typeRank(b.type))
+async function versionFor(app: ReadyApi, { id, project_types }: Page, { loader, game_version: gameVersion }: Instance): Promise<Version | undefined> {
+  const target = { loader, gameVersion }
+  const type = KINDS.find((kind) => project_types.includes(kind)) ?? 'mod'
+  const version = (await fittingVersions(app, [{ project: id, type }], target)).get(id)
+  if (!version) return undefined
+  const ownOf = (d: { project_id?: string | null; version_id?: string | null }) => (d.project_id && !d.version_id ? quiltOwn(loader, d.project_id) : undefined)
+  const needs = version.dependencies ?? []
+  const own = await fittingVersions(app, needs.flatMap((d) => ownOf(d) ?? []).map((project) => ({ project, type })), target)
+  return { ...version, dependencies: needs.map((d) => ({ ...d, project_id: own.get(ownOf(d) ?? '')?.project_id ?? d.project_id ?? null })) }
+}
+
+export function newestOfEveryLoader(versions: Version[]): Version[] {
   const seen = new Set<string>()
-  return byRank.filter((d) => !seen.has(dependencyKey(d)) && seen.add(dependencyKey(d)))
+  return versions.flatMap((version) => {
+    const loaders = version.loaders.filter((loader) => !seen.has(loader))
+    for (const loader of loaders) seen.add(loader)
+    return loaders.length ? [{ ...version, loaders }] : []
+  })
+}
+
+export async function fetchDirectDependencies(app: ReadyApi, page: Page, version: string | null, instance: Instance | null): Promise<Dependency[]> {
+  const api = app.publicApi
+  const base = `/v2/project/${encodeURIComponent(page.id)}/version`
+  const shown = version ? await api.get<Version>(`${base}/${encodeURIComponent(version)}`) : instance && (await versionFor(app, page, instance))
+  const versions = shown ? [shown] : await api.get<Version[]>(`${base}?include_changelog=false&limit=${NEWEST}`)
+  if (!Array.isArray(versions)) throw new Error('the answer is not a list of versions')
+  const newest = shown ? versions : newestOfEveryLoader(versions)
+  const found = await fillProjectIds(api, newest.flatMap((one) => readDependencies(one).map((d) => ({ ...d, loaders: one.loaders }))))
+  const merged = new Map<string, Dependency>()
+  for (const dependency of found.sort((a, b) => typeRank(a.type) - typeRank(b.type))) {
+    const known = merged.get(dependencyKey(dependency))
+    if (!known) merged.set(dependencyKey(dependency), dependency)
+    else if (known.type === dependency.type) known.loaders = [...new Set([...known.loaders, ...dependency.loaders])]
+  }
+  const all = new Set(newest.flatMap(({ loaders }) => loaders))
+  return [...merged.values()].map((dependency) => (dependency.loaders.length < all.size ? dependency : { ...dependency, loaders: [] }))
 }

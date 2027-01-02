@@ -1,4 +1,4 @@
-import { typeRank } from './data.ts'
+import { typeRank, typeWords } from './data.ts'
 import { avatar, button, h, icon, iconButton, s } from './dom.ts'
 import { createFilter } from './filter.ts'
 import { createGraphView } from './graph.ts'
@@ -26,9 +26,9 @@ export interface Dialog {
   facts(): Record<string, unknown>
 }
 
-const describe = ({ type, depth }: TreeNode) => {
+const describe = ({ type, depth, loaders }: TreeNode) => {
   if (!type) return strings.thisProject
-  return depth > 1 ? strings.typeAndLevel({ type: strings[type], level: depth }) : strings[type]
+  return depth > 1 ? strings.typeAndLevel({ type: strings[type], level: depth }) : typeWords({ type, loaders })
 }
 
 export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {

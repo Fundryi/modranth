@@ -13,6 +13,7 @@ export interface TreeNode {
   name: string
   depth: number
   type: DependencyType | null
+  loaders: string[]
 }
 
 export interface TreeEdge {
@@ -29,7 +30,7 @@ export interface Tree {
 
 export async function resolveTree(api: PublicApi, project: string, direct: Dependency[], alive: () => boolean): Promise<Tree | null> {
   const root = await api.get<Project>(`/v2/project/${encodeURIComponent(project)}`)
-  const nodes = new Map<string, TreeNode>([[root.id, { key: root.id, parent: null, project: root, name: root.title, depth: 0, type: null }]])
+  const nodes = new Map<string, TreeNode>([[root.id, { key: root.id, parent: null, project: root, name: root.title, depth: 0, type: null, loaders: [] }]])
   const edges = new Map<string, TreeEdge>()
   let cut = false
   let layer = [{ source: root.id, dependencies: direct }]
@@ -58,7 +59,7 @@ export async function resolveTree(api: PublicApi, project: string, direct: Depen
           cut = true
           return
         }
-        nodes.set(key, { key, parent: source, project: null, name: dependency.fileName ?? strings.unknownProject, depth, type })
+        nodes.set(key, { key, parent: source, project: null, name: dependency.fileName ?? strings.unknownProject, depth, type, loaders: dependency.loaders })
         fresh.push(dependency)
       } else if (node.type && depth === node.depth && typeRank(type) < typeRank(node.type)) node.type = type
       edges.set(`${source} ${key} ${type}`, { source, target: key, type })
