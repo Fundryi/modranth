@@ -1,4 +1,5 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
+import { downloads } from '../../shared/downloads.ts'
 import { hiddenIn } from '../../shared/hidden.ts'
 import { button, useStyles } from '../../shared/window.ts'
 import { keep, own, toQuery, UNSET, usable, type Filter, type FilterType, type Memory } from './memory.ts'
@@ -228,7 +229,8 @@ const content: StrategyHooks = {
         if (here && link && base === null && !found.view.refreshing.value) base = JSON.stringify(read())
         const panel = document.querySelector('#sidebar-teleport-target>div')
         const known = new Set(found.view.filterTypes.value.map(({ id }) => id))
-        return panel && found.view.filters.value.some((filter) => own(filter) && known.has(filter.type)) ? { parent: panel, before: null } : null
+        const isSet = found.view.filters.value.some((filter) => own(filter) && known.has(filter.type)) || (downloads.least > 0 && !found.view.isServerType.value)
+        return panel && isSet ? { parent: panel, before: null } : null
       },
       render(element) {
         element.className = 'modranth-discover-memory'
@@ -238,6 +240,7 @@ const content: StrategyHooks = {
             if (!view) return
             view.filters.value = view.filters.value.filter((filter) => !own(filter))
             view.overriddenProvidedFilterTypes.value = []
+            downloads.clear()
             view.onFilterChange()
           }),
         )
