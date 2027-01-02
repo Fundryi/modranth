@@ -90,13 +90,9 @@ pub type Job = fn(&Options, &mut dyn Reporter) -> Result<Done, Failure>;
 impl Place {
     pub fn options(&self) -> Options {
         Options {
-            app: None,
             home: self.home.clone(),
-            dry_run: false,
-            verbose: false,
             allow_unknown_app: true,
-            wait_for_app: false,
-            preset: None,
+            ..Options::default()
         }
     }
 

@@ -13,7 +13,7 @@ import { instanceOf, newestJob, noteBegun, stateOf, untilDone, whileAwaited, typ
 import { changeValue, expectValue, isReturn, mark, valuesOf, writeValues, type Values } from './kept.ts'
 import { installJava, readKnownJavas, readMajor, type Java } from './javas.ts'
 import { kindOf, type Everyday } from './kinds.ts'
-import { HOOKS, isSameLaunch, isVariables, LAUNCH_SETTINGS, launchLines, launchNotes, launchOf, launchPatch, placeholder, readHook, readVariables, showLaunch, type LaunchKey, type LaunchSettings, type Variable } from './launch.ts'
+import { HOOKS, isVariables, LAUNCH_SETTINGS, launchLines, launchNotes, launchOf, launchPatch, placeholder, readHook, readVariables, showLaunch, type LaunchKey, type LaunchSettings, type Variable } from './launch.ts'
 import { readProject, typeOf, type Blocked } from './plan.ts'
 import { showArgs } from './private.ts'
 import { LOADERS, readGames, readLoaders } from './releases.ts'
@@ -326,7 +326,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   const repaired: string[] = []
   const addLaunch = async (key: LaunchKey) => {
     const value = launch[key]
-    if (value === undefined || isSameLaunch(value, now[key])) return void delete launch[key]
+    if (value === undefined || mark(value) === mark(now[key])) return void delete launch[key]
     changes.push({ what: key, from: await showLaunch(app, instance.id, now[key]), to: await showLaunch(app, instance.id, value) })
   }
   const { environment } = wanted

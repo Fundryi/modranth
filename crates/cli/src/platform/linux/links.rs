@@ -15,7 +15,9 @@ use super::{
 };
 use crate::commands::{Action, Part};
 use crate::failure::{Code, Failure, IoContext};
-use crate::files::{commit_temp, read_if_present, temp_path, write_atomic, write_temp};
+use crate::files::{
+    commit_temp, read_if_present, temp_path, with_suffix, write_atomic, write_temp,
+};
 use crate::platform::{PROGRAM_FILE, Unlinked};
 use crate::turn;
 
@@ -797,11 +799,7 @@ fn delete_if_empty(path: &Path) -> bool {
 
 fn free_name(path: &Path) -> PathBuf {
     (1..)
-        .map(|n| {
-            let mut name = path.as_os_str().to_owned();
-            name.push(format!(".changed-{n}"));
-            PathBuf::from(name)
-        })
+        .map(|n| with_suffix(path, &format!(".changed-{n}")))
         .find(|copy| copy.symlink_metadata().is_err())
         .unwrap_or_else(|| temp_path(path))
 }

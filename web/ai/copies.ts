@@ -1,5 +1,5 @@
 import { quoted, Refusal, type Args } from './api.ts'
-import { sleep, type App } from './app.ts'
+import { isReady, sleep, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { list, listInside, OUR_FOLDERS, ourFolderIn } from './files.ts'
 import { GOES_ON } from './gate.ts'
@@ -155,14 +155,6 @@ export function keepCopies(app: App): Copies {
     return COPIES.save(app.store, all)
   }
 
-  const isReady = () => {
-    try {
-      return !!app.api()
-    } catch {
-      return false
-    }
-  }
-
   const isThere = (id: string) => readInstance(app, { id }).then((found) => found, () => null)
 
   const setMemory = (id: string, memory: number | null, kind: Kind): Promise<string | null> => app.alone(id, async () => {
@@ -173,7 +165,7 @@ export function keepCopies(app: App): Copies {
   }).then(() => null, (e) => `It has the default memory of the app, not ${memory} MiB: ${refusalOf(e).message}`)
 
   const finish = async ({ id, source, job, memory, state: kept }: Copy, seen?: Seen): Promise<string | null> => {
-    while (!isReady()) await sleep(app.win, LOOK_MS)
+    while (!isReady(app)) await sleep(app.win, LOOK_MS)
     const { state, why } = await untilDone(app, { job_id: job ?? '' }, Infinity, true)
     const made = await isThere(id)
     if (!made || (state === 'failed' && made.install_stage !== 'installed')) return kept && (why ?? 'The app did not finish it.')
@@ -203,7 +195,7 @@ export function keepCopies(app: App): Copies {
   }
 
   const bringBack = async () => {
-    while (!isReady()) await sleep(app.win, LOOK_MS)
+    while (!isReady(app)) await sleep(app.win, LOOK_MS)
     while (readAside(app)) await app.alone(LINKING, () => writeBack(app)).catch(() => sleep(app.win, BRING_BACK_MS))
   }
 

@@ -248,3 +248,24 @@ export const loaderName = (loader: string): string => LOADER_NAMES[loader] ?? lo
 const ALSO_RUNS: Record<string, string[]> = { quilt: ['fabric'] }
 
 export const loadersFor = (loader: string, type = 'mod'): string[] => (type === 'datapack' ? ['datapack'] : [loader, ...(ALSO_RUNS[loader] ?? [])])
+
+export interface LoaderVersion {
+  id: string
+  stable?: boolean
+}
+
+export interface LoaderList {
+  gameVersions: Array<{ id: string; loaders?: LoaderVersion[]; versionGroup?: string | null }>
+  versionGroups?: Array<{ id: string; loaders: LoaderVersion[] }>
+}
+
+const LOADER_LISTS: Record<string, string> = { neoforge: 'neo' }
+const EVERY_VERSION = '${modrinth.gameVersion}'
+
+export const loaderListName = (loader: string): string => LOADER_LISTS[loader] ?? loader
+
+export function loaderVersions({ gameVersions, versionGroups }: LoaderList, minecraft: string): LoaderVersion[] {
+  const own = gameVersions.find(({ id }) => id === minecraft)
+  const entry = own?.loaders?.length || own?.versionGroup ? own : own && gameVersions.find(({ id }) => id === EVERY_VERSION)
+  return versionGroups?.find(({ id }) => id === entry?.versionGroup)?.loaders ?? entry?.loaders ?? []
+}

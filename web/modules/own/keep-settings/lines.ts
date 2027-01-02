@@ -1,3 +1,5 @@
+import { decodeBinary } from '../../shared/binary.ts'
+
 export interface Difference {
   under: string | null
   mine: string[]
@@ -9,16 +11,6 @@ const STATE_OF_THE_GAME = /^(?:version|lastServer|joinedFirstServer|skipMultipla
 const MOST_COMPARED = 4_000_000
 
 export const isOptions = (path: string): boolean => path.toLowerCase() === 'options.txt'
-
-function decode(letters: string): string {
-  if (!/[\x80-\xff]/.test(letters)) return letters
-  const bytes = Uint8Array.from(letters, (letter) => letter.charCodeAt(0))
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes)
-  }
-}
 
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted)
@@ -36,7 +28,7 @@ function tidyJson(text: string): string | null {
 }
 
 export function linesOf(path: string, letters: string): string[] {
-  const text = decode(letters)
+  const { text } = decodeBinary(letters)
   const lines = ((/\.json[5c]?$/i.test(path) ? tidyJson(text) : null) ?? text).split(/\r\n|\r|\n/).map((line) => line.trimEnd())
   const isNote = /\.properties$/i.test(path) ? (line: string) => /^\s*[#!]/.test(line) : isOptions(path) ? (line: string) => STATE_OF_THE_GAME.test(line) : () => false
   return lines.filter((line) => line && !isNote(line))

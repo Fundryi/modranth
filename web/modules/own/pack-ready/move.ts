@@ -2,10 +2,10 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { isOutage } from '../../../loader/src/public-api.ts'
 import { addingNow, takePlace } from '../../shared/add.ts'
-import { loaderName, loadVersions, withoutDisabled } from '../../shared/content.ts'
+import { loaderListName, loaderName, loadVersions, withoutDisabled, type LoaderList } from '../../shared/content.ts'
 import { isSearching, isSwitching } from '../../shared/crash-search.ts'
 import { candidates, createCheck, type Candidate, type Named } from './check.ts'
-import { copyName, freeName, listOf, needsOf, newestLoader, toPackets, type LoaderList, type Move as Update } from './plan.ts'
+import { copyName, freeName, needsOf, newestLoader, toPackets, type Move as Update } from './plan.ts'
 import { runs } from './ready.ts'
 import { strings } from './strings.ts'
 
@@ -131,7 +131,7 @@ const firstName = (name: string): string => `${name} ...`
 
 export async function loaderFor(api: ReadyApi, loader: string): Promise<(minecraft: string) => string | null> {
   if (loader === 'vanilla') return () => null
-  const list = await api.appCommand<LoaderList>(LOADERS, { loader: listOf(loader) })
+  const list = await api.appCommand<LoaderList>(LOADERS, { loader: loaderListName(loader) })
   return (minecraft) => newestLoader(list, minecraft)
 }
 

@@ -1,6 +1,6 @@
 import { groups } from '../modules/shared/backups.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
-import { sleep, textOf, type App } from './app.ts'
+import { isReady, sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { decodeFile, FILE, foldName, KEPT_FOLDER, list, MOST_KEPT, NOT_PLAIN, OUR_FOLDERS, settleFiles, showFiles } from './files.ts'
 import { fullPath } from './folders.ts'
@@ -390,20 +390,13 @@ function keepPlacing(app: App) {
     }
     forget(one)
   }
-  const isReady = () => {
-    try {
-      return !!app.api()
-    } catch {
-      return false
-    }
-  }
   let isTidying = false
   const tidyAll = async () => {
     if (isTidying) return
     isTidying = true
     const left = () => read().filter(({ folder }) => !inUse.has(folder))
     while (left().length) {
-      if (isReady()) for (const one of left()) await app.alone(one.id, () => tidy(one)).catch(() => {})
+      if (isReady(app)) for (const one of left()) await app.alone(one.id, () => tidy(one)).catch(() => {})
       if (left().length) await sleep(app.win, TIDY_AGAIN_MS)
     }
     isTidying = false

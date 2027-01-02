@@ -76,7 +76,7 @@ Exit codes:
                              14 macOS does not allow Modranth to change the app
 ";
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Options {
     pub app: Option<PathBuf>,
     pub home: PathBuf,

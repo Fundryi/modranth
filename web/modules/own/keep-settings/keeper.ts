@@ -2,6 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { loadVersions } from '../../shared/content.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, newToken } from '../../shared/jobs.ts'
+import { createQueue } from '../../shared/queue.ts'
 import { words } from '../../shared/words.ts'
 import { isOptions } from './lines.ts'
 import { strings } from './strings.ts'
@@ -71,7 +72,7 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
   const rows = new Map(Object.entries(api.stored<Record<string, Row>>(ROWS) ?? {}))
   const running = new Map<string, Promise<unknown>>()
   const ended = new Map<string, string>()
-  const queues = new Map<string, Promise<unknown>>()
+  const alone = createQueue<string>()
   const going = new Set<string>()
   let root = ''
   let latest = 0
@@ -89,11 +90,6 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     else rows.delete(id)
     api.store(ROWS, Object.fromEntries(rows))
     changed(id)
-  }
-  const alone = <T>(id: string, work: () => Promise<T>): Promise<T> => {
-    const mine = (queues.get(id) ?? Promise.resolve()).then(work)
-    queues.set(id, mine.catch(() => {}))
-    return mine
   }
 
   const instanceOf = (id: string) => api.appCommand<Instance | null>('plugin:instance|instance_get', { instanceId: id })

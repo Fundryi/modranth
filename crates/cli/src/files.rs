@@ -20,7 +20,7 @@ pub fn aside_path(path: &Path) -> PathBuf {
     with_suffix(path, ASIDE_SUFFIX)
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()

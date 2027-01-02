@@ -1,38 +1,16 @@
-import type { Version } from '../../shared/content.ts'
+import { loaderVersions, type LoaderList, type Version } from '../../shared/content.ts'
 
 export interface Move {
   path: string
   version: Version
 }
 
-interface LoaderVersion {
-  id: string
-  stable?: boolean
-}
-
-interface LoaderEntry {
-  id: string
-  loaders?: LoaderVersion[]
-  versionGroup?: string | null
-}
-
-export interface LoaderList {
-  gameVersions: LoaderEntry[]
-  versionGroups?: Array<{ id: string; loaders: LoaderVersion[] }>
-}
-
-const EVERY_VERSION = '${modrinth.gameVersion}'
-const LOADER_LISTS: Record<string, string> = { neoforge: 'neo' }
 const MOST_NEEDS = 25
 const MOST_MOVES = 100
 const OWN_REQUESTS = 8
 
-export const listOf = (loader: string): string => LOADER_LISTS[loader] ?? loader
-
-export function newestLoader({ gameVersions, versionGroups }: LoaderList, minecraft: string): string | null {
-  const own = gameVersions.find(({ id }) => id === minecraft)
-  const entry = own?.loaders?.length || own?.versionGroup ? own : own && gameVersions.find(({ id }) => id === EVERY_VERSION)
-  const all = versionGroups?.find(({ id }) => id === entry?.versionGroup)?.loaders ?? entry?.loaders ?? []
+export function newestLoader(list: LoaderList, minecraft: string): string | null {
+  const all = loaderVersions(list, minecraft)
   return (all.find(({ stable }) => stable) ?? all[0])?.id ?? null
 }
 

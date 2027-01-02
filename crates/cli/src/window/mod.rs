@@ -101,19 +101,9 @@ fn open(
                 && std::env::current_exe()
                     .is_ok_and(|program| !platform::same_path(&program, &installed)),
             options,
-            state: None,
-            newer: Newer::Unknown,
-            view: View::Loading,
             ask_uninstall,
             unfinished: unfinished.map(|work| work.task),
-            settings_follow: false,
-            goes_on: false,
-            tries: 0,
-            choosing: false,
-            working: false,
-            closing: false,
-            cancelled: Arc::default(),
-            listener: None,
+            ..Session::default()
         })),
     };
     let listener = channel.map(|channel| {
@@ -146,7 +136,9 @@ fn cannot_open(error: slint::PlatformError) -> Failure {
     Failure::new(Code::Io, texts::cannot_open(&error))
 }
 
+#[derive(Default)]
 enum View {
+    #[default]
     Loading,
     Overview,
     AskUninstall,
@@ -157,12 +149,15 @@ enum View {
     Failed(Action, Failure),
 }
 
+#[derive(Default)]
 enum Newer {
+    #[default]
     Unknown,
     Known(Option<String>),
     Unreachable,
 }
 
+#[derive(Default)]
 struct Session {
     options: Options,
     downloaded: bool,

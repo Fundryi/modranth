@@ -1,4 +1,4 @@
-import { defineTexts, ENGLISH, forIntl, language, type Values } from '../../../loader/src/texts.ts'
+import { defineTexts } from '../../../loader/src/texts.ts'
 import type { State } from './history.ts'
 
 export const strings = defineTexts('update-history', {
@@ -35,13 +35,3 @@ export const states = defineTexts('update-history.state', {
   frozen: 'Frozen',
   fixed: 'Cannot be changed here',
 } satisfies Record<Exclude<State, 'can'>, string>)
-
-export function moment(at: number): Values {
-  const day = (time: number) => new Date(time).setHours(0, 0, 0, 0)
-  const today = day(Date.now())
-  return {
-    day: day(at) === today ? 'today' : day(at) === day(today - 1) ? 'yesterday' : 'other',
-    date: new Date(at).toLocaleDateString(forIntl(), { day: 'numeric', month: 'long' }),
-    time: new Date(at).toLocaleTimeString(language() === ENGLISH ? [] : forIntl(), { hour: '2-digit', minute: '2-digit' }),
-  }
-}

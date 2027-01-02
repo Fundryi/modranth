@@ -57,13 +57,9 @@ impl Computer {
     fn new() -> Result<Self, Failure> {
         Ok(Self {
             options: Options {
-                app: None,
                 home: installation_of_this_program().map_or_else(platform::home, Ok)?,
-                dry_run: false,
-                verbose: false,
                 allow_unknown_app: TEST_BUILD,
-                wait_for_app: false,
-                preset: None,
+                ..Options::default()
             },
             tried_to_open: AtomicBool::new(false),
         })

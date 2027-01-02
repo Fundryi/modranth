@@ -1,7 +1,7 @@
 import { compareVersions } from '../loader/src/facts.ts'
 import { readBackupName } from '../modules/shared/backups.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
-import { isoOf, sleep, textOf, type App } from './app.ts'
+import { isoOf, isReady, sleep, textOf, type App } from './app.ts'
 import { refusalOf, type ChangingCommand } from './commands.ts'
 import { list, listInside, showFiles } from './files.ts'
 import { goingOn } from './gate.ts'
@@ -180,19 +180,11 @@ function keepUnpacking(app: App) {
     return forget(one)
   }
 
-  const isReady = () => {
-    try {
-      return !!app.api()
-    } catch {
-      return false
-    }
-  }
-
   const tidyAll = async () => {
     if (isTidying) return
     isTidying = true
     while (read().length) {
-      if (isReady()) {
+      if (isReady(app)) {
         for (const one of read()) {
           await app.alone(one.id, async () => {
             if (read().some(({ folder }) => folder === one.folder)) await tidy(one)

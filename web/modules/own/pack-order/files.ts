@@ -1,11 +1,12 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
+import { createQueue } from '../../shared/queue.ts'
 import { fromBinary, toBinary } from './options.ts'
 
 const LONGEST = 2 * 1024 * 1024
 const COPY = '.modranth-old'
 
-const turns = new Map<string, Promise<unknown>>()
+const inTurn = createQueue<string>()
 const unseen = new Set<string>()
 
 export class LeftCopy extends Error {}
@@ -79,14 +80,6 @@ export function filesOf(api: ReadyApi, instanceId: string): Files {
       return ''
     },
     leftCopy: (path) => (unseen.delete(keyOf(path)) ? path + COPY : null),
-    alone(path, work) {
-      const key = keyOf(path)
-      const mine = (turns.get(key) ?? Promise.resolve()).then(work)
-      const over = mine.then(() => {}, () => {}).then(() => {
-        if (turns.get(key) === over) turns.delete(key)
-      })
-      turns.set(key, over)
-      return mine
-    },
+    alone: (path, work) => inTurn(keyOf(path), work),
   }
 }

@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::mod_files::package_of;
 use super::mods::{Who, is_code_of, part_of_fabric_api};
 use super::patterns::{names_of, short};
 use super::run::Text;
@@ -1422,13 +1423,9 @@ pub fn lacking(texts: &[Text], who: &Who, cause: &mut Cause) {
     doubt(cause);
 }
 
-fn is_own(class: &str, said: &str) -> bool {
-    let package = |class: &str| -> Vec<String> {
-        let parts = class.split(['.', '/']);
-        let parts = parts.take_while(|part| !part.starts_with(char::is_uppercase));
-        parts.take(OWN_PARTS).map(str::to_owned).collect()
-    };
-    let lost = package(class);
+fn is_own<'a>(class: &'a str, said: &'a str) -> bool {
+    let package = |class: &'a str| package_of(class).into_iter().take(OWN_PARTS).collect();
+    let lost: Vec<_> = package(class);
     said.split(|letter: char| !(letter.is_alphanumeric() || "._$/".contains(letter)))
         .filter(|word| word.contains('.'))
         .map(package)
@@ -1560,11 +1557,7 @@ fn of_the_game(class: &str) -> bool {
 }
 
 fn package(class: &str) -> String {
-    let parts: Vec<&str> = class
-        .split('.')
-        .take_while(|part| !part.starts_with(char::is_uppercase))
-        .take(3)
-        .collect();
+    let parts: Vec<_> = package_of(class).into_iter().take(3).collect();
     if parts.is_empty() {
         class.to_owned()
     } else {

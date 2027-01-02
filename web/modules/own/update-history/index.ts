@@ -3,12 +3,13 @@ import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
 import { changeMods, NotNow } from '../../shared/add.ts'
 import { contentPage, loadVersions, onUpdates, type ContentManager, type Item } from '../../shared/content.ts'
+import { moment } from '../../shared/days.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { notice, tool } from '../../shared/places.ts'
 import { button, cross, entryIcon, openWindow, type AppWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { begin, confirm, happened, stateOf, trim, type Entry, type Histories, type History, type Mod } from './history.ts'
-import { moment, states, strings } from './strings.ts'
+import { states, strings } from './strings.ts'
 
 interface Job {
   kind?: string

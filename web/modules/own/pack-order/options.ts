@@ -1,3 +1,5 @@
+import { decodeBinary } from '../../shared/binary.ts'
+
 export interface PackList {
   entries: string[]
   start: number
@@ -25,22 +27,13 @@ export const escapeRest = (text: string): string => text.replace(/[^\x20-\x7e]/g
 
 const isForeign = (text: string) => /[^\x20-\x7e]/.test(text)
 
-export function decode(raw: string): { text: string; guessed: boolean } {
-  const bytes = fromBinary(raw)
-  try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), guessed: false }
-  } catch {
-    return { text: new TextDecoder('windows-1252').decode(bytes), guessed: true }
-  }
-}
-
 function readList(file: string, key: string): PackList | null {
   if (/^(?:\xff\xfe|\xfe\xff)/.test(file)) throw new Error('options.txt has an encoding that is not known')
   const found = [...file.matchAll(new RegExp(`(^|\\n)${key}:([^\\r\\n]*)`, 'g'))].at(-1)
   if (!found) return null
   const raw = found[2] ?? ''
   const end = found.index + found[0].length
-  const { text, guessed } = decode(raw)
+  const { text, guessed } = decodeBinary(raw)
   const entries: unknown = JSON.parse(text)
   if (!Array.isArray(entries) || !entries.every((entry) => typeof entry === 'string')) throw new Error(`${key} is not a list`)
   return { entries, start: end - raw.length, end, guessed }

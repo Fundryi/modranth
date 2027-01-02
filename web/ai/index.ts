@@ -24,7 +24,6 @@ import { launcherHands } from './launchers.ts'
 import { logHands } from './logs.ts'
 import { openMay } from './may.ts'
 import { modHands } from './mods.ts'
-import { changeNote, readNote } from './notes.ts'
 import { guarded } from './private.ts'
 import { searchHands } from './search.ts'
 import { openSeen } from './seen.ts'
@@ -78,7 +77,7 @@ export function startAi({ win, facts, versions, store, features, api }: AiSpec):
     ...instanceHands(app),
     ...logHands(app),
     ...gameHands(app),
-    ...modHands(app, (instance, item, text, args) => changeNote(app, instance, item, readNote(text), args)),
+    ...modHands(app),
     ...backHands(app, copies),
     ...searchHands(app),
     ...setupHands(app, copies),

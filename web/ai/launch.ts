@@ -2,7 +2,6 @@ import { quoted, Refusal } from './api.ts'
 import type { App } from './app.ts'
 import { readCommand, splitLine, type Place } from './command-line.ts'
 import type { AppInstance } from './instances.ts'
-import { mark } from './kept.ts'
 import { showArgs } from './private.ts'
 import { hideInLines, isSecretName, REPLACED } from './secrets.ts'
 import { strings } from './ui/strings.ts'
@@ -163,5 +162,3 @@ export async function launchNotes(app: App, instance: AppInstance, next: Partial
   if (environment?.some(([, value]) => /\s/.test(value))) notes.push('A value has a space. It works, but the settings page of the app cuts it at the space when the user changes the variables there.')
   return notes
 }
-
-export const isSameLaunch = (a: unknown, b: unknown): boolean => mark(a) === mark(b)

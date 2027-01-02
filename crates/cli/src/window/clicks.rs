@@ -62,35 +62,12 @@ impl Reporter for Steps {
     }
 }
 
-fn options(app: Option<PathBuf>) -> Options {
-    Options {
-        app,
-        home: PathBuf::new(),
-        dry_run: false,
-        verbose: false,
-        allow_unknown_app: false,
-        wait_for_app: false,
-        preset: None,
-    }
-}
-
 fn session(state: Option<State>, newer: Newer, view: View) -> Session {
     Session {
-        options: options(None),
-        downloaded: false,
         state,
         newer,
         view,
-        ask_uninstall: false,
-        unfinished: None,
-        settings_follow: false,
-        goes_on: false,
-        tries: 0,
-        choosing: false,
-        working: false,
-        closing: false,
-        cancelled: Arc::default(),
-        listener: None,
+        ..Session::default()
     }
 }
 
@@ -99,10 +76,10 @@ fn sessions(scene: &str) -> Vec<Session> {
     if scene == "loading" {
         return vec![session(None, Newer::Unknown, View::Loading)];
     }
-    let state = fake().state(&options(None));
+    let state = fake().state(&Options::default());
     let installed = state.installed.is_some();
     let at = |view| {
-        let newer = match fake().newer_version(&options(None)) {
+        let newer = match fake().newer_version(&Options::default()) {
             _ if !installed => Newer::Unknown,
             Ok(version) => Newer::Known(version),
             Err(_) => Newer::Unreachable,
@@ -120,7 +97,10 @@ fn sessions(scene: &str) -> Vec<Session> {
         .collect();
     if offered.contains(&Action::ChooseApp) {
         found.push(Session {
-            options: options(Some(PathBuf::from("chosen"))),
+            options: Options {
+                app: Some(PathBuf::from("chosen")),
+                ..Options::default()
+            },
             ..at(View::Overview)
         });
     }
@@ -132,7 +112,7 @@ fn sessions(scene: &str) -> Vec<Session> {
         if offered[..index].contains(&action) {
             continue;
         }
-        let (fake, options, mut steps) = (fake(), options(None), Steps(Vec::new()));
+        let (fake, options, mut steps) = (fake(), Options::default(), Steps(Vec::new()));
         let result = match action {
             Action::Install => fake.install(&options, &mut steps),
             Action::Update => fake.update(&options, &mut steps),

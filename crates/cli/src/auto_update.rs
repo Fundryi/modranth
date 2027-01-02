@@ -227,11 +227,8 @@ fn place_as_recorded(home: &Path, app: PathBuf) -> Result<(), Failure> {
     commands::place_while_running(&Options {
         app: Some(app),
         home: home.to_path_buf(),
-        dry_run: false,
-        verbose: false,
         allow_unknown_app: TEST_BUILD,
-        wait_for_app: false,
-        preset: None,
+        ..Options::default()
     })?;
     set_last_check(home, SystemTime::now())
 }

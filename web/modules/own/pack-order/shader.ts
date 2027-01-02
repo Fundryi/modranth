@@ -1,5 +1,6 @@
+import { decodeBinary } from '../../shared/binary.ts'
 import type { Item } from '../../shared/content.ts'
-import { decode, escapeRest } from './options.ts'
+import { escapeRest } from './options.ts'
 
 export interface ShaderMod {
   file: string
@@ -47,7 +48,7 @@ function set(text: string, key: string, value: string): string {
 }
 
 export function readShader(file: string, { switched }: ShaderMod): string | null {
-  const text = switched ? file : decode(file).text
+  const text = switched ? file : decodeBinary(file).text
   const name = find(text, PACK)?.value ?? ''
   if (!switched && name.trim() === INTERNAL) throw new Error('the shader is the one inside OptiFine')
   if (switched ? !name || name === INTERNAL || find(text, ON)?.value === 'false' : !name.trim() || name.trim() === NONE) return null

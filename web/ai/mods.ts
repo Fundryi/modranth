@@ -9,6 +9,7 @@ import { ensureClosed, ensureFree, ensureInTime, holdMods, lockedWhy, STOPS, tog
 import { loadPack } from './packs.ts'
 import { adopt, asMod, changeEntries, entriesOf, expect, isSame, isSameContent, keptPacks, listCopies, locate, markBytes, settle, USERS, type Entry, type Mod, type Sharing } from './kept.ts'
 import type { Everyday } from './kinds.ts'
+import { changeNote, readNote } from './notes.ts'
 import { appTypeIn, comesWith, mainFile, makePlan, NO_ANSWER, readNames, readWishes, takenWhy, type Blocked, type Plan, type Step } from './plan.ts'
 import { hiddenAlready } from './private.ts'
 import type { Version } from '../modules/shared/content.ts'
@@ -24,8 +25,6 @@ export interface Change {
   because?: string
   warnings?: string[]
 }
-
-export type ChangeNote = (instance: AppInstance, item: Listed, text: string, args: Args) => Promise<unknown>
 
 interface Done {
   made: Change[]
@@ -43,7 +42,7 @@ const withSharing = (entry: Entry, shared: Sharing): Entry => ({ ...entry, share
 
 const withLast = (entries: Entry[], edit: (entry: Entry) => Entry) => entries.map((entry, i) => (i === entries.length - 1 ? edit(entry) : entry))
 
-export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact: boolean, args: Args, changeNote?: ChangeNote): Promise<Done> {
+export async function carryOut(app: App, instance: AppInstance, { steps, blocked }: Plan, exact: boolean, args: Args): Promise<Done> {
   const { id } = instance
   const made: Change[] = []
   const failed = [...blocked]
@@ -231,8 +230,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (why) return why
     const target = asMod(current)
     if (step.do === 'note') {
-      if (!changeNote) return 'Notes cannot be changed here.'
-      await changeNote(instance, current, step.text ?? '', args)
+      await changeNote(app, instance, current, readNote(step.text ?? ''), args)
       made.push(show(step))
       return null
     }
@@ -301,7 +299,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
   return { made, failed, left: [], stopped: false }
 }
 
-export const modHands = (app: App, changeNote?: ChangeNote): Record<string, Hand> => ({
+export const modHands = (app: App): Record<string, Hand> => ({
   async change(args) {
     const wishes = readWishes(args.changes)
     const id = textOf(args, 'id')
@@ -341,7 +339,7 @@ export const modHands = (app: App, changeNote?: ChangeNote): Record<string, Hand
         const unasked = now.plan.steps.filter(({ path }) => path && !paths.includes(path))
         now.plan.steps = now.plan.steps.filter((step) => !unasked.includes(step))
         now.plan.blocked.push(...unasked.map(({ name }) => ({ name, why: 'It could not be added when the user was asked. Try again.' })))
-        const { made, failed, left } = await carryOut(app, now.instance, now.plan, false, args, changeNote)
+        const { made, failed, left } = await carryOut(app, now.instance, now.plan, false, args)
         if (worlds.length) await tidyPacks(app, now.instance, keptPacks(app, id), args).catch(() => {})
         return { changes: made, blocked: failed, applied: made.length > 0, ...(left.length && { left }) }
       })

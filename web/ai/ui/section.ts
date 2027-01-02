@@ -1,10 +1,11 @@
 import { el } from '../../loader/src/ui/dom.ts'
 import { button, copier, setSwitch, switchButton } from '../../loader/src/ui/parts.ts'
+import { moment } from '../../modules/shared/days.ts'
 import type { AiHelper, Change } from '../api.ts'
 import type { SeenProgram } from '../seen.ts'
 import { quoted, ways } from './connect.ts'
 import { permissions } from './permissions.ts'
-import { moment, strings } from './strings.ts'
+import { strings } from './strings.ts'
 
 interface Parts {
   line(title: string, text: string, control: HTMLElement, below?: HTMLElement[], kind?: string): HTMLElement
