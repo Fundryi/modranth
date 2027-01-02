@@ -482,8 +482,8 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
     if applied && (gets_version || gets_pack) {
         let mut edited = instance;
         edited["state"] = answer["state"].take();
-        if let Some(name) = set["name"].as_str() {
-            edited["name"] = json!(name);
+        if let Some(name) = changes.iter().find(|change| change["what"] == "name") {
+            edited["name"] = name["to"].clone();
         }
         let mut done = until_done(
             call,
