@@ -446,5 +446,5 @@
   .mapp .pills [data-do]:not(.now):hover,.mapp .tabs [data-do]:not(.now):hover{color:var(--t1)}
 }
 @media (prefers-reduced-motion:reduce){
-  .mapp :is(.m-card,.m-menu,.m-toast,.m-pop,.m-starts u i,.m-bin-line,.m-import,.m-spin,.m-world em,.m-who,.m-out,.m-zoom,.m-fits>div){animation:none}
+  .mapp :is(.m-card,.m-menu,.m-toast,.m-pop,.m-as,.m-plays span,.m-starts u i,.m-bin-line,.m-import,.m-spin,.m-world em,.m-who,.m-out,.m-zoom,.m-fits>div){animation:none}
 }

@@ -2827,6 +2827,7 @@
   padding: 0;
   border-radius: 0 16px 16px 0;
   cursor: pointer;
+  animation: notice 360ms ease-in;
 }
 .mapp .m-plays {
   position: relative;
@@ -2844,6 +2845,7 @@
   font-weight: 600;
   line-height: 16px;
   color: var(--t3);
+  animation: notice 360ms ease-in;
 }
 .mapp .window:not([data-on~="instance-account"]) :is(.m-as, .m-plays),
 .mapp .m-busy > .m-as {
