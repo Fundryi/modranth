@@ -186,12 +186,12 @@ const content: StrategyHooks = {
         updateRows.flatMap(({ row, item, target }) => {
           const misfits = gap(item, target)
           const versions = misfits && row.querySelector('td>div')
-          return versions ? [{ parent: versions, before: null, ...misfits, runs: target.gameVersion }] : []
+          return versions ? [{ parent: versions, before: null, ...misfits }] : []
         }),
-      render(element, { found, runs }, onUnmount) {
+      render(element, { found }, onUnmount) {
         element.className = `${TAG} good`
-        element.textContent = strings.updateSupports({ version: runs })
-        api.tooltip(element, updateReasonOf(found, runs), onUnmount)
+        element.textContent = strings.updateSupports({ version: found.runs })
+        api.tooltip(element, updateReasonOf(found), onUnmount)
       },
     })
 

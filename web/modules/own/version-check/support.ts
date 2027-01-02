@@ -41,5 +41,5 @@ export function reasonOf(found: Misfit): string {
   return range ? strings.supportsRange({ first: supported[0] ?? '', last: supported.at(-1) ?? '', runs }) : strings.supportsVersions({ versions: listed(supported), runs })
 }
 
-export const updateReasonOf = (found: Misfit, runs: string): string =>
-  found.fits === 'onlyForLoaders' ? strings.onlyForLoadersNow({ loaders: listed(found.loaders), runs }) : strings[`${found.fits}Now` as const]({ version: found.version, runs })
+export const updateReasonOf = (found: Misfit): string =>
+  found.fits === 'onlyForLoaders' ? strings.onlyForLoadersNow({ loaders: listed(found.loaders), runs: found.runs }) : strings[`${found.fits}Now` as const]({ version: found.version, runs: found.runs })
