@@ -1,15 +1,16 @@
 {
   "id": "world-tools",
   "title": "World tools",
-  "description": "Shows seed and size of a world, copies it and imports one from a ZIP file.",
+  "description": "Shows how big a world is, copies its seed, makes a second copy and imports a world from a ZIP file.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
     "0.25.1"
   ],
   "appCommands": [
-    "plugin:worlds|get_instance_worlds",
-    "plugin:instance|instance_get_full_path"
+    "plugin:instance|instance_get_full_path",
+    "plugin:process|process_get_by_instance_id",
+    "plugin:dialog|open"
   ],
   "programJobs": [
     "world-info",
@@ -19,14 +20,77 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": true,
+      "usesIpc": false,
       "usesInternals": true,
       "anchors": [
         {
           "kind": "route",
-          "path": "/instance/:id"
+          "path": "InstanceWorlds"
+        },
+        {
+          "kind": "i18n",
+          "id": "label.singleplayer"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.instance.worlds.tabs-label"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.instance.worlds.tab.worlds"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.instance.worlds.no-servers-heading"
+        },
+        {
+          "kind": "component",
+          "name": "TooltipDirective"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:worlds|get_instance_worlds",
+          "chunk": "commands"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_full_path",
+          "chunk": "queries"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id",
+          "chunk": "queries"
+        },
+        {
+          "kind": "text",
+          "value": "card-surface clickable-card grid",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "text-lg text-contrast font-semibold truncate",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "flex items-center gap-1.5 text-base text-secondary",
+          "chunk": "WorldItem"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region",
+          "chunk": "TeleportOverflowMenu"
         }
-      ]
+      ],
+      "stylesheet": "world-tools.css"
     }
   ]
 }

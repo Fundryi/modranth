@@ -1,8 +1,8 @@
 {
   "short": "World tools",
-  "what": "Shows how big a world is, copies its seed, makes a second copy of it, and imports a world you downloaded as a ZIP file.",
-  "where": "In the tab with the worlds of an instance",
+  "what": "Shows how big each world is. The menu of a world copies its seed or makes a second copy of it, for example to try something out. A world you downloaded as a ZIP file comes in with one click. No world you have is changed.",
+  "where": "On the page of an instance, under Quickplay",
   "network": null,
   "login": false,
-  "words": "seed size duplicate import zip map download"
+  "words": "world size seed duplicate copy import zip map download save space"
 }

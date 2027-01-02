@@ -1,0 +1,22 @@
+.modranth-world-tools-line{display:flex;flex:none;align-items:center;gap:.5rem;white-space:nowrap}
+.modranth-world-tools-line.bad{color:var(--color-red)}
+.modranth-world-tools-line>span:first-child{flex:none;width:.25rem;height:.25rem;border-radius:9999px;background:currentColor;opacity:.6}
+@container (max-width:25rem){.modranth-world-tools-line+.modranth-backups-line>.long{display:none}.modranth-world-tools-line+.modranth-backups-line>.short{display:block}}
+@container (max-width:17rem){.modranth-world-tools-line:not(.now):has(+.modranth-backups-line),.modranth-world-tools-line.now+.modranth-backups-line{display:none}}
+.modranth-world-tools-menu{display:contents}
+.modranth-world-tools-import{flex:none;margin-left:auto}
+.modranth-world-tools-import.alone{margin-left:0}
+.modranth-world-tools-import>.modranth-button{height:2.5rem;border-radius:.875rem;background:transparent;box-shadow:0 0 0 1px var(--surface-5)}
+.modranth-world-tools-import>.modranth-button:focus-visible{box-shadow:0 0 0 1px var(--surface-5),0 0 0 4px var(--color-brand-shadow)}
+.modranth-world-tools-import>.modranth-button[aria-disabled=true]{opacity:.5;cursor:not-allowed;filter:none}
+.modranth-world-tools-import svg{color:var(--color-base)}
+.modranth-world-tools-body{display:flex;flex-direction:column;gap:1rem;min-height:7rem;padding:1.25rem 1.5rem;line-height:1.5}
+.modranth-world-tools-body p{margin:0;overflow-wrap:anywhere}
+.modranth-world-tools-about{display:flex;align-items:center;gap:.75rem}
+.modranth-world-tools-about .modranth-entry-icon,.modranth-world-tools-list .modranth-entry-icon{width:2.25rem;height:2.25rem;border-radius:.625rem}
+.modranth-world-tools-about>div{min-width:0}
+.modranth-world-tools-small{font-size:.875rem;color:var(--color-secondary)}
+.modranth-world-tools-list{margin:0 -1.5rem -1.25rem;padding:0;border-top:1px solid var(--surface-5);list-style:none}
+.modranth-world-tools-list>.modranth-entry{min-height:4rem;line-height:1.4}
+.modranth-world-tools-note{display:flex;align-items:center;min-height:2.25rem;line-height:1.5;overflow-wrap:anywhere}
+.modranth-world-tools-note.bad{color:var(--color-red)}

@@ -125,6 +125,7 @@ import neededModsCss from '../../modules/own/needed-mods/needed-mods.css'
 import worldToolsCode from '../../modules/own/world-tools/index.ts'
 import worldToolsManifest from '../../modules/own/world-tools/manifest.json'
 import worldToolsAbout from '../../modules/own/world-tools/about.json'
+import worldToolsCss from '../../modules/own/world-tools/world-tools.css'
 import themesCode from '../../modules/extras/themes/index.ts'
 import themesManifest from '../../modules/extras/themes/manifest.json'
 import themesAbout from '../../modules/extras/themes/about.json'
@@ -290,7 +291,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: { 'second-copy.css': secondCopyCss } },
   { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },
   { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: { 'needed-mods.css': neededModsCss } },
-  { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: {} },
+  { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: { 'world-tools.css': worldToolsCss } },
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: { 'crash-reason.css': crashReasonCss } },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: { 'world-backups.css': worldBackupsCss } },
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
