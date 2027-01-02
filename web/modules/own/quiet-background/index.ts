@@ -62,7 +62,7 @@ const content: StrategyHooks = {
     let forgetLater = () => {}
     api.afterCommand(ROUND, () => {
       const now = performance.now()
-      if (now < countsFrom) return
+      if (now < countsFrom || report.isShared === false || report.answer === 'links') return
       if (now - (rounds.at(-1) ?? now) > BUSY.pauseMs) rounds = []
       rounds = [...rounds.filter((at) => now - at < BUSY.withinMs), now]
       if (rounds.length >= BUSY.rounds && !report.isBusy) {
