@@ -274,7 +274,7 @@ Windows does not rename the folder of an instance while the app watches it, but 
 - **A crash in between** leaves the instance in the app and its files in the bin. The next start of the app sees both and moves them back. In the same session it never does, because the app may still be deleting.
 - **Put back** makes a new instance through the app, moves the files in only when that has worked, and sets memory, Java, arguments, groups, icon, pack, shared options, account and notes again. The list of servers is shared again only when the instance has no server of its own, because the app would give it to all others. A pack from a file comes back without its link, because the app no longer knows which mods are the pack's. It overwrites nothing: the same content is skipped, everything else gets a free name. What the app has no command for starts new: playtime, dates and frozen marks.
 - **Shared options** are links the app deletes together with what they lead to. So four files are also kept as plain copies.
-- **An entry has a lock** while something is done with it. Only what is older than 30 days and no longer known to the app is emptied, and only when two starts of the app at least a day apart find it too old, so a wrong clock deletes nothing. Uninstalling Modranth leaves the bin where it is.
+- **An entry has a lock** while something is done with it. Only what is older than 14 days and no longer known to the app is emptied, and only when two starts of the app at least a day apart find it too old, so a wrong clock deletes nothing. Uninstalling Modranth leaves the bin where it is.
 
 ### Accounts of Minecraft
 

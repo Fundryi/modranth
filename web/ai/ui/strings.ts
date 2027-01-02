@@ -82,7 +82,7 @@ export const strings = defineTexts('ai', {
   exactly: 'What it is about',
   deleteInstance: 'An AI wants to delete the instance "{name}".',
   deleteInstanceText: 'Its worlds, backups, mods and settings are deleted from this computer. This cannot be undone.',
-  deleteInstanceToBin: 'It goes to the recycle bin with its worlds, backups, mods and settings. You can put it back for 30 days.',
+  deleteInstanceToBin: 'It goes to the recycle bin with its worlds, backups, mods and settings. You can put it back for 14 days.',
   deleteWorld: 'World: {name}',
   deleteNoWorlds: 'It has no worlds.',
   signInMinecraft: 'An AI wants to sign you in to Minecraft.',

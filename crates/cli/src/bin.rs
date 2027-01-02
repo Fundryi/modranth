@@ -31,7 +31,7 @@ const SHARED: [&str; 4] = [
     "command_history.txt",
 ];
 const SHARED_LIMIT: u64 = 64 * 1024 * 1024;
-const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const KEPT_FOR: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const STILL_KEPT: Duration = Duration::from_secs(24 * 60 * 60);
 const TRIES: u32 = 10;
 const TRY_AGAIN: Duration = Duration::from_millis(100);
@@ -636,7 +636,7 @@ mod tests {
     #[test]
     fn only_what_is_old_and_not_in_use_goes() {
         let app = App::new();
-        for (name, days) in [("young", 29), ("old", 31), ("busy", 31), ("going", 31)] {
+        for (name, days) in [("young", 13), ("old", 15), ("busy", 15), ("going", 15)] {
             app.instance(name);
             app.keep(name, name);
             app.age(name, days);

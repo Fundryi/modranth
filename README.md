@@ -110,7 +110,7 @@ And a lot more. Click a picture for the details, or read about [all 53 features]
 
 - **World backups**: make, list and bring back
 - **World tools**: size, seed, a second copy, import a ZIP
-- **Recycle bin**: a deleted instance comes back for 30 days
+- **Recycle bin**: a deleted instance comes back for 14 days
 - **Second copy**: the same pack for a second account
 - **Instance account**: every instance can play with its own account
 - **Newer Minecraft**: see which mods are ready and get a copy on that version

@@ -751,7 +751,7 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
         return Ok(Answer {
             say: if answer["inBin"] == true {
                 format!(
-                    "{name} is in the recycle bin. The user can put it back for 30 days, below the library of the app."
+                    "{name} is in the recycle bin. The user can put it back for 14 days, below the library of the app."
                 )
             } else {
                 format!("{name} is deleted.")
@@ -763,7 +763,7 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
     let to_bin = answer["toBin"] == true;
     let (way, after) = if to_bin {
         (
-            "go to the recycle bin for 30 days",
+            "go to the recycle bin for 14 days",
             "only the user can put it back, in the app",
         )
     } else {

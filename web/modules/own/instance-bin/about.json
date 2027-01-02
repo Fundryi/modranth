@@ -1,6 +1,6 @@
 {
   "short": "Recycle bin",
-  "what": "An instance you delete goes to a recycle bin for 30 days, with its worlds, mods and settings. One click brings it back.",
+  "what": "An instance you delete goes to a recycle bin for 14 days, with its worlds, mods and settings. One click brings it back.",
   "where": "In the window that asks before an instance is deleted, and below your library while something is in the recycle bin",
   "network": null,
   "login": false,

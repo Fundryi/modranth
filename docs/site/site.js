@@ -55,7 +55,7 @@
     'several-at-once': ['Tick several projects and install them with one click.', 'The ticks are gone.'],
     'needed-mods': ['Turn off a mod that others need, and it asks first.', 'Mods go off without a question again.'],
     'world-tools': ['How big each world is, a second copy of one, and worlds from a ZIP file.', 'The sizes and the entries in the menu are gone.'],
-    'instance-bin': ['A deleted instance stays in the recycle bin for 30 days, with its worlds.', 'Without the recycle bin, a deleted instance is gone.'],
+    'instance-bin': ['A deleted instance stays in the recycle bin for 14 days, with its worlds.', 'Without the recycle bin, a deleted instance is gone.'],
     'second-copy': ['The same pack a second time, for another account.', 'The entry in the menu is gone.'],
     'instance-account': ['Each instance can play with its own account. The arrow picks one just for this start.', 'The arrow and the name are gone.'],
     'offline-accounts': ['A name to play with, without signing in.', 'The entry in the list is gone.'],

@@ -8,7 +8,7 @@ export const strings = defineTexts('instance-bin', {
   linked: 'Its folder is a link to another place. Only the link is deleted, the files stay there.',
   linkedSome: 'The folder of {names} is a link to another place. Only the link is deleted, the files stay there.',
   canUndo: 'You can undo this',
-  goesThere: '{count, plural, one {The instance goes to the recycle bin with everything in it. You can put it back for 30 days.} other {The {count} instances go to the recycle bin with everything in them. You can put them back for 30 days.}}',
+  goesThere: '{count, plural, one {The instance goes to the recycle bin with everything in it. You can put it back for 14 days.} other {The {count} instances go to the recycle bin with everything in them. You can put them back for 14 days.}}',
   deleted: '{count, plural, one {{name} is in the recycle bin} other {# instances are in the recycle bin}}',
   until: 'You can put {count, plural, one {it} other {them}} back until {date}.',
   untilSized: 'You can put {count, plural, one {it} other {them}} back until {date}. {count, plural, one {It takes} other {They take}} up {size} until then.',
@@ -65,7 +65,7 @@ const otherYear = perLocale((locale) => new Intl.DateTimeFormat(locale, { day: '
 
 export const sizeOf = (bytes: number): string => (bytes >= 999.5e6 ? gigabytes().format(bytes / 1e9) : megabytes().format(Math.max(1, bytes / 1e6)))
 
-const KEPT_MS = 30 * 24 * 60 * 60 * 1000
+const KEPT_MS = 14 * 24 * 60 * 60 * 1000
 
 export function lastDayOf(at: number): string {
   const end = at + KEPT_MS

@@ -85,7 +85,7 @@ createApp.more = (core) => {
 
   const until = () => {
     const end = new Date(Date.now() + 30 * 864e5)
-    return day(-30, { day: 'numeric', month: 'long', ...(end.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+    return day(-14, { day: 'numeric', month: 'long', ...(end.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
   }
   const isOn = (name) => (content.find((c) => c.name === name).on ? !asleep.has(name) : awake.has(name))
   const needing = (name) => (needs[name] ?? []).filter(isOn)
@@ -234,7 +234,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     delete: () => {
       const { name, version } = named[st.sel]
       const keeps = on('instance-bin') && st.keeps
-      return ['500 m-danger', `${cap('Delete instance')}<div class="m-del"><div class="m-cover ${keeps ? '' : 'bad'}">${icon(keeps ? 'undo' : 'wrong', 24)}<div><b>${keeps ? 'You can undo this' : 'This action cannot be undone'}</b><p>${keeps ? 'The instance goes to the recycle bin with everything in it. You can put it back for 30 days.' : 'All data for your instance will be permanently deleted, including your worlds, configs, and all installed content.'}</p></div></div><div><b>Instance</b><div class="m-which">${image(`i-${st.sel}.webp`)}<div><b>${name}</b><small>${version}</small></div></div></div>${on('instance-bin') ? `<div class="m-keeps" data-do="keeps">${tick(st.keeps)}<div><b>Keep it in the recycle bin</b><small>${holds[st.sel].join(', ')} in all</small></div></div>` : ''}</div>${foot('', `<span class="ghost m-ghost" data-do="shut">${icon('x')}Cancel</span>` + button(`${icon('trash')}Delete instance`, 'bin-go', 'm-danger-key'))}`]
+      return ['500 m-danger', `${cap('Delete instance')}<div class="m-del"><div class="m-cover ${keeps ? '' : 'bad'}">${icon(keeps ? 'undo' : 'wrong', 24)}<div><b>${keeps ? 'You can undo this' : 'This action cannot be undone'}</b><p>${keeps ? 'The instance goes to the recycle bin with everything in it. You can put it back for 14 days.' : 'All data for your instance will be permanently deleted, including your worlds, configs, and all installed content.'}</p></div></div><div><b>Instance</b><div class="m-which">${image(`i-${st.sel}.webp`)}<div><b>${name}</b><small>${version}</small></div></div></div>${on('instance-bin') ? `<div class="m-keeps" data-do="keeps">${tick(st.keeps)}<div><b>Keep it in the recycle bin</b><small>${holds[st.sel].join(', ')} in all</small></div></div>` : ''}</div>${foot('', `<span class="ghost m-ghost" data-do="shut">${icon('x')}Cancel</span>` + button(`${icon('trash')}Delete instance`, 'bin-go', 'm-danger-key'))}`]
     },
     bin: () => {
       const all = st.asks === 'all'
