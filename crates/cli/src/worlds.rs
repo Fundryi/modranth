@@ -23,8 +23,8 @@ const DATA_TAG: &[u8] = b"\x0a\x00\x04Data";
 const NAME_TAG: &[u8] = b"\x08\x00\x09LevelName";
 const LEVEL_LIMIT: u64 = 64 * 1024 * 1024;
 const PIECE: usize = 256 * 1024;
-const RESERVE: u64 = 512 * 1024 * 1024;
-const PER_FILE: u64 = 4096;
+pub const RESERVE: u64 = 512 * 1024 * 1024;
+pub const PER_FILE: u64 = 4096;
 const TRIES: usize = 10;
 const TRY_AGAIN: Duration = Duration::from_millis(500);
 const NOT_ON_WINDOWS: &str = "<>\"|?*";
@@ -65,6 +65,7 @@ pub enum Trouble {
     Unsafe(String),
     NoSpace { needs: u64, free: u64 },
     System(String),
+    Word(&'static str),
 }
 
 impl Trouble {
@@ -79,6 +80,7 @@ impl Trouble {
                 json!({"trouble": "no-space", "needs": needs, "free": free})
             }
             Self::System(why) => json!({"trouble": "system", "about": why}),
+            Self::Word(word) => json!({"trouble": word}),
         }
     }
 }
@@ -628,7 +630,7 @@ fn remove_folder(folder: &Path) {
     }
 }
 
-fn ensure_space(bytes: u64, free: u64) -> Result<(), Trouble> {
+pub fn ensure_space(bytes: u64, free: u64) -> Result<(), Trouble> {
     let needs = bytes.saturating_add(RESERVE);
     if free < needs {
         return Err(Trouble::NoSpace { needs, free });
@@ -661,7 +663,7 @@ fn is_far_away(_about: &Metadata) -> bool {
 }
 
 #[cfg(windows)]
-fn free_space(folder: &Path) -> io::Result<u64> {
+pub fn free_space(folder: &Path) -> io::Result<u64> {
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let folder = folder.canonicalize().unwrap_or_else(|_| folder.to_owned());
     let folder = crate::platform::wide(folder.join(""));
@@ -682,7 +684,7 @@ fn free_space(folder: &Path) -> io::Result<u64> {
 
 #[cfg(unix)]
 #[allow(clippy::unnecessary_cast)]
-fn free_space(folder: &Path) -> io::Result<u64> {
+pub fn free_space(folder: &Path) -> io::Result<u64> {
     use std::os::unix::ffi::OsStrExt;
     let folder = std::ffi::CString::new(folder.as_os_str().as_bytes())?;
     unsafe {
