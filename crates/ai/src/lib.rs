@@ -19,9 +19,6 @@ pub trait Host: Send + Sync {
     fn version(&self) -> &'static str;
     fn look(&self) -> Look;
     fn open_app(&self) -> Result<(), String>;
-    fn needs_repair(&self) -> bool {
-        false
-    }
 }
 
 pub struct Look {
@@ -29,6 +26,7 @@ pub struct Look {
     pub app: Option<String>,
     pub app_runs: bool,
     pub turned_off: bool,
+    pub needs_repair: bool,
     pub detail: String,
 }
 

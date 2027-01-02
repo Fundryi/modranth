@@ -72,14 +72,13 @@ pub fn manage_collections(call: &Call) -> Result<Answer, Trouble> {
         of = pick(call, "collection", &all)?;
     }
     if what == "show" {
-        let mut data = call.ask("collection", json!({"id": of["id"]}))?;
-        let projects = list(&mut data, "projects");
+        let data = call.ask("collection", json!({"id": of["id"]}))?;
+        let projects = data["projects"].as_array().map_or(0, Vec::len);
         let say = format!(
             "{} with {}.",
             quoted(text(&data, "name")),
-            count(projects.len(), "project")
+            count(projects, "project")
         );
-        data["projects"] = json!(projects);
         return Ok(Answer { say, data });
     }
     let mut with = json!({
@@ -111,29 +110,27 @@ pub fn manage_collections(call: &Call) -> Result<Answer, Trouble> {
 
 fn follow(call: &Call, on: bool) -> Result<Answer, Trouble> {
     let with = json!({"projects": call.inputs["projects"], "on": on});
-    let Some(mut data) = call.ask_in_time("follow", with)? else {
+    let Some(data) = call.ask_in_time("follow", with)? else {
         return Ok(not_done_yet("manage_collections"));
     };
-    let [done, already, failed] = ["done", "already", "failed"].map(|key| list(&mut data, key));
-    let mut say = match (done.len(), on) {
+    let [done, already, failed] =
+        ["done", "already", "failed"].map(|key| data[key].as_array().map_or(0, Vec::len));
+    let mut say = match (done, on) {
         (0, _) => "Nothing was changed.".to_owned(),
         (new, true) => format!("The user now follows {} more.", count(new, "project")),
         (old, false) => format!("The user no longer follows {}.", count(old, "project")),
     };
-    if !already.is_empty() {
-        let already = count(already.len(), "project");
+    if already > 0 {
+        let already = count(already, "project");
         say.push_str(&if on {
             format!(" He followed {already} already.")
         } else {
             format!(" He did not follow {already} anyway.")
         });
     }
-    if !failed.is_empty() {
-        say.push_str(&format!(" {} failed.", failed.len()));
+    if failed > 0 {
+        say.push_str(&format!(" {failed} failed."));
     }
-    data["done"] = json!(done);
-    data["already"] = json!(already);
-    data["failed"] = json!(failed);
     Ok(Answer { say, data })
 }
 

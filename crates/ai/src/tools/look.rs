@@ -22,7 +22,7 @@ pub fn status(call: &Call) -> Result<Answer, Trouble> {
     let no_door =
         |trouble: &Trouble| ["APP_CLOSED", "DOOR_FAILED"].contains(&trouble.code.as_str());
     let is_closed = !look.app_runs && hello.as_ref().is_err_and(no_door);
-    let needs_repair = call.host.needs_repair();
+    let needs_repair = look.needs_repair;
     let starts = call.flag("open_app") && is_closed && look.app.is_some() && !needs_repair;
     if starts {
         call.host.open_app().map_err(|why| {
@@ -294,14 +294,9 @@ fn check(call: &Call, instance: &Value) -> Result<Answer, Trouble> {
     let [missing, conflicts, wrong, leftover] = ["missing", "conflicts", "wrong", "leftover"]
         .map(|key| data[key].as_array().map_or(0, Vec::len));
     let mut cut = String::new();
-    for (key, all) in [
-        ("missing", missing),
-        ("conflicts", conflicts),
-        ("wrong", wrong),
-        ("leftover", leftover),
-    ] {
+    for key in ["missing", "conflicts", "wrong", "leftover"] {
         if let Some(shown) = data[key].as_array_mut()
-            && all > ENTRIES
+            && shown.len() > ENTRIES
         {
             shown.truncate(ENTRIES);
             cut.push_str(&format!(
@@ -802,6 +797,7 @@ mod tests {
             app: None,
             app_runs: false,
             turned_off: false,
+            needs_repair: false,
             detail: "/opt/someone/App.AppImage is not the Modrinth App.".to_owned(),
         };
         let said = advice(&look, &closed, false, false);

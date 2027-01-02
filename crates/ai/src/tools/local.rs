@@ -154,7 +154,7 @@ pub fn change(call: &Call, mut with: Value) -> Result<Option<Value>, Trouble> {
     let mut folders = Vec::new();
     for one in &wanted {
         let known = folders.len();
-        let copy = keep(call, Path::new(text(one, "path")), &mut folders).unwrap_or_else(|_| {
+        let copy = keep(call, Path::new(text(one, "path")), &mut folders).unwrap_or_else(|| {
             forget(&folders.split_off(known));
             String::new()
         });
@@ -188,26 +188,22 @@ fn kept(call: &Call) -> PathBuf {
         .join(hook_core::AI_KEPT_FOLDER)
 }
 
-fn keep(call: &Call, file: &Path, folders: &mut Vec<PathBuf>) -> Result<String, String> {
-    let say = |error: io::Error| error.kind().to_string();
+fn keep(call: &Call, file: &Path, folders: &mut Vec<PathBuf>) -> Option<String> {
     let size = fs::symlink_metadata(file)
         .ok()
-        .filter(fs::Metadata::is_file)
-        .ok_or("it is not a normal file")?
+        .filter(fs::Metadata::is_file)?
         .len();
-    let name = file.file_name().ok_or("it has no name")?;
+    let name = file.file_name()?;
     let folder = kept(call).join(hook_core::new_secret());
-    fs::create_dir_all(&folder).map_err(say)?;
+    fs::create_dir_all(&folder).ok()?;
     folders.push(folder.clone());
     let copy = folder.join(name);
-    let mut copied = File::create_new(&copy).map_err(say)?;
-    io::copy(&mut File::open(file).map_err(say)?, &mut copied).map_err(say)?;
-    if copied.metadata().map_err(say)?.len() != size {
-        return Err("the copy is not complete".to_owned());
+    let mut copied = File::create_new(&copy).ok()?;
+    io::copy(&mut File::open(file).ok()?, &mut copied).ok()?;
+    if copied.metadata().ok()?.len() != size {
+        return None;
     }
-    copy.into_os_string()
-        .into_string()
-        .map_err(|_| "its path has unreadable letters".to_owned())
+    copy.into_os_string().into_string().ok()
 }
 
 fn forget(folders: &[PathBuf]) {

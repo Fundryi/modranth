@@ -53,11 +53,11 @@ pub fn config_files(call: &Call) -> Result<Answer, Trouble> {
             "file is missing: {missing}. Nothing was done."
         )));
     };
-    let instance = call.instance()?;
-    let with = json!({"id": instance["id"], "file": file});
     if let Some(zip) = zip {
         return unzip::unzip(call, zip, file);
     }
+    let instance = call.instance()?;
+    let with = json!({"id": instance["id"], "file": file});
     if folder {
         let with = json!({"id": instance["id"], "folder": file});
         let made = call.ask_with_consent("makeFolder", with)?;

@@ -660,13 +660,13 @@ pub fn launch_and_watch(call: &Call) -> Result<Answer, Trouble> {
                 return ended(call, &instance, &way, reached, why.as_deref());
             }
             _ if way.inside().is_some() && way.watched() >= SIGN_HOLDS => {
-                return settled(call, &instance, &way);
+                return Ok(settled(call, &instance, &way));
             }
             _ if goal == Goal::Menu
                 && way.inside().is_none()
                 && menu.is_some_and(|menu| menu >= SIGN_HOLDS) =>
             {
-                return settled(call, &instance, &way);
+                return Ok(settled(call, &instance, &way));
             }
             "running" if way.inside().is_none() && last_news.elapsed() >= QUIET => {
                 let (state, say) = if way.been().is_some() {
@@ -800,7 +800,7 @@ fn stuck_in_error_window(call: &Call, instance: &Value) -> Result<Option<Answer>
     }))
 }
 
-fn settled(call: &Call, instance: &Value, way: &Way) -> Result<Answer, Trouble> {
+fn settled(call: &Call, instance: &Value, way: &Way) -> Answer {
     let search = search_of(call, instance);
     let place = place::last(instance);
     let reached = way.inside().unwrap_or(Goal::Menu);
@@ -853,7 +853,7 @@ fn settled(call: &Call, instance: &Value, way: &Way) -> Result<Answer, Trouble> 
     } else if matches!(tested, Tested::Yes | Tested::Unsure) {
         place::forget(instance);
     }
-    Ok(Answer { say, data })
+    Answer { say, data }
 }
 
 fn what_now(

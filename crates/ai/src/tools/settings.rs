@@ -37,16 +37,15 @@ pub fn manage_settings(call: &Call) -> Result<Answer, Trouble> {
             "Name the setting too, by its id from the list.".to_owned()
         ));
     };
-    let mut value = json!(value);
-    if setting == PICTURE && !WORDS.iter().any(|word| value == *word) {
-        value = json!(local::picture(text(&json!({"path": value}), "path"))?);
-    }
     let is_java = setting
         .strip_prefix("java_")
         .is_some_and(|major| major.bytes().all(|one| one.is_ascii_digit()));
-    if is_java && !WORDS.iter().any(|word| value == *word) {
-        value = local::java(call, text(&json!({"path": value}), "path"))?;
-    }
+    let value = match setting {
+        _ if WORDS.contains(&value) => json!(value),
+        PICTURE => json!(local::picture(value)?),
+        _ if is_java => local::java(call, value)?,
+        _ => json!(value),
+    };
     let with = json!({"id": of["id"], "setting": setting, "value": value});
     let mut answer = call.change("setting", with, |applied| {
         let be = if applied { "is" } else { "would be" };

@@ -13,7 +13,6 @@ const PAUSE: Duration = Duration::from_millis(250);
 const STARTS_BEFORE_THE_APP_SAYS_SO: u64 = 2;
 const STARTS_LATER_WITH_A_WRAPPER: u64 = 30;
 
-#[derive(Debug, PartialEq)]
 pub enum Closed {
     Yes,
     StillOpen,

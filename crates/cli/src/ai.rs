@@ -20,7 +20,6 @@ const TRIED_BEFORE: &str =
 struct Computer {
     options: Options,
     tried_to_open: AtomicBool,
-    needs_repair: AtomicBool,
 }
 
 pub fn run_command() -> Option<ExitCode> {
@@ -67,7 +66,6 @@ impl Computer {
                 preset: None,
             },
             tried_to_open: AtomicBool::new(false),
-            needs_repair: AtomicBool::new(false),
         })
     }
 }
@@ -102,8 +100,6 @@ impl Host for Computer {
         if state.app_running {
             self.tried_to_open.store(false, Ordering::Relaxed);
         }
-        self.needs_repair
-            .store(state.cannot_load, Ordering::Relaxed);
         let app = match state.apps.as_slice() {
             [app] => Some(commands::or_unknown(app.version.as_deref()).to_owned()),
             _ => None,
@@ -113,12 +109,9 @@ impl Host for Computer {
             app,
             app_runs: state.app_running,
             turned_off: state.turned_off,
+            needs_repair: state.cannot_load,
             detail: without_paths(state.detail, NO_USABLE_APP),
         }
-    }
-
-    fn needs_repair(&self) -> bool {
-        self.needs_repair.load(Ordering::Relaxed)
     }
 
     fn open_app(&self) -> Result<(), String> {

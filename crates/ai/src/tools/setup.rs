@@ -433,16 +433,6 @@ fn edit(call: &Call, set: Value) -> Result<Answer, Trouble> {
         return Ok(answer);
     }
     let mut changes = list(&mut answer, "changes");
-    for args in changes
-        .iter_mut()
-        .filter(|change| change["what"] == "javaArgs")
-    {
-        for side in ["from", "to"] {
-            if args[side] == "" {
-                args[side] = json!("none");
-            }
-        }
-    }
     for change in &mut changes {
         if change["what"] == "environment" {
             for side in ["from", "to"] {
@@ -730,7 +720,6 @@ fn export(call: &Call, path: &str) -> Result<Answer, Trouble> {
         data: json!({
             "applied": applied,
             "path": file,
-            "megabytes": answer["megabytes"],
             "files": files.iter().take(ENTRIES).collect::<Vec<_>>(),
             "more_files": files.len().checked_sub(ENTRIES + 1).map(|more| more + 1),
             "left_out": left_out,
@@ -773,7 +762,6 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
         data: json!({
             "deleted": false,
             "last_played": answer["lastPlayed"],
-            "megabytes": answer["megabytes"],
             "worlds": answer["worlds"],
             "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true.",
         }),

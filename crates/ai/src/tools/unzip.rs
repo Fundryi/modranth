@@ -124,17 +124,11 @@ pub fn unzip(call: &Call, wanted: &str, to: &str) -> Result<Answer, Trouble> {
         quoted(to)
     };
     Ok(Answer {
-        say: if applied {
-            format!(
-                "{files} from {} are unpacked into {target}.",
-                quoted(wanted)
-            )
-        } else {
-            format!(
-                "{files} from {} would be unpacked into {target}.",
-                quoted(wanted)
-            )
-        },
+        say: format!(
+            "{files} from {} {} unpacked into {target}.",
+            quoted(wanted),
+            if applied { "are" } else { "would be" }
+        ),
         data: json!({
             "applied": applied,
             "megabytes": megabytes,
