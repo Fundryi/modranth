@@ -1,4 +1,5 @@
 import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
+import { copyText } from '../../../loader/src/backup.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { jumpByLetter } from '../../shared/menu.ts'
@@ -118,10 +119,7 @@ const content: StrategyHooks = {
       lines.refresh()
     }
     const copySeed = ({ path }: World, seed: string) =>
-      navigator.clipboard.writeText(seed).then(
-        () => tell(path, strings.seedCopied, false),
-        () => tell(path, strings.seedNotCopied, true),
-      )
+      copyText(window, seed).then((isCopied) => tell(path, isCopied ? strings.seedCopied : strings.seedNotCopied, !isCopied))
 
     const ended = (one: Task, state: Task['state'], text: string) => {
       one.state = state
