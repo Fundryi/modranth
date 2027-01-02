@@ -292,7 +292,7 @@ export function renderPalette(root: HTMLElement, { app, loadTags, blur, close, o
       selected = first && !isEarly ? first.key : null
     }
     recentHead.hidden = !recents.length
-    const line = link ? trouble : idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !hits.length && !here.length ? strings.noResults : ''
+    const line = link ? trouble : idle ? (recents.length ? '' : strings.hint) : failed ? strings.failed : settled && text().length >= MIN_LENGTH && !areCreatorsPending && !hits.length && !here.length && !creators.length ? strings.noResults : ''
     if (status.textContent !== line) status.textContent = line
     input.setAttribute('aria-expanded', String(rows.length > 0))
     list.replaceChildren(
