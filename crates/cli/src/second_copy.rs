@@ -14,12 +14,12 @@ const MARK: &str = ".modranth-copying";
 const PART: &str = ".modranth-part";
 const SHARED_BY_THE_APP: &str = "synced-options";
 const REST: &str = "rest";
-const PARTS: [(&str, &str); 5] = [
+const CRASH_REPORTS: &str = "crash-reports";
+const PARTS: [(&str, &str); 4] = [
     ("saves", "worlds"),
     ("screenshots", "screenshots"),
     ("backups", "backups"),
     ("logs", "logs"),
-    ("crash-reports", "logs"),
 ];
 
 #[derive(Default)]
@@ -136,7 +136,7 @@ fn find(root: &Path, is_wanted: impl Fn(&Path) -> bool, progress: &Progress) -> 
             let shown = name.to_string_lossy();
             let path = folder.join(&name);
             let is_ours = shown.starts_with(".modranth-") || shown.ends_with(".modranth-old");
-            if is_ours || !is_wanted(&path) {
+            if is_ours || path == Path::new(CRASH_REPORTS) || !is_wanted(&path) {
                 continue;
             }
             let about = fs::symlink_metadata(root.join(&path))?;
@@ -233,6 +233,7 @@ mod tests {
         for (path, text) in all {
             write(&from, path, text);
         }
+        write(&from, "crash-reports/old.txt", "crash");
         write(&shared, "command_history.txt", "shared");
         fs::create_dir_all(to.join("mods")).unwrap();
         fs::create_dir_all(&other).unwrap();
@@ -263,7 +264,7 @@ mod tests {
             assert_eq!(read(&from, path).as_deref(), Some(text), "{path}");
         }
         assert_eq!(read(&shared, "command_history.txt").unwrap(), "shared");
-        assert!(!to.join(MARK).exists());
+        assert!(!to.join(MARK).exists() && !to.join(CRASH_REPORTS).exists());
 
         assert_eq!(copy(&to, &question(&[]), &progress)["trouble"], "not-new");
         assert_eq!(copy(&from, &question(&[]), &progress)["trouble"], "not-new");

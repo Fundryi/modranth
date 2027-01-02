@@ -177,7 +177,7 @@ export function createCopies(api: ReadyApi, changed: (isOver: boolean) => void) 
       goOn()
 
       const { game_version: gameVersion, loader, loader_version: loaderVersion, icon_path: iconPath, icon_config: iconConfig, shared_instance: shared, link } = original
-      const job = await api.appCommand<InstallJob>(CREATE, { request: { name: firstName(own.name), gameVersion, loader, loaderVersion, iconPath, iconConfig, link: shared ? null : link } })
+      const job = await api.appCommand<InstallJob>(CREATE, { request: { name: firstName(own.name), gameVersion, loader, loaderVersion, iconPath, iconConfig, link: shared || link?.type === 'imported_modpack' ? null : link } })
       const id = job.instance_id ?? job.target?.instance_id
       if (!id || id === source.id) throw new Error('the app did not say which instance it made')
       saved = { id, job: job.job_id, name: own.name, working }

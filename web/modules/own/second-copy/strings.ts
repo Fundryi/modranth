@@ -23,7 +23,7 @@ export const strings = defineTexts('second-copy', {
   make: 'Make the copy',
   noUpdates: 'Later updates of the original do not come to the copy.',
   leavesOwner: 'The copy no longer follows the shared instance.',
-  ownMods: 'In the copy, the mods of this modpack show as your own.',
+  ownMods: 'In the copy, the mods of this modpack are your own. You update them one by one.',
   links: 'Links to other places are not copied: {names}',
   more: '{count} more',
   making: 'Making the copy',
