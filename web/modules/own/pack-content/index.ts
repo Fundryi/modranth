@@ -135,6 +135,7 @@ const content: StrategyHooks = {
       ])
     }
 
+    if (page?.open) arrive()
     const list = api.island({
       id: LIST,
       key: () => `${picked()?.version} ${visit ? [...visits.values()].indexOf(visit) : ''}`,
@@ -223,7 +224,6 @@ const content: StrategyHooks = {
       page = visit = null
       pack.forget()
     })
-    if (page?.open) arrive()
     tab.sync()
     showUpdates(api, names, failed)
   },
