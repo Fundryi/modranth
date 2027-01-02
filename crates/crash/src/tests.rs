@@ -410,6 +410,8 @@ fn a_stack_trace_leads_to_the_mod_whose_code_ran() {
         blamed(&explained(vec![launcher(cut_off, "exit code: 1")])),
         [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
     );
+    let foreign = "[20:03:00] [Render thread] [lanterntweaks/ERROR]: Could not load the lamp texture, using the default\njava.io.FileNotFoundException: lamp.png\n\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)\nException: java.lang.StackOverflowError thrown from the UncaughtExceptionHandler in thread \"Render thread\"";
+    assert!(blamed(&explained(vec![launcher(foreign, "exit code: 1")])).is_empty());
     assert!(report("java.lang.ArithmeticException: / by zero\n\tat net.minecraft.class_757.method_3188(class_757.java:1)").causes.is_empty());
 }
 

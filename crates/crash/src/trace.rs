@@ -410,10 +410,12 @@ fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>
                 .lines()
                 .skip(1)
                 .all(|line| line.trim().is_empty() || line.starts_with(EXITED));
+            let belongs = || text.body[last.at..].trim_start().starts_with("Caused by: ");
+            if last.frames.is_empty() && !(is_the_end && belongs()) {
+                return None;
+            }
             let ending = if is_the_end {
                 Ending::LastWords
-            } else if last.frames.is_empty() {
-                return None;
             } else {
                 Ending::Unknown
             };
