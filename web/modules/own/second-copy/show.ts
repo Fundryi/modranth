@@ -15,6 +15,7 @@ import { nextName, PARTS, type Copies, type Instance, type Now, type Part, type 
 const ACCOUNT_FEATURE = { id: 'instance-account', title: 'Account per instance' }
 const LONGEST_NAME = 80
 const MOST_LINKS = 3
+const ACCOUNTS_MS = 4000
 
 const accountsAreKept = (api: ReadyApi) => (localStorage.getItem(moduleKey(ACCOUNT_FEATURE.id)) ?? (api.facts.preset === 'nothing' ? 'off' : 'on')) === 'on'
 const nameOf = ({ name, isOffline }: Account) => (isOffline ? strings.offline({ name }) : name)
@@ -49,6 +50,7 @@ export function showCopy(api: ReadyApi, copies: Copies, source: Instance): { dra
     name.value = before?.name ?? nextName(source.name, taken)
     const account = el(document, 'select', { class: 'modranth-copy-field', attrs: { id: 'modranth-copy-account' } }, [el(document, 'option', { text: strings.later, attrs: { value: '' } })])
     const isKept = accountsAreKept(api)
+    let isReading = isKept
     const field = (label: string, input: HTMLElement, inside = input) => el(document, 'div', { class: 'modranth-copy-part' }, [el(document, 'label', { class: 'modranth-strong', text: label, attrs: { for: input.id } }), inside])
 
     const rows = (['rest', ...PARTS] as const).map((part) => {
@@ -92,11 +94,11 @@ export function showCopy(api: ReadyApi, copies: Copies, source: Instance): { dra
       const all = (['rest', ...chosen()] as const).reduce((sum, part) => sum + (sizes?.parts[part] ?? 0), 0)
       const isFull = !!sizes && all > sizes.room
       const needs = sizes && isFull ? strings.noSpace({ needs: sizeOf(all + sizes.free - sizes.room), free: sizeOf(sizes.free) }) : ''
-      status.textContent = problem ?? (sizes ? needs || strings.needs({ size: sizeOf(all) }) : strings.looking)
+      status.textContent = problem ?? (sizes && !isReading ? needs || strings.needs({ size: sizeOf(all) }) : strings.looking)
       status.classList.toggle('bad', !!problem || isFull)
       again.hidden = !problem || isLooking
       main.hidden = !!problem
-      main.disabled = !sizes || isFull || !name.value.trim()
+      main.disabled = !sizes || isReading || isFull || !name.value.trim()
       notes.replaceChildren(line(strings.noUpdates), ...(source.shared_instance ? [line(strings.leavesOwner)] : []), ...(source.link?.type === 'imported_modpack' ? [line(strings.ownMods)] : []), ...linksLine(sizes?.links ?? []))
     }
     const look = async () => {
@@ -129,7 +131,15 @@ export function showCopy(api: ReadyApi, copies: Copies, source: Instance): { dra
     name.focus({ preventScroll: true })
     name.select()
     void look()
-    if (isKept) lookForAccounts().catch((e: unknown) => api.loadFailed('accounts', e))
+    const hasRead = () => {
+      if (!isReading) return
+      isReading = false
+      if (isCurrent()) draw()
+    }
+    if (isKept) {
+      api.after(ACCOUNTS_MS, hasRead)
+      lookForAccounts().catch((e: unknown) => api.loadFailed('accounts', e)).finally(hasRead)
+    }
   }
 
   const follow = () => {
