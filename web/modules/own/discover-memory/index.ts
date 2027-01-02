@@ -58,6 +58,7 @@ const content: StrategyHooks = {
     let here = typeOf(api.route().path) ? address() : null
     let left: { address: string; top: number } | null = null
     let link = false
+    let dependentsOnly = false
     let base: string | null = null
     let sent: string | null = null
     let stopReturn = () => {}
@@ -84,6 +85,7 @@ const content: StrategyHooks = {
     const save = () => {
       const state = read()
       if (!state || (link && (base === null || base === JSON.stringify(state)))) return
+      if (dependentsOnly && state.memory.filters.some(({ param }) => param === 'dep')) return
       const all = memories()
       if (JSON.stringify(all[state.type] ?? UNSET) !== JSON.stringify(state.memory)) {
         api.store('kinds', { ...all, [state.type]: state.memory })
@@ -105,6 +107,7 @@ const content: StrategyHooks = {
       link = [...query.keys()].some((key) => !CONTEXT.includes(key))
       base = null
       if (left && same(fullPath, left.address)) return
+      dependentsOnly = link && query.has('dep')
       if (same(fullPath, address())) {
         link = true
         return
