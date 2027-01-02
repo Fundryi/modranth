@@ -27,7 +27,7 @@ unsafe fn read_u32(base: *const u8, offset: usize) -> u32 {
     unsafe { base.add(offset).cast::<u32>().read_unaligned() }
 }
 
-unsafe fn ascii_eq(ptr: *const u8, expected: &[u8], ignore_case: bool) -> bool {
+pub unsafe fn ascii_eq(ptr: *const u8, expected: &[u8], ignore_case: bool) -> bool {
     for (i, &e) in expected.iter().enumerate() {
         let c = unsafe { *ptr.add(i) };
         let same = if ignore_case {

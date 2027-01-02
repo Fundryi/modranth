@@ -7,14 +7,6 @@ mod windows_resources;
 
 const PROXY: &str = "pdh";
 const FORWARD_ROOT: &str = r"\\?\GLOBALROOT\SystemRoot\System32\";
-const PRIVATE_EXPORTS: [&str; 6] = [
-    "DllCanUnloadNow",
-    "DllGetActivationFactory",
-    "DllGetClassObject",
-    "DllInstall",
-    "DllRegisterServer",
-    "DllUnregisterServer",
-];
 
 struct Export {
     ordinal: u32,
@@ -50,15 +42,7 @@ fn main() {
                 if !name.is_ascii() || name.contains(['.', '=', ',', ' ', '"', '\\']) {
                     panic!("export name {name:?} of {PROXY} cannot be forwarded through /EXPORT");
                 }
-                let private = if PRIVATE_EXPORTS.contains(&name.as_str()) {
-                    ",PRIVATE"
-                } else {
-                    ""
-                };
-                format!(
-                    " /EXPORT:{name}={target}.{name},@{}{private}",
-                    export.ordinal
-                )
+                format!(" /EXPORT:{name}={target}.{name},@{}", export.ordinal)
             }
             None => format!(
                 " /EXPORT:modranth_ordinal_{0}={target}.#{0},@{0},NONAME",
@@ -77,7 +61,6 @@ fn main() {
         exports.len()
     );
     fs::write(out.join("forwarders.rs"), code).expect("cannot write forwarders.rs");
-    println!("cargo:rustc-cdylib-link-arg=/IGNORE:4222");
     let resources = windows_resources::compile(
         &out,
         "",

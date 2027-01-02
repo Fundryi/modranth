@@ -8,12 +8,12 @@ use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenMutexW, PROCESS_BASIC_INFORMATION,
 };
 
-use crate::{auto_update, hook, iat, log};
+use crate::{auto_update, hook, iat, log, messages};
 
 const SINGLE_INSTANCE_MUTEX: &str = "ModrinthApp-sim";
 const SYNCHRONIZE: u32 = 0x0010_0000;
 
-pub fn on_process_attach() {
+pub extern "C" fn on_process_attach() {
     let command_line = hook::wide_to_string(unsafe { GetCommandLineW() });
     let folder = log::folder();
     let is_helper = hook_core::is_helper(&command_line);
@@ -70,10 +70,7 @@ pub fn on_process_attach() {
 }
 
 fn single_instance_mutex_exists() -> bool {
-    let name: Vec<u16> = SINGLE_INSTANCE_MUTEX
-        .encode_utf16()
-        .chain(Some(0))
-        .collect();
+    let name = messages::wide(SINGLE_INSTANCE_MUTEX);
     unsafe {
         let handle = OpenMutexW(SYNCHRONIZE, 0, name.as_ptr());
         if handle.is_null() {

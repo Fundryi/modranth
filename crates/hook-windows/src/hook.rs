@@ -3,14 +3,14 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use hook_core::guard;
-use windows_sys::Win32::Foundation::{E_FAIL, S_OK};
+use windows_sys::Win32::Foundation::S_OK;
 use windows_sys::Win32::System::LibraryLoader::{
     FindResourceW, GetModuleFileNameW, GetModuleHandleW, LoadResource, LockResource, SizeofResource,
 };
 use windows_sys::core::HRESULT;
 
 use crate::com::{self, Handler, HandlerVtbl, SlotPatch};
-use crate::{log, messages};
+use crate::{iat, log, messages};
 
 pub static ORIG_GET_PROC_ADDRESS: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_ENV: AtomicUsize = AtomicUsize::new(0);
@@ -20,7 +20,7 @@ static CONTROLLER_CALL_DEPTH: AtomicU32 = AtomicU32::new(0);
 static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 static SCRIPT: OnceLock<Option<Vec<u16>>> = OnceLock::new();
 
-const CREATE_ENV_EXPORT: &[u8] = b"CreateWebViewEnvironmentWithOptionsInternal\0";
+const CREATE_ENV_EXPORT: &[u8] = b"CreateWebViewEnvironmentWithOptionsInternal";
 const RUNTIME_DLL: &str = "embeddedbrowserwebview.dll";
 const RT_VERSION: usize = 16;
 
@@ -47,15 +47,6 @@ pub fn wide_to_string(p: *const u16) -> String {
     }
 }
 
-unsafe fn name_matches(name: *const u8, expected: &[u8]) -> bool {
-    for (i, &e) in expected.iter().enumerate() {
-        if unsafe { *name.add(i) } != e {
-            return false;
-        }
-    }
-    true
-}
-
 fn module_path(module: *mut c_void) -> String {
     let mut buf = [0u16; 1024];
     let n = unsafe { GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32) } as usize;
@@ -72,7 +63,8 @@ pub unsafe fn original_get_proc_address(module: *mut c_void, name: *const u8) ->
 pub unsafe extern "system" fn hook_get_proc_address(module: *mut c_void, name: *const u8) -> usize {
     unsafe {
         let real = original_get_proc_address(module, name);
-        if real == 0 || (name as usize) <= 0xffff || !name_matches(name, CREATE_ENV_EXPORT) {
+        if real == 0 || (name as usize) <= 0xffff || !iat::ascii_eq(name, CREATE_ENV_EXPORT, false)
+        {
             return real;
         }
         let path = module_path(module);
@@ -105,9 +97,6 @@ unsafe extern "system" fn hook_create_env_internal(
 ) -> HRESULT {
     unsafe {
         let orig = ORIG_CREATE_ENV.load(Ordering::Acquire);
-        if orig == 0 {
-            return E_FAIL;
-        }
         let orig: CreateEnvFn = std::mem::transmute(orig);
         log::step(&format!(
             "create_env_call runtime_type={}",
@@ -165,12 +154,7 @@ unsafe extern "system" fn env_completed_invoke(
                 hr as u32
             ));
         }
-        let inner = Handler::inner_of(this);
-        if inner.is_null() {
-            S_OK
-        } else {
-            com::invoke(inner, hr, env)
-        }
+        com::invoke(Handler::inner_of(this), hr, env)
     }
 }
 
@@ -200,9 +184,6 @@ unsafe extern "system" fn hook_create_controller(
 ) -> HRESULT {
     unsafe {
         let orig = ORIG_CREATE_CONTROLLER.load(Ordering::Acquire);
-        if orig == 0 {
-            return E_FAIL;
-        }
         let orig: CreateControllerFn = std::mem::transmute(orig);
         let Some(_guard) = DepthGuard::enter().filter(|_| !handler.is_null()) else {
             return orig(this, hwnd, handler);
@@ -227,9 +208,6 @@ unsafe extern "system" fn hook_create_controller_with_options(
 ) -> HRESULT {
     unsafe {
         let orig = ORIG_CREATE_CONTROLLER_WITH_OPTIONS.load(Ordering::Acquire);
-        if orig == 0 {
-            return E_FAIL;
-        }
         let orig: CreateControllerWithOptionsFn = std::mem::transmute(orig);
         let Some(_guard) = DepthGuard::enter().filter(|_| !handler.is_null()) else {
             return orig(this, hwnd, options, handler);
@@ -302,12 +280,7 @@ unsafe extern "system" fn controller_completed_invoke(
             "ctrl_ready hr={:#010x} ctrl={controller:p} {detail}",
             hr as u32
         ));
-        let inner = Handler::inner_of(this);
-        if inner.is_null() {
-            S_OK
-        } else {
-            com::invoke(inner, hr, controller)
-        }
+        com::invoke(Handler::inner_of(this), hr, controller)
     }
 }
 
