@@ -1,5 +1,4 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
-import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'

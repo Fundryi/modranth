@@ -54,10 +54,7 @@ export async function askProgram<T extends Told>(api: JobsApi, what: string, ins
     isBegun = true
   }, performance.now() + longest)
   forget()
-  if (!told) {
-    api.jobs.end(token)
-    throw new NoProgram(isBegun ? 'the program of Modranth did not finish' : 'the program of Modranth did not answer')
-  }
+  if (!told) throw new NoProgram(isBegun ? 'the program of Modranth did not finish' : 'the program of Modranth did not answer')
   if (told.trouble === 'not-started') throw new NoProgram(`the program of Modranth did not start (${told.about})`)
   if (told.trouble) throw new Error(`the program of Modranth says ${told.trouble}`)
   return told

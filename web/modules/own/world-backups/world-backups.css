@@ -20,8 +20,6 @@
 .modranth-backups-bin>span{max-width:0;overflow:hidden;opacity:0}
 .modranth-backups-bin:is(:hover,:focus-visible):not(:disabled){background:var(--surface-4);color:var(--color-contrast)}
 .modranth-backups-bin:is(:hover,:focus-visible):not(:disabled)>span{max-width:10rem;padding-left:.375rem;opacity:1}
-.modranth-backups-bin:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
-.modranth-backups-bin:disabled{opacity:.5;cursor:default}
 .modranth-backups-blank{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75rem;min-height:8rem;padding:1rem 1.5rem;line-height:1.5}
 .modranth-backups-note{line-height:1.5;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:no-preference){.modranth-backups-bin>span{transition:max-width .2s ease,padding .2s ease,opacity .2s ease}}

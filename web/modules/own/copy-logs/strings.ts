@@ -22,5 +22,4 @@ export const strings = defineTexts('copy-logs', {
   dataPacks: 'Data packs',
   shaders: 'Shaders',
   disabled: '{line} (disabled)',
-  withoutPack: 'The content of the modpack itself could not be read and is missing here.',
 })

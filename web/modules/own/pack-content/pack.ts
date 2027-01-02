@@ -11,7 +11,6 @@ interface Pack {
 }
 
 interface Instance {
-  id: string
   name: string
   loader: string
   game_version: string

@@ -1,6 +1,6 @@
 import type { Line, Shown } from '../../shared/terminal.ts'
 
-export interface Scan {
+interface Scan {
   upto: number
   row: number
   inside: boolean

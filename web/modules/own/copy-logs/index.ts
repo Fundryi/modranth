@@ -3,7 +3,7 @@ import { copyText } from '../../../loader/src/backup.ts'
 import { message } from '../../../loader/src/message.ts'
 import { forIntl } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { contentPage, type Item } from '../../shared/content.ts'
+import { contentPage } from '../../shared/content.ts'
 import { CHECK, CROSS } from '../../shared/icons.ts'
 import { allItems } from '../../shared/needs.ts'
 import { tool } from '../../shared/places.ts'
@@ -27,7 +27,6 @@ interface Instance {
   id: string
   name: string
   loader_version?: string | null
-  link?: unknown
 }
 
 const COPY: Shape[] = [['rect', { width: '14', height: '14', x: '8', y: '8', rx: '2' }], ['path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }]]
@@ -218,9 +217,7 @@ function listTool(api: ReadyApi): void {
     const own = instance()
     const items = allItems(api, page)
     if (!target || !own || !items) throw new Error('list not reachable')
-    const missing = own.link && !Array.isArray(api.contentQuery<Item[]>(['linkedModpackContent', own.id]))
-    const list = listText({ name: own.name, minecraft: target.gameVersion, loader: target.loader, loaderVersion: own.loader_version ?? null }, items.filter((item) => !item.installing) as Listed[], format)
-    return missing ? `${list}\n\n${strings.withoutPack}` : list
+    return listText({ name: own.name, minecraft: target.gameVersion, loader: target.loader, loaderVersion: own.loader_version ?? null }, items.filter((item) => !item.installing) as Listed[], format)
   }
   tool(api, page, 'copy-logs', {
     label: () => strings.tool,

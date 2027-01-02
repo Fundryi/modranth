@@ -18,7 +18,7 @@ const isCollection = (value: unknown): value is Collection => {
 }
 
 export async function loadProjectId(publicApi: PublicApi, ref: string): Promise<string> {
-  const { id } = await publicApi.get<{ id?: unknown }>(`/v2/project/${encodeURIComponent(ref)}`)
+  const { id } = await publicApi.get<{ id?: unknown }>(`/v3/project/${encodeURIComponent(ref)}`)
   if (typeof id !== 'string') throw new Error('project without id')
   return id
 }

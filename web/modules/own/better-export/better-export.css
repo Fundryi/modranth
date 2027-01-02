@@ -4,12 +4,10 @@
 .modranth-export-side{height:2rem;margin:0;padding:0 .75rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-base);font:inherit;font-size:.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .modranth-export-side:hover{color:var(--color-contrast)}
 .modranth-export-side[aria-pressed=true]{background:var(--color-brand-highlight);color:var(--color-brand)}
-.modranth-export-side:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
 .modranth-export-said{min-width:0;overflow-wrap:anywhere;font-size:.875rem;color:var(--color-secondary)}
 .modranth-export-note{display:flex;align-items:center;gap:.75rem;padding:.625rem .625rem .625rem 1rem;border:1px solid var(--surface-5);border-radius:1rem;background:var(--surface-4);font-size:.9375rem;line-height:1.25rem;color:var(--color-base)}
 .modranth-export-note>div{display:flex;flex:1;flex-direction:column;gap:.25rem;min-width:0;overflow-wrap:anywhere}
 .modranth-export-note p{margin:0}
-.modranth-export-note b{font-weight:600;color:var(--color-contrast)}
 .modranth-export-login p:first-child{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .modranth-export [hidden]{display:none}
 .modranth-export-told{display:flex;flex-direction:column;gap:.75rem;padding:1.5rem;line-height:1.5;overflow-wrap:anywhere}

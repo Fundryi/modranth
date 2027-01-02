@@ -1,9 +1,6 @@
-.modranth-faster-body{display:flex;flex-direction:column;overflow:hidden}
 .modranth-faster-list{flex:1;min-height:0;overflow:auto}
 .modranth-faster-list.looking{min-height:29rem}
-.modranth-faster-list:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
 .modranth-faster-list h3{position:sticky;top:0;z-index:1;margin:0;padding:.625rem 1.5rem;border-bottom:1px solid var(--surface-5);background:var(--surface-3);font-size:.875rem;font-weight:400;line-height:1.25rem;color:var(--color-secondary)}
-.modranth-faster-list h3 b{font-weight:600;color:var(--color-contrast)}
 .modranth-faster-list section+section,.modranth-faster-list section+p,.modranth-faster-list p+section{border-top:1px solid var(--surface-5)}
 .modranth-faster-list p{margin:0;padding:.75rem 1.5rem;line-height:1.5;overflow-wrap:anywhere}
 .modranth-faster-list p+p{padding-top:0}

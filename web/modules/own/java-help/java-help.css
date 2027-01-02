@@ -9,4 +9,3 @@ section>.modranth-java-help-memory{margin-top:.75rem}
 .modranth-java-help-graphics h2{margin:0;font-size:1.125rem;font-weight:600;line-height:1.75rem;color:var(--color-contrast)}
 .modranth-java-help-graphics p{margin:0;color:var(--color-secondary);line-height:1.5;overflow-wrap:anywhere}
 [data-modranth-island=java-help-graphics].waiting :is(p,button){visibility:hidden}
-[data-modranth-island^=java-help] :is([aria-disabled=true],:disabled){opacity:.5;cursor:default}

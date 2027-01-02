@@ -46,7 +46,6 @@ let facts = (): Record<string, unknown> => ({ ready: false })
 const projectRef = (card: Element) => card.querySelector(':scope > a')?.getAttribute('href')?.match(/^\/project\/([^/?#]+)/)?.[1]
 
 function ready(api: ReadyApi): void {
-  const projectIds = new Map<string, string>()
   let account: Account | null = null
   let open: OpenMenu | null = null
   let view: Menu | null = null
@@ -124,14 +123,13 @@ function ready(api: ReadyApi): void {
     await writing
     if (open !== menu) return
     const { ref } = menu.place
-    const [project, collections, follows] = await Promise.allSettled([projectIds.get(ref) ?? loadProjectId(api.publicApi, ref), loadCollections(api, menu.account.id), menu.account.follows ?? loadFollows(api, menu.account.id)])
+    const [project, collections, follows] = await Promise.allSettled([loadProjectId(api.publicApi, ref), loadCollections(api, menu.account.id), menu.account.follows ?? loadFollows(api, menu.account.id)])
     if (follows.status === 'fulfilled') menu.account.follows ??= follows.value
     else notLoaded('follows', follows.reason)
     if (collections.status === 'rejected') notLoaded('collections', collections.reason)
     if (project.status === 'rejected') notLoaded('project', project.reason)
     if (open !== menu) return
     if (project.status === 'fulfilled') {
-      projectIds.set(ref, project.value)
       menu.projectId = project.value
       menu.phase = 'ready'
       if (collections.status === 'fulfilled') menu.collections = collections.value
@@ -279,7 +277,6 @@ function ready(api: ReadyApi): void {
     if (route.path === page) return
     page = route.path
     reported = false
-    projectIds.clear()
   })
 
   api.onDispose(() => {

@@ -5,7 +5,7 @@ const HIGHEST_COUNT = 2 ** 31 - 1
 const LONGEST_NAME = 255
 const REPLACED = /[/\n\r\t\0\f`?*\\<>|":.]/g
 
-export interface BackupName {
+interface BackupName {
   world: string
   at: number
 }

@@ -2,6 +2,7 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { RequestError } from '../../../loader/src/public-api.ts'
 import { language } from '../../../loader/src/texts.ts'
+import { el as make } from '../../../loader/src/ui/dom.ts'
 import { onCdn } from '../../shared/cdn.ts'
 import { openBrowse } from './browse.ts'
 import type { Creator, User, Works } from './creators.ts'
@@ -49,13 +50,7 @@ interface PaletteContext {
 
 const compact = (count: number) => new Intl.NumberFormat(language(), { notation: 'compact', maximumFractionDigits: 2 }).format(count)
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, classes = '', attributes: Record<string, string> = {}, children: Array<Node | string> = []): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  if (classes) node.className = classes
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
-  node.append(...children)
-  return node
-}
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, classes?: string, attrs?: Record<string, string>, children?: Array<Node | string>) => make(document, tag, { class: classes, attrs }, children)
 
 function iconButton(label: string, classes: string, onClick: () => void): HTMLButtonElement {
   const button = el('button', `modranth-quick-search-button ${classes}`, { type: 'button', 'aria-label': label }, [icon('close', 'size-4')])

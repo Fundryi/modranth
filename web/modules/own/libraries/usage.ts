@@ -6,7 +6,7 @@ export interface LibraryItem extends Item {
   project?: Item['project'] & { categories?: string[]; additional_categories?: string[] }
 }
 
-export interface Usage {
+interface Usage {
   neededBy: Map<string, Item[]>
   unused: LibraryItem[]
   unclear: Item[]

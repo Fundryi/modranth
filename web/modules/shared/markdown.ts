@@ -2,7 +2,7 @@ import { el } from '../../loader/src/ui/dom.ts'
 
 export type Piece = string | Part
 
-export interface Part {
+interface Part {
   tag: 'h5' | 'p' | 'ul' | 'ol' | 'li' | 'blockquote' | 'pre' | 'code' | 'strong' | 'em' | 'del' | 'a' | 'br' | 'hr'
   inside: Piece[]
   href?: string

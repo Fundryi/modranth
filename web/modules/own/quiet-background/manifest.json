@@ -21,7 +21,6 @@
       "usesInternals": false,
       "anchors": [
         {
-          "os": "windows",
           "kind": "ipc",
           "command": "plugin:instance|instance_list_synced_packs"
         }

@@ -50,11 +50,6 @@
         },
         {
           "kind": "text",
-          "value": "page-header-metadata",
-          "chunk": "page-header-badge-item"
-        },
-        {
-          "kind": "text",
           "value": "M12 6v6l4 2"
         },
         {

@@ -79,7 +79,7 @@ const content: StrategyHooks = {
 
     const look = () => {
       if (page?.isConnected) return
-      const found = document.querySelector(RESULTS)
+      const found = api.route().path.startsWith('/browse/') ? document.querySelector(RESULTS) : null
       if (!found && !page) return
       restore()
       page = found

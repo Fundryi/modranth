@@ -7,7 +7,7 @@ import { words } from './words.ts'
 
 const INSTALL = 'plugin:instance|instance_install_project_with_dependencies'
 
-export interface Wanted {
+interface Wanted {
   project: string
   type: string
 }

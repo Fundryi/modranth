@@ -10,7 +10,6 @@ export interface Computed<T = unknown> {
   setter?(value: T): void
   flags: number
   dep: { subs?: Link; trigger(): void }
-  deps?: Link
   value: T
   _value: unknown
 }

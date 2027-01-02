@@ -1,11 +1,7 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
 import { askProgram, type Told } from './jobs.ts'
 
-export interface Place {
-  id: string
-}
-
-export interface FileNames {
+interface FileNames {
   files: string[]
   folders: string[]
   links: string[]
@@ -20,7 +16,7 @@ const restsUntil = new WeakMap<ReadyApi, number>()
 
 export const canListNames = (api: ReadyApi): boolean => !!api.jobs && Date.now() >= (restsUntil.get(api) ?? 0)
 
-export async function listNames(api: ReadyApi, places: Place[], folders: string[]): Promise<Map<string, FileNames>> {
+export async function listNames(api: ReadyApi, places: Array<{ id: string }>, folders: string[]): Promise<Map<string, FileNames>> {
   const paths = await Promise.all(places.map(({ id }) => api.appCommand<string>(FOLDER, { instanceId: id }).catch(() => '')))
   const one = paths.find(Boolean)
   if (!one) return new Map()

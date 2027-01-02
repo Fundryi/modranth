@@ -1,3 +1,5 @@
+import { compareVersions } from '../../../loader/src/facts.ts'
+
 export type Fit = 'fits' | 'older' | 'newer' | 'other'
 
 interface Format {
@@ -20,17 +22,9 @@ const LONGEST_LIST = 8 * 1024 * 1024
 const LONGEST_FILE = 256 * 1024
 const HEADER_SPARE = 1024
 
-const numbers = (version: string) => version.split('.').map(Number)
-
-function isBefore(one: string, other: string): boolean {
-  const [a, b] = [numbers(one), numbers(other)]
-  const at = [0, 1, 2].find((i) => (a[i] ?? 0) !== (b[i] ?? 0))
-  return at !== undefined && (a[at] ?? 0) < (b[at] ?? 0)
-}
-
 export function gameFormat(version: string): Format | null {
-  if (!/^\d+(?:\.\d+){1,2}$/.test(version) || !isBefore(version, UNKNOWN_FROM)) return null
-  const found = GAME.filter(([from]) => !isBefore(version, from)).at(-1)
+  if (!/^\d+(?:\.\d+){1,2}$/.test(version) || compareVersions(version, UNKNOWN_FROM) >= 0) return null
+  const found = GAME.filter(([from]) => compareVersions(version, from) >= 0).at(-1)
   return found ? { major: found[1], minor: found[2] ?? 0 } : null
 }
 

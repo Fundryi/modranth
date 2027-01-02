@@ -15,7 +15,7 @@ interface Tabs {
   versions: HTMLElement
 }
 
-export interface ProjectTab {
+interface ProjectTab {
   sync(): void
   leave(route: AppRoute): void
 }

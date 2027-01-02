@@ -19,7 +19,6 @@
 .modranth-content-kinds>button{display:flex;align-items:center;gap:.375rem;height:2rem;margin:0;padding:0 .75rem;border:0;border-radius:.625rem;background:transparent;color:var(--color-base);font:inherit;font-size:.9375rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .modranth-content-kinds>button:hover{background:var(--surface-4)}
 .modranth-content-kinds>[aria-pressed=true]{background:var(--color-brand-highlight)!important;color:var(--color-brand)}
-.modranth-content-kinds>button:focus-visible{outline:0;box-shadow:0 0 0 4px var(--color-brand-shadow)}
 .modranth-content-kinds small{min-width:var(--digits);text-align:center;font-size:.8125rem;font-variant-numeric:tabular-nums;opacity:.65}
 .modranth-content-rows{min-height:calc(var(--rows)*4rem);margin:0;padding:0;list-style:none}
 .modranth-content-rows>li{margin:0}
@@ -27,7 +26,6 @@
 :not(:first-child)>.modranth-content-row,.modranth-content-row+.modranth-content-row{border-top:1px solid var(--surface-4)}
 a.modranth-content-row:hover{background:var(--surface-3)}
 a.modranth-content-row:hover b{text-decoration:underline}
-a.modranth-content-row:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
 .modranth-content-row>.grow{display:flex;flex:1;flex-direction:column;min-width:0;font-size:.875rem;line-height:1.25;color:var(--color-secondary)}
 .modranth-content-row .title{display:flex;align-items:center;gap:.5rem;min-width:0}
 .modranth-content-row b{font-size:1rem;font-weight:600;color:var(--color-contrast)}
@@ -48,7 +46,6 @@ span.modranth-content-icon{display:inline-flex;align-items:center;justify-conten
 .modranth-content-blank.chip{width:9rem;height:1.75rem;border-radius:.5625rem}
 .modranth-update{margin-bottom:1.25rem;overflow:clip;border:1px solid var(--surface-5);border-radius:1rem;background:var(--surface-3);color:var(--color-base)}
 .modranth-update>h4{display:flex;align-items:center;gap:.5rem;margin:0;padding:.75rem 1rem;font-size:1rem;font-weight:600;line-height:1.25;color:var(--color-contrast)}
-.modranth-update>h4>.grow{flex:1;min-width:0}
 .modranth-update>section{padding:.5625rem 1rem .6875rem;border-top:1px solid var(--surface-5);outline:0}
 .modranth-update h5{margin:0 0 .5rem;font-size:.875rem;font-weight:600;line-height:1.25;color:var(--color-contrast)}
 .modranth-update h5.good{color:var(--color-green)}

@@ -1,6 +1,5 @@
 .modranth-discover-installed{display:flex;align-items:center;justify-content:flex-end;gap:.375rem;min-height:2.25rem}
 .modranth-discover-installed [hidden]{display:none}
-.modranth-discover-installed .modranth-button[aria-disabled=true]{opacity:.5;cursor:default}
 .modranth-discover-installed .sure{background:var(--color-red-highlight);color:var(--color-red)}
 .modranth-discover-installed.large{gap:.5rem}
 .flex-wrap>[data-modranth-beside-installed]{min-width:9.75rem}

@@ -5,7 +5,7 @@ export type Format = 'versions' | 'links' | 'files'
 
 export type Listed = Pick<Item, 'project_type' | 'file_name' | 'enabled' | 'project' | 'version'> & { embedded_metadata?: { name?: string | null; version?: string | null } | null }
 
-export interface About {
+interface About {
   name: string
   minecraft: string
   loader: string

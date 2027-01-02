@@ -6,7 +6,7 @@ export const KINDS = ['loader', 'category', 'version'] as const
 export const PARAMS = ['g', 'f', 'v', 'sc', 'sgv'] as const
 
 export type TypeId = (typeof TYPES)[number]
-export type ChipKind = (typeof KINDS)[number]
+type ChipKind = (typeof KINDS)[number]
 type Param = (typeof PARAMS)[number]
 
 export interface Chip {

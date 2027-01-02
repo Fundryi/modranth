@@ -1,6 +1,6 @@
 .modranth-keep-intro{margin:0;padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);line-height:1.5}
 .modranth-entry.modranth-keep-entry:nth-child(n){min-height:4rem;border-bottom:1px solid var(--surface-5);background:transparent}
-.modranth-keep-entry:last-child,.modranth-keep-entry:has(+[hidden]:last-child){border-bottom:0}
+.modranth-keep-entry:has(+[hidden]:last-child){border-bottom:0}
 .modranth-keep-entry>label{display:flex;align-items:center;gap:.75rem;cursor:pointer}
 .modranth-keep-names{display:flex;flex:1;flex-direction:column;min-width:0;line-height:1.4}
 .modranth-keep-path{font-size:.875rem;overflow-wrap:anywhere}
@@ -17,5 +17,4 @@
 .modranth-keep-side.none{background:transparent;color:var(--color-secondary);font-family:inherit}
 .modranth-keep-more{display:block;width:100%;margin:0;padding:1rem 1.5rem;border:0;background:transparent;color:var(--color-base);font:inherit;font-weight:600;text-align:left;cursor:pointer}
 .modranth-keep-more:hover{background:var(--surface-3);color:var(--color-contrast)}
-.modranth-keep-more:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
 .modranth-keep-say{line-height:1.4}

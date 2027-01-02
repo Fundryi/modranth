@@ -2,7 +2,7 @@ export const SPANS = ['today', 'week', 'month', 'older'] as const
 
 export type Span = (typeof SPANS)[number]
 
-export interface Starts {
+interface Starts {
   today: number
   week: number
   month: number

@@ -51,7 +51,6 @@ const content: StrategyHooks = {
     let needed = new Set<string>()
     let leftOver = new Set<string>()
     let unclear: string[] = []
-    let closed: string[] = []
     let lineKey = ''
     let list: { draw(): void; close(): void } | null = null
 
@@ -99,7 +98,7 @@ const content: StrategyHooks = {
       needed = new Set(needs.items.filter((item) => tags.has(item.id)).map(pathOf))
       filter.refresh()
       unclear = usage.unclear.map(fileOf)
-      closed = (current.persistKey && api.stored<Record<string, string[]>>(CLOSED)?.[current.persistKey]) || []
+      const closed = (current.persistKey && api.stored<Record<string, string[]>>(CLOSED)?.[current.persistKey]) || []
       if (unused.some((item) => item.project && !closed.includes(item.project.id))) lineKey = JSON.stringify([unused.length, unclear])
       report.needed = tags.size
       report.unused = unused.length
@@ -259,9 +258,8 @@ const content: StrategyHooks = {
         const open = button(strings.show, openList, 'small')
         const close = cross(words.close, () => {
           const instance = page.manager()?.persistKey
-          closed = unused.flatMap((item) => item.project?.id ?? [])
           lineKey = ''
-          if (instance) api.store(CLOSED, { ...api.stored<Record<string, string[]>>(CLOSED), [instance]: closed })
+          if (instance) api.store(CLOSED, { ...api.stored<Record<string, string[]>>(CLOSED), [instance]: unused.flatMap((item) => item.project?.id ?? []) })
           line.refresh()
         })
         element.append(
