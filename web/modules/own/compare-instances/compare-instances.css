@@ -12,3 +12,5 @@
 .modranth-compare-kind{flex:none;font-size:.875rem;color:var(--color-secondary)}
 .modranth-compare-numbers{flex:none;max-width:60%;overflow-wrap:anywhere;text-align:right}
 .modranth-compare-right{display:flex;flex:none;align-items:center;gap:.75rem}
+.modranth-compare-right:has(.modranth-clash){flex:0 1 auto;max-width:70%}
+.modranth-compare-right>.modranth-clash{max-width:none}

@@ -22,6 +22,8 @@
 .modranth-several-stack>:nth-child(3){z-index:1}
 .modranth-several-stack>.modranth-several-more{color:var(--color-contrast);font-size:.75rem;font-weight:700}
 .modranth-several-text{min-width:0;max-height:40vh;padding:.625rem 1rem;overflow:auto;color:var(--color-contrast);font-size:1rem;font-weight:600;line-height:1.5rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.modranth-several-text>span{display:block}
+.modranth-several-clash{color:var(--color-orange);font-size:.875rem;line-height:1.25rem}
 .modranth-several-line{flex:none;width:1px;height:1.5rem;margin:0 .25rem;background:var(--surface-5)}
 .modranth-several-button{display:inline-flex;flex:none;align-items:center;gap:.375rem;height:2.25rem;margin:0;padding:0 .625rem;border:0;border-radius:.75rem;background:transparent;color:var(--color-base);font:inherit;font-size:1rem;font-weight:600;line-height:1.25rem;white-space:nowrap;cursor:pointer;transition:background-color .15s ease-out,filter .15s ease-out,transform .15s ease-out}
 .modranth-several-button.end{margin-left:auto}

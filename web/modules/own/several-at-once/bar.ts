@@ -12,7 +12,7 @@ export interface Picked {
 }
 
 export type Shown =
-  | { kind: 'selected'; picked: Picked[]; note: string }
+  | { kind: 'selected'; picked: Picked[]; note: string; warnings: string[] }
   | { kind: 'busy'; picked: Picked[]; text: string; canStop: boolean }
   | { kind: 'result'; text: string }
 
@@ -20,6 +20,7 @@ const PLUS: Shape[] = [['path', { d: 'M5 12h14M12 5v14' }]]
 const RAISES_NOTICES = 'floating-action-bar-shown'
 const OF_THE_APP = '.floating-action-bar:not(.floating-action-bar--inline,.floating-action-bar-leave-active)'
 const STACKED = 3
+const MOST_WARNINGS = 2
 const LEAVE_MS = 200
 
 export function selectionBar(api: ReadyApi, state: () => Shown | null, act: { clear(): void; install(): void; stop(): void; close(): void }): () => void {
@@ -42,7 +43,9 @@ export function selectionBar(api: ReadyApi, state: () => Shown | null, act: { cl
     },
     render(element, onUnmount) {
       const stack = el(document, 'div', { class: 'modranth-several-stack', attrs: { 'aria-hidden': 'true' } })
-      const text = el(document, 'span', { class: 'modranth-several-text', attrs: { role: 'status' } })
+      const now = el(document, 'span')
+      const warning = el(document, 'span', { class: 'modranth-several-clash' })
+      const text = el(document, 'span', { class: 'modranth-several-text', attrs: { role: 'status' } }, [now, warning])
       const line = el(document, 'span', { class: 'modranth-several-line' })
       const button = (label: string, kind: string, onClick: () => void) => el(document, 'button', { class: `modranth-several-button ${kind}`, text: label, attrs: { type: 'button' }, onClick })
       const clear = button(strings.clear, 'quiet', act.clear)
@@ -72,7 +75,11 @@ export function selectionBar(api: ReadyApi, state: () => Shown | null, act: { cl
         }
         stack.hidden = !picked.length
         const next = last.kind === 'selected' ? last.note || strings.selected({ count: picked.length }) : last.text
-        if (text.textContent !== next) text.textContent = next
+        if (now.textContent !== next) now.textContent = next
+        const warnings = last.kind === 'selected' ? last.warnings : []
+        const more = warnings.length - MOST_WARNINGS
+        const against = [...warnings.slice(0, MOST_WARNINGS), ...(more > 0 ? [strings.more({ count: more })] : [])].join(' ')
+        if (warning.textContent !== against) warning.textContent = against
         line.hidden = clear.hidden = install.hidden = kind !== 'selected'
         stop.hidden = !(last.kind === 'busy' && last.canStop)
         close.hidden = kind !== 'result'

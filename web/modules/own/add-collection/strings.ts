@@ -27,6 +27,8 @@ export const strings = defineTexts('add-collection', {
   adding: 'Adding ...',
   added: 'Added',
   notAdded: 'Not added',
+  clashes: "{count} of these don't work together. {count, plural, =2 {Untick one} other {Untick some}}, or add them anyway.",
+  clashesHere: "{count, plural, one {# of these doesn't} other {# of these don't}} work with a mod you have.",
   needs: 'What these mods need is added too.',
   add: 'Add {count, plural, one {# project} other {# projects}}',
   progress: 'Adding {name} ({now} of {all}) ...',

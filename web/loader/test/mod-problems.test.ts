@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findProblems, type InstalledItem, type Project } from '../../modules/own/mod-problems/problems.ts'
-import type { Version } from '../../modules/shared/content.ts'
+import type { Item, Version } from '../../modules/shared/content.ts'
 import type { ModFile } from '../../modules/shared/mod-files.ts'
-import type { Need } from '../../modules/shared/needs.ts'
+import { findClashes, type Need } from '../../modules/shared/needs.ts'
 
 interface Mod {
   project?: string
@@ -117,4 +117,25 @@ test('mods that exclude each other are one problem, a named version counts only 
   assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }, { project: 'b', version: 'good' }]), [])
   assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }, { project: 'b', version: 'bad' }]), ['file0 against file1'])
   assert.deepEqual(find([{ project: 'a', needs: [['incompatible', 'b'], ['optional', 'b']] }, { project: 'b' }]), [])
+})
+
+test('mods that exclude each other are known before they are added', () => {
+  const against = (here: Mod[], coming: Mod[]) => {
+    const all = [...here, ...coming].map((mod) => ({ ...mod, project: mod.project ?? '', version: mod.version ?? `v-${mod.project}` }))
+    const needs = new Map(all.map(({ version, needs = [] }) => [version, needs.map(([type, project, pin]) => ({ type, project, version: pin ?? null }))]))
+    const items = all.slice(0, here.length).map(({ project, version, off, type = 'mod' }) => ({ id: project, file_name: project, project_type: type, enabled: !off, project: { id: project, title: project }, version: { id: version, version_number: version } }) satisfies Item)
+    const found = findClashes({ items, needs }, all.slice(here.length).map(({ project, version }) => ({ id: version, project_id: project }) as Version))
+    return [...found].map(([project, { here, coming }]) => `${project}: ${here.join('+')} / ${coming.join('+')}`)
+  }
+  const a: Mod = { project: 'a', needs: [['incompatible', 'b']] }
+  const b: Mod = { project: 'b' }
+  assert.deepEqual(against([], [a, b]), ['a:  / b', 'b:  / a'])
+  assert.deepEqual(against([a], [b]), ['b: a / '])
+  assert.deepEqual(against([b], [a]), ['a: b / '])
+  assert.deepEqual(against([{ ...a, off: true }], [b]), [])
+  assert.deepEqual(against([{ ...b, type: 'resourcepack' }], [a]), [])
+  assert.deepEqual(against([{ project: 'a', version: 'old', needs: [['incompatible', 'a']] }], [{ project: 'a', version: 'new' }]), [])
+  assert.deepEqual(against([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }], [{ project: 'b', version: 'good' }]), [])
+  assert.deepEqual(against([{ project: 'a', needs: [['incompatible', 'b', 'bad']] }], [{ project: 'b', version: 'bad' }]), ['b: a / '])
+  assert.deepEqual(against([], [a, { project: 'b', needs: [['incompatible', 'c']] }, { project: 'c' }]), ['a:  / b', 'b:  / a+c', 'c:  / b'])
 })

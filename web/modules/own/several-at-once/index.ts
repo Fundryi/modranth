@@ -3,9 +3,10 @@ import { message } from '../../../loader/src/message.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el, icon } from '../../../loader/src/ui/dom.ts'
 import { addProjects, fittingVersions, type Job } from '../../shared/add.ts'
-import { loaderName, type Version } from '../../shared/content.ts'
+import { loaderName, type Item, type Version } from '../../shared/content.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { CHECK } from '../../shared/icons.ts'
+import { loadClashes, type Clash } from '../../shared/needs.ts'
 import { selectionBar, type Picked, type Shown } from './bar.ts'
 import { strings } from './strings.ts'
 
@@ -36,6 +37,7 @@ interface Instance {
   install_stage: string
   content_locked?: boolean
   quarantined?: boolean
+  link?: unknown
 }
 
 interface Spot extends KeyedPlace {
@@ -50,16 +52,24 @@ interface Run {
   waits: boolean
 }
 
+interface Known {
+  versions: Map<string, Version | undefined>
+  clashes: Map<string, Clash>
+}
+
 interface Notices {
   addNotification(notice: { title: string; text: string; type: string }): { id: string | number }
   removeNotification(id: string | number): unknown
 }
 
 const HERE = 'plugin:instance|instance_get_installed_project_ids'
+const ITEMS = 'plugin:instance|instance_get_content_items'
+const PACK = 'plugin:instance|instance_get_linked_modpack_content'
 const RESULTS = '.search.mt-2'
 const KINDS = ['mod', 'resourcepack', 'datapack', 'shader']
 const DONE_MS = 6000
 const READ_MS = 1000
+const SETTLE_MS = 400
 
 const report = { attached: false, selected: 0, installed: 0, lastError: null as string | null }
 
@@ -76,6 +86,9 @@ const content: StrategyHooks = {
     const draws = new Set<() => void>()
     const runs = new Map<string, Run>()
     const left = new Map<string, string | number>()
+    const known = new Map<string, Known>()
+    let turn = 0
+    let stopWaiting = () => {}
     let browse: Browse | null = null
     let stateOf: StateOf = () => null
     let page: Element | null = null
@@ -102,6 +115,60 @@ const content: StrategyHooks = {
     const picked = () => (target ? [...(baskets.get(target)?.values() ?? [])] : [])
     const runHere = () => (target ? runs.get(target) : undefined)
 
+    const warningsFor = (id: string): string[] => {
+      const clashes = known.get(id)?.clashes
+      const mods = [...(baskets.get(id)?.values() ?? [])].flatMap((one) => {
+        const clash = clashes?.get(one.id)
+        return clash ? [{ ...one, ...clash }] : []
+      })
+      const against = (one: (typeof mods)[number]) => mods.filter((other) => one.coming.includes(other.id))
+      const told = new Set<string>()
+      return [
+        ...mods.flatMap(({ name, here }) => (here.length ? [strings.clashHere({ project: name, mods: listed(here) })] : [])),
+        ...[...mods].sort((a, b) => against(b).length - against(a).length).flatMap((one) => {
+          const others = against(one).filter((other) => !told.has(other.id))
+          told.add(one.id)
+          return others.length ? [strings.clash({ project: one.name, mods: listed(others.map(({ name }) => name)) })] : []
+        }),
+      ]
+    }
+    const clashesIn = async (instance: Instance, versions: Map<string, Version | undefined>): Promise<Map<string, Clash>> => {
+      const mods = [...versions.values()].flatMap((version) => version ?? [])
+      if (!mods.length) return new Map()
+      try {
+        const of = { instanceId: instance.id }
+        const items = await Promise.all([api.appCommand<Item[]>(ITEMS, of), instance.link ? api.appCommand<Item[]>(PACK, of) : []])
+        return await loadClashes(api, items.flat(), mods)
+      } catch (e) {
+        api.loadFailed('content of the instance', e)
+        return new Map()
+      }
+    }
+    const modsIn = (all: Iterable<Picked>) => [...all].flatMap(({ id, type }) => (type === 'mod' ? [{ project: id, type }] : []))
+    const check = async (id: string) => {
+      const mine = ++turn
+      const instance = instanceOf(id)
+      const before = known.get(id)
+      const wanted = modsIn(baskets.get(id)?.values() ?? []).filter(({ project }) => !before?.versions.has(project))
+      if (!instance || !wanted.length || runs.has(id)) return
+      try {
+        const fits = await fittingVersions(api, wanted, { gameVersion: instance.game_version, loader: instance.loader })
+        const versions = new Map([...(before?.versions ?? []), ...wanted.map(({ project }) => [project, fits.get(project)] as const)])
+        const clashes = await clashesIn(instance, versions)
+        if (mine !== turn || ended) return
+        known.set(id, { versions, clashes })
+        draw()
+      } catch (e) {
+        api.loadFailed('versions of the selected projects', e)
+      }
+    }
+    const watch = () => {
+      turn++
+      stopWaiting()
+      const id = target
+      if (id && baskets.get(id)?.size) stopWaiting = api.after(SETTLE_MS, () => void check(id))
+    }
+
     const shown = (): Shown | null => {
       if (!target) return null
       const run = runs.get(target)
@@ -114,7 +181,7 @@ const content: StrategyHooks = {
       const result = results.get(target)
       if (result) return { kind: 'result', text: result }
       const all = picked()
-      return all.length ? { kind: 'selected', picked: all, note: notes.get(target) ?? '' } : null
+      return all.length ? { kind: 'selected', picked: all, note: notes.get(target) ?? '', warnings: warningsFor(target) } : null
     }
     const draw = () => {
       if (ended) return
@@ -139,6 +206,7 @@ const content: StrategyHooks = {
       const there = new Set<string>()
       const failed = new Map<string, string>()
       const jobs: Job[] = []
+      const warned = warningsFor(id)
       let fits = new Map<string, Version>()
       let refused = ''
       const stopped = () => ended || mine.stop || target !== id || !isFree(instanceOf(id))
@@ -156,7 +224,9 @@ const content: StrategyHooks = {
         notes.set(id, note)
         redrawCards()
         draw()
+        watch()
       }
+      turn++
       runs.set(id, mine)
       notes.delete(id)
       draw()
@@ -172,6 +242,9 @@ const content: StrategyHooks = {
         api.loadFailed('versions of the selected projects', e)
         return giveUp(strings.noAnswer)
       }
+      const versions = new Map(modsIn(open.values()).map(({ project }) => [project, fits.get(project)]))
+      if (!stopped()) known.set(id, { versions, clashes: await clashesIn(instance, versions) })
+      if (!stopped() && warningsFor(id).some((warning) => !warned.includes(warning))) return giveUp(strings.notYet)
       const wanted = [...open.keys()]
       if (!stopped()) {
         for (const { id: project, name, type } of open.values()) {
@@ -212,6 +285,7 @@ const content: StrategyHooks = {
       }
       settle()
       runs.delete(id)
+      known.delete(id)
       if (ended) return
       const count = wanted.filter((project) => there.has(project)).length
       report.installed += count
@@ -238,12 +312,14 @@ const content: StrategyHooks = {
       if (open.size) redrawCards()
       else api.after(READ_MS, redrawCards)
       draw()
+      watch()
     }
 
     const drawBar = selectionBar(api, shown, {
       clear() {
         if (!target) return
         baskets.delete(target)
+        known.delete(target)
         notes.delete(target)
         draw()
       },
@@ -268,6 +344,7 @@ const content: StrategyHooks = {
       notes.delete(target)
       results.delete(target)
       draw()
+      watch()
     }
 
     const places = (): Spot[] => {
@@ -336,8 +413,10 @@ const content: StrategyHooks = {
         notices()?.removeNotification(notice)
         left.delete(target)
       }
+      if (target) known.delete(target)
       look()
       draw()
+      watch()
     })
     api.onDomChange(look)
     api.onDispose(() => {

@@ -7,7 +7,7 @@ import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, ki
 import { contentPage, loadersFor, toolbarOf, type ContentManager, type Version } from '../../shared/content.ts'
 import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
-import { allItems } from '../../shared/needs.ts'
+import { allItems, clashText, loadClashes, type Clash } from '../../shared/needs.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
 import { collectionId, isCollection, isProject, type Collection } from './collection.ts'
@@ -22,6 +22,7 @@ interface Line {
   fit: { type: string; version: Version } | null
   otherLoader: boolean
   run: 'adding' | 'notAdded' | null
+  clash: Clash | undefined
   ticked: boolean
   row: HTMLElement
   box: HTMLInputElement
@@ -67,8 +68,16 @@ const content: StrategyHooks = {
         return whyHeld(instance) || (allItems(api, page) ? null : strings.packUnknown)
       }
       const stateOf = (line: Line, here: Set<string | undefined>): State => (added.has(line.id) ? 'added' : (line.run ?? (here.has(line.id) ? 'here' : addingNow(instance)?.project === line.id ? 'adding' : line.fit ? 'ready' : line.otherLoader ? 'otherLoader' : 'notYet')))
-      const inInstance = () => new Set((allItems(api, page) ?? manager.items.value).map((item) => item.project?.id))
+      const items = () => allItems(api, page) ?? manager.items.value
+      const inInstance = () => new Set(items().map((item) => item.project?.id))
       const canAdd = (state: State) => state === 'ready' || state === 'notAdded'
+      const findClashes = async (all: Line[]) => {
+        const found = await loadClashes(api, items(), all.flatMap(({ fit }) => (fit?.type === 'mod' ? [fit.version] : [])))
+        for (const line of all) {
+          line.clash = found.get(line.id)
+          if (line.clash?.here.length) line.ticked = false
+        }
+      }
 
       const select = el(document, 'select', { class: 'modranth-collection-field', attrs: { 'aria-label': strings.choose } })
       const pick = el(document, 'span', { class: 'modranth-collection-pick' }, [select, icon(document, 16, CHEVRON_DOWN)])
@@ -89,17 +98,28 @@ const content: StrategyHooks = {
         const hindered = (lastHindrance = hindrance())
         const here = inInstance()
         const labels: Record<State, string> = { here: strings.here, ready: strings.ready, notYet: strings.notYet({ version: target.gameVersion }), otherLoader: strings.otherLoader, adding: strings.adding, added: strings.added, notAdded: strings.notAdded }
+        const isPicked = (line: Line) => line.ticked && canAdd(stateOf(line, here))
         let possible = 0
         let ticked = 0
+        let together = 0
+        let withHere = 0
         for (const line of lines) {
           const state = stateOf(line, here)
           const free = canAdd(state)
+          const against = lines.filter(({ id }) => line.clash?.coming.includes(id))
+          const there = [...(line.clash?.here ?? []), ...against.filter(({ id }) => added.has(id)).map(({ name }) => name)]
+          const picked = against.filter(isPicked).map(({ name }) => name)
+          const warning = state === 'ready' ? clashText(there, picked) : ''
           if (free) possible++
-          if (free && line.ticked) ticked++
+          if (free && line.ticked) {
+            ticked++
+            if (picked.length) together++
+            if (there.length) withHere++
+          }
           line.box.checked = state === 'adding' || (free && line.ticked)
           line.box.disabled = !free || !!step || !!hindered
-          line.tag.textContent = labels[state]
-          line.tag.className = `modranth-tag ${KIND[state]}`
+          line.tag.textContent = warning || labels[state]
+          line.tag.className = `modranth-tag ${warning ? 'warn modranth-clash' : KIND[state]}`
         }
         counts.textContent = lines.length ? strings.counts({ all: lines.length, count: possible }) : ''
         rest.textContent = leftOut ? strings.leftOut({ count: leftOut }) : ''
@@ -112,14 +132,14 @@ const content: StrategyHooks = {
         main.disabled = !ticked || !!step || !!hindered
         main.textContent = strings.add({ count: step?.all ?? ticked })
         cancel.textContent = main.hidden ? words.close : words.cancel
-        note.textContent = step ? strings.progress(step) : (hindered ?? (result || (possible ? strings.needs : '')))
+        note.textContent = step ? strings.progress(step) : (hindered ?? ([result, together ? strings.clashes({ count: together }) : '', withHere ? strings.clashesHere({ count: withHere }) : ''].filter(Boolean).join(' ') || (possible ? strings.needs : '')))
       }
 
       const lineFor = (id: string, name: string, url: string | null | undefined, fit: Line['fit'], otherLoader: boolean): Line => {
-        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: `modranth-collection-${id}` } })
-        const tag = el(document, 'span')
+        const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: `modranth-collection-${id}`, 'aria-describedby': `modranth-collection-state-${id}` } })
+        const tag = el(document, 'span', { attrs: { id: `modranth-collection-state-${id}` } })
         const row = el(document, 'li', { class: 'modranth-entry' }, [box, entryIcon(url), el(document, 'label', { class: 'grow modranth-strong modranth-cut', text: name, attrs: { for: box.id, title: name } }), tag])
-        const line: Line = { id, name, fit, otherLoader, run: null, ticked: true, row, box, tag }
+        const line: Line = { id, name, fit, otherLoader, run: null, clash: undefined, ticked: true, row, box, tag }
         box.addEventListener('change', () => {
           line.ticked = box.checked
           draw()
@@ -155,9 +175,12 @@ const content: StrategyHooks = {
           if (!open || now !== turn) return
           const loaders = loadersFor(target.loader)
           const here = inInstance()
-          lines = projects
+          const found = projects
             .map((project) => lineFor(project.id, project.name, project.icon_url, fits.get(project.id) ?? null, project.project_types.every((type) => type === 'mod' || !types.includes(type)) && !project.loaders.some((loader) => loaders.includes(loader))))
             .sort((a, b) => place(stateOf(a, here)) - place(stateOf(b, here)) || a.name.localeCompare(b.name))
+          await findClashes(found)
+          if (!open || now !== turn) return
+          lines = found
           leftOut = ids.size - lines.length
           text = ids.size ? strings.nothing : strings.empty
           list.replaceChildren(...lines.map((line) => line.row))
@@ -215,7 +238,10 @@ const content: StrategyHooks = {
       const cancel = button(words.cancel, app.close)
       const main = button('', () => void add(), 'main')
       const stop = api.onDomChange(() => {
-        if (hindrance() !== lastHindrance) draw()
+        if (hindrance() === lastHindrance) return
+        const isPackNew = lastHindrance === strings.packUnknown
+        draw()
+        if (isPackNew) void findClashes(lines).then(draw)
       })
 
       const paste = (focus: boolean) => {

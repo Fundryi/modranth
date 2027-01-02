@@ -20,6 +20,8 @@ export const strings = defineTexts('compare-instances', {
   add: 'Add',
   addProject: 'Add {project}',
   addAll: 'Add all {count}',
+  clashes: "{count} of these don't work together. Add only those you want, or all anyway.",
+  clashesHere: "{count, plural, one {# is left out, it doesn't} other {# are left out, they don't}} work with a mod you have.",
   adding: 'Adding ...',
   waiting: 'Waiting',
   added: 'Added',

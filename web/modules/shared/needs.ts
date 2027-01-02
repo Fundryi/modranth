@@ -1,5 +1,7 @@
 import type { ReadyApi } from '../../loader/src/api.ts'
+import { listed } from '../../loader/src/texts.ts'
 import { loadVersions, type ContentPage, type Item, type Version } from './content.ts'
+import { words } from './words.ts'
 
 export interface Need {
   project: string
@@ -69,11 +71,10 @@ export function allItems(api: ReadyApi, page: ContentPage): Item[] | null {
   return items
 }
 
-export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {
-  const versions = await loadVersions(api, items.flatMap((item) => item.version?.id ?? []))
+async function needsIn(api: ReadyApi, versions: Map<string, Version>): Promise<Map<string, Need[]>> {
   const pinned = [...versions.values()].flatMap((version) => (version.dependencies ?? []).flatMap((need) => (!need.project_id && need.version_id ? [need.version_id] : [])))
   const targets = pinned.length ? await loadVersions(api, pinned) : new Map<string, Version>()
-  const needs = new Map(
+  return new Map(
     [...versions].map(([id, version]) => [
       id,
       (version.dependencies ?? []).flatMap((need): Need[] => {
@@ -82,10 +83,56 @@ export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {
       }),
     ]),
   )
+}
+
+export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {
+  const versions = await loadVersions(api, items.flatMap((item) => item.version?.id ?? []))
   return {
     items,
     versions,
-    needs,
+    needs: await needsIn(api, versions),
     has,
   }
 }
+
+export interface Clash {
+  here: string[]
+  coming: string[]
+}
+
+export function findClashes({ items, needs }: Pick<Needs, 'items' | 'needs'>, coming: Version[]): Map<string, Clash> {
+  const on = items.flatMap((item) => (item.enabled && item.project && item.project_type === 'mod' ? [{ project: item.project.id, version: item.version?.id, title: item.project.title }] : []))
+  const next = coming.map(({ id, project_id }) => ({ project: project_id, version: id }))
+  type Mod = { project: string; version: string | undefined }
+  const excludes = (a: Mod, b: Mod) => clashes(needs.get(a.version ?? '') ?? [], b.project, b.version)
+  const apart = (a: Mod) => (b: Mod) => a.project !== b.project && (excludes(a, b) || excludes(b, a))
+  return new Map(next.flatMap((mod): Array<[string, Clash]> => {
+    const here = [...new Set(on.filter(apart(mod)).map(({ title }) => title))]
+    const others = next.filter(apart(mod)).map(({ project }) => project)
+    return here.length || others.length ? [[mod.project, { here, coming: others }]] : []
+  }))
+}
+
+const LONGEST_WAIT_MS = 4000
+
+export function loadClashes(api: ReadyApi, items: Item[], coming: Version[]): Promise<Map<string, Clash>> {
+  const load = async () => {
+    const versions = coming.length ? await loadVersions(api, items.flatMap((item) => (item.enabled && item.project_type === 'mod' && item.version?.id) || [])) : new Map<string, Version>()
+    return findClashes({ items, needs: await needsIn(api, new Map([...versions, ...coming.map((version) => [version.id, version] as const)])) }, coming)
+  }
+  return new Promise((resolve) => {
+    const cancel = api.after(LONGEST_WAIT_MS, () => resolve(new Map()))
+    load()
+      .catch((e: unknown) => {
+        api.loadFailed('what these mods do not work with', e)
+        return new Map<string, Clash>()
+      })
+      .then((found) => {
+        cancel()
+        resolve(found)
+      })
+  })
+}
+
+export const clashText = (here: string[], others: string[]): string =>
+  !here.length ? (others.length ? words.clash({ mods: listed(others) }) : '') : others.length ? words.clashBoth({ mods: listed(here), others: listed(others) }) : words.clashHere({ mods: listed(here) })

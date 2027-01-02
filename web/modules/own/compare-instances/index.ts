@@ -7,6 +7,7 @@ import { iconUrl } from '../../shared/cdn.ts'
 import { contentPage, loaderName, type Target, type Version } from '../../shared/content.ts'
 import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
+import { clashText, loadClashes, type Clash } from '../../shared/needs.ts'
 import { tool } from '../../shared/places.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
@@ -55,11 +56,12 @@ const content: StrategyHooks = {
       const all = api.contentQuery<Instance[]>(['instances', 'list'])
       return Array.isArray(all) ? all : []
     }
-    const read = async (instance: Instance): Promise<Map<string, Entry>> => {
+    const contentOf = async (instance: Instance): Promise<ListedItem[]> => {
       const of = { instanceId: instance.id }
       const [added, pack] = await Promise.all([api.appCommand<ListedItem[]>(ITEMS, of), instance.link ? api.appCommand<ListedItem[]>(PACK, of) : []])
-      return toEntries([...pack, ...added])
+      return [...pack, ...added]
     }
+    const read = async (instance: Instance) => toEntries(await contentOf(instance))
 
     const show = () => {
       const manager = page.manager()
@@ -78,6 +80,8 @@ const content: StrategyHooks = {
       const reasons = new Map<string, string>()
       const added = new Set<string>()
       let present = new Map<string, Entry>()
+      let installed: ListedItem[] = []
+      let clashes = new Map<string, Clash>()
       let running = false
       let turn = 0
       let fits: Map<string, Version> | null = null
@@ -92,7 +96,7 @@ const content: StrategyHooks = {
       const list = el(document, 'div', { class: 'modranth-compare-list modranth-sections', attrs: { tabindex: '0', role: 'group', 'aria-label': strings.title } })
       const note = el(document, 'span', { class: 'grow', attrs: { role: 'status' } })
       const again = button(strings.again, () => void loadFits())
-      const addAll = button('', () => add(addable()), 'main')
+      const addAll = button('', () => add(together()), 'main')
 
       const whyNot = (): string => {
         const now = own?.instance?.value
@@ -105,6 +109,12 @@ const content: StrategyHooks = {
       const needsLoader = ({ type }: Entry) => !kindsOf(manager).includes(type)
       const versionFor = ({ project }: Entry) => (project ? fits?.get(project) : undefined)
       const addable = () => (mine.reason ? [] : missing.filter((entry) => [undefined, 'failed'].includes(stateOf(entry)) && !needsLoader(entry) && versionFor(entry)))
+      const clashOf = ({ project }: Entry) => {
+        const clash = clashes.get(project ?? '')
+        const [there, coming] = [true, false].map((isThere) => missing.filter((entry) => clash?.coming.includes(entry.project ?? '') && (stateOf(entry) === 'added') === isThere).map(({ name }) => name))
+        return { here: [...(clash?.here ?? []), ...(there ?? [])], coming: coming ?? [] }
+      }
+      const together = () => addable().filter((entry) => !clashOf(entry).here.length)
       const add = (entries: Entry[]) => {
         for (const entry of entries) {
           const version = versionFor(entry)
@@ -151,10 +161,14 @@ const content: StrategyHooks = {
         draw() {
           mine.reason = whyNot()
           for (const row of rows) row()
-          const count = addable().length
+          const all = together()
+          const count = all.length
           addAll.textContent = strings.addAll({ count })
           addAll.hidden = count < 2
-          const text = mine.reason || refused || (offline ? strings.offline : '')
+          const isAgainst = all.filter((entry) => clashOf(entry).coming.length).length
+          const leftOut = addable().length - count
+          const against = addAll.hidden ? '' : [isAgainst ? strings.clashes({ count: isAgainst }) : '', leftOut ? strings.clashesHere({ count: leftOut }) : ''].filter(Boolean).join(' ')
+          const text = mine.reason || refused || (offline ? strings.offline : against)
           if (note.textContent !== text) note.textContent = text
           again.hidden = !offline || !!mine.reason
         },
@@ -167,7 +181,11 @@ const content: StrategyHooks = {
         mine.draw()
         try {
           const found = await fittingVersions(api, wanted, target)
-          if (at === turn) fits = found
+          const odds = await loadClashes(api, installed, wanted.flatMap(({ project, type }) => (type === 'mod' ? (found.get(project) ?? []) : [])))
+          if (at === turn) {
+            clashes = odds
+            fits = found
+          }
         } catch (e) {
           if (at === turn) offline = true
           report.lastError = message(e)
@@ -202,7 +220,9 @@ const content: StrategyHooks = {
         let drawn = ''
         const draw = () => {
           const state = stateOf(entry)
-          const next = [state, !!fits, mine.reason].join()
+          const clash = clashOf(entry)
+          const warning = clashText(clash.here, clash.coming)
+          const next = [state, !!fits, mine.reason, warning].join()
           if (next === drawn) return
           drawn = next
           const focused = right.contains(document.activeElement)
@@ -212,7 +232,7 @@ const content: StrategyHooks = {
           else if (needsLoader(entry)) right.replaceChildren(status(strings.needsLoader))
           else if (!fits) right.replaceChildren()
           else if (!versionFor(entry)) right.replaceChildren(status(strings.notYet({ version: entry.type === 'mod' ? runs(from) : target.gameVersion })))
-          else right.replaceChildren(...(state === 'failed' ? [failure(entry)] : []), adder(entry, !mine.reason))
+          else right.replaceChildren(...(state === 'failed' ? [failure(entry)] : warning ? [el(document, 'span', { class: 'modranth-tag warn modranth-clash', text: warning })] : []), adder(entry, !mine.reason))
           if (focused) (right.closest('li')?.nextElementSibling?.querySelector<HTMLElement>('button:not(:disabled)') ?? list).focus({ preventScroll: true })
         }
         rows.push(draw)
@@ -232,6 +252,7 @@ const content: StrategyHooks = {
         const from = other
         if (!from) return
         fits = null
+        clashes = new Map()
         offline = false
         refused = ''
         missing = []
@@ -242,10 +263,11 @@ const content: StrategyHooks = {
         say(strings.reading)
         mine.draw()
         try {
-          const [mineNow, theirs] = await Promise.all([read(here), read(from)])
+          const [mineNow, theirs] = await Promise.all([contentOf(here), read(from)])
           if (view !== mine || at !== turn) return
-          present = mineNow
-          const found = compare(mineNow, theirs, forIntl())
+          installed = mineNow
+          present = toEntries(mineNow)
+          const found = compare(present, theirs, forIntl())
           missing = found.missing
           Object.assign(report, { missing: missing.length, versions: found.versions.length, states: found.states.length, only: found.only.length, same: found.same })
           same.textContent = strings.same({ count: found.same })
