@@ -27,6 +27,7 @@
 .modranth-tag.good{background:var(--color-green-highlight);color:var(--color-green)}
 .modranth-tag.warn{background:var(--color-orange-highlight);color:var(--color-orange)}
 .modranth-tag.bad{background:var(--color-red-highlight);color:var(--color-red)}
+.modranth-tag.modranth-clash{flex:0 1 auto;max-width:60%;height:auto;min-height:1.25rem;padding:.1875rem .5rem;border-radius:.625rem;line-height:.875rem;white-space:normal;overflow-wrap:anywhere}
 .opacity-50 .modranth-tag:is(.good,.warn,.bad){color:var(--color-contrast)}
 .modranth-text{line-height:1.5;overflow-wrap:anywhere}
 .modranth-text h5{margin:1rem 0 .5rem;font-size:1rem;font-weight:600;color:var(--color-contrast)}

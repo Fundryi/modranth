@@ -14,5 +14,8 @@ export const words = defineTexts('common', {
   tooMany: 'Modrinth asks for a pause. Try again in {count, plural, one {# minute} other {# minutes}}.',
   down: 'Modrinth does not answer right now. Try again in {count, plural, one {# minute} other {# minutes}}.',
   unfinished: 'The app has not finished installing or updating this instance. Its downloads show how it stands.',
+  clash: "Doesn't work with {mods}",
+  clashHere: "Doesn't work with {mods}, which you have",
+  clashBoth: "Doesn't work with {mods}, which you have, or with {others}",
   unclear: 'It is not clear if the game is running, so nothing was changed.',
 })
