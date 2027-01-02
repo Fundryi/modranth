@@ -7,7 +7,7 @@ const HANDLED = 'modranth:opened'
 const WITH_SOMETHING = 'something'
 const ASKED_BY_THEN = '.app-grid-navbar'
 
-export interface Opening {
+interface Opening {
   follow(filter: FetchFilter): void
   answerAlone(): void
   stopAnswering(): void

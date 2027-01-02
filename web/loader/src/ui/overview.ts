@@ -277,7 +277,6 @@ export function createOverview(win: Window, { actions, pictures, startsOn, updat
           own.focus()
         })],
       } : null)
-      back.hidden = undo === null
       setText(lineText, undo && now ? strings.startChanged({ start: strings[now.title], count: changes }) : '')
       line.hidden = lineText.textContent === ''
 

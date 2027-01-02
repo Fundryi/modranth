@@ -13,7 +13,7 @@ const GAMES = 'plugin:process|process_get_all'
 const INSTALLS = 'plugin:install|install_job_list'
 const RESTART = 'restart_app'
 
-export interface News {
+interface News {
   version: string
   text: string
 }

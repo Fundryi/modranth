@@ -1,5 +1,4 @@
 import type { LoaderStats } from './api.ts'
-import { message } from './message.ts'
 
 interface IpcHealth {
   onFallback(fn: () => void): void
@@ -15,19 +14,15 @@ export function installWarnWatch(stats: LoaderStats): IpcHealth | null {
   const listeners: Array<() => void> = []
   let isOff = false
   const wrapped = function (this: unknown, first?: unknown) {
-    try {
-      if (!isOff && typeof first === 'string' && first.indexOf(FALLBACK_WARNING) === 0 && !stats.fallbackWarningSeen) {
-        stats.fallbackWarningSeen = true
-        for (const fn of listeners) {
-          try {
-            fn()
-          } catch {
-            continue
-          }
+    if (!isOff && typeof first === 'string' && first.indexOf(FALLBACK_WARNING) === 0 && !stats.fallbackWarningSeen) {
+      stats.fallbackWarningSeen = true
+      for (const fn of listeners) {
+        try {
+          fn()
+        } catch {
+          continue
         }
       }
-    } catch (e) {
-      stats.errors.push('warn: ' + message(e))
     }
     return realWarn.apply(con, arguments as unknown as unknown[])
   }

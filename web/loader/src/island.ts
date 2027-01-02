@@ -162,7 +162,7 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
       slots.delete(parent)
     }
   }
-  const update = (force: boolean) => {
+  const refresh = () => {
     if (removed) return
     try {
       const all = spec.places()
@@ -175,14 +175,13 @@ export function createIslands<P extends KeyedPlace>(win: Window, watch: DomWatch
           slot = createSlot<[P]>(win.document, spec.id, 'div', (element, onUnmount, at) => spec.render(element, at, onUnmount), reportOnce)
           slots.set(parent, slot)
         }
-        slot.fill(place, place.key, force, place)
+        slot.fill(place, place.key, false, place)
       }
     } catch (e) {
       keepOnly()
       reportOnce(`islands ${spec.id} not placed (${message(e)})`)
     }
   }
-  const refresh = () => update(false)
   const { pages } = spec
   const stop = watch.onChange(refresh, pages && ((at) => slots.size > 0 || pages.test(at)))
   refresh()

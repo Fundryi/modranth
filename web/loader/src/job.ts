@@ -4,7 +4,7 @@ interface NativeWindow extends Window {
   chrome?: { webview?: { postMessage(message: unknown): void } }
 }
 
-export interface Job {
+interface Job {
   do: string
   instance: string
   [detail: string]: unknown

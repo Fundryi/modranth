@@ -1,4 +1,4 @@
-export type Value = string | number
+type Value = string | number
 export type Values = Record<string, Value>
 type Make = (values: Record<string, unknown>, count?: number) => unknown[]
 
@@ -6,7 +6,7 @@ interface TextWith {
   (values: Values): string
   parts<N>(values: Record<string, Value | N>): Array<string | N>
 }
-export type Texts<T extends Record<string, string>> = { readonly [K in keyof T]: T[K] extends `${string}{${string}` ? TextWith : string }
+type Texts<T extends Record<string, string>> = { readonly [K in keyof T]: T[K] extends `${string}{${string}` ? TextWith : string }
 
 export const ENGLISH = 'en-US'
 const NAME = /^\s*(\w+)\s*/

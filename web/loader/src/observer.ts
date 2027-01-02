@@ -1,6 +1,6 @@
 import { message } from './message.ts'
 
-export type Concerns = (path: string) => boolean
+type Concerns = (path: string) => boolean
 
 export interface DomWatch {
   onChange(fn: () => void, concerns?: Concerns): () => void

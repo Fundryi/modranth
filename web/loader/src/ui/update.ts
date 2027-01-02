@@ -9,7 +9,7 @@ import { button, setText, type OpenLink, type Trouble } from './parts.ts'
 const RELEASES = 'https://github.com/Fundryi/modranth/releases'
 const WHOLE_TIME_S = 10
 
-export const updateStrings = defineTexts('updates', {
+const strings = defineTexts('updates', {
   here: 'Modranth {version} is here',
   ready: 'Modranth {version} is ready',
   updated: 'Modranth is updated to {version}',
@@ -43,7 +43,6 @@ export const updateStrings = defineTexts('updates', {
   checkedAt: 'Checked at {time}.',
   updatingTo: 'Updating to {version}',
 })
-const strings = updateStrings
 
 const waiting = { game: 'waitsForGame', install: 'waitsForInstall', ai: 'waitsForAi', opened: 'waitsForOpened', hand: 'waitsForHand' } as const
 
@@ -84,7 +83,7 @@ interface Behavior {
   onHide?(): void
 }
 
-export function updateTitle(state: UpdateState, own: string): string {
+function updateTitle(state: UpdateState, own: string): string {
   switch (state.kind) {
     case 'looking': return strings.looking
     case 'newest': return strings.newest({ version: own })
@@ -96,7 +95,7 @@ export function updateTitle(state: UpdateState, own: string): string {
   }
 }
 
-export function updateText(state: UpdateState, own: string): string {
+function updateText(state: UpdateState, own: string): string {
   switch (state.kind) {
     case 'newest': return strings.checkedAt({ time: new Intl.DateTimeFormat(forIntl(), { hour: '2-digit', minute: '2-digit' }).format(state.at) })
     case 'found': return strings.youHave({ version: own })
@@ -119,7 +118,6 @@ export function updateNotice(doc: Document, updater: Updater, ui: UpdateUi): Tro
   if (state.kind !== 'found' && state.kind !== 'ready') return null
   return {
     key: `${state.kind} ${state.version} ${isCounting(state)}`,
-    isTicking: isCounting(state),
     title: updateTitle(state, updater.own),
     text: updateText(state, updater.own),
     controls: () => [

@@ -271,7 +271,7 @@ interface Auth {
 
 export const readPath = (vue: VueCapture): string => globalProperties(vue).$router?.currentRoute?.value?.path ?? ''
 
-export function readRoute(vue: VueCapture): AppRoute {
+function readRoute(vue: VueCapture): AppRoute {
   const raw = globalProperties(vue).$router?.currentRoute?.value ?? {}
   const params: Record<string, string> = {}
   for (const [name, value] of Object.entries(raw.params ?? {})) if (value !== undefined && value !== null && value !== '') params[name] = Array.isArray(value) ? value.join('/') : String(value)
