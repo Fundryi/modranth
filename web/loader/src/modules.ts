@@ -114,6 +114,7 @@ import offlineAccountsAbout from '../../modules/own/offline-accounts/about.json'
 import secondCopyCode from '../../modules/own/second-copy/index.ts'
 import secondCopyManifest from '../../modules/own/second-copy/manifest.json'
 import secondCopyAbout from '../../modules/own/second-copy/about.json'
+import secondCopyCss from '../../modules/own/second-copy/second-copy.css'
 import instanceBinCode from '../../modules/own/instance-bin/index.ts'
 import instanceBinManifest from '../../modules/own/instance-bin/manifest.json'
 import instanceBinAbout from '../../modules/own/instance-bin/about.json'
@@ -286,7 +287,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
   { about: instanceAccountAbout, manifest: instanceAccountManifest as ModuleManifest, code: instanceAccountCode, stylesheets: { 'instance-account.css': instanceAccountCss } },
   { about: offlineAccountsAbout, manifest: offlineAccountsManifest as ModuleManifest, code: offlineAccountsCode, stylesheets: {} },
-  { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: {} },
+  { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: { 'second-copy.css': secondCopyCss } },
   { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },
   { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: { 'needed-mods.css': neededModsCss } },
   { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: {} },

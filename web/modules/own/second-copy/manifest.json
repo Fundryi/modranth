@@ -1,7 +1,7 @@
 {
   "id": "second-copy",
   "title": "Play a pack twice",
-  "description": "Makes a second copy of an instance without its worlds, for a second account.",
+  "description": "Makes a second copy of an instance without its worlds, so that two accounts can play the same pack at the same time.",
   "default": "on",
   "startsLive": true,
   "verifiedOn": [
@@ -11,8 +11,16 @@
     "plugin:auth|get_users",
     "plugin:install|install_create_instance",
     "plugin:install|install_job_get",
+    "plugin:instance|instance_edit",
+    "plugin:instance|instance_get",
+    "plugin:instance|instance_get_content_items",
+    "plugin:instance|instance_get_full_path",
+    "plugin:instance|instance_list",
+    "plugin:instance|instance_remove",
+    "plugin:instance|instance_set_project_locked",
+    "plugin:instance|instance_set_synced_option",
     "plugin:instance|instance_sync_content_files",
-    "plugin:instance|instance_get_full_path"
+    "plugin:process|process_get_by_instance_id"
   ],
   "programJobs": [
     "copy-files"
@@ -26,8 +34,80 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "i18n",
+          "id": "app.library.instance.action.duplicate"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region"
+        },
+        {
+          "kind": "text",
+          "value": "context-menu-"
+        },
+        {
+          "kind": "provide",
+          "key": "modrinth:instanceLaunchState",
+          "fields": [
+            "isStarting"
+          ]
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:auth|get_users"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_create_instance"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:install|install_job_get"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_edit"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_content_items"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_get_full_path"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_list"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_remove"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_set_project_locked"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_set_synced_option"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:instance|instance_sync_content_files"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:process|process_get_by_instance_id"
         }
-      ]
+      ],
+      "stylesheet": "second-copy.css"
     }
   ]
 }

@@ -1,0 +1,28 @@
+.modranth-copy-form{display:flex;flex-direction:column;gap:1.25rem;padding:1.5rem;line-height:1.5}
+.modranth-copy-part{display:flex;flex-direction:column;gap:.5rem;min-width:0}
+.modranth-copy-pick{display:grid;align-items:center;color:var(--color-contrast)}
+.modranth-copy-pick>*{grid-area:1/1}
+.modranth-copy-pick>svg{justify-self:end;margin-right:.75rem;pointer-events:none}
+.modranth-window .modranth-copy-field{appearance:none;width:100%;height:2.5rem;min-width:0;margin:0;padding:0 .75rem;border:0;border-radius:.75rem;outline:0;background:var(--surface-4);box-shadow:inset 0 0 0 1px var(--surface-5);color:var(--color-contrast);font:inherit;font-weight:500}
+.modranth-window select.modranth-copy-field{padding-right:2.25rem;text-overflow:ellipsis;cursor:pointer}
+.modranth-copy-field option{background:var(--surface-3);color:var(--color-contrast)}
+.modranth-window .modranth-copy-field:focus-visible{box-shadow:inset 0 0 0 1px var(--surface-5),0 0 0 4px var(--color-brand-shadow)}
+.modranth-copy-list{overflow:hidden;border:1px solid var(--surface-5);border-radius:1rem;background:var(--surface-3)}
+.modranth-copy-row{display:flex;align-items:center;gap:.75rem;min-height:2.75rem;padding:.5rem 1rem;color:var(--color-contrast);cursor:pointer}
+.modranth-copy-row+.modranth-copy-row{border-top:1px solid var(--surface-5)}
+.modranth-copy-row>.grow,.modranth-copy-head>.grow{flex:1;min-width:0}
+.modranth-copy-row:has(:disabled){cursor:default}
+.modranth-copy-row.off{color:var(--color-secondary)}
+.modranth-copy-row.off>.modranth-check{opacity:.5}
+.modranth-copy-size{flex:none;color:var(--color-secondary);font-size:.875rem;font-variant-numeric:tabular-nums}
+.modranth-copy-notes{overflow-wrap:anywhere;color:var(--color-base);font-size:.875rem}
+.modranth-copy-notes>div+div{margin-top:.25rem}
+.modranth-copy-head{display:flex;align-items:center;gap:.75rem;overflow-wrap:anywhere}
+.modranth-copy-head .modranth-strong{font-size:1.125rem}
+.modranth-copy-head>.modranth-entry-icon{width:3rem;height:3rem;border-radius:.75rem}
+.modranth-copy-head svg{width:1.5rem;height:1.5rem}
+.modranth-copy-bar{height:.5rem;overflow:hidden;border-radius:9999px;background:var(--surface-5)}
+.modranth-copy-bar>span{display:block;height:100%;border-radius:9999px;background:var(--color-brand)}
+.modranth-copy+.modranth-window-footer .bad{color:var(--color-red)}
+.modranth-window:has(.modranth-copy) h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.modranth-copy-bar>span{transition:width .2s linear}}

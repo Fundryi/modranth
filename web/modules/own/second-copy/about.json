@@ -1,7 +1,7 @@
 {
   "short": "Second copy",
-  "what": "Makes a second copy of an instance without its worlds, so that you can play the same pack with two accounts at the same time.",
-  "where": "In the menu of an instance",
+  "what": "Makes a second copy of an instance, so that two accounts can play the same pack at the same time. Mods, packs and settings come along, worlds, screenshots, backups and logs only if you tick them. The copy gets the memory, Java and window of the original and the account you pick. The original stays as it is.",
+  "where": "In the menu of an instance, below \"Duplicate\"",
   "network": null,
   "login": false,
   "words": "multi instance twice duplicate clone alt account"
