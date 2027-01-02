@@ -252,9 +252,10 @@ const isUnfinished = async (app: App, key: string, value: Value): Promise<boolea
   isVersion(key) && value.job !== undefined && isReturn(value) && !(value.job && (await findJob(app, value.job))?.status === 'succeeded')
 
 async function planOptions(app: App, instance: AppInstance): Promise<Back<ValueStep>> {
+  const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
+  if (!Object.keys(valuesOf(app, instance.id)).some((key) => key === OPTIONS_NOTE || key.startsWith(OPTION))) return plan
   const now = await readText(app, instance.id, OPTIONS, MOST_KEPT)
   const note = optionsNote(app, instance.id, now)
-  const plan: Back<ValueStep> = { steps: [], blocked: [], users: [] }
   const to = (was: string | null) => ({ ...plan, steps: now === was ? [] : [{ key: OPTIONS_NOTE, now, was, change: describe(OPTIONS_NOTE, now, was) }] })
   if (!note) return plan
   const texts = textsOf(note)
