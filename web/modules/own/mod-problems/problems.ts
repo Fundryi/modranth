@@ -62,7 +62,7 @@ const RENDERER_NAMES = /sodium|embeddium|rubidium/
 const plain = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}]/gu, '')
 
 function namesOf(item: InstalledItem): string[] {
-  const words = item.file_name.toLowerCase().replace(/(\.jar)?(\.disabled)?$/, '').split(/[^\p{L}\p{N}]+/u)
+  const words = item.file_name.toLowerCase().replace(/(\.(?:jar|zip))?(\.disabled)?$/, '').split(/[^\p{L}\p{N}]+/u)
   const version = words.findIndex((word) => /^(v|mc)?\d/.test(word))
   const name = version > 0 ? words.slice(0, version) : words
   while (LOADER_WORDS.includes(name.at(-1) ?? '')) name.pop()
@@ -173,7 +173,7 @@ function surelyLacks(needs: Needs, target: Target, inside: Inside): (item: Item,
   return (item, project, off) => {
     if (item.project_type !== 'mod') {
       const core = coreOf(project.title)
-      return !hasOptiFine && !(core && jars.some((jar) => jar.includes(core))) && ![...ids, ...packs].some((id) => isCalled(id, project))
+      return !hasOptiFine && !(core && jars.some((jar) => jar.includes(core))) && ![...ids, ...(item.project_type === 'datapack' ? packs : [])].some((id) => isCalled(id, project))
     }
     const file = readIn(inside, item)
     const offered = off ? idsOf(readIn(inside, off)) : []
