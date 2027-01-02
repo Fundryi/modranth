@@ -146,13 +146,15 @@ export function launcherHands(app: App): Record<string, Hand> {
       }
       const about = JSON.stringify([id, name, version, asked])
       const stillGoing = 'The app still writes the file. Call again, it goes on.'
+      const writesAnother = () => new Refusal('NOT_READY', 'The app still writes another modpack into this file. Name another path.')
       const known = exporting.find(path)
       if (known?.about === about && !(known.end && 'result' in known.end)) return exporting.join(path, args, stillGoing)
-      if (known && !known.end) throw new Refusal('NOT_READY', 'The app still writes another modpack into this file. Name another path.')
+      if (known && !known.end) throw writesAnother()
       await ensureStill(instance)
       const { secret: shown } = await lookInto(instance, asked, args)
       await app.consent.allow(['export'], instance, args, shown.length ? { action: 'exportSecrets', target: `${id}\n${path}`, name: instance.name, lines: shown } : null)
       const other = exporting.find(path)
+      if (other && !other.end && other.about !== about) throw writesAnother()
       if (!other || other.end) {
         exporting.begin(path, about, () => app.alone(id, async () => {
           ensureInTime(args)
