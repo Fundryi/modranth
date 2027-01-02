@@ -85,7 +85,7 @@ export function checkAnchor(anchor: Anchor, env: AnchorEnv): AnchorOutcome {
   }
   switch (anchor.kind) {
     case 'ipc':
-      return inJs([anchor.command])
+      return inJs(['"', "'", '`'].map((quote) => anchor.command + quote))
     case 'text':
       return inJs([anchor.value])
     case 'component':
