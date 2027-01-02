@@ -65,6 +65,10 @@ import pictureViewCode from '../../modules/own/picture-view/index.ts'
 import pictureViewManifest from '../../modules/own/picture-view/manifest.json'
 import pictureViewAbout from '../../modules/own/picture-view/about.json'
 import pictureViewCss from '../../modules/own/picture-view/picture-view.css'
+import downloadsFilterCode from '../../modules/own/downloads-filter/index.ts'
+import downloadsFilterManifest from '../../modules/own/downloads-filter/manifest.json'
+import downloadsFilterAbout from '../../modules/own/downloads-filter/about.json'
+import downloadsFilterCss from '../../modules/own/downloads-filter/downloads-filter.css'
 import discoverMemoryCode from '../../modules/own/discover-memory/index.ts'
 import discoverMemoryManifest from '../../modules/own/discover-memory/manifest.json'
 import discoverMemoryAbout from '../../modules/own/discover-memory/about.json'
@@ -250,6 +254,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: modNotesAbout, manifest: modNotesManifest as ModuleManifest, code: modNotesCode, stylesheets: { 'mod-notes.css': modNotesCss } },
   { about: oldModsAbout, manifest: oldModsManifest as ModuleManifest, code: oldModsCode, stylesheets: { 'old-mods.css': oldModsCss } },
   { about: pictureViewAbout, manifest: pictureViewManifest as ModuleManifest, code: pictureViewCode, stylesheets: { 'picture-view.css': pictureViewCss } },
+  { about: downloadsFilterAbout, manifest: downloadsFilterManifest as ModuleManifest, code: downloadsFilterCode, stylesheets: { 'downloads-filter.css': downloadsFilterCss } },
   { about: discoverMemoryAbout, manifest: discoverMemoryManifest as ModuleManifest, code: discoverMemoryCode, stylesheets: { 'discover-memory.css': discoverMemoryCss } },
   { about: listNumbersAbout, manifest: listNumbersManifest as ModuleManifest, code: listNumbersCode, stylesheets: { 'list-numbers.css': listNumbersCss } },
   { about: listFiltersAbout, manifest: listFiltersManifest as ModuleManifest, code: listFiltersCode, stylesheets: {} },
@@ -289,7 +294,7 @@ const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'mod-settings', 'old-mods', 'unfreeze'] },
   { id: 'instances', title: 'Your instances', major: false, features: ['world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards', 'better-export'] },
   { id: 'game', title: 'Minecraft itself', major: false, features: ['crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready'] },
-  { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'discover-memory', 'discover-installed', 'several-at-once'] },
+  { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'downloads-filter', 'discover-memory', 'discover-installed', 'several-at-once'] },
   { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]

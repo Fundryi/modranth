@@ -1,0 +1,8 @@
+{
+  "short": "By downloads",
+  "what": "Shows only projects with at least 1,000, 10,000, 100,000 or 1 million downloads. The button has a colour while it is on, because good new projects are hidden too. It stays on when you change the tab, the sorting or the page, and is off again after a restart.",
+  "where": "In Discover, next to the sorting",
+  "network": null,
+  "login": false,
+  "words": "popular minimum count search sort few unknown"
+}

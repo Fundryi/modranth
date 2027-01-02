@@ -1,0 +1,28 @@
+{
+  "id": "downloads-filter",
+  "title": "Filter by downloads",
+  "description": "Shows only projects with many downloads in Discover.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:cache|get_search_results_v3"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "stylesheet": "downloads-filter.css",
+      "anchors": [
+        { "kind": "route", "path": "/browse/:projectType" },
+        { "kind": "ipc", "command": "plugin:cache|get_search_results_v3" },
+        { "kind": "text", "value": "browseManagerContext", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "search mt-2 [overflow-anchor:none]", "chunk": "BrowsePage" },
+        { "kind": "text", "value": "defaultQueryOptions" }
+      ]
+    }
+  ]
+}
