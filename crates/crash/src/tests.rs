@@ -405,6 +405,11 @@ fn a_stack_trace_leads_to_the_mod_whose_code_ran() {
     ] {
         assert_eq!(report(trace).causes[0].id, id, "{trace}");
     }
+    let cut_off = "java.lang.RuntimeException: x\n\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)\nCaused by: java.lang.NullPointerException";
+    assert_eq!(
+        blamed(&explained(vec![launcher(cut_off, "exit code: 1")])),
+        [("mod-crashed", vec!["mods/lanterntweaks-2.0.jar"])]
+    );
     assert!(report("java.lang.ArithmeticException: / by zero\n\tat net.minecraft.class_757.method_3188(class_757.java:1)").causes.is_empty());
 }
 

@@ -404,13 +404,16 @@ fn last_trace<'a>(texts: &'a [Text<'a>]) -> Option<(&'a Text<'a>, Vec<Block<'a>>
         Some(known) => Some((text, known, Ending::Said)),
         None => {
             let blocks = blocks(text, traces(&text.body).last()?);
-            let end = blocks.last()?.frames.last()?.1;
+            let last = blocks.last()?;
+            let end = last.frames.last().map_or(last.at, |(_, at)| *at);
             let is_the_end = text.body[end..]
                 .lines()
                 .skip(1)
                 .all(|line| line.trim().is_empty() || line.starts_with(EXITED));
             let ending = if is_the_end {
                 Ending::LastWords
+            } else if last.frames.is_empty() {
+                return None;
             } else {
                 Ending::Unknown
             };
