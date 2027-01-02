@@ -16,6 +16,7 @@ interface Feature {
   name: string
   on: boolean
   working: boolean
+  only?: string
   options: FeatureOption[]
 }
 
@@ -48,6 +49,7 @@ export const featureHands = (app: App, features: Features): Record<string, Hand>
     if (typeof on === 'boolean' ? isOption : !isOption) throw new Refusal('BAD_REQUEST', 'Name either "on", true or false, or an "option" with its "value".')
     const found = features.list().find((feature) => feature.id === id)
     if (!found) throw new Refusal('NOT_FOUND', `Modranth has no feature "${id}". Call manage_modranth without inputs for the list.`)
+    if (on === true && found.only) throw new Refusal('REFUSED', `${quoted(found.name)} works only on ${found.only}.`)
     const option = isOption ? found.options.find((one) => one.id === wanted) : undefined
     if (isOption && !option) throw new Refusal('NOT_FOUND', `${quoted(found.name)} has no option "${String(wanted)}".${found.options.length ? ` It has ${found.options.map((one) => one.id).join(', ')}.` : ''}`)
     if (option) readOption(option, args.value)

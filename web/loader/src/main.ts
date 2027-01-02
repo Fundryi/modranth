@@ -18,7 +18,7 @@ import { createPublicApi, createRateLimit } from './public-api.ts'
 import { isReloaded, keepLeftOut, readLeftOut, type LeftOut } from './left-out.ts'
 import { KEY, moduleKey, openStore, optionKey, optionText, readSettings, startsOn, type AnchorCache, type Store } from './settings.ts'
 import { createShortcuts } from './shortcuts.ts'
-import { hasProblem, statusLine, type OffReason, type RunState, type StopReason } from './status.ts'
+import { hasProblem, statusLine, systems, type OffReason, type RunState, type StopReason } from './status.ts'
 import { cacheResults, decide, evaluateStrategies, needsAppBeforeMount, registrationPlan, skipLine, withChosenStrategies, type StrategyCheck } from './strategies.ts'
 import { installStyles } from './styles.ts'
 import { coverCards, redrawCards } from './ui/card.ts'
@@ -362,6 +362,7 @@ function run(win: Window, rawFacts: unknown): void {
         name: title,
         on,
         working: run.kind === 'active',
+        ...(run.kind === 'needless' && run.only && { only: systems(run.only) }),
         options: options.map(({ spec, value }) => ({ id: spec.id, name: spec.title, value: String(value), first: String(spec.default), ...(spec.kind !== 'colour' && { choices: spec.kind === 'choice' ? spec.choices.map((choice) => choice.value) : ['true', 'false'] }) })),
       })),
       set(id, on) {
