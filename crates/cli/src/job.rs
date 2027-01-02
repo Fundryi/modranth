@@ -100,7 +100,9 @@ fn run(file: &Path) -> Option<()> {
             "update-look" => Some(page_update::look(home, &question)),
             "update-install" => Some(page_update::install(home, &progress)),
             "offline-add" => Some(offline::add(&question)),
-            "bin-list" | "bin-back" | "bin-empty" => Some(bin::work(home, &question, &progress)),
+            "bin-list" | "bin-back" | "bin-empty" => {
+                Some(bin::work(&instance, &question, &progress))
+            }
             _ => is_there
                 .then(|| work(question, &instance, place, unfinished.as_mut(), &progress))
                 .flatten(),
@@ -161,7 +163,7 @@ fn work(
             Some(json!({"files": mod_names(instance, known)}))
         }
         ("names", ..) => names(&question),
-        ("bin-keep", ..) => Some(bin::keep(place.parent()?, instance, &question, progress)),
+        ("bin-keep", ..) => Some(bin::keep(instance, &question)),
         ("copy-files", ..) => Some(second_copy::copy(instance, &question, progress)),
         ("world-info" | "world-copy" | "world-import", ..) => {
             Some(world_tools::work(instance, &question, unfinished, progress))

@@ -1,0 +1,285 @@
+import type { ReadyApi } from '../../../loader/src/api.ts'
+import { Refused } from '../../../loader/src/fetch-filter.ts'
+import { message } from '../../../loader/src/message.ts'
+import { whyNotNow } from '../../shared/gate.ts'
+import { askProgram, newToken, type Told } from '../../shared/jobs.ts'
+import { createQueue } from '../../shared/queue.ts'
+import { words } from '../../shared/words.ts'
+import { strings } from './strings.ts'
+
+type Link = { type: string; modpack_project_id?: string | null; modpack_version_id?: string | null }
+
+export interface Instance {
+  id: string
+  path: string
+  name: string
+  install_stage: string
+  game_version: string
+  loader: string
+  loader_version?: string | null
+  icon_path?: string | null
+  icon_config?: unknown
+  group_ids: string[]
+  synced_options: Record<string, boolean>
+  link?: Link | null
+  shared_instance?: object | null
+  [setting: string]: unknown
+}
+
+export interface Content {
+  worlds: number
+  bytes: number
+}
+
+export interface Kept {
+  token: string
+  at: number
+  worlds: number | null
+  bytes: number | null
+  busy: boolean
+  icon: string | null
+  info: Instance
+}
+
+interface Answer extends Told {
+  cause?: string
+  why?: string
+  entries?: Kept[]
+  found?: Array<Partial<Content> & { cause?: string }>
+}
+
+interface Job {
+  status: string
+  instance_id?: string | null
+  target?: { instance_id?: string | null }
+  error?: { message?: string } | null
+}
+
+export interface Back {
+  made: Instance
+  isShared: boolean
+}
+
+interface Going {
+  token: string
+  id: string
+  info: Instance
+}
+
+const LIST = 'plugin:instance|instance_list'
+const GET = 'plugin:instance|instance_get'
+const PATH = 'plugin:instance|instance_get_full_path'
+const EDIT = 'plugin:instance|instance_edit'
+const CREATE = 'plugin:install|install_create_instance'
+const JOB = 'plugin:install|install_job_get'
+const SYNC = 'plugin:instance|instance_sync_content_files'
+const SHARE = 'plugin:instance|instance_set_synced_option'
+const SHARED = 'plugin:instance|instance_get_global_synced_options'
+const GROUPS = 'plugin:instance|instance_list_groups'
+const SETTINGS = 'plugin:settings|settings_get'
+
+const SAME = ['update_channel', 'java_path', 'extra_launch_args', 'custom_env_vars', 'memory', 'force_fullscreen', 'game_resolution', 'hooks', 'sandbox', 'visible_tabs']
+const FAVORITES = 'group:favorites'
+const SESSION = 'modranth:instanceBin'
+const GOING = 'kept.going'
+const FILLED = 'kept.filled'
+const JOB_MS = 500
+const ALL = 'all'
+
+export class Trouble extends Error {}
+
+const freeName = (name: string, taken: string[]): string => {
+  const base = name.replace(/ \(\d+\)$/, '')
+  let free = name
+  for (let count = 2; taken.includes(free); count++) free = `${base} (${count})`
+  return free
+}
+
+const linkOf = ({ link }: Instance): object | null => {
+  if (link?.type !== 'shared_instance' && link?.type !== 'modrinth_hosting') return link ?? null
+  const { modpack_project_id: project_id, modpack_version_id: version_id } = link
+  return project_id && version_id ? { type: 'modrinth_modpack', project_id, version_id } : null
+}
+
+const reasonOf = ({ cause, about, why }: Answer): string =>
+  cause === 'held' ? strings.held({ name: about ?? '' })
+  : cause === 'busy' ? strings.busy
+  : cause === 'missing' ? strings.gone
+  : cause === 'taken' ? strings.taken({ name: about ?? '' })
+  : strings.noRoom({ why: about ?? why ?? String(cause) })
+
+export type Work = ReturnType<typeof createWork>
+
+export function createWork(api: ReadyApi, onChange: () => void) {
+  const known = sessionStorage.getItem(SESSION)
+  const session = known ?? newToken()
+  sessionStorage.setItem(SESSION, session)
+  const queue = createQueue<string>()
+  const inTurn = <T>(work: () => Promise<T>) => queue(ALL, work)
+  let isFirst = true
+  let entries: Kept[] | null = null
+
+  const command = <T>(name: string, args: Record<string, unknown>): Promise<T> =>
+    api.appCommand<T>(name, args).catch((e: unknown) => {
+      throw e instanceof Error ? e : new Error((e as { message?: string } | null)?.message ?? String(e))
+    })
+  const rootOf = async (): Promise<string> => {
+    const { custom_dir: next, prev_custom_dir: current } = await command<{ custom_dir: string; prev_custom_dir?: string | null }>(SETTINGS, {})
+    return current ?? next
+  }
+  const ask = async (job: string, question: Record<string, unknown>) => askProgram<Answer>(api, job, await rootOf(), question)
+  const instances = () => command<Instance[]>(LIST, {})
+  const instanceOf = (id: string) => command<Instance | null>(GET, { instanceId: id })
+
+  const read = async (): Promise<void> => {
+    const there = isFirst ? Object.fromEntries((await instances()).map(({ id, path }) => [id, path])) : {}
+    const told = await ask('bin-list', { isFirst, session, there })
+    if (told.cause && told.cause !== 'missing') throw new Error(reasonOf(told))
+    isFirst = false
+    entries = (told.entries ?? []).sort((a, b) => b.at - a.at)
+    api.store(FILLED, entries.length > 0 || null)
+    onChange()
+  }
+
+  const look = async (paths: string[]): Promise<Array<Content | 'linked' | null>> => {
+    const { found = [] } = await ask('bin-list', { look: paths })
+    return paths.map((_, i) => {
+      const { cause, worlds = 0, bytes = 0 } = found[i] ?? { cause: 'missing' }
+      return cause === 'link' ? 'linked' : cause ? null : { worlds, bytes }
+    })
+  }
+
+  const hindrance = async ({ id, install_stage }: Instance): Promise<string> => {
+    if (install_stage.endsWith('installing')) return words.unfinished
+    const reason = await whyNotNow(api, id)
+    return reason === words.unfinished ? '' : reason
+  }
+
+  const keep = async (id: string, content: Content | null): Promise<Kept | null> => {
+    const info = await instanceOf(id)
+    if (!info) return null
+    const reason = await hindrance(info)
+    if (reason) throw new Refused(strings.nothingDeleted({ why: reason }))
+    const token = newToken()
+    api.store(FILLED, true)
+    let told: Answer
+    try {
+      told = await ask('bin-keep', { path: info.path, token, session, info, ...content })
+    } catch (e) {
+      api.report(`instance not kept (${message(e)})`)
+      await takeBack(token, info.path)
+      throw new Refused(strings.nothingDeleted({ why: strings.noAnswer({ why: message(e) }) }))
+    }
+    if (told.cause === 'link') return null
+    if (told.cause === 'missing' && !(await hasFolder(id))) return null
+    if (told.cause) throw new Refused(strings.nothingDeleted({ why: reasonOf(told) }))
+    return { token, at: Date.now(), worlds: content?.worlds ?? null, bytes: content?.bytes ?? null, busy: false, icon: info.icon_path ?? null, info }
+  }
+
+  const hasFolder = (id: string): Promise<boolean> =>
+    command(PATH, { instanceId: id }).then(
+      () => true,
+      () => false,
+    )
+
+  const takeBack = async (token: string, path: string): Promise<void> => {
+    const told = await ask('bin-back', { token, path }).catch((e: unknown) => ({ cause: 'system', about: message(e) }))
+    if (told.cause && told.cause !== 'missing') api.report(`instance not taken back (${told.cause})`)
+  }
+
+  const isStillThere = async (id: string): Promise<boolean> => !!(await instanceOf(id).catch(() => null))
+
+  const waitFor = async (job: { job_id: string }): Promise<string> => {
+    for (;;) {
+      const { status, error, instance_id: id, target } = await command<Job>(JOB, { jobId: job.job_id })
+      const made = id ?? target?.instance_id
+      if (status === 'succeeded' && made) return made
+      if (status !== 'queued' && status !== 'running') throw new Trouble(strings.notMade({ why: error?.message ?? status }))
+      await new Promise<void>((resolve) => void api.after(JOB_MS, resolve))
+    }
+  }
+
+  const finish = async ({ token, id, info }: Going, say: (text: string) => void, isResumed = false): Promise<Back | null> => {
+    const made = await instanceOf(id)
+    if (!made) {
+      api.store(GOING, null)
+      return null
+    }
+    const reason = await hindrance(made)
+    if (reason) throw new Trouble(reason)
+    say(strings.moving)
+    const shared = await command<Record<string, boolean>>(SHARED, {})
+    const share = (option: string, enabled: boolean) => command(SHARE, { instanceId: id, option, enabled })
+    for (const [option, isOn] of Object.entries(made.synced_options)) if (isOn && (shared[option] || !info.synced_options[option])) await share(option, false)
+    const told = await ask('bin-back', { token, path: made.path, isNew: true })
+    if (told.cause && !(isResumed && told.cause === 'missing')) throw new Trouble(strings.stillEmpty({ why: reasonOf(told) }))
+    say(strings.finishing)
+    const lesser = (what: string, act: () => Promise<unknown>) => act().catch((e: unknown) => api.report(`${what} not put back (${message(e)})`))
+    await lesser('list of mods', () => command(SYNC, { instanceId: id }))
+    await lesser('settings', () => command(EDIT, { instanceId: id, editInstance: Object.fromEntries(SAME.flatMap((name) => (name in info ? [[name, info[name]]] : []))) }))
+    await lesser('groups', async () => {
+      const there = (await command<Array<{ id: string }>>(GROUPS, {})).map((group) => group.id)
+      const group_ids = info.group_ids.filter((group) => group === FAVORITES || there.includes(group))
+      if (group_ids.length) await command(EDIT, { instanceId: id, editInstance: { group_ids } })
+    })
+    let isShared = true
+    for (const [option, isOn] of Object.entries(info.synced_options)) if (isOn && shared[option]) await share(option, true).catch(() => (isShared = false))
+    api.store(GOING, null)
+    for (const key of [['instances'], ['worlds', 'recent']]) api.refreshQuery(key)
+    return { made, isShared }
+  }
+
+  const putBack = (kept: Kept, say: (text: string) => void): Promise<Back> =>
+    inTurn(async () => {
+      const { token, info } = kept
+      await read()
+      const entry = entries?.find((one) => one.token === token)
+      if (!entry || entry.busy) throw new Trouble(entry ? strings.busy : strings.gone)
+      const begun = api.stored<Going>(GOING)
+      let back = begun?.token === token ? await finish(begun, say) : null
+      if (!back) {
+        const name = freeName(info.name, (await instances()).map((one) => one.name))
+        const request = { name, gameVersion: info.game_version, loader: info.loader, loaderVersion: info.loader_version ?? null, iconPath: entry.icon, iconConfig: info.icon_config ?? null, link: linkOf(info) }
+        const id = await waitFor(await command<{ job_id: string }>(CREATE, { request }))
+        const going = { token, id, info }
+        api.store(GOING, going)
+        back = await finish(going, say)
+        if (!back) throw new Trouble(strings.notMade({ why: name }))
+      }
+      await read().catch((e: unknown) => api.report(message(e)))
+      return back
+    })
+
+  const empty = (tokens: string[]): Promise<void> =>
+    inTurn(async () => {
+      const told = await ask('bin-empty', { tokens })
+      await read()
+      if (told.cause) throw new Trouble(reasonOf(told))
+    })
+
+  const begin = (): Promise<void> =>
+    inTurn(async () => {
+      const going = api.stored<Going>(GOING)
+      if (going) await finish(going, () => {}, true).catch((e: unknown) => api.report(`not finished putting back (${message(e)})`))
+      if (isFirst) await read()
+    })
+
+  return {
+    entries: () => entries,
+    isWorthALook: () => known === null || api.stored<boolean>(FILLED) === true || api.stored<Going>(GOING) !== null,
+    read: () => inTurn(read),
+    add(kept: Kept) {
+      entries = [kept, ...(entries ?? [])]
+      api.store(FILLED, true)
+      onChange()
+    },
+    inTurn,
+    look,
+    keep,
+    takeBack,
+    isStillThere,
+    putBack,
+    empty,
+    begin,
+  }
+}

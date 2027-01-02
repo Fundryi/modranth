@@ -118,6 +118,7 @@ import secondCopyCss from '../../modules/own/second-copy/second-copy.css'
 import instanceBinCode from '../../modules/own/instance-bin/index.ts'
 import instanceBinManifest from '../../modules/own/instance-bin/manifest.json'
 import instanceBinAbout from '../../modules/own/instance-bin/about.json'
+import instanceBinCss from '../../modules/own/instance-bin/instance-bin.css'
 import neededModsCode from '../../modules/own/needed-mods/index.ts'
 import neededModsManifest from '../../modules/own/needed-mods/manifest.json'
 import neededModsAbout from '../../modules/own/needed-mods/about.json'
@@ -289,7 +290,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: instanceAccountAbout, manifest: instanceAccountManifest as ModuleManifest, code: instanceAccountCode, stylesheets: { 'instance-account.css': instanceAccountCss } },
   { about: offlineAccountsAbout, manifest: offlineAccountsManifest as ModuleManifest, code: offlineAccountsCode, stylesheets: {} },
   { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: { 'second-copy.css': secondCopyCss } },
-  { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },
+  { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: { 'instance-bin.css': instanceBinCss } },
   { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: { 'needed-mods.css': neededModsCss } },
   { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: { 'world-tools.css': worldToolsCss } },
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: { 'crash-reason.css': crashReasonCss } },

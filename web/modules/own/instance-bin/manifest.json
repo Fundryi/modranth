@@ -10,8 +10,16 @@
   "appCommands": [
     "plugin:install|install_create_instance",
     "plugin:install|install_job_get",
+    "plugin:instance|instance_edit",
+    "plugin:instance|instance_get",
+    "plugin:instance|instance_get_full_path",
+    "plugin:instance|instance_get_global_synced_options",
+    "plugin:instance|instance_list",
+    "plugin:instance|instance_list_groups",
+    "plugin:instance|instance_set_synced_option",
     "plugin:instance|instance_sync_content_files",
-    "plugin:instance|instance_get_full_path"
+    "plugin:process|process_get_by_instance_id",
+    "plugin:settings|settings_get"
   ],
   "programJobs": [
     "bin-keep",
@@ -24,11 +32,25 @@
       "id": "content",
       "usesIpc": true,
       "usesInternals": true,
+      "stylesheet": "instance-bin.css",
       "anchors": [
-        {
-          "kind": "route",
-          "path": "/instance/:id"
-        }
+        { "kind": "route", "path": "/" },
+        { "kind": "route", "path": "/instance/:id" },
+        { "kind": "i18n", "id": "app.instance.confirm-delete.admonition-header" },
+        { "kind": "provide", "key": "modrinth:notificationManager", "fields": ["addNotification"] },
+        { "kind": "provide", "key": "modrinth:instanceLaunchState", "fields": ["isStarting"] },
+        { "kind": "text", "value": "data-library-page-background", "chunk": "library-page" },
+        { "kind": "ipc", "command": "plugin:instance|instance_remove", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_edit", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_list", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_full_path", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_sync_content_files", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_set_synced_option", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:instance|instance_get_global_synced_options", "chunk": "queries" },
+        { "kind": "ipc", "command": "plugin:install|install_create_instance" },
+        { "kind": "ipc", "command": "plugin:install|install_job_get" },
+        { "kind": "ipc", "command": "plugin:settings|settings_get" }
       ]
     }
   ]
