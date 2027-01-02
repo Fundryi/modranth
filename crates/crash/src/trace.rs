@@ -203,7 +203,7 @@ static PARTS: LazyLock<Option<Parts>> = LazyLock::new(|| {
     Some(Parts {
         module: Regex::new(r"^(?:TRANSFORMER|LAYER [A-Z]+|GAME)/([a-z0-9_.]+)@").ok()?,
         handler: Regex::new(r"\.(?:lambda\$)?[A-Za-z]+\$(?:[a-z]{3}[0-9]{3}\$([a-z][a-z0-9_-]+)|([a-z][a-z0-9_-]+)\$[a-z]{3}[0-9]{3})\$").ok()?,
-        mixin: Regex::new(r"\.[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
+        mixin: Regex::new(r"\.(?:lambda\$)?[A-Za-z]+\$(?:[a-z0-9_-]+\$)?[a-z]{3}[0-9]{3}\$").ok()?,
         jar: Regex::new(r"~?\[([^\]\n:]+?(?:\.jar|\.i[0-9]))[%:!]").ok()?,
         marked: Regex::new(r"(?m)^[ \t]+([^|\n]+?\.jar) *\|([^|\n]+)\|([a-z0-9_]+) *\|[^|\n]*\|ERROR *\|").ok()?,
         note: Regex::new(r"pl:mixin:A(?:PP)?:([^:,}]+\.json5?):[^ ,}]+(?: from mod ([A-Za-z0-9_-]+))?").ok()?,

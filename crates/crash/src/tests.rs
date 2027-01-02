@@ -377,8 +377,10 @@ fn a_stack_trace_leads_to_the_mod_whose_code_ran() {
     let own = "java.lang.NullPointerException: x\n\tat net.minecraft.class_310.lambda$redirect$zzb000$lantern-tweaks$onTick$0(class_310.java:9)";
     let put_in = "java.lang.NoSuchMethodError: 'void net.example.mosslib.Moss.grow(int)'\n\tat net.minecraft.class_310.getBox(class_310.java)\n\tat net.example.lanterntweaks.Lantern.light(Lantern.java:4)";
     let caught = "net.example.sodium.Caught: Sodium cannot handle this\n\tat net.example.sodium.Guard.tick(Guard.java:1)\nCaused by: java.lang.AbstractMethodError: Receiver class net.minecraft.class_746 does not define or inherit an implementation of the resolved method 'boolean isLit()' of interface net.example.mosslib.Lit.\n\tat net.example.mosslib.Moss.look(Moss.java:1)";
+    let forge = own.replace("zzb000$lantern-tweaks", "lantern-tweaks$zzb000");
     for (trace, first) in [
         (own, "mods/lanterntweaks-2.0.jar"),
+        (&forge, "mods/lanterntweaks-2.0.jar"),
         (put_in, "mods/lanterntweaks-2.0.jar"),
         (caught, "mods/moss_lib-fabric-1.4.jar"),
     ] {
