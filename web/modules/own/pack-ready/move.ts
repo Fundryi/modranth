@@ -94,6 +94,7 @@ const JOBS = 'plugin:install|install_job_list'
 const JOB = 'plugin:install|install_job_get'
 const LOADERS = 'plugin:metadata|metadata_get_loader_versions'
 const PROCESSES = 'plugin:process|process_get_by_instance_id'
+const STARTS = ['plugin:instance|instance_run', 'plugin:worlds|start_join_singleplayer_world', 'plugin:worlds|start_join_server']
 const FILES = 'plugin:files|file_list'
 const DELETE = 'plugin:files|file_delete'
 
@@ -101,6 +102,8 @@ const KEY = 'kept.copies'
 const BREAK_MS = 30 * 1000
 const MOST_BREAKS = 5
 const REQUEST_MS = 500
+const START_MS = 60 * 1000
+const LOOK_MS = 500
 const COPIED = 0.55
 const INSTALLED = 0.75
 const MOVED = 0.98
@@ -155,6 +158,15 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     isLive = false
   })
   let kept = api.stored<Saved[]>(KEY) ?? []
+  const starts = new Map<string, number>()
+  for (const command of STARTS) {
+    api.afterCommand(command, (args) => {
+      const { instanceId } = args as { instanceId: string }
+      starts.set(instanceId, performance.now())
+      return () => starts.delete(instanceId)
+    })
+  }
+  const isStarting = (id: string) => !!api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')?.isStarting(id) || performance.now() - (starts.get(id) ?? -Infinity) < START_MS
 
   const save = () => {
     api.store(KEY, kept.length ? kept : null)
@@ -214,9 +226,12 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
     }
     const change = async <T>(command: string, args: Record<string, unknown>): Promise<T> => {
       if (!isLive || !saved.id || saved.id === saved.source) throw new Error('only the copy may be changed')
-      const running = await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: saved.id })
-      const launch = api.rootProvide<{ isStarting(id: string): boolean }>('modrinth:instanceLaunchState')
-      if (running?.length || launch?.isStarting(saved.id)) throw new Stop(strings.whyPlaying)
+      for (let isClear = false; !isClear; ) {
+        isClear = !isStarting(saved.id)
+        if ((await api.appCommand<unknown[] | null>(PROCESSES, { instanceId: saved.id }))?.length) throw new Stop(strings.whyPlaying)
+        isClear &&= !isStarting(saved.id)
+        if (!isClear) await pause(LOOK_MS)
+      }
       return api.appCommand<T>(command, { instanceId: saved.id, ...args })
     }
 
