@@ -103,13 +103,13 @@ export function projectTab(api: ReadyApi, spec: { name: string; id: string; list
     if (!tabs || !tab) return dim()
     const { nav, description } = tabs
     if (lit?.nav !== nav) dim()
+    const edges = [tab.offsetLeft, tab.offsetTop, nav.clientWidth - tab.offsetLeft - tab.offsetWidth, nav.clientHeight - tab.offsetTop - tab.offsetHeight]
+    EDGES.forEach((edge, i) => nav.style.setProperty(`--modranth-${name}-${edge}`, `${edges[i]}px`))
     if (!lit) {
       const slider = nav.querySelector<HTMLElement>(':scope>[aria-hidden=true].absolute')
       nav.setAttribute(open, slider && slider.offsetLeft > tab.offsetLeft ? 'left' : 'right')
     }
     lit = tabs
-    const edges = [tab.offsetLeft, tab.offsetTop, nav.clientWidth - tab.offsetLeft - tab.offsetWidth, nav.clientHeight - tab.offsetTop - tab.offsetHeight]
-    EDGES.forEach((edge, i) => nav.style.setProperty(`--modranth-${name}-${edge}`, `${edges[i]}px`))
     nav.removeAttribute(toTheLeft)
     tab.setAttribute('aria-current', 'page')
     if (description.getAttribute('aria-current') === 'page') description.setAttribute('aria-current', 'false')
