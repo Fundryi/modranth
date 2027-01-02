@@ -1058,6 +1058,35 @@
   min-width: 0;
 }
 
+.mapp .tools.wraps {
+  flex-wrap: wrap;
+  height: auto;
+}
+
+.mapp .tools.wraps .field {
+  min-width: 192px;
+}
+
+.mapp .ends {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin-left: auto;
+}
+
+.mapp .least {
+  cursor: pointer;
+}
+
+.mapp .least.m-on {
+  background: var(--high);
+}
+
+.mapp .least.m-on :is(b, .i) {
+  color: var(--brand);
+}
+
 .mapp .kinds + .second {
   margin-top: 16px;
 }
@@ -1117,6 +1146,20 @@
   left: 17px;
   top: 17px;
   transform-origin: 0 0;
+}
+
+.mapp .mod > .glyph {
+  width: 64px;
+  height: 64px;
+  border-radius: 10.667px;
+  left: 17px;
+  top: 17px;
+  transform-origin: 0 0;
+}
+
+.mapp .mod > .glyph .i {
+  width: 58%;
+  height: 58%;
 }
 
 .mapp .what {
@@ -1194,7 +1237,7 @@
   height: 24px;
 }
 
-.mapp .window[data-on~="ads"] .mod > img {
+.mapp .window[data-on~="ads"] .mod > :is(img, .glyph) {
   width: 100px;
   height: 100px;
   border-radius: 16px;
@@ -1290,6 +1333,7 @@
 }
 
 .mapp .window:not([data-on~="picture-view"]) .looks,
+.mapp .window:not([data-on~="downloads-filter"]) .least,
 .mapp .window[data-pictures] .looks .i:first-child,
 .mapp .window:not([data-pictures]) :is(.shot, .looks .i:last-child) {
   display: none;
@@ -1411,7 +1455,7 @@
   margin: 0;
 }
 
-.mapp .window[data-pictures] .mod > img {
+.mapp .window[data-pictures] .mod > :is(img, .glyph) {
   width: 64px;
   height: 64px;
   top: calc(var(--shot) + 17px);
@@ -3413,7 +3457,7 @@
   height: auto;
 }
 @media (hover: hover) {
-  .mapp :is(.update-all, .turns, .cancel, .do-update, .notice .view, .quiet, .looks):hover {
+  .mapp :is(.update-all, .turns, .cancel, .do-update, .notice .view, .quiet, .looks, .least):hover {
     filter: brightness(var(--hover));
   }
   .mapp .tool:hover > .i {

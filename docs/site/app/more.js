@@ -1,5 +1,5 @@
 createApp.more = (core) => {
-  const { box, find, all, icon, image, glyph, tick, plate, modCard, field, head, pills, kindLine, searchLine, toolLine, itemList, item, content, mods, instances, lineUp, wanted, patched, leaves, later, placeOf, hint } = core
+  const { box, find, all, icon, image, glyph, tick, plate, modCard, field, head, pills, kindLine, searchLine, searchTools, toolLine, itemList, item, content, mods, instances, lineUp, wanted, patched, leaves, later, placeOf, hint } = core
   Object.assign(core.icons, {
     archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
     write: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
@@ -38,7 +38,7 @@ createApp.more = (core) => {
     scene: null, win: null, menu: null, zoom: 100, crash: null, kept: null, version: '2.3.0', update: 0, game: null, added: null, ticks: [1, 1, 1, 1, 1, 0],
     worlds: [['deep', 'Hollow Creek', '3 hours ago', 'Survival mode', 3, 'last one today'], ['build', 'Lighthouse Bay', '2 days ago', 'Creative mode'], ['winter', 'Winter Island', '16 days ago', 'Survival mode', 1, '3 weeks ago'], ['sky', 'Skylands', '8 weeks ago', 'Survival mode']],
     backups: [['Today', 412], [long(4), 398, 4], [long(11), 371, 11]], said: '',
-    copy: null, take: [1, 1, 0], server: false, memory: 4096, java: 8, order: [0, 1, 2, 3], shader: 0, sorted: false, picks: new Set(), putting: null, file: 'Acorn Lib', typed: '',
+    copy: null, take: [1, 1, 0], server: false, memory: 4096, java: 8, order: [0, 1, 2, 3], shader: 0, sorted: false, picks: new Set(), putting: null, file: 'Acorn Lib', typed: '', least: 0,
   })
   let st = fresh()
 
@@ -114,7 +114,7 @@ ${kindLine('Mods', { Mods: 3 })}${searchLine('Search 3 mods...')}${toolLine(['ne
 ${itemList(sky.slice(3).map((c) => ({ ...c, version: c.version.replace('26.3', '1.20.1') })))}`
   const adds = `<div class="m-add-head"><span class="ghost ball gear" data-do="back">${icon('left', 24)}</span>${head('lantern', 'Lantern Valley', 'Fabric 26.4.1', '9 hours', 'Installing content')}</div>
 <div class="tabs"><b>Mods</b><span>Resource Packs</span><span>Data Packs</span><span>Shaders</span></div>
-<div class="tools second">${field('Search mods...')}<span class="pick">${icon('list')}20${icon('updown')}</span><span class="pick">${icon('sort')}Relevance${icon('updown')}</span><span class="pager"><b>1</b><span>2</span>${icon('dots', 16)}<span>243</span><span>${icon('right')}</span></span></div>
+${searchTools('Search mods...', 243)}
 <div class="mods">${mods.map((m, n) => modCard(m, `<span class="add-to m-install"></span>`).replace('<div class="what">', `<span class="m-tick" data-do="pick:${n}">${icon('check', 16)}</span>$&`)).join('')}</div>
 <div class="m-bar" data-for="several-at-once"></div>`
 
@@ -224,6 +224,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
   }
 
   const openMenu = (part, entries) => {
+    menu.classList.remove('m-choice')
     menu.innerHTML = entries.map((e) => (e ? `<span class="${e[3] ?? ''}" data-do="${e[2] ?? 'menu'}">${icon(e[0], 18)}${e[1]}</span>` : '<hr>')).join('')
     menu.hidden = false
     const [x, y, w, h] = placeOf(part)
@@ -235,6 +236,33 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     st.menu = part
     core.follow()
     core.tell()
+  }
+  const levels = [[0, 'Any', 4065, 243], [1e3, '1,000+', 2145, 212], [1e4, '10,000+', 870, 148], [1e5, '100,000+', 328, 79], [1e6, '1 million+', 109, 33]]
+  const leastMenu = (part) => {
+    menu.classList.remove('above')
+    menu.classList.add('m-choice')
+    menu.innerHTML = levels.map(([least, name]) => `<span class="${least === st.least ? 'm-at' : ''}" data-do="least:${least}">${name}${least === st.least ? icon('check') : ''}</span>`).join('')
+    menu.hidden = false
+    const [x, y, w, h] = placeOf(part)
+    menu.style.left = `${x + w - menu.offsetWidth}px`
+    menu.style.top = `${y + h + 8}px`
+    st.menu = part
+    core.follow()
+  }
+  const drawLeast = () => {
+    const [, name, ...pages] = levels.find(([least]) => least === st.least)
+    ;['discover', 'add'].forEach((at, n) => {
+      const page = find(`.main .page[data-page="${at}"]`)
+      const opener = page.querySelector('.least')
+      opener.classList.toggle('m-on', st.least > 0)
+      opener.querySelector('b').textContent = name
+      page.querySelector('.total').textContent = pages[n]
+      for (const mod of page.querySelectorAll('.mod:not(.old)')) {
+        const gone = Number(mod.dataset.count) < st.least
+        if (mod.hidden && !gone && !core.still.matches) mod.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+        mod.hidden = gone
+      }
+    })
   }
   const shutMenu = () => {
     menu.hidden = true
@@ -329,9 +357,8 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
   }
 
   const reset = () => {
-    const { version } = st
-    st = fresh()
-    st.version = version
+    const { version, least } = st
+    st = Object.assign(fresh(), { version, least })
     shutMenu()
     find('.m-toast').hidden = true
     list.querySelectorAll('.m-extra').forEach((e) => e.remove())
@@ -553,6 +580,24 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
       st.putting = null
       barLine()
     },
+    least: (next, part) => {
+      if (next === undefined) {
+        if (st.menu === part) return shutMenu()
+        if (core.page() === 'discover') st.scene = 'downloads-filter'
+        return leastMenu(part)
+      }
+      shutMenu()
+      const least = Number(next)
+      if (least === st.least) return
+      const going = all('.page[data-at="now"] .mod:not(.old)').filter((mod) => mod.offsetWidth && Number(mod.dataset.count) < least)
+      core.change(() => {
+        if (!core.still.matches) core.leave(going)
+        st.least = least
+        return core.draw()
+      })
+      core.follow()
+      hint(least ? 'least' : 'any')
+    },
     find: () => {
       if (st.looks) {
         core.calmDown()
@@ -602,6 +647,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     drawGame()
     barLine()
     drawFind()
+    drawLeast()
   }
 
   const calm = () => {
@@ -623,6 +669,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     }
     if (name === 'keep-settings' && isOn) Object.assign(st, { version: '2.4.0', kept: 'new' })
     if (name === 'find-by-mod') st.looks = isOn
+    if (name === 'downloads-filter') st.least = 0
   }
   const turn = (name, isOn) => {
     if (!isOn) {
@@ -654,11 +701,12 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     'make-faster': () => (st.win ? (st.added === null ? ['Add 5 mods', '[data-do="add-mods"]'] : st.added >= 7 && ['Close', '.m-foot [data-do="shut"]']) : !list.querySelector('.m-extra') && ['Make it faster', '.leaf.now [data-do="tool:faster"]']),
     'java-help': () => st.win && (st.memory < 6144 ? ['Set 6 GB', '[data-do="memory"]'] : st.java < 17 && ['Use Java 17', '[data-do="java"]']),
     'pack-order': () => (st.win ? ['Save', '[data-do="save-order"]'] : !st.sorted && ['Pack order', '.m-order']),
+    'downloads-filter': () => (st.menu ? ['10,000+', '.m-choice [data-do="least:10000"]'] : !st.least && ['Choose how many', '.page[data-at="now"] .least']),
     'several-at-once': () => st.picks.size > 0 && ['Install', '[data-do="install"]'],
   })[st.scene]?.() || null
 
   const seen = (e) => (e?.offsetWidth ? placeOf(e) : null)
-  const rings = { 'pack-content': '.pills .inside', 'make-faster': '.leaf.now [data-for="make-faster"]', 'pack-ready': '.page[data-page="sky"] [data-for="pack-ready"]', 'crash-reason': '.m-crash', 'world-backups': '.m-world', 'pack-order': '.m-order', 'keep-settings': '.m-keep', 'find-by-mod': '.finder' }
+  const rings = { 'pack-content': '.pills .inside', 'make-faster': '.leaf.now [data-for="make-faster"]', 'pack-ready': '.page[data-page="sky"] [data-for="pack-ready"]', 'crash-reason': '.m-crash', 'world-backups': '.m-world', 'pack-order': '.m-order', 'keep-settings': '.m-keep', 'find-by-mod': '.finder', 'downloads-filter': '.page[data-page="discover"] .least' }
   const boxOf = (name) => {
     if (!rings[name] || !on(name) || core.open() || core.page() !== core.place[name]) return null
     const at = seen(find(rings[name]))
@@ -669,9 +717,9 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
 
   const spots = {
     size: [48, 0, 1184], backups: [260, 162, 760], faster: [260, 150, 760], ready: [100, 90, 1080], keep: [260, 162, 760], switch: [150, 95, 980], export: [240, 60, 800], java: [340, 100, 840], order: [260, 162, 760],
-    'pack-content': [64, 240, 880], 'mod-settings': [360, 370, 600], 'world-backups': [64, 300, 880], 'pack-ready': [420, 190, 560], 'keep-settings': [64, 470, 880], 'find-by-mod': [64, 240, 720], 'crash-reason': [72, 320, 880], 'make-faster': [420, 200, 560], 'pack-order': [420, 190, 560], 'game-ready': [72, 40, 700], 'several-at-once': [64, 240, 880],
+    'pack-content': [64, 240, 880], 'mod-settings': [360, 370, 600], 'world-backups': [64, 300, 880], 'pack-ready': [420, 190, 560], 'keep-settings': [64, 470, 880], 'find-by-mod': [64, 240, 720], 'crash-reason': [72, 320, 880], 'make-faster': [420, 200, 560], 'pack-order': [420, 190, 560], 'game-ready': [72, 40, 700], 'downloads-filter': [77, 110, 880], 'several-at-once': [64, 240, 880],
   }
-  const spotOf = (name) => (st.win ? spots[st.win] : name === 'pack-ready' && st.isCopy ? [64, 40, 760] : name === 'game-ready' && st.game === -1 ? [580, 40, 700] : name === 'mod-settings' && leaves.instance === 'files' ? [64, 200, 640] : spots[name]) ?? null
+  const spotOf = (name) => (st.win ? spots[st.win] : name === 'pack-ready' && st.isCopy ? [64, 40, 760] : name === 'game-ready' && st.game === -1 ? [580, 40, 700] : name === 'mod-settings' && leaves.instance === 'files' ? [64, 200, 640] : name === 'downloads-filter' && st.menu ? [384, 110, 560] : spots[name]) ?? null
 
   let held = null
   sheet.addEventListener('pointerdown', (e) => {
@@ -731,7 +779,7 @@ ${on('better-export') ? `<div class="m-who"><div class="tabs"><span class="${st.
     away: (target) => st.menu && !target.closest('.m-menu') && shutMenu(),
     run(what, part) {
       const [verb, ...rest] = what.split(':')
-      if (st.menu && !['row', 'world', 'more', 'shader'].includes(verb)) shutMenu()
+      if (st.menu && !['row', 'world', 'more', 'shader', 'least'].includes(verb)) shutMenu()
       acts[verb]?.(rest.join(':') || undefined, part)
       core.tell()
     },

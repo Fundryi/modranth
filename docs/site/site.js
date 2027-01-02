@@ -17,7 +17,7 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'several-at-once', 'quick-search']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'downloads-filter', 'several-at-once', 'quick-search']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startNames = { default: 'Default', ads: 'Default, with ads', off: 'Everything off' }
@@ -51,6 +51,7 @@
     'java-help': ['How much memory fits, and which Java works.', 'The hints in the settings are gone.'],
     'pack-order': ['Put your resource packs in order before the game starts. Click Pack order.', 'The button is gone.'],
     'game-ready': ['How long the game still loads, and a message when it is ready.', 'The time and the message are gone.'],
+    'downloads-filter': ['Hides what few people downloaded. Click Any, next to Relevance.', 'The filter is gone.'],
     'several-at-once': ['Tick several projects and install them with one click.', 'The ticks are gone.'],
   }
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
@@ -76,6 +77,8 @@
     crash: 'In the app, this turns mods off in halves to find the one that crashes.',
     back: 'The old versions are back.',
     again: 'Updated again.',
+    least: 'Only mods with many downloads. Good new ones are hidden too.',
+    any: 'All mods again.',
     fixed: 'It is on. Nothing left to fix.',
   }
   const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
@@ -944,6 +947,7 @@
       'java-help': 'How much memory fits, and which Java works.',
       'pack-order': 'Which resource pack wins?',
       'game-ready': 'How long the game still loads.',
+      'downloads-filter': 'Hide what few people downloaded.',
       'several-at-once': 'Install several projects with one click.',
     }
     const goes = ['plus-upsell', 'ads', 'news', 'hosting-promo']
@@ -1081,8 +1085,11 @@
         await wait(500 + more)
       }
     }
-    app.ahead('add')
+    app.ahead('discover')
     await steps('game-ready', [], 3300)
+    await steps('downloads-filter', [450, 1500], 450)
+    app.ahead('add')
+    await turn('downloads-filter', 550, false)
     await steps('several-at-once', [1850], 750)
     const opened = await turn('quick-search', 2050)
     if (opened && over && app.state().features.includes('quick-search')) {

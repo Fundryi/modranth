@@ -60,6 +60,11 @@
 .mapp .m-menu span{display:flex;align-items:center;gap:10px;height:40px;padding-inline:12px;border-radius:10px;cursor:pointer}
 .mapp .m-menu .i{color:var(--t2)}
 .mapp .m-menu .m-bad,.mapp .m-menu .m-bad .i{color:var(--red)}
+.mapp .m-choice{min-width:0;border-radius:14px;color:var(--t2);transform-origin:100% 0}
+.mapp .m-choice::before{content:none}
+.mapp .m-choice span{justify-content:space-between;gap:20px;white-space:nowrap}
+.mapp .m-choice .m-at{color:var(--t1)}
+.mapp .m-choice .i{color:var(--brand)}
 .mapp .m-menu .now{background:var(--tab);color:var(--tabt)}
 .mapp .m-menu hr{margin:4px 0;background:var(--s5)}
 
@@ -344,6 +349,7 @@
 
 @media (hover:hover){
   .mapp :is(.m-button,.m-order,.m-steps span,.m-switch,.play):hover{filter:brightness(var(--hover))}
+  .mapp .m-choice span:hover{color:var(--t1)}
   .mapp .m-menu span:not(.now):hover,.mapp .m-tall:hover{background:var(--s4)}
   .mapp .m-bin:hover{background:var(--s4);color:var(--t1)}
   .mapp .m-bin:hover em{max-width:80px;padding-left:6px;opacity:1}
