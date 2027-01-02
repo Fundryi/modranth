@@ -16,7 +16,7 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": false,
+      "usesIpc": true,
       "usesInternals": true,
       "anchors": [
         {

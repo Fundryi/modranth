@@ -16,4 +16,6 @@ export const strings = defineTexts('offline-accounts', {
   busy: 'The app is saving something right now. Try again in a moment.',
   unknown: 'Modranth does not know how this version of the app keeps its accounts, so nothing was added.',
   failed: 'The name could not be added. Try again.',
+  gone: '{name} is no longer signed in',
+  goneWhy: 'The app now plays with the offline account {offline}. Sign in again to play as {name}.',
 })

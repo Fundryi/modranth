@@ -1,9 +1,10 @@
 import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, type Shape } from '../../../loader/src/ui/dom.ts'
-import { accountsOf, isOfflineId } from '../../shared/accounts.ts'
+import { ACCOUNT_COMMANDS, accountsIn, accountsOf, isOfflineId, type Account } from '../../shared/accounts.ts'
 import { likeButton } from '../../shared/add.ts'
 import { findComponent, type AppComponent } from '../../shared/components.ts'
+import { isOurs } from '../../shared/gate.ts'
 import { askProgram, type Told } from '../../shared/jobs.ts'
 import { jumpByLetter } from '../../shared/menu.ts'
 import { button, openWindow } from '../../shared/window.ts'
@@ -22,6 +23,10 @@ interface Listed {
   row: HTMLElement
 }
 
+interface Notices {
+  addNotification(notice: { title: string; text: string; type: 'warning'; autoCloseMs: number }): unknown
+}
+
 interface Menu {
   panel: HTMLElement
   region: Element
@@ -38,6 +43,8 @@ const REGION = '[data-anchored-scroll-region]'
 const ROWS = ':scope>:not([data-modranth-island])>[role=menuitem]'
 const ADD_ID = 'add-account'
 const ACCOUNT_ID = 'account-'
+const REAL = 'kept.real'
+const GONE_MS = 60_000
 const NAME = /^\w{3,16}$/
 const NOT_IN_A_NAME = /\W|.{17}/
 const UNKNOWN = /(no-library|no-database|other-table|no-account)$/
@@ -59,6 +66,22 @@ const content: StrategyHooks = {
     if (!api.jobs) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
     api.addStyle(css)
     let list: AppComponent | null = null
+
+    const noticeGone = (accounts: Account[]) => {
+      const active = accounts.find((account) => account.active)
+      const real = api.stored<Pick<Account, 'id' | 'name'>>(REAL)
+      if (active && !active.isOffline) {
+        const isWorth = accounts.some(({ isOffline }) => isOffline)
+        if (isWorth ? real?.id !== active.id || real.name !== active.name : real) api.store(REAL, isWorth ? { id: active.id, name: active.name } : null)
+        return
+      }
+      if (!active || !real) return
+      api.store(REAL, null)
+      if (accounts.some(({ id }) => id === real.id)) return
+      api.rootProvide<Notices>('modrinth:notificationManager')?.addNotification({ title: strings.gone({ name: real.name }), text: strings.goneWhy({ name: real.name, offline: active.name }), type: 'warning', autoCloseMs: GONE_MS })
+    }
+    api.afterCommand(ACCOUNT_COMMANDS.list, (args) => (isOurs(args) ? undefined : (answer) => noticeGone(accountsIn(answer))))
+    if (api.stored(REAL)) accountsOf(api).catch((e: unknown) => api.report(`accounts not read (${message(e)})`))
 
     const openMenu = (): Menu | null => {
       const panel = document.getElementById(document.querySelector(TRIGGER)?.getAttribute('aria-controls') ?? '')

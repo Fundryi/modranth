@@ -20,7 +20,7 @@ const LEAVE_THE_LOG: &CStr = c"PRAGMA wal_autocheckpoint = 0";
 const COLUMNS_OF_ACCOUNTS: &CStr = c"SELECT name FROM pragma_table_info('minecraft_users')";
 const IS_THERE: &CStr = c"SELECT 'yes' FROM minecraft_users WHERE uuid = ?1";
 const ADD: &CStr = c"INSERT INTO minecraft_users (uuid, active, username, access_token, refresh_token, expires) \
-    SELECT ?1, 0, ?2, '0', '0', 253402300799 WHERE EXISTS (SELECT 1 FROM minecraft_users WHERE uuid = ?3) \
+    SELECT ?1, 0, ?2, 'modranth-offline-account', 'modranth-offline-account', 253402300799 WHERE EXISTS (SELECT 1 FROM minecraft_users WHERE uuid = ?3) \
     ON CONFLICT (uuid) DO NOTHING";
 
 const OK: c_int = 0;
@@ -371,7 +371,8 @@ mod tests {
             id
         });
         let added = app.ask(ADDED, &[]).unwrap();
-        assert_eq!(added, [format!("{id} 0 00 253402300799")]);
+        let keys = "modranth-offline-account".repeat(2);
+        assert_eq!(added, [format!("{id} 0 {keys} 253402300799")]);
         assert_eq!(app.ask(OTHERS, &[]).unwrap(), before);
         assert_eq!(app.ask(c"PRAGMA integrity_check", &[]).unwrap(), ["ok"]);
         assert_eq!(
