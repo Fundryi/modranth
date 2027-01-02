@@ -2,7 +2,7 @@ import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { looking, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
 import { APP } from './consent.ts'
-import { ensureInTime, ensureNotInUse, ensureClosed } from './guards.ts'
+import { ensureInTime, ensureClosed } from './guards.ts'
 import { readInstance, type AppInstance, type Sandbox, type Shared } from './instances.ts'
 import { JAVA_MAJORS, nameOfJava, readJavas, readKnownJavas, samePath, type Java } from './javas.ts'
 import { changeValue, dropAfter, dropSteps, expectValue, forget, lastStep, mark, noteFor, settleValue, stateOfValue, undoing, USERS, valuesOf, writeValues } from './kept.ts'
@@ -50,7 +50,6 @@ interface Setting {
   parse(text: string, now: unknown, place: Place): Wish | Promise<Wish>
   lines?(next: unknown, now: unknown): string[]
   write(next: unknown, place: Place, args: Args, note: () => void, extra?: unknown): Promise<unknown>
-  shown?: unknown[][]
 }
 
 type Shape = Pick<Setting, 'show' | 'parse' | 'choices'>
@@ -185,10 +184,6 @@ async function sandboxNotes(app: App, next: unknown): Promise<string[]> {
   return why ? [`The app says that its sandbox does not work on this computer: ${why}`] : []
 }
 
-async function sharingNames(app: App, option: Shared): Promise<string[]> {
-  return (await app.call<AppInstance[]>('instances')).flatMap(({ name, synced_options: options }) => (options?.[option] ? [name] : []))
-}
-
 function showShared(app: App): void {
   forgetServers(app)
   for (const key of [['instances'], ['instance-synced-options'], ['synced-options'], ['synced-servers', 'list'], ['worlds'], ['synced-packs'], ['app-settings'], ['game-settings', 'synced'], ['screenshots']]) app.api().refreshQuery(key)
@@ -259,11 +254,12 @@ function settingsOfApp(app: App): Setting[] {
     read: async () => (await app.call<Partial<Record<Shared, boolean>>>('shared'))[option] === true,
     show: String,
     async parse(text, now) {
-      const others = await sharingNames(app, option)
+      const instances = await app.call<AppInstance[]>('instances')
+      const others = instances.flatMap(({ name, synced_options: options }) => (options?.[option] ? [name] : []))
       const all = others.length ? [`It counts for ${others.map(quoted).join(', ')}.`] : []
       if (text === 'false') return { raw: false, notes: all }
       const isPlain = text === 'true'
-      const base = isPlain ? null : (await app.call<AppInstance[]>('instances')).find(({ name }) => name === text)
+      const base = isPlain ? null : instances.find(({ name }) => name === text)
       if (!isPlain && !base) throw new Refusal('NOT_FOUND', `"value" is true, false or the name of an instance, and there is no instance "${text}".`)
       if (base && (option === 'screenshots' || now === true)) throw bad(option === 'screenshots' ? '"value" is true or false.' : 'It is shared already. Only when it is switched on can an instance be named.')
       if (isPlain && option !== 'screenshots' && now !== true && !(await app.call<Partial<Record<Shared, boolean>>>('everShared'))[option]) throw bad('Nothing was shared yet, so name the instance whose own ones all others get, as "value". Ask the user which one.')
@@ -487,7 +483,7 @@ async function carryOut(app: App, setting: Setting, id: string | null, now: unkn
 
 export const kindOfKept = (key: string): Kind => (SANDBOX.some(({ id }) => key === SETTING + id) ? 'sandbox' : 'instance')
 
-export interface KeptSetting {
+interface KeptSetting {
   name: string
   kind: Kind
   read(): Promise<unknown>
@@ -614,10 +610,7 @@ export function settingHands(app: App): Record<string, Hand> {
       const kind = kindOfSetting(setting)
       const look = async () => {
         const place = await readPlace(app, id)
-        if (place.instance && args.apply === true) {
-          ensureNotInUse(place.instance)
-          await ensureClosed(app, place.instance)
-        }
+        if (place.instance && args.apply === true) await ensureClosed(app, place.instance)
         const now = await setting.read(place)
         const wish = await setting.parse(text, now, place)
         return { place, now, ...wish }

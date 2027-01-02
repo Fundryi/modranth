@@ -1,6 +1,6 @@
 import { quoted, Refusal } from './api.ts'
 
-export interface Word {
+interface Word {
   raw: string
   value: string
   plain: string

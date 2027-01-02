@@ -174,8 +174,7 @@ export async function carryOut(app: App, instance: AppInstance, { steps, blocked
     if (packs) {
       for (const { file, next, pack } of packs) {
         const bytes = pack && (await loadPack(app, pack, args))
-        const now = await readDataPack(app, id, file)
-        if (pack && now && step.do === 'add') return USERS
+        if (pack && step.do === 'add' && (await readDataPack(app, id, file))) return USERS
         await changeDataPack(app, instance, file, next && bytes ? { on: next.on, mark: markBytes(bytes) } : next, args, bytes)
       }
       made.push(show(step))
