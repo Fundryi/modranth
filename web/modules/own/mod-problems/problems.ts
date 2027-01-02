@@ -9,6 +9,7 @@ export interface Project {
   id: string
   slug?: string
   title: string
+  isOnlyPack?: boolean
 }
 
 interface Unmet {
@@ -167,11 +168,12 @@ function surelyLacks(needs: Needs, target: Target, inside: Inside): (item: Item,
   const idsOf = (file?: ModFile) => [...(file?.ids ?? []), ...(file?.provides ?? [])]
   const ids = new Set(files.flatMap(idsOf))
   const jars = files.flatMap((file) => file?.holds?.map(plain) ?? [])
+  const packs = needs.items.filter((item) => item.enabled && !item.project && item.project_type === 'datapack').flatMap(namesOf)
   const hasOptiFine = mods.some((item) => OPTIFINE.test(spelled(item)))
   return (item, project, off) => {
     if (item.project_type !== 'mod') {
       const name = coreOf(project.title) || plain(project.title)
-      return !hasOptiFine && !jars.some((jar) => jar.includes(name)) && ![...ids].some((id) => isCalled(id, project))
+      return !hasOptiFine && !jars.some((jar) => jar.includes(name)) && ![...ids, ...packs].some((id) => isCalled(id, project))
     }
     const file = readIn(inside, item)
     const offered = off ? idsOf(readIn(inside, off)) : []
@@ -281,8 +283,8 @@ export function findProblems(needs: Needs, target: Target, projects: ReadonlyMap
   const problems: Problem[] = []
 
   for (const [id, { by: all, off }] of unmet) {
-    const project = off?.project ?? projects.get(id)
-    const by = project ? all.filter((item) => !ignored(needKey(item, id)) && lacks(item, project, off)) : []
+    const project: Project | null | undefined = off?.project ?? projects.get(id)
+    const by = project ? all.filter((item) => !ignored(needKey(item, id)) && (!project.isOnlyPack || item.project_type === 'datapack') && lacks(item, project, off)) : []
     const keys = by.map((item) => needKey(item, id))
     if (project && by.length) problems.push(off ? { kind: 'off', keys, by, item: off } : { kind: 'missing', keys, by, project })
   }

@@ -210,23 +210,27 @@ const content: StrategyHooks = {
     }
     const loadFitting = async (missing: string[], others: string[], target: Target) => {
       const runsOn = seenTarget
+      const loaders = ownLoaders(target)
       const ids = [...new Set([...missing, ...others])].sort()
       const versions = new Map<string, Version[] | null>(ids.map((id) => [id, null]))
       let found: Project[] = []
       try {
         const answers: Version[] = []
         for (let i = 0; i < ids.length; i += MAX_PROJECTS) {
-          const query = Object.entries({ project_ids: ids.slice(i, i + MAX_PROJECTS), loaders: ownLoaders(target), game_versions: [target.gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
+          const query = Object.entries({ project_ids: ids.slice(i, i + MAX_PROJECTS), loaders: [...loaders, 'datapack'], game_versions: [target.gameVersion] }).map(([name, list]) => `${name}=${encodeURIComponent(JSON.stringify(list))}`)
           answers.push(...(await api.publicApi.get<Version[]>(`/v2/versions?${query.join('&')}&include_changelog=false`)))
         }
         const fits = missing.filter((id) => answers.some((version) => version.project_id === id))
         if (fits.length) found = await api.publicApi.getMany<Project>('/v2/projects', fits)
-        for (const id of ids) versions.set(id, answers.filter((version) => version.project_id === id))
+        for (const id of ids) versions.set(id, answers.filter((version) => version.project_id === id && version.loaders.some((loader) => loaders.includes(loader))))
       } catch (e) {
         fail('files that fit', e)
       }
       if (runsOn !== seenTarget) return
-      for (const id of missing) projects.set(id, found.find((project) => project.id === id) ?? null)
+      for (const id of missing) {
+        const project = found.find((one) => one.id === id)
+        projects.set(id, project ? { ...project, isOnlyPack: !versions.get(id)?.length } : null)
+      }
       for (const [id, list] of versions) fitting.set(id, list)
       seen = null
     }
