@@ -601,7 +601,7 @@ const content: StrategyHooks = {
           return when ? [strings.why({ ago: when }), strings.crashed({ ago: when })] : [strings.whyNow, strings.crashedNow]
         }
         const proof = proofIn(found)
-        const buttons = buttonsFor(mine.id, found)
+        const buttons = { ...buttonsFor(mine.id, found) }
         const find = !isSure(found) && isFindable(found) ? finder() : null
         if (find) buttons.acts = [button(strings.findTheMod, () => finder()?.click(), 'small')]
         const title = render(element, mine.id, found, titles(), [...(proof ? [button(strings.openLog, () => openLog(mine.id, proof), 'small')] : []), end], true, buttons)
