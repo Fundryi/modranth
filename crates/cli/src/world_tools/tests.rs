@@ -230,7 +230,8 @@ fn imports_only_what_belongs_in_a_world() {
     assert_eq!(of.import(&two, Some("b/"))["world"], "b (4)");
 
     let before = of.files();
-    let refused: [(&[(&str, &[u8])], &str); 5] = [
+    type Files<'a> = &'a [(&'a str, &'a [u8])];
+    let refused: [(Files, &str); 5] = [
         (&[("a/b.txt", b"")], "no-world"),
         (&[("a/level.dat", b"bedrock")], "unreadable"),
         (&[("level.dat", &meadow), ("../evil.txt", b"")], "unsafe"),
