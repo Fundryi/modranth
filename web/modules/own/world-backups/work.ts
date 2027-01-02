@@ -2,13 +2,8 @@ import type { ReadyApi } from '../../../loader/src/api.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, follow, newToken, NoProgram, type Told as AnyTold } from '../../shared/jobs.ts'
 import { sizeOf } from '../../shared/size.ts'
+import type { AppWorld } from '../../shared/worlds.ts'
 import { shortDateOf, strings } from './strings.ts'
-
-export interface AppWorld {
-  type: 'singleplayer' | 'server'
-  name: string
-  path?: string
-}
 
 export interface Told extends AnyTold {
   done?: number

@@ -1,20 +1,15 @@
 import type { KeyedPlace, ModuleCode, ReadyApi, StrategyHooks } from '../../../loader/src/api.ts'
 import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
-import { likeButton } from '../../shared/add.ts'
 import { folderNamed, groups, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { jumpByLetter } from '../../shared/menu.ts'
 import { percent, sizeOf } from '../../shared/size.ts'
-import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
+import { findEmptyHeading, findTabs, isPlaying, menuEntry, nameOf, worldMenus, worldRows, WORLDS_PAGE, type AppWorld, type World, type WorldMenu } from '../../shared/worlds.ts'
 import { agoOf, dayOf, strings, timeOf } from './strings.ts'
-import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Inside, type Restoring, type Told } from './work.ts'
-
-interface World extends AppWorld {
-  path: string
-}
+import { createWork, inWords, reasonOf, Trouble, troubleIn, type Inside, type Restoring, type Told } from './work.ts'
 
 interface Backup {
   file: string
@@ -25,17 +20,8 @@ interface Backup {
   doubt?: (() => string) | undefined
 }
 
-interface Row {
-  card: Element
-  line: Element
-  world: World
-}
-
-interface Menu extends KeyedPlace {
-  before: Element
-  panel: HTMLElement
-  model: HTMLElement
-  world: World
+interface Menu extends WorldMenu {
+  key: string
   hindrance: string | null
 }
 
@@ -56,43 +42,16 @@ interface Shown {
 const ARCHIVE: Shape[] = [['rect', { width: '20', height: '5', x: '2', y: '3', rx: '1' }], ['path', { d: 'M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4' }]]
 const HISTORY: Shape[] = [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }], ['path', { d: 'M3 3v5h5M12 7v5l4 2' }]]
 const BIN: Shape[] = [['path', { d: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6' }]]
-const PAGE = /^\/instance\/[^/]+\/worlds\/?$/
-const CARD = '.card-surface.clickable-card'
-const NAME = '.text-lg.text-contrast.truncate'
-const STARTING = `${CARD} button .animate-spin`
-const FORMATTING = /\u00a7[0-9a-fk-orx]?/gi
-const TABS = '[role=tablist]'
 const COLUMN = '.flex.flex-col.gap-4'
 const GONE: World = { type: 'singleplayer', name: '', path: '' }
 const RESTORING = 'restoring'
 
 const report = { lastError: null as string | null }
 
-const nameOf = ({ name, path }: World): string => name.replace(FORMATTING, '').trim() || path
-
-function findRows(api: ReadyApi, id: string): Row[] {
-  const worlds = (api.contentQuery<AppWorld[]>(['worlds', id]) ?? []).filter((world): world is World => world.type === 'singleplayer' && typeof world.path === 'string')
-  const singleplayer = api.t('label.singleplayer')
-  const cards = [...document.querySelectorAll(CARD)].flatMap((card) => {
-    const name = card.querySelector(NAME)
-    const heading = name?.parentElement
-    const line = heading?.nextElementSibling
-    return line && heading?.lastElementChild?.textContent?.trim() === singleplayer ? [{ card, line, name: name?.textContent?.trim() ?? '' }] : []
-  })
-  const known = groups(worlds, nameOf)
-  return [...groups(cards, ({ name }) => name)].flatMap(([name, same]) => {
-    const found = known.get(name) ?? []
-    return found.length === same.length ? found.flatMap((world, i) => (same[i] ? [{ card: same[i].card, line: same[i].line, world }] : [])) : []
-  })
-}
-
 function findColumn(api: ReadyApi, hasWorlds: boolean): Element | null {
-  const label = api.t('app.instance.worlds.tabs-label')
-  const tabs = [...document.querySelectorAll(TABS)].find((one) => one.getAttribute('aria-label') === label)
-  if (tabs) return tabs.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim() === api.t('app.instance.worlds.tab.worlds') ? (tabs.closest(COLUMN)?.parentElement?.closest(COLUMN) ?? null) : null
-  if (hasWorlds) return null
-  const heading = api.t('app.instance.worlds.no-servers-heading')
-  return [...document.querySelectorAll('h2')].find((one) => one.textContent?.trim() === heading)?.closest(COLUMN) ?? null
+  const tabs = findTabs(api)
+  if (tabs) return tabs.isWorlds ? (tabs.element.closest(COLUMN)?.parentElement?.closest(COLUMN) ?? null) : null
+  return hasWorlds ? null : (findEmptyHeading(api)?.closest(COLUMN) ?? null)
 }
 
 const content: StrategyHooks = {
@@ -107,7 +66,6 @@ const content: StrategyHooks = {
     let folders: string[] = []
     let unread = false
     let lastWorlds: AppWorld[] | undefined
-    let pointedAt: Element | null = null
     let running: Running | null = null
     let shown: Shown | null = null
     let stopQuery = () => {}
@@ -116,14 +74,10 @@ const content: StrategyHooks = {
     const waiting = new Map<string, Promise<Backup[] | null>>()
 
     const keyOf = (instance: string, world: string) => `${instance}\n${world}`
-    const rows = perTurn((instance: string) => findRows(api, instance))
+    const rows = worldRows(api)
     const backupsOf = ({ path }: World): Backup[] => backups?.get(path) ?? []
     const isUnclear = () => backupsOf(GONE).some(({ doubt }) => doubt)
-    const isPlaying = () => {
-      const game = api.componentProvide<Partial<Record<'playing' | 'loading', { value: boolean }>>>('modrinth:InstancePageContext')
-      return !!(game?.playing?.value || game?.loading?.value || document.querySelector(STARTING))
-    }
-    const hindrance = (): string | null => (running ? strings.otherWork : isPlaying() ? words.playing : null)
+    const hindrance = (): string | null => (running ? strings.otherWork : isPlaying(api) ? words.playing : null)
     const isAt = ({ path }: World) => running?.id === id && running?.world === path
 
     const refresh = () => {
@@ -201,7 +155,7 @@ const content: StrategyHooks = {
       shown?.say()
     }
     const ensureClosed = async (instance: string) => {
-      const reason = instance === id && isPlaying() ? words.playing : await whyNotNow(api, instance)
+      const reason = instance === id && isPlaying(api) ? words.playing : await whyNotNow(api, instance)
       if (reason) throw new Trouble(reason)
     }
     const run = async (task: Running, act: () => Promise<string>): Promise<void> => {
@@ -424,50 +378,22 @@ const content: StrategyHooks = {
       },
     })
 
-    const menuIn = (panel: HTMLElement | null, card: Element | null): Menu[] => {
-      const world = id && card && rows(id).find((row) => row.card === card)?.world
-      const parent = panel?.querySelector('[data-anchored-scroll-region]')
-      const before = [...(parent?.children ?? [])].filter((one) => one.getAttribute('role') === 'separator').at(-1)
-      const model = parent?.querySelector<HTMLElement>('[role=menuitem]:not([data-tone],[aria-disabled=true])')
-      if (!world || !panel || !parent || !before?.nextElementSibling?.querySelector('[data-tone=red]') || !model) return []
-      const reason = hindrance()
-      return [{ parent, before, key: `${world.path} ${reason ?? ''}`, panel, model, world, hindrance: reason }]
-    }
-    const openMenus = (): Menu[] => {
-      if (!id) return []
-      const trigger = document.querySelector(`${CARD} button[aria-haspopup=menu][aria-expanded=true]`)
-      return [
-        ...(trigger ? menuIn(document.getElementById(trigger.getAttribute('aria-controls') ?? ''), trigger.closest(CARD)) : []),
-        ...(pointedAt ? menuIn(document.querySelector('[role=menu][id^=context-menu-]'), pointedAt) : []),
-      ]
-    }
+    const menus = worldMenus(api, rows)
     api.islands<Menu>({
       id: 'world-backups-menu',
-      places: openMenus,
-      render(element, { before, panel, model, world, hindrance: reason }, onUnmount) {
+      places: () => menus.open().map((menu) => {
+        const reason = hindrance()
+        return { ...menu, key: `${menu.world.path} ${reason ?? ''}`, hindrance: reason }
+      }),
+      render(element, menu, onUnmount) {
+        const { before, world, hindrance: reason } = menu
         const instance = id
         if (!instance) return
         element.className = 'modranth-backups-menu'
-        const entry = (shapes: Shape[], label: string, blocked: string | null, act: () => void) => {
-          const item = likeButton(model, shapes, label, () => {
-            if (blocked) return
-            panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-            api.after(0, act)
-          })
-          if (blocked) {
-            item.setAttribute('aria-disabled', 'true')
-            api.tooltip(item, blocked, onUnmount)
-          }
-          return el(document, 'div', { class: model.parentElement?.className ?? '' }, [item])
-        }
-        element.append(before.cloneNode(), entry(ARCHIVE, strings.now, reason, () => void backUp(instance, world)), entry(HISTORY, strings.show, null, () => show(world)))
-        jumpByLetter(panel, onUnmount)
+        element.append(before.cloneNode(), menuEntry(api, menu, ARCHIVE, strings.now, reason, () => void backUp(instance, world), onUnmount), menuEntry(api, menu, HISTORY, strings.show, null, () => show(world), onUnmount))
+        jumpByLetter(menu.panel, onUnmount)
       },
     })
-    const onPoint = ({ target }: Event) => {
-      pointedAt = id && target instanceof Element ? target.closest(CARD) : null
-    }
-
     const onFocus = () => {
       if (!id) return
       const names = () => files?.map(({ file }) => file).join()
@@ -479,7 +405,7 @@ const content: StrategyHooks = {
 
     const arrive = () => {
       const { path, params } = api.route()
-      const next = PAGE.test(path) ? (params.id ?? null) : null
+      const next = WORLDS_PAGE.test(path) ? (params.id ?? null) : null
       if (next === id) return
       stopQuery()
       stopQuery = () => {}
@@ -487,8 +413,6 @@ const content: StrategyHooks = {
       files = null
       backups = null
       unread = false
-      pointedAt = null
-      document[next ? 'addEventListener' : 'removeEventListener']('contextmenu', onPoint, true)
       window[next ? 'addEventListener' : 'removeEventListener']('focus', onFocus)
       if (!next) return
       const query = ['worlds', next]
@@ -507,10 +431,8 @@ const content: StrategyHooks = {
     api.onRoute(arrive)
     arrive()
     api.onDispose(() => {
-      document.removeEventListener('contextmenu', onPoint, true)
       window.removeEventListener('focus', onFocus)
       id = null
-      pointedAt = null
     })
 
     const left = api.stored<Restoring>(RESTORING)
