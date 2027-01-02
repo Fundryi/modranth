@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::job::Progress;
 use crate::kept::{read, write};
+use crate::world_tools::is_open;
 use crate::worlds::{entries, is_plain, remove_folder};
 
 const PROFILES: &str = "profiles";
@@ -31,6 +32,7 @@ const SHARED: [&str; 4] = [
 ];
 const SHARED_LIMIT: u64 = 64 * 1024 * 1024;
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const STILL_KEPT: Duration = Duration::from_secs(24 * 60 * 60);
 const TRIES: u32 = 10;
 const TRY_AGAIN: Duration = Duration::from_millis(100);
 const PIECE: usize = 64 * 1024;
@@ -238,6 +240,10 @@ fn keep_now(root: &Path, question: &Value) -> Result<Value, Trouble> {
 }
 
 fn fill(entry: &Entry, from: &Path, question: &Value) -> Result<(), Trouble> {
+    let worlds = entries(&from.join(SAVES))?;
+    if worlds.iter().any(|world| is_open(&world.path())) {
+        return Err(Trouble::Busy);
+    }
     let copies = entry.folder.join(COPIES);
     fs::create_dir(&copies)?;
     for name in SHARED {
@@ -266,8 +272,13 @@ fn fill(entry: &Entry, from: &Path, question: &Value) -> Result<(), Trouble> {
     let files = entry.files();
     fs::create_dir(&files)?;
     let all = entries(from)?;
+    let is_copied_link = |child: &DirEntry| {
+        child.file_type().is_ok_and(|kind| kind.is_symlink())
+            && copies.join(child.file_name()).is_file()
+    };
     move_all(
         all.iter()
+            .filter(|child| !is_copied_link(child))
             .map(|child| (child.path(), files.join(child.file_name()))),
     )
 }
@@ -374,7 +385,8 @@ fn bring(entry: Entry, to: &Path, is_new: bool) -> Result<(), Trouble> {
     if is_new {
         for copy in entries(&entry.folder.join(COPIES))? {
             let target = to.join(copy.file_name());
-            let _ = patiently(|| fs::rename(copy.path(), &target));
+            patiently(|| fs::rename(copy.path(), &target))
+                .map_err(|error| Trouble::Held(name_of(&target), error))?;
         }
     }
     for file in plan.same {
@@ -443,8 +455,19 @@ fn list(root: &Path, question: &Value) -> Result<Value, Trouble> {
                 {
                     continue;
                 }
-            } else if is_old(&about) && entry.empty().is_ok() {
-                continue;
+            } else if is_old(&about) && question["going"] != json!(token) {
+                match about["old"].as_u64() {
+                    None => {
+                        about["old"] = json!(now());
+                        write(&found.path().join(ABOUT), &about)?;
+                    }
+                    Some(since) if now().abs_diff(since) > STILL_KEPT.as_millis() as u64 => {
+                        if entry.empty().is_ok() {
+                            continue;
+                        }
+                    }
+                    Some(_) => {}
+                }
             }
         }
         about["token"] = json!(token);
@@ -541,7 +564,8 @@ mod tests {
         }
 
         fn left_at_start(&self, session: &str, there: Value) -> usize {
-            let question = json!({"isFirst": true, "session": session, "there": there});
+            let question =
+                json!({"isFirst": true, "session": session, "there": there, "going": "going"});
             self.ask(question)["entries"].as_array().unwrap().len()
         }
 
@@ -612,19 +636,26 @@ mod tests {
     #[test]
     fn only_what_is_old_and_not_in_use_goes() {
         let app = App::new();
-        for (name, days) in [("young", 29), ("old", 31), ("busy", 31)] {
+        for (name, days) in [("young", 29), ("old", 31), ("busy", 31), ("going", 31)] {
             app.instance(name);
             app.keep(name, name);
             app.age(name, days);
         }
+        assert_eq!(app.left_at_start("two", json!({})), 4);
+        for name in ["old", "busy", "going"] {
+            let file = app.at(BIN).join(name).join(ABOUT);
+            let mut about = read(&file).unwrap();
+            about["old"] = json!(now() - 25 * 60 * 60 * 1000);
+            write(&file, &about).unwrap();
+        }
         let busy = Entry::open(app.at(BIN).join("busy"));
         let emptied = app.ask(json!({"do": "bin-empty", "tokens": ["busy"]}));
         assert_eq!(emptied["cause"], "busy");
-        assert_eq!(app.left_at_start("two", json!({})), 2);
+        assert_eq!(app.left_at_start("two", json!({})), 3);
         assert!(app.at(BIN).join("young").exists() && !app.at(BIN).join("old").exists());
         assert!(app.at(BIN).join("busy/files/saves/Home/level.dat").exists());
         drop(busy);
-        app.ask(json!({"do": "bin-empty", "tokens": ["busy", "young"]}));
+        app.ask(json!({"do": "bin-empty", "tokens": ["busy", "young", "going"]}));
         assert!(!app.at(BIN).exists());
     }
 

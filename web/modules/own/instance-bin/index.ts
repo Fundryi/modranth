@@ -9,7 +9,7 @@ import { perTurn } from '../../shared/turn.ts'
 import { button, useStyles } from '../../shared/window.ts'
 import { BIN, createBinWindow } from './bin-window.ts'
 import { lastDayOf, sizeOf, strings } from './strings.ts'
-import { createWork, type Content, type Instance, type Kept } from './work.ts'
+import { createWork, isPackFromFile, type Content, type Instance, type Kept } from './work.ts'
 
 interface Notices {
   addNotification(notice: { title: string; text: string; type: string; autoCloseMs?: number; buttons?: Array<{ label: string; action(): void }> }): unknown
@@ -24,6 +24,7 @@ interface Asked {
 const REMOVE = 'plugin:instance|instance_remove'
 const START_MS = 3000
 const CHOICE_MS = 10_000
+const COUNT_MS = 2000
 const NOTICE_MS = 20_000
 const LIBRARY = /^\/$/
 const PAGE = '[data-library-page-background]'
@@ -45,6 +46,7 @@ const content: StrategyHooks = {
     const contents = new Map<string, Promise<Content | 'linked' | null>>()
     let isKept = true
     let isLinked = false
+    let linked = 0
     let forget = () => {}
     let waiting = 0
     let fresh: Kept[] = []
@@ -56,7 +58,7 @@ const content: StrategyHooks = {
         const { info, token } = kept
         try {
           const { made, isShared } = await bin.run(kept, (say) => work.putBack(kept, say))
-          const text = [info.shared_instance ? strings.backCopy : strings.backText, ...(isShared ? [] : [strings.backUnshared])].join(' ')
+          const text = [info.shared_instance ? strings.backCopy : strings.backText, ...(isPackFromFile(info) ? [strings.backOwnMods] : []), ...(isShared ? [] : [strings.backUnshared])].join(' ')
           const open = () => {
             bin.close()
             api.push({ path: `/instance/${encodeURIComponent(made.id)}` })
@@ -90,8 +92,9 @@ const content: StrategyHooks = {
 
     api.gateCommand(REMOVE, (args) => {
       const id = (args as { instanceId?: unknown } | null)?.instanceId
-      if (typeof id !== 'string' || !isKept || isOurs(args)) return null
-      const found = contents.get(id) ?? Promise.resolve(null)
+      if (typeof id !== 'string' || isOurs(args)) return null
+      if (!isKept && (contents.has(id) || !contents.size)) return null
+      const found = Promise.race([contents.get(id) ?? null, new Promise<null>((resolve) => void api.after(COUNT_MS, () => resolve(null)))])
       waiting++
       return new Promise((go, refuse) => {
         void work.inTurn(
@@ -153,7 +156,7 @@ const content: StrategyHooks = {
 
     const cover = api.island({
       id: 'instance-bin-cover',
-      key: () => String(asked()?.instances.length),
+      key: () => `${asked()?.instances.length} ${linked}`,
       place() {
         const now = covered()
         return now ? { parent: now.warning, marks: { 'data-modranth-bin-covered': now.warning } } : null
@@ -164,7 +167,7 @@ const content: StrategyHooks = {
           icon(document, 24, UNDO),
           el(document, 'div', {}, [
             el(document, 'div', { class: 'text-lg font-semibold leading-6', text: strings.canUndo }),
-            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: asked()?.instances.length || 1 }) }),
+            el(document, 'div', { class: 'leading-tight', text: strings.goesThere({ count: (asked()?.instances.length || 1) - linked }) }),
           ]),
         )
       },
@@ -184,6 +187,7 @@ const content: StrategyHooks = {
         contents.clear()
         isKept = true
         isLinked = false
+        linked = 0
         const box = el(document, 'input', { class: 'modranth-check', attrs: { type: 'checkbox', id: 'modranth-bin-keep', 'aria-describedby': 'modranth-bin-holds' } })
         box.checked = true
         const holds = el(document, 'span', { class: 'modranth-bin-holds', text: shown.length ? strings.counting : '', attrs: { id: 'modranth-bin-holds' } })
@@ -215,7 +219,12 @@ const content: StrategyHooks = {
               cover.refresh()
             } else if (all.length) {
               const sum = (what: keyof Content) => all.reduce((total, one) => total + one[what], 0)
-              holds.textContent = strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) })
+              const away = shown.filter((_, i) => found[i] === 'linked')
+              holds.textContent = [strings.holds({ worlds: sum('worlds'), size: sizeOf(sum('bytes')) }), ...(away.length ? [strings.linkedSome({ names: away.map(({ name }) => name).join(', ') })] : [])].join('. ')
+              if (away.length) {
+                linked = away.length
+                cover.refresh()
+              }
             } else holds.textContent = ''
           },
           (e: unknown) => {

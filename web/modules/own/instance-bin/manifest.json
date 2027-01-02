@@ -19,7 +19,8 @@
     "plugin:instance|instance_set_synced_option",
     "plugin:instance|instance_sync_content_files",
     "plugin:process|process_get_by_instance_id",
-    "plugin:settings|settings_get"
+    "plugin:settings|settings_get",
+    "plugin:worlds|get_instance_worlds"
   ],
   "programJobs": [
     "bin-keep",
@@ -50,7 +51,8 @@
         { "kind": "ipc", "command": "plugin:instance|instance_get_global_synced_options", "chunk": "queries" },
         { "kind": "ipc", "command": "plugin:install|install_create_instance" },
         { "kind": "ipc", "command": "plugin:install|install_job_get" },
-        { "kind": "ipc", "command": "plugin:settings|settings_get" }
+        { "kind": "ipc", "command": "plugin:settings|settings_get" },
+        { "kind": "ipc", "command": "plugin:worlds|get_instance_worlds" }
       ]
     }
   ]

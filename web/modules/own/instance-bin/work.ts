@@ -79,6 +79,7 @@ const SHARE = 'plugin:instance|instance_set_synced_option'
 const SHARED = 'plugin:instance|instance_get_global_synced_options'
 const GROUPS = 'plugin:instance|instance_list_groups'
 const SETTINGS = 'plugin:settings|settings_get'
+const WORLDS = 'plugin:worlds|get_instance_worlds'
 
 const SAME = ['update_channel', 'java_path', 'extra_launch_args', 'custom_env_vars', 'memory', 'force_fullscreen', 'game_resolution', 'hooks', 'sandbox', 'visible_tabs']
 const FAVORITES = 'group:favorites'
@@ -86,7 +87,11 @@ const SESSION = 'modranth:instanceBin'
 const GOING = 'kept.going'
 const FILLED = 'kept.filled'
 const JOB_MS = 500
-const ALL = 'all'
+const BUSY_MS = 500
+const BUSY_TRIES = 20
+const FILES = 'files'
+const BACK = 'back'
+const SERVERS = 'multiplayer_servers'
 
 export class Trouble extends Error {}
 
@@ -97,7 +102,11 @@ const freeName = (name: string, taken: string[]): string => {
   return free
 }
 
-const linkOf = ({ link }: Instance): object | null => {
+export const isPackFromFile = ({ link }: Instance): boolean => link?.type === 'imported_modpack'
+
+const linkOf = (instance: Instance): object | null => {
+  const { link } = instance
+  if (isPackFromFile(instance)) return null
   if (link?.type !== 'shared_instance' && link?.type !== 'modrinth_hosting') return link ?? null
   const { modpack_project_id: project_id, modpack_version_id: version_id } = link
   return project_id && version_id ? { type: 'modrinth_modpack', project_id, version_id } : null
@@ -117,8 +126,9 @@ export function createWork(api: ReadyApi, onChange: () => void) {
   const session = known ?? newToken()
   sessionStorage.setItem(SESSION, session)
   const queue = createQueue<string>()
-  const inTurn = <T>(work: () => Promise<T>) => queue(ALL, work)
+  const inTurn = <T>(work: () => Promise<T>) => queue(FILES, work)
   let isFirst = true
+  let comingBack: string | null = null
   let entries: Kept[] | null = null
 
   const command = <T>(name: string, args: Record<string, unknown>): Promise<T> =>
@@ -130,12 +140,14 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     return current ?? next
   }
   const ask = async (job: string, question: Record<string, unknown>) => askProgram<Answer>(api, job, await rootOf(), question)
+  const serversOf = async (instanceId: string): Promise<string[]> =>
+    (await command<Array<{ type: string; address?: string }>>(WORLDS, { instanceId })).flatMap(({ type, address }) => (type === 'server' && address ? [address] : []))
   const instances = () => command<Instance[]>(LIST, {})
   const instanceOf = (id: string) => command<Instance | null>(GET, { instanceId: id })
 
   const read = async (): Promise<void> => {
     const there = isFirst ? Object.fromEntries((await instances()).map(({ id, path }) => [id, path])) : {}
-    const told = await ask('bin-list', { isFirst, session, there })
+    const told = await ask('bin-list', { isFirst, session, there, going: api.stored<Going>(GOING)?.token })
     if (told.cause && told.cause !== 'missing') throw new Error(reasonOf(told))
     isFirst = false
     entries = (told.entries ?? []).sort((a, b) => b.at - a.at)
@@ -174,7 +186,10 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     }
     if (told.cause === 'link') return null
     if (told.cause === 'missing' && !(await hasFolder(id))) return null
-    if (told.cause) throw new Refused(strings.nothingDeleted({ why: reasonOf(told) }))
+    if (told.cause) {
+      await takeBack(token, info.path)
+      throw new Refused(strings.nothingDeleted({ why: reasonOf(told) }))
+    }
     return { token, at: Date.now(), worlds: content?.worlds ?? null, bytes: content?.bytes ?? null, busy: false, icon: info.icon_path ?? null, info }
   }
 
@@ -185,7 +200,12 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     )
 
   const takeBack = async (token: string, path: string): Promise<void> => {
-    const told = await ask('bin-back', { token, path }).catch((e: unknown) => ({ cause: 'system', about: message(e) }))
+    const attempt = () => ask('bin-back', { token, path }).catch((e: unknown): Answer => ({ cause: 'system', about: message(e) }))
+    let told = await attempt()
+    for (let tries = 0; told.cause === 'busy' && tries < BUSY_TRIES; tries++) {
+      await new Promise<void>((resolve) => void api.after(BUSY_MS, resolve))
+      told = await attempt()
+    }
     if (told.cause && told.cause !== 'missing') api.report(`instance not taken back (${told.cause})`)
   }
 
@@ -212,6 +232,7 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     say(strings.moving)
     const shared = await command<Record<string, boolean>>(SHARED, {})
     const share = (option: string, enabled: boolean) => command(SHARE, { instanceId: id, option, enabled })
+    const everybodys = made.synced_options[SERVERS] && info.synced_options[SERVERS] ? await serversOf(id).catch(() => null) : null
     for (const [option, isOn] of Object.entries(made.synced_options)) if (isOn && (shared[option] || !info.synced_options[option])) await share(option, false)
     const told = await ask('bin-back', { token, path: made.path, isNew: true })
     if (told.cause && !(isResumed && told.cause === 'missing')) throw new Trouble(strings.stillEmpty({ why: reasonOf(told) }))
@@ -227,45 +248,55 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     await lesser('account', async () => setAccountFor(id, accountFor(info.id)))
     await lesser('notes', async () => takeNotesAlong(info.id, id))
     let isShared = true
-    for (const [option, isOn] of Object.entries(info.synced_options)) if (isOn && shared[option]) await share(option, true).catch(() => (isShared = false))
+    const own = everybodys && (await serversOf(id).catch(() => null))
+    const hasOnlyEverybodys = !!own && own.every((address) => everybodys.includes(address))
+    for (const [option, isOn] of Object.entries(info.synced_options)) {
+      if (!isOn || !shared[option]) continue
+      if (option === SERVERS && !hasOnlyEverybodys) isShared = false
+      else await share(option, true).catch(() => (isShared = false))
+    }
     api.store(GOING, null)
     for (const key of [['instances'], ['worlds', 'recent']]) api.refreshQuery(key)
     return { made, isShared }
   }
 
   const putBack = (kept: Kept, say: (text: string) => void): Promise<Back> =>
-    inTurn(async () => {
+    queue(BACK, async () => {
       const { token, info } = kept
-      await read()
+      comingBack = token
+      await inTurn(read)
       const entry = entries?.find((one) => one.token === token)
       if (!entry || entry.busy) throw new Trouble(entry ? strings.busy : strings.gone)
       const begun = api.stored<Going>(GOING)
-      let back = begun?.token === token ? await finish(begun, say) : null
+      let back = begun?.token === token ? await inTurn(() => finish(begun, say)) : null
       if (!back) {
         const name = freeName(info.name, (await instances()).map((one) => one.name))
         const request = { name, gameVersion: info.game_version, loader: info.loader, loaderVersion: info.loader_version ?? null, iconPath: entry.icon, iconConfig: info.icon_config ?? null, link: linkOf(info) }
         const id = await waitFor(await command<{ job_id: string }>(CREATE, { request }))
         const going = { token, id, info }
         api.store(GOING, going)
-        back = await finish(going, say)
+        back = await inTurn(() => finish(going, say))
         if (!back) throw new Trouble(strings.notMade({ why: name }))
       }
-      await read().catch((e: unknown) => api.report(message(e)))
+      await inTurn(read).catch((e: unknown) => api.report(message(e)))
       return back
+    }).finally(() => {
+      if (comingBack === kept.token) comingBack = null
     })
 
   const empty = (tokens: string[]): Promise<void> =>
     inTurn(async () => {
+      if (comingBack && tokens.includes(comingBack)) throw new Trouble(strings.busy)
       const told = await ask('bin-empty', { tokens })
       await read()
       if (told.cause) throw new Trouble(reasonOf(told))
     })
 
   const begin = (): Promise<void> =>
-    inTurn(async () => {
+    queue(BACK, async () => {
       const going = api.stored<Going>(GOING)
-      if (going) await finish(going, () => {}, true).catch((e: unknown) => api.report(`not finished putting back (${message(e)})`))
-      if (isFirst) await read()
+      if (going) await inTurn(() => finish(going, () => {}, true)).catch((e: unknown) => api.report(`not finished putting back (${message(e)})`))
+      if (isFirst) await inTurn(read)
     })
 
   return {
