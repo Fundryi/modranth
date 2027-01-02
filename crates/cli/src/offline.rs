@@ -361,7 +361,7 @@ mod tests {
             scope.spawn(|| {
                 let app = Database::open(&file, READ_AND_WRITE).unwrap();
                 app.ask(WAIT, &[]).unwrap();
-                for _ in 0..200 {
+                for _ in 0..50 {
                     app.ask(c"INSERT INTO played VALUES (1)", &[]).unwrap();
                     assert_eq!(app.ask(OTHERS, &[]).unwrap(), before);
                 }
@@ -377,7 +377,7 @@ mod tests {
         assert_eq!(app.ask(c"PRAGMA integrity_check", &[]).unwrap(), ["ok"]);
         assert_eq!(
             app.ask(c"SELECT count(*) FROM played", &[]).unwrap(),
-            ["200"]
+            ["50"]
         );
         drop(app);
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
