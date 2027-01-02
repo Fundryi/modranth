@@ -63,6 +63,7 @@ export interface Back {
 }
 
 interface Going {
+  servers?: string[] | null
   token: string
   id: string
   info: Instance
@@ -221,7 +222,7 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     }
   }
 
-  const finish = async ({ token, id, info }: Going, say: (text: string) => void, isResumed = false): Promise<Back | null> => {
+  const finish = async ({ token, id, info, servers: everybodys }: Going, say: (text: string) => void, isResumed = false): Promise<Back | null> => {
     const made = await instanceOf(id)
     if (!made) {
       api.store(GOING, null)
@@ -232,7 +233,6 @@ export function createWork(api: ReadyApi, onChange: () => void) {
     say(strings.moving)
     const shared = await command<Record<string, boolean>>(SHARED, {})
     const share = (option: string, enabled: boolean) => command(SHARE, { instanceId: id, option, enabled })
-    const everybodys = made.synced_options[SERVERS] && info.synced_options[SERVERS] ? await serversOf(id).catch(() => null) : null
     for (const [option, isOn] of Object.entries(made.synced_options)) if (isOn && (shared[option] || !info.synced_options[option])) await share(option, false)
     const told = await ask('bin-back', { token, path: made.path, isNew: true })
     if (told.cause && !(isResumed && told.cause === 'missing')) throw new Trouble(strings.stillEmpty({ why: reasonOf(told) }))
@@ -273,7 +273,9 @@ export function createWork(api: ReadyApi, onChange: () => void) {
         const name = freeName(info.name, (await instances()).map((one) => one.name))
         const request = { name, gameVersion: info.game_version, loader: info.loader, loaderVersion: info.loader_version ?? null, iconPath: entry.icon, iconConfig: info.icon_config ?? null, link: linkOf(info) }
         const id = await waitFor(await command<{ job_id: string }>(CREATE, { request }))
-        const going = { token, id, info }
+        api.store(GOING, { token, id, info })
+        const servers = info.synced_options[SERVERS] ? await serversOf(id).catch(() => null) : null
+        const going = { token, id, info, servers }
         api.store(GOING, going)
         back = await inTurn(() => finish(going, say))
         if (!back) throw new Trouble(strings.notMade({ why: name }))

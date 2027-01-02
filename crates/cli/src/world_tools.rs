@@ -262,8 +262,7 @@ fn keep_closed(world: &Path) -> Result<Option<File>, Trouble> {
 }
 
 pub fn is_open(world: &Path) -> bool {
-    let lock = File::open(world.join(SESSION_LOCK));
-    lock.is_ok_and(|lock| matches!(is_held(&lock), Ok(false)))
+    matches!(keep_closed(world), Err(Trouble::InUse))
 }
 
 #[cfg(windows)]

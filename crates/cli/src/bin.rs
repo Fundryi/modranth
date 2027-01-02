@@ -459,7 +459,7 @@ fn list(root: &Path, question: &Value) -> Result<Value, Trouble> {
                 match about["old"].as_u64() {
                     None => {
                         about["old"] = json!(now());
-                        write(&found.path().join(ABOUT), &about)?;
+                        let _ = write(&found.path().join(ABOUT), &about);
                     }
                     Some(since) if now().abs_diff(since) > STILL_KEPT.as_millis() as u64 => {
                         if entry.empty().is_ok() {
