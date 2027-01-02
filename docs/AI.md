@@ -5,7 +5,7 @@ Facts for an AI that installs, connects, uses or explains Modranth. People read 
 ## What it is
 
 - An add-on for the Modrinth App, the desktop launcher for Minecraft mods. Not a fork, not a launcher, not made by Modrinth. AGPL-3.0-or-later, free.
-- 52 features, each with its own switch on the Modranth page in the app (button with three sliders, above the settings gear). All of them: [FEATURES.md](FEATURES.md).
+- 53 features, each with its own switch on the Modranth page in the app (button with three sliders, above the settings gear). All of them: [FEATURES.md](FEATURES.md).
 - It can remove the ads. That is optional: mod authors get 75% of Modrinth's ad money. Three starting points at the first install: `no-ads` (Default), `keep-ads` (Default, with ads), `nothing` (Everything off).
 - Runs on Windows 11 (x64, ARM), Linux (AppImage, deb, rpm, x64 and ARM) and macOS 26 and 27. Not tested: Windows 10, macOS 15 and older.
 

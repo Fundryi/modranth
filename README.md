@@ -11,7 +11,7 @@
 
 **Crash help, world backups, 39 themes and an MCP server for your AI,<br>inside the [Modrinth App](https://modrinth.com/app) you already have.**
 
-Free and open source, no subscription. 52 features, each with its own switch.
+Free and open source, no subscription. 53 features, each with its own switch.
 
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-windows.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.svg"><img src="docs/images/download-windows-light.svg" alt="Download for Windows"></picture></a>
 <a href="https://github.com/Fundryi/modranth/releases/latest/download/modranth-linux-x64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.svg"><img src="docs/images/download-linux-light.svg" alt="Download for Linux"></picture></a>
@@ -29,7 +29,7 @@ Free and open source, no subscription. 52 features, each with its own switch.
 <p align="center">
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page.webp">
-  <img src="docs/images/demo.webp" width="830" alt="Modranth in use, sped up: the ads in the Modrinth App burst and are gone, themes recolor the app, a card says why the game crashed and one click fixes it, the crash finder names the mod that crashes, shaders are shown as large pictures, an AI adds a missing mod after a yes, and at the end all 52 features with their switches">
+  <img src="docs/images/demo.webp" width="830" alt="Modranth in use, sped up: the ads in the Modrinth App burst and are gone, themes recolor the app, a card says why the game crashed and one click fixes it, the crash finder names the mod that crashes, shaders are shown as large pictures, an AI adds a missing mod after a yes, and at the end all 53 features with their switches">
 </picture>
 </p>
 
@@ -57,10 +57,10 @@ Modranth is an add-on, not a fork. You keep the app you have with all your insta
 <a href="docs/FEATURES.md#all-features-of-modranth"><picture><source media="(max-width: 600px)" srcset="docs/images/card-switches-phone.webp"><img src="docs/images/card-switches.webp" width="830" alt="Every feature has its own switch on the Modranth page in the app"></picture></a>
 </p>
 
-And a lot more. Click a picture for the details, or read about [all 52 features](docs/FEATURES.md).
+And a lot more. Click a picture for the details, or read about [all 53 features](docs/FEATURES.md).
 
 <details>
-<summary><b>All 52 features</b></summary>
+<summary><b>All 53 features</b></summary>
 <br>
 
 **Ads and offers**
