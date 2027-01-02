@@ -1,0 +1,28 @@
+{
+  "id": "instance-account",
+  "title": "Account per instance",
+  "description": "Lets you pick the Minecraft account an instance plays with, and starts games one after the other.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:auth|get_users",
+    "plugin:auth|set_default_user",
+    "plugin:process|process_get_all"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

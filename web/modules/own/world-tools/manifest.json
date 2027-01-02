@@ -1,0 +1,32 @@
+{
+  "id": "world-tools",
+  "title": "World tools",
+  "description": "Shows seed and size of a world, copies it and imports one from a ZIP file.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:worlds|get_instance_worlds",
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "world-info",
+    "world-copy",
+    "world-import"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "second-copy",
+  "title": "Play a pack twice",
+  "description": "Makes a second copy of an instance without its worlds, for a second account.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:auth|get_users",
+    "plugin:install|install_create_instance",
+    "plugin:install|install_job_get",
+    "plugin:instance|instance_sync_content_files",
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "copy-files"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

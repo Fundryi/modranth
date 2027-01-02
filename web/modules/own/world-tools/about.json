@@ -1,0 +1,8 @@
+{
+  "short": "World tools",
+  "what": "Shows how big a world is, copies its seed, makes a second copy of it, and imports a world you downloaded as a ZIP file.",
+  "where": "In the tab with the worlds of an instance",
+  "network": null,
+  "login": false,
+  "words": "seed size duplicate import zip map download"
+}

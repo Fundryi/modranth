@@ -2,14 +2,18 @@ import type { IpcAnswer, IpcCall, LaterAnswer, LoaderStats } from './api.ts'
 import { message } from './message.ts'
 
 type Hold = (args: unknown) => Promise<unknown> | null
+export type Gate = (args: unknown) => Promise<((isDone: boolean) => void) | void> | null
 type Answer = (call: IpcCall) => IpcAnswer
 type Later = (call: IpcCall) => Promise<LaterAnswer> | undefined
 type Follow = (args: unknown) => ((answer: unknown) => void) | void
 type Ask = () => Promise<Response>
 
+export class Refused extends Error {}
+
 export interface FetchFilter {
   realFetch: typeof fetch
   holdIpc(command: string, wait: Hold, owner: string): () => void
+  gateIpc(command: string, gate: Gate, owner: string): () => void
   answerIpc(command: string, answer: Answer, owner: string): () => void
   answerLater(command: string, answer: Later, owner: string): () => void
   followIpc(command: string, sent: Follow, owner: string): () => void
@@ -103,6 +107,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const realFetch = win.fetch
   if (typeof realFetch !== 'function') return null
   const holds = handlers<Hold>()
+  const gates = handlers<Gate>()
   const answers = handlers<Answer>()
   const laters = handlers<Later>()
   const follows = handlers<Follow>()
@@ -124,6 +129,39 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   const held = (command: string, init: unknown): Promise<unknown> | null => {
     const waits = each('hold of', command, holds.of(command), (wait) => wait(callArgs(init)))
     return waits.length ? Promise.race([Promise.allSettled(waits.map(({ run }) => run)), new Promise((resolve) => win.setTimeout(resolve, MOST_HELD_MS))]) : null
+  }
+
+  const passGates = async (command: string, init: unknown, go: () => Promise<Response>): Promise<Response> => {
+    const ends: Array<Handler<(isDone: boolean) => void>> = []
+    const end = (isDone: boolean) => {
+      for (const { run, owner } of ends) {
+        try {
+          run(isDone)
+        } catch (e) {
+          failed(owner, 'end of the gate of', command, e)
+        }
+      }
+    }
+    for (const { run, owner } of gates.of(command)) {
+      try {
+        const last = await run(callArgs(init))
+        if (last) ends.push({ run: last, owner })
+      } catch (e) {
+        if (e instanceof Refused) {
+          end(false)
+          return jsonResponse({ message: e.message, code: 'modranth_refused' }, { 'Tauri-Response': 'error' })
+        }
+        failed(owner, 'gate of', command, e)
+      }
+    }
+    try {
+      const response = await go()
+      end(isOk(response))
+      return response
+    } catch (e) {
+      end(false)
+      throw e
+    }
   }
 
   const answered = (command: string, init: unknown): Promise<Response> | null => {
@@ -205,8 +243,9 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
       follow(command, init, response)
       return response
     }
+    const pass = () => (gates.of(command).length ? passGates(command, init, go) : go())
     const hold = held(command, init)
-    const response = hold ? hold.then(go) : go()
+    const response = hold ? hold.then(pass) : pass()
 
     if (key !== null) {
       const done = () => running.delete(key)
@@ -245,6 +284,7 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
   return {
     realFetch,
     holdIpc: holds.add,
+    gateIpc: gates.add,
     answerIpc: answers.add,
     answerLater: laters.add,
     followIpc: follows.add,

@@ -1,0 +1,35 @@
+{
+  "id": "instance-bin",
+  "title": "Recycle bin for instances",
+  "description": "Keeps a deleted instance with its worlds and brings it back.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:install|install_create_instance",
+    "plugin:install|install_job_get",
+    "plugin:instance|instance_sync_content_files",
+    "plugin:instance|instance_get_full_path"
+  ],
+  "programJobs": [
+    "bin-keep",
+    "bin-list",
+    "bin-back",
+    "bin-empty"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

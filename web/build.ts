@@ -50,8 +50,11 @@ const MODULE_COMMANDS = new Set([
   'plugin:jre|jre_auto_install_java',
   'plugin:process|process_get_by_instance_id',
   'plugin:process|process_get_all',
+  'plugin:auth|get_users',
+  'plugin:auth|set_default_user',
+  'plugin:install|install_create_instance',
 ])
-const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names', 'kept']
+const PROGRAM_JOBS = ['space', 'restore', 'sweep', 'backups', 'crash', 'mods', 'graphics', 'names', 'kept', 'offline-add', 'copy-files', 'bin-keep', 'bin-list', 'bin-back', 'bin-empty', 'world-info', 'world-copy', 'world-import']
 
 function validate(manifest: RawManifest, file: string): void {
   const fail = (why: string): never => {

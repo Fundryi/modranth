@@ -1,0 +1,23 @@
+{
+  "id": "needed-mods",
+  "title": "Ask before a needed mod goes off",
+  "description": "Asks what to do with the mods that need the one you turn off.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": false,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

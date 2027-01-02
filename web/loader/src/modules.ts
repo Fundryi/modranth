@@ -104,6 +104,24 @@ import unfreezeCode from '../../modules/own/unfreeze/index.ts'
 import unfreezeManifest from '../../modules/own/unfreeze/manifest.json'
 import unfreezeAbout from '../../modules/own/unfreeze/about.json'
 import unfreezeCss from '../../modules/own/unfreeze/unfreeze.css'
+import instanceAccountCode from '../../modules/own/instance-account/index.ts'
+import instanceAccountManifest from '../../modules/own/instance-account/manifest.json'
+import instanceAccountAbout from '../../modules/own/instance-account/about.json'
+import offlineAccountsCode from '../../modules/own/offline-accounts/index.ts'
+import offlineAccountsManifest from '../../modules/own/offline-accounts/manifest.json'
+import offlineAccountsAbout from '../../modules/own/offline-accounts/about.json'
+import secondCopyCode from '../../modules/own/second-copy/index.ts'
+import secondCopyManifest from '../../modules/own/second-copy/manifest.json'
+import secondCopyAbout from '../../modules/own/second-copy/about.json'
+import instanceBinCode from '../../modules/own/instance-bin/index.ts'
+import instanceBinManifest from '../../modules/own/instance-bin/manifest.json'
+import instanceBinAbout from '../../modules/own/instance-bin/about.json'
+import neededModsCode from '../../modules/own/needed-mods/index.ts'
+import neededModsManifest from '../../modules/own/needed-mods/manifest.json'
+import neededModsAbout from '../../modules/own/needed-mods/about.json'
+import worldToolsCode from '../../modules/own/world-tools/index.ts'
+import worldToolsManifest from '../../modules/own/world-tools/manifest.json'
+import worldToolsAbout from '../../modules/own/world-tools/about.json'
 import themesCode from '../../modules/extras/themes/index.ts'
 import themesManifest from '../../modules/extras/themes/manifest.json'
 import themesAbout from '../../modules/extras/themes/about.json'
@@ -264,6 +282,12 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: copyLogsAbout, manifest: copyLogsManifest as ModuleManifest, code: copyLogsCode, stylesheets: { 'copy-logs.css': copyLogsCss } },
   { about: libraryCardsAbout, manifest: libraryCardsManifest as ModuleManifest, code: libraryCardsCode, stylesheets: { 'library-cards.css': libraryCardsCss } },
   { about: unfreezeAbout, manifest: unfreezeManifest as ModuleManifest, code: unfreezeCode, stylesheets: { 'unfreeze.css': unfreezeCss } },
+  { about: instanceAccountAbout, manifest: instanceAccountManifest as ModuleManifest, code: instanceAccountCode, stylesheets: {} },
+  { about: offlineAccountsAbout, manifest: offlineAccountsManifest as ModuleManifest, code: offlineAccountsCode, stylesheets: {} },
+  { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: {} },
+  { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },
+  { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: {} },
+  { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: {} },
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: { 'crash-reason.css': crashReasonCss } },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: { 'world-backups.css': worldBackupsCss } },
   { about: makeFasterAbout, manifest: makeFasterManifest as ModuleManifest, code: makeFasterCode, stylesheets: { 'make-faster.css': makeFasterCss } },
@@ -291,11 +315,11 @@ const ORDER: Array<FeatureGroup & { title: string }> = [
   { id: 'look', title: 'Look', major: true, features: ['themes', 'gallery-background', 'app-size'] },
   { id: 'speed', title: 'Speed', major: false, features: ['faster-pages', 'smoother-pages', 'quiet-background'] },
   { id: 'project', title: 'Project pages', major: false, features: ['dependencies', 'project-cards', 'activity', 'changelog-tab', 'version-links', 'pack-content', 'sidebar-layout'] },
-  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'mod-settings', 'old-mods', 'unfreeze'] },
-  { id: 'instances', title: 'Your instances', major: false, features: ['world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards', 'better-export'] },
+  { id: 'mods', title: 'Your mods', major: false, features: ['version-check', 'mod-problems', 'update-history', 'changelogs', 'libraries', 'crash-finder', 'list-numbers', 'list-filters', 'mod-notes', 'mod-settings', 'old-mods', 'unfreeze', 'needed-mods'] },
+  { id: 'instances', title: 'Your instances', major: false, features: ['world-backups', 'world-tools', 'instance-bin', 'second-copy', 'instance-account', 'pack-ready', 'keep-settings', 'find-by-mod', 'compare-instances', 'add-collection', 'copy-logs', 'library-cards', 'better-export'] },
   { id: 'game', title: 'Minecraft itself', major: false, features: ['crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready'] },
   { id: 'discover', title: 'Discover', major: false, features: ['picture-view', 'downloads-filter', 'discover-memory', 'discover-installed', 'several-at-once'] },
-  { id: 'account', title: 'Your account', major: false, features: ['notifications', 'quick-actions'] },
+  { id: 'account', title: 'Your account', major: false, features: ['offline-accounts', 'notifications', 'quick-actions'] },
   { id: 'extras', title: 'Extras', major: false, features: ['quick-search', 'snow'] },
 ]
 

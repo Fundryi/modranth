@@ -1,0 +1,29 @@
+{
+  "id": "offline-accounts",
+  "title": "Offline accounts",
+  "description": "Adds an account without a login to the account list of the app.",
+  "default": "on",
+  "startsLive": true,
+  "verifiedOn": [
+    "0.25.1"
+  ],
+  "appCommands": [
+    "plugin:auth|get_users"
+  ],
+  "programJobs": [
+    "offline-add"
+  ],
+  "strategies": [
+    {
+      "id": "content",
+      "usesIpc": true,
+      "usesInternals": true,
+      "anchors": [
+        {
+          "kind": "route",
+          "path": "/instance/:id"
+        }
+      ]
+    }
+  ]
+}

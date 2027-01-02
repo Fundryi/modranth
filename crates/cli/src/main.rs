@@ -1,5 +1,6 @@
 mod ai;
 mod auto_update;
+mod bin;
 mod commands;
 mod engine;
 mod failure;
@@ -9,11 +10,13 @@ mod job;
 mod kept;
 mod last_run;
 mod names;
+mod offline;
 mod page_update;
 mod platform;
 mod record;
 mod release;
 mod report;
+mod second_copy;
 mod terminal;
 #[cfg(test)]
 mod tests;
@@ -21,6 +24,7 @@ mod turn;
 mod unfinished;
 mod update;
 mod window;
+mod world_tools;
 mod worlds;
 
 use std::ffi::OsString;

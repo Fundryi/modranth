@@ -1,0 +1,8 @@
+{
+  "short": "Second copy",
+  "what": "Makes a second copy of an instance without its worlds, so that you can play the same pack with two accounts at the same time.",
+  "where": "In the menu of an instance",
+  "network": null,
+  "login": false,
+  "words": "multi instance twice duplicate clone alt account"
+}

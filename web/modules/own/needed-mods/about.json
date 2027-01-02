@@ -1,0 +1,8 @@
+{
+  "short": "Needed mods",
+  "what": "When you turn off a mod that others need, you see which ones and can turn them off together.",
+  "where": "In the content list of an instance",
+  "network": null,
+  "login": false,
+  "words": "disable dependency library depends turn off"
+}

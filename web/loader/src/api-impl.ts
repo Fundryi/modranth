@@ -406,6 +406,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       if (!services.filter) throw new Error('fetch filter not installed')
       add(services.filter.holdIpc(command, wait, label))
     },
+    gateCommand(command, gate): void {
+      if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not held by modules`)
+      if (!services.filter) throw new Error('fetch filter not installed')
+      add(services.filter.gateIpc(command, gate, label))
+    },
     afterCommand(command, sent): void {
       if (SESSION_COMMAND.test(command)) throw new Error(`${command} can carry the session of the app and is not followed by modules`)
       if (!services.filter) throw new Error('fetch filter not installed')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { LoaderStats } from '../src/api.ts'
-import { installFetchFilter } from '../src/fetch-filter.ts'
+import { installFetchFilter, Refused } from '../src/fetch-filter.ts'
 
 const COMMAND = 'plugin:cache|get_project'
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -37,6 +37,27 @@ test('a command is held, then answered, then followed', async () => {
   assert.equal(await (await send()).json(), 'ours')
   await wait(1)
   assert.deepEqual(events, ['held', 'answered', 'sent', 'followed ours'])
+})
+
+test('a gate waits as long as it needs, can refuse, and hears how it ended', async () => {
+  const { filter, events, reports, send } = app()
+  const stop = filter.gateIpc(COMMAND, async () => {
+    await wait(5)
+    events.push('ready')
+    return (isDone) => void events.push(`done ${isDone}`)
+  }, 'a')
+  filter.gateIpc(COMMAND, async () => {
+    throw new Error('a fault of ours')
+  }, 'b')
+  assert.equal(await (await send()).json(), 'from the app')
+  filter.gateIpc(COMMAND, async () => {
+    throw new Refused('not with this account')
+  }, 'c')
+  const refused = await send()
+  assert.deepEqual([refused.headers.get('Tauri-Response'), await refused.json()], ['error', { message: 'not with this account', code: 'modranth_refused' }])
+  assert.deepEqual(events, ['ready', 'asked', 'done true', 'ready', 'done false'])
+  assert.equal(reports.length, 2)
+  stop()
 })
 
 test('the first later answer with a value counts and is taken once', async () => {

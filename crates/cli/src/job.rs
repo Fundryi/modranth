@@ -14,7 +14,7 @@ use modranth_crash::{mod_names, why_it_crashed};
 use serde_json::{Value, json};
 
 use crate::names::names;
-use crate::{graphics, page_update, worlds};
+use crate::{bin, graphics, offline, page_update, second_copy, world_tools, worlds};
 
 const BEAT: Duration = Duration::from_millis(250);
 const LAST_WRITES: usize = 20;
@@ -98,6 +98,8 @@ fn run(file: &Path) -> Option<()> {
             "graphics" => Some(graphics::answer(&question)),
             "update-look" => Some(page_update::look(home, &question)),
             "update-install" => Some(page_update::install(home, &progress)),
+            "offline-add" => Some(offline::add(&question)),
+            "bin-list" | "bin-back" | "bin-empty" => Some(bin::work(home, &question, &progress)),
             _ => is_there
                 .then(|| work(question, &instance, place, unfinished.as_mut(), &progress))
                 .flatten(),
@@ -158,6 +160,11 @@ fn work(
             Some(json!({"files": mod_names(instance, known)}))
         }
         ("names", ..) => names(&question),
+        ("bin-keep", ..) => Some(bin::keep(place.parent()?, instance, &question, progress)),
+        ("copy-files", ..) => Some(second_copy::copy(instance, &question, progress)),
+        ("world-info" | "world-copy" | "world-import", ..) => {
+            Some(world_tools::work(instance, &question, progress))
+        }
         ("kept", ..) => crate::kept::kept(place.parent()?, instance, &question, progress),
         _ => None,
     }

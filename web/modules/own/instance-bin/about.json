@@ -1,0 +1,8 @@
+{
+  "short": "Recycle bin",
+  "what": "Keeps an instance you delete, with its worlds, and brings it back with one click.",
+  "where": "In the window that asks before an instance is deleted, and in your library",
+  "network": null,
+  "login": false,
+  "words": "delete deleted trash undo restore recover world"
+}
