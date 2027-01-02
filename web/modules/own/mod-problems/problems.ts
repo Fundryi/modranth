@@ -172,8 +172,8 @@ function surelyLacks(needs: Needs, target: Target, inside: Inside): (item: Item,
   const hasOptiFine = mods.some((item) => OPTIFINE.test(spelled(item)))
   return (item, project, off) => {
     if (item.project_type !== 'mod') {
-      const name = coreOf(project.title) || plain(project.title)
-      return !hasOptiFine && !jars.some((jar) => jar.includes(name)) && ![...ids, ...packs].some((id) => isCalled(id, project))
+      const core = coreOf(project.title)
+      return !hasOptiFine && !(core && jars.some((jar) => jar.includes(core))) && ![...ids, ...packs].some((id) => isCalled(id, project))
     }
     const file = readIn(inside, item)
     const offered = off ? idsOf(readIn(inside, off)) : []
