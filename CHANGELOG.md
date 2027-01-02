@@ -2,23 +2,47 @@
 
 What changed for people who use Modranth, newest version first.
 
-## 2.0.1
+## 2.1.0
 
 Released: 2027-01-02
 
 ### New
 
+- **Recycle bin.** A deleted instance stays for 14 days, with its worlds, and comes back with one click.
+- **An account for each instance.** Pick who plays it, for good or just for the next start.
+- **Second copy.** Copy a pack for a second account, and both can play it at the same time.
+- **Offline accounts.** Add a second name next to your real account, for LAN and single player.
+- **World tools.** See the size of a world, copy its seed, duplicate it, or import one from a ZIP.
+- **Needed mods.** Turn off a mod that others need, and Modranth asks first.
 - **Filter by downloads.** Discover can hide everything below 1,000, 10,000, 100,000 or 1 million downloads.
 - **See what builds on a mod.** Its page shows how many mods need it, and one click lists them.
 
 ### Better
 
+- **Two games at once:** the second one waits until the first has loaded, so they don't crash each other.
 - **Warning before you add.** Collections, "Several at once" and "Compare" show which mods don't work together.
 - **Arrange sidebar cards.** Now you can move or hide every card on a project page, the app's own too.
 
 ### Fixed
 
 - **Dependencies:** the card shows what the version for your instance needs, not only the newest file.
+- **Mods to fix:** finds a missing Fabric API or data pack that a pack needs, and its buttons follow every change.
+- **Crash card:** names the mod in some Forge crashes, and finds the cause when the log stops in the middle.
+- **Crash finder:** long mod names on its buttons are no longer cut off.
+- **Copy for a newer Minecraft:** it is no longer changed while its game is starting.
+- **Update all:** names the right loader when a mod was made for another one.
+- **Quick search:** no more "No projects found" above a creator it found.
+- **Mod list:** "May be left over" shows no old entries while you search for a crash.
+- **Your settings:** a refused "Undo" no longer shows a green dot.
+- **Less disk writing:** reports no fault when your computer does not need it.
+- **MCP server:** says so when a new name is taken, a file was not written or a test was too short, and keeps an instance protected until all its backups are done.
+- **Modranth window:** closes when you close it, and screen readers read every text only once.
+- **App updates:** Modranth notices better when an update of the app removed something a feature needs.
+
+### Good to know
+
+- **Offline accounts** need a real Minecraft account that is signed in. Servers that check accounts don't let them in.
+- **Put back:** the instance comes back with everything in it, but its playtime starts at zero.
 
 ## 2.0.0
 
