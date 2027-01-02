@@ -564,7 +564,10 @@ impl Window {
                 window.session().working = false;
                 match result {
                     Ok(()) => window.hide(),
-                    Err(failure) => window.fail(Action::OpenApp, failure),
+                    Err(failure) => {
+                        window.fail(Action::OpenApp, failure);
+                        window.close_if_asked();
+                    }
                 }
             },
         );
