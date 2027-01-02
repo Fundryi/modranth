@@ -20,7 +20,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/Fundryi/modranth
 | `crates/hook-windows/`, `hook-linux/`, `hook-macos/` | The small library that loads the script into the app |
 | `crates/hook-core/` | What the three libraries share |
 | `scripts/` | Building the program |
-| `docs/` | [How it works inside](docs/DESIGN.md), and the pictures of the readme |
+| `docs/` | [How it works inside](docs/DESIGN.md), [every feature](docs/FEATURES.md), [the page for AI programs](docs/AI.md), and the pictures of the readme |
 | `docs/site/` | [The website](https://modranth.fundryi.de/), plain HTML, CSS and JavaScript |
 
 Building creates more folders: `release/` with the finished program, and `target/`, `web/node_modules/` and `web/dist/`. Git ignores them, and you can delete them at any time.
@@ -160,7 +160,7 @@ npm run check --prefix web
 npm test --prefix web
 cargo fmt --check
 cargo test -p modranth-cli
-cargo test -p modranth-ai -p modranth-crash
+cargo test -p modranth-ai -p modranth-crash -p hook-core
 python scripts/check-private.py
 ```
 
@@ -177,6 +177,6 @@ A few rules keep Modranth safe to use:
 - A module that does not find what it needs in the app switches itself off. The app must keep working.
 - Every module has its own switch and does not depend on another module.
 - What we hide leaves no gap and does not flicker.
-- A feature that changes mods or files of an instance does nothing while the game runs or the crash finder searches, and never loses what was there before.
+- A feature that changes mods or files of an instance does nothing while the crash finder searches, and while the game runs only what the app itself allows then. It never loses what was there before.
 - Nothing changes the app's data without a click, fakes an account state or stays running in the background. The MCP server needs a yes to its question in the app instead of a click, unless the user chose to skip the question. [Some actions](docs/DESIGN.md#what-is-refused-and-where) ask every time.
 - No files, logos or code of the Modrinth App in this repository.

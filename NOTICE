@@ -6,7 +6,7 @@ GNU Affero General Public License, version 3.
 
 Upstream commit of every file below (version 2.7.1):
 c73a5fd03da4a996ee711a7475ba097081285c3c
-Date of our changes: 2026-12-21 to 2026-12-31
+Date of our changes: 2026-12-21 to 2027-01-02
 
 The window of the finished programs is drawn by Slint (https://slint.dev),
 used under the GNU General Public License, version 3. The command
@@ -35,7 +35,7 @@ web/modules/extras/quick-search/tags.ts
 
 web/modules/extras/quick-search/palette.ts
   From: src/components/header/QuickSearch.vue
-  Changed 2026-12-23: plain DOM instead of Vue; project results added; sort, licence and environment filters removed; 2026-12-31: instances, pages of the settings and pasted links among the results
+  Changed 2026-12-23: plain DOM instead of Vue; project results added; sort, licence and environment filters removed; 2026-12-31: instances, pages of the settings and pasted links among the results; 2027-01-01: mod creators among the results
 
 web/modules/extras/quick-search/quick-search.css
   From: src/components/header/QuickSearch.vue
