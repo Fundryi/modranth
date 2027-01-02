@@ -6,7 +6,7 @@ export interface Filter {
   negative?: boolean
 }
 
-export interface FilterOption {
+interface FilterOption {
   id: string
   method?: string
   value?: string

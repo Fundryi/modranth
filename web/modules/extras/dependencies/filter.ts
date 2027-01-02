@@ -17,7 +17,7 @@ interface FilterSpec {
   select(key: string | null): void
 }
 
-export interface Filter {
+interface Filter {
   element: Element
   shade(key: string | null): void
 }

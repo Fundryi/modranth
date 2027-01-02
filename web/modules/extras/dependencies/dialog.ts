@@ -151,7 +151,7 @@ export function createDialog(root: HTMLElement, spec: DialogSpec): Dialog {
       h(
         'div',
         { class: 'modranth-dependencies-side flex min-h-0 shrink-0 flex-col' },
-        h('div', { class: 'flex flex-col gap-1 p-4 border-0 border-b border-solid border-surface-5' }, count, ...(found.cut ? [h('span', { class: 'modranth-dependencies-cut text-sm leading-tight text-secondary' }, strings.cut({ nodes: MAX_DEPENDENCIES, depth: MAX_DEPTH }))] : [])),
+        h('div', { class: 'flex flex-col gap-1 p-4 border-0 border-b border-solid border-surface-5' }, count, ...(found.cut ? [h('span', { class: 'text-sm leading-tight text-secondary' }, strings.cut({ nodes: MAX_DEPENDENCIES, depth: MAX_DEPTH }))] : [])),
         list,
       ),
     )

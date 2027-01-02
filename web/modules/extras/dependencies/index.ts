@@ -24,7 +24,7 @@ interface ModalBehavior {
 
 interface Card {
   key: string
-  project: string
+  root: Project
   dependencies: Dependency[]
   projects: Map<string, Project>
   dependents: Dependents | null
@@ -91,10 +91,10 @@ function start(app: ReadyApi): void {
     id: 'dependencies-dialog',
     place: () => (dialogOpen || dialogLeaving ? { parent: document.body } : null),
     render(element, onUnmount) {
-      const { project, dependencies } = card!
+      const { root, dependencies } = card!
       const opened = createDialog(element, {
         blur: !behavior?.noblur?.value,
-        load: (alive) => resolveTree(api, project, dependencies, alive),
+        load: (alive) => resolveTree(api, root, dependencies, alive),
         close: () => closeDialog(true),
         open(node) {
           closeDialog(false)
@@ -232,7 +232,7 @@ function start(app: ReadyApi): void {
     cardIsland?.refresh()
     if (!name || !next || instance === undefined) return
     try {
-      const page = await api.get<Page>(`/v3/project/${encodeURIComponent(name)}`)
+      const page = await api.get<Page & { name: string; icon_url: string | null }>(`/v3/project/${encodeURIComponent(name)}`)
       if (typeof page.id !== 'string' || !Array.isArray(page.project_types)) throw new Error('project without id or types')
       if (mine !== turn) return
       const [[dependencies, projects], dependents] = await Promise.all([
@@ -246,7 +246,7 @@ function start(app: ReadyApi): void {
         ]),
       ])
       if (mine !== turn || (!dependencies.length && !dependents)) return
-      card = { key: next, project: page.id, dependencies, projects, dependents, expanded: false }
+      card = { key: next, root: { id: page.id, slug: null, title: page.name, icon_url: page.icon_url, versions: [] }, dependencies, projects, dependents, expanded: false }
       cardIsland?.refresh()
     } catch (e) {
       if (mine === turn) fail('dependencies', e)

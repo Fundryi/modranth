@@ -18,7 +18,7 @@ export interface Pair {
   there: Entry
 }
 
-export interface Comparison {
+interface Comparison {
   same: number
   missing: Entry[]
   versions: Pair[]

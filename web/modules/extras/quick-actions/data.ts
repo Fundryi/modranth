@@ -1,21 +1,11 @@
 import type { PublicApi, ReadyApi } from '../../../loader/src/api.ts'
+import { isCollection, isStrings, type Collection } from '../../shared/collections.ts'
+
+export type { Collection }
 
 const MAX_PROJECTS = 1024
 
-export interface Collection {
-  id: string
-  name: string
-  projects: string[]
-}
-
 type EditOutcome = 'done' | 'full'
-
-const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string')
-
-const isCollection = (value: unknown): value is Collection => {
-  const { id, name, projects } = (value ?? {}) as Record<string, unknown>
-  return typeof id === 'string' && typeof name === 'string' && isStrings(projects)
-}
 
 export async function loadProjectId(publicApi: PublicApi, ref: string): Promise<string> {
   const { id } = await publicApi.get<{ id?: unknown }>(`/v2/project/${encodeURIComponent(ref)}`)

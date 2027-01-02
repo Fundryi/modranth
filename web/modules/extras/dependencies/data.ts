@@ -84,7 +84,7 @@ async function versionFor(app: ReadyApi, { id, project_types }: Page, { loader, 
   return { ...version, dependencies: needs.map((d) => ({ ...d, project_id: own.get(ownOf(d) ?? '')?.project_id ?? d.project_id ?? null })) }
 }
 
-export function newestOfEveryLoader(versions: Version[]): Version[] {
+function newestOfEveryLoader(versions: Version[]): Version[] {
   const seen = new Set<string>()
   const newest = versions.flatMap((version) => {
     const loaders = version.loaders.filter((loader) => !seen.has(loader))

@@ -5,12 +5,13 @@ import { listed } from '../../../loader/src/texts.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
 import { aboveMessages, addingNow, addProjects, emptyButton, fittingVersions, kindsOf, likeButton } from '../../shared/add.ts'
 import { contentPage, loadersFor, toolbarOf, type ContentManager, type Version } from '../../shared/content.ts'
+import { isCollection, type Collection } from '../../shared/collections.ts'
 import { whyHeld } from '../../shared/gate.ts'
 import { CHEVRON_DOWN } from '../../shared/icons.ts'
 import { allItems, clashText, loadClashes, type Clash } from '../../shared/needs.ts'
 import { button, entryIcon, openWindow } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { collectionId, isCollection, isProject, type Collection } from './collection.ts'
+import { collectionId, isProject } from './collection.ts'
 import { strings } from './strings.ts'
 
 type Manager = ContentManager & { canAdd?: { value: boolean } }
@@ -244,10 +245,10 @@ const content: StrategyHooks = {
         if (isPackNew) void findClashes(lines).then(draw)
       })
 
-      const paste = (focus: boolean) => {
+      const paste = () => {
         form.hidden = false
         say(strings.pasteFirst)
-        if (focus) input.focus()
+        input.focus()
       }
       form.addEventListener('submit', (event) => {
         event.preventDefault()
@@ -260,7 +261,7 @@ const content: StrategyHooks = {
         select.replaceChildren(...own.map(({ id, name }) => el(document, 'option', { text: name, attrs: { value: id } })), el(document, 'option', { text: strings.pasteLink, attrs: { value: '' } }))
         const choose = () => {
           const collection = own.find(({ id }) => id === select.value)
-          if (!collection) return paste(true)
+          if (!collection) return paste()
           form.hidden = true
           void look(() => collection)
         }
@@ -281,7 +282,7 @@ const content: StrategyHooks = {
           api.loadFailed('your collections', e)
           hint.textContent = strings.ownFailed
         }
-        paste(true)
+        paste()
       }
 
       app.body.classList.add('modranth-collection-body')
@@ -298,7 +299,7 @@ const content: StrategyHooks = {
         void start(user.id)
       } else {
         hint.textContent = strings.signIn
-        paste(true)
+        paste()
       }
     }
 
