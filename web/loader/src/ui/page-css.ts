@@ -47,8 +47,8 @@ svg[width="16"]{width:var(--m-icon);height:var(--m-icon)}
 .item .name{flex:1;min-width:0;height:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--m-text)}
 .item.picked .name{color:var(--m-strong)}
 .item .warn{color:var(--m-warn)}
-.setup{flex:none;font-size:var(--m-size-small);color:var(--m-quiet)}
-.setup.own{padding:.0625rem .5rem;border-radius:var(--m-radius-s);background:color-mix(in srgb,var(--m-brand) 18%,transparent);color:var(--m-good);font-weight:600}
+.item .setup{flex:none;font-size:var(--m-size-small);color:var(--m-quiet)}
+.item .setup.own{padding:.0625rem .5rem;border-radius:var(--m-radius-s);background:color-mix(in srgb,var(--m-brand) 18%,transparent);color:var(--m-good);font-weight:600}
 .major .item,.single .item{height:var(--m-row)}
 .major .item .name,.single .item .name{font-weight:500;color:var(--m-strong)}
 .close{flex:none;padding:var(--m-space-2);border-top:1px solid var(--m-line)}
