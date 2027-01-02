@@ -30,11 +30,10 @@
   choose('os', 'aria-pressed')
 
   const copy = async (button, source, keys) => {
-    const said = button.textContent
     const done = await Promise.resolve(navigator.clipboard?.writeText(source.textContent)).then(() => !!navigator.clipboard, () => false)
     if (!done) getSelection().selectAllChildren(source)
     button.textContent = done ? 'Copied' : keys
-    setTimeout(() => (button.textContent = said), 2000)
+    setTimeout(() => (button.textContent = 'Copy'), 2000)
   }
   const keys = () => (root.dataset.os === 'macos' ? 'Press Cmd+C' : 'Press Ctrl+C')
   for (const b of all('.copy')) b.addEventListener('click', () => copy(b, b.previousElementSibling, keys()))
