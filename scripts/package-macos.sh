@@ -25,11 +25,9 @@ cd "$root"
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
 build() {
-    local package=$1 file=$2 out=$3 flags target
+    local package=$1 file=$2 out=$3 flags
     printf -v flags '%s\x1f%s\x1f%s' "--remap-path-prefix=$cargo_home=cargo" "--remap-path-prefix=$root=modranth" "--remap-path-prefix=$target_dir=target"
-    for target in aarch64-apple-darwin x86_64-apple-darwin; do
-        CARGO_ENCODED_RUSTFLAGS=$flags cargo build --release --locked --target "$target" --target-dir "$target_dir" -p "$package"
-    done
+    CARGO_ENCODED_RUSTFLAGS=$flags cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin --target-dir "$target_dir" -p "$package"
     lipo -create "$target_dir"/{aarch64,x86_64}-apple-darwin/release/"$file" -output "$out"
 }
 sign() {

@@ -1,6 +1,10 @@
 #[cfg(not(target_os = "macos"))]
 mod cases;
 #[cfg(not(target_os = "macos"))]
+#[allow(dead_code)]
+#[path = "platform/macos/macho.rs"]
+mod macho;
+#[cfg(not(target_os = "macos"))]
 mod place;
 #[cfg(not(target_os = "macos"))]
 mod site;
