@@ -449,10 +449,9 @@ fn link(source: &Path, app: &Path, home: &Path, library: &Path) -> Result<(), Fa
 
 fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
     fs::create_dir_all(stage).at("create", stage)?;
-    fs::metadata(source)
-        .and_then(|folder| fs::set_permissions(stage, folder.permissions()))
-        .at("write", stage)?;
-    if disk(source)? != disk(stage)? {
+    let folder = fs::metadata(source).at("write", stage)?;
+    fs::set_permissions(stage, folder.permissions()).at("write", stage)?;
+    if folder.dev() != fs::metadata(stage).at("read", stage)?.dev() {
         return Err(Failure::new(Code::Io, OTHER_DISK_HELP));
     }
     let copied = hidden_command("/bin/cp")
@@ -490,12 +489,6 @@ fn prepare(source: &Path, stage: &Path, library: &Path) -> Result<(), Failure> {
         })?;
     }
     sync_files(stage)
-}
-
-fn disk(folder: &Path) -> Result<u64, Failure> {
-    fs::metadata(folder)
-        .map(|found| found.dev())
-        .at("read", folder)
 }
 
 fn sync_files(folder: &Path) -> Result<(), Failure> {
@@ -536,26 +529,22 @@ fn exchange(ours: &Path, app: &Path, home: &Path) -> Result<(), Failure> {
     let Err(error) = bundle::trade(contents, (ours, app), &home.join(ASIDE)) else {
         return Ok(());
     };
-    let text = match error.raw_os_error() {
-        Some(NOT_PERMITTED) => {
-            return Err(Failure::new(
-                Code::NeedsPermission,
-                "macOS did not let Modranth change the Modrinth App. Nothing was changed.",
-            )
-            .with_hint(
-                "Open System Settings, Privacy & Security, App Management. Switch on the app you typed\n\
-                 this in, for example Terminal, and run the command again.",
-            ));
-        }
-        Some(OTHER_OWNER) => {
+    Err(match error.raw_os_error() {
+        Some(NOT_PERMITTED) => Failure::new(
+            Code::NeedsPermission,
+            "macOS did not let Modranth change the Modrinth App. Nothing was changed.",
+        )
+        .with_hint(
+            "Open System Settings, Privacy & Security, App Management. Switch on the app you typed\n\
+             this in, for example Terminal, and run the command again.",
+        ),
+        Some(OTHER_OWNER) => Failure::new(
+            Code::Io,
             "The Modrinth App belongs to another user of this Mac. Run this as that user,\n\
-             or put your own copy of the app into the Applications folder of your home folder."
-        }
-        Some(OTHER_DISK) => return Err(Failure::new(Code::Io, OTHER_DISK_HELP)),
-        _ => return Err(Failure::io("change", app, error)),
-    };
-    Err(Failure::new(
-        Code::Io,
-        format!("{text}\nNothing was changed."),
-    ))
+             or put your own copy of the app into the Applications folder of your home folder.\n\
+             Nothing was changed.",
+        ),
+        Some(OTHER_DISK) => Failure::new(Code::Io, OTHER_DISK_HELP),
+        _ => Failure::io("change", app, error),
+    })
 }

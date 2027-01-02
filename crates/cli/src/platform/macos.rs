@@ -39,10 +39,7 @@ const APP_IDENTIFIER: &str = "ModrinthApp";
 const BINARY: &str = "Contents/MacOS/Modrinth App";
 
 pub fn check_user() -> Result<(), Failure> {
-    unsafe extern "C" {
-        fn geteuid() -> u32;
-    }
-    if unsafe { geteuid() } == 0 {
+    if unsafe { libc::geteuid() } == 0 {
         return Err(Failure::new(
             Code::Usage,
             "Modranth belongs to one user and needs no root rights. Run it without sudo.",

@@ -6,7 +6,6 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use flate2::Crc;
-use hook_core::PROGRAM_FILE;
 use serde_json::{Map, Value, json};
 use zip::ZipArchive;
 
@@ -30,12 +29,8 @@ struct Settings {
     is_whole: bool,
 }
 
-pub fn kept(root: &Path, question: &Value, progress: &Progress) -> Option<Value> {
+pub fn kept(home: &Path, root: &Path, question: &Value, progress: &Progress) -> Option<Value> {
     let word = |name: &str| question[name].as_str().and_then(plain);
-    let program = std::env::current_exe().ok()?;
-    let home = program
-        .ancestors()
-        .nth(Path::new(PROGRAM_FILE).components().count())?;
     let place = home.join(KEPT_FOLDER).join(word("id")?);
     let done = if let (Some(name), Some(job)) = (word("wait"), word("job")) {
         let backup = root.join("meta/install_job_backups").join(job);

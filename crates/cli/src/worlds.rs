@@ -417,13 +417,9 @@ fn copy(
         .map_err(|error| broken(error, &packed.name))?;
     let mut bytes = 0;
     loop {
-        let read = from.read(piece).map_err(|error| {
-            if error.raw_os_error().is_some() {
-                error.into()
-            } else {
-                Trouble::Damaged(packed.name.clone())
-            }
-        })?;
+        let read = from
+            .read(piece)
+            .map_err(|error| broken(error.into(), &packed.name))?;
         if read == 0 {
             break;
         }

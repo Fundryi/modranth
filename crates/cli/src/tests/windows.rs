@@ -379,7 +379,6 @@ cases! {
             assert_eq!(back(&on)["value"], json!(before));
             set_value("GpuPreference=1;");
             assert_eq!(back(&on)["value"], "GpuPreference=1;");
-            back(&strong());
         }
         let on = strong();
         set_value("GpuPreference=2;AutoHDREnable=1;");

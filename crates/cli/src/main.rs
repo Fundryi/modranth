@@ -269,8 +269,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<(Command, Options), Fai
     if preset.is_some() && !matches!(command, Command::Install) {
         return Err(usage("--preset works only with install.".into()));
     }
-    let is_interactive = (io::stdin().is_terminal() && io::stdout().is_terminal())
-        || (TEST_BUILD && std::env::var_os("MODRANTH_TEST_TERMINAL").is_some());
+    let is_interactive = io::stdin().is_terminal() && io::stdout().is_terminal();
     Ok((
         command,
         Options {

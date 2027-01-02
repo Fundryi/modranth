@@ -1,4 +1,4 @@
-use std::ffi::{CString, c_char, c_int};
+use std::ffi::CString;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
@@ -722,12 +722,8 @@ fn blocked(defaults: &Path) -> Option<&'static str> {
 }
 
 fn is_writable(path: &Path) -> bool {
-    unsafe extern "C" {
-        fn access(path: *const c_char, mode: c_int) -> c_int;
-    }
-    const W_OK: c_int = 2;
     CString::new(path.as_os_str().as_bytes())
-        .is_ok_and(|path| unsafe { access(path.as_ptr(), W_OK) } == 0)
+        .is_ok_and(|path| unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0)
 }
 
 fn unset_note(path: &Path, why: &str, unset: &[(&str, &str)]) -> String {

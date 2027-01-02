@@ -157,8 +157,8 @@ fn work(
             let known = serde_json::from_value(question["known"].take()).unwrap_or_default();
             Some(json!({"files": mod_names(instance, known)}))
         }
-        ("names", ..) => names(instance, &question),
-        ("kept", ..) => crate::kept::kept(instance, &question, progress),
+        ("names", ..) => names(&question),
+        ("kept", ..) => crate::kept::kept(place.parent()?, instance, &question, progress),
         _ => None,
     }
 }

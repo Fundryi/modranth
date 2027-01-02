@@ -60,10 +60,7 @@ pub fn discard(program: &Path) -> io::Result<()> {
 }
 
 pub fn lower_priority() {
-    unsafe extern "C" {
-        fn nice(increment: std::ffi::c_int) -> std::ffi::c_int;
-    }
-    unsafe { nice(10) };
+    unsafe { libc::nice(10) };
 }
 
 pub fn sweep() {}

@@ -60,8 +60,7 @@ fn news(changelog: &str, since: &str) -> Vec<Value> {
         .filter_map(|part| {
             let (version, text) = part.split_once('\n')?;
             let version = version.trim();
-            (is_version(version) && is_newer(version, since))
-                .then(|| json!({"version": version, "text": text.trim()}))
+            is_newer(version, since).then(|| json!({"version": version, "text": text.trim()}))
         })
         .take(MOST_NEWS)
         .collect()

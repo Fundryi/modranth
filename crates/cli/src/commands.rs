@@ -293,9 +293,7 @@ impl Plan {
     fn place(&self, home: &Path, record: &Record, hook_path: &Path) -> Result<(), Failure> {
         if let Some(preset) = self.first_preset {
             write_atomic(&home.join(PRESET_FILE), preset.name().as_bytes())?;
-            if self.old.is_none() {
-                write_atomic(&home.join(NO_AUTO_UPDATE_FILE), b"")?;
-            }
+            write_atomic(&home.join(NO_AUTO_UPDATE_FILE), b"")?;
         }
         if self.program.action != Action::Keep {
             platform::place_program(&home.join(PROGRAM_FILE), own_program()?)?;

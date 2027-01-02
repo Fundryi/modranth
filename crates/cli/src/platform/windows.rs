@@ -192,21 +192,15 @@ pub fn discard(program: &Path) -> io::Result<()> {
     let Err(error) = fs::remove_file(program) else {
         return Ok(());
     };
-    set_aside(program).map(|_| ()).map_err(|_| error)
-}
-
-fn set_aside(file: &Path) -> io::Result<PathBuf> {
-    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let name = program.file_name().unwrap_or_default().to_string_lossy();
     let name = format!("{DISCARDED}{}-{name}", std::process::id());
     if let Some(folder) = discard_folder() {
         let _ = fs::create_dir_all(&folder);
-        let place = folder.join(name);
-        if fs::rename(file, &place).is_ok() {
-            return Ok(place);
+        if fs::rename(program, folder.join(name)).is_ok() {
+            return Ok(());
         }
     }
-    let place = free_aside(file);
-    fs::rename(file, &place).map(|()| place)
+    fs::rename(program, free_aside(program)).map_err(|_| error)
 }
 
 pub fn lower_priority() {}

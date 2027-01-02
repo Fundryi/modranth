@@ -22,7 +22,7 @@ struct Names {
     failed: bool,
 }
 
-pub fn names(_: &Path, question: &Value) -> Option<Value> {
+pub fn names(question: &Value) -> Option<Value> {
     let instances = words(&question["instances"])?;
     let folders = words(&question["folders"])?;
     if !folders.iter().all(|folder| FOLDERS.contains(folder)) {
