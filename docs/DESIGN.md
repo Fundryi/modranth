@@ -147,6 +147,7 @@ A new module also needs its imports and one line in `web/loader/src/modules.ts`,
 | `mod-files.ts` | What our program read in the mod files, until the list of mods changes |
 | `notes.ts` | The form of the user's notes, for `mod-notes` and `web/ai` |
 | `backups.ts` | How the app names the backups of worlds, for `world-backups` and `web/ai` |
+| `downloads.ts` | The number `downloads-filter` is set to, so that "Clear filters" of `discover-memory` can clear it too |
 
 Helpers ported from modrinth-extras are in `web/modules/extras/shared`. The build stops when an import crosses the line or an id exists in both places.
 
@@ -248,6 +249,7 @@ Modules share the page with the app, so this is a contract, not a sandbox.
 | Requests with the user's login | `callClient`, `requestClient`: only calls listed in the manifest, sent by the app's own client. Changes only after a click |
 | What a page of the app is about to ask | `askEarly`: only `plugin:cache\|get_*` commands named in `earlyReads` of the manifest. The request is shared with the app while it runs and never kept: when it is done, the app's own cache answers. The app stops all its requests for about 10 seconds after 120 a minute, so ask only for what a click is about to open, never for what the pointer passes |
 | An answer to a page of the app that has to be fetched first | `answerLater`: a promise with a function that gives the value, or with `null`, and then the app's own request goes out. It also goes out when the answer takes longer than 0.4 seconds, and the first one wins. The function is only called when the page takes our answer; the page gets the value itself, not a copy. `faster-pages` gives the project page the list of versions without the changelogs this way. Such a version loads its changelog itself when a page or window of the app reads it, and until then the app's "Loading changelog..." stands there; no click waits for it |
+| A request of the app before its cache sees it | `changeQueries`: gets every query of the app, so it returns all but its own untouched. Key and request must change together, or the cache shows the answer of another setting. `downloads-filter` adds its limit to the search of Discover this way and answers in place of the app's `search()` (`use-app-browse-manager.ts`): compare the two after an app update |
 | The session | Never. `user()` gives id, name and picture |
 | Hosting servers | Only how many there are: the app's list holds passwords |
 | Instances and their content | Read them through `componentProvide`, `contentQuery` or a reading command from `appCommands`. Change it only after a click, and only with the app’s own function, as `version-check` does to turn mods on after an update, or with a command from `appCommands`. Modules that add projects share `web/modules/shared/add.ts`: one project at a time per instance, and it stops when the game starts. Whatever else changes mods goes through `changeMods` there. Before a file is overwritten, keep what is on the disk, and read it again right before writing: if it has changed, write nothing |

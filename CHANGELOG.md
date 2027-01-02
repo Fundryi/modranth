@@ -2,6 +2,24 @@
 
 What changed for people who use Modranth, newest version first.
 
+## 2.0.1
+
+Released: 2027-01-02
+
+### New
+
+- **Filter by downloads.** Discover can hide everything below 1,000, 10,000, 100,000 or 1 million downloads.
+- **See what builds on a mod.** Its page shows how many mods need it, and one click lists them.
+
+### Better
+
+- **Warning before you add.** Collections, "Several at once" and "Compare" show which mods don't work together.
+- **Arrange sidebar cards.** Now you can move or hide every card on a project page, the app's own too.
+
+### Fixed
+
+- **Dependencies:** the card shows what the version for your instance needs, not only the newest file.
+
 ## 2.0.0
 
 Released: 2027-01-01

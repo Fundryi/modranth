@@ -82,13 +82,13 @@ And a lot more. Click a picture for the details, or read about [all 52 features]
 
 **Project pages**
 
-- **Dependencies**: as a list and as a graph
+- **Dependencies**: as a list and as a graph, and which mods build on this one
 - **More details**: popular modpacks with the project, install commands to copy
 - **Release activity**: a chart of the last 90 days
 - **Changelog tab**: the changes of the newest versions in one place
 - **Read the code**: of a mod, or compared with the version before, on modsrc.dev
 - **Modpack content**: everything inside a modpack
-- **Arrange cards**: move or hide these cards
+- **Arrange cards**: move or hide every card in the sidebar
 
 **Your mods**
 
@@ -112,7 +112,7 @@ And a lot more. Click a picture for the details, or read about [all 52 features]
 - **Keep your settings**: take back what a modpack update replaced
 - **Find by mod**: every instance that has it
 - **Compare**: what another instance has and this one does not
-- **Collections**: add a whole Modrinth collection
+- **Collections**: add a whole Modrinth collection, with a warning when mods don't work together
 - **Copy and errors**: copy a log or the mod list, jump from error to error
 - **Library cards**: playtime and favorites
 - **Better export**: remembers your picks, can leave out what a server doesn't need, warns about logins
@@ -128,6 +128,7 @@ And a lot more. Click a picture for the details, or read about [all 52 features]
 **Discover and the rest**
 
 - **Picture view**: large pictures instead of the list
+- **Downloads filter**: hide what has few downloads
 - **Keep filters**: and your place in the list
 - **Installed in Discover**: turn off or remove what you have
 - **Several at once**: tick and install together

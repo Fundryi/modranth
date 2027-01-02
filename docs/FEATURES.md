@@ -38,13 +38,13 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 
 | Feature | What it does |
 |---|---|
-| **Dependencies** | What a project needs, can use, includes or does not work with, as a list and as a graph. Below the graph you choose which kinds you see |
+| **Dependencies** | What a project needs, can use, includes or does not work with, as a list and as a graph. When you come from an instance, it is the version that fits it. Below the graph you choose which kinds you see. The last line of the card says how many mods build on this one, and a click lists them in Discover |
 | **More project details** | Popular modpacks that include the project, whether it is monetized, and install commands to copy |
 | **Release activity** | A small chart of the versions from the last 90 days |
 | **Changelog on project pages** | A tab with the changes of the newest versions, one below the other. When you come from an instance, it shows only the versions that fit it |
 | **Read and compare the code of versions** | Opens the code of a mod or plugin on modsrc.dev, or compares it with the previous version |
 | **What is in this modpack** | A tab with every mod, resource pack and shader of a modpack, before you install it. When you switch its version, you see what is new, what is gone and what changes |
-| **Arrange sidebar cards** | Move or hide the cards that the first two add to the sidebar |
+| **Arrange sidebar cards** | Move or hide every card in the sidebar, the app's own too. Your order applies to every project page |
 
 ![The page of the modpack Fabulously Optimized with gallery image, release activity, dependencies and the tab with everything inside it](images/project.webp)
 
@@ -77,8 +77,8 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Ready for a newer Minecraft?** | Pick a newer Minecraft version and see which of your mods and data packs are ready for it. One click makes a copy of the instance on that version. Mods that are not ready or not from Modrinth are turned off in the copy. Your instance stays as it is |
 | **Keep your settings at a modpack update** | An update or a repair of a modpack puts its settings files over yours. This keeps yours, shows what was replaced, and brings back the ones you pick |
 | **Find instances by mod** | Type the name of a mod into the search of your library and see every instance that has it. Resource packs, shaders and data packs count too |
-| **Compare two instances** | Shows what another instance has and this one does not, and adds it together with what it needs. Files that are not from Modrinth are only shown |
-| **Add a whole collection** | Adds the projects of a Modrinth collection to an instance, as far as they fit. Paste the link of a public one, or pick one of yours if you are signed in |
+| **Compare two instances** | Shows what another instance has and this one does not, and adds it together with what it needs. Mods that don't work with one you have are marked, and "Add all" leaves them out. Files that are not from Modrinth are only shown |
+| **Add a whole collection** | Adds the projects of a Modrinth collection to an instance, as far as they fit. Paste the link of a public one, or pick one of yours if you are signed in. Mods that don't work together are marked before you add them |
 | **Copy logs and mod lists** | Copies a log or your mod list and uploads nothing. In a log, two arrows jump from error to error |
 | **Playtime and favorites in the library** | Every card shows how long and when you last played. A star puts the instance into your favorites |
 | **Better export** | "Export modpack" remembers what you picked last time. "For a server" leaves out what only a player needs. It warns you when a file can hold a login |
@@ -108,7 +108,8 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Picture view in Discover** | A button next to the sorting shows large pictures instead of the list, for every kind of project on its own. If a project has more pictures, arrows or a swipe show the next one. Good for shaders and resource packs |
 | **Discover remembers where you were** | Filters, sorting and "Hide already installed" stay when you change the tab or come back. "Back" returns to the same place in the list |
 | **Turn off and remove in Discover** | Projects you already have get buttons to turn them off or remove them, in Discover and on their page, when you come from an instance |
-| **Several at once** | Tick several projects and add all of them to your instance with one click, together with what they need |
+| **Filter by downloads** | A menu next to the sorting hides everything below 1,000, 10,000, 100,000 or 1 million downloads. It is green while it is on, because it also hides good new projects, and off again after a restart |
+| **Several at once** | Tick several projects and add all of them to your instance with one click, together with what they need. It warns you when two of them don't work together |
 
 ![Shaders in Discover with large pictures, and a button that clears all filters](images/discover.webp)
 
