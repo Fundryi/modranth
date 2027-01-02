@@ -758,7 +758,7 @@ function run(win: Window, rawFacts: unknown): void {
         tellHook(win, ['modranth:before-restart'])
         return delay(win, BEFORE_RESTART_MS)
       }, 'loader')
-      for (const command of STARTS) filter.gateIpc(command, () => (life.readyAt === null ? waitUntil(win, () => life.readyAt !== null, START_WAIT_MS) : null), 'loader')
+      for (const command of STARTS) filter.gateIpc(command, () => (life.readyAt === null ? waitUntil(win, () => life.readyAt !== null || !unwrap, START_WAIT_MS) : null), 'loader')
     }
     health?.onFallback(() => {
       if (life.readyAt === null) {
