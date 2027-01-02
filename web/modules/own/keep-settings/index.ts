@@ -286,7 +286,7 @@ const content: StrategyHooks = {
         again.disabled = showAll.disabled = end.disabled = isWorking
         element.append(
           el(document, 'div', { class: 'modranth-line' }, [
-            el(document, 'span', { class: `modranth-dot${canChoose || entry?.state === 'ready' || missed.length + unsure.length ? '' : ' good'}` }),
+            el(document, 'span', { class: `modranth-dot${canChoose || entry?.state === 'ready' || missed.length + unsure.length || (mine && mine !== strings.same) ? '' : ' good'}` }),
             el(document, 'span', { class: 'grow', attrs: { role: 'status' } }, [...texts, ...notes.map((text, i) => (i || texts.length ? ` ${text}` : text))]),
             ...(canChoose ? [showAll] : entry && entry.state !== 'ready' ? [again] : []),
             end,
