@@ -16,8 +16,38 @@
         {
           "kind": "route",
           "path": "/instance/:id"
+        },
+        {
+          "kind": "text",
+          "value": "data-content-card-item",
+          "chunk": "content-table"
+        },
+        {
+          "kind": "text",
+          "value": "contentManagerContext",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "pendingDisableItems",
+          "chunk": "managed-content"
+        },
+        {
+          "kind": "text",
+          "value": "toggleItems",
+          "chunk": "ManagedContentModal"
+        },
+        {
+          "kind": "text",
+          "value": "floating-action-bar-shown",
+          "chunk": "FloatingActionBar"
+        },
+        {
+          "kind": "text",
+          "value": "lucide-power-off"
         }
-      ]
+      ],
+      "stylesheet": "needed-mods.css"
     }
   ]
 }

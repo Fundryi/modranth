@@ -1,0 +1,6 @@
+.modranth-needed-intro{padding:1rem 1.5rem;border-bottom:1px solid var(--surface-5);line-height:1.5}
+.modranth-needed-entry .grow{display:flex;flex-direction:column;line-height:1.4}
+.modranth-needed-entry .grow>:nth-child(2){font-size:.875rem}
+.modranth-window-head h2.modranth-needed-title{min-width:0;overflow-wrap:anywhere}
+.modranth-window-footer.modranth-needed-footer{flex-wrap:nowrap;justify-content:flex-end}
+.modranth-needed-footer>.modranth-needed-only{flex:0 1 auto;min-width:0}

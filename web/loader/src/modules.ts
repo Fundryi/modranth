@@ -119,6 +119,7 @@ import instanceBinAbout from '../../modules/own/instance-bin/about.json'
 import neededModsCode from '../../modules/own/needed-mods/index.ts'
 import neededModsManifest from '../../modules/own/needed-mods/manifest.json'
 import neededModsAbout from '../../modules/own/needed-mods/about.json'
+import neededModsCss from '../../modules/own/needed-mods/needed-mods.css'
 import worldToolsCode from '../../modules/own/world-tools/index.ts'
 import worldToolsManifest from '../../modules/own/world-tools/manifest.json'
 import worldToolsAbout from '../../modules/own/world-tools/about.json'
@@ -286,7 +287,7 @@ export const modules: Array<ModuleEntry & { about: AboutFile }> = [
   { about: offlineAccountsAbout, manifest: offlineAccountsManifest as ModuleManifest, code: offlineAccountsCode, stylesheets: {} },
   { about: secondCopyAbout, manifest: secondCopyManifest as ModuleManifest, code: secondCopyCode, stylesheets: {} },
   { about: instanceBinAbout, manifest: instanceBinManifest as ModuleManifest, code: instanceBinCode, stylesheets: {} },
-  { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: {} },
+  { about: neededModsAbout, manifest: neededModsManifest as ModuleManifest, code: neededModsCode, stylesheets: { 'needed-mods.css': neededModsCss } },
   { about: worldToolsAbout, manifest: worldToolsManifest as ModuleManifest, code: worldToolsCode, stylesheets: {} },
   { about: crashReasonAbout, manifest: crashReasonManifest as ModuleManifest, code: crashReasonCode, stylesheets: { 'crash-reason.css': crashReasonCss } },
   { about: worldBackupsAbout, manifest: worldBackupsManifest as ModuleManifest, code: worldBackupsCode, stylesheets: { 'world-backups.css': worldBackupsCss } },
