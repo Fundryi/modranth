@@ -7,7 +7,6 @@ export interface AppWorld {
   type: 'singleplayer' | 'server'
   name: string
   path?: string
-  icon?: string | null
 }
 
 export interface Told extends AnyTold {

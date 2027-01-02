@@ -1,7 +1,7 @@
 import type { Entry } from './picks.ts'
 import { logical, topOf } from './picks.ts'
 
-export type Need = 'player' | 'server' | 'unknown'
+type Need = 'player' | 'server' | 'unknown'
 
 export interface ListedItem {
   file_path?: string

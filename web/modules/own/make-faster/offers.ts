@@ -23,7 +23,7 @@ const LOADER_WORDS = ['fabric', 'forge', 'neoforge', 'quilt', 'mc', 'minecraft',
 
 export const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
-export function stemOf(path: string): string {
+function stemOf(path: string): string {
   const words = (path.split('/').at(-1) ?? '').toLowerCase().split(/[^a-z0-9]+/)
   const end = words.findIndex((word) => /^(v|mc)?\d/.test(word) || word === 'jar')
   const name = words.slice(0, end < 0 ? words.length : end)

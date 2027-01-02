@@ -26,7 +26,7 @@ export type Problem = { keys: string[] } & (
   | { kind: 'shader'; by: Item[]; off: Item | null }
 )
 
-export interface ShaderMod {
+interface ShaderMod {
   name: string
   id: string
   version: Version | null

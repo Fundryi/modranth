@@ -16,7 +16,6 @@ interface Instance {
 }
 
 interface Group {
-  id: string
   instances: Instance[]
 }
 

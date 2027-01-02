@@ -405,7 +405,6 @@ export function createMoves(api: ReadyApi, order: () => string[], changed: () =>
           if (!isLive) return
         }
         if (isSearching(saved.id)) throw new Stop(strings.whySearching({ name: saved.working }))
-        failed.clear()
         const loader = await setVersion()
         let { isMore, ...result } = await moveMods(loader)
         while (isMore) ({ isMore, ...result } = await moveMods(loader))

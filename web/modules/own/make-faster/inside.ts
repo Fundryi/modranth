@@ -7,7 +7,7 @@ export interface Inside {
   breaks: Record<string, Range[]>
 }
 
-export type Range = string
+type Range = string
 
 interface FabricMod {
   id?: string
@@ -50,7 +50,7 @@ async function readLists(bytes: Uint8Array<ArrayBuffer>): Promise<Map<string, st
 
 const rangesOf = (value: string | string[] | undefined): Range[] => (value === undefined ? [] : [value].flat().map(String))
 
-export function readFabric(text: string): Inside {
+function readFabric(text: string): Inside {
   const mod = JSON.parse(text.replace(/[\r\n\t]/g, ' ')) as FabricMod
   return {
     id: mod.id ?? '',
@@ -62,7 +62,7 @@ export function readFabric(text: string): Inside {
   }
 }
 
-export function readToml(text: string, jarVersion = ''): Inside {
+function readToml(text: string, jarVersion = ''): Inside {
   const tables = text.split(/^[ \t]*(?=\[)/m).filter((part) => part.startsWith('[[')).map((part) => {
     const name = part.slice(2, part.indexOf(']]')).trim()
     const values = [...part.matchAll(/^[ \t]*(\w+)[ \t]*=[ \t]*(?:"([^"\n]*)"|'([^'\n]*)'|(\w+))/gm)].map(([, key, double, single, bare]) => [key ?? '', double ?? single ?? bare ?? ''])

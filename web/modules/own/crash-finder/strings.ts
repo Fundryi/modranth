@@ -15,7 +15,6 @@ export const strings = defineTexts('crash-finder', {
   changed: 'The list of mods has changed. Nothing was turned off. Try again.',
   round: 'Round {round} of about {about}',
   possible: '{left} of {all, plural, one {# mod} other {# mods}} can still be the one.',
-  allOff: '{count, plural, one {It is off now.} other {They are off now.}}',
   halfOff: 'Half of them are off now.',
   someOff: '{count, plural, one {# of them is off now.} other {# of them are off now.}}',
   allOn: 'It did not crash once until now. All mods are on again, to see if it crashes at all.',
@@ -58,6 +57,6 @@ export const strings = defineTexts('crash-finder', {
 export const few = (names: string[]): string => (names.length > 6 ? listed([...names.slice(0, 5), strings.moreNames({ count: names.length - 5 })]) : listed(names))
 
 export function leftText(left: number, all: number, off: number): string {
-  const now = left === off ? strings.allOff({ count: left }) : Math.abs(left - 2 * off) < 2 && left > 3 ? strings.halfOff : strings.someOff({ count: off })
+  const now = Math.abs(left - 2 * off) < 2 && left > 3 ? strings.halfOff : strings.someOff({ count: off })
   return `${strings.possible({ left, all })} ${now}`
 }

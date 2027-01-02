@@ -33,7 +33,7 @@ export interface PlayedInstance {
   synced_options?: { game_options?: boolean }
 }
 
-export type Video = { changes: Change[] } | { cannot: string }
+type Video = { changes: Change[] } | { cannot: string }
 
 const READ = 'plugin:instance|instance_get_local_game_options_config'
 const SAVE = 'plugin:instance|instance_save_local_game_option_changes'

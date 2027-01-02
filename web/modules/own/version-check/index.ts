@@ -174,7 +174,7 @@ const content: StrategyHooks = {
           else turnsOn.add(id)
           redraw()
         })
-        element.className = `modranth-version-check-state${on ? ' on' : ''}`
+        element.className = 'modranth-version-check-state'
         element.append(button)
         api.tooltip(button, on ? strings.turnsOnWhy : strings.disabledWhy, onUnmount)
       },
