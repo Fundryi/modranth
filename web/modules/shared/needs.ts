@@ -95,6 +95,22 @@ export async function loadNeeds(api: ReadyApi, items: Item[]): Promise<Needs> {
   }
 }
 
+export function keepNeeds(api: ReadyApi) {
+  let known: Needs = { items: [], versions: new Map(), needs: new Map(), has }
+  const asked = new Set<string>()
+  const unasked = (items: Item[]) => items.filter((item) => item.version && !asked.has(item.version.id))
+  return {
+    now: (items: Item[]): Needs | null => (unasked(items).length ? null : { ...known, items }),
+    async load(items: Item[]): Promise<Needs> {
+      const fresh = unasked(items)
+      const more = await loadNeeds(api, fresh)
+      known = { ...more, versions: new Map([...known.versions, ...more.versions]), needs: new Map([...known.needs, ...more.needs]) }
+      for (const item of fresh) if (item.version) asked.add(item.version.id)
+      return { ...known, items }
+    },
+  }
+}
+
 export interface Clash {
   here: string[]
   coming: string[]

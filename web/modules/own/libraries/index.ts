@@ -5,7 +5,7 @@ import { changeMods, NotNow } from '../../shared/add.ts'
 import { contentPage, withoutDisabled, type ContentManager, type Item } from '../../shared/content.ts'
 import { hasModsOff } from '../../shared/crash-search.ts'
 import { fileOf as pathOf, listFilters, tagFilter } from '../../shared/filters.ts'
-import { allItems, loadNeeds, type Needs } from '../../shared/needs.ts'
+import { allItems, keepNeeds, type Needs } from '../../shared/needs.ts'
 import { markedLine, notice } from '../../shared/places.ts'
 import { sizeText } from '../../shared/size.ts'
 import { button, cross, entryIcon, openWindow } from '../../shared/window.ts'
@@ -43,8 +43,7 @@ function neededBy(users: User[]): { why: string; spoken: string } {
 const content: StrategyHooks = {
   ready(api) {
     const tags = new Map<string, User[]>()
-    let known: Needs = { items: [], versions: new Map(), needs: new Map(), has: () => false }
-    const asked = new Set<string>()
+    const keeper = keepNeeds(api)
     let seen: Item[] | null = null
     let runs = 0
     let unused: LibraryItem[] = []
@@ -119,14 +118,13 @@ const content: StrategyHooks = {
       seen = items
       const run = ++runs
       if (!items) return clear()
-      const fresh = items.filter((item) => item.version && !asked.has(item.version.id))
-      if (!fresh.length) return show({ ...known, items })
-      loadNeeds(api, fresh)
-        .then((more) => {
-          known = { ...more, versions: new Map([...known.versions, ...more.versions]), needs: new Map([...known.needs, ...more.needs]) }
-          for (const item of fresh) if (item.version) asked.add(item.version.id)
+      const known = keeper.now(items)
+      if (known) return show(known)
+      keeper
+        .load(items)
+        .then((needs) => {
           if (run !== runs) return
-          show({ ...known, items })
+          show(needs)
           marks.refresh()
           line.refresh()
         })
