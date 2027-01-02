@@ -1,13 +1,10 @@
+import { tellHook } from '../loader/src/job.ts'
 import { message } from '../loader/src/message.ts'
 import { isRecord } from '../loader/src/settings.ts'
 import { redact } from '../modules/shared/redact.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
 
-interface NativeWindow extends Window {
-  chrome?: { webview?: { postMessage(message: unknown): void } }
-}
-
-export interface Bridge {
+interface Bridge {
   readonly on: boolean
   readonly problem: string
   readonly program: string
@@ -17,7 +14,6 @@ export interface Bridge {
 }
 
 const FROM_HOOK = 'modranth:ai'
-const TO_HOOK = 'modranth:ai:to-hook'
 const TURN_LIMIT_MS = 3000
 
 function changedSinceStart(win: Window): string | null {
@@ -49,12 +45,7 @@ function readQuestion(text: string): Question {
   throw new Refusal('BAD_REQUEST', 'A question is a JSON object like {"do":"hello","with":{}}.')
 }
 
-function tell(win: NativeWindow, ...parts: unknown[]) {
-  const text = [FROM_HOOK, ...parts]
-  const webview = win.chrome?.webview
-  if (webview) webview.postMessage(text)
-  else win.dispatchEvent(new CustomEvent(TO_HOOK, { detail: JSON.stringify(text) }))
-}
+const tell = (win: Window, ...parts: unknown[]) => tellHook(win, [FROM_HOOK, ...parts])
 
 export function openBridge(win: Window, facts: unknown, version: string, hands: Record<string, Hand>, hear: (who: unknown, isLeaving: boolean) => void, changed = () => {}): Bridge | null {
   const { ai, program } = factsOf(facts)

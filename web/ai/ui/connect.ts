@@ -1,4 +1,4 @@
-export interface Way {
+interface Way {
   name: string
   how: 'howTerminal' | 'howCursor' | 'howVscode' | 'howClaudeDesktop' | 'howLmStudio'
   text: string

@@ -3,7 +3,7 @@ import { ensureInTime } from './guards.ts'
 import { ALL_KINDS, isEveryday, isOffAtFirst, kindOf, nameOfKind, type Kind } from './kinds.ts'
 import type { May } from './may.ts'
 
-export interface About {
+interface About {
   id: string | symbol
   name: string
 }

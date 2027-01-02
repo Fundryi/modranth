@@ -3,7 +3,7 @@ import { textOf, type App } from './app.ts'
 import { MODRANTH } from './consent.ts'
 import { ensureInTime } from './guards.ts'
 
-export interface FeatureOption {
+interface FeatureOption {
   id: string
   name: string
   value: string
@@ -11,7 +11,7 @@ export interface FeatureOption {
   choices?: string[]
 }
 
-export interface Feature {
+interface Feature {
   id: string
   name: string
   on: boolean

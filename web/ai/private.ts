@@ -33,7 +33,6 @@ const OWN_WORDS = ['file', 'name', 'world', 'server', 'kind', 'id', 'project', '
 const SAYS_WHAT_WAS_ASKED = ['NOT_FOUND', 'BAD_REQUEST', 'EXISTS']
 const VERSION_FIELD = /^(?:version|loaderVersion|java|number|from|to|update)$/
 const VERSION = /^v?\d[\w.+-]*$/
-const LONGEST_NAME = 300
 const HIDDEN_SECRETS = /\{(?:REDACTED|DISCORD_WEBHOOK|[A-Z_]+_TOKEN)\}/g
 const ARGS = 'arguments.properties'
 const MOST_SHOWN = 5000
@@ -41,7 +40,7 @@ const MOST_SHOWN = 5000
 const memories = new WeakMap<App, Memory>()
 const done = new WeakMap<object, string[]>()
 
-export function memoryOf(app: App): Memory {
+function memoryOf(app: App): Memory {
   const memory = memories.get(app) ?? { ...nothingKnown(), joined: new Set(), shown: new Map() }
   memories.set(app, memory)
   return memory

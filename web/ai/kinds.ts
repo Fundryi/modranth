@@ -1,7 +1,7 @@
 import type { Once } from './api.ts'
 import { kindStrings } from './ui/strings.ts'
 
-export const KINDS = {
+const KINDS = {
   play: 'everyday',
   content: 'everyday',
   files: 'everyday',
@@ -31,7 +31,7 @@ export const KINDS = {
 
 export type Kind = keyof typeof KINDS
 export type Everyday = { [K in Kind]: (typeof KINDS)[K] extends 'everyday' ? K : never }[Kind]
-export type Risky = Exclude<Kind, Everyday>
+type Risky = Exclude<Kind, Everyday>
 
 type KindTexts = Record<Kind | `${Kind}Text` | `${Kind}Always` | `${Kind}Button` | `${Everyday}Wants`, string>
 

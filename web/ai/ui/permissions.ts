@@ -50,7 +50,6 @@ const CSS = `
 
 export function permissions(doc: Document, may: May, line: Line): { element: HTMLElement; draw(): void } {
   const drawn: Array<() => void> = []
-  const openGroups = new Set<string>()
 
   const kindRow = (kind: Kind): HTMLElement => {
     const isRisky = !isEveryday(kind)
@@ -94,16 +93,13 @@ export function permissions(doc: Document, may: May, line: Line): { element: HTM
     const sum = el(doc, 'span', { class: 'sum' })
     const head = el(doc, 'button', {
       attrs: { type: 'button', 'aria-controls': rows.id },
-      onClick() {
-        if (!openGroups.delete(id)) openGroups.add(id)
-        show()
-      },
+      onClick: () => open(rows.hidden === true),
     }, [el(doc, 'span', { class: 'chev' }), el(doc, 'b', { text: strings[id] }), sum])
-    const show = () => {
-      rows.hidden = !openGroups.has(id)
-      head.setAttribute('aria-expanded', String(!rows.hidden))
+    const open = (on: boolean) => {
+      rows.hidden = !on
+      head.setAttribute('aria-expanded', String(on))
     }
-    show()
+    open(false)
     const tag = (choice: Choice, text: string) => el(doc, 'span', { class: `tag ${choice}${id === 'risky' ? ' risk' : ''}` }, [el(doc, 'span', { class: 'dot' }), text])
     drawn.push(() => {
       const counted = kinds.filter((kind) => !isOffAtFirst(kind) || may.of(kind) !== 'never')

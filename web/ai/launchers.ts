@@ -124,8 +124,8 @@ export function launcherHands(app: App): Record<string, Hand> {
 
   const instancesIn = (launcher: string, path: string) => app.call<string[]>('importable', { launcherType: launcher, basePath: path })
 
-  const readLauncher = (args: Args, name = 'launcher'): string => {
-    const launcher = textOf(args, name)
+  const readLauncher = (args: Args): string => {
+    const launcher = textOf(args, 'launcher')
     if (!LAUNCHERS.includes(launcher)) throw new Refusal('BAD_REQUEST', `"launcher" is one of ${LAUNCHERS.join(', ')}.`)
     return launcher
   }

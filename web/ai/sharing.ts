@@ -50,7 +50,7 @@ export async function warnOfSharing(app: App, instance: AppInstance): Promise<st
   return others.length ? `The app shares resource packs between instances, so it also puts this one into ${namesOf(others)}, as far as it fits their Minecraft. "only_here" keeps it out of them.` : null
 }
 
-export async function isNewToApp(app: App, instance: AppInstance, mod: Pick<Mod, 'project' | 'hash'>): Promise<boolean> {
+async function isNewToApp(app: App, instance: AppInstance, mod: Pick<Mod, 'project' | 'hash'>): Promise<boolean> {
   return (await sharesPacks(app, instance)) && !(await app.call<Listed[]>('sharedPacks', { projectType: RESOURCE_PACK })).some((item) => isTwin(item, mod))
 }
 

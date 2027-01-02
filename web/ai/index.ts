@@ -37,7 +37,7 @@ import { createAsk } from './ui/ask.ts'
 import { unpackHands } from './unpack.ts'
 import { worldHands } from './worlds.ts'
 
-export interface AiSpec {
+interface AiSpec {
   win: Window
   facts: unknown
   versions: { modranth: string; app: string; os: string }
@@ -46,7 +46,7 @@ export interface AiSpec {
   api(): ReadyApi | null
 }
 
-export interface Ai {
+interface Ai {
   helper: AiHelper
   isWorking(): boolean
   open(): void

@@ -232,7 +232,7 @@ export function collectionHands(app: App): Record<string, Hand> {
     return { ...answerOf(plan), applied: true }
   }
 
-  const once = async (modrinth: Modrinth, about: string, name: string, lines: string[], args: Args, work: () => Promise<object>) => {
+  const once = async (about: string, name: string, lines: string[], args: Args, work: () => Promise<object>) => {
     await app.consent.allowOnce({ action: 'collections', target: about, name, lines }, args)
     if (!going.find(about)) going.begin(about, about, () => app.alone(ONLINE, work))
     return going.join(about, args, STILL_GOING)
@@ -258,7 +258,7 @@ export function collectionHands(app: App): Record<string, Hand> {
       const plan = await makePlan(modrinth, wish)
       if (plan.was && plan.now && isSame(plan.was, plan.now)) return { ...answerOf(plan), applied: args.apply === true, notes: ['It is like this already, so there is nothing to change.'] }
       if (args.apply !== true) return { ...answerOf(plan), applied: false }
-      return once(modrinth, about, (plan.was ?? plan.now)?.name ?? '', linesOf(wish, plan), args, () => carryOut(modrinth, wish, plan, args))
+      return once(about, (plan.was ?? plan.now)?.name ?? '', linesOf(wish, plan), args, () => carryOut(modrinth, wish, plan, args))
     },
     async follows(args) {
       const all = await readFollowed(await openModrinth(app, args))
@@ -282,7 +282,7 @@ export function collectionHands(app: App): Record<string, Hand> {
       const { already, open } = split(followed)
       if (!open.length) return { done: [], already, failed: unknown }
       const lines = open.map(({ title }) => (on ? strings.followProject : strings.unfollowProject)({ name: quoted(title) }))
-      return once(modrinth, about, '', lines, args, async () => {
+      return once(about, '', lines, args, async () => {
         const late = split(await readFollowed(modrinth))
         const whys = new Map<string, Refusal>()
         for (const { id } of late.open) {

@@ -78,7 +78,7 @@ const ASSIGNED = /(?<![\w.$/?&-]|\S;)((?:(?:api|private|secret|access|auth|bot|r
 const PARSER = /(?:expected|illegal|unknown|missing|invalid character) $/i
 const MULTILINE = /"(?:[^"\\]|\\[\s\S])*"|'(?:[^']|'')*'/y
 
-export function levelOf(name: string): Level {
+function levelOf(name: string): Level {
   const key = name.slice(-LONGEST_KEY)
   if (!MAYBE.test(key)) return 0
   const words = key.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z\d]+/).map((word) => (word === 's3' ? word : word.replace(/\d+$/, '')))

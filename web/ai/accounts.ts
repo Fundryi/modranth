@@ -168,7 +168,7 @@ export function accountHands(app: App): Record<string, Hand> {
         return since !== undefined && (service === 'minecraft' || Date.now() - since < OPENS_AGAIN_MS)
       }
       if (isOpen()) return { state: 'open' }
-      const sent = service === 'minecraft' ? {} : { flow: 'sign-in', addAccount: (await readAccounts(service)).length > 0 }
+      const sent = service === 'minecraft' ? {} : { flow: 'sign-in', addAccount: (await app.call<Account[]>('modrinthAccounts')).length > 0 }
       await app.consent.allowOnce({ action, target: service, name }, args)
       if (!isOpen()) await begin(service, sent, args)
       return { state: 'open' }
