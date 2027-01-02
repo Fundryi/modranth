@@ -35,8 +35,9 @@ export function checker(api: ReadyApi, files: Files, packs: Pack[], gameVersion:
     }
   }
   const versionOf = async ({ version }: Pack) => {
+    if (!version) return undefined
     versions ??= loadVersions(api, packs.flatMap((pack) => pack.version ?? []))
-    return version ? (await versions).get(version) : undefined
+    return (await versions).get(version)
   }
   const fromFolder = async ({ file }: Pack): Promise<unknown> => {
     const bytes = await files.bytes(`resourcepacks/${file}`)
