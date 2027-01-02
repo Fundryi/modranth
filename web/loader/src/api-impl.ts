@@ -333,6 +333,7 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
     componentProvide<T>(key: string): T | undefined {
       return services.vue.componentProvide<T>(withoutCredentials(key))
     },
+    componentProps: (fits) => services.vue.componentProps(fits),
     island(spec: IslandSpec): Island {
       const island = createIsland(services.win, services.watch, services.pageLoad, () => readPath(services.vue), report, spec)
       add(island.remove)

@@ -10,20 +10,26 @@ interface VueApp {
   directive?(name: string): unknown
 }
 
+interface VueComponent {
+  subTree?: VueNode
+  provides?: Record<symbol, unknown>
+  props?: Record<string, unknown>
+}
+
 interface VueNode {
-  component?: { subTree?: VueNode; provides?: Record<symbol, unknown> } | null
+  component?: VueComponent | null
   suspense?: { activeBranch?: VueNode | null } | null
   children?: unknown
 }
 
-function findProvide(node: unknown, symbol: symbol): unknown {
+function findInComponents(node: unknown, pick: (component: VueComponent) => unknown): unknown {
   if (typeof node !== 'object' || node === null) return undefined
   const { component, suspense, children } = node as VueNode
-  if (component) return component.provides && Object.prototype.hasOwnProperty.call(component.provides, symbol) ? component.provides[symbol] : findProvide(component.subTree, symbol)
-  if (suspense) return findProvide(suspense.activeBranch, symbol)
+  if (component) return pick(component) ?? findInComponents(component.subTree, pick)
+  if (suspense) return findInComponents(suspense.activeBranch, pick)
   if (!Array.isArray(children)) return undefined
   for (const child of children) {
-    const found = findProvide(child, symbol)
+    const found = findInComponents(child, pick)
     if (found) return found
   }
   return undefined
@@ -45,6 +51,7 @@ export interface VueCapture {
   app(): VueApp | null
   rootProvide<T>(key: string): T | undefined
   componentProvide<T>(key: string): T | undefined
+  componentProps<T>(fits: (props: Record<string, unknown>) => boolean): T | undefined
   provided(key: string): Record<string, unknown> | undefined
   letGo(): void
 }
@@ -223,7 +230,11 @@ export function installVueCapture(win: Window, watch: DomWatch, step: (name: str
       return value as T | undefined
     },
     componentProvide<T>(key: string): T | undefined {
-      return findProvide(container()?._vnode, Symbol.for(key)) as T | undefined
+      const symbol = Symbol.for(key)
+      return findInComponents(container()?._vnode, ({ provides }) => (provides && Object.prototype.hasOwnProperty.call(provides, symbol) ? provides[symbol] : undefined)) as T | undefined
+    },
+    componentProps<T>(fits: (props: Record<string, unknown>) => boolean): T | undefined {
+      return findInComponents(container()?._vnode, ({ props }) => (props && fits(props) ? props : undefined)) as T | undefined
     },
     provided(key) {
       const symbol = Symbol.for(key)

@@ -234,6 +234,7 @@ export interface ReadyApi extends StartApi {
   jobs: Jobs | null
   askEarly<T>(command: string, args: Record<string, unknown>, isRead?: boolean): Promise<T | null>
   componentProvide<T>(key: string): T | undefined
+  componentProps<T>(fits: (props: Readonly<Record<string, unknown>>) => boolean): T | undefined
   tooltip(element: HTMLElement, text: string, onUnmount: (fn: () => void) => void, panelClass?: string): void
   publicApi: PublicApi
   onOption(option: string, fn: () => void): () => void
