@@ -1,7 +1,8 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { ACCOUNT_COMMANDS, accountFor, accountsOf } from '../../shared/accounts.ts'
-import { holdAccount, isBeingChanged, isSigningIn, OURS, watchAccount } from './lock.ts'
+import { OURS } from '../../shared/gate.ts'
+import { holdAccount, isBeingChanged, isSigningIn, watchAccount } from './lock.ts'
 import { strings } from './strings.ts'
 
 export interface AppEvents {

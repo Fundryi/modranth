@@ -1,4 +1,5 @@
 import { BASE_CSS, createHost, el, focused, type Host } from '../../loader/src/ui/dom.ts'
+import { isBinOn } from '../../modules/shared/bin.ts'
 import type { AskUser, Consent, Once } from '../api.ts'
 import { ALL_KINDS, alwaysOfKind, buttonOfKind, isEveryday, nameOfKind, textOfKind, wantsOfKind, type Kind } from '../kinds.ts'
 import type { May } from '../may.ts'
@@ -48,7 +49,7 @@ interface Question {
 }
 
 const ONCE: Record<Once['action'], (name: string) => [title: string, text: string]> = {
-  deleteInstance: (name) => [strings.deleteInstance({ name }), strings.deleteInstanceText],
+  deleteInstance: (name) => [strings.deleteInstance({ name }), isBinOn() ? strings.deleteInstanceToBin : strings.deleteInstanceText],
   signInMinecraft: () => [strings.signInMinecraft, strings.signInMinecraftText],
   signInModrinth: () => [strings.signInModrinth, strings.signInModrinthText],
   switchMinecraft: (name) => [strings.switchMinecraft({ name }), strings.switchMinecraftText],

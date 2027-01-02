@@ -1,7 +1,9 @@
 import type { ModuleCode, StrategyHooks } from '../../../loader/src/api.ts'
 import { message } from '../../../loader/src/message.ts'
 import { el, icon, type Shape } from '../../../loader/src/ui/dom.ts'
+import { noteInBin, useBin } from '../../shared/bin.ts'
 import { findComponent } from '../../shared/components.ts'
+import { isOurs } from '../../shared/gate.ts'
 import { inLayers } from '../../shared/layers.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, useStyles } from '../../shared/window.ts'
@@ -34,6 +36,7 @@ const content: StrategyHooks = {
   ready(api) {
     if (!api.jobs) return api.unavailable('The page cannot reach the program of Modranth in this start of the app.')
     useStyles(api)
+    useBin(api)
     const work = createWork(api, () => {
       line.refresh()
       bin.draw()
@@ -87,7 +90,7 @@ const content: StrategyHooks = {
 
     api.gateCommand(REMOVE, (args) => {
       const id = (args as { instanceId?: unknown } | null)?.instanceId
-      if (typeof id !== 'string' || !isKept) return null
+      if (typeof id !== 'string' || !isKept || isOurs(args)) return null
       const found = contents.get(id) ?? Promise.resolve(null)
       waiting++
       return new Promise((go, refuse) => {
@@ -112,7 +115,10 @@ const content: StrategyHooks = {
                 .then((content) => work.keep(id, content === 'linked' ? null : content))
                 .then(
                   (kept) => {
-                    if (kept) return go((isDone) => void ended(kept, isDone).finally(over))
+                    if (kept) {
+                      noteInBin(id)
+                      return go((isDone) => void ended(kept, isDone).finally(over))
+                    }
                     go()
                     over()
                   },

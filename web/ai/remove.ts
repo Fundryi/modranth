@@ -1,3 +1,4 @@
+import { isBinOn, isInBin } from '../modules/shared/bin.ts'
 import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
@@ -65,7 +66,7 @@ export function removeHands(app: App): Record<string, Hand> {
   const finish = async (id: string, removal: Removal, args: Args) => {
     const told = await whileAwaited(app, args, removal.work.then(() => null, (e: unknown) => ({ e })), DELETE_WAIT_MS)
     if (!told) throw new Refusal('NOT_READY', `The app is still deleting ${quoted(removal.name)}. Call again, it goes on.`)
-    if (!told.result) return { deleted: true }
+    if (!told.result) return { deleted: true, inBin: isInBin(id) }
     if (removals.get(id) === removal) removals.delete(id)
     throw told.result.e
   }
@@ -78,7 +79,7 @@ export function removeHands(app: App): Record<string, Hand> {
       for (;;) {
         const { names, lastPlayed, once } = await look(args)
         app.consent.ensureMay(['deleteInstance'], args)
-        if (args.apply !== true) return { name: once.name, worlds: names, lastPlayed }
+        if (args.apply !== true) return { name: once.name, worlds: names, lastPlayed, toBin: isBinOn() }
         await app.consent.allowOnce(once, args)
         const begun = await app.alone(id, async () => {
           const other = removals.get(id)

@@ -3,7 +3,7 @@ import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { message } from '../../../loader/src/message.ts'
 import { setAccountFor, type Account } from '../../shared/accounts.ts'
 import { takePlace } from '../../shared/add.ts'
-import { whyNotNow } from '../../shared/gate.ts'
+import { OURS, whyNotNow } from '../../shared/gate.ts'
 import { askProgram, follow, newToken, NoProgram, type JobsApi, type Told } from '../../shared/jobs.ts'
 import { percent, sizeOf } from '../../shared/size.ts'
 import { words } from '../../shared/words.ts'
@@ -148,7 +148,7 @@ export function createCopies(api: ReadyApi, changed: (isOver: boolean) => void) 
     const copy = await get(id)
     if (copy && !copy.last_played && [firstName(name), working].includes(copy.name)) {
       await stopCopying(await pathOf(id))
-      await api.appCommand(REMOVE, { instanceId: id })
+      await api.appCommand(REMOVE, { instanceId: id, ...OURS })
     }
     api.store(KEPT, null)
   }

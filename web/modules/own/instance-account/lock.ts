@@ -1,12 +1,11 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { ACCOUNT_COMMANDS } from '../../shared/accounts.ts'
+import { isOurs } from '../../shared/gate.ts'
 
 const SIGN_IN = 'plugin:auth|login'
 const CHANGES_ACCOUNT = [ACCOUNT_COMMANDS.use, 'plugin:auth|remove_user']
 const SKINS = ['get_available_capes', 'get_available_skins', 'add_and_equip_custom_skin', 'equip_skin', 'remove_custom_skin', 'save_custom_skin', 'set_custom_skin_order', 'unequip_skin']
 const USES_ACCOUNT = [...CHANGES_ACCOUNT, ACCOUNT_COMMANDS.list, SIGN_IN, 'plugin:auth|get_default_user', ...SKINS.map((name) => `plugin:minecraft-skins|${name}`)]
-
-export const OURS = { by: 'modranth' }
 
 const going = new Map<Promise<void>, string>()
 let held: Promise<void> | null = null
@@ -47,6 +46,6 @@ export function watchAccount(api: ReadyApi, onChosen: () => void): void {
         done()
       }
     }
-    api.gateCommand(command, (args) => ((args as Partial<typeof OURS> | undefined)?.by === OURS.by ? null : enter()))
+    api.gateCommand(command, (args) => (isOurs(args) ? null : enter()))
   }
 }

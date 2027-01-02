@@ -1,8 +1,10 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { Refused } from '../../../loader/src/fetch-filter.ts'
 import { message } from '../../../loader/src/message.ts'
+import { accountFor, setAccountFor } from '../../shared/accounts.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, newToken, type Told } from '../../shared/jobs.ts'
+import { takeNotesAlong } from '../../shared/notes.ts'
 import { createQueue } from '../../shared/queue.ts'
 import { words } from '../../shared/words.ts'
 import { strings } from './strings.ts'
@@ -222,6 +224,8 @@ export function createWork(api: ReadyApi, onChange: () => void) {
       const group_ids = info.group_ids.filter((group) => group === FAVORITES || there.includes(group))
       if (group_ids.length) await command(EDIT, { instanceId: id, editInstance: { group_ids } })
     })
+    await lesser('account', async () => setAccountFor(id, accountFor(info.id)))
+    await lesser('notes', async () => takeNotesAlong(info.id, id))
     let isShared = true
     for (const [option, isOn] of Object.entries(info.synced_options)) if (isOn && shared[option]) await share(option, true).catch(() => (isShared = false))
     api.store(GOING, null)

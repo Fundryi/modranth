@@ -2,6 +2,9 @@ import type { ReadyApi } from '../../loader/src/api.ts'
 import { isSearching, isSwitching } from './crash-search.ts'
 import { words } from './words.ts'
 
+export const OURS = { by: 'modranth' }
+export const isOurs = (args: unknown): boolean => (args as Partial<typeof OURS> | null | undefined)?.by === OURS.by
+
 const PROCESSES = 'plugin:process|process_get_by_instance_id'
 
 export const whyHeld = (instance: string): string => (isSwitching(instance) ? words.changing : isSearching(instance) ? words.searching : '')

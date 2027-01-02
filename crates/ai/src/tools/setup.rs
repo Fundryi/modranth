@@ -749,21 +749,36 @@ fn delete(call: &Call) -> Result<Answer, Trouble> {
     let name = quoted(text(&instance, "name"));
     if answer["deleted"] == true {
         return Ok(Answer {
-            say: format!("{name} is deleted."),
+            say: if answer["inBin"] == true {
+                format!(
+                    "{name} is in the recycle bin. The user can put it back for 30 days, below the library of the app."
+                )
+            } else {
+                format!("{name} is deleted.")
+            },
             data: json!({"deleted": true}),
         });
     }
     let worlds = answer["worlds"].as_array().map_or(0, Vec::len);
+    let to_bin = answer["toBin"] == true;
+    let (way, after) = if to_bin {
+        (
+            "go to the recycle bin for 30 days",
+            "only the user can put it back, in the app",
+        )
+    } else {
+        ("be deleted for good", "nothing brings it back afterwards")
+    };
     Ok(Answer {
         say: format!(
-            "{name} would be deleted for good, with {} and their backups.",
+            "{name} would {way}, with {} and their backups.",
             count(worlds, "world")
         ),
         data: json!({
             "deleted": false,
             "last_played": answer["lastPlayed"],
             "worlds": answer["worlds"],
-            "next": "Nothing is deleted yet, and nothing brings it back afterwards. Only if the user asked for exactly this instance: the same call with apply=true.",
+            "next": format!("Nothing is deleted yet, and {after}. Only if the user asked for exactly this instance: the same call with apply=true."),
         }),
     })
 }
