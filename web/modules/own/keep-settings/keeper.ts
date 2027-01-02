@@ -293,13 +293,17 @@ export function createKeeper(api: ReadyApi, changed: (id: string) => void) {
     await ask(id, { gone: true, over: Object.keys(attemptsOf(id)) })
     set(id, null)
   }
+  const isDue = async (id: string, { state, at, yours, maybe, waits, isPartial, failed }: Entry) => {
+    if (waits) return hasPlayed(playedOf(await instanceOf(id)), at)
+    return state === 'ready' && !isPartial && yours + maybe + failed.length === 0 && !(await sharesOptions(await instanceOf(id)).catch(() => true))
+  }
   const arrive = async (id: string) => {
     const row = rows.get(id)
     if (!row) return
     if (Object.keys(row.attempts).length) return settle(id)
     if (row.entry?.state === 'leaving') return
     if (row.entry?.state === 'back' && Date.now() - row.entry.at > BACK_MS) return close(id)
-    if (row.entry?.unsure.length || (row.entry?.waits && hasPlayed(playedOf(await instanceOf(id)), row.entry.at) && !(await whyNot(id)))) await lookAgain(id)
+    if (row.entry?.unsure.length || (row.entry && (await isDue(id, row.entry)) && !(await whyNot(id)))) await lookAgain(id)
   }
   const look = (id: string) => void alone(id, () => arrive(id)).catch(failed('kept settings not compared'))
 
