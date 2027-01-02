@@ -46,6 +46,8 @@ const EXPERIMENT_WATCH_MS = 15000
 const STILL_LOADING_MS = 1000
 const UPDATE_LOOK_AFTER_MS = 4000
 const BEFORE_RESTART_MS = 300
+const START_WAIT_MS = 15000
+const STARTS = ['plugin:instance|instance_run', 'plugin:worlds|start_join_singleplayer_world', 'plugin:worlds|start_join_server']
 const HARMLESS = 'plugin:app|version'
 
 const strings = defineTexts('app', {
@@ -756,6 +758,7 @@ function run(win: Window, rawFacts: unknown): void {
         tellHook(win, ['modranth:before-restart'])
         return delay(win, BEFORE_RESTART_MS)
       }, 'loader')
+      for (const command of STARTS) filter.gateIpc(command, () => (life.readyAt === null ? waitUntil(win, () => life.readyAt !== null, START_WAIT_MS) : null), 'loader')
     }
     health?.onFallback(() => {
       if (life.readyAt === null) {

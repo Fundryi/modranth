@@ -148,7 +148,10 @@ export function installFetchFilter(win: Window, stats: LoaderStats, report: (lin
         }
       }
     }
-    for (const { run, owner } of gates.of(command)) {
+    const passed = new Set<Handler<Gate>>()
+    for (let gate: Handler<Gate> | undefined; (gate = gates.of(command).find((one) => !passed.has(one))); ) {
+      const { run, owner } = gate
+      passed.add(gate)
       try {
         const last = await run(callArgs(init))
         if (last) ends.push({ run: last, owner })
