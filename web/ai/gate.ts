@@ -12,7 +12,7 @@ export const wayBack = ({ signal: _, ...request }: Args): Args => ({ ...request,
 
 const isGoingOn = (request: Args) => (request as { [ALONE]?: boolean })[ALONE] === true
 
-export function ensureWanted(request: Args, isOn: () => boolean): void {
+function ensureWanted(request: Args, isOn: () => boolean): void {
   if (isGoingOn(request) || Object.values(GOES_ON).includes(request)) {
     if (!isOn()) throw new Refusal('SWITCHED_OFF', 'The MCP server is switched off.')
     return

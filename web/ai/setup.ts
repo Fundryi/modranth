@@ -2,7 +2,7 @@ import { fittingVersions } from '../modules/shared/add.ts'
 import { loadVersions, type Version } from '../modules/shared/content.ts'
 import { quoted, Refusal, type Args, type Hand, type Once } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
-import { ensureNoSearch, ensureNotSearching } from './bisect.ts'
+import { ensureNotSearching } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { NEW } from './consent.ts'
 import { cutName, LONGEST_NAME, stillCopying, type Copies } from './copies.ts'
@@ -270,7 +270,7 @@ export async function ensureJava(app: App, path: string): Promise<Java> {
   return java
 }
 
-async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?: Listed[]) {
+async function planEdit(app: App, instance: AppInstance, wanted: Wanted) {
   const now = settingsOf(instance)
   const next: Partial<Settings> = {}
   const changes: Array<{ what: string; from: unknown; to: unknown; version?: string }> = []
@@ -356,7 +356,7 @@ async function planEdit(app: App, instance: AppInstance, wanted: Wanted, items?:
       const parts = (['minecraft', 'loader', 'loaderVersion'] as const).filter((part) => version[part] !== now.version[part])
       if (parts.length) next.version = version
       changes.push(...parts.map((part) => ({ what: part, from: now.version[part], to: version[part] })))
-      if (parts.includes('minecraft') || parts.includes('loader')) mods = await modsFor(app, items ?? (await readItems(app, instance)), version)
+      if (parts.includes('minecraft') || parts.includes('loader')) mods = await modsFor(app, await readItems(app, instance), version)
     } catch (e) {
       const { code, message } = refusalOf(e)
       if (!['REFUSED', 'NOT_FOUND'].includes(code)) throw e
@@ -480,19 +480,18 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
       if (copying) return stillCopying(copying)
       const look = async () => {
         const instance = await readInstance(app, args)
-        let items: Listed[] | undefined
         if (args.apply === true) {
           await ensureIdle(app, instance)
-          if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) ensureNoSearch(app, instance, (items = await readItems(app, instance)))
+          if (wanted.minecraft ?? wanted.loader ?? wanted.loaderVersion ?? wanted.pack) await ensureNotSearching(app, instance)
         }
-        return { instance, ...(await planEdit(app, instance, wanted, items)) }
+        return { instance, ...(await planEdit(app, instance, wanted)) }
       }
       const { instance, next: planned, pack: _, shared, ...plan } = await app.alone(id, async () => {
         const seen = await look()
         if (!seen.pack) return { ...seen, shared: [] }
         try {
           await ensureIdle(app, seen.instance)
-          ensureNoSearch(app, seen.instance, await readItems(app, seen.instance))
+          await ensureNotSearching(app, seen.instance)
           return { ...seen, shared: await copies.ensureCopyable(seen.instance) }
         } catch (e) {
           if (args.apply === true) throw e
@@ -593,9 +592,8 @@ export function setupHands(app: App, copies: Copies): Record<string, Hand> {
         if (!isLocked(instance)) {
           return { state: stateOf(await install(app, instance, true, args)).state }
         }
-        const shared = await copies.ensureCopyable(instance)
         const copy = await copies.saveBefore(instance, args, isMade)
-        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name, shared } : null
+        return copy.isDone ? { state: stateOf(await repairPack(app, instance, args)).state, copy: copy.name, shared: copy.shared } : null
       })
     },
     async java(args) {

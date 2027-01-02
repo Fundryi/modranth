@@ -13,7 +13,7 @@ import { packPath } from './packs.ts'
 import { RESOURCE_PACK, sharedWith, syncedOf, warnOfSharing } from './sharing.ts'
 import { readWorlds } from './worlds.ts'
 
-export interface Wish {
+interface Wish {
   do: Do
   file?: string
   project?: string
@@ -93,7 +93,7 @@ const MAY_FAIL = 'The game may not start with it.'
 export const NO_ANSWER = 'Modrinth does not answer, so it is not certain that the old file can be had again. Try again later.'
 
 const listTypes = Object.keys(FILE_FOLDERS).join(', ')
-export const nameOfFile = (path: string): string => path.split(/[\\/]/).at(-1) ?? ''
+const nameOfFile = (path: string): string => path.split(/[\\/]/).at(-1) ?? ''
 
 export const typeOf = (item: Listed) => PACK_TYPES[item.project_type] ?? item.project_type
 
@@ -291,8 +291,9 @@ export async function makePlan(app: App, instance: AppInstance, items: Listed[],
     const { project, version } = item
     if (!project || !version) return null
     const newest = (await fittingVersions(api, [{ project: project.id, type: typeOf(item) }], target)).get(project.id)
+    if (!newest || newest.id === version.id) return null
     const own = (await loadVersions(api, [version.id])).get(version.id)
-    return newest && newest.id !== version.id && (!own || newest.date_published > own.date_published) ? newest.id : null
+    return !own || newest.date_published > own.date_published ? newest.id : null
   }
 
   const change = async (wish: Wish): Promise<string | null> => {

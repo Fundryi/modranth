@@ -35,7 +35,7 @@ export interface Entry {
   shared?: Sharing
 }
 
-export type State = 'back' | 'ours' | 'users'
+type State = 'back' | 'ours' | 'users'
 
 export interface Value {
   was: unknown

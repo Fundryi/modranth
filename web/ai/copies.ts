@@ -46,7 +46,7 @@ export interface Copies {
   tellWhy(id: string): string | null
   awaitCopyOf(source: string, args: Args): Promise<string | null>
   ensureCopyable(source: AppInstance): Promise<string[]>
-  saveBefore(source: AppInstance, args: Args, isMade?: boolean): Promise<{ name: string; isDone: boolean }>
+  saveBefore(source: AppInstance, args: Args, isMade?: boolean): Promise<{ name: string; isDone: boolean; shared: string[] }>
 }
 
 export const LONGEST_NAME = 100
@@ -291,7 +291,7 @@ export function keepCopies(app: App): Copies {
       if (copy) {
         const why = await setMemory(copy.id, copy.memory, 'instance')
         if (why) throw noWayBack(`The copy ${quoted(copy.name)} is not complete. ${why}`)
-        return { name: copy.name, isDone: true }
+        return { name: copy.name, isDone: true, shared: seen.shared }
       }
       if (isMade) {
         const made = read().find((one) => one.source === source.id && one.state)
@@ -304,7 +304,7 @@ export function keepCopies(app: App): Copies {
       for (let i = 2; names.has(name.toLowerCase()); i++) name = nameWith(` (before update ${i})`)
       const { id, work } = await make(source, name, null, args, seen, true)
       if (!id || !work) throw new Refusal('APP_ERROR', 'The app did not say which copy it made, so nothing was changed.')
-      if (args.until !== Infinity) return { name, isDone: false }
+      if (args.until !== Infinity) return { name, isDone: false, shared: seen.shared }
       await work
       return this.saveBefore(source, args, true)
     },

@@ -1,7 +1,8 @@
+import { groups } from '../modules/shared/backups.ts'
 import { quoted, Refusal, type Args, type Hand } from './api.ts'
 import { sleep, textOf, type App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { decodeFile, FILE, foldName, KEPT_FOLDER, list, listInside, MOST_KEPT, NOT_PLAIN, OUR_FOLDERS, settleFiles, showFiles } from './files.ts'
+import { decodeFile, FILE, foldName, KEPT_FOLDER, list, MOST_KEPT, NOT_PLAIN, OUR_FOLDERS, settleFiles, showFiles } from './files.ts'
 import { fullPath } from './folders.ts'
 import { goingOn, wayBack } from './gate.ts'
 import { keepGoing } from './going.ts'
@@ -274,13 +275,7 @@ async function takeBack(app: App, instance: AppInstance, key: string, args: Args
     const value = values[key]
     if (value && comesFromHere(ours.get(path)?.file, value) && !(await look.find(path)) && stateOfValue(key, value, null) !== 'users') gone.add(key)
   }
-  const inFolders = new Map<string, string[]>()
-  for (const path of plan.whole) {
-    const others = inFolders.get(parentOf(path))
-    if (others) others.push(path)
-    else inFolders.set(parentOf(path), [path])
-  }
-  for (const [parent, paths] of inFolders) {
+  for (const [parent, paths] of groups(plan.whole, parentOf)) {
     if (!(await look.isFolder(parent))) continue
     const entries = await look.inside(parent)
     const files: string[] = []

@@ -47,7 +47,7 @@ export interface AppInstance {
   custom_env_vars?: Array<[string, string]> | null
   hooks?: Partial<Record<'pre_launch' | 'wrapper' | 'post_exit', string | null>> | null
   sandbox?: Sandbox | null
-  synced_options?: Partial<Record<Shared | 'data_packs', boolean>> | null
+  synced_options?: Partial<Record<Shared, boolean>> | null
   force_fullscreen?: boolean | null
   game_resolution?: [number, number] | null
   update_channel?: string
@@ -66,7 +66,7 @@ export interface Listed extends Item {
   hash?: string | null
 }
 
-export interface PackInfo {
+interface PackInfo {
   project: { id: string; title: string }
   version: { id: string; version_number: string } | null
   update_version: { id: string; version_number: string } | null
@@ -100,9 +100,9 @@ export async function readItems(app: App, instance: AppInstance): Promise<Listed
   return [...new Map([...own, ...pack].map((item) => [fileOf(item.file_path), item])).values()]
 }
 
-export const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
+const LOCKED_PACKS = ['modrinth_modpack', 'server_project_modpack']
 export const isLocked = ({ link }: AppInstance) => LOCKED_PACKS.includes(link?.type ?? '')
-export const canUpdatePack = (instance: AppInstance) => isLocked(instance) && instance.shared_instance?.role !== 'member'
+const canUpdatePack = (instance: AppInstance) => isLocked(instance) && instance.shared_instance?.role !== 'member'
 export const packVersion = ({ link }: AppInstance): string | null => link?.content_version_id ?? link?.version_id ?? null
 export const readPack = (app: App, { id }: AppInstance) => app.call<PackInfo | null>('packInfo', { instanceId: id, cacheBehaviour: 'must_revalidate' })
 
@@ -139,7 +139,7 @@ function describe(instance: AppInstance, running: Set<string>, packs: Map<string
 
 export const runningIds = async (app: App) => new Set((await processes(app)).map((process) => process.instance_id))
 
-export const describeMod = (item: Listed) => ({
+const describeMod = (item: Listed) => ({
   file: item.file_path,
   name: nameOf(item),
   project: item.project?.id ?? null,

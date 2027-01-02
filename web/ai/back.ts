@@ -3,7 +3,7 @@ import { changes as switches, find as findSearched, withoutSearch } from '../mod
 import { has, loadNeeds } from '../modules/shared/needs.ts'
 import { noteKey } from '../modules/shared/notes.ts'
 import { Refusal, type Args, type Hand } from './api.ts'
-import { textOf, type App } from './app.ts'
+import { looking, textOf, type App } from './app.ts'
 import { endSearch, storedSearch } from './bisect.ts'
 import { refusalOf } from './commands.ts'
 import { stillCopying, type Copies } from './copies.ts'
@@ -52,12 +52,6 @@ const SHARED_SINCE = 'The app shares the game settings between instances now, so
 const SHARES_AGAIN = 'The app shares it with other instances again.'
 const ALL_THAT_IS_LEFT = 'These changes are not known one by one, so all that is left goes back at once.'
 const USERS_SEARCH = 'The user has started a search with the crash finder in this instance. It has to be finished or stopped there first, on the page of the instance.'
-
-function looking(app: App): App {
-  const seen = new Map<string, string | null>()
-  const get = (key: string) => (seen.has(key) ? (seen.get(key) ?? null) : app.store.get(key))
-  return { ...app, told() {}, store: { ...app.store, get, set: (key, value) => void seen.set(key, value), remove: (key) => void seen.set(key, null) } }
-}
 
 function whole({ step: _, ...app }: App): App {
   return app

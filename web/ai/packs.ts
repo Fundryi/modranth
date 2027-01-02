@@ -1,7 +1,7 @@
 import { Refusal, type Args } from './api.ts'
 import type { App } from './app.ts'
 import { refusalOf } from './commands.ts'
-import { findFile, PACK, type PackFile } from './files.ts'
+import { findFile, PACK, showFiles, type PackFile } from './files.ts'
 import { ensureInTime, timeLeft } from './guards.ts'
 import type { AppInstance } from './instances.ts'
 import { changeValue, markBytes } from './kept.ts'
@@ -62,10 +62,7 @@ export async function loadPack(app: App, { url, size, hashes }: PackFile, args: 
   return bytes
 }
 
-async function changePack(app: App, instance: AppInstance, path: string, now: string | null, next: string | null, work: (note: () => void) => Promise<unknown>): Promise<void> {
-  await changeValue(app, instance, PACK + path, now, next, work, () => readPackMark(app, instance.id, path))
-  app.api().refreshQuery(['instances', 'summary', instance.id, 'files'])
+export async function removePack(app: App, instance: AppInstance, path: string, now: string, args: Args): Promise<void> {
+  await changeValue<string | null>(app, instance, PACK + path, now, null, (note) => app.change('removeFile', { instanceId: instance.id, path, recursive: false }, args, note), () => readPackMark(app, instance.id, path))
+  showFiles(app, instance.id)
 }
-
-export const removePack = (app: App, instance: AppInstance, path: string, now: string, args: Args): Promise<void> =>
-  changePack(app, instance, path, now, null, (note) => app.change('removeFile', { instanceId: instance.id, path, recursive: false }, args, note))

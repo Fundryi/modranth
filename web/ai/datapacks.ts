@@ -187,7 +187,7 @@ export async function worldSize(app: App, id: string, world: string): Promise<nu
   return Math.round((files.reduce((sum, { size }) => sum + (size ?? 0), 0) / MEGABYTE) * 10) / 10
 }
 
-export interface PlannedPack {
+interface PlannedPack {
   name: string
   from: string | null
   to: string | null
@@ -197,7 +197,7 @@ export interface PlannedPack {
   warnings: string[]
 }
 
-export interface PackWish {
+interface PackWish {
   do: string
   file: string
   version?: string
@@ -222,14 +222,13 @@ export async function planPack(app: App, instance: AppInstance, wish: PackWish, 
   const found = await findPack(app, id, file)
   if (!found) return 'This data pack is not in the world.'
   const offInWorld = (await readOffInWorld(app, id, world))?.has(`file/${found.name}`) ?? false
-  const now = await stateIn(app, id, found)
   const plan = { name: found.name.replace(ZIP, ''), from: null, to: null, file, warnings: [] as string[] }
   if (wish.do === 'on' || wish.do === 'off') {
     const on = wish.do === 'on'
     const command = `/datapack enable "file/${found.name}"`
     if (found.on === on) return on && offInWorld ? `The world itself has it switched off, and only the game can change that: ${command}` : `It is turned ${wish.do} already.`
     if (on && offInWorld) plan.warnings.push(`The world itself has it switched off too. In the game it needs: ${command}`)
-    return { ...plan, ...(on && !offInWorld && { because: ORDER }), parts: [{ world, file, next: { ...now, on } }] }
+    return { ...plan, ...(on && !offInWorld && { because: ORDER }), parts: [{ world, file, next: { ...(await stateIn(app, id, found)), on } }] }
   }
   if (wish.do === 'remove') {
     return { ...plan, because: 'It is kept in the instance until its removal can no longer be put back.', warnings: ['Blocks, items and places in the world that come from it can be lost.'], parts: [{ world, file, next: null }] }
