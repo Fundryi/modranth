@@ -180,7 +180,7 @@ pub fn quoted(name: &str) -> String {
     format!("\"{shown}\"")
 }
 
-type Place = (Weight, bool, Reverse<Sure>, usize);
+type Place = (Weight, bool, usize);
 
 pub fn explain(evidence: &Evidence) -> Diagnosis {
     let run = Run::read(evidence);
@@ -246,7 +246,6 @@ fn diagnose(evidence: &Evidence, run: Run) -> Diagnosis {
             && !found.1.id.starts_with(TICKING)
             && found.1.sure > Sure::Low;
         if found.1.id.starts_with(TICKING) {
-            found.0.2 = Reverse(Sure::Low);
             found.1.sure = Sure::Low;
             found.1.noticed_in = std::mem::take(&mut found.1.mods);
         }
@@ -260,11 +259,11 @@ fn diagnose(evidence: &Evidence, run: Run) -> Diagnosis {
         causes.retain(|(_, cause)| cause.id != LOADING_FAILED);
     }
     let named_by_log = explained
-        || causes.iter().any(|((weight, outside, sure, _), cause)| {
+        || causes.iter().any(|((weight, outside, _), cause)| {
             *weight == Weight::Refused
                 || (*weight == Weight::Failed
                     && !outside
-                    && *sure == Reverse(Sure::High)
+                    && cause.sure == Sure::High
                     && !cause.mods.is_empty())
         });
     if !named_by_log && let Some(cause) = last {
@@ -282,21 +281,19 @@ fn diagnose(evidence: &Evidence, run: Run) -> Diagnosis {
             .iter_mut()
             .find(|((_, outside, ..), other)| !outside && other.id.starts_with(TICKING))
             .filter(|_| ["mod-crashed", "broke-here"].contains(&cause.id.as_str()));
-        if let Some((place, ticking)) = ticking {
+        if let Some((_, ticking)) = ticking {
             blame_the_code(ticking, cause);
-            place.2 = Reverse(ticking.sure);
         } else if !known {
             let fits = cause.id != "mods-do-not-fit";
             let place = if others && fits { causes.len() + 1 } else { 0 };
-            causes.push(((Weight::Failed, false, Reverse(cause.sure), place), cause));
+            causes.push(((Weight::Failed, false, place), cause));
         }
     }
     if !hidden.is_empty() {
         notice(&mut causes, hidden);
     }
-    let by_place = |(place, cause): &(Place, Cause)| {
-        (place.0, place.1, place.2.max(Reverse(cause.sure)), place.3)
-    };
+    let by_place =
+        |(place, cause): &(Place, Cause)| (place.0, place.1, Reverse(cause.sure), place.2);
     causes.sort_by_key(by_place);
     if let Some((_, cause)) = causes.first_mut() {
         trace::lacking(&run.texts, &who, cause);
@@ -474,7 +471,7 @@ fn notice(causes: &mut Vec<(Place, Cause)>, hidden: Vec<(Named, Proof)>) {
         proof: vec![proof],
         ..Cause::default()
     };
-    causes.push(((Weight::Failed, false, Reverse(Sure::Low), 0), cause));
+    causes.push(((Weight::Failed, false, 0), cause));
 }
 
 fn is_only_general(cause: &Cause, all: &[(String, Sure, Vec<Named>)]) -> bool {
@@ -731,7 +728,7 @@ fn cause(
     }
     cause.mods.truncate(MOST_NAMES);
     cause.needs.truncate(MOST_NAMES);
-    ((weight, outside, Reverse(cause.sure), place), cause)
+    ((weight, outside, place), cause)
 }
 
 fn together(all: &[Values]) -> Values {

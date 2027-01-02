@@ -762,12 +762,6 @@ fn is_of_the_entry(package: &str, block: &Block) -> bool {
 fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> {
     let (name, class) = (quoted(&named.name), lost.class.as_str());
     let what = format!("{name} {needs} {}", lost.that());
-    let of_minecraft = GAME.iter().any(|game| class.starts_with(game));
-    let owners = if of_minecraft {
-        Vec::new()
-    } else {
-        who.owners(class)
-    };
     let misfit = |what: String, fix: String| Misfit {
         id: "mods-do-not-fit",
         what,
@@ -776,7 +770,7 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
         needs: Vec::new(),
         most: Sure::High,
     };
-    if of_minecraft {
+    if GAME.iter().any(|game| class.starts_with(game)) {
         return Some(misfit(
             format!("{what}. That is a part of the game."),
             format!("Install a version of {name} for this version of the game, or turn it off."),
@@ -797,9 +791,9 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
             )
         });
     }
-    let is_known = !owners.is_empty() || of_the_game(class);
-    let by_name = who.by_class_or_guess(class).filter(|_| !is_known);
-    if lost.whole && owners.is_empty() && !of_the_game(class) {
+    let owners = who.owners(class);
+    let of_game = of_the_game(class);
+    if lost.whole && owners.is_empty() && !of_game {
         if let Some(off) = who.turned_off(class) {
             return Some(Misfit {
                 id: "missing-mod",
@@ -830,12 +824,12 @@ fn misfit(named: &Named, needs: &str, lost: &Lost, who: &Who) -> Option<Misfit> 
         }
     }
     let other = match owners.as_slice() {
-        [] => by_name,
+        [] if !of_game => who.by_name_of_class(class),
         [owner] => Some(owner.clone()),
         _ => None,
     };
     let Some(other) = other else {
-        let (why, fix) = if of_the_game(class) {
+        let (why, fix) = if of_game {
             (
                 "That is a part of the mod loader or of a library.",
                 format!(
@@ -1562,19 +1556,17 @@ fn owner(frame: &str, who: &Who) -> Option<Owner> {
 }
 
 fn of_the_game(class: &str) -> bool {
-    let class = class.replace('/', ".");
     NOT_MODS.iter().any(|prefix| class.starts_with(prefix))
 }
 
 fn package(class: &str) -> String {
-    let class = class.replace('/', ".");
     let parts: Vec<&str> = class
         .split('.')
         .take_while(|part| !part.starts_with(char::is_uppercase))
         .take(3)
         .collect();
     if parts.is_empty() {
-        class
+        class.to_owned()
     } else {
         parts.join(".")
     }
@@ -1650,11 +1642,7 @@ fn lost(error: &str) -> Option<Lost> {
 }
 
 fn short_line(line: &str) -> &str {
-    let mut end = LONGEST_LINE.min(line.len());
-    while !line.is_char_boundary(end) {
-        end -= 1;
-    }
-    &line[..end]
+    &line[..line.floor_char_boundary(LONGEST_LINE)]
 }
 
 fn blocks<'a>(text: &'a Text, start: usize) -> Vec<Block<'a>> {

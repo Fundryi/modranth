@@ -187,7 +187,7 @@ impl Who {
                     name: name.to_owned(),
                     file: file.map(|file| file_name(file).to_owned()),
                     keys: vec![key(id), key(name)],
-                    endings: endings([id, name].iter()),
+                    endings: Vec::new(),
                     inside: BTreeSet::new(),
                     loaders: Vec::new(),
                     on: true,
@@ -364,9 +364,7 @@ impl Who {
     pub fn has_nothing_of(&self, class: &str) -> bool {
         let parts = package_of(class);
         let author = parts[..parts.len().min(AUTHOR_PARTS)].join(".");
-        self.files.complete
-            && self.owners(class).is_empty()
-            && !self.files.authors.contains(&author)
+        self.files.complete && !self.files.authors.contains(&author)
     }
 
     pub fn has_files(&self) -> bool {

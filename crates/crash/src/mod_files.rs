@@ -219,7 +219,7 @@ pub fn look(instance: &Path, end: Instant) -> ModFiles {
 fn open(path: &Path, name: &str, enabled: bool, budget: &mut Budget) -> Option<Opened> {
     let mut jar = File::open(path).ok()?;
     let print = print(&jar.metadata().ok()?);
-    let (raw, list) = entries(&mut jar, budget)?;
+    let (raw, list) = entries_if(&mut jar, budget, |_| true)?;
     let own = content(&mut jar, &list, !enabled, budget);
     let is_same = whole_list(&mut jar, budget)?.1 == raw && is_unchanged(path, &print);
     is_same.then(|| Opened {
@@ -291,7 +291,7 @@ fn inside(
     for entry in entries {
         let library = unpack(jar, entry, LARGEST_NESTED, budget).map(Cursor::new);
         let listed = library.and_then(|mut library| {
-            let (_, entries) = self::entries(&mut library, budget)?;
+            let (_, entries) = entries_if(&mut library, budget, |_| true)?;
             Some((library, entries))
         });
         let Some((mut library, entries)) = listed else {
@@ -614,10 +614,6 @@ fn list_in(end: &[u8]) -> Option<(usize, usize, u64)> {
         number(end, at + 16, 4)? as u64,
     );
     (at + SHORTEST_END + note <= end.len()).then_some(list)
-}
-
-fn entries(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(Vec<u8>, Vec<Entry>)> {
-    entries_if(jar, budget, |_| true)
 }
 
 fn whole_list(jar: &mut (impl Read + Seek), budget: &mut Budget) -> Option<(usize, Vec<u8>)> {
