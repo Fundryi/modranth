@@ -9,7 +9,7 @@ use std::os::unix::process::{CommandExt, parent_id};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,7 +22,7 @@ use crate::{
 
 const SOCKET_FILE: &str = "socket";
 const SHORT_FOLDER: &str = "modranth-";
-const JOB_VARIABLES: [&str; 17] = [
+pub const JOB_VARIABLES: [&str; 17] = [
     "HOME",
     "PATH",
     "LANG",
@@ -45,6 +45,7 @@ const PAUSE_AFTER_FAILED_ACCEPT: Duration = Duration::from_secs(1);
 
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
 static DOOR: Mutex<Option<Door>> = Mutex::new(None);
+static SCRIPT: OnceLock<Option<String>> = OnceLock::new();
 
 unsafe extern "C" {
     fn recv(socket: c_int, buffer: *mut c_void, length: usize, flags: c_int) -> isize;
@@ -152,18 +153,21 @@ pub unsafe fn start_in_app(
     Some(outcome)
 }
 
-pub fn read_script(folder: Option<&Path>, library: &str, version: &str) -> Option<String> {
-    if guard::begin(folder).is_some() {
-        return None;
-    }
-    let source = std::fs::read(folder?.join(BUNDLE_FILE)).ok()?;
-    let source = String::from_utf8(source).ok()?;
-    if !is_for_hook(&source, version) {
-        let text = "script skipped: it belongs to another version of Modranth";
-        log_step(folder, library, text);
-        return None;
-    }
-    Some(source)
+pub fn read_script(folder: Option<&Path>, library: &str) -> Option<&'static str> {
+    let read = || {
+        if guard::begin(folder).is_some() {
+            return None;
+        }
+        let source = std::fs::read(folder?.join(BUNDLE_FILE)).ok()?;
+        let source = String::from_utf8(source).ok()?;
+        if !is_for_hook(&source, env!("CARGO_PKG_VERSION")) {
+            let text = "script skipped: it belongs to another version of Modranth";
+            log_step(folder, library, text);
+            return None;
+        }
+        Some(source)
+    };
+    SCRIPT.get_or_init(read).as_deref()
 }
 
 pub fn is_app_page(address: &[u8]) -> bool {
@@ -176,9 +180,11 @@ pub fn begin_self_update(
     folder: Option<&'static Path>,
     library: &'static str,
     kept_variables: &[&'static str],
-    load_script: impl FnOnce() + Send + 'static,
 ) {
     let environment = environment(kept_variables);
+    let load_script = move || {
+        read_script(folder, library);
+    };
     crate::self_update_later(folder, library, load_script, |program| {
         let mut program = start(program, &[OsStr::new(SELF_UPDATE_COMMAND)], environment)?;
         Ok(move || drop(program.wait()))

@@ -1,7 +1,6 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::ptr::NonNull;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
 use hook_core::guard;
@@ -12,7 +11,6 @@ use crate::{ai, auto_update, log};
 const APP_ADDRESSES: [&str; 2] = ["tauri://localhost", "tauri://localhost/"];
 
 static MARKER: u8 = 1;
-static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 
 pub fn install() -> Result<(), &'static str> {
@@ -61,7 +59,8 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<&'static s
             .and_then(|view| objc::get(view, c"configuration"))
             .and_then(|configuration| objc::get(configuration, c"userContentController"))
             .ok_or("no content manager")?;
-        let source = source().ok_or("bundle missing")?;
+        let source =
+            hook_core::read_script(log::folder(), crate::LIBRARY_NAME).ok_or("bundle missing")?;
         if !objc::mark_once(manager, &MARKER) {
             return Ok("skipped: already registered");
         }
@@ -73,18 +72,6 @@ unsafe fn register(view: *mut c_void, request: *mut c_void) -> Result<&'static s
         objc::release(source);
         Ok("target=app script_registered webkit=\"system\"")
     }
-}
-
-pub fn source() -> Option<&'static str> {
-    SOURCE
-        .get_or_init(|| {
-            hook_core::read_script(
-                log::folder(),
-                crate::LIBRARY_NAME,
-                env!("CARGO_PKG_VERSION"),
-            )
-        })
-        .as_deref()
 }
 
 fn with_facts(

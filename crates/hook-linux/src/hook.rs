@@ -1,7 +1,6 @@
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
 use hook_core::guard;
 
@@ -12,7 +11,6 @@ const APP_URIS: [&CStr; 2] = [c"tauri://localhost", c"tauri://localhost/"];
 const MARKER_KEY: &CStr = c"modranth-linux-script";
 
 static MARKER: u8 = 1;
-static SOURCE: OnceLock<Option<String>> = OnceLock::new();
 
 pub unsafe fn before_load(
     entry: &str,
@@ -56,7 +54,8 @@ unsafe fn register(
         if !(api.get_data)(manager, MARKER_KEY.as_ptr()).is_null() {
             return Ok("skipped: already registered".to_owned());
         }
-        let source = source().ok_or("bundle missing")?;
+        let source =
+            hook_core::read_script(log::folder(), crate::LIBRARY_NAME).ok_or("bundle missing")?;
         let auto_update = auto_update::listen(&api, &webkit, view, manager);
         let ai = ai::listen(&api, &webkit, view, manager);
         let source = with_facts(source, auto_update, ai).ok_or("bundle unusable")?;
@@ -82,18 +81,6 @@ unsafe fn register(
             webkit.display()
         ))
     }
-}
-
-pub fn source() -> Option<&'static str> {
-    SOURCE
-        .get_or_init(|| {
-            hook_core::read_script(
-                log::folder(),
-                crate::LIBRARY_NAME,
-                env!("CARGO_PKG_VERSION"),
-            )
-        })
-        .as_deref()
 }
 
 fn with_facts(

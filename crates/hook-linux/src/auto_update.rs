@@ -2,28 +2,9 @@ use std::ffi::{CString, c_int, c_void};
 use std::path::Path;
 
 use crate::ffi::Api;
+use crate::log;
 use crate::page::{self, Channel};
-use crate::{hook, log};
 
-const KEPT_VARIABLES: [&str; 17] = [
-    "HOME",
-    "PATH",
-    "LANG",
-    "TMPDIR",
-    "XDG_DATA_HOME",
-    "XDG_CONFIG_HOME",
-    "XDG_DATA_DIRS",
-    "XDG_CONFIG_DIRS",
-    "XDG_CURRENT_DESKTOP",
-    "https_proxy",
-    "HTTPS_PROXY",
-    "all_proxy",
-    "ALL_PROXY",
-    "no_proxy",
-    "NO_PROXY",
-    "SSL_CERT_FILE",
-    "SSL_CERT_DIR",
-];
 const CHANNEL: Channel = Channel {
     name: c"modranthAutoUpdate",
     signal: c"script-message-with-reply-received::modranthAutoUpdate",
@@ -32,9 +13,11 @@ const CHANNEL: Channel = Channel {
 };
 
 pub fn begin() {
-    hook_core::begin_self_update(log::folder(), crate::LIBRARY_NAME, &KEPT_VARIABLES, || {
-        hook::source();
-    });
+    hook_core::begin_self_update(
+        log::folder(),
+        crate::LIBRARY_NAME,
+        &hook_core::JOB_VARIABLES,
+    );
 }
 
 pub unsafe fn listen(

@@ -1,9 +1,9 @@
 use std::ffi::c_void;
 use std::sync::OnceLock;
 
+use crate::log;
 use crate::objc::{Object, Selector};
 use crate::page::{self, Channel};
-use crate::{hook, log};
 
 const KEPT_VARIABLES: [&str; 10] = [
     "HOME",
@@ -27,9 +27,7 @@ static CHANNEL: Channel = Channel {
 };
 
 pub fn begin() {
-    hook_core::begin_self_update(log::folder(), crate::LIBRARY_NAME, &KEPT_VARIABLES, || {
-        hook::source();
-    });
+    hook_core::begin_self_update(log::folder(), crate::LIBRARY_NAME, &KEPT_VARIABLES);
 }
 
 pub unsafe fn listen(manager: Object) -> Option<bool> {
