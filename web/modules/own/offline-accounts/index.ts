@@ -82,7 +82,9 @@ const content: StrategyHooks = {
       api.rootProvide<Notices>('modrinth:notificationManager')?.addNotification({ title: strings.gone({ name: real.name }), text: strings.goneWhy({ name: real.name, offline: active.name }), type: 'warning', autoCloseMs: GONE_MS })
     }
     api.afterCommand(ACCOUNT_COMMANDS.list, (args) => (isOurs(args) ? undefined : (answer) => noticeGone(accountsIn(answer))))
-    api.afterCommand(SIGN_OUT, () => () => api.store(REAL, null))
+    api.afterCommand(SIGN_OUT, (args) => () => {
+      if ((args as { user?: string } | null)?.user === api.stored<Pick<Account, 'id'>>(REAL)?.id) api.store(REAL, null)
+    })
     if (api.stored(REAL)) accountsOf(api).catch((e: unknown) => api.report(`accounts not read (${message(e)})`))
 
     const openMenu = (): Menu | null => {
