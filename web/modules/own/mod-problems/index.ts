@@ -121,7 +121,7 @@ const content: StrategyHooks = {
       hidden = ignored
       report.problems = found.length
       report.ignored = ignored.length
-      const next = JSON.stringify([found.map((problem) => [plain(problem), files(problem)]), ignored.length])
+      const next = JSON.stringify([found.map((problem) => [plain(problem), files(problem), fileFor(problem)?.id]), ignored.length])
       if (next !== shown) turns++
       shown = next
       redraw()
@@ -374,6 +374,13 @@ const content: StrategyHooks = {
     }
 
     const filesFor = (item: Item): Version[] | null | undefined => fitting.get(item.project?.id ?? '')
+    const fileFor = (problem: Problem): Version | null | undefined => {
+      if (problem.kind === 'loader') return bestFirst(filesFor(problem.item) ?? []).find((one) => !atOdds(known, one))
+      if (problem.kind !== 'shader') return null
+      if (!problem.off) return shaderModFor(known, fitting)?.version
+      const version = known.versions.get(problem.off.version?.id ?? '')
+      return version && fitsRenderer(known, version) ? version : null
+    }
     const here = (): Target => manager()?.target.value ?? { loader: '', gameVersion: '' }
     const sentence = <N>(problem: Problem, name: Name<N>): Array<string | N> => {
       if (problem.kind === 'double') {
@@ -451,7 +458,7 @@ const content: StrategyHooks = {
       if (problem.kind === 'loader') {
         const { item, twice } = problem
         if (twice) return [change(strings.turnItOff, () => turn(problem, [item], false))]
-        const version = bestFirst(filesFor(item) ?? []).find((one) => !atOdds(known, one))
+        const version = fileFor(problem)
         const current = manager()
         const loader = version && ownLoaders(here()).find((name) => version.loaders.includes(name))
         if (!loader || !current?.installVersion || item.locked || current.permissions?.(item).changeVersion === false) return []
@@ -459,8 +466,7 @@ const content: StrategyHooks = {
       }
       if (problem.kind === 'shader') {
         const { off } = problem
-        const version = known.versions.get(off?.version?.id ?? '')
-        if (off) return version && fitsRenderer(known, version) ? [change(strings.turnItOn, () => turn(problem, [off], true))] : []
+        if (off) return fileFor(problem) ? [change(strings.turnItOn, () => turn(problem, [off], true))] : []
         const mod = shaderModFor(known, fitting)
         if (!mod) return []
         return [mod.version ? install(problem, strings.addMod({ mod: mod.name }), strings.adding, add(mod.version)) : button(strings.showMod({ mod: mod.name }), () => open(mod.id), 'small')]
