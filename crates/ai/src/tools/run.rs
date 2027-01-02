@@ -868,8 +868,9 @@ fn what_now(
         return place.and_then(|place| match tested {
             Tested::Elsewhere => Some(there(place)),
             Tested::TooShort if place.too_short().is_empty() => Some(format!(
-                "This run was shorter than it took to crash. {}",
-                there(place)
+                "The log shows only {} seconds of play: ask the user how long he really played, and only if that was shorter than it took to crash, test it again with {}.",
+                way.seconds(),
+                place.test()
             )),
             Tested::TooShort => Some(place.too_short().trim().to_owned()),
             Tested::Unsure => Some(place.only_the_same()),
