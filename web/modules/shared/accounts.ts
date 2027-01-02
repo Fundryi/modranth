@@ -16,7 +16,7 @@ interface Credentials {
 export const ACCOUNT_COMMANDS = { list: 'plugin:auth|get_users', use: 'plugin:auth|set_default_user' }
 const CHOICES = optionKey('instance-account', 'kept.accounts')
 
-const isOfflineId = (id: string) => id.replaceAll('-', '')[12] === '3'
+export const isOfflineId = (id: string) => id.replaceAll('-', '')[12] === '3'
 
 export async function accountsOf(api: ReadyApi): Promise<Account[]> {
   const all = (await api.appCommand<Credentials[]>(ACCOUNT_COMMANDS.list, {})).map(({ profile, active }) => ({ id: profile.id, name: profile.name, active, isOffline: isOfflineId(profile.id) }))
