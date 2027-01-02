@@ -111,7 +111,7 @@ Modranth speaks only English for now. Every text can be translated, and it then 
 | **Filter by downloads** | A menu next to the sorting hides everything below 1,000, 10,000, 100,000 or 1 million downloads. It is green while it is on, because it also hides good new projects, and off again after a restart |
 | **Several at once** | Tick several projects and add all of them to your instance with one click, together with what they need. It warns you when two of them don't work together |
 
-![Shaders in Discover with large pictures, and a button that clears all filters](images/discover.webp)
+![Shaders in Discover with large pictures, and only those with 100,000 downloads or more](images/discover.webp)
 
 ### Your account
 
