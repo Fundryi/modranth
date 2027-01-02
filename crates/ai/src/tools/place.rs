@@ -221,7 +221,9 @@ pub fn forget(instance: &Value) {
 }
 
 pub fn tried(instance: &Value, way: &Way) {
-    if let (Some(place), Some(name)) = (last(instance), way.name()) {
+    if let (Some(place), Some(name)) = (last(instance), way.name())
+        && way.goal == Some(place.goal)
+    {
         let tried = Some(name.to_owned());
         keep(instance, Place { tried, ..place });
     }
