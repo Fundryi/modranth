@@ -183,13 +183,14 @@ export function createCopies(api: ReadyApi, changed: (isOver: boolean) => void) 
       saved = { id, job: job.job_id, name: own.name, working }
       api.store(KEPT, saved)
       held = [source.id, id]
-      await edit(id, { name: working, ...Object.fromEntries(TAKEN_OVER.map((setting) => [setting, original[setting] ?? null])) })
+      await edit(id, { name: working })
       const { status, error } = await installed(job.job_id)
       if (status !== 'succeeded') throw new Error(error?.message ?? status)
       goOn()
 
       const copy = await get(id)
       if (!copy) throw new Error('the new instance is gone')
+      await edit(id, Object.fromEntries(TAKEN_OVER.map((setting) => [setting, original[setting] ?? null])))
       for (const [option, isOn] of Object.entries(copy.synced_options)) if (isOn && !original.synced_options[option]) await api.appCommand(SHARE, { instanceId: id, option, enabled: false })
 
       const to = await pathOf(id)
