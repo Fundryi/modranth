@@ -288,11 +288,11 @@ fn sum(text: &str) -> u32 {
     sum.sum()
 }
 
-fn read(file: &Path) -> Option<Value> {
+pub fn read(file: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(file).ok()?).ok()
 }
 
-fn write(file: &Path, content: &Value) -> io::Result<()> {
+pub fn write(file: &Path, content: &Value) -> io::Result<()> {
     let unfinished: PathBuf = file.with_extension("unfinished");
     fs::create_dir_all(file.parent().unwrap_or(file))?;
     let mut target = File::create(&unfinished)?;

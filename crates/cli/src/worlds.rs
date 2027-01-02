@@ -250,7 +250,7 @@ pub fn make_world(
     made.map(|world| told_of(&saves, &world))
 }
 
-fn is_plain(name: &str) -> bool {
+pub fn is_plain(name: &str) -> bool {
     !name.is_empty() && !name.contains('/') && stays_inside(name)
 }
 
@@ -682,7 +682,7 @@ fn is_left_over(folder: &Path, is_ended: bool) -> io::Result<bool> {
     Ok(changed.elapsed().is_ok_and(|age| age >= kept_for))
 }
 
-fn remove_folder(folder: &Path) {
+pub fn remove_folder(folder: &Path) {
     for _ in 0..TRIES {
         if fs::remove_dir_all(folder).is_ok() || fs::symlink_metadata(folder).is_err() {
             return;
