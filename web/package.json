@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "build": "node build.ts",
-    "build:test": "node build.ts --test-builds",
     "check": "tsc --noEmit",
     "test": "node --test loader/test/"
   },

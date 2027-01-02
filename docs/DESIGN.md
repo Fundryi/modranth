@@ -278,8 +278,6 @@ A module must not remove elements that Vue created (hide them instead, or Vue fa
 
 **A new Minecraft** needs a look at tables of our own, no anchor finds them: `GAME` and `UNKNOWN_FROM` in `pack-order/formats.ts` (which resource packs fit) and the list in `make-faster/mods.ts`.
 
-`npm run build:test` also builds variants with broken anchors, to see that modules switch off cleanly.
-
 ## The MCP server
 
 With it, an AI program can find out why a game crashes, start it, fix its mods, and look after instances, worlds, servers, settings and accounts. The MCP server is not a module: it has no place in the list of features, no anchors and no strategies.

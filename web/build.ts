@@ -5,8 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { CHANGES, CLIENT_CHANGES, CLIENT_READS, CLIENT_REQUESTS, COMMANDS } from './ai/commands.ts'
 import { compile, ENGLISH } from './loader/src/texts.ts'
 
-type Flavor = 'normal' | 'break-pin' | 'break-all' | 'break-new' | 'break-features' | 'ask-stale'
-
 const root = dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }
 const ANCHOR_KINDS: Record<string, string[]> = {
@@ -22,18 +20,6 @@ const ANCHOR_KINDS: Record<string, string[]> = {
 const MODULE_PLACES = ['own', 'extras']
 const PICTURE_COLOURS = ['deep', 'page', 'raised', 'control', 'line', 'strong', 'text', 'quiet', 'brand', 'on-brand'].map((name) => `--m-${name}`)
 const CHUNK_KINDS = ['ipc', 'component', 'text']
-const BREAK_NEW = ['plus-upsell', 'hosting-promo', 'nags', 'news']
-const P2_MODULES = ['ads', ...BREAK_NEW]
-const BROKEN_PROVIDE_KEY = 'modrinth:pageContextBroken'
-const BROKEN_LAYOUT_TEXT = 'sidebar-teleport-target-broken'
-const SEED_STALE_ASK = `try {
-  if (window === window.top && ['http://tauri.localhost', 'tauri://localhost'].includes(location.origin) && !localStorage.getItem('modranth:testSeeded')) {
-    localStorage.setItem('modranth:testSeeded', '1')
-    localStorage.setItem('modranth:mode', 'ask')
-    localStorage.setItem('modranth:approvedAppVersion', '0.0.1')
-  }
-} catch {}
-`
 
 interface RawAnchor { kind: string; [field: string]: unknown }
 interface RawStrategy { id: string; when?: { option?: unknown; is?: unknown }; anchors: RawAnchor[]; stylesheet?: string; usesIpc: boolean; usesInternals: boolean; needsAppBeforeMount?: unknown }
@@ -305,44 +291,13 @@ function pictures(): Record<string, string> {
   ])
 }
 
-function breakManifest(manifest: RawManifest, flavor: Flavor): void {
-  if (flavor === 'break-features') {
-    if (P2_MODULES.includes(manifest.id)) return
-    for (const anchor of manifest.strategies.flatMap((s) => s.anchors)) {
-      const field = ANCHOR_KINDS[anchor.kind]?.[0]
-      if (!field) throw new Error(`break build: ${manifest.id} has an unknown anchor kind ${anchor.kind}`)
-      anchor[field] = `${String(anchor[field])}${anchor.kind === 'selector' ? '.modranth-broken' : '-broken'}`
-    }
-    return
-  }
-  if (flavor === 'break-new' && BREAK_NEW.includes(manifest.id)) {
-    for (const strategy of manifest.strategies) {
-      const anchor = strategy.anchors.find((a) => a.kind === 'text' && a.os === undefined)
-      if (!anchor) throw new Error(`break build: ${manifest.id}/${strategy.id} has no text anchor`)
-      anchor.value = `${String(anchor.value)}-broken`
-    }
-    return
-  }
-  if (manifest.id !== 'ads' || (flavor !== 'break-pin' && flavor !== 'break-all')) return
-  const pin = manifest.strategies.find((s) => s.id === 'pin')
-  const provide = pin?.anchors.find((a) => a.kind === 'provide')
-  if (!provide) throw new Error('break build: pin provide anchor not found')
-  provide.key = BROKEN_PROVIDE_KEY
-  if (flavor !== 'break-all') return
-  const ipcCss = manifest.strategies.find((s) => s.id === 'ipc-css')
-  const layout = ipcCss?.anchors.find((a) => a.kind === 'text' && a.value === 'sidebar-teleport-target')
-  if (!layout) throw new Error('break build: ipc-css layout anchor not found')
-  layout.value = BROKEN_LAYOUT_TEXT
-}
-
-function manifests(flavor: Flavor): Plugin {
+function manifests(): Plugin {
   return {
     name: 'manifests',
     setup(b) {
       b.onLoad({ filter: /[\\/]modules[\\/].+[\\/]manifest\.json$/ }, (args) => {
         const manifest = JSON.parse(readFileSync(args.path, 'utf8')) as RawManifest
         validate(manifest, args.path)
-        breakManifest(manifest, flavor)
         return { contents: JSON.stringify(manifest), loader: 'json' }
       })
       b.onLoad({ filter: /[\\/]modules[\\/].+[\\/]about\.json$/ }, (args) => {
@@ -364,11 +319,11 @@ async function englishTexts(): Promise<Record<string, string>> {
     charset: 'utf8',
     loader: { '.css': 'text' },
     define: { MODRANTH_BUNDLE_VERSION: '""', MODRANTH_LANGUAGES: '{}' },
-    plugins: [manifests('normal')],
+    plugins: [manifests()],
     logLevel: 'warning',
   })
   const { texts } = new Function(`${result.outputFiles[0]?.text}\nreturn result`)() as { texts: Record<string, string> }
-  for (const [key, text] of Object.entries(texts)) compile(text, ENGLISH)
+  for (const text of Object.values(texts)) compile(text, ENGLISH)
   return texts
 }
 
@@ -400,8 +355,7 @@ function languages(english: Record<string, string>): Record<string, string> {
   return all
 }
 
-async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: string): Promise<string> {
-  const version = flavor === 'normal' ? pkg.version : `${pkg.version}-${flavor}`
+async function bundle(pictureTexts: string, languageTexts: string): Promise<string> {
   const result = await build({
     entryPoints: [join(root, 'loader', 'src', 'entry.ts')],
     bundle: true,
@@ -415,24 +369,23 @@ async function bundle(flavor: Flavor, pictureTexts: string, languageTexts: strin
     minifyWhitespace: true,
     minifySyntax: true,
     loader: { '.css': 'text' },
-    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(version), MODRANTH_PICTURES: pictureTexts, MODRANTH_LANGUAGES: languageTexts },
-    plugins: [manifests(flavor)],
+    define: { MODRANTH_BUNDLE_VERSION: JSON.stringify(pkg.version), MODRANTH_PICTURES: pictureTexts, MODRANTH_LANGUAGES: languageTexts },
+    plugins: [manifests()],
     logLevel: 'warning',
   })
   const file = result.outputFiles[0]
   if (!file) throw new Error('no output')
   const code = file.text.trim().replace(/;$/, '')
-  const source = `function (__modranthFacts) {\n"use strict";\nvar BUNDLE_VERSION = "${version}";\n${flavor === 'ask-stale' ? SEED_STALE_ASK : ''}${code}\n}\n`
-  if (source.split('BUNDLE_VERSION = "')[1]?.split('"')[0] !== version) throw new Error(`${flavor}: the hook and the installer cannot read the version of the output`)
+  const source = `function (__modranthFacts) {\n"use strict";\nvar BUNDLE_VERSION = "${pkg.version}";\n${code}\n}\n`
+  if (source.split('BUNDLE_VERSION = "')[1]?.split('"')[0] !== pkg.version) throw new Error('the hook and the installer cannot read the version of the output')
   for (const banned of ['sourceMappingURL', 'eval(', 'import(', 'new Function']) {
-    if (source.includes(banned)) throw new Error(`${flavor}: output contains ${banned}`)
+    if (source.includes(banned)) throw new Error(`output contains ${banned}`)
   }
   const fn: unknown = new Function('return ' + source)()
-  if (typeof fn !== 'function') throw new Error(`${flavor}: output is not a function expression`)
+  if (typeof fn !== 'function') throw new Error('output is not a function expression')
   return source
 }
 
-const flavors: Flavor[] = process.argv.includes('--test-builds') ? ['normal', 'break-pin', 'break-all', 'break-new', 'break-features', 'ask-stale'] : ['normal']
 const out = join(root, 'dist')
 checkImports()
 checkAi()
@@ -441,9 +394,6 @@ const english = await englishTexts()
 writeFileSync(join(root, 'locales', `${ENGLISH}.json`), `${JSON.stringify(english, null, 2)}\n`)
 const languageTexts = JSON.stringify(languages(english))
 mkdirSync(out, { recursive: true })
-for (const flavor of flavors) {
-  const source = await bundle(flavor, pictureTexts, languageTexts)
-  const name = flavor === 'normal' ? 'modranth.js' : `modranth-${flavor}.js`
-  writeFileSync(join(out, name), source)
-  console.log(`${name} ${source.length} bytes`)
-}
+const source = await bundle(pictureTexts, languageTexts)
+writeFileSync(join(out, 'modranth.js'), source)
+console.log(`modranth.js ${source.length} bytes`)
