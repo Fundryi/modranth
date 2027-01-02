@@ -519,7 +519,15 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       const client = queryClient(services.vue)
       const real = client?.defaultQueryOptions
       if (!client || typeof real !== 'function' || typeof client.setQueryData !== 'function') throw new Error('queries of the app not reachable')
-      const own: typeof real = (query) => real.call(client, query._defaulted ? query : change(query, (key, value) => client.setQueryData?.(key, value)))
+      const changed = (query: AppQuery) => {
+        try {
+          return change(query, (key, value) => client.setQueryData?.(key, value))
+        } catch (e) {
+          report(`a request of the app was left as it is (${message(e)})`)
+          return query
+        }
+      }
+      const own: typeof real = (query) => real.call(client, query._defaulted ? query : changed(query))
       client.defaultQueryOptions = own
       return removable(owner, () => {
         if (client.defaultQueryOptions === own) client.defaultQueryOptions = real
