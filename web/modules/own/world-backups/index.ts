@@ -5,10 +5,11 @@ import { likeButton } from '../../shared/add.ts'
 import { folderNamed, groups, isCut, ownersOf, readBackupName } from '../../shared/backups.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { jumpByLetter } from '../../shared/menu.ts'
+import { percent, sizeOf } from '../../shared/size.ts'
 import { perTurn } from '../../shared/turn.ts'
 import { button, entryIcon, openWindow, useStyles } from '../../shared/window.ts'
 import { words } from '../../shared/words.ts'
-import { agoOf, dayOf, percent, sizeOf, strings, timeOf } from './strings.ts'
+import { agoOf, dayOf, strings, timeOf } from './strings.ts'
 import { createWork, inWords, reasonOf, Trouble, troubleIn, type AppWorld, type Inside, type Restoring, type Told } from './work.ts'
 
 interface World extends AppWorld {

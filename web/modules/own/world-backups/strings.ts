@@ -61,25 +61,11 @@ export const strings = defineTexts('world-backups', {
   failed: 'That did not work: {why}. No world was changed.',
 })
 
-const size = (unit: string, digits: number) => perLocale((locale) => new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: digits }))
-const megabytes = size('megabyte', 0)
-const smallMegabytes = size('megabyte', 1)
-const kilobytes = size('kilobyte', 0)
-const gigabytes = size('gigabyte', 1)
 const thisYear = perLocale((locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }))
 const otherYear = perLocale((locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }))
 const shortThisYear = perLocale((locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }))
 const shortOtherYear = perLocale((locale) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }))
 const weekdays = perLocale((locale) => new Intl.DateTimeFormat(locale, { weekday: 'long' }))
-const percents = perLocale((locale) => new Intl.NumberFormat(locale, { style: 'percent' }))
-
-export const percent = (part: number): string => percents().format(part)
-
-export function sizeOf(bytes: number): string {
-  if (bytes >= 999.5e6) return gigabytes().format(bytes / 1e9)
-  if (bytes < 999.5e3) return kilobytes().format(Math.ceil(bytes / 1e3))
-  return (bytes < 10e6 ? smallMegabytes() : megabytes()).format(bytes / 1e6)
-}
 
 const isThisYear = (at: number) => new Date(at).getFullYear() === new Date().getFullYear()
 const dateOf = (at: number): string => (isThisYear(at) ? thisYear : otherYear)().format(at)

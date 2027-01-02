@@ -1,7 +1,8 @@
 import type { ReadyApi } from '../../../loader/src/api.ts'
 import { whyNotNow } from '../../shared/gate.ts'
 import { askProgram, follow, newToken, NoProgram, type Told as AnyTold } from '../../shared/jobs.ts'
-import { shortDateOf, sizeOf, strings } from './strings.ts'
+import { sizeOf } from '../../shared/size.ts'
+import { shortDateOf, strings } from './strings.ts'
 
 export interface AppWorld {
   type: 'singleplayer' | 'server'
