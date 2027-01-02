@@ -16,12 +16,50 @@
   "strategies": [
     {
       "id": "content",
-      "usesIpc": true,
+      "usesIpc": false,
       "usesInternals": true,
       "anchors": [
         {
-          "kind": "route",
-          "path": "/instance/:id"
+          "kind": "provide",
+          "key": "modrinth:minecraftAccounts",
+          "fields": [
+            "value"
+          ]
+        },
+        {
+          "kind": "text",
+          "value": "refreshValues"
+        },
+        {
+          "kind": "text",
+          "value": "add-account"
+        },
+        {
+          "kind": "i18n",
+          "id": "minecraft-account.add-account"
+        },
+        {
+          "kind": "selector",
+          "css": ".app-sidebar"
+        },
+        {
+          "kind": "ipc",
+          "command": "plugin:auth|get_users"
+        },
+        {
+          "kind": "text",
+          "value": "data-anchored-scroll-region",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "aria-haspopup",
+          "chunk": "TeleportOverflowMenu"
+        },
+        {
+          "kind": "text",
+          "value": "aria-controls",
+          "chunk": "TeleportOverflowMenu"
         }
       ]
     }
