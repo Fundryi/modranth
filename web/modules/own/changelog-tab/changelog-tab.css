@@ -1,7 +1,7 @@
 [data-modranth-changelog-open] .tab-color{color:var(--color-contrast)!important}
 [data-modranth-changelog-open]>[data-modranth-island=changelog-tab] .tab-color{color:var(--color-button-text-selected)!important}
 [data-modranth-changelog-open]>[aria-hidden=true].absolute{top:var(--modranth-changelog-top)!important;right:var(--modranth-changelog-right)!important;bottom:var(--modranth-changelog-bottom)!important;left:var(--modranth-changelog-left)!important;background:var(--color-button-bg-selected)!important;transition-delay:.1s,0s,0s,0s!important}
-[data-modranth-changelog-left]>[aria-hidden=true].absolute{transition-delay:0s,.1s,0s,0s!important}
+[data-modranth-changelog-open=left]>[aria-hidden=true].absolute,[data-modranth-changelog-left]>[aria-hidden=true].absolute{transition-delay:0s,.1s,0s,0s!important}
 .modranth-changelog-tab{display:flex;flex-direction:column;gap:.75rem;color:var(--color-base)}
 .modranth-changelog-tab>p{margin:0}
 .modranth-changelog-tab>[role=alert]{margin-top:1rem;text-align:center}
