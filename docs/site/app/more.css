@@ -48,6 +48,8 @@
 .mapp .m-world small{display:flex;align-items:center;gap:4px;font-size:16px;font-weight:500;color:var(--t3)}
 .mapp .m-world em{display:flex;align-items:center;font-style:normal;animation:notice 300ms ease-out}
 .mapp .m-world em i{width:4px;height:4px;background:var(--t3)}
+.mapp .m-import{cursor:pointer;animation:notice 240ms ease-out}
+.mapp .window:not([data-on~="world-tools"]) .m-import{display:none}
 .mapp .m-mode{position:absolute;left:52%;display:flex;align-items:center;gap:4px;font-weight:500;color:var(--t3)}
 
 .mapp .m-menu{position:absolute;z-index:2;display:grid;min-width:192px;padding:8px;border:1px solid var(--s5);border-radius:16px;background:var(--s3);box-shadow:0 8px 24px #00000059;font-weight:600;color:var(--t1);transform-origin:calc(100% - 20px) 0;animation:m-menu 140ms ease-out}
@@ -63,6 +65,18 @@
 .mapp .m-choice span{justify-content:space-between;gap:20px;white-space:nowrap}
 .mapp .m-choice .m-at{color:var(--t1)}
 .mapp .m-choice .i{color:var(--brand)}
+.mapp .m-menu .m-good,.mapp .m-menu .m-good .i{color:var(--brand)}
+.mapp .m-flat::before{content:none}
+.mapp .m-flat{transform-origin:100% 0}
+.mapp .m-people{transform-origin:50% 0}
+.mapp .m-people::before{right:calc(50% - 5px)}
+.mapp .m-people span{gap:8px;padding-inline:10px}
+.mapp .m-people img{width:24px;height:24px;margin-right:2px;border-radius:5px;outline:1px solid var(--avatar);outline-offset:-1px}
+.mapp .m-people em{margin-left:auto;font-size:12px;font-style:normal;font-weight:400;color:var(--t3)}
+.mapp .m-people span>.i:last-child:not(:first-child){margin-left:auto;color:var(--brand)}
+.mapp .m-mapleowl{filter:hue-rotate(150deg)}
+.mapp .m-wrenfield{filter:hue-rotate(230deg)}
+.mapp .m-lanternfox{filter:hue-rotate(75deg) saturate(1.4)}
 .mapp .m-menu .now{background:var(--tab);color:var(--tabt)}
 .mapp .m-menu hr{margin:4px 0;background:var(--s5)}
 
@@ -102,6 +116,12 @@
 .mapp .m-in>span{color:var(--t2)}
 
 .mapp .page[data-page="home"].m-low{top:-344px}
+.mapp .page[data-page="home"].m-lower{top:-524px}
+.mapp .m-gone{display:none!important}
+.mapp .m-inst{cursor:pointer}
+.mapp .m-bin-line{display:flex;align-items:center;gap:8px;height:36px;margin-top:20px;color:var(--t3);animation:notice 240ms ease-out}
+.mapp .m-bin-line[hidden]{display:none}
+.mapp .m-bin-line b{padding:6px 12px;font-size:14px;line-height:20px;color:var(--t2);cursor:pointer}
 .mapp .m-cards{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
 .mapp .m-inst{position:relative;isolation:isolate;width:154px;padding:13px 13px 12px}
 .mapp .m-inst>.p{border-radius:20px}
@@ -143,10 +163,26 @@
 .mapp .m-toast .quiet{min-width:24px;height:24px;cursor:pointer}
 .mapp .m-toast p{grid-column:1/-1}
 
+.mapp .play.m-soon{opacity:.6}
+.mapp .m-starts{grid-template-columns:20px 1fr;height:auto;width:440px;padding:13px 17px 17px}
+.mapp .m-starts>.i{color:var(--blue)}
+.mapp .m-starts u{grid-column:1/-1;height:8px;margin-top:4px;overflow:hidden;border-radius:4px;background:color-mix(in srgb,var(--blue) 30%,transparent)}
+.mapp .m-starts u i{display:block;width:30%;height:8px;border-radius:4px;background:var(--blue);animation:m-starts 1.4s ease-in-out infinite alternate}
+@keyframes m-starts{from{translate:0}to{translate:233%}}
+.mapp .m-starts .m-button{justify-self:start;height:36px;margin-top:8px;padding-inline:10px;font-size:16px}
+.mapp .m-pop{position:absolute;z-index:3;right:360px;bottom:24px;width:460px;display:grid;grid-template-columns:24px 1fr 28px 28px;gap:4px 8px;align-items:center;padding:8px 12px 8px 20px;overflow:hidden;border:1px solid var(--s5);border-radius:12px;background:var(--s3);box-shadow:0 8px 24px #00000059;animation:m-toast 260ms var(--ease)}
+.mapp .window[data-on~="ads"] .m-pop{right:324px}
+.mapp .m-pop[hidden]{display:none}
+.mapp .m-pop::before{content:"";position:absolute;inset:0 auto 0 0;width:8px;background:var(--brand)}
+.mapp .m-pop>.i{color:var(--brand)}
+.mapp .m-pop>span:not(.m-button){display:grid;place-items:center;height:28px;border-radius:14px;background:var(--s4);box-shadow:inset 0 0 0 1px var(--s5);color:var(--t1)}
+.mapp .m-pop p{grid-column:2/-1;white-space:normal;font-size:14px;line-height:20px;color:var(--t3)}
+.mapp .m-pop .m-button{grid-column:1/-1;justify-self:start;height:36px;padding-inline:10px;border-radius:12px;font-size:16px}
+
 .mapp .m-add-head{display:flex;gap:16px}
 .mapp .m-add-head>.ball{flex:none;width:48px;height:48px;margin-top:8px;padding:12px}
 .mapp .m-add-head .head{flex:1}
-.mapp .m-add-head .head>:is(.go,.dots){display:none}
+.mapp .m-add-head .head>:is(.go,.dots,.m-plays){display:none}
 .mapp .m-add-head .head hr{left:-64px}
 .mapp .m-add-head+.tabs{margin-top:16px}
 .mapp .m-install{gap:0;height:38px;padding:0 0 0 14px;top:16px}
@@ -339,13 +375,70 @@
 .mapp .m-last small{margin-left:auto;font-size:14px;font-weight:400;color:var(--t3)}
 .mapp .m-sort{position:relative}
 
+.mapp .win .m-500{width:500px}
+.mapp .win .m-512{width:512px}
+.mapp .win:has(.m-danger) .shade{background:linear-gradient(#2b121a85,#310a0ff2)}
+.mapp .m-danger-key{background:var(--red);box-shadow:none;color:var(--on)}
+.mapp .m-del{display:flex;flex-direction:column;gap:24px;padding:24px 24px 0}
+.mapp .m-del>div>b{display:block;margin-bottom:8px}
+.mapp .m-cover{display:grid;grid-template-columns:24px 1fr;gap:0 8px;align-content:center;min-height:126px;padding:16px;border:1px solid var(--s5);border-radius:16px;background:var(--s2);color:var(--t1);white-space:normal}
+.mapp .m-cover>.i{color:var(--brand)}
+.mapp .m-cover b{display:block;margin-bottom:8px;font-size:18px}
+.mapp .m-cover p{line-height:20px;opacity:.85}
+.mapp .m-cover.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 20%,var(--s3))}
+.mapp .m-cover.bad>.i{color:var(--red)}
+.mapp .m-which{display:flex;align-items:center;gap:10px;padding:12px;border-radius:20px;background:var(--s2)}
+.mapp .m-which img{width:40px;height:40px;border-radius:12px;outline:1px solid var(--avatar);outline-offset:-1px}
+.mapp :is(.m-which,.m-keeps,.m-about) :is(b,small){display:block;line-height:20px}
+.mapp :is(.m-which,.m-keeps,.m-about) small{margin-top:2px;font-size:14px;color:var(--t3)}
+.mapp .m-which small{margin-top:5px;font-weight:500}
+.mapp .m-keeps{display:flex;gap:12px}
+.mapp :is(.m-keeps,.m-list) .tick{flex:none;width:20px;height:20px;border-radius:6px}
+.mapp :is(.m-keeps,.m-list) .tick .i{width:14px}
+.mapp .m-500 .m-foot{min-height:0;padding:15px 16px 16px;border-top:0}
+.mapp .m-500 .m-foot :is(.m-button,.m-ghost){height:38px;padding-inline:12px;border-radius:14px}
+.mapp .m-binned{min-height:80px}
+.mapp .m-binned p{line-height:24px;color:var(--t2)}
+.mapp .m-line.m-binned img{width:44px;height:44px;border-radius:12px}
+.mapp .m-binned .m-bin{height:32px}
+.mapp .m-binned .m-bin:hover em{max-width:160px}
+.mapp .m-blank{display:grid;place-items:center;height:128px;background:var(--s2)}
+.mapp .m-short{min-height:52px}
+.mapp .m-body{padding:20px 24px;background:var(--s2);white-space:normal}
+.mapp .m-body>*+*{margin-top:16px}
+.mapp .m-about{display:flex;align-items:center;gap:12px}
+.mapp .m-about :is(img,.m-sign){width:36px;height:36px;border-radius:10px;outline:1px solid var(--avatar);outline-offset:-1px}
+.mapp .m-big img{width:48px;height:48px;border-radius:12px}
+.mapp .m-big b{font-size:18px;line-height:28px}
+.mapp .m-big span{line-height:20px}
+.mapp .m-notes{font-size:14px;line-height:21px}
+.mapp .m-notes p+p{margin-top:4px}
+.mapp .m-going{height:8px;overflow:hidden;border-radius:4px;background:var(--s5)}
+.mapp .m-going i{display:block;height:8px;border-radius:4px;background:var(--brand);transition:width .2s linear}
+.mapp .m-form{padding-block:24px}
+.mapp .m-form>*+*{margin-top:20px}
+.mapp .m-form>div>b{display:block}
+.mapp .m-body .m-input{height:40px;margin-top:8px;color:var(--t1)}
+.mapp .m-list{margin-top:8px;overflow:hidden;border:1px solid var(--s5);border-radius:16px;background:var(--s3)}
+.mapp .m-list>div{display:flex;align-items:center;gap:12px;height:44px;padding-inline:16px;color:var(--t1)}
+.mapp .m-list>div+div{border-top:1px solid var(--s5)}
+.mapp .m-list span:not(.tick){flex:1}
+.mapp .m-list small{font-size:14px;color:var(--t3)}
+.mapp .m-list>:first-child{cursor:default}
+.mapp .m-name>*+*{margin-top:12px}
+.mapp .m-name b{display:block}
+.mapp .m-name .m-input{justify-content:flex-start;height:36px;box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 70%,transparent)}
+.mapp .m-name .m-input i{width:1px;height:19px;margin-left:1px;background:var(--t1)}
+.mapp .m-name small{display:block;margin-top:8px;font-size:14px;line-height:20px;color:var(--t3)}
+.mapp .m-name small.bad{color:var(--red)}
+
 [data-crop] .mapp .m-risky{display:none}
 [data-crop] .mapp .m-switching .m-two{height:400px}
 [data-crop] .mapp :is(.m-button,.m-menu span,.m-steps span)::after{content:"";position:absolute;inset:-10px -6px}
 [data-crop] .mapp :is(.m-button,.m-menu span,.m-steps span){position:relative}
 
 @media (hover:hover){
-  .mapp :is(.m-button,.m-order,.m-steps span,.m-switch,.play):hover{filter:brightness(var(--hover))}
+  .mapp :is(.m-button,.m-order,.m-steps span,.m-switch,.play,.m-as,.m-import,.m-inst,.account):hover{filter:brightness(var(--hover))}
   .mapp .m-choice span:hover{color:var(--t1)}
   .mapp .m-menu span:not(.now):hover,.mapp .m-tall:hover{background:var(--s4)}
   .mapp .m-bin:hover{background:var(--s4);color:var(--t1)}
@@ -353,5 +446,5 @@
   .mapp .pills [data-do]:not(.now):hover,.mapp .tabs [data-do]:not(.now):hover{color:var(--t1)}
 }
 @media (prefers-reduced-motion:reduce){
-  .mapp :is(.m-card,.m-menu,.m-toast,.m-spin,.m-world em,.m-who,.m-out,.m-zoom,.m-fits>div){animation:none}
+  .mapp :is(.m-card,.m-menu,.m-toast,.m-pop,.m-starts u i,.m-bin-line,.m-import,.m-spin,.m-world em,.m-who,.m-out,.m-zoom,.m-fits>div){animation:none}
 }

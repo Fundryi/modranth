@@ -88,6 +88,7 @@
     lines: "<path d=\"M3 14h7v7H3zM3 3h7v7H3zM14 4h7M14 9h7M14 15h7M14 20h7\"/>",
     compare: "<path d=\"M4 4h5v16H4zM15 4h5v16h-5zM12 2v20\"/>",
     copylist: "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2M12 13h6M12 17h6\"/>",
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     panel: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18M8 9l-2 3 2 3\"/>",
   }
 
@@ -186,7 +187,7 @@
   <span class="to" data-to="discover">${icon('compass', 24)}</span>
   <span class="to off-able" data-of="hosting-promo">${icon('server', 24)}</span>
   <i class="rule"></i>
-  ${instances.map(([id], n) => `<span class="to"${{ lantern: ' data-to="instance"', sky: ' data-to="sky"', winter: ' data-to="winter"' }[id] ?? ''}>${image(`i-${id}.webp`)}</span>`).join('')}
+  ${instances.map(([id], n) => `<span class="to" data-inst="${id}"${{ lantern: ' data-to="instance"', sky: ' data-to="sky"', winter: ' data-to="winter"' }[id] ?? ''}>${image(`i-${id}.webp`)}</span>`).join('')}
   <i class="rule two"></i>
   <span class="to">${icon('plus', 24)}</span>
   <div class="low"><span class="to ours">${sliders}<span class="tip">Modranth</span></span><span class="to" data-do="settings">${icon('settings', 24)}</span><span class="to me">${image('me.png')}</span></div>
@@ -196,7 +197,7 @@
 <div class="page" data-page="home">
   <h2>Jump in ${icon('wide', 20, 'up')}</h2>
   <div class="jump">
-    ${instances.slice(0, 5).map(([id, name, version, played]) => `<div class="row">${plate}${image(`i-${id}.webp`)}<div><b>${name}</b><span>${version}<i></i>${played}</span></div><span class="go">${icon('play')}Play</span><span class="dots">${icon('more')}</span></div>`).join('')}
+    ${instances.slice(0, 5).map(([id, name, version, played]) => `<div class="row" data-inst="${id}">${plate}${image(`i-${id}.webp`)}<div><b>${name}</b><span>${version}<i></i>${played}</span></div><span class="go">${icon('play')}Play</span><span class="dots" data-do="entry:${id}">${icon('more')}</span></div>`).join('')}
   </div>
   <div class="grip"></div>
   <h2>Library</h2>
@@ -249,7 +250,7 @@
   const head = (id, name, version, hours, played) => `<div class="head mini">
     ${image(`i-${id}.webp`)}
     <div class="about"><h2>${name}</h2><div class="counts">${icon(version.split(' ')[0].toLowerCase())}<span>${version}</span><i></i>${icon('timer')}<span>${hours}</span><i></i><span class="when">${icon('played')}<span>${played}</span></span></div></div>
-    <span class="go huge play"${id === 'lantern' ? ' data-do="play"' : ''}>${icon('play')}Play</span><span class="dots huge gear"${id === 'winter' ? ' data-do="gear"' : ''}>${icon('settings', 24)}</span><span class="dots huge" data-do="more">${icon('more', 24)}</span>
+    <span class="m-plays"><span data-own="${id}"></span></span><span class="go huge play"${id === 'lantern' ? ' data-do="play"' : ''}>${icon('play')}Play</span><span class="go huge m-as" data-do="as">${icon('down')}</span><span class="dots huge gear"${id === 'winter' ? ' data-do="gear"' : ''}>${icon('settings', 24)}</span><span class="dots huge" data-do="more">${icon('more', 24)}</span>
     <hr>
   </div>`
   const pills = (lives) => `<div class="pills signs">${pages.map(([leaf, sign, name], n) => `<span class="${n ? '' : 'now'}"${lives ? act(leaf) : ''}>${icon(sign)}${name}</span>`).join('')}</div>`
@@ -257,7 +258,7 @@
   const searchLine = (text, extra) => `<div class="tools second">${field(text)}<span class="pick">${icon('az')}Name${icon('updown')}</span>${extra ?? `<span class="pick">${icon('tree')}No grouping${icon('updown')}</span><span class="ghost ball">${icon('newgroup')}</span>`}<span class="ghost ball">${icon('refresh')}</span></div>`
   const toolLine = (without) => `<div class="tools chosen"><span class="ghost small">${icon('download', 16)}Updates</span><span class="ghost small">${icon('history', 16)}Disabled</span><span class="ghost small">${icon('filter', 16)}Add filter</span><span class="space"></span>${tools.filter(([, name]) => !without.includes(name)).map(([sign, name, of, text, tip]) => `<span class="ghost small tool" data-do="tool:${name}" data-for="${of}">${icon(sign, 16)}<em><span>${text}</span></em><span class="tip">${tip}</span></span>`).join('')}</div>`
   const labels = (list) => `<div class="item labels">${plate}<div class="sum">${tick()}<b>Project</b></div><b>Version<em class="size">${sized(list.reduce((sum, c) => sum + c.size, 0))} in total</em></b><b class="acts">Actions</b><hr></div>`
-  const item = (c) => `<div class="item${c.on ? '' : ' dim'}">${plate}<div class="sum">${tick()}<div class="what-mod">${c.tile ? `<i class="tile" data-n="${c.tile}" data-size="48"></i>` : glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${c.tile ? '' : image(`f${c.by}.png`)}<span>${friends[c.by] ?? c.by}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b>${c.version}</b><em class="size">${sized(c.size)}</em><span>${c.build.replace('*', c.version)}</span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick"></i><span>${icon('trash')}</span><span class="row-dots" data-do="row">${icon('more')}</span></div><hr></div>`
+  const item = (c) => `<div class="item${c.on ? '' : ' dim'}">${plate}<div class="sum">${tick()}<div class="what-mod">${c.tile ? `<i class="tile" data-n="${c.tile}" data-size="48"></i>` : glyph(c, 28)}<div><b>${c.name}</b>${c.only ? `<span class="only">Only for ${c.only}</span>` : ''}${c.needed ? `<span class="needed">Needed by ${c.needed} mod${c.needed > 1 ? 's' : ''}</span>` : ''}</div><span>${c.tile ? '' : image(`f${c.by}.png`)}<span>${friends[c.by] ?? c.by}</span>${c.note ? `<span class="memo">${icon('pen', 14)}<span>${c.note}</span></span>` : ''}</span></div></div><div class="build"><b>${c.version}</b><em class="size">${sized(c.size)}</em><span>${c.build.replace('*', c.version)}</span></div><div class="acts"><span class="new">${icon('download')}</span><span class="same">${icon('swap')}</span><i class="flick" data-do="flick"></i><span>${icon('trash')}</span><span class="row-dots" data-do="row">${icon('more')}</span></div><hr></div>`
   const itemList = (list) => `<div class="items">${labels(list)}${list.map(item).join('')}${plate}</div>`
   const instance = () => `
 <div class="page" data-page="instance">
@@ -275,7 +276,7 @@
 
   const homeSide = (page) => `
 <div class="page" data-page="${page}"><div class="roll">
-  <section><h3>Playing as</h3><div class="account">${plate}${image('me.png')}<div><b>fernhollow</b><span>Minecraft account</span></div>${icon('down')}</div></section>
+  <section><h3>Playing as</h3><div class="account" data-do="account">${plate}${image('me.png')}<div><b>fernhollow</b><span>Minecraft account</span></div>${icon('down')}</div></section>
   <section><hr><h3>Friends<span class="add">${icon('adduser', 16)}Add</span></h3>
     ${field('Search friends...')}
     <h4>${icon('down', 16)}Online <span>&ndash; 3</span></h4>
@@ -336,10 +337,10 @@
   const order = ['home', 'discover', 'project', 'instance', 'add', 'sky', 'winter']
   const late = ['add', 'sky', 'winter']
   const sideOf = (page) => (['sky', 'winter'].includes(page) ? 'instance' : page)
-  const place = { 'pack-content': 'project', 'mod-settings': 'instance', 'world-backups': 'instance', 'pack-ready': 'sky', 'keep-settings': 'winter', 'find-by-mod': 'home', 'better-export': 'instance', 'crash-reason': 'instance', 'make-faster': 'instance', 'java-help': 'winter', 'pack-order': 'instance', 'game-ready': 'instance', 'downloads-filter': 'discover', 'several-at-once': 'add', news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance', 'mod-problems': 'instance' }
-  const extras = new Set(['app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'downloads-filter', 'several-at-once'])
+  const place = { 'pack-content': 'project', 'mod-settings': 'instance', 'world-backups': 'instance', 'pack-ready': 'sky', 'keep-settings': 'winter', 'find-by-mod': 'home', 'better-export': 'instance', 'crash-reason': 'instance', 'make-faster': 'instance', 'java-help': 'winter', 'pack-order': 'instance', 'game-ready': 'instance', 'downloads-filter': 'discover', 'several-at-once': 'add', 'needed-mods': 'instance', 'world-tools': 'instance', 'instance-bin': 'home', 'second-copy': 'sky', 'instance-account': 'instance', 'offline-accounts': 'home', news: 'home', 'gallery-background': 'project', dependencies: 'project', 'project-cards': 'project', activity: 'project', 'sidebar-layout': 'project', 'quick-actions': 'discover', 'version-check': 'instance', 'mod-problems': 'instance' }
+  const extras = new Set(['app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'downloads-filter', 'several-at-once', 'needed-mods', 'world-tools', 'instance-bin', 'second-copy', 'instance-account', 'offline-accounts'])
   const firstLeaf = { instance: 'content', project: 'story' }
-  const leafFor = { 'pack-content': 'inside', 'world-backups': 'worlds', 'pack-order': 'packs' }
+  const leafFor = { 'pack-content': 'inside', 'world-backups': 'worlds', 'world-tools': 'worlds', 'pack-order': 'packs' }
   const word = 'create'
   const CUT = 260
   const FAR = 400
@@ -761,10 +762,11 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     let more
     const leaves = { ...firstLeaf }
     const awake = new Set()
+    const asleep = new Set()
     const patched = new Set()
 
     const state = () => ({ page, theme, features: [...wanted], graph: open === 'graph', search: open === 'search', problem: page === 'instance' && problem(), updates: open === 'updates' ? 'open' : page !== 'instance' ? null : !updated ? 'ready' : last && wanted.has('update-history') ? 'done' : null, next: more?.next()?.[0] ?? null, own: !!more?.scene() })
-    const problem = () => leaves.instance === 'content' && wanted.has('mod-problems') && !ignored && !awake.has('Odd Compass')
+    const problem = () => leaves.instance === 'content' && wanted.has('mod-problems') && !ignored && !awake.has('Odd Compass') && !asleep.has('Moth Lamps')
     const tell = () => element.dispatchEvent(new CustomEvent('change', { detail: state() }))
     const later = (work, wait) => timers.push(setTimeout(work, still.matches ? 0 : wait))
     const calmDown = () => {
@@ -927,7 +929,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
         file.textContent = c.build.replace('*', version.textContent)
         items[n].classList.toggle('waits', !fresh && !!c.next)
         items[n].classList.toggle('fresh', fresh)
-        items[n].classList.toggle('dim', !c.on && !awake.has(c.name))
+        items[n].classList.toggle('dim', asleep.has(c.name) || (!c.on && !awake.has(c.name)))
       })
       find('.waiting').textContent = `(${updates.filter((c) => !patched.has(c.name)).length})`
     }
@@ -940,6 +942,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
     }
     const reset = () => {
       awake.clear()
+      asleep.clear()
       patched.clear()
       last = null
       ignored = false
@@ -1419,7 +1422,7 @@ float t=smoothstep(.0,.2,q);float seen=mix(1.,sign,t)*(1.-smoothstep(.66,1.,q))*
       fill(updated && !old)
       mark()
     }
-    const core = { box, find, all, icons, icon, image, glyph, tick, plate, modCard, field, head, pills, kindLine, searchLine, searchTools, toolLine, itemList, item, inMain, discoverSide, content, counts, mods, instances, lineUp, wanted, patched, leaves, place, later, calmDown, change, draw, leave, refill, fadeFrom, forget, adopt, show, turnLeaf, setOpen, placeOf, follow, tell, still, page: () => page, open: () => open, hint: (name) => hint(name) }
+    const core = { box, find, all, icons, icon, image, glyph, tick, plate, modCard, field, head, pills, kindLine, searchLine, searchTools, toolLine, itemList, item, inMain, discoverSide, content, counts, mods, instances, lineUp, wanted, awake, asleep, patched, leaves, place, later, calmDown, change, draw, leave, refill, fadeFrom, forget, adopt, show, turnLeaf, setOpen, placeOf, follow, tell, still, page: () => page, open: () => open, hint: (name) => hint(name) }
 
     return {
       set(feature, on, together = false) {

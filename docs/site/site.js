@@ -17,7 +17,7 @@
     'catppuccin-mocha': 'Catppuccin Mocha',
     'cherry-grove': 'Cherry Grove',
   }
-  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'world-backups', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'downloads-filter', 'several-at-once', 'quick-search']
+  const most = ['plus-upsell', 'hosting-promo', 'news', 'gallery-background', 'dependencies', 'activity', 'version-check', 'mod-problems', 'app-size', 'pack-content', 'mod-settings', 'needed-mods', 'world-backups', 'world-tools', 'instance-bin', 'second-copy', 'instance-account', 'pack-ready', 'keep-settings', 'find-by-mod', 'better-export', 'crash-reason', 'make-faster', 'java-help', 'pack-order', 'game-ready', 'downloads-filter', 'several-at-once', 'offline-accounts', 'quick-search']
   const quiet = ['notifications', 'quick-actions', 'project-cards', 'sidebar-layout', 'changelog-tab', 'update-history', 'libraries', 'crash-finder', 'list-numbers', 'mod-notes', 'compare-instances', 'copy-logs', 'picture-view']
   const starts = { default: ['ads', ...most, ...quiet], ads: [...most, ...quiet], off: [] }
   const startNames = { default: 'Default', ads: 'Default, with ads', off: 'Everything off' }
@@ -53,6 +53,12 @@
     'game-ready': ['How long the game still loads, and a message when it is ready.', 'The time and the message are gone.'],
     'downloads-filter': ['Hides what few people downloaded. Click Any, next to Relevance.', 'The filter is gone.'],
     'several-at-once': ['Tick several projects and install them with one click.', 'The ticks are gone.'],
+    'needed-mods': ['Turn off a mod that others need, and it asks first.', 'Mods go off without a question again.'],
+    'world-tools': ['How big each world is, a second copy of one, and worlds from a ZIP file.', 'The sizes and the entries in the menu are gone.'],
+    'instance-bin': ['A deleted instance stays in the recycle bin for 30 days, with its worlds.', 'Without the recycle bin, a deleted instance is gone.'],
+    'second-copy': ['The same pack a second time, for another account.', 'The entry in the menu is gone.'],
+    'instance-account': ['Each instance can play with its own account. The arrow picks one just for this start.', 'The arrow and the name are gone.'],
+    'offline-accounts': ['A name to play with, without signing in.', 'The entry in the list is gone.'],
   }
   const linkSays = ['The upgrade link already went with the ad.', 'The upgrade link comes back with the ad.']
   const lastSays = {
@@ -66,6 +72,12 @@
     'java-help': 'That fits.',
     'pack-order': 'Saved. Minecraft uses it from the next start.',
     'several-at-once': 'All installed.',
+    'needed-mods': 'All three are off together.',
+    'world-tools': 'A second world to try things out. The first one stays as it is.',
+    'instance-bin': 'It is back, with its worlds, mods and settings.',
+    'second-copy': 'Two instances, so two accounts can play at the same time.',
+    'instance-account': 'Your usual account is back right after the start.',
+    'offline-accounts': 'For single player, LAN and servers that do not check accounts.',
   }
   const pickSays = 'Pick the disabled mods to turn on after the update.'
   const hints = {
@@ -79,6 +91,9 @@
     again: 'Updated again.',
     least: 'Only mods with many downloads. Good new ones are hidden too.',
     any: 'All mods again.',
+    seed: 'In the app, this copies the seed of the world.',
+    second: 'In the app, this opens the copy.',
+    as: 'In the app, this starts the game with that account.',
     fixed: 'It is on. Nothing left to fix.',
   }
   const graphSays = 'All 46 mods in the pack, and what needs what. You can move them.'
@@ -949,6 +964,12 @@
       'game-ready': 'How long the game still loads.',
       'downloads-filter': 'Hide what few people downloaded.',
       'several-at-once': 'Install several projects with one click.',
+      'needed-mods': 'Two mods need this one, so it asks first.',
+      'world-tools': 'How big your worlds are, and a copy of one.',
+      'instance-bin': 'A deleted instance goes to the recycle bin.',
+      'second-copy': 'The same pack twice, for two accounts.',
+      'instance-account': 'Each instance with its own account.',
+      'offline-accounts': 'A name to play with, without signing in.',
     }
     const goes = ['plus-upsell', 'ads', 'news', 'hosting-promo']
     const turn = async (key, time, on = true) => {
@@ -1048,8 +1069,15 @@
       if (over && app.state().updates === 'open') app.close()
     }
     await steps('mod-settings', [900], 650)
-    app.ahead('sky')
+    await steps('needed-mods', [850], 1250)
     await steps('world-backups', [600, 850], 800)
+    app.ahead('home')
+    await steps('world-tools', [650, 1450, 1000], 900)
+    app.ahead('sky')
+    await steps('instance-bin', [1200, 700, 1100], 1500)
+    await steps('second-copy', [1000, 1550, 1000], 750)
+    await steps('instance-account', [600, 2300], 900)
+    app.ahead('sky')
     await steps('pack-ready', [850, 1450], 300)
     if (!over) {
       app.ahead('winter')
@@ -1090,7 +1118,9 @@
     await steps('downloads-filter', [450, 1500], 450)
     app.ahead('add')
     await turn('downloads-filter', 550, false)
+    app.ahead('home')
     await steps('several-at-once', [1850], 750)
+    await steps('offline-accounts', [1300, 700, 300, 1100], 600)
     const opened = await turn('quick-search', 2050)
     if (opened && over && app.state().features.includes('quick-search')) {
       app.set('quick-search', false)

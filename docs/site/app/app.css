@@ -2816,6 +2816,39 @@
   background: var(--s4);
   box-shadow: inset 0 0 0 1px var(--s5), 0 1px 1px #0000001f;
 }
+.mapp .window[data-on~="instance-account"] .mini:not(.m-busy) > .play {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.mapp .go.m-as {
+  justify-content: center;
+  width: 48px;
+  margin-left: 1px;
+  padding: 0;
+  border-radius: 0 16px 16px 0;
+  cursor: pointer;
+}
+.mapp .m-plays {
+  position: relative;
+  width: 0;
+  height: 56px;
+}
+.mapp .m-plays span {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--t3);
+}
+.mapp .window:not([data-on~="instance-account"]) :is(.m-as, .m-plays),
+.mapp .m-busy > .m-as {
+  display: none;
+}
 .mapp .signs > * {
   display: flex;
   align-items: center;
