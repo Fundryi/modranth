@@ -39,6 +39,10 @@
         },
         {
           "kind": "i18n",
+          "id": "project.about.compatibility.game-versions"
+        },
+        {
+          "kind": "i18n",
           "id": "project.about.server.title"
         },
         {

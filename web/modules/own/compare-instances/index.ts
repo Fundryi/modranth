@@ -111,7 +111,7 @@ const content: StrategyHooks = {
       const addable = () => (mine.reason ? [] : missing.filter((entry) => [undefined, 'failed'].includes(stateOf(entry)) && !needsLoader(entry) && versionFor(entry)))
       const clashOf = ({ project }: Entry) => {
         const clash = clashes.get(project ?? '')
-        const [there, coming] = [true, false].map((isThere) => missing.filter((entry) => clash?.coming.includes(entry.project ?? '') && (stateOf(entry) === 'added') === isThere).map(({ name }) => name))
+        const [there, coming] = [true, false].map((isThere) => missing.filter((entry) => clash?.coming.includes(entry.project ?? '') && ['added', 'adding', 'waiting'].includes(stateOf(entry) ?? '') === isThere).map(({ name }) => name))
         return { here: [...(clash?.here ?? []), ...(there ?? [])], coming: coming ?? [] }
       }
       const together = () => addable().filter((entry) => !clashOf(entry).here.length)
@@ -165,7 +165,8 @@ const content: StrategyHooks = {
           const count = all.length
           addAll.textContent = strings.addAll({ count })
           addAll.hidden = count < 2
-          const isAgainst = all.filter((entry) => clashOf(entry).coming.length).length
+          const projects = new Set(all.map(({ project }) => project))
+          const isAgainst = all.filter(({ project }) => clashes.get(project ?? '')?.coming.some((other) => projects.has(other))).length
           const leftOut = addable().length - count
           const against = addAll.hidden ? '' : [isAgainst ? strings.clashes({ count: isAgainst }) : '', leftOut ? strings.clashesHere({ count: leftOut }) : ''].filter(Boolean).join(' ')
           const text = mine.reason || refused || (offline ? strings.offline : against)

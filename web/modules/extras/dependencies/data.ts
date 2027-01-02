@@ -29,6 +29,7 @@ export interface Instance {
   loader: string
   game_version: string
   link?: { project_id?: string | null } | null
+  shared_instance?: { role?: string } | null
 }
 
 export interface Project {
@@ -73,7 +74,8 @@ export async function fetchProjects(api: PublicApi, dependencies: Dependency[]):
 
 async function versionFor(app: ReadyApi, { id, project_types }: Page, { loader, game_version: gameVersion }: Instance): Promise<Version | undefined> {
   const target = { loader, gameVersion }
-  const type = KINDS.find((kind) => project_types.includes(kind)) ?? 'mod'
+  const type = KINDS.find((kind) => project_types.includes(kind) && !(kind === 'mod' && loader === 'vanilla'))
+  if (!type) return undefined
   const version = (await fittingVersions(app, [{ project: id, type }], target)).get(id)
   if (!version) return undefined
   const ownOf = (d: { project_id?: string | null; version_id?: string | null }) => (d.project_id && !d.version_id ? quiltOwn(loader, d.project_id) : undefined)
@@ -84,11 +86,12 @@ async function versionFor(app: ReadyApi, { id, project_types }: Page, { loader, 
 
 export function newestOfEveryLoader(versions: Version[]): Version[] {
   const seen = new Set<string>()
-  return versions.flatMap((version) => {
+  const newest = versions.flatMap((version) => {
     const loaders = version.loaders.filter((loader) => !seen.has(loader))
     for (const loader of loaders) seen.add(loader)
     return loaders.length ? [{ ...version, loaders }] : []
   })
+  return newest.length ? newest : versions.slice(0, 1)
 }
 
 export async function fetchDirectDependencies(app: ReadyApi, page: Page, version: string | null, instance: Instance | null): Promise<Dependency[]> {

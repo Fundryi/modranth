@@ -210,7 +210,7 @@ export interface ReadyApi extends StartApi {
   remember(name: string, on: boolean): void
   after(ms: number, fn: () => void): () => void
   markHidden(find: () => Element[], tag: string, pages?: RegExp): void
-  markAttribute(find: () => Element[], name: string, value: string): void
+  markAttribute(find: () => Element[], name: string, value: string, pages?: RegExp): void
   setRootClass(name: string, on: boolean): void
   report(message: string): void
   loadFailed(what: string, e: unknown): void

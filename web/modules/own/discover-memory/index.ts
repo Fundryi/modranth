@@ -243,7 +243,7 @@ const content: StrategyHooks = {
             if (!view) return
             view.filters.value = view.filters.value.filter((filter) => !own(filter))
             view.overriddenProvidedFilterTypes.value = []
-            downloads.clear()
+            if (!view.isServerType.value) downloads.clear()
             view.onFilterChange()
           }),
         )

@@ -90,6 +90,7 @@ const content: StrategyHooks = {
     const set = (least: number) => {
       if (least === downloads.least) return
       downloads.least = report.least = least
+      failed.clear()
       const shown = find()
       if (shown) {
         shown.view.page.value = 1
@@ -170,6 +171,9 @@ const content: StrategyHooks = {
       },
     })
 
+    api.onRoute(({ path }) => {
+      if (!path.startsWith('/browse/')) found = model = null
+    })
     api.onDispose(() => {
       stopChanging()
       set(0)

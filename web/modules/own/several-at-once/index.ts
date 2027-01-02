@@ -149,11 +149,11 @@ const content: StrategyHooks = {
       const mine = ++turn
       const instance = instanceOf(id)
       const before = known.get(id)
-      const wanted = modsIn(baskets.get(id)?.values() ?? []).filter(({ project }) => !before?.versions.has(project))
-      if (!instance || !wanted.length || runs.has(id)) return
+      const mods = modsIn(baskets.get(id)?.values() ?? [])
+      if (!instance || !mods.length || runs.has(id)) return
       try {
-        const fits = await fittingVersions(api, wanted, { gameVersion: instance.game_version, loader: instance.loader })
-        const versions = new Map([...(before?.versions ?? []), ...wanted.map(({ project }) => [project, fits.get(project)] as const)])
+        const fits = await fittingVersions(api, mods.filter(({ project }) => !before?.versions.has(project)), { gameVersion: instance.game_version, loader: instance.loader })
+        const versions = new Map(mods.map(({ project }) => [project, before?.versions.get(project) ?? fits.get(project)]))
         const clashes = await clashesIn(instance, versions)
         if (mine !== turn || ended) return
         known.set(id, { versions, clashes })

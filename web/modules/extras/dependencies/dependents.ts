@@ -21,7 +21,7 @@ export async function fetchDependents(app: ReadyApi, page: Page, instance: Insta
     `required_dependency_project_ids = \`${page.id}\``,
     'project_types = `mod`',
     ...(at ? [`game_versions = \`${at.game_version}\``, `categories = \`${at.loader}\``] : []),
-    ...(at && (await isOfServer(app, at)) ? [`(${ON_A_CLIENT.map((one) => `environment = \`${one}\``).join(' OR ')})`] : []),
+    ...(at && (at.shared_instance?.role === 'member' || (await isOfServer(app, at))) ? [`(${ON_A_CLIENT.map((one) => `environment = \`${one}\``).join(' OR ')})`] : []),
     ...(hidden.length ? [hiddenFilter(hidden)] : []),
   ].join(' AND ')
   const { total_hits: count } = await app.publicApi.get<{ total_hits: number }>(`/v3/search?limit=1&new_filters=${encodeURIComponent(filter)}`)

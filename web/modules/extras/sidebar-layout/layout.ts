@@ -28,7 +28,8 @@ export const isAppCard = (id: string): id is AppCard => Object.hasOwn(APP_TITLES
 export const isCard = (id: string): id is CardId => (CARDS as readonly string[]).includes(id)
 const isIdList = (value: unknown): value is string[] => Array.isArray(value) && value.every((id) => typeof id === 'string')
 
-const child = (id: string) => `>[${isAppCard(id) ? MARK : 'data-modranth-island'}="${id}"]`
+const attribute = (id: string) => `[${isAppCard(id) ? MARK : 'data-modranth-island'}="${id}"]`
+const child = (id: string) => `>${attribute(id)}`
 export const cardSelector = (id: string) => SIDEBAR + child(id)
 
 export function parseLayout(value: unknown): Layout {
@@ -79,8 +80,11 @@ export function layoutCss(layout: Layout): string {
   }
   if (rules.length) {
     const lined = ':is(.project-sidebar-section,.modranth-sidebar-layout-redesign)'
-    rules.push(`${SIDEBAR}>:is([${MARK}],[data-modranth-island])${lined}{border-top:0}`)
-    for (const [index, id] of [...shown, CONTROL].entries()) if (index) rules.push(`${SIDEBAR}:has(${shown.slice(0, index).map(child).join()})${child(id)}${lined}{border-top:1px solid var(--surface-5)}`)
+    const line = '{border-top:1px solid var(--surface-5)}'
+    const card = `:is([${MARK}],[data-modranth-island])${lined}`
+    rules.push(`${SIDEBAR}>${card}{border-top:0}`)
+    if (!layout.order.length) rules.push(`${SIDEBAR}>:is(${shown.map(attribute).join()})~${card}${line}`)
+    else for (const [index, id] of [...shown, CONTROL].entries()) if (index) rules.push(`${SIDEBAR}:has(${shown.slice(0, index).map(child).join()})${child(id)}${lined}${line}`)
   }
   return rules.join('\n')
 }

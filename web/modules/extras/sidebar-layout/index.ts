@@ -162,7 +162,7 @@ function start(api: ReadyApi): void {
   }
 
   applyStyle()
-  for (const id of APP_CARDS) api.markAttribute(() => [sections().get(id) ?? []].flat(), MARK, id)
+  for (const id of APP_CARDS) api.markAttribute(() => [sections().get(id) ?? []].flat(), MARK, id, /^\/project\//)
 
   const island = api.island({
     id: CONTROL,

@@ -527,9 +527,11 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
           return query
         }
       }
-      const own: typeof real = (query) => real.call(client, query._defaulted ? query : changed(query))
+      let isOn = true
+      const own: typeof real = (query) => real.call(client, !isOn || query._defaulted ? query : changed(query))
       client.defaultQueryOptions = own
       return removable(owner, () => {
+        isOn = false
         if (client.defaultQueryOptions === own) client.defaultQueryOptions = real
       })
     },
@@ -569,9 +571,9 @@ export function createReadyApi(services: Services, owner: Owner): ReadyApi {
       }, ms)
       return stop
     },
-    markAttribute(find: () => Element[], name: string, value: string): void {
+    markAttribute(find: () => Element[], name: string, value: string, pages?: RegExp): void {
       if (!name.startsWith('data-')) throw new Error(`${name} is not a data attribute`)
-      add(markAttribute(services.watch, find, name, value))
+      add(markAttribute(services.watch, find, name, value, pages))
     },
     markHidden(find: () => Element[], tag: string, pages?: RegExp): void {
       add(markHidden(services.watch, services.styles, find, tag, pages))

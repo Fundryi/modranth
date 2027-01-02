@@ -218,12 +218,15 @@ function start(app: ReadyApi): void {
     },
   })
 
+  let turn = 0
   const load = async (route: AppRoute) => {
     const name = projectOf(route)
     const instance = name ? instanceOf(app, route) : null
     const version = route.params.version ?? null
     const next = name && instance !== undefined ? JSON.stringify([name, version, instance && [instance.id, instance.loader, instance.game_version]]) : null
     if (next === key) return
+    const mine = ++turn
+    closeDialog(false)
     key = next
     card = null
     cardIsland?.refresh()
@@ -231,22 +234,22 @@ function start(app: ReadyApi): void {
     try {
       const page = await api.get<Page>(`/v3/project/${encodeURIComponent(name)}`)
       if (typeof page.id !== 'string' || !Array.isArray(page.project_types)) throw new Error('project without id or types')
-      if (key !== next) return
+      if (mine !== turn) return
       const [[dependencies, projects], dependents] = await Promise.all([
         fetchDirectDependencies(app, page, version, instance).then(async (found) => [found, await fetchProjects(api, found.slice(0, SHORT_LIST))] as const),
         Promise.race([
           fetchDependents(app, page, instance).catch((e: unknown) => {
-            if (key === next) fail('number of mods that build on this', e)
+            if (mine === turn) fail('number of mods that build on this', e)
             return null
           }),
           new Promise<null>((resolve) => app.after(LONGEST_WAIT_MS, () => resolve(null))),
         ]),
       ])
-      if (key !== next || (!dependencies.length && !dependents)) return
+      if (mine !== turn || (!dependencies.length && !dependents)) return
       card = { key: next, project: page.id, dependencies, projects, dependents, expanded: false }
       cardIsland?.refresh()
     } catch (e) {
-      if (key === next) fail('dependencies', e)
+      if (mine === turn) fail('dependencies', e)
     }
   }
 
@@ -255,6 +258,7 @@ function start(app: ReadyApi): void {
     void load(route)
   })
   app.onDispose(() => {
+    turn++
     key = null
   })
   app.onQueryChange(INSTANCES, () => void load(app.route()))
